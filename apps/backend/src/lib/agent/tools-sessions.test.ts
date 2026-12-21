@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { config } from '@/config'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { byCodeUnit } from '@/lib/agent/sort-order'
+import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
@@ -360,8 +361,10 @@ test('update_self changes only the fields it is given, on the current conversati
   expect(selfUpdates.at(-1)).toEqual({ title: 'Release Helper', avatar: '07-ada' })
 })
 
+// A face the team has not been given.
+useBotFaces({ faceUnavailable: async (_team, name) => name === '30-christmas-napoleon' })
+
 test('update_self keeps a limited face the Bot already wears, and refuses it to the others', async () => {
-  config.agent.botAvatarAvailability = { '30-christmas-napoleon': { teams: ['other'] } }
   const self = { label: 'Face', avatar: '30-christmas-napoleon' } as const
   const kept = await createSessionTools('u', 'c', 'team').update_self!.execute!(self, {
     toolCallId: 'self',
@@ -372,7 +375,6 @@ test('update_self keeps a limited face the Bot already wears, and refuses it to 
     messages: [],
   })
 
-  config.agent.botAvatarAvailability = {}
   expect(kept).toEqual({ updated: ['avatar'] })
   expect(refused).toHaveProperty('error')
 })

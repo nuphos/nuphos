@@ -73,10 +73,11 @@ test('the reply button is centred on the bubble, not on the name or files above 
     ['alex', 'user-message-bubble', 'right-full'],
   ] as const) {
     const markup = render(() => {}, viewer)
-    const button = markup.match(/<button[^>]*aria-label="Reply"[^>]*>/)?.[0] ?? ''
+    const actions =
+      markup.match(/<div class="([^"]*)"><button[^>]*aria-label="Reply"[^>]*>/)?.[1] ?? ''
 
-    assert.match(button, /absolute top-1\/2 -translate-y-1\/2/, viewer)
-    assert.ok(button.includes(edge), viewer)
+    assert.match(actions, /absolute top-1\/2 -translate-y-1\/2/, viewer)
+    assert.ok(actions.includes(edge), viewer)
     // It rides the bubble's wrapper, after the bubble itself.
     assert.ok(markup.indexOf(bubble) < markup.indexOf('aria-label="Reply"'), viewer)
     assert.match(markup, /<div class="relative max-w-full"><div class="[^"]*/, viewer)

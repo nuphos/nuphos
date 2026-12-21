@@ -65,9 +65,10 @@ export function useComposerActions(
   // against the latest attachment list.
   const addFiles = useStableCallback((paths: string[]) => {
     const el = state.ref.current
+    const attached = state.readFilePaths()
 
     state.setFilePaths((prev) => Array.from(new Set([...prev, ...paths])))
-    if (el && insertImageRefs(el, state.filePaths, paths)) state.syncEmpty()
+    if (el && insertImageRefs(el, attached, paths)) state.syncEmpty()
   })
 
   function insertText(text: string, opts?: { appendToEnd?: boolean }) {
@@ -94,11 +95,12 @@ export function useComposerActions(
     if (readOnly || sendBlocked) return
     if (state.composingRef.current) return
     const v = state.readText().trim()
+    const paths = state.readFilePaths()
 
-    if (!v && state.filePaths.length === 0) return
+    if (!v && paths.length === 0) return
     // A send that reports false refused the draft before it went anywhere, so
     // the text, its attachments and its folder chips stay for another try.
-    if (!onSend(v, state.filePaths, undefined, { mode })) return
+    if (!onSend(v, paths, undefined, { mode })) return
     clearDraft()
   }
 

@@ -30,7 +30,7 @@ class DesktopRtcTest {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val viewers = LinkedBlockingQueue<FakeRtc>()
             val session = DesktopSession("synthetic", "team", "chat", scope, { true }, OkHttpClient(), relay.url,
-                rtcViewer = { servers, events -> FakeRtc(servers, events).also(viewers::put) })
+                rtcViewer = { servers, events -> FakeRtc(servers, events).also(viewers::put) }, unreachable = "offline")
             val video = LinkedBlockingQueue<Pair<ByteArray, Int>>()
             var failDecoding = false
             session.onVideo = { _, _, bytes, flags -> if (failDecoding) { failDecoding = false; error("decoder") }; video.put(bytes to flags) }

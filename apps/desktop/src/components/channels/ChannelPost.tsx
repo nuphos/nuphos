@@ -75,7 +75,6 @@ export function ChannelMessage({
   /** The last post of an answer given in the Inbox: it says so beneath. */
   answeredInInbox?: boolean
 }) {
-  // Whoever may reply may react, to any post.
   const reactTo = useReactionTarget(teamId, links.channelId, Boolean(onReply))
   const metadata = parseMessageMetadata(message.metadata)
   const text = textOf(message)
@@ -116,7 +115,6 @@ export function ChannelMessage({
     <ChannelFiles files={files} teamId={teamId} channelId={links.channelId} mine={mine} />
   )
   const files = shown({ ...posted, downloads: [] })
-  // In the bubble it replies with; above a reply of files alone.
   const quote = metadata.replyTo && (
     <ReplyQuote reply={metadata.replyTo} mine={mine && Boolean(text)} standalone={!text} />
   )
@@ -127,13 +125,27 @@ export function ChannelMessage({
     </span>
   )
   const chips = <ReactionChips target={reactTo} message={message} align={mine ? 'end' : 'start'} />
-  // Beside the reply button on hover, a step further out.
-  const react = (side?: 'left' | 'right') =>
-    reactTo && (
-      <AddReactionButton target={reactTo} message={message} className={reactButton(side)} />
-    )
-  // The buttons beside a bubble sit in this room, so none sticks out of the transcript.
-  const room = <div className={clsx('shrink-0', reactTo ? 'w-16' : 'w-7')} />
+  // Keep Reply closest to the bubble, including for attachment-only posts.
+  const actions = onReply && (
+    <div
+      className={clsx(
+        'flex shrink-0 items-center gap-1',
+        text ? 'absolute top-1/2 -translate-y-1/2' : 'self-center',
+        mine && 'flex-row-reverse',
+        text && (mine ? 'right-full mr-2.5' : 'left-full ml-2.5'),
+      )}
+    >
+      <ReplyButton onReply={onReply} />
+      {reactTo && (
+        <AddReactionButton
+          target={reactTo}
+          message={message}
+          className="size-7 rounded-full opacity-0 focus-visible:opacity-100 group-hover/post:opacity-100"
+        />
+      )}
+    </div>
+  )
+  const room = onReply && <div className={clsx('shrink-0', reactTo ? 'w-[60px]' : 'w-7')} />
   const post = {
     'data-post-id': message.id,
     title: exactTime(at),
@@ -149,13 +161,11 @@ export function ChannelMessage({
     return (
       <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
         {/* With text the button rides the bubble; this keeps its room in the row. */}
-        {!text && react()}
-        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
+        {text ? room : actions}
         <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
           {!text && quote}
           {files}
           {text && (
-            // The reply button rides the bubble, so it stays at the middle of its height.
             <div className="relative max-w-full">
               <div
                 className={clsx(
@@ -166,8 +176,7 @@ export function ChannelMessage({
                 {quote}
                 {body}
               </div>
-              {onReply && <ReplyButton onReply={onReply} side="left" />}
-              {react('left')}
+              {actions}
             </div>
           )}
           {chips}
@@ -254,8 +263,7 @@ export function ChannelMessage({
                 {quote}
                 {body}
               </div>
-              {onReply && <ReplyButton onReply={onReply} side="right" />}
-              {react('right')}
+              {actions}
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
@@ -265,21 +273,12 @@ export function ChannelMessage({
           {chips}
           {answered}
         </div>
-        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
-        {!text && react()}
+        {text ? room : actions}
       </div>
       {triggers}
     </>
   )
 }
-
-const reactButton = (side?: 'left' | 'right') =>
-  clsx(
-    'size-7 rounded-full opacity-0 focus-visible:opacity-100 group-hover/post:opacity-100',
-    side ? 'absolute top-1/2 -translate-y-1/2' : 'self-center',
-    side === 'right' && 'left-full ml-[46px]',
-    side === 'left' && 'right-full mr-[46px]',
-  )
 
 /** The selected text, when part of the selection is inside `post`; one that only touches it is not. */
 function selectedIn(post: Element): string {

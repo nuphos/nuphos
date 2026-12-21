@@ -36,12 +36,17 @@ test('switching to Bots opens its Bot in the same call, with no frame of the emp
   const events: string[] = []
   let change: ((page: SidebarPage) => void) | undefined
   const Probe = () => {
-    change = useSidebarModeNavigation((page) => events.push(`page ${page}`), sections, {
-      // The Tasks page, on its New task page: nothing open.
-      scope: { kind: 'team', teamId: 'team' },
-      active: 'team.agent',
-      onSelect: (key: string) => events.push(`open ${key}`),
-    } as never)
+    change = useSidebarModeNavigation(
+      (page) => events.push(`page ${page}`),
+      sections,
+      {
+        // The Tasks page, on its New task page: nothing open.
+        scope: { kind: 'team', teamId: 'team' },
+        active: 'team.agent',
+        onSelect: (key: string) => events.push(`open ${key}`),
+      } as never,
+      { current: null },
+    )
 
     return null
   }
@@ -51,6 +56,82 @@ test('switching to Bots opens its Bot in the same call, with no frame of the emp
     change!(0)
     // Both in the one call: React renders them together, so Bots never shows without its Bot.
     assert.deepEqual(events, ['page 0', 'open agent-session:bot-chat'])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test('external navigation follows the selected row without restoring the previous page selection', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const revealed: unknown[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: container as unknown as HTMLDivElement }
+  const Probe = ({ id, loading }: { id: string; loading: boolean }) => {
+    const rows = sections.map((section) => ({
+      ...section,
+      loading,
+      items: section.items.map((item) => ({ ...item, active: item.key === id })),
+    }))
+
+    useSidebarModeNavigation(
+      onPage,
+      rows,
+      {
+        scope: { kind: 'team', teamId: 'team' },
+        active: 'team.agent',
+        onSelect: () => assert.fail('must not navigate again'),
+      } as never,
+      ref,
+    )
+
+    return null
+  }
+  const render = (id: string, loading = false) =>
+    act(() => root.render(createElement(Probe, { id, loading })))
+
+  try {
+    for (const [attr, id] of [
+      ['data-pin-slot', 'bot-chat'],
+      ['data-task-reflow-key', 'task'],
+    ] as const) {
+      const row = dom.document.createElement('div')
+
+      row.setAttribute(attr, `agent-session:${id}`)
+      row.scrollIntoView = (options) => revealed.push([id, options])
+      container.append(row)
+    }
+    await render('agent-session:bot-chat')
+    await render('agent-session:task', true)
+    assert.deepEqual(pages, [0])
+    await render('agent-session:task')
+    await render('agent-session:task')
+    assert.deepEqual(pages, [0, 1])
+    assert.deepEqual(revealed, [
+      ['bot-chat', { block: 'nearest', inline: 'nearest' }],
+      ['task', { block: 'nearest', inline: 'nearest' }],
+    ])
   } finally {
     await act(() => root.unmount())
     await dom.happyDOM.close()
