@@ -11,7 +11,7 @@ import { agentName } from './agentPresentation'
 import { DeskArt } from './BoxDesk'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
-import { deskReadings } from './boxMetricsPresentation'
+import { clock, deskReadings } from './boxMetricsPresentation'
 import { NewAgentMenu } from './BoxParts'
 import { machineLine } from './boxPresentation'
 import { accountState, cliGroups } from './computerDetail'
@@ -66,11 +66,7 @@ function Account({
         {signedOut ? t('Not connected') : (away ?? t('Connected'))}
       </span>
       <div className="min-w-0">
-        {quota ? (
-          <RuntimeUsageRows quota={quota} inline />
-        ) : (
-          <span className="text-tertiary">—</span>
-        )}
+        <RuntimeUsageRows quota={quota} inline />
       </div>
       {signedOut && onSignIn ? (
         <button
@@ -100,40 +96,55 @@ function Machine({
   hostUpdate?: HostUpdate
 }) {
   const [confirming, setConfirming] = useState(false)
-  const { gauges } = deskReadings(device.metrics, metricsStatus)
+  const { gauges, status, tone } = deskReadings(device.metrics, metricsStatus)
+  const received = clock(device.metricsReceivedAt)
 
   return (
-    <div className="flex items-center gap-6 border-b border-line-control/60 px-6 py-[18px]">
-      <div className="relative h-[89px] w-[112px] shrink-0 overflow-hidden" aria-hidden>
-        <div className="absolute -left-[18px] -top-[81px] w-[300px] origin-top-left scale-[0.7]">
-          <DeskArt model={deskModel(device)} on={on} facing />
-        </div>
-      </div>
-      {gauges.map((gauge) => (
-        <div key={gauge.label} className="flex w-[184px] shrink-0 flex-col gap-1.5">
-          <div className="flex items-baseline justify-between text-[12px]">
-            <span className="text-secondary">{gauge.label}</span>
-            <span className="font-medium tabular-nums text-main">{gauge.value}</span>
+    <div
+      className={clsx(
+        'desk-readings border-b border-line-control/60 px-6 py-[18px]',
+        tone === 'stale' && 'is-stale',
+      )}
+    >
+      <div className="flex items-center gap-6">
+        <div className="relative h-[89px] w-[112px] shrink-0 overflow-hidden" aria-hidden>
+          <div className="absolute -left-[18px] -top-[81px] w-[300px] origin-top-left scale-[0.7]">
+            <DeskArt model={deskModel(device)} on={on} facing />
           </div>
-          <span className="desk-meter">
-            <i
-              className={clsx(gauge.percent !== null && gauge.percent >= 85 && 'is-high')}
-              style={{ transform: `scaleX(${String((gauge.percent ?? 0) / 100)})` }}
+        </div>
+        {gauges.map((gauge) => (
+          <div key={gauge.label} className="flex w-[184px] shrink-0 flex-col gap-1.5">
+            <div className="flex items-baseline justify-between text-[12px]">
+              <span className="text-secondary">{gauge.label}</span>
+              <span className="font-medium tabular-nums text-main">{gauge.value}</span>
+            </div>
+            <span className="desk-meter">
+              <i
+                className={clsx(gauge.percent !== null && gauge.percent >= 85 && 'is-high')}
+                style={{ transform: `scaleX(${String((gauge.percent ?? 0) / 100)})` }}
+              />
+            </span>
+            <span className="min-h-[17px] text-[11.5px] text-tertiary">{gauge.detail}</span>
+          </div>
+        ))}
+        {hostUpdate && (
+          <div className="flex w-[184px] shrink-0 flex-col items-start gap-1.5 text-[12px]">
+            <span className="text-secondary">{t('Update available')}</span>
+            <BoxHostUpdate
+              {...hostUpdate}
+              button
+              confirming={confirming}
+              onConfirmingChange={setConfirming}
             />
-          </span>
-          <span className="min-h-[17px] text-[11.5px] text-tertiary">{gauge.detail}</span>
-        </div>
-      ))}
-      {hostUpdate && (
-        <div className="flex w-[184px] shrink-0 flex-col items-start gap-1.5 text-[12px]">
-          <span className="text-secondary">{t('Update available')}</span>
-          <BoxHostUpdate
-            {...hostUpdate}
-            button
-            confirming={confirming}
-            onConfirmingChange={setConfirming}
-          />
-        </div>
+          </div>
+        )}
+      </div>
+      {tone !== 'live' && (
+        <p className="mt-3 text-[11.5px] text-tertiary">
+          {tone === 'stale' && received
+            ? t('{status} from {time}', { status, time: received })
+            : status}
+        </p>
       )}
     </div>
   )
@@ -190,11 +201,15 @@ export function ComputerDetailDialog({
       <div className="flex items-baseline justify-between px-6 pb-1.5 pt-4">
         <h3 className="text-[13px] font-medium text-main">{t('Runtimes')}</h3>
         <div className="flex items-baseline gap-4 text-[12px] text-tertiary">
-          {agents.length > 0 &&
-            t('{clis} CLIs · {accounts} accounts', {
-              clis: String(groups.length),
-              accounts: String(agents.length),
-            })}
+          {agents.length > 0 && (
+            <span>
+              {groups.length === 1 ? t('1 CLI') : t('{n} CLIs', { n: String(groups.length) })}
+              {' · '}
+              {agents.length === 1
+                ? t('1 account')
+                : t('{n} accounts', { n: String(agents.length) })}
+            </span>
+          )}
           <NewAgentMenu
             text
             device={device}

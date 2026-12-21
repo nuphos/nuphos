@@ -114,3 +114,23 @@ test('a computer with no runtime says so', async () => {
     await unmount()
   }
 })
+
+test('a single CLI with one account is counted in the singular', async () => {
+  const { container, unmount } = await mount([account('a', 'claude')], [])
+
+  try {
+    assert.match(text(container), /1 CLI · 1 account(?!s)/)
+  } finally {
+    await unmount()
+  }
+})
+
+test('a computer without readings says why instead of showing empty bars as live', async () => {
+  const { container, unmount } = await mount([account('a', 'claude')], [])
+
+  try {
+    assert.match(text(container), /Waiting for metrics/)
+  } finally {
+    await unmount()
+  }
+})
