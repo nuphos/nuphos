@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, test } from 'node:test'
@@ -240,22 +240,26 @@ test('a Grok that is signed out or missing reports nothing', async () => {
   }
 })
 
-/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. */
-function fakeAgy(answer: string): { dir: string; bin: string } {
+/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. Signed out, its
+ *  `usage` fails and `-p /usage` opens the browser, which it records in `opened`. */
+function fakeAgy(answer: string, signedIn = true): { dir: string; bin: string; opened: string } {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-agy-'))
   const bin = path.join(dir, 'agy')
+  const opened = path.join(dir, 'opened')
 
   writeFileSync(
     bin,
     `#!${process.execPath}
-const ok = process.argv.slice(2).join(' ') === '-p /usage --output-format json'
-if (!ok) process.exit(2)
+const args = process.argv.slice(2).join(' ')
+if (args === 'usage --json') process.exit(${signedIn ? 0 : 1})
+if (args !== '-p /usage --output-format json') process.exit(2)
+if (!${signedIn}) require('node:fs').writeFileSync(${JSON.stringify(opened)}, 'browser')
 process.stdout.write(${JSON.stringify(answer)})
 `,
     { mode: 0o755 },
   )
 
-  return { dir, bin }
+  return { dir, bin, opened }
 }
 
 test('asks Antigravity for its own /usage', async () => {
@@ -271,14 +275,15 @@ test('asks Antigravity for its own /usage', async () => {
   }
 })
 
-test('an Antigravity that is signed out or missing reports nothing', async () => {
-  const { dir, bin } = fakeAgy('Authentication required. Please visit the URL')
+test('an Antigravity that is signed out or missing reports nothing, and never opens a browser', async () => {
+  const { dir, bin, opened } = fakeAgy('{"status":"SUCCESS"}', false)
 
   try {
     assert.equal(
       await readAgentUsage('antigravity', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
       undefined,
     )
+    assert.equal(existsSync(opened), false)
     assert.equal(
       await readAgentUsage('antigravity', {
         HOME: dir,
