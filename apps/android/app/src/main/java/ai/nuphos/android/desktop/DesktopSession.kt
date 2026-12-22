@@ -56,7 +56,7 @@ internal class DesktopSession(
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
     @Volatile private var noRtc = false
-    /** Set when that reconnection, the app's own doing, must take back the control the person held. */
+    /** Set when a connection ended while the person held control, without them stopping it: the next one takes it back. */
     @Volatile private var resumeControl = false
     /** A picture was shown on this connection, or on an earlier one since the session started. */
     @Volatile private var shown = false
@@ -309,7 +309,7 @@ internal class DesktopSession(
                 }
                 override fun lost() {
                     // As Nuphos Desktop does: once it showed the desktop, the next connection is the WebSocket alone.
-                    if(active(owner) && live.get()) { noRtc=true; resumeControl=controlling; webSocket.cancel() }
+                    if(active(owner) && live.get()) { noRtc=true; webSocket.cancel() }
                 }
             }
             // Without the native library, or with servers it cannot use, the WebSocket keeps the desktop.
@@ -382,7 +382,7 @@ internal class DesktopSession(
             }
         } finally {
             refresh.cancel(); viewer.getAndSet(null)?.let { if(rtc===it) rtc=null; it.close() }; if(active(owner)) ws.cancel() else ws.close(1000,null); chunks.cancel()
-            if(active(owner)) { cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
+            if(active(owner)) { if(controlling) resumeControl=true; cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
         }
     }
     private fun ensureCurrent(owner: Int) { if(!active(owner)) throw CancellationException() }
