@@ -63,8 +63,9 @@ struct ConversationTriggers: View {
                             Task { await toggle(trigger, enabled: enabled) }
                         })) { EmptyView() }
                         .labelsHidden()
-                        .disabled(readOnly || trigger.canManage != true || pending.contains(trigger.id))
+                        .disabled(trigger.canManage != true || pending.contains(trigger.id))
                         .accessibilityLabel("Enable \(trigger.name)")
+                        .disabled(readOnly)
                     }
                 }
             }
