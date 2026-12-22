@@ -183,6 +183,9 @@ export function createPreviewRunState(args: {
 }): PreviewRunState {
   let current = args.run
   let handedOff = false
+  // Every stream the turn has run on. The bridge and the watcher both report each answer, and
+  // two answers can come before the watcher looks again: a stream already left is not taken back.
+  const streams = new Set([current.streamId])
   let frameConsumer: PreviewFrameConsumer | undefined
   const bindCurrent = () =>
     bindPreviewRunFrameBridge(current, args.userId, args.sessionId, (frame) => {
@@ -227,8 +230,7 @@ export function createPreviewRunState(args: {
       close()
     },
     onResume: (decision) => {
-      // Already on the stream the answer opened: the bridge and the watcher both report it.
-      if (decision.streamId !== undefined && decision.streamId === current.streamId) return false
+      if (decision.streamId !== undefined && streams.has(decision.streamId)) return false
       if (!current.done) {
         if (!decision.streamId) return false
         current.lastFinishReason = 'stop'
@@ -253,6 +255,7 @@ export function createPreviewRunState(args: {
       registerAgentRun(next)
       follow(next)
       current = next
+      streams.add(next.streamId)
       handedOff = true
       unbind = bindCurrent()
       appendAgentRunPhase(next, 'thinking')
