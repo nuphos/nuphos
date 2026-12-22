@@ -13,8 +13,8 @@ struct TranscriptList: UIViewControllerRepresentable {
     let composer: AnyView
     /// Centered where the rows go while there are none to show.
     let placeholder: AnyView
-    /// New rows slide in, rows that leave fade, and the rows on screen glide
-    /// to make room, as in Messages. Off, only a sent row comes in this way.
+    /// New rows fade in at their final position. Existing rows make room.
+    /// When disabled, only the submitted row fades in.
     var animatesArrivals = false
     /// Rows run on under the floating header and blur out there, as under
     /// any iOS 26 bar, instead of fading into a canvas band.
@@ -317,7 +317,8 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         } else if let anchor {
             restore(id: anchor.id, offset: anchor.offset)
         }
-        animateArrivals(moved: moves ? slide(from: before, leaving: leaving) : 0)
+        if moves { slide(from: before, leaving: leaving) }
+        animateArrivals()
     }
 
     private var lastJump: TranscriptJump?
@@ -402,10 +403,8 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         animateArrivals()
     }
 
-    /// New rows on screen fade in and rise from where the content was, or a
-    /// little below it. Rows that came in off screen just appear.
-    /// Presentation-only: never animate the layout, reading anchor, or offset.
-    private func animateArrivals(moved: CGFloat = 0) {
+    /// Fade visible arrivals in place without moving the reading anchor.
+    private func animateArrivals() {
         guard collection.bounds.height > 0, !arrivals.isEmpty else { return }
         for (index, row) in rows.enumerated() where arrivals.contains(row.id) {
             guard let cell = collection.cellForItem(at: IndexPath(item: index, section: 0)) else { continue }
@@ -414,15 +413,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             fade.toValue = 1
             fade.duration = 0.2
             fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            let arrival = CAAnimationGroup()
-            arrival.animations = [fade]
-            arrival.duration = fade.duration
-            if !UIAccessibility.isReduceMotionEnabled {
-                let lift = Self.glide(from: max(moved, 16))
-                arrival.animations?.append(lift)
-                arrival.duration = lift.duration
-            }
-            cell.layer.add(arrival, forKey: "sent-arrival")
+            cell.layer.add(fade, forKey: "sent-arrival")
         }
         arrivals.removeAll()
     }
@@ -448,8 +439,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
 
     /// The rows on screen glide from where they were to where the update put
     /// them, together, and the rows it removed shrink and fade on the way.
-    /// Returns how far the content moved up.
-    private func slide(from before: [String: CGFloat], leaving: [UIView]) -> CGFloat {
+    private func slide(from before: [String: CGFloat], leaving: [UIView]) {
         let after = onScreen()
         // The lowest row on screen both times: the change is below it.
         let moved = after.filter { before[$0.key] != nil }.max { $0.value < $1.value }.map { before[$0.key]! - $0.value } ?? 0
@@ -470,18 +460,16 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
                 if motion { picture.transform = CGAffineTransform(translationX: 0, y: -moved).scaledBy(x: 0.8, y: 0.8) }
             } completion: { _ in picture.removeFromSuperview() }
         }
-        return moved
     }
 
-    /// A spring of about 0.3 s from `y` points below to where the row is.
-    private static func glide(from y: CGFloat) -> CASpringAnimation {
-        let spring = CASpringAnimation(perceptualDuration: 0.3, bounce: 0.1)
-        spring.keyPath = "transform.translation.y"
-        spring.fromValue = y
-        spring.toValue = 0
-        spring.isAdditive = true
-        spring.duration = spring.settlingDuration
-        return spring
+    private static func glide(from y: CGFloat) -> CABasicAnimation {
+        let glide = CABasicAnimation(keyPath: "transform.translation.y")
+        glide.fromValue = y
+        glide.toValue = 0
+        glide.isAdditive = true
+        glide.duration = 0.2
+        glide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        return glide
     }
 
     /// The end of the content.
@@ -723,8 +711,8 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         fixture.append(.user(id: "user.sent", messageId: "sent", text: "A newly sent question", images: []))
         apply("user.sent")
         let sentCell = collection.cellForItem(at: IndexPath(item: fixture.count - 1, section: 0))
-        check("sent_transition", sentCell?.layer.animation(forKey: "sent-arrival") != nil,
-              "presentation-only spring")
+        let arrival = sentCell?.layer.animation(forKey: "sent-arrival") as? CABasicAnimation
+        check("sent_transition", arrival?.keyPath == "opacity", "fade in place")
         // A send sits at the end, above the composer, like any message.
         var sendingError: CGFloat = 0
         let sendingProbe = TranscriptFrameProbe { [unowned self] in sendingError = max(sendingError, abs(distanceToEnd)) }
