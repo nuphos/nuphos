@@ -73,7 +73,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     private lazy var composerHeight = composerFrame.heightAnchor.constraint(equalToConstant: 0)
     private let composerContainer = ComposerContainer()
     private let latestButton = UIButton(type: .system)
-    private let topFade = CanvasFade(edge: .top)
+    private let topFade = CanvasFade()
     private let keyboardFill = UIView()
     var swipeAction: ((ChatRow) -> (() -> Void)?)? {
         didSet { swipe.isEnabled = swipeAction != nil }
@@ -1058,16 +1058,12 @@ private final class CanvasFade: UIView {
     static let fade: CGFloat = 16
     private let gradient = CAGradientLayer()
 
-    init(edge: UIRectEdge) {
+    init() {
         super.init(frame: .zero)
         backgroundColor = UIColor(Theme.chatCanvas)
         isUserInteractionEnabled = false
         translatesAutoresizingMaskIntoConstraints = false
         gradient.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
-        if edge == .bottom {
-            gradient.startPoint = CGPoint(x: 0.5, y: 1)
-            gradient.endPoint = CGPoint(x: 0.5, y: 0)
-        }
         layer.mask = gradient
     }
 

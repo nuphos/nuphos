@@ -122,7 +122,7 @@ struct AgentSummaryPanel: View {
                         ForEach(triggers) { trigger in
                             Button { showTriggers = true } label: {
                                 summaryRow(trigger.name, subtitle: trigger.enabled ? trigger.schedule : "Paused", icon: "clock")
-                            }.buttonStyle(.plain).disabled(!session.canManage)
+                            }.buttonStyle(.plain)
                             .accessibilityIdentifier("summary-trigger-\(trigger.id)")
                         }
                     }
@@ -212,7 +212,8 @@ struct AgentSummaryPanel: View {
                 }
             }
             .sheet(isPresented: $showTriggers) {
-                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token, onEdit: editTrigger)
+                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                     readOnly: !session.canManage, onEdit: editTrigger)
             }
         }
     }

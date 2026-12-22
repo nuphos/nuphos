@@ -18,10 +18,7 @@ final class ComposerSettingsUITests: XCTestCase {
             XCTAssertTrue(app.buttons["composer.setting.\(row)"].waitForExistence(timeout: 5), "The settings have no \(row)")
         }
         XCTAssertTrue(app.staticTexts["Permissions"].exists, "The settings have no Permissions")
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Composer settings"
-        shot.lifetime = .keepAlways
-        add(shot)
+        capture("Composer settings")
 
         // A row pushes its picker within the same sheet.
         app.buttons["composer.setting.Computers"].tap()
@@ -47,18 +44,31 @@ final class ComposerSettingsUITests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
         composer.typeText("Draft")
+        capture("typing-draft")
         app.buttons["Composer settings"].tap()
         XCTAssertTrue(app.staticTexts["Effort"].waitForExistence(timeout: 10))
+        capture("task-settings")
         for row in ["Runtime", "Model", "Credentials", "Computers"] {
-            XCTAssertTrue(app.buttons["composer.setting.\(row)"].isHittable, "Cannot reach \(row)")
+            let button = app.buttons["composer.setting.\(row)"]
+            XCTAssertTrue(button.isHittable, "Cannot reach \(row)")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame), "\(row) is clipped at \(button.frame)")
         }
         app.buttons["composer.setting.Model"].tap()
         XCTAssertTrue(app.navigationBars["Model"].waitForExistence(timeout: 5))
+        capture("model-picker")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: composer)
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         XCTAssertEqual(composer.value as? String, "Draft")
+        capture("returned-draft")
+    }
+
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     private func launch(newTask: Bool = false) throws -> XCUIApplication {

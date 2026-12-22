@@ -80,7 +80,13 @@ final class ChatComposerLayoutUITests: XCTestCase {
     /// The share of pixels in `rect` (points) where some channel differs by more than `by`.
     private func changed(_ a: XCUIScreenshot, _ b: XCUIScreenshot, in rect: CGRect, width: CGFloat, by threshold: Int = 8) -> Double {
         func pixels(_ shot: XCUIScreenshot) -> [UInt8] {
-            let image = shot.image.cgImage!, scale = CGFloat(image.width) / width
+            // A landscape screenshot can store portrait pixels with an orientation tag.
+            // Draw it upright before cropping in the window's coordinate space.
+            let source = shot.image
+            let upright = source.imageOrientation == .up ? source : UIGraphicsImageRenderer(
+                size: source.size, format: source.imageRendererFormat
+            ).image { _ in source.draw(at: .zero) }
+            let image = upright.cgImage!, scale = CGFloat(image.width) / width
             let crop = image.cropping(to: CGRect(x: rect.minX * scale, y: rect.minY * scale,
                                                          width: rect.width * scale, height: rect.height * scale).integral)!
             var bytes = [UInt8](repeating: 0, count: crop.width * crop.height * 4)

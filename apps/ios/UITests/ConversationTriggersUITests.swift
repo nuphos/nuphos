@@ -3,8 +3,8 @@ import XCTest
 final class ConversationTriggersUITests: XCTestCase {
     /// The email Trigger is read last, from the list opened again from the title,
     /// because Edit closes the sheet.
-    func testTaskSummaryOpensTriggersWhoseRowsOpenTheirDetailsAndEditStartsAMessage() {
-        let app = openTriggers()
+    func testTaskSummaryOpensTriggersWhoseRowsOpenTheirDetailsAndEditStartsAMessage() throws {
+        let app = try openTriggers()
         XCTAssertTrue(app.switches["Enable Production alerts"].exists)
         XCTAssertTrue(app.switches["Enable Weekly dependency review"].exists)
         shoot("triggers-2096-ios")
@@ -42,10 +42,32 @@ final class ConversationTriggersUITests: XCTestCase {
         shoot("trigger-email-details-5721-ios")
     }
 
-    private func openTriggers() -> XCUIApplication {
-        let fixture = URL(filePath: #filePath)
+    func testReadOnlyTaskCanInspectTriggersWithoutEditing() throws {
+        let app = try openTriggers(readOnly: true)
+        XCTAssertFalse(app.switches["Enable Weekly dependency review"].firstMatch.isEnabled)
+        app.buttons["trigger-row-digest"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["trigger-instruction"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["trigger-edit"].exists)
+    }
+
+    private func openTriggers(readOnly: Bool = false) throws -> XCUIApplication {
+        var fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/conversation-triggers-responses.json")
+        if readOnly {
+            var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+            let route = "GET /agent/conversations/push-a"
+            var entry = try XCTUnwrap(responses[route] as? [String: Any])
+            var detail = try XCTUnwrap(entry["body"] as? [String: Any])
+            detail["isOwner"] = false
+            detail["readOnly"] = true
+            entry["body"] = detail
+            responses[route] = entry
+            let copy = FileManager.default.temporaryDirectory.appending(path: "viewer-\(UUID().uuidString).json")
+            try JSONSerialization.data(withJSONObject: responses).write(to: copy)
+            addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+            fixture = copy
+        }
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-AppleInterfaceStyle", "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
