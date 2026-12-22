@@ -19,7 +19,8 @@ struct DesktopReconnectTests {
         try await until("the desktop shows") { session.phase == .live }
         relay.drop(0)
 
-        try await until("a third connection opens", within: 12) { relay.connections >= 2 }
+        // The first open succeeded, the second got a 404, so the second connection is the third open.
+        try await until("the second connection is live again", within: 12) { relay.connections >= 2 && session.phase == .live }
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
     }
 
