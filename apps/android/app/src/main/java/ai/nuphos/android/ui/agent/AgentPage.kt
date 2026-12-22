@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -248,10 +250,21 @@ fun AgentPage(
         // opens (and on resume) runs quietly, so the page does not open on a refresh animation.
         var pulled by remember(store) { mutableStateOf(false) }
         LaunchedEffect(store.isRefreshing) { if (!store.isRefreshing) pulled = false }
+        val pullState = rememberPullToRefreshState()
+        val pullRefreshing = pulled && store.isRefreshing && !showInitialLoading
         PullToRefreshBox(
-            isRefreshing = pulled && store.isRefreshing && !showInitialLoading,
+            isRefreshing = pullRefreshing,
             onRefresh = { store.refresh(); pulled = store.isRefreshing },
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("chat-history-refresh"),
+            state = pullState,
+            // The list runs under Home's floating top bar, so the spinner comes down from below it.
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = pullRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = LocalNuphosChromeInsets.current.calculateTopPadding()),
+                )
+            },
         ) {
             when {
                 showInitialLoading || autoLoadingMore -> {
