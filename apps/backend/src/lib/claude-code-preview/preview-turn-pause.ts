@@ -32,10 +32,10 @@ export async function watchPreviewTurnPauses(watcher: PreviewPauseWatcher): Prom
       const pending = await listPendingPreviewWaits(watcher.userId, watcher.sessionId)
 
       for (const wait of pending) {
-        // The permission bridge owns these: the turn stays live while it waits.
-        if (wait.kind === 'agent-permission' || seen.has(wait.waitId)) continue
+        if (seen.has(wait.waitId)) continue
         seen.set(wait.waitId, wait)
-        await watcher.onPause(wait)
+        // The turn stays live while a runtime or a Nuphos tool asks: only the answer moves it.
+        if (wait.kind !== 'agent-permission') await watcher.onPause(wait)
       }
       for (const [waitId, wait] of seen) {
         if (resolved.has(waitId)) continue
