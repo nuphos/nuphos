@@ -147,8 +147,17 @@ describe('plainText', () => {
     expect(plainText('Run\n~~~sh\nnpm i\n~~~\ndone')).toBe('Run (code) done')
   })
 
+  test('takes ~~~ as a fence only at a line start', () => {
+    expect(plainText('x ~~~~y~~~~ z')).toBe('x ~~~~y~~~~ z')
+    expect(plainText('Done~~~ The deploy is live')).toBe('Done~~~ The deploy is live')
+    expect(plainText('好的~~~ 已經幫你部署完成了')).toBe('好的~~~ 已經幫你部署完成了')
+    expect(plainText('Range 1~~~3')).toBe('Range 1~~~3')
+    expect(plainText('Run\n~~~~sh\nnpm i\n~~~~\ndone')).toBe('Run (code) done')
+  })
+
   test('drops a code block or link URL that a cut left open', () => {
     expect(plainText('Run\n```sh\nnpm i')).toBe('Run (code)')
+    expect(plainText('Run\n~~~sh\nnpm i')).toBe('Run (code)')
     expect(plainText('See [docs](https://x.io/do')).toBe('See docs')
   })
 })
