@@ -51,8 +51,15 @@ describe('approveAppForComputerUse', () => {
     expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
     const card = frames[0]?.toolCallId
 
+    // A runtime's own kind of prompt, so the Bot chat, Slack and Discord can answer it.
     expect(waits).toEqual([
-      { userId: 'u1', sessionId: 's1', waitId: card, kind: 'authorization-rule' },
+      {
+        userId: 'u1',
+        sessionId: 's1',
+        kind: 'agent-permission',
+        ref: card,
+        toolCall: { title: request.message, input: { app: 'finder' } },
+      },
     ])
 
     expect(frames.map((frame) => frame.type)).toEqual([
@@ -62,7 +69,8 @@ describe('approveAppForComputerUse', () => {
     ])
 
     expect(frames[0]).toMatchObject({ input: { title: request.message } })
-    expect(frames[1]).toMatchObject({ toolCallId: card, approvalId: card })
+    expect(frames[1]).toMatchObject({ toolCallId: card, approvalId: 'openab:w' })
+    expect(frames[1]?.options).toContainEqual(expect.objectContaining({ kind: 'allow_once' }))
   })
 
   test('a rejection or an unanswered card is not an approval', async () => {
@@ -145,7 +153,13 @@ describe('approvedFirst', () => {
 
       expect(result.isError).toBeUndefined()
       expect(ran).toEqual(['local_exec ls'])
-      expect(waits).toHaveLength(1)
+      expect(waits).toEqual([
+        expect.objectContaining({
+          kind: 'agent-permission',
+          ref: frames[0]?.toolCallId,
+          toolCall: { title: 'local_exec', input: { command: 'ls' } },
+        }),
+      ])
       expect(frames.map((frame) => frame.type)).toEqual([
         'tool-input-available',
         'tool-approval-request',
