@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { artifactSourceSchema, reuseArtifactBoard } from '@/lib/agent/board-artifact-source'
 import { placeBoard } from '@/lib/agent/board-folder-placement'
 import {
   createItemSchema,
@@ -41,6 +42,8 @@ const boardSchema = z
       .optional(),
   })
   .strict()
+// Only a save from an artifact sets the source; metadata edits never change it.
+const createSchema = boardSchema.extend({ source: artifactSourceSchema.optional() }).strict()
 const metadataSchema = boardSchema.partial().refine((input) => Object.keys(input).length > 0)
 const positionSchema = z
   .object({ before: anchorSchema, folderId: anchorSchema.optional() })
@@ -63,10 +66,7 @@ function boardFilter(c: BoardContext) {
   }
 }
 
-type BoardSummaryFields = Pick<
-  Board,
-  '_id' | 'title' | 'botId' | 'folderId' | 'position' | 'pinnedAt' | 'createdAt' | 'updatedAt'
->
+type BoardSummaryFields = Omit<Board, 'teamId' | 'html' | 'items' | 'runners' | 'deletedAt'>
 
 function summary(board: BoardSummaryFields) {
   return {
@@ -76,6 +76,7 @@ function summary(board: BoardSummaryFields) {
     folderId: board.folderId ?? null,
     position: board.position ?? null,
     pinnedAt: board.pinnedAt ?? null,
+    source: board.source ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   }
@@ -112,6 +113,7 @@ boardsRoutes.get('/', async (c) => {
       folderId: 1,
       position: 1,
       pinnedAt: 1,
+      source: 1,
       createdAt: 1,
       updatedAt: 1,
     })
@@ -121,10 +123,13 @@ boardsRoutes.get('/', async (c) => {
   return c.json({ boards: rows.map(summary) })
 })
 
-boardsRoutes.post('/', edit, zv('json', boardSchema), async (c) => {
+boardsRoutes.post('/', edit, zv('json', createSchema), async (c) => {
   const input = c.req.valid('json')
 
   await checkBot(c, input.botId)
+  const saved = await reuseArtifactBoard(c.get('teamId'), c.get('userId'), input)
+
+  if (saved) return c.json({ ...summary(saved), html: saved.html, updated: true })
   const now = new Date()
   const board: Board = {
     ...input,

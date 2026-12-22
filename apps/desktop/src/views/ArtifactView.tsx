@@ -149,7 +149,9 @@ export function ArtifactView({
             // A design runs its screens' scripts; a file's preview never does.
             onAddToDesign={onOpenDesign && !file ? () => setAddingToDesign(true) : undefined}
             onSaveToBoards={
-              file ? undefined : () => void saveToBoards(api.boardsCreate, teamId, current)
+              file
+                ? undefined
+                : () => void saveToBoards(api.boardsCreate, teamId, current, conversationId)
             }
           />
           {onOpenDesign && addingToDesign && !file && (

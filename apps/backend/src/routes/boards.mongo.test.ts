@@ -200,6 +200,41 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
     expect((await request('PATCH', item, { version: 2, data: {} })).status).toBe(409)
   })
 
+  test('saving the same artifact again updates its Board instead of adding a copy', async () => {
+    const source = { sessionId: BOT, artifactId: 'tracker' }
+    const save = (html: string, actor = EDITOR) =>
+      request('POST', path, { title: 'Tracker', html, source }, actor)
+    const first = await save('<p>v1</p>')
+    const board = (await first.json()) as { id: string; source: unknown }
+
+    expect(first.status).toBe(201)
+    expect(board.source).toEqual(source)
+    await request('PATCH', `${path}/${board.id}`, { title: 'Renamed' })
+    await request('POST', `${path}/${board.id}/items`, { data: { done: true } })
+
+    const second = await save('<p>v2</p>')
+
+    expect(second.status).toBe(200)
+    expect(await second.json()).toMatchObject({
+      id: board.id,
+      title: 'Renamed',
+      html: '<p>v2</p>',
+      updated: true,
+    })
+    const items = (await (await request('GET', `${path}/${board.id}/items`)).json()) as {
+      items: unknown[]
+    }
+
+    expect(items.items).toHaveLength(1)
+    // Only someone who can read the chat may name it as a source.
+    expect((await save('<p>x</p>', ADMIN)).status).toBe(404)
+    expect((await request('DELETE', `${path}/${board.id}`)).status).toBe(204)
+    const third = await save('<p>v3</p>')
+
+    expect(third.status).toBe(201)
+    expect(((await third.json()) as { id: string }).id).not.toBe(board.id)
+  })
+
   test('a conversation bearer can create and read Boards in its own team', async () => {
     const mint = (credentialLimit?: Record<string, string[]>) =>
       mintPreviewMcpToken({
