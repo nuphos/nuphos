@@ -67,6 +67,7 @@ import { resumeLocalSetupSync } from './main/local-setup-watch'
 import { initMainLocale, onMainLocaleChange } from './main/i18n-electron.ts'
 import { installApplicationMenu } from './main/menu'
 import { applyAppIcon, readAppIcon, setDockBadge } from './main/app-icon'
+import { acquireInstanceLock } from './main/instance-lock'
 import { teardownOnQuit } from './main/quit-teardown'
 import { readPersistedThemeSource } from './main/theme'
 import { disposePointAndAsk, initPointAndAsk } from './main/point-and-ask'
@@ -131,18 +132,20 @@ if (!isDev) {
 // delivered to the running window via `second-instance` instead of starting a
 // duplicate process.
 const claimIntro = prepareFirstLaunch(userDataDir)
-const gotInstanceLock = app.requestSingleInstanceLock()
+const instanceLock = acquireInstanceLock(app, userDataDir)
 
 // Only with the lock: it ends the Crashpad handlers a quit Nuphos left behind (#4708).
-if (gotInstanceLock) watchCrashes()
-else app.quit()
+void instanceLock.then((got) => {
+  if (got) watchCrashes()
+  else app.quit()
+})
 
-let firstLaunchPending = gotInstanceLock && (isDev || claimIntro())
+let firstLaunchPending = instanceLock.then((got) => got && (isDev || claimIntro()))
 
 ipcMain.handle('app:claimFirstLaunchIntro', () => {
   const showIntro = firstLaunchPending
 
-  firstLaunchPending = false
+  firstLaunchPending = Promise.resolve(false)
 
   return showIntro
 })
@@ -200,7 +203,8 @@ teardownOnQuit(app, () => {
 
 app
   .whenReady()
-  .then(() => {
+  .then(async () => {
+    if (!(await instanceLock)) return
     routeFetchThroughChromium(net)
     // Before any window exists: web-contents-created only fires for contents created
     // after registration, or the first window never gets the will-attach-webview hook.

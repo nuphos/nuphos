@@ -5,8 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { before, beforeEach, mock, test } from 'node:test'
 
-import { teardownOnQuit } from './quit-teardown.ts'
-
 import type * as UpdaterModule from './updater.ts'
 
 const userData = mkdtempSync(join(tmpdir(), 'updater-test-'))
@@ -78,12 +76,10 @@ class FakeUpdater extends EventEmitter {
   }
 
   quitAndInstall() {
-    this.log.push(lockHeld ? 'quit with the single-instance lock held' : 'quit')
+    this.log.push('quit')
   }
 }
 
-/** Whether this app still holds the single-instance lock a new copy would ask for. */
-let lockHeld = true
 let fake: FakeUpdater
 let updater: typeof UpdaterModule
 let loads = 0
@@ -93,13 +89,7 @@ before(() => {
   Object.defineProperty(process, 'arch', { value: 'arm64' })
   mock.module('electron', {
     namedExports: {
-      app: {
-        getVersion: () => running,
-        getPath: () => userData,
-        releaseSingleInstanceLock: () => {
-          lockHeld = false
-        },
-      },
+      app: { getVersion: () => running, getPath: () => userData },
       autoUpdater: squirrel,
       // Every state the app shows goes into the log, in order with the update work.
       BrowserWindow: {
@@ -131,7 +121,6 @@ before(() => {
 })
 
 beforeEach(() => {
-  lockHeld = true
   cloud = true
   running = '0.113.0'
   rmSync(restartFile, { force: true })
@@ -179,30 +168,9 @@ test('an update is offered only once Squirrel.Mac has staged it', async () => {
 test('restart with no check, download or Squirrel staging in flight', async () => {
   await launchWithReadyUpdate()
   updater.installUpdate()
-  await settle()
 
   assert.deepEqual(fake.log, ['quit'])
   assert.equal(recordedRestart(), '0.113.1')
-})
-
-test('the restart launches the new copy only after the runtime is stopped and the lock released (#7907)', async () => {
-  await launchWithReadyUpdate()
-  let finish: (() => void) | undefined
-
-  teardownOnQuit({ on: mock.fn(), quit: mock.fn() } as never, () => {
-    fake.log.push('stop runtime')
-
-    return new Promise<void>((resolve) => {
-      finish = resolve
-    })
-  })
-  updater.installUpdate()
-  await settle()
-  assert.deepEqual(fake.log, ['stop runtime'])
-  finish?.()
-  await settle()
-
-  assert.deepEqual(fake.log, ['stop runtime', 'quit'])
 })
 
 test('a check while an update is ready, with nothing newer, leaves it on offer', async () => {
@@ -229,7 +197,6 @@ test('a newer release downloads in the background, and the restart installs it',
   updater.checkForUpdates()
   await settle()
   updater.installUpdate()
-  await settle()
 
   assert.deepEqual(fake.log, [
     'check',
@@ -262,7 +229,6 @@ test('Squirrel.Mac fails to stage: an error, and nothing to restart into', async
   updater.checkForUpdates()
   await settle()
   updater.installUpdate()
-  await settle()
 
   assert.equal(updater.getUpdaterState().kind, 'error')
   assert.equal(fake.log.includes('quit'), false)
@@ -302,7 +268,6 @@ test('a poll and a click at once run one check', async () => {
 test('a restart that comes back older says the update did not install, once', async () => {
   await launchWithReadyUpdate()
   updater.installUpdate()
-  await settle()
   // The installer failed: the next launch still runs 0.113.0.
   await launch()
 
@@ -325,7 +290,6 @@ test('a launch on the target or a newer version is not a failed restart', async 
     running = '0.113.0'
     await launchWithReadyUpdate()
     updater.installUpdate()
-    await settle()
     // Installed as planned, or upgraded by hand past it.
     running = version
     await launch()
@@ -352,7 +316,6 @@ test('a click on a self-hosted backend checks, downloads, and the restart instal
   updater.checkForUpdates(true)
   await settle()
   updater.installUpdate()
-  await settle()
 
   assert.deepEqual(fake.log, [
     'show checking',
@@ -393,7 +356,6 @@ test('switching away from Cloud stops background checks, and the update on disk 
   cloud = false
   updater.checkForUpdates()
   updater.installUpdate()
-  await settle()
   await settle()
   assert.deepEqual(fake.log, ['quit'])
 })

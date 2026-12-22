@@ -11,7 +11,6 @@ import { isNuphosCloud } from '../api-endpoint.ts'
 import { appLocation, bundlePath, readOnlyLocation } from './app-location.ts'
 import { startAutoInstall } from './auto-update-electron.ts'
 import { isDev } from './env.ts'
-import { tearDownNow } from './quit-teardown.ts'
 import { configureStableUpdateChannel } from './updater-channel.ts'
 import {
   classifyUpdaterError,
@@ -164,18 +163,6 @@ export function installUpdate() {
   }
   // quitAndInstall closes every window before before-quit fires.
   markAppQuitting()
-  void relaunch()
-}
-
-async function relaunch() {
-  // quitAndInstall launches the new copy before this one quits (the AppImage one does), so
-  // it must find the runtime stopped and the single-instance lock free, or it exits (#7907).
-  try {
-    await tearDownNow()
-  } catch {
-    // A failed teardown must not keep the update from installing.
-  }
-  app.releaseSingleInstanceLock()
   autoUpdater.quitAndInstall()
 }
 
