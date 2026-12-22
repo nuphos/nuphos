@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { findSecretBearingContent } from '../agent/memory-native/store/shared'
 
+import { HIDDEN } from './hidden-chars.fixture'
 import {
   findEmbeddedSecret,
   findSecrets,
@@ -11,17 +12,6 @@ import {
   redactTokenShapesSync,
 } from './scan'
 import { scanView } from './scan-view'
-
-const HIDDEN: Record<string, string> = {
-  'zero width space': '\u200B',
-  'zero width non-joiner': '\u200C',
-  'zero width joiner': '\u200D',
-  'word joiner': '\u2060',
-  'byte order mark': '\uFEFF',
-  'right-to-left mark': '\u200F',
-  'soft hyphen': '\u00AD',
-  'language tag': '\u{E0041}',
-}
 
 // [name, text around the token, token]. The hidden character goes inside the token.
 const TOKENS: [string, string, string][] = [
@@ -112,6 +102,7 @@ describe('text without secrets stays byte-identical', () => {
     '日本語のテキストと中文內容，沒有任何密碼。',
     'مرحبا بالعالم \u200F שלום עולם \u200E mixed',
     'soft\u00ADhyphen and zero\u200Bwidth and \uFEFFbom',
+    'emoji \uFE0F ❤️ ☀️ with selectors',
     'আমি বাংলা বলি ক্ষ and हिन्दी \u200D joiner',
   ]
 

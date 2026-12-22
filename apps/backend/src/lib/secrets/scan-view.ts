@@ -1,11 +1,11 @@
 // Invisible format characters (zero-width space and joiners, word joiner, BOM,
-// soft hyphen, directional marks and the rest of Unicode category Cf) render as
+// soft hyphen, directional marks, the rest of Unicode category Cf and variation selectors) render as
 // nothing, yet they split a token as far as a pattern is concerned. The
 // scanners therefore read a view of the text without them and map each range
 // back, so redaction still edits the original string.
 
-const HIDDEN_TEST = /[\p{Cf}\u00AD]/u
-const HIDDEN_ALL = /[\p{Cf}\u00AD]/gu
+const HIDDEN_TEST = /[\p{Cf}\u00AD\p{Variation_Selector}]/u
+const HIDDEN_ALL = /[\p{Cf}\u00AD\p{Variation_Selector}]/gu
 
 type Bounds = readonly [number, number]
 
