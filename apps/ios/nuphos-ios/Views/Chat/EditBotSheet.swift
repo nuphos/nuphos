@@ -104,7 +104,7 @@ struct EditBotSheet: View {
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { commit() }.disabled(trimmed.isEmpty || trimmed.count > 120 || saving)
                 }

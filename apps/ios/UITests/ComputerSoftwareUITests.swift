@@ -111,7 +111,10 @@ final class ComputerSoftwareUITests: XCTestCase {
         XCTAssertFalse(app.buttons["update-runtime"].exists, "Update is offered with nothing to update")
         attach(app, "6 Up to date")
         close(app)
-        XCTAssertTrue(chip.images["Software"].waitForExistence(timeout: 10), "The header still offers Update")
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 10), "The header still offers Update")
+        app.buttons["actions-device:pc-1"].tap()
+        app.buttons["software-menu-device:pc-1"].tap()
+        XCTAssertTrue(text(app, "Up to date").waitForExistence(timeout: 10))
     }
 
     func testOneItIsSharedWithUpdatesIt() throws {
