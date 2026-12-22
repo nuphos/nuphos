@@ -64,7 +64,10 @@ async function wait(ms: number) {
 /** Mounts the composer's @ menu over `scope` and hands `check` a way to type into it. */
 async function inComposer(
   scope: Parameters<typeof import('./useComposerMentions').useComposerMentions>[2],
-  check: (type: (text: string) => Promise<string>) => Promise<void>,
+  check: (
+    type: (text: string) => Promise<string>,
+    press: (key: string) => Promise<boolean>,
+  ) => Promise<void>,
 ) {
   const dom = new Window()
   const values = {
@@ -93,6 +96,7 @@ async function inComposer(
 
   editorRef.current = editor
   let onInput = () => {}
+  let onKeyDown!: (e: never) => boolean
   const Probe = () => {
     const mentions = useComposerMentions(editorRef, () => {}, scope, {
       options: { devices: [{ deviceId: 'd1', label: 'Build box', platform: 'linux' }] },
@@ -101,18 +105,31 @@ async function inComposer(
     } as never)
 
     onInput = mentions.onInput
+    onKeyDown = mentions.onKeyDown
 
     return mentions.ui
   }
   /** Types `text` into the composer, caret at its end. */
   const type = async (text: string) => {
-    editor.textContent = text
+    // Typing keeps the editor's text node, which is how Escape remembers its `@`.
+    if (editor.firstChild) (editor.firstChild as Text).data = text
+    else editor.textContent = text
     const node = editor.firstChild as Text
 
     window.getSelection()?.collapse(node, text.length)
     await act(async () => onInput())
 
     return document.body.textContent ?? ''
+  }
+  /** Presses `key` in the composer; true when the menu took it. */
+  const press = async (key: string) => {
+    let taken = false
+
+    await act(async () => {
+      taken = onKeyDown({ key, nativeEvent: {}, preventDefault: () => {} } as never)
+    })
+
+    return taken
   }
   const root = createRoot(container)
 
@@ -124,7 +141,7 @@ async function inComposer(
     )
     // The composer reads what the menu offers as it opens, before any @.
     await wait(200)
-    await check(type)
+    await check(type, press)
   } finally {
     await act(() => root.unmount())
     await dom.happyDOM.close()
@@ -166,4 +183,19 @@ test("a group's own agents are offered, found by name even with an apostrophe", 
       assert.match(await type("@Pan's"), /Pan's Engineer/)
     },
   )
+})
+
+test('a space narrows the menu, Enter after it sends and Escape keeps it closed', async () => {
+  await inComposer({ teamId: 'team', sessionId: 'here' }, async (type, press) => {
+    assert.match(await type('@Deploy ag'), /Deploy agent/)
+    assert.doesNotMatch(await type('@Deploy the docs'), /Deploy agent/)
+
+    assert.match(await type('@Deploy '), /Deploy agent/)
+    assert.equal(await press('Enter'), false, 'nothing is picked right after a space')
+
+    await type('@Dep')
+    assert.equal(await press('Escape'), true)
+    assert.doesNotMatch(await type('@Deploy'), /Deploy agent/, 'the same @ stays closed')
+    assert.match(await type('and @Deploy'), /Deploy agent/, 'another @ opens the menu')
+  })
 })

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { api } from '../../../api'
 import { t } from '../../../i18n'
@@ -60,6 +60,9 @@ export function useComposerMentions(
   } | null>(null)
   const [uninvited, setUninvited] = useState<TeamMember[]>([])
   const [computerUse, setComputerUse] = useState<ComputerUseRequest | null>(null)
+  // Escape keeps the menu closed for that `@`; another one opens it again.
+  const mentionAt = useRef<{ node: Text; at: number } | null>(null)
+  const dismissedAt = useRef<{ node: Text; at: number } | null>(null)
   // Everything the menu offers is read once and kept fresh in the background —
   // the Chats are the sidebar's own list — and every keystroke only filters it,
   // so the menu opens complete, never section by section.
@@ -111,9 +114,18 @@ export function useComposerMentions(
     const caret = el && caretText(el)
     const next = caret && scope ? mentionQuery(caret.node.data.slice(0, caret.offset)) : null
 
-    setQuery(next)
-    setActive(0)
-    if (next === null || !el || !caret) return
+    mentionAt.current =
+      next !== null && caret ? { node: caret.node, at: caret.offset - next.length - 1 } : null
+    const dismissed =
+      Boolean(next) &&
+      dismissedAt.current?.node === mentionAt.current?.node &&
+      dismissedAt.current?.at === mentionAt.current?.at
+
+    if (!dismissed) dismissedAt.current = null
+    setQuery(dismissed ? null : next)
+    // After a space nothing is picked yet, so Enter sends the text as typed.
+    setActive(next !== null && /\s$/.test(next) ? -1 : 0)
+    if (next === null || dismissed || !el || !caret) return
     const range = document.createRange()
 
     range.setStart(caret.node, caret.offset)
@@ -167,10 +179,18 @@ export function useComposerMentions(
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const step = e.key === 'ArrowDown' ? 1 : -1
 
-      setActive((index) => (index + step + matches.length) % matches.length)
+      setActive(
+        (index) => (Math.max(index, step > 0 ? -1 : 0) + step + matches.length) % matches.length,
+      )
     } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+      if (active < 0) {
+        setQuery(null)
+
+        return false
+      }
       select(matches[active] ?? matches[0])
     } else if (e.key === 'Escape') {
+      dismissedAt.current = mentionAt.current
       setQuery(null)
     } else return false
     e.preventDefault()

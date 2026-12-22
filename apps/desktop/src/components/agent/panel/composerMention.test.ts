@@ -29,7 +29,12 @@ test('a mention starts at a line start or after whitespace, never inside a word'
   assert.equal(mentionQuery('hey @ali'), 'ali')
   assert.equal(mentionQuery('line\n@bo'), 'bo')
   assert.equal(mentionQuery('mail me at a@b'), null)
-  assert.equal(mentionQuery('@alice done'), null)
+  // A space no longer ends the query: the menu closes because nothing matches it.
+  assert.equal(mentionQuery('@alice done'), 'alice done')
+  assert.deepEqual(
+    matchMembers([member('a', 'Alice Chen', 'alice@example.test')], 'alice done'),
+    [],
+  )
 })
 
 test('members match by name or email, case-insensitively, skipping removed ones', () => {
@@ -101,4 +106,21 @@ test('chats match by title, first message or linked PR, never a channel or the c
     ['a', 'b', 'c'],
   )
   assert.equal(matchSessions(chats, '', undefined, 2).length, 2)
+})
+
+test('a surname or a full name narrows people, a sentence matches no one', () => {
+  const members = [
+    member('ms', 'Maria Silva', 'ms@example.test'),
+    member('mz', 'Maria Souza', 'mz@example.test'),
+    member('pb', "Pan's Nuphos Engineer", 'pb@example.test'),
+  ]
+  const ids = (query: string) => matchMembers(members, query).map((m) => m.id)
+
+  assert.equal(mentionQuery('hi @Maria Si'), 'Maria Si')
+  assert.equal(mentionQuery('hi @ there'), null)
+  assert.deepEqual(ids('silva'), ['ms'])
+  assert.deepEqual(ids('Maria '), ['ms', 'mz'])
+  assert.deepEqual(ids('maria so'), ['mz'])
+  assert.deepEqual(ids("Pan's\u00a0Nuphos"), ['pb'])
+  assert.deepEqual(ids('maria how are you'), [])
 })
