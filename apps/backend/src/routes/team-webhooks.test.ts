@@ -150,6 +150,17 @@ describe('team webhooks routes', () => {
     expect((await call('POST', '', { ...valid, ...patch })).status).toBe(400)
   })
 
+  test('an update can subscribe to session.started, which the listed `events` omit', async () => {
+    const id = await create()
+
+    expect((await call('PATCH', `/${id}`, { events: ['session.started'] })).status).toBe(200)
+    expect(stored().events).toEqual(['session.started'])
+
+    const listed = (await (await call('GET', '')).json()) as { webhooks: Doc[] }
+
+    expect(listed.webhooks[0]).toMatchObject({ events: ['session.started'] })
+  })
+
   test('an update keeps a header value that was not re-entered', async () => {
     const id = await create()
     const before = stored().headers[0]!.value
