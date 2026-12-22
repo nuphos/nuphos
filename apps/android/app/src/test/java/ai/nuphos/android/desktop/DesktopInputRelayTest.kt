@@ -56,19 +56,20 @@ class DesktopInputRelayTest {
             // Each refused connection is one failed attempt, not retried underneath.
             val calls = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
             val session = DesktopSession("synthetic", "team", "chat", scope, { true }, calls, relay.url, unreachable = "offline")
-            suspend fun asked(text: String) = withTimeout(3000) {
+            suspend fun asked(text: String) = withTimeoutOrNull(3000) {
                 while (withContext(Dispatchers.IO) { relay.messages.poll(100, TimeUnit.MILLISECONDS) }?.contains(text) != true) Unit
-            }
+            } != null
             try {
                 session.start()
                 withTimeout(3000) { while (session.phase != DesktopSession.Phase.Live) delay(10) }
                 session.control(true)
-                asked("\"owner\":\"human\"")
+                assertTrue("The first connection asks for control", asked("\"owner\":\"human\""))
                 // The network goes away with the connection, and the first attempt to come back fails too (#7902).
                 relay.messages.clear(); relay.refuse.set(1); relay.drop()
-                withTimeout(15_000) { while (relay.upgrades.get() < 2 || session.phase != DesktopSession.Phase.Live) delay(10) }
-                asked("\"owner\":\"human\"")
-                withTimeout(3000) { while (!session.controlling) delay(10) }
+                val back = withTimeoutOrNull(15_000) { while (relay.upgrades.get() < 2 || session.phase != DesktopSession.Phase.Live) delay(10) }
+                assertNotNull("The desktop shows again over a new WebSocket", back)
+                assertTrue("The new connection asks for the control the person held", asked("\"owner\":\"human\""))
+                assertTrue(session.controlling)
             } finally { session.stop(); scope.cancel() }
         }
     }
