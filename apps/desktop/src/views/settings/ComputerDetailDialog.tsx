@@ -8,8 +8,6 @@ import { t } from '../../i18n'
 import { agentProvider } from '../../types/runtime'
 
 import { agentName } from './agentPresentation'
-import { DeskArt } from './BoxDesk'
-import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
 import { clock, deskReadings } from './boxMetricsPresentation'
 import { NewAgentMenu } from './BoxParts'
@@ -31,7 +29,11 @@ type HostUpdate = Omit<
 >
 
 /** Runtime, account, status, plan left, action: one grid for the header and every row. */
-const ROW = 'grid grid-cols-[minmax(0,1fr)_196px_118px_198px_88px] items-center gap-x-2 px-6'
+const ROW = 'grid grid-cols-[352px_196px_118px_198px_88px] items-center px-6'
+
+/** The account's own name; a default one (the CLI's name again) reads "Default". */
+const accountName = (account: RuntimeInstance) =>
+  agentName(account) === agentProvider(account.provider).label ? t('Default') : agentName(account)
 
 function Account({
   account,
@@ -57,7 +59,7 @@ function Account({
         onClick={() => onSelect(account.id)}
         className="truncate text-left text-main hover:underline"
       >
-        {agentName(account)}
+        {accountName(account)}
       </button>
       <span className="flex items-center gap-1.5 text-secondary">
         <span
@@ -86,12 +88,10 @@ function Account({
 /** The readings and the update of one computer, in a row: its picture, three thin bars, the update. */
 function Machine({
   device,
-  on,
   metricsStatus,
   hostUpdate,
 }: {
   device: AgentDevice
-  on: boolean
   metricsStatus?: MetricsStatus
   hostUpdate?: HostUpdate
 }) {
@@ -107,11 +107,7 @@ function Machine({
       )}
     >
       <div className="flex items-center gap-6">
-        <div className="relative h-[89px] w-[112px] shrink-0 overflow-hidden" aria-hidden>
-          <div className="absolute -left-[18px] -top-[81px] w-[300px] origin-top-left scale-[0.7]">
-            <DeskArt model={deskModel(device)} on={on} facing />
-          </div>
-        </div>
+        <img src="/computer-box.png" alt="" className="h-[89px] w-[112px] shrink-0" />
         {gauges.map((gauge) => (
           <div key={gauge.label} className="flex w-[184px] shrink-0 flex-col gap-1.5">
             <div className="flex items-baseline justify-between text-[12px]">
@@ -155,7 +151,6 @@ export function ComputerDetailDialog({
   teamId,
   device,
   agents,
-  on,
   metricsStatus,
   hostUpdate,
   status,
@@ -169,7 +164,6 @@ export function ComputerDetailDialog({
   teamId: string
   device: AgentDevice
   agents: RuntimeInstance[]
-  on: boolean
   metricsStatus?: MetricsStatus
   /** The computer's own update, when it has one to offer. */
   hostUpdate?: HostUpdate
@@ -194,10 +188,11 @@ export function ComputerDetailDialog({
       title={device.label}
       description={machineLine(device)}
       headerActions={status}
-      headerInset="wide"
+      headerInset="ledger"
+      headerDivider
       width={1000}
     >
-      <Machine device={device} on={on} metricsStatus={metricsStatus} hostUpdate={hostUpdate} />
+      <Machine device={device} metricsStatus={metricsStatus} hostUpdate={hostUpdate} />
       <div className="flex items-baseline justify-between px-6 pb-1.5 pt-4">
         <h3 className="text-[13px] font-medium text-main">{t('Runtimes')}</h3>
         <div className="flex items-baseline gap-4 text-[12px] text-tertiary">

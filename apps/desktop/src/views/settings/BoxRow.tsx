@@ -137,7 +137,6 @@ export function BoxRow({
     teamId,
     device,
     agents,
-    on: !away && !dim,
     metricsStatus: restart ? 'connecting' : metricsStatus,
     ...(hostUpdateProps && { hostUpdate: hostUpdateProps }),
     status: (

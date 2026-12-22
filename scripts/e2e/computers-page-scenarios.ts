@@ -127,7 +127,7 @@ export const computersPageScenarios: Scenario[] = [
     name: 'a computer card opens a detail dialog that lists its runtimes',
     run: async (page, stack) => {
       const goOffline = await laptopOnline(stack, {
-        box: 'E2E Box details',
+        box: 'Build Box',
         diskPercent: 46,
         agentInstances: true,
         instances: SEVEN,
@@ -135,10 +135,10 @@ export const computersPageScenarios: Scenario[] = [
 
       try {
         await openComputers(page)
-        const card = await deskCard(page, 'E2E Box details')
+        const card = await deskCard(page, 'Build Box')
 
         await card.getByRole('button', { name: 'Details', exact: true }).click()
-        const dialog = page.getByRole('dialog', { name: 'E2E Box details' })
+        const dialog = page.getByRole('dialog', { name: 'Build Box' })
 
         await dialog.waitFor()
         await dialog.getByText('E2E runtime 7', { exact: true }).waitFor()

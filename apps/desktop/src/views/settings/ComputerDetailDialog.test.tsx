@@ -61,7 +61,6 @@ async function mount(agents: RuntimeInstance[], calls: string[]) {
         teamId: 'team',
         device,
         agents,
-        on: true,
         onSelect: (id: string) => calls.push(`select ${id}`),
         onSignIn: (id: string) => calls.push(`signIn ${id}`),
         onClose: () => {},
