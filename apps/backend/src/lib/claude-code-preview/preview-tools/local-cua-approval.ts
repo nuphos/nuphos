@@ -10,6 +10,7 @@ import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { previewToolCall, registerPreviewWait } from '../decision-waiter'
+import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
@@ -162,8 +163,9 @@ async function refusal(
 }
 
 /**
- * `module` with the tools in `names` approved before they run, on every runtime: Full
- * Access runs them, an automatic turn is refused, and anyone else is asked on a card.
+ * `module` with the tools in `names` approved before they run, on a runtime that does not
+ * ask about them itself: Full Access runs them, an automatic turn is refused, and anyone
+ * else is asked on a card.
  */
 export function approvedFirst(
   module: PreviewToolModule,
@@ -174,6 +176,8 @@ export function approvedFirst(
     definitions: module.definitions,
     handlers: (ctx) => {
       const handlers = module.handlers(ctx)
+
+      if (!nuphosAsksForHostTools(ctx.agentRuntime)) return handlers
 
       return {
         ...handlers,
