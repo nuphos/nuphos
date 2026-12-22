@@ -11,7 +11,16 @@ final class ChatComposerLayoutUITests: XCTestCase {
         // The field is labelled with its placeholder; a plain text with the same label is not the field.
         let composer = app.textViews["Message release-planning"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10), "No composer")
-        XCTAssertTrue(app.buttons["Open sheet.jpg"].waitForExistence(timeout: 10), "The transcript never loaded")
+        // The image can start above the visible cells on the Duo cover.
+        // Scroll it into view before testing the field against different rows.
+        let image = app.buttons["Open sheet.jpg"]
+        XCTAssertTrue(transcript.cells.firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<5 {
+            if image.waitForExistence(timeout: 1) { break }
+            transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                .press(forDuration: 0.1, thenDragTo: transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(image.waitForExistence(timeout: 5), "The transcript image never loaded")
         // Into the older posts first, as main's flow did while it also put an auto-raised
         // keyboard away (#3449): the scroll-to-latest button then shows in both shots.
         transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))

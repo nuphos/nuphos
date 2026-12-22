@@ -62,6 +62,8 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     private var applying = false
     private var pending: (() -> Void)?
     private var previousSize = CGSize.zero
+    /// The transcript's own height last layout: the keyboard changes it, the composer does not.
+    private var previousBoundsHeight: CGFloat = 0
     private var previousContentHeight: CGFloat = 0
     private var contentHeight: NSKeyValueObservation?
     private let composer = UIHostingController(rootView: AnyView(EmptyView()))
@@ -72,12 +74,21 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     private let composerContainer = ComposerContainer()
     private let latestButton = UIButton(type: .system)
     private let topFade = CanvasFade(edge: .top)
+    private let keyboardFill = UIView()
     var swipeAction: ((ChatRow) -> (() -> Void)?)? {
         didSet { swipe.isEnabled = swipeAction != nil }
     }
     /// One pan for every row, which only begins on a rightward pull: a
     /// vertical drag fails it at once and the transcript scrolls untouched.
     private lazy var swipe = UIPanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+    /// A tap on the transcript puts the keyboard away. It only observes: the
+    /// touch still reaches links, buttons and selection underneath.
+    private lazy var dismissTap: UITapGestureRecognizer = {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        return tap
+    }()
     private var swiping: (cell: TranscriptCell, action: () -> Void)?
     private let swipeFeedback = UIImpactFeedbackGenerator(style: .light)
 
@@ -109,26 +120,36 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         }
         collection.alwaysBounceVertical = true
         collection.keyboardDismissMode = .interactive
+        // Rows run on to the screen bottom under the glass composer, as in
+        // Messages. The system softens the edge instead of a drawn strip.
+        if #available(iOS 26, *) { collection.bottomEdgeEffect.style = .soft }
         collection.delegate = self
         collection.accessibilityIdentifier = "chat.transcript"
         collection.register(TranscriptCell.self, forCellWithReuseIdentifier: "row")
         swipe.delegate = self
         swipe.isEnabled = false
         collection.addGestureRecognizer(swipe)
+        collection.addGestureRecognizer(dismissTap)
         // Decided on the same touch as the scroll's own pan, so it adds no delay.
         collection.panGestureRecognizer.require(toFail: swipe)
         collection.translatesAutoresizingMaskIntoConstraints = false
+        // Under the keyboard the page is this colour, so its rounded corners show the canvas rather
+        // than what is behind the page. Its top is the keyboard's, so it has no height while the
+        // keyboard is down and never covers the transcript running to the screen's edge.
+        keyboardFill.backgroundColor = UIColor(Theme.chatCanvas)
+        keyboardFill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(keyboardFill)
         view.addSubview(collection)
         // The composer rides the keyboard layout guide and the collection runs
         // on under it, inset by its height, so rows are not cut at its top.
-        // The composer's see-through glass sits on the canvas, and rows fade
-        // out just above it, so nothing shows through the draft. The nav bar
-        // gets the same at the top. One keyboard source moves the composer
+        // The composer is glass floating over the rows, which show blurred
+        // through it. The nav bar fades the rows out at the top. One keyboard source moves the composer
         // and the collection, inside the keyboard's own animation and
         // interactive drag, and nothing else moves them.
-        let bottomFade = CanvasFade(edge: .bottom)
         view.addSubview(topFade)
-        view.addSubview(bottomFade)
+        // Below the composer rows blur and fade out, so no half line of text
+        // runs through the home indicator area. Above the composer the glass
+        // stays clear.
         addChild(composer)
         // The composer animates its own height, a paste or a cleared draft.
         // Its host is always the page's height and only slides with the
@@ -146,29 +167,41 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         view.addSubview(composerContainer)
         view.addLayoutGuide(composerFrame)
         composer.didMove(toParent: self)
+        // The guide's top is the screen bottom while the keyboard is down, so
+        // rows run to the physical edge under the glass composer (as in
+        // Messages) and still follow the keyboard up. The composer itself
+        // stays above the home indicator. The collection's automatic safe
+        // area inset adds the strip below the composer to its bottom inset.
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        let composerBottom = composerContainer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        composerBottom.priority = .defaultHigh
+        let frameBottom = composerFrame.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        frameBottom.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            composerBottom,
+            frameBottom,
+            composerContainer.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor),
+            composerFrame.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor),
+            keyboardFill.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            keyboardFill.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            keyboardFill.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            keyboardFill.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collection.topAnchor.constraint(equalTo: view.topAnchor),
             collection.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             composerContainer.heightAnchor.constraint(equalTo: view.heightAnchor),
-            composerContainer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             composerContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             composerContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             composer.view.topAnchor.constraint(equalTo: composerContainer.topAnchor),
             composer.view.bottomAnchor.constraint(equalTo: composerContainer.bottomAnchor),
             composer.view.leadingAnchor.constraint(equalTo: composerContainer.leadingAnchor),
             composer.view.trailingAnchor.constraint(equalTo: composerContainer.trailingAnchor),
-            composerFrame.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             composerHeight,
             topFade.topAnchor.constraint(equalTo: view.topAnchor),
             topFade.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: CanvasFade.fade),
             topFade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topFade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bottomFade.heightAnchor.constraint(equalToConstant: CanvasFade.fade),
-            bottomFade.bottomAnchor.constraint(equalTo: composerFrame.topAnchor),
-            bottomFade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            bottomFade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         addChild(placeholder)
         placeholder.view.backgroundColor = .clear
@@ -303,7 +336,6 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     func setComposer(_ content: AnyView) {
         composer.rootView = AnyView(content
             .frame(maxWidth: .infinity)
-            .background(Theme.chatCanvas)
             .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { [weak self] height in
                 self?.composerResized(to: height)
             }
@@ -339,6 +371,19 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         super.viewDidLayoutSubviews()
         // The visible area and content change without a scroll, so the button follows every layout.
         defer { updateLatestButton() }
+        // The keyboard resizes the transcript from the bottom. A reader away from
+        // the end moves the rows by the same distance, inside the keyboard's
+        // animation, so the content rides up with the composer, as in Grok Bot.
+        // A reader at the end is placed below.
+        let boundsHeight = collection.bounds.height
+        defer { previousBoundsHeight = boundsHeight }
+        if positioned, !following, !root.rotating, previousBoundsHeight > 0, boundsHeight != previousBoundsHeight,
+           !collection.isTracking, !collection.isDragging, !collection.isDecelerating {
+            let top = -collection.adjustedContentInset.top
+            let bottom = max(top, collection.contentSize.height - boundsHeight + collection.adjustedContentInset.bottom)
+            let moved = collection.contentOffset.y + previousBoundsHeight - boundsHeight
+            collection.contentOffset.y = min(max(moved, top), bottom)
+        }
         // The visible area: the composer changes it through the inset alone.
         let size = collection.bounds.inset(by: collection.adjustedContentInset).size
         let height = collection.contentSize.height
@@ -527,6 +572,18 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
 
     /// How far a swipe must pull a row for it to act, as in Messages.
     private static let swipePull: CGFloat = 60
+
+    @objc private func dismissKeyboard() { view.endEditing(true) }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gesture === dismissTap else { return true }
+        // Real controls keep their own tap.
+        return !(touch.view is UIControl)
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gesture === dismissTap
+    }
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard gesture === swipe else { return true }

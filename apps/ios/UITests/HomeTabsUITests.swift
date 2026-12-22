@@ -190,7 +190,7 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(send.isEnabled)
         send.tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["conversation-trigger-entry"].waitForExistence(timeout: 10), "Submission must open the conversation after the sheet closes")
+        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "Submission must open the conversation after the sheet closes")
         shot("new-task-submitted")
     }
 
