@@ -870,7 +870,7 @@ describe('host tools Nuphos asks about itself', () => {
   })
 
   test('allows a Codex request that names the host tool only by its call', async () => {
-    const result = await decide(hostRequest('Approve tool call', undefined), true, {
+    const result = await decide(hostRequest('Approve tool call', null), true, {
       mcpToolName: 'local_cua',
     })
 

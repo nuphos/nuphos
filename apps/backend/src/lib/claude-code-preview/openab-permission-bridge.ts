@@ -1,5 +1,4 @@
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
-import { getConversationBySessionId } from '@/lib/agent/db'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -9,19 +8,15 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
-import { isHostTool, nuphosAsksForHostTools } from './host-tool-approval'
+import { conversationAsksForHostTools, nuphosAsksFirst } from './host-tool-approval'
+import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
-import { nuphosToolName, parseToolUpdate } from './preview-agent-update'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
 
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
-import type {
-  OpenAbPermissionOption,
-  OpenAbPermissionOutcome,
-  OpenAbPermissionRequest,
-} from './openab-acp-session'
+import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { KnownTool, UnattendedRun } from './unattended-permission'
 
@@ -70,66 +65,6 @@ type PermissionBridgeDeps = {
   nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
 }
 
-async function conversationAsksForHostTools(conversationId: string): Promise<boolean> {
-  const conversation = await getConversationBySessionId(conversationId)
-
-  return nuphosAsksForHostTools(conversation?.agentRuntime)
-}
-
-const defaultDeps: PermissionBridgeDeps = {
-  getSessionBypass,
-  registerWait: registerPreviewWait,
-  awaitDecision: awaitPreviewDecision,
-  hasPendingMessages: hasWaitingMessageFrom,
-  supersedePermissions: supersedePendingAgentPermissions,
-  nuphosAsksForHostTools: conversationAsksForHostTools,
-}
-
-/**
- * Whether Nuphos shows its own card before this call runs, so asking here would ask twice.
- * Only our own `nuphos-tools` server counts; a failed lookup asks here as before.
- */
-async function nuphosAsksFirst(
-  conversationId: string,
-  request: OpenAbPermissionRequest,
-  knownTool: KnownTool | undefined,
-  deps: PermissionBridgeDeps,
-): Promise<boolean> {
-  const update = parseToolUpdate(request.toolCall.toolCallId, { ...request.toolCall })
-
-  if (update.kind !== 'tool') return false
-  if (!isHostTool(nuphosToolName(update.mcpToolId) ?? knownTool?.mcpToolName)) return false
-  const asks = deps.nuphosAsksForHostTools ?? defaultDeps.nuphosAsksForHostTools!
-
-  return asks(conversationId).catch(() => false)
-}
-
-const cancelled = (): OpenAbPermissionOutcome => ({ outcome: { outcome: 'cancelled' } })
-
-function optionById(
-  options: OpenAbPermissionOption[],
-  optionId: unknown,
-): OpenAbPermissionOption | undefined {
-  return typeof optionId === 'string'
-    ? options.find((option) => option.optionId === optionId)
-    : undefined
-}
-
-function allowOnce(options: OpenAbPermissionOption[]): OpenAbPermissionOption | undefined {
-  return options.find((option) => option.kind === 'allow_once')
-}
-
-/** A reject lets the turn go on with the refusal; a cancel ends it. */
-function deniedOutcome(
-  options: OpenAbPermissionOption[],
-  answer: 'cancel' | 'reject',
-): OpenAbPermissionOutcome {
-  const rejected =
-    answer === 'reject' ? options.find((option) => option.kind === 'reject_once') : undefined
-
-  return rejected ? { outcome: { outcome: 'selected', optionId: rejected.optionId } } : cancelled()
-}
-
 export async function handleOpenAbPermissionRequest(
   args: {
     userId: string
@@ -165,8 +100,9 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
+  const asks = deps.nuphosAsksForHostTools ?? conversationAsksForHostTools
   const nuphosAsks =
-    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, deps))
+    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, asks))
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
