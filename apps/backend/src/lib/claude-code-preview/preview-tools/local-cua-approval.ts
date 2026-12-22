@@ -1,31 +1,33 @@
 // Computer Use asks before it controls each app. The question becomes its own
 // approval card that parks the turn like any other decision, so the answer
-// resumes the turn on the decider's stream. OpenAB knows this wait kind as
-// `authorization-rule`.
-import { randomUUID } from 'node:crypto'
-
+// resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
+// the Bot chat, Slack and Discord answer it too.
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
 import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
-import { registerPreviewWait } from '../decision-waiter'
+import { ownCardRef, previewToolCall, registerPreviewWait } from '../decision-waiter'
+import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
+import { listOwnCard } from '../own-card-waits'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
-import { runtimeProvider } from '../runtime-provider'
 import { unattendedDeniedText } from '../unattended-permission'
 
+import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
 
+import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
-import type { OpenAbProvider } from '../runtime-provider'
 
 export type AppApprovalDeps = {
   bypass: typeof getSessionBypass
   publish: typeof publishPreviewFrame
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
+  handOff: typeof onAnsweringStream
+  list: typeof listOwnCard
   timeoutMs: number
   ownerBotChat: (ctx: PreviewToolContext) => Promise<boolean>
 }
@@ -45,6 +47,8 @@ const defaultDeps: AppApprovalDeps = {
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
+  handOff: (ctx, streamId) => onAnsweringStream(ctx, streamId),
+  list: listOwnCard,
   timeoutMs: OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
   ownerBotChat: async (ctx) =>
     askableInOwnerBotChat({
@@ -54,29 +58,40 @@ const defaultDeps: AppApprovalDeps = {
     }),
 }
 
+/** What a Slack, Discord or Bot chat card offers: allow this call once, or reject it. */
+const CARD_OPTIONS = [
+  { optionId: 'allow_once', name: 'Allow once', kind: 'allow_once' },
+  { optionId: 'reject_once', name: 'Reject', kind: 'reject_once' },
+]
+
 /** A card of its own, and the wait that parks the turn until someone answers it. */
-function approvalCard(ctx: PreviewToolContext, deps: AppApprovalDeps) {
-  const toolCallId = `nuphos-${randomUUID()}`
+function approvalCard(
+  ctx: PreviewToolContext,
+  deps: AppApprovalDeps,
+  call: { title: string; input: unknown },
+) {
+  const toolCallId = ownCardRef()
   const publish = (frame: Record<string, unknown>) =>
     deps.publish(ctx, { toolCallId, ...frame }).catch(() => {})
 
-  const ask = async (): Promise<boolean> => {
-    await deps.register({
-      userId: ctx.userId,
-      sessionId: ctx.sessionId,
-      waitId: toolCallId,
-      kind: 'authorization-rule',
+  const answer = async (wait: PreviewWait): Promise<boolean> => {
+    await publish({
+      type: 'tool-approval-request',
+      approvalId: `openab:${wait.waitId}`,
+      options: CARD_OPTIONS,
     })
-    await publish({ type: 'tool-approval-request', approvalId: toolCallId })
     const outcome = await deps.await({
       userId: ctx.userId,
       sessionId: ctx.sessionId,
-      waitId: toolCallId,
-      kind: 'authorization-rule',
+      waitId: wait.waitId,
+      kind: 'agent-permission',
       timeoutMs: deps.timeoutMs,
     })
     const approved =
       outcome.status === 'decided' && outcome.decision.payload.decision === 'approved'
+
+    // The agent's next call follows at once: it must find the turn on the answering stream.
+    if (outcome.status === 'decided') await deps.handOff(ctx, outcome.decision.streamId)
 
     await publish(
       approved
@@ -85,6 +100,25 @@ function approvalCard(ctx: PreviewToolContext, deps: AppApprovalDeps) {
     )
 
     return approved
+  }
+
+  const ask = async (): Promise<boolean> => {
+    const wait = await deps.register({
+      userId: ctx.userId,
+      sessionId: ctx.sessionId,
+      kind: 'agent-permission',
+      ref: toolCallId,
+      toolCall: previewToolCall(call.title, call.input),
+    })
+    // Listed until the turn is on the answering stream: an answer between two looks of the
+    // pause watcher would otherwise never move the turn.
+    const unlist = await deps.list(wait)
+
+    try {
+      return await answer(wait)
+    } finally {
+      await unlist()
+    }
   }
 
   return { publish, ask }
@@ -99,7 +133,7 @@ export async function approveAppForComputerUse(
   deps: AppApprovalDeps = defaultDeps,
 ): Promise<boolean> {
   // Its own card: one call can ask for several apps, and each answer resumes the turn.
-  const card = approvalCard(ctx, deps)
+  const card = approvalCard(ctx, deps, { title: request.message, input: request.meta.tool_params })
 
   await card.publish({
     type: 'tool-input-available',
@@ -123,11 +157,6 @@ export async function approveAppForComputerUse(
   return card.ask()
 }
 
-// Claude Code, Codex and Antigravity ask before each `nuphos-tools` call, so the
-// permission bridge decides those. Any other runtime runs a call as soon as its agent
-// makes it.
-const RUNTIMES_THAT_ASK = new Set<OpenAbProvider>(['claude-code', 'codex', 'antigravity'])
-
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */
 async function refusal(
   ctx: PreviewToolContext,
@@ -139,7 +168,7 @@ async function refusal(
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
     return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
-  const card = approvalCard(ctx, deps)
+  const card = approvalCard(ctx, deps, { title: name, input: args })
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })
 
@@ -161,7 +190,7 @@ export function approvedFirst(
     handlers: (ctx) => {
       const handlers = module.handlers(ctx)
 
-      if (RUNTIMES_THAT_ASK.has(runtimeProvider(ctx.agentRuntime))) return handlers
+      if (!nuphosAsksForHostTools(ctx.agentRuntime)) return handlers
 
       return {
         ...handlers,

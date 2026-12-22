@@ -69,7 +69,7 @@ struct NewRuntimeSheet: View {
         .disabled(busy)
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } } }
     }
 
     private func row(_ candidate: RuntimeInstance.Provider, _ action: NewRuntime.Action) -> some View {
@@ -134,7 +134,7 @@ struct NewRuntimeSheet: View {
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 if busy {
                     ProgressView()
@@ -150,7 +150,7 @@ struct NewRuntimeSheet: View {
     private func signIn(_ runtime: RuntimeInstance, onCancel: @escaping () -> Void) -> some View {
         AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
             .environment(store)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton(action: onCancel) } }
     }
 
     /// The runtime just made, as the sign-in knows one; its computer names it, as Desktop does.

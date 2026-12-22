@@ -338,6 +338,30 @@ class PullRefreshFixtureDeviceTest {
         assertTrue("The pull spinner starts at ${rect.top}px, under the top bar that ends at ${barBottom}px", rect.top >= barBottom - 0.5f)
     }
 
+    @Test fun theRefreshErrorRowShowsBelowHomesTopBar() {
+        val bar = 96.dp
+        chrome = PaddingValues(top = bar); render()
+        val failed = "Could not refresh tasks. Showing last loaded history."
+        val barBottom = compose.onNodeWithTag("chat-history-refresh").fetchSemanticsNode().boundsInRoot.top + with(compose.density) { bar.toPx() }
+        val gap = compose.onNodeWithText("Normal history").fetchSemanticsNode().boundsInRoot.top - barBottom
+        failHistory = true
+        pull(); waitText(failed); settled()
+        shot("error-row-below-bar-light")
+        val text = compose.onNodeWithText(failed).fetchSemanticsNode().boundsInRoot
+        val retry = compose.onNodeWithText("Retry history").fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithText("Normal history").fetchSemanticsNode().boundsInRoot
+        assertTrue("The refresh error text starts at ${text.top}px, under the top bar that ends at ${barBottom}px", text.top >= barBottom - 0.5f)
+        assertTrue("Retry starts at ${retry.top}px, under the top bar that ends at ${barBottom}px", retry.top >= barBottom - 0.5f)
+        // The row takes the place under the bar; the list does not add the bar's inset again below it.
+        val slack = with(compose.density) { 8.dp.toPx() }
+        assertTrue("The first task starts at ${first.top}px, ${first.top - retry.bottom}px below Retry; it sat ${gap}px below the bar",
+            first.top - retry.bottom <= gap + slack)
+        failHistory = false; historyTitle = "Recovered below the bar"
+        compose.onNodeWithText("Retry history").performClick()
+        waitText("Recovered below the bar"); settled()
+        assertNull(store.phaseError)
+    }
+
     @Test fun emptyStillAcceptsGesture() {
         emptyHistory = true; entries = "[]"; render()
         waitText("No tasks yet"); assertCentered("No tasks yet"); shot("empty-light")

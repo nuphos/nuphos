@@ -222,20 +222,21 @@ describe('approval on a runtime that does not ask', () => {
   }
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
 
-  test.each(Object.entries(computerTools))(
-    'an automatic OpenCode turn in Auto mode does not run %s',
-    async (name, args) => {
-      const run = { ...automatic, agentRuntime: 'opencode' }
-      const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
+  test.each(
+    ['opencode', 'codex'].flatMap((agentRuntime) =>
+      Object.entries(computerTools).map(([name, args]) => [agentRuntime, name, args] as const),
+    ),
+  )('an automatic %s turn in Auto mode does not run %s', async (agentRuntime, name, args) => {
+    const run = { ...automatic, agentRuntime }
+    const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
 
-      expect((result.content[0] as { text: string }).text).toStartWith(
-        `Not run: nuphos-tools: ${name} needs approval`,
-      )
-      expect(result.isError).toBe(true)
-    },
-  )
+    expect((result.content[0] as { text: string }).text).toStartWith(
+      `Not run: nuphos-tools: ${name} needs approval`,
+    )
+    expect(result.isError).toBe(true)
+  })
 
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
+  test.each([['claude-code'], ['antigravity'], [undefined]])(
     'runs vault_get as before on %p, whose own request already reaches the permission bridge',
     async (agentRuntime) => {
       const run = { ...automatic, agentRuntime }

@@ -10,6 +10,7 @@ final class VoicePromptUITests: XCTestCase {
         let account = app.buttons["Account"].firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 10), "No Account button")
         account.tap()
+        app.buttons["Voice input"].tap()
         let field = app.descendants(matching: .any).matching(identifier: "voice.prompt").firstMatch
         for _ in 0..<6 where !field.exists || !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.exists, "No transcription prompt in Account")

@@ -801,3 +801,127 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     })
   })
 })
+
+describe('host tools Nuphos asks about itself', () => {
+  const hostRequest = (title: string, rawInput: unknown = { command: 'uname -a' }) => ({
+    ...request,
+    toolCall: { toolCallId: 'tool-host', title, rawInput },
+  })
+
+  async function decide(
+    toolRequest: Parameters<typeof handleOpenAbPermissionRequest>[0]['request'],
+    nuphosAsks: boolean,
+    knownTool?: KnownTool,
+  ): Promise<{
+    outcome: unknown
+    frames: Record<string, unknown>[]
+    tools: Record<string, unknown>[]
+    asked: string[]
+    waited: boolean
+  }> {
+    const frames: Record<string, unknown>[] = []
+    const tools: Record<string, unknown>[] = []
+    const asked: string[] = []
+    let waited = false
+    const outcome = await handleOpenAbPermissionRequest(
+      {
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        request: toolRequest,
+        ...(knownTool ? { knownTool } : {}),
+        emit: (frame) => frames.push(frame),
+        handleTool: (update) => tools.push(update),
+      },
+      {
+        getSessionBypass: async () => false,
+        registerWait: async (args) => {
+          waited = true
+
+          return { ...args, waitId: 'permission-wait-1', createdAt: 1 }
+        },
+        awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
+        hasPendingMessages: async () => false,
+        supersedePermissions: async () => 0,
+        nuphosAsksForHostTools: async (conversationId) => {
+          asked.push(conversationId)
+
+          return nuphosAsks
+        },
+      },
+    )
+
+    return { outcome, frames, tools, asked, waited }
+  }
+
+  test('allows a host tool once without a second card when Nuphos asks first', async () => {
+    const result = await decide(hostRequest('mcp__nuphos-tools__local_exec'), true)
+
+    expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
+    expect(result.asked).toEqual(['conversation-1'])
+    expect(result.waited).toBe(false)
+    expect(result.tools.some((tool) => tool.revealed)).toBe(false)
+    expect(result.frames).toEqual([
+      expect.objectContaining({
+        type: 'authorization-decision',
+        decision: 'allow',
+        layer: 'nuphos',
+      }),
+    ])
+  })
+
+  test('allows a Codex request that names the host tool only by its call', async () => {
+    const result = await decide(hostRequest('Approve tool call', null), true, {
+      mcpToolName: 'local_cua',
+    })
+
+    expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
+    expect(result.waited).toBe(false)
+  })
+
+  test('still asks when the runtime is the one that asks', async () => {
+    const result = await decide(hostRequest('mcp__nuphos-tools__local_exec'), false)
+
+    expect(result.waited).toBe(true)
+    expect(result.frames.some((frame) => frame.type === 'tool-approval-request')).toBe(true)
+  })
+
+  test.each([
+    ['mcp__nuphos-tools__channel_post'],
+    ['mcp__other-server__local_exec'],
+    ['Run shell command'],
+  ])('still asks about %p without looking up the runtime', async (title) => {
+    const result = await decide(hostRequest(title), true)
+
+    expect(result.asked).toEqual([])
+    expect(result.waited).toBe(true)
+  })
+
+  test('asks as before when the runtime lookup fails', async () => {
+    const frames: Record<string, unknown>[] = []
+    let waited = false
+
+    await handleOpenAbPermissionRequest(
+      {
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        request: hostRequest('mcp__nuphos-tools__vault_get'),
+        emit: (frame) => frames.push(frame),
+        handleTool: () => undefined,
+      },
+      {
+        getSessionBypass: async () => false,
+        registerWait: async (args) => {
+          waited = true
+
+          return { ...args, waitId: 'permission-wait-1', createdAt: 1 }
+        },
+        awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
+        hasPendingMessages: async () => false,
+        supersedePermissions: async () => 0,
+        nuphosAsksForHostTools: () => Promise.reject(new Error('database unavailable')),
+      },
+    )
+
+    expect(waited).toBe(true)
+  })
+})
