@@ -123,4 +123,46 @@
     <string name="onboarding_try_prompt_plaud">Plaud 已連接。請摘要我最近的一段錄音。</string>
     <string name="onboarding_try_prompt_github">GitHub 已連接。請列出最多三個需要我注意的 PR 或 issue。</string>
     <string name="onboarding_try_prompt_sentry">Sentry 已連接。請列出最多三個最近未解決的錯誤。</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">連接 AI 訂閱</string>
+    <string name="onboarding_ai_detail">Bot 會使用你自己的訂閱來思考，連接一個就能開始。登入會在你剛領到的電腦上完成。</string>
+    <string name="onboarding_ai_none">我還沒有訂閱</string>
+    <string name="onboarding_ai_plan_codex">包含 Codex 的 ChatGPT 方案</string>
+    <string name="onboarding_ai_plan_claude">付費個人、Team 或 Enterprise 方案</string>
+    <string name="onboarding_ai_plan_grok">xAI 帳號</string>
+    <string name="onboarding_ai_plan_antigravity">個人 Google 帳號、Gemini API 金鑰或 Google Cloud</string>
+    <string name="onboarding_ai_plan_hermes">模型供應商，例如 Nous Portal 或 OpenRouter</string>
+    <string name="onboarding_ai_plan_dsh">DeepSeek 帳號、DeepSeek API 金鑰或 OpenCode Go 金鑰</string>
+    <string name="onboarding_ai_plan_pi">模型供應商的 API 金鑰或登入</string>
+    <string name="onboarding_ai_plan_cursor">Cursor 帳號</string>
+    <string name="onboarding_ai_plan_codebuddy">CodeBuddy 帳號</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax 國際版帳號</string>
+    <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
+    <string name="onboarding_ai_preparing">正在準備你的電腦…</string>
+    <string name="onboarding_ai_retry">再試一次</string>
+    <string name="onboarding_ai_nosub_title">需要一個 AI 訂閱</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos 不內含 AI 用量，Bot 會使用你自己的方案。請先到供應商網站訂閱，再回到這裡，進度會保留。</string>
+    <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
+    <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
+    <string name="onboarding_ai_nosub_other">其他供應商，例如 Grok 與 CodeBuddy，需使用各自的帳號。</string>
+    <string name="onboarding_ai_nosub_back">返回</string>
+    <string name="onboarding_ai_gpt_title">先開啟裝置代碼登入</string>
+    <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性設定，約 1 分鐘。</string>
+    <string name="onboarding_ai_gpt_step1">在網頁開啟 ChatGPT，點右上角頭像，進入「設定」。</string>
+    <string name="onboarding_ai_gpt_step2">進入「安全性」，開啟「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」。</string>
+    <string name="onboarding_ai_gpt_step3">回到這裡，你會拿到一組代碼，複製後到 ChatGPT 允許。</string>
+    <string name="onboarding_ai_gpt_admin">Team 或 Enterprise 帳號？這個選項要由工作區管理員先開啟。找不到選項時，請把這段說明傳給管理員。</string>
+    <string name="onboarding_ai_gpt_admin_copy">複製給管理員的說明</string>
+    <string name="onboarding_ai_gpt_admin_copied">已複製</string>
+    <string name="onboarding_ai_gpt_admin_note">請在我們的 ChatGPT 工作區（工作區設定，安全性）開啟 Codex 的裝置代碼登入。我需要它來登入 Nuphos。</string>
+    <string name="onboarding_ai_gpt_open">開啟 ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">我已經開好了</string>
+    <string name="onboarding_ai_connected_title">已連接 %1$s</string>
+    <string name="onboarding_ai_connected_detail">你的電腦現在有 AI 大腦了。準備好就繼續。</string>
+    <string name="onboarding_ai_continue">繼續</string>
+    <string name="onboarding_ai_connect_another">連接另一個</string>
+    <string name="onboarding_ai_error_not_ready">你的電腦還無法登入，可能離線或已暫停。請再試一次，或返回。</string>
+    <string name="onboarding_ai_error_unreachable">無法連上 Nuphos。請檢查網路後再試一次。</string>
+    <string name="onboarding_ai_leave">返回</string>
+    <!-- /#7651 -->
 </resources>

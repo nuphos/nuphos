@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.down
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -233,6 +237,52 @@ class NuphosComponentsDeviceTest {
         rule.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
+    @Test
+    fun menuShowsItsItemsOnlyWhileExpandedAndItemsClick() {
+        var expanded by mutableStateOf(false)
+        var clicks = 0
+        rule.setContent {
+            NuphosTheme {
+                Box {
+                    NuphosMenu(expanded, onDismissRequest = { expanded = false }) {
+                        NuphosMenuItem("Open", onClick = { clicks++; expanded = false })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Open").assertDoesNotExist()
+        rule.runOnIdle { expanded = true }
+        rule.onNodeWithText("Open").assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(44.dp).performClick()
+        assertEquals(1, clicks)
+        rule.waitUntil(2_000) { rule.onAllNodesWithText("Open").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun menuItemMarksTheCurrentChoiceAsSelected() {
+        rule.setContent {
+            NuphosTheme {
+                NuphosMenuSurface {
+                    NuphosMenuItem("English", onClick = {}, selected = true)
+                    NuphosMenuItem("Español", onClick = {}, selected = false)
+                    NuphosMenuItem("Copy", onClick = {})
+                }
+            }
+        }
+        rule.onNodeWithText("English").assertIsSelected()
+        rule.onNodeWithText("Español").assertIsNotSelected()
+        // An action row is not a choice, so it carries no selected state for a screen reader to read.
+        rule.onNodeWithText("Copy").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+    }
+
+    @Test
+    fun disabledMenuItemDoesNotClick() {
+        var clicks = 0
+        rule.setContent {
+            NuphosTheme { NuphosMenuSurface { NuphosMenuItem("Delete", onClick = { clicks++ }, destructive = true, enabled = false) } }
+        }
+        rule.onNodeWithText("Delete").assertIsNotEnabled().performClick()
+        assertEquals(0, clicks)
+    }
 }
 
 @androidx.compose.runtime.Composable

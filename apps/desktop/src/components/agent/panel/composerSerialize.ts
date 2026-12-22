@@ -1,12 +1,10 @@
-import { api } from '../../../api'
 import { svg } from '../../../lib/atlas-link-mention/icons'
 import { isAtlasUrl, renderMentionChip } from '../../../lib/atlasLinkMention'
 import { pastesAsChip, splitPastedText } from '../../../lib/pastedText'
 
-import { attachmentDragPaths } from './attachmentDrag'
+import { isImageAttachmentPath } from './attachments'
 import { pastePieces } from './composerPaste'
 import { pastedTextChip } from './composerPastedText'
-import { isImageAttachmentPath } from './attachments'
 
 // ------------------------------------------------------------------------
 // Image references: an "Image #N" chip marks where the Nth attached image
@@ -26,11 +24,22 @@ export function imageRefChip(n: number): HTMLElement {
 }
 
 /** Put an "Image #N" chip at the caret for each image new to `attached`. */
-export function insertImageRefs(el: HTMLDivElement, attached: string[], paths: string[]): boolean {
+export function insertImageRefs(
+  el: HTMLDivElement,
+  attached: string[],
+  paths: string[],
+  marker?: HTMLElement,
+): boolean {
   const images = attached.filter(isImageAttachmentPath)
   const fresh = [...new Set(paths)].filter((p) => isImageAttachmentPath(p) && !images.includes(p))
 
-  fresh.forEach((_, i) => insertChipIntoEditor(el, imageRefChip(images.length + i + 1)))
+  fresh.forEach((_, i) => {
+    const chip = imageRefChip(images.length + i + 1)
+
+    if (marker && i === 0) marker.replaceWith(chip)
+    else insertChipIntoEditor(el, chip)
+  })
+  if (!fresh.length) marker?.remove()
 
   return fresh.length > 0
 }
@@ -60,6 +69,7 @@ export function serializeNode(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
   if (node.nodeName === 'BR') return '\n'
   if (node instanceof HTMLElement) {
+    if (node.dataset.pendingImage !== undefined) return ''
     if (node.dataset.atlasUrl) return node.dataset.atlasUrl
     if (node.dataset.imageRef) return `[Image #${node.dataset.imageRef}]`
     if (node.dataset.pastedText !== undefined) return node.dataset.pastedText
@@ -228,57 +238,6 @@ export function insertTextIntoEditor(
     sel.removeAllRanges()
     sel.addRange(range)
   }
-}
-
-/**
- * The local paths a drop attaches. An attachment dragged from another chat is
- * already a local file, so its path is used as-is; read synchronously, since
- * the drop's data is gone once the event returns.
- */
-export function dropAttachmentPaths(dt: DataTransfer): Promise<string[]> {
-  const dragged = attachmentDragPaths(dt)
-
-  return dragged.length > 0 ? Promise.resolve(dragged) : saveClipboardAttachments(dt)
-}
-
-export async function saveClipboardAttachments(data: DataTransfer): Promise<string[]> {
-  // Real local paths (dropped/pasted Finder items) are used AS-IS, like the
-  // file/folder picker. Only clipboard bytes with no local path (e.g. a pasted
-  // screenshot) are written to a temp file. Routing real paths through
-  // savePastedAttachments recursively copied them — instant for a small file,
-  // but multi-second for a large dropped folder (e.g. ~/go).
-  const directPaths = new Set<string>()
-  const files: { name: string; type: string; bytes: ArrayBuffer }[] = []
-  const clipboardFiles = Array.from(data.files)
-  const itemFiles = Array.from(data.items)
-    .filter((item) => item.kind === 'file')
-    .map((item) => item.getAsFile())
-    .filter((file): file is File => file !== null)
-  const allFiles = [...clipboardFiles, ...itemFiles].filter(
-    (file, index, list) =>
-      list.findIndex(
-        (candidate) => candidate.name === file.name && candidate.size === file.size,
-      ) === index,
-  )
-
-  for (const file of allFiles) {
-    const filePath = api.getPathForFile(file)
-
-    if (filePath) {
-      directPaths.add(filePath)
-      continue
-    }
-    files.push({
-      name: file.name || `pasted-${String(files.length + 1)}`,
-      type: file.type,
-      bytes: await file.arrayBuffer(),
-    })
-  }
-
-  const savedFromBytes =
-    files.length > 0 ? await api.savePastedAttachments({ paths: [], files }) : []
-
-  return [...directPaths, ...savedFromBytes]
 }
 
 export function handleComposerPasteText(

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AlertCircle, AlertTriangle, Lock } from 'lucide-react'
+import { AlertCircle, AlertTriangle } from 'lucide-react'
 
 import {
   GIFT_MODEL_NAME,
@@ -13,21 +13,13 @@ import { usePickerFixes } from '../../components/agent/panel/usePickerFixes'
 import { Button } from '../../components/ui/button'
 import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
-import { useTeamMemberList } from '../../hooks/useTeamMemberList'
 import { t } from '../../i18n'
 
-import { canManage } from './agentPresentation'
 import { CARD } from './BillingParts'
-import { computerOwner, ownerName } from './computerOwner'
 import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from './runtimePresentation'
 import { useAgentDevices } from './useAgentDevices'
 
-import type { AgentDevice } from '../../api/device-types'
 import type { FreeCredit } from '../../components/agent/panel/creditNotice'
-import type { TeamMember } from '../../types/team'
-
-/** Who may connect a model on the Box: the viewer, someone named, or those who manage it. */
-export type CreditConnect = { kind: 'can'; run: () => void } | { kind: 'ask'; owner: string | null }
 
 /**
  * The free model credit a team's first Box came with, one card per Box that reports it. Those
@@ -42,7 +34,6 @@ export function FreeCreditCards({ teamId, isAdmin }: { teamId: string; isAdmin: 
     teamId,
     enabled: boxes.length > 0,
   })
-  const members = useTeamMemberList(teamId, boxes.length > 0)
   // The composer banner's own Connect a model: the Box OpenCode's sign-in.
   const { fixes, dialogs } = usePickerFixes({ teamId, isTeamAdmin: isAdmin, open: false })
 
@@ -52,28 +43,14 @@ export function FreeCreditCards({ teamId, isAdmin }: { teamId: string; isAdmin: 
     <>
       {boxes.map(({ instance, box, credit }) => {
         const device = list?.devices.find(({ deviceId }) => deviceId === instance.local?.deviceId)
-        const connect = creditConnect(device, members, () =>
-          fixes.run({ kind: 'signIn', instance }),
-        )
+        // Anyone the Box is shared with may sign its agent in (#7535), once the Box is listed.
+        const connect = device ? () => fixes.run({ kind: 'signIn', instance }) : null
 
         return <FreeCreditCard key={instance.id} box={box} credit={credit} connect={connect} />
       })}
       {dialogs}
     </>
   )
-}
-
-/** As the banner gates it: only those who manage the Box sign its agent in. */
-function creditConnect(
-  device: AgentDevice | undefined,
-  members: readonly TeamMember[] | null,
-  run: () => void,
-): CreditConnect | null {
-  if (!device) return null
-  if (canManage(device)) return { kind: 'can', run }
-  const owner = computerOwner(device)
-
-  return { kind: 'ask', owner: owner ? ownerName(owner, members) : null }
 }
 
 export function FreeCreditCard({
@@ -83,8 +60,8 @@ export function FreeCreditCard({
 }: {
   box: string
   credit: FreeCredit
-  /** Null until the viewer's say over the Box is known. */
-  connect: CreditConnect | null
+  /** Opens the Box agent's sign-in; null until the Box is listed. */
+  connect: (() => void) | null
 }) {
   const tone = creditTone(credit)
   const left = creditLeftPercent(credit)
@@ -137,13 +114,13 @@ export function FreeCreditCard({
           model: GIFT_MODEL_NAME,
         })}
       </p>
-      {tone !== 'ok' && connect?.kind === 'can' && (
+      {tone !== 'ok' && connect && (
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             size="sm"
             variant={tone === 'exhausted' ? 'primary' : 'secondary'}
-            onClick={connect.run}
+            onClick={connect}
           >
             {t('Connect a model')}
           </Button>
@@ -151,14 +128,6 @@ export function FreeCreditCard({
             {t('Opens OpenCode’s sign-in on {box}.', { box })}
           </span>
         </div>
-      )}
-      {tone !== 'ok' && connect?.kind === 'ask' && (
-        <p className="flex items-center gap-2 text-[12px] text-tertiary">
-          <Lock size={13} className="shrink-0" />
-          {connect.owner
-            ? t('Only {name} can connect a model on {box}.', { name: connect.owner, box })
-            : t('Only those who manage {box} can connect a model on it.', { box })}
-        </p>
       )}
     </section>
   )

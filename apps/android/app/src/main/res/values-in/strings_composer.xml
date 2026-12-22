@@ -22,8 +22,9 @@
     <string name="composer_reading_files">Membaca file…</string>
     <string name="composer_model">Model</string>
     <string name="composer_credentials">Kredensial</string>
-    <string name="composer_credentials_count">Kredensial · %1$d</string>
-    <string name="composer_computers_count">Komputer · %1$d</string>
+    <string name="composer_settings">Pengaturan pesan</string>
+    <string name="composer_permissions">Izin</string>
+    <string name="composer_none">Tidak ada</string>
     <string name="composer_queue_a_message">Antrekan pesan</string>
     <string name="composer_send_a_message">Kirim pesan</string>
     <string name="composer_send_a_message_hint">Kirim pesan…</string>

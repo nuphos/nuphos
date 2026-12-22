@@ -66,6 +66,8 @@ OpenAI 也提供独立安装脚本（`curl -fsSL https://chatgpt.com/codex/insta
 
 请按[使用你自己的服务器](/zh-Hans/runtimes/your-server#在-docker-中运行)的说明使用 `ghcr.io/nuphos/runtime:<tag>-codex` 镜像，再从 Nuphos App 的**设置** → **电脑**登录。
 
+在该镜像中，Codex 以完全访问模式运行：它不经自身沙箱执行命令，也不请求批准，因为容器本身就是边界。若要在你自己的容器中实现同样的效果，请参阅下方的故障排查条目。
+
 ## 模型、用量与限制
 
 - **选择模型：** 在任务的消息输入框中选择模型、推理强度和快速模式；Bot 则在 **Bot 详情** → **运行环境**中设置。
@@ -83,6 +85,13 @@ OpenAI 也提供独立安装脚本（`curl -fsSL https://chatgpt.com/codex/insta
   </Accordion>
   <Accordion title="出现“The Nuphos tools could not start”">
     请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+  <Accordion title="容器中每条命令都失败">
+    在 Linux 上，Codex 会把它执行的命令放进 bubblewrap 沙箱中运行，这需要非特权用户命名空间。许多容器无法创建这种命名空间，限制它的主机也不行，例如 Ubuntu 24.04 及更高版本。在这些环境中，Codex 运行的每条命令都会失败，并报错 `bwrap: No permissions to create a new namespace`。
+
+    当容器就是边界时，请在 `nuphos agent` 的环境中设置 `NUPHOS_CODEX_FULL_ACCESS=1` 并重新启动它。之后 Codex 会以完全访问模式启动：它不经沙箱执行命令，可以操作容器能访问的一切，并且不请求批准。Nuphos 绝不会自行开启此设置，因此如果 Codex 不应能修改某台服务器自身的文件，就不要在该服务器上设置它。若要恢复，请移除该变量并重新启动 `nuphos agent`。
+
+    该变量在任何电脑上都有效，而不仅限于容器。macOS、Windows 或 Linux 上的 Nuphos Desktop 会从你的 shell 环境中读取它（在 Windows 上，则从 App 启动时的环境中读取），此时那里的 Codex 可以修改你的用户账号能修改的任何内容。
   </Accordion>
 </AccordionGroup>
 

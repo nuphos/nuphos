@@ -66,7 +66,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
   })
 
   test('a disconnect removes the binding while its list is the one it was allowed against', async () => {
-    const shared = role(listOf(['owner', 'teammate']))
+    const shared = role(listOf(['*']))
     const legacy = role()
     const team = await teamWith([shared, legacy])
 
@@ -82,7 +82,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
   })
 
   test('a disconnect is refused when its owner made the binding private in between', async () => {
-    const binding = role(listOf(['owner', 'teammate']))
+    const binding = role(listOf(['*']))
     const team = await teamWith([binding])
     const c = adminContext(team)
 
@@ -166,6 +166,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
 
   test("a departing member's private bindings are disconnected, and nothing else", async () => {
     const theirs = role(listOf(['owner']))
+    // An older list naming others is private until retire-binding-member-lists
+    // shares it with the team, so it is left for that script, not disconnected.
     const sharedByThem = role(listOf(['owner', 'teammate']))
     const someoneElses = role(listOf(['teammate'], 'teammate'))
     const team = await teamWith([theirs, sharedByThem, someoneElses])

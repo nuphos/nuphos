@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,25 +45,34 @@ internal fun NewBotSheet(
     creating: Boolean,
     error: String?,
     botExists: Boolean,
+    pickable: Set<String>?,
     onCreate: (title: String, avatar: String) -> Unit,
     onDismiss: () -> Unit,
     creationAllowed: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var face by rememberSaveable { mutableStateOf(BotAvatars.files.random()) }
+    var face by rememberSaveable { mutableStateOf(BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).random()) }
+    // The face drawn at random may be one the team can't pick, and the backend would refuse it.
+    LaunchedEffect(pickable) {
+        if (pickable != null && face.removeSuffix(".svg") !in pickable) {
+            BotAvatars.files.filter { it.removeSuffix(".svg") in pickable }.randomOrNull()?.let { face = it }
+        }
+    }
     val valid = ConversationActions.validTitle(name) != null
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { nameFocus.requestFocus() }
     val latestCreating by rememberUpdatedState(creating)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !latestCreating })
-    ModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, modifier = Modifier.testTag("new-bot-sheet")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss, enabled = !creating) { Text(stringResource(R.string.cancel)) }
-            Text(stringResource(R.string.chats_new_bot), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            TextButton(onClick = { onCreate(name.trim(), face.removeSuffix(".svg")) }, enabled = valid && !creating && creationAllowed) {
-                if (creating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.chats_new_bot_create))
-            }
-        }
+    ModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, dragHandle = null, modifier = Modifier.testTag("new-bot-sheet")) {
+        NuphosSheetHeader(
+            title = stringResource(R.string.chats_new_bot),
+            leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, enabled = !creating) },
+            actions = {
+                if (creating) Box(Modifier.padding(horizontal = 16.dp)) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
+                else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), { onCreate(name.trim(), face.removeSuffix(".svg")) },
+                    enabled = valid && creationAllowed, emphasized = true)
+            },
+        )
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BotFace(face, 88.dp)
@@ -74,7 +86,7 @@ internal fun NewBotSheet(
             error?.let { Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotAvatars.files.forEach { option ->
+                BotAvatars.files.filter { pickable == null || it.removeSuffix(".svg") in pickable }.forEach { option ->
                     val selected = option == face
                     Box(Modifier.size(48.dp).clip(CircleShape)
                         .border(2.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
@@ -114,7 +126,8 @@ internal fun CreateBotDialog(nav: NavHostController, requireCurrentRuntime: Bool
             nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
         }
     }
-    NewBotSheet(store.creatingBot, store.newBotError, store.newBotWaitingForChat != null,
+    val pickable by produceState<Set<String>?>(null) { value = store.pickableFaces() }
+    NewBotSheet(store.creatingBot, store.newBotError, store.newBotWaitingForChat != null, pickable,
         onCreate = { title, avatar ->
             if (requireCurrentRuntime && target() == null && store.newBotWaitingForChat == null) waitingForRuntime = title to avatar
             else create(title, avatar)

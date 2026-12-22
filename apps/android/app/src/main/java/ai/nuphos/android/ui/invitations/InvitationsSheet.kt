@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.invitations
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import android.text.format.DateUtils
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -198,8 +201,8 @@ private fun InvitationsEmpty() {
 fun InvitationsSheet(store: InvitationsStore, onDismiss: () -> Unit) {
     LaunchedEffect(store) { store.refresh() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        NuphosSheetHeader(stringResource(R.string.invitations_title), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.invitations_title), style = MaterialTheme.typography.headlineSmall)
             InvitationRows(store)
             Spacer(Modifier.height(16.dp))
         }

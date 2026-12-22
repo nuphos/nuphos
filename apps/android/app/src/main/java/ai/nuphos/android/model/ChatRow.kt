@@ -19,7 +19,9 @@ sealed class ChatRow {
     data class Answered(override val id: String, val question: AnsweredQuestion) : ChatRow()
     data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean,
         /** The viewer may react to its message: a long press offers that. */
-        val reactable: Boolean = false) : ChatRow()
+        val reactable: Boolean = false,
+        /** Its message is done: a long press offers to read it aloud, whoever views it (#6007). */
+        val finished: Boolean = false) : ChatRow()
     data class Reasoning(override val id: String, val part: ChatPart.Reasoning) : ChatRow()
     data class Tool(override val id: String, val messageId: String, val part: ChatPart.Tool, val canDecide: Boolean) : ChatRow()
     data class ToolRun(override val id: String, val rows: List<ChatRow>, val live: Boolean) : ChatRow()
@@ -191,9 +193,10 @@ sealed class ChatRow {
                         // A turn still open, running or waiting for an approval, has no finished message: no reactions show or are offered yet.
                         val open = index == messages.lastIndex && (runtimeTurnActive ||
                             message.parts.any { it is ChatPart.Tool && it.state == ChatPart.Tool.State.ApprovalRequested })
-                        val offers = reactable && !isLive && !open
+                        val finished = !isLive && !open
+                        val offers = reactable && finished
                         rows += assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
-                            .map { if (offers && it is AssistantText) it.copy(reactable = true) else it }
+                            .map { if (finished && it is AssistantText) it.copy(reactable = offers, finished = true) else it }
                         rows += anchoredDownloads[message.id].orEmpty().map { Downloads("downloads.${it.groupId}", it) }
                         if (!isLive && !open && message.hasRenderableContent) reactionRow(message, mine = false)
                         if (message.stoppedByUser == true && !isLive && message.parts.none { interruption(it)?.reason == "cancelled" }) {

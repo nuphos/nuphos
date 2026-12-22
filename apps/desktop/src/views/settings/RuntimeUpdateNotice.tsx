@@ -1,7 +1,3 @@
-import { useState } from 'react'
-
-import { Button } from '../../components/ui/button'
-import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
@@ -10,21 +6,13 @@ import type { RuntimeUpdateStatus } from '../../types/team'
 
 export function RuntimeUpdateNotice({
   update,
-  managed,
-  canUpdate,
   enabled,
-  onUpdate,
 }: {
   update?: RuntimeUpdateStatus
-  managed: boolean
-  canUpdate: boolean
   enabled: boolean
-  onUpdate: () => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
-
   if (!update || update.state === 'current') return null
-  const view = runtimeUpdatePresentation(update, managed, canUpdate, enabled)
+  const view = runtimeUpdatePresentation(update, enabled)
 
   return (
     <div
@@ -46,21 +34,6 @@ export function RuntimeUpdateNotice({
           {t('View changelog')}
         </a>
       </div>
-      {view.showButton && (
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={busy || view.pending}
-          onClick={() => {
-            setBusy(true)
-            void onUpdate()
-              .catch((error: unknown) => toast.apiError(t('Could not update runtime'), error))
-              .finally(() => setBusy(false))
-          }}
-        >
-          {busy ? t('Requesting…') : view.button}
-        </Button>
-      )}
     </div>
   )
 }

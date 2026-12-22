@@ -1,6 +1,7 @@
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { botAvatarSrc } from '../../lib/botAvatars'
 import {
   BOT_AVATAR_LOOP_MS,
   loopingBotAvatarUrl,
@@ -21,11 +22,14 @@ export function BotAvatarImage({
   looping = false,
   className,
   style,
+  onPointerEnter,
 }: {
   file: BotAvatarFile
   looping?: boolean
   className?: string
   style?: React.CSSProperties
+  /** Called with the same pointing that plays the loop, e.g. to light its scene. */
+  onPointerEnter?: (event: React.PointerEvent) => void
 }) {
   const reduceMotion = useReducedMotion() ?? false
   const loop = looping && !reduceMotion
@@ -89,10 +93,13 @@ export function BotAvatarImage({
 
   return (
     <img
-      src={moving ?? `/bot-avatars/${file}`}
+      src={moving ?? botAvatarSrc(file)}
       alt=""
       draggable={false}
-      onPointerEnter={() => void playOnce()}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event)
+        void playOnce()
+      }}
       className={className}
       style={style}
     />

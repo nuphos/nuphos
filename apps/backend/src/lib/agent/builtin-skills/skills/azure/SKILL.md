@@ -63,6 +63,6 @@ Always confirm which subscription you are about to operate on, and tell the user
 
 ## When you hit HTTP 401 / 403
 
-If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Azure binding (or it wasn't shared with them). Do not try to request access from inside the sandbox. Ask the user or a team admin to add the member account to the binding's Access allow list.
+If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Azure binding: it is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 If an ARM call returns `AuthorizationFailed`, the app's RBAC role is missing a permission — report exactly which action/scope failed so the user can widen the role assignment. Do not attempt to escalate from inside the sandbox.

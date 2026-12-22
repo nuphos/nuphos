@@ -105,13 +105,6 @@ export function RuntimeOverview({
             </span>
           )}
         </PanelStat>
-        {instance.image !== undefined && (
-          <PanelStat label={t('Configured image')} className="col-span-2 sm:col-span-4">
-            <span className="font-mono text-[12px]" title={instance.image}>
-              {instance.image.slice(instance.image.lastIndexOf('/') + 1)}
-            </span>
-          </PanelStat>
-        )}
       </dl>
     )
   }

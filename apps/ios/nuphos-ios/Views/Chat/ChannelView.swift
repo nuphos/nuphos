@@ -59,7 +59,7 @@ struct ChannelView: View {
               let runtimeId = botSession?.runtimeId,
               let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
         return store.agentDevices.first {
-            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "")
         }
     }
 
@@ -138,7 +138,7 @@ struct ChannelView: View {
         .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
             let row = store.bots.first { $0.sessionId == bot.sessionId }
             EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
-                         instructions: row?.instructions) { name, face, text in
+                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() }) { name, face, text in
                 try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
             }
         }
@@ -341,6 +341,21 @@ struct ChannelView: View {
                 channel.reactions.failure = nil
             }
             .overlay(alignment: .top) {
+                if ReadAloud.shared.state != .idle, ReadAloud.shared.sessionId == channel.channelId {
+                    ReadAloudBar(reader: ReadAloud.shared)
+                } else if let notice = ReadAloud.shared.notice(in: channel.channelId) {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("read-aloud.notice")
+                        .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.clearNotice(notice, in: channel.channelId) }
+                }
+            }
+            .overlay(alignment: .top) {
                 if let notice = channel.notice {
                     Text(notice)
                         .font(.subheadline)
@@ -487,6 +502,8 @@ struct ChannelView: View {
             botId: botId
         )
         liveCall = session
+        // The call takes the audio session; a reply read aloud stops first.
+        ReadAloud.shared.stop()
         session.start(precheckedSubscribed: voiceUsage?.subscribed)
     }
 
@@ -596,7 +613,8 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction,
+                       topInset: ReadAloud.shared.capsuleInset(in: channel.channelId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)
@@ -860,6 +878,9 @@ private struct ChannelPostRow: View {
     }
 
     var body: some View {
+        // Read here, not in the menu, so the row redraws and its menu offers
+        // Stop reading while this post is read.
+        let reading = reader.isReading(post.id)
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
@@ -889,6 +910,13 @@ private struct ChannelPostRow: View {
                     if canReact {
                         DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
                     }
+                    if canReadAloud {
+                        if reading {
+                            DesignButton("Stop reading", image: "lucide-square") { reader.stop() }
+                        } else {
+                            DesignButton("Read aloud", image: "lucide-volume-2") { readAloud() }
+                        }
+                    }
                     #if canImport(UIKit)
                     if !post.text.isEmpty {
                         DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
@@ -909,8 +937,23 @@ private struct ChannelPostRow: View {
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
             if canReact { Button("Add reaction") { pickingReaction = true } }
+            if canReadAloud { Button(reading ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
+    }
+
+    private var reader: ReadAloud { ReadAloud.shared }
+
+    /// A Bot's stored post can be read aloud with the device's voice, from its
+    /// long-press menu (#6007).
+    private var canReadAloud: Bool { post.isAgent && !post.sending && !post.text.isEmpty }
+
+    private func readAloud() {
+        reader.read(SessionMention.named(post.text) { store.title(ofSession: $0) }, messageId: post.id, sessionId: channel.channelId)
+    }
+
+    private func toggleReadAloud() {
+        reader.isReading(post.id) ? reader.stop() : readAloud()
     }
 
     /// The post this one answers, at the top of its bubble; tapping it goes there.
@@ -1180,13 +1223,16 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { liveCall?.end(reason: .user) }
             }
-            .onChange(of: channelId) { _, _ in
+            .onChange(of: channelId) { old, _ in
+                ReadAloud.shared.stop(inSession: old)
                 liveCall?.end(reason: .user)
                 liveCall = nil
                 liveCallNotice = nil
             }
             .onDisappear {
                 liveCall?.end(reason: .user)
+                // Read aloud plays only while its chat is on screen.
+                ReadAloud.shared.stop(inSession: channelId)
             }
             .onChange(of: questionsCount) { _, _ in
                 liveCall?.notifyChannelChanged()

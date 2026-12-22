@@ -128,6 +128,7 @@ kubectl -n nuphos create secret generic nuphos-mongo \
 | `RUNTIME_JOIN_TOKEN` | 選用。執行環境的加入權杖。 |
 | `GEMINI_API_KEY` | 選用。沒有它時，即時語音通話會關閉。 |
 | `OPENAI_API_KEY` | 選用。沒有它時，行動版 App 的語音輸入會關閉。 |
+| `WEBRTC_TURN_SECRET` | 選用。TURN 中繼的共用密鑰（coturn 的 `static-auth-secret`），搭配 `webrtc.turnUrls` 使用。 |
 | `RESEND_API_KEY`、`GOOGLE_OAUTH_CLIENT_SECRET`、`OIDC_CLIENT_SECRET` | 選用。請見[登入與電子郵件](#登入與電子郵件)。 |
 
 如果這些值由機密管理工具負責，請透過 `extraObjects`，隨 release 一起產生 `ExternalSecret` 或類似的物件。
@@ -445,6 +446,16 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `NUPHOS_COMPOSIO_API_KEY` | 是 | 你的 Composio API 金鑰。它會開啟以上所有連接器。 |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | 使用觸發條件時 | Composio 為傳送到 `https://api.example.com/webhooks/composio` 之 Webhook 顯示的 `whsec_...` secret |
 
+### Vercel
+
+Vercel 透過你自己的 Vercel 整合連接。請在 Vercel Integrations Console 建立整合，Redirect URL 設為 `https://api.example.com/vercel-app/setup`，並讓它的 **Access Tokens** 設定保持開啟。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | 是 | 整合的 client ID |
+| `VERCEL_CLIENT_SECRET` | 是 | 整合的 client secret |
+| `VERCEL_INTEGRATION_SLUG` | 是 | `vercel.com/integrations/<slug>` 中的 slug |
+
 ### 會議
 
 若要讓 Agent 加入會議，請設定來自 [Recall.ai](https://www.recall.ai) 的 `RECALL_API_KEY` 與 `RECALL_WEBHOOK_SECRET`。把它的 Webhook 傳送到 `https://api.example.com/meetings/recall/webhook`。
@@ -471,6 +482,10 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `voice.geminiApiKey` | 無 | 即時語音通話使用的 Gemini API 金鑰。沒有它時，即時語音通話會關閉。使用 `secrets.existingSecret` 時，請改把 `GEMINI_API_KEY` 放在那裡。 |
 | `voice.monthlyMinutes` | 無，不設上限 | 每個團隊每月可使用的語音分鐘數。請見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。 |
 | `voice.openaiApiKey` | 無 | 行動版 App 語音輸入使用的 OpenAI API 金鑰。沒有它時，語音輸入會關閉。使用 `secrets.existingSecret` 時，請改把 `OPENAI_API_KEY` 放在那裡。 |
+| `webrtc.stunUrls` | `[]` | STUN 伺服器，例如 `stun:turn.example.com:3478`。設定了它或 TURN 中繼時，桌面會透過 WebRTC 與觀看者點對點連線；連不上時則留在 WebSocket 串流。 |
+| `webrtc.turnUrls` | `[]` | TURN 中繼位址，例如 `turn:turn.example.com:3478?transport=udp`。這個 chart 不會執行中繼：請在觀看者和電腦都連得到的主機上執行 coturn。 |
+| `webrtc.turnSecret` | 無 | 中繼的共用密鑰（coturn 的 `static-auth-secret`）。使用 `secrets.existingSecret` 時，請改把 `WEBRTC_TURN_SECRET` 放在那裡。 |
+| `webrtc.turnTtlSeconds` | `600` | 後端發給每個串流的 TURN 憑證有效多久 |
 
 ### 資料服務
 

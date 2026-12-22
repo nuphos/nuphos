@@ -45,14 +45,15 @@ export function SidebarTeamPages({
   }, [total])
   // Signing out or leaving the team view must not leave the last count on the Dock.
   useEffect(() => () => void api.appSetDockBadge(0).catch(() => {}), [])
-  const changePage = useSidebarModeNavigation(onPage, sections, listProps)
+  const pages = useRef<HTMLDivElement>(null)
+  const changePage = useSidebarModeNavigation(onPage, sections, listProps, pages)
   const row = useRef<HTMLDivElement>(null)
   const content = (index: 0 | 1) => (
     <SidebarPageList page={index} sections={sections} listProps={listProps} onScroll={onScroll} />
   )
 
   return (
-    <div data-mode-pages className="flex min-h-0 flex-1 flex-col">
+    <div ref={pages} data-mode-pages className="flex min-h-0 flex-1 flex-col">
       <SidebarSwipePages
         page={page}
         onPage={changePage}

@@ -45,14 +45,14 @@ const agents = (count: number) =>
     (_, i) =>
       ({
         id: `rt-${String(i)}`,
-        kind: 'managed',
+        kind: 'development',
         provider: PROVIDERS[i % PROVIDERS.length],
         label: `Runtime ${String(i)}`,
       }) as RuntimeInstance,
   )
 
 /** The card's agents row for `count` runtimes, and the ids its rows were asked to open. */
-async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask?: string }) {
+async function deskAgents(count: number, { canAdd }: { canAdd: boolean }) {
   const container = document.createElement('div')
   const selected: string[] = []
 
@@ -72,7 +72,6 @@ async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask
         onSelect: (id: string) => selected.push(id),
         onAdd: () => {},
         canAdd,
-        ask,
       }),
     )
   })
@@ -81,9 +80,7 @@ async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask
 
   return {
     selected,
-    // The note is a line of its own, not a cell.
-    cells: cells.filter((cell) => !cell.classList.contains('desk-note')),
-    note: cells.find((cell) => cell.classList.contains('desk-note'))?.textContent,
+    cells,
     more: more?.textContent,
     // The rows of the +N menu only, not of the + menu beside it.
     rows: [...(more?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
@@ -121,18 +118,6 @@ test('five runtimes with + still show every tile', async () => {
   try {
     assert.equal(row.cells.length, 6)
     assert.equal(row.more, undefined)
-  } finally {
-    await row.unmount()
-  }
-})
-
-test('someone who only uses the computer keeps two rows of cells and whom to ask', async () => {
-  const row = await deskAgents(7, { canAdd: false, ask: 'Ask alice@demo.test' })
-
-  try {
-    assert.ok(row.cells.length <= 6, `${String(row.cells.length)} cells do not fit two rows`)
-    assert.equal(row.more, '+2')
-    assert.equal(row.note, 'Ask alice@demo.test')
   } finally {
     await row.unmount()
   }

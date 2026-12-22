@@ -6,17 +6,22 @@ import SwiftUI
 struct NewBotSheet: View {
     /// Read when needed, not from the environment: see `RuntimePickerSheet`.
     let hasRuntime: () -> Bool
+    /// The faces the team can pick, passed in like `hasRuntime`, for the same reason.
+    let pickableFaces: () async -> Set<String>?
     let create: (_ title: String, _ avatar: String) async throws -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var pickable: Set<String>?
     @State private var name = ""
-    @State private var face = BotAvatars.files.randomElement()!.replacingOccurrences(of: ".svg", with: "")
+    @State private var face = BotAvatars.files[Int.random(in: 0..<BotAvatars.defaultCount)].replacingOccurrences(of: ".svg", with: "")
     @State private var creating = false
     @State private var failure: String?
     @State private var choosingRuntime = false
     @FocusState private var nameFocused: Bool
 
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    private var faces: [String] {
+        BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }.filter { pickable?.contains($0) ?? true }
+    }
 
     var body: some View {
         NavigationStack {
@@ -60,6 +65,11 @@ struct NewBotSheet: View {
                 }
             }
             .onAppear { nameFocused = true }
+            .task {
+                pickable = await pickableFaces()
+                // The face drawn at random may be one the team can't pick, and the backend would refuse it.
+                if !faces.contains(face), let open = faces.randomElement() { face = open }
+            }
             .sheet(isPresented: $choosingRuntime, onDismiss: { if hasRuntime() { make() } }) {
                 RuntimePickerSheet()
             }

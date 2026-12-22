@@ -228,6 +228,8 @@ export const cloudOpsApi = {
       zeaburIds: string[]
     }
   }) => ipcRenderer.invoke('agent:start', withTranscriptTail(args)),
+  agentSetVisibleSessions: (sessionIds: string[]) =>
+    ipcRenderer.invoke('agent:setVisibleSessions', sessionIds),
   agentNotifyStopped: (args: { title: string; body: string; sessionId: string; teamId?: string }) =>
     ipcRenderer.invoke('agent:notifyStopped', args),
   agentAbort: (streamId: string) => ipcRenderer.invoke('agent:abort', streamId),

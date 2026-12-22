@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 import { api } from '../../api'
 import { readLocalStorage, writeLocalStorage } from '../../app/localStorage.ts'
@@ -36,34 +36,30 @@ export function withReaction(
   return next
 }
 
-// What the viewer just did, shown until the server's copy of the message changes.
-type Pending = { base: readonly AgentMessageReaction[] | undefined; value: AgentMessageReaction[] }
-const pending = new Map<string, Pending>()
-const inFlight = new Map<string, number>()
-const listeners = new Set<() => void>()
-const changed = () => listeners.forEach((listener) => listener())
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-
-  return () => listeners.delete(listener)
-}
+// Overlay individual edits on the latest transcript. A slow save must not hide
+// another person's reaction or roll back a later click on a different emoji.
+type Edit = { emoji: string; viewer: Reactor; add: boolean; saving?: Promise<void> }
+const pending = new Map<string, Edit[]>()
+const listeners = new Map<string, Set<() => void>>()
 const keyOf = (sessionId: string, messageId: string) => `${sessionId}\n${messageId}`
 
-/** A message's reactions: the server's, or the viewer's change while the server catches up. */
+function publish(key: string, edits: Edit[]) {
+  if (edits.length) pending.set(key, edits)
+  else pending.delete(key)
+  listeners.get(key)?.forEach((listener) => listener())
+}
+
 export function shownReactions(
   sessionId: string,
   messageId: string,
   server: readonly AgentMessageReaction[] | undefined,
 ): readonly AgentMessageReaction[] {
-  const key = keyOf(sessionId, messageId)
-  const mine = pending.get(key)
+  let shown = server ?? []
 
-  if (!mine) return server ?? []
-  // A new copy of the message from the server already holds the change, unless it was
-  // read before the change was saved.
-  if (mine.base !== server && !inFlight.get(key)) return server ?? []
+  for (const edit of pending.get(keyOf(sessionId, messageId)) ?? [])
+    shown = withReaction(shown, edit.emoji, edit.viewer, edit.add)
 
-  return mine.value
+  return shown
 }
 
 export function useShownReactions(
@@ -71,47 +67,88 @@ export function useShownReactions(
   messageId: string,
   server: readonly AgentMessageReaction[] | undefined,
 ) {
-  const snapshot = () => pending.get(keyOf(sessionId, messageId))
+  const key = keyOf(sessionId, messageId)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const group = listeners.get(key) ?? new Set<() => void>()
 
-  useSyncExternalStore(subscribe, snapshot, snapshot)
+      group.add(listener)
+      listeners.set(key, group)
+
+      return () => {
+        group.delete(listener)
+        if (group.size) return
+        listeners.delete(key)
+        if (!pending.get(key)?.some((edit) => edit.saving !== undefined)) pending.delete(key)
+      }
+    },
+    [key],
+  )
+  const snapshot = () => pending.get(key)
+  const edits = useSyncExternalStore(subscribe, snapshot, snapshot)
+
+  // The write returns no reaction data. Retire each saved edit when the
+  // transcript reflects it, even if that refresh arrived before the response.
+  useEffect(() => {
+    if (!edits || pending.get(key) !== edits) return
+    const remaining = edits.filter((edit) => {
+      if (edit.saving) return true
+      const group = server?.find((item) => item.emoji === edit.emoji)
+
+      return Boolean(group && reactedBy(group, edit.viewer)) !== edit.add
+    })
+
+    if (remaining.length !== edits.length) publish(key, remaining)
+  }, [edits, key, server])
 
   return shownReactions(sessionId, messageId, server)
 }
 
-/** Adds or removes the viewer's reaction: shown at once, saved, and taken back if saving fails. */
-export async function setReaction(
+export function setReaction(
   target: ReactionTarget,
   messageId: string,
-  server: readonly AgentMessageReaction[] | undefined,
   emoji: string,
   add: boolean,
 ) {
   const key = keyOf(target.sessionId, messageId)
-  const before = pending.get(key)
-  const current = shownReactions(target.sessionId, messageId, server)
+  const edits = pending.get(key) ?? []
+  const previous = edits.findLast((edit) => edit.emoji === emoji)
+  const edit: Edit = { emoji, viewer: target.viewer, add }
 
-  pending.set(key, { base: server, value: withReaction(current, emoji, target.viewer, add) })
-  inFlight.set(key, (inFlight.get(key) ?? 0) + 1)
-  changed()
-  try {
-    await api.agentSetMessageReaction({
-      sessionId: target.sessionId,
-      messageId,
-      emoji,
-      add,
-      teamId: target.teamId,
-    })
-  } catch (error) {
-    if (before) pending.set(key, before)
-    else pending.delete(key)
-    toast.apiError(t('Could not save reaction'), error)
-  } finally {
-    const left = (inFlight.get(key) ?? 1) - 1
+  // Only writes to the same emoji need ordering. Paint every click immediately.
+  const saving = (previous?.saving ?? Promise.resolve()).then(async () => {
+    try {
+      await api.agentSetMessageReaction({
+        sessionId: target.sessionId,
+        messageId,
+        emoji,
+        add,
+        teamId: target.teamId,
+      })
+      const current = pending.get(key) ?? []
 
-    if (left > 0) inFlight.set(key, left)
-    else inFlight.delete(key)
-    changed()
-  }
+      publish(
+        key,
+        current
+          .filter((item) => item.emoji !== emoji || item.saving !== undefined)
+          .map((item) => (item === edit ? { emoji, viewer: target.viewer, add } : item)),
+      )
+    } catch (error) {
+      publish(
+        key,
+        (pending.get(key) ?? []).filter((item) => item !== edit),
+      )
+      toast.apiError(t('Could not save reaction'), error)
+    } finally {
+      if (!listeners.has(key) && !pending.get(key)?.some((item) => item.saving !== undefined))
+        pending.delete(key)
+    }
+  })
+
+  edit.saving = saving
+  publish(key, [...edits, edit])
+
+  return saving
 }
 
 const RECENT_KEY = 'nuphos.recentReactions'

@@ -205,4 +205,21 @@ class AntigravityProviderSignInFixtureDeviceTest {
         node.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains(text) == true ||
             node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(text) } == true
     }
+
+    /** #5735: an https callback (Google shows the code) must ask for the code, not for a loopback address. */
+    @Test fun anHttpsCallbackAsksForTheCodeNotAnAddress() {
+        current = login("awaiting_authorization",
+            ""","step":{"kind":"browser","message":"Sign in with Google","url":"https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback","paste":"address"}""")
+        startSignIn()
+        see(compose.activity.getString(R.string.agent_signin_paste_code))
+        compose.onAllNodesWithText(compose.activity.getString(R.string.agent_signin_paste_address)).assertCountEquals(0)
+    }
+
+    /** The runtime's plain `authorize` frame: a Google URL with no step. The sheet must offer the field, not wait forever. */
+    @Test fun aPlainAuthorizeUrlWithNoStepOffersTheCodeFieldInsteadOfWaiting() {
+        current = login("awaiting_authorization",
+            ""","authorizationUrl":"https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A41234%2Foauth2callback"""")
+        startSignIn()
+        see(compose.activity.getString(R.string.agent_signin_paste_code))
+    }
 }

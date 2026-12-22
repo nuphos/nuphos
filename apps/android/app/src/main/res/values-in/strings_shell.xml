@@ -153,6 +153,7 @@
     <string name="shell_desktop">Desktop</string>
     <string name="shell_desktop_decode_failed">Tidak dapat mendekode desktop ini. Coba lagi untuk memulai koneksi baru.</string>
     <string name="shell_desktop_failed">Koneksi desktop gagal.</string>
+    <string name="shell_desktop_unreachable">Komputer ini tidak merespons. Mungkin sedang offline. Nyalakan atau sambungkan kembali, lalu coba lagi.</string>
     <string name="shell_desktop_closed">Desktop ditutup.</string>
     <string name="shell_desktop_hand_back">Kembalikan</string>
     <string name="shell_desktop_take_over">Ambil alih</string>
@@ -167,4 +168,10 @@
     <string name="shell_use_recovery_code">Gunakan kode pemulihan</string>
     <string name="shell_use_authenticator">Gunakan aplikasi autentikator</string>
     <string name="shell_verifying">Memverifikasi…</string>
+    <string name="shell_auth_mfa_invalid">Kode itu tidak valid. Periksa lalu coba lagi.</string>
+    <string name="shell_auth_mfa_too_many">Terlalu banyak kode salah. Tunggu sebentar, lalu coba lagi.</string>
+    <string name="shell_two_factor_recovery_body">Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan autentikasi dua faktor.</string>
+    <string name="shell_step_up_title">Konfirmasi bahwa ini Anda</string>
+    <string name="shell_step_up_body">Masukkan kode dari aplikasi autentikator untuk melanjutkan.</string>
+    <string name="shell_step_up_continue">Lanjutkan</string>
 </resources>

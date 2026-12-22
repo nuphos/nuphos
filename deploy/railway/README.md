@@ -45,6 +45,17 @@ capping each team's minutes a month (unset is unlimited). `OPENAI_API_KEY` turns
 on voice input in the mobile apps (OpenAI bills the key's account). Uncomment
 the ones you want in `.env` before planning.
 
+Remote desktops over WebRTC are optional too. A computer's desktop reaches its
+viewers over the backend's WebSocket stream; with STUN or TURN servers set, a
+viewer and a computer that both support it connect peer to peer instead, through
+a TURN relay when a firewall blocks a direct path. This template does not run a
+relay: run one on any host your viewers and computers can reach (the
+[Docker Compose README](../compose/README.md#remote-desktops-over-webrtc-optional)
+sets up coturn), then uncomment `WEBRTC_STUN_URLS`, `WEBRTC_TURN_URLS` and
+`WEBRTC_TURN_SECRET` (the relay's `static-auth-secret`) in `.env`. Each stream's
+TURN credential expires after 10 minutes (`WEBRTC_TURN_TTL_SECONDS`). Without any
+of these variables desktops use the WebSocket stream only.
+
 In this shell, load the data inputs, authenticate, and link an **empty data project**:
 
 ```sh

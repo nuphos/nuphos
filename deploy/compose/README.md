@@ -36,7 +36,7 @@ Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with th
 
 The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.107-claude-code`), then run `docker compose up -d runtime`.
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.114-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
@@ -86,6 +86,8 @@ The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code
 ## Point Nuphos Desktop at the stack
 
 Desktop accepts plain http on localhost, so no TLS or self-signed CA is needed.
+
+Desktop expects backend v0.145.5 or later, the first release that pushes conversation changes. With an older backend, Desktop keeps asking it for changes (at most every 30 seconds) and a Bot chat falls back to polling.
 
 The simplest way is on the sign-in screen: click **Self-hosted? Set API endpoint**, enter `http://localhost:3000` and save; the app switches to the stack immediately and remembers it until you choose **Use Nuphos Cloud**. Alternatively, set the variable at launch:
 
@@ -206,6 +208,62 @@ bills the key's account. Voice input is off until a key is set:
 
 ```sh
 echo 'OPENAI_API_KEY=<key>' >> .env
+docker compose up -d backend
+```
+
+## Remote desktops over WebRTC (optional)
+
+A computer's desktop reaches its viewers over the backend's WebSocket stream. With
+STUN or TURN servers set, a viewer and a computer that both support it connect
+peer to peer instead: STUN finds a direct path, and a TURN relay carries the
+stream when a firewall blocks one. Media stays encrypted end to end (DTLS-SRTP),
+also through the relay. If WebRTC cannot connect, the viewer stays on the
+WebSocket stream on its own.
+
+To run the bundled relay ([coturn](https://github.com/coturn/coturn)) on this
+host, copy the example, set its public address and host name (`REPLACE_PUBLIC_IP`,
+`REPLACE_TURN_HOSTNAME`), and give it and the backend one shared secret:
+
+```sh
+cp turnserver.conf.example turnserver.conf
+secret=$(openssl rand -hex 32)
+sed -i "s/REPLACE_WEBRTC_TURN_SECRET/$secret/" turnserver.conf
+cat >> .env <<EOF
+WEBRTC_STUN_URLS=stun:turn.example.com:3478
+WEBRTC_TURN_URLS=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp
+WEBRTC_TURN_SECRET=$secret
+EOF
+docker compose --profile turn up -d turn
+docker compose up -d backend
+```
+
+Open 3478 (UDP and TCP) and the relay ports 49160-49209 (UDP) to the internet.
+The backend mints each stream a TURN credential that expires after 10 minutes
+(`WEBRTC_TURN_TTL_SECONDS`), so the secret itself never leaves the backend. The
+example relays only to public addresses, never to this host or its private
+networks. Without any of these variables desktops use the WebSocket stream only.
+
+The example also caps each allocation at 20 Mbit/s and the whole relay at
+1 Gbit/s (`max-bps`, `bps-capacity`), so nobody can use it as a free bulk relay.
+Set `bps-capacity` to this host's uplink, and scale `total-quota` and the relay
+ports with it.
+
+Networks that allow only HTTPS can still reach the relay over TLS on 443. Put a
+certificate and key for the relay's host name in `turn-tls/fullchain.pem` and
+`turn-tls/privkey.pem`, readable by the container (it runs as `nobody`), and
+uncomment the three TLS lines in `turnserver.conf`. Mount the directory with a
+`docker-compose.override.yml` (or add the volume to the one you have), add the
+`turns:` URL, and open 443 (TCP):
+
+```sh
+cat > docker-compose.override.yml <<'EOF'
+services:
+  turn:
+    volumes:
+      - ./turn-tls:/etc/coturn/tls:ro
+EOF
+sed -i 's|^WEBRTC_TURN_URLS=.*|&,turns:turn.example.com:443?transport=tcp|' .env
+docker compose --profile turn up -d turn
 docker compose up -d backend
 ```
 

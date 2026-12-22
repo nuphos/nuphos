@@ -205,6 +205,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/rtcview/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
@@ -369,6 +370,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The simulator boots after the build, not beside it: beside a booting simulator the build
       # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
       # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
@@ -837,6 +843,13 @@ jobs:
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # Electron's binary is fetched on first use, so a failed download would otherwise cost the
+      # first scenario its 180 s wait for a DevTools port (#7739).
+      - name: Download Electron
+        if: steps.plan.outputs.run == 'true'
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
       # Before the 35-minute run, since a scenario that does not typecheck fails late and
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
@@ -864,8 +877,6 @@ jobs:
           disk="$workdir/disk.img"
           mountpoint="$workdir/mount"
           mkdir -p "$mountpoint" "$E2E_ARTIFACTS"
-          # Install Electron before HOME points at the nearly full test filesystem.
-          (cd apps/desktop && xvfb-run --auto-servernum pnpm exec electron --version)
           truncate -s 2G "$disk"
           mkfs.ext4 -q -F -m 0 "$disk"
           sudo mount -o loop "$disk" "$mountpoint"
@@ -1099,6 +1110,17 @@ jobs:
         timeout-minutes: 3
         working-directory: apps/desktop
         run: pnpm test
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
+      # The screen's WebRTC peer, which prepare.mjs builds for a Mac and for Linux.
+      - name: Test rtc-host
+        working-directory: apps/desktop/local-runtime/rtc-host
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1164,6 +1186,11 @@ jobs:
       - name: Build renderer and main bundles
         working-directory: apps/desktop
         run: pnpm exec vite build
+      - if: github.event_name != 'merge_group'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
       - name: Stage the local agent adapter
         if: github.event_name != 'merge_group'
         working-directory: apps/desktop
@@ -1318,6 +1345,8 @@ jobs:
         run: node --test scripts/rfb-latency-probe.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the Android auto release
+        run: node --test scripts/android-auto-release.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
@@ -1423,6 +1452,11 @@ jobs:
           # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
           # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The desktop's WebRTC viewer is Go, bound for the app by gomobile (rtcview).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Accept SDK licenses and install platform
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
@@ -1437,6 +1471,7 @@ jobs:
         working-directory: apps/android
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
+          (cd rtcview && go vet ./... && go test -race ./...)
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
@@ -1465,6 +1500,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
       - name: Enable KVM
         run: |

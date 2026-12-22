@@ -108,14 +108,14 @@ describe('GET posthog-integrations/:id/credentials (session)', () => {
     })
   })
 
-  test('refuses a member outside the binding allow-list even when selected', async () => {
+  test("hides another member's private binding even when selected", async () => {
     selected = [BINDING_ID.toHexString()]
-    allowList = [new ObjectId().toHexString(), new ObjectId().toHexString()]
+    allowList = [new ObjectId().toHexString()]
 
     const res = await fetchCredentials()
 
-    expect(res.status).toBe(403)
-    expect(await res.json()).toMatchObject({ error: { code: 'posthog_integration_access_denied' } })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: { code: 'posthog_integration_not_bound' } })
   })
 
   test('answers 409 when the grant needs a reconnect', async () => {

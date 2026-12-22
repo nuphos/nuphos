@@ -87,8 +87,12 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
   const homes = [home, ...homesIn(sessions)]
 
   for (const at of homes) for (const file of files) rmSync(path.join(at, file), { force: true })
-  // The terminal's own login stays; this home just stops linking it, or the next refresh would.
-  if (OWNER_LOGIN_PROVIDERS.includes(provider) && existsSync(home))
+  // The terminal's own login stays; this home just stops linking it (or, for Pi, copying its
+  // API keys), or the next start would.
+  if (
+    (OWNER_LOGIN_PROVIDERS.includes(provider) || provider === 'pi' || provider === 'claude-code') &&
+    existsSync(home)
+  )
     writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])

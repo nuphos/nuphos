@@ -552,7 +552,7 @@ class AuthSession(
                     return@launch
                 } catch (e: NuphosApi.Failure.Http) {
                     if (onRefused == null) throw e
-                    if (generation == expected) { state = State.SignedOut(null); onRefused(e.message) }
+                    if (generation == expected) { state = State.SignedOut(null); onRefused(errorText(e) ?: e.message) }
                     return@launch
                 } catch (_: NuphosApi.Failure.Unauthorized) {
                     if (generation == expected) state = State.SignedOut(if (password) app.getString(R.string.shell_auth_wrong_password) else app.getString(R.string.shell_auth_code_expired))
@@ -572,8 +572,9 @@ class AuthSession(
                 if (generation == expected) state = State.SignedOut(NuphosApi.Failure.Unauthorized.message)
                 onRefused?.invoke(NuphosApi.Failure.Unauthorized.message)
             } catch (e: NuphosApi.Failure.Http) {
-                onRefused?.invoke(e.message)
-                if (generation == expected) state = State.SignedOut(if (password) e.message else when (e.code) {
+                val known = errorText(e)
+                onRefused?.invoke(known ?: e.message)
+                if (generation == expected) state = State.SignedOut(known ?: if (password) e.message else when (e.code) {
                     400 -> app.getString(R.string.shell_auth_code_rejected)
                     429 -> app.getString(R.string.shell_auth_too_many_attempts)
                     else -> app.getString(R.string.shell_auth_email_incomplete)
@@ -585,6 +586,14 @@ class AuthSession(
                 if (generation == expected) loginJob = null
             }
         }
+    }
+
+    /** The sign-in errors the server names with a code, in the app's language. Unknown codes keep the server's message. */
+    private fun errorText(e: NuphosApi.Failure.Http): String? = when (e.errorCode) {
+        "invalid_mfa_code" -> app.getString(R.string.shell_auth_mfa_invalid)
+        "mfa_too_many_attempts" -> app.getString(R.string.shell_auth_mfa_too_many)
+        "mfa_challenge_expired" -> app.getString(R.string.shell_sign_in_expired)
+        else -> null
     }
 
     /** A browser return only changes focus. An intent can never supply identity. */

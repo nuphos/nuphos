@@ -22,8 +22,9 @@
     <string name="composer_reading_files">Leyendo archivos…</string>
     <string name="composer_model">Modelo</string>
     <string name="composer_credentials">Credenciales</string>
-    <string name="composer_credentials_count">Credenciales · %1$d</string>
-    <string name="composer_computers_count">Computadoras · %1$d</string>
+    <string name="composer_settings">Ajustes del mensaje</string>
+    <string name="composer_permissions">Permisos</string>
+    <string name="composer_none">Ninguna</string>
     <string name="composer_queue_a_message">Poner un mensaje en cola</string>
     <string name="composer_send_a_message">Envía un mensaje</string>
     <string name="composer_send_a_message_hint">Envía un mensaje…</string>

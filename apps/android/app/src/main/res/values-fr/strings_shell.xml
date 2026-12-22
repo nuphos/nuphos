@@ -153,6 +153,7 @@
     <string name="shell_desktop">Bureau</string>
     <string name="shell_desktop_decode_failed">Impossible de décoder ce bureau. Réessayez pour établir une nouvelle connexion.</string>
     <string name="shell_desktop_failed">La connexion au bureau a échoué.</string>
+    <string name="shell_desktop_unreachable">Cet ordinateur ne répond pas. Il est peut-être hors ligne. Allumez-le ou reconnectez-le, puis réessayez.</string>
     <string name="shell_desktop_closed">Bureau fermé.</string>
     <string name="shell_desktop_hand_back">Rendre la main</string>
     <string name="shell_desktop_take_over">Prendre le contrôle</string>
@@ -167,4 +168,10 @@
     <string name="shell_use_recovery_code">Utiliser un code de récupération</string>
     <string name="shell_use_authenticator">Utiliser votre application d’authentification</string>
     <string name="shell_verifying">Vérification…</string>
+    <string name="shell_auth_mfa_invalid">Ce code n’est pas valide. Vérifiez-le et réessayez.</string>
+    <string name="shell_auth_mfa_too_many">Trop de codes incorrects. Patientez un moment, puis réessayez.</string>
+    <string name="shell_two_factor_recovery_body">Saisissez l’un des codes de récupération enregistrés lors de l’activation de l’authentification à deux facteurs.</string>
+    <string name="shell_step_up_title">Confirmez votre identité</string>
+    <string name="shell_step_up_body">Saisissez un code de votre application d’authentification pour continuer.</string>
+    <string name="shell_step_up_continue">Continuer</string>
 </resources>

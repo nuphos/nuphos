@@ -27,7 +27,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
 
         let runtime = app.descendants(matching: .any)["agent-\(cloudRuntime)"].firstMatch
         if !runtime.waitForExistence(timeout: 5) {
-            app.descendants(matching: .any)["box-cloud"].firstMatch.tap()
+            app.descendants(matching: .any)["box-runtime:\(cloudRuntime)"].firstMatch.tap()
             XCTAssertTrue(runtime.waitForExistence(timeout: 5), "The picker did not list another runtime to move to")
         }
         runtime.tap()
@@ -72,7 +72,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
         ]]
         // Its computer is off; the cloud runtime is the one to move to.
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
-            ["id": cloudRuntime, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "managed"],
+            ["id": cloudRuntime, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
             ["id": laptop, "provider": "claude-code", "label": "Claude Code in Preview Mac", "status": "active",
              "kind": "local",
              "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac",

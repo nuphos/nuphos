@@ -82,8 +82,6 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var archived = false
     @Volatile private var historyFailure = false
     @Volatile private var historyFamilies = false
-    @Volatile private var runtimeCatalogHold: CountDownLatch? = null
-    @Volatile private var runtimeCatalogFailure = false
     @Volatile private var runtimeRemoved = false
     @Volatile private var runtimeReplaced = false
     @Volatile private var signedInAgain = false
@@ -151,17 +149,17 @@ class HomeNavigationFixtureDeviceTest {
                 val mfa = request.method == "GET" && path == "/auth/mfa"
                 val mfaSetup = request.method == "POST" && path == "/auth/mfa/totp/setup"
                 val endSession = request.method == "DELETE" && path == "/auth/sessions/current"
+                val botFaces = request.method == "GET" && path == "/agent/bot-faces" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!botFaces && !newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
                     history && request.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     runtimeCatalog -> {
-                        check(runtimeCatalogHold?.await(15, TimeUnit.SECONDS) != false)
-                        if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
+                        if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"external"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}"""
                     }
                     runtimeQuotas -> """{"quotas":[]}"""
                     subscriptions -> if (subscribedComputer) """{"deviceIds":["fixture-mac"]}""" else """{"deviceIds":[]}"""
@@ -214,6 +212,8 @@ class HomeNavigationFixtureDeviceTest {
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
                         else { code = 403; """{"error":{"code":"reauth_required","message":"Sign in again","details":{"method":"sign_in"}}}""" }
                     endSession -> "{}"
+                    // A team that lists no faces of its own: the picker keeps every bundled face.
+                    botFaces -> """{"faces":[${BotAvatars.files.joinToString(",") { "\"${it.removeSuffix(".svg")}\"" }}]}"""
                     newBot -> {
                         createdBots += okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
                         """{"sessionId":"fixture-bot"}"""
@@ -254,6 +254,9 @@ class HomeNavigationFixtureDeviceTest {
     /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
     @Volatile private var askingBot = false
     private var homeNav: androidx.navigation.NavHostController? = null
+    /** The system assist gesture handed to Home; 0 is none. */
+    private val assistVoice = mutableStateOf(0L)
+    private var voiceServices: ai.nuphos.android.voice.VoiceServices? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -276,7 +279,8 @@ class HomeNavigationFixtureDeviceTest {
                 CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 2f else density.fontScale),
                     LocalLayoutDirection provides if (compact) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     LocalAgentStore provides agent, LocalAuthSession provides auth,
-                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors) {
+                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors,
+                    ai.nuphos.android.voice.LocalVoiceServices provides voiceServices) {
                     NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { Box(if (compact) Modifier.width(320.dp) else Modifier) {
                         // As in the app, home leaves on sign-out and comes back fresh on the next sign-in.
                         if (auth.state !is AuthSession.State.SignedIn) return@Box
@@ -288,7 +292,8 @@ class HomeNavigationFixtureDeviceTest {
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
-                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) })
+                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) },
+                                    assistVoice = assistVoice.value, onAssistVoiceOpened = { assistVoice.value = 0 })
                             }
                             composable("conversation/{id}?fresh={fresh}") {
                                 androidx.compose.material3.Text("Synthetic task destination")
@@ -301,8 +306,10 @@ class HomeNavigationFixtureDeviceTest {
             if (restoration != null) restoration.setContent(content) else compose.setContent(content)
         }
         if (teams.isEmpty()) return
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-workspace-picker").assertIsDisplayed()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-account").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-account").assertIsDisplayed()
+        // As iOS #7238: Home has no team title.
+        compose.onNodeWithTag("home-team-title").assertDoesNotExist()
     }
     private fun pressSystemBack() {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -468,6 +475,75 @@ class HomeNavigationFixtureDeviceTest {
         shot("new-task-shared")
         compose.onNodeWithText("TXT").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("synthetic-note.txt"), app.incomingShares.attachments(key).map { it.name }) }
+        noWrites()
+    }
+
+    private fun fixtureVoice(permission: Boolean, takes: MutableList<String>) = ai.nuphos.android.voice.VoiceServices(
+        object : ai.nuphos.android.voice.VoiceSettings { override var prompt = ai.nuphos.android.voice.DEFAULT_WHISPER_PROMPT },
+        object : ai.nuphos.android.voice.WhisperTransport {
+            override suspend fun transcribe(file: File, token: String, teamId: String, prompt: String) =
+                ai.nuphos.android.voice.Transcript("Synthetic dictated words", "english")
+        },
+        { object : ai.nuphos.android.voice.VoiceTake {
+            private var file: File? = null
+            override fun start() { takes += "start"; file = File.createTempFile("assist-fixture", ".m4a", app.cacheDir).apply { writeText("synthetic audio") } }
+            override fun level() = .5f
+            override fun stop() = requireNotNull(file)
+            override fun cancel() { file?.delete() }
+        } },
+        microphonePermissionGranted = { permission },
+    )
+
+    @Test fun assistGestureOpensNewTaskAndStartsVoiceWithoutSending() {
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(true, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-before")
+        compose.runOnIdle { assistVoice.value = 1 }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription("Cancel voice input").fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-recording-fixture")
+        assertEquals(listOf("start"), takes)
+        // A second gesture while listening does not start a second take or a second sheet.
+        compose.runOnIdle { assistVoice.value = 2 }
+        compose.waitForIdle()
+        assertEquals(listOf("start"), takes)
+        assertEquals(1, compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().size)
+        noWrites()
+    }
+
+    /**
+     * Run by hand, passing `-e assistMicrophoneDenied true` with the microphone not yet granted: the system
+     * permission dialog appears, "Don't allow" is chosen, and the new task stays as an empty, usable composer.
+     */
+    @Test fun assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("assistMicrophoneDenied") == "true")
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(false, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { assistVoice.value = 1 }
+        // Waits for the person (or the script) to answer the system dialog.
+        // While the system dialog is in front there is no Compose window to read, so keep trying.
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val failed = try { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() } catch (_: IllegalStateException) { false }
+            if (failed) break
+            Thread.sleep(500)
+        }
+        shot("assist-microphone-denied")
+        assertTrue(takes.isEmpty())
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
+        compose.onAllNodesWithText("Synthetic dictated words").assertCountEquals(0)
         noWrites()
     }
 
@@ -718,7 +794,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
-            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "managed")))
+            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "external")))
             assertTrue(selection.select("synthetic-cloud"))
             runtimeReplaced = true; agent.refreshRuntimes()
         }
@@ -731,7 +807,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithText(create).assertIsEnabled().performClick()
 
         val use = app.getString(R.string.agent_use_runtime_named, "Other Cloud")
-        reach("Create did not ask for a runtime") { compose.onAllNodesWithContentDescription(use) }
+        reach("Create did not ask for a runtime") { compose.onAllNodesWithText("Other Cloud") }
+        if (compose.onAllNodesWithContentDescription(use).fetchSemanticsNodes().isEmpty()) compose.onAllNodesWithText("Other Cloud")[0].performClick()
+        reach("The picker lists no runtime") { compose.onAllNodesWithContentDescription(use) }
         compose.onNodeWithText(app.getString(R.string.agent_choose_runtime)).assertIsDisplayed()
         assertTrue("A Bot was made before a runtime was picked", createdBots.isEmpty())
         // Closing the picker keeps the sheet and the name, and still makes nothing.
@@ -800,36 +878,11 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun repeatedDetailsWaitsForFreshCatalogAndDoesNotManageRemovedRuntime() {
-        render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
-        compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        waitText("Refresh runtime")
-        pressSystemBack()
-        runtimeCatalogHold = CountDownLatch(1)
-        try {
-            compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-            waitText("Manage runtimes")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = true
-            runtimeCatalogHold!!.countDown()
-            waitText("We could not confirm the runtime result. Refresh saved state before continuing.")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = false; runtimeRemoved = true
-            compose.onNodeWithText("Retry runtime list").performScrollTo().performClick()
-            compose.waitUntil(8_000) { compose.onAllNodesWithText("This runtime is unavailable.").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            noWrites()
-        } finally { runtimeCatalogHold?.countDown() }
-    }
     @Test fun runtimesDestinationAndExistingManageSheetPreserveComposerSelectionAndWorkspace() {
         render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
+        waitText("Synthetic Cloud")
         compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Refresh runtime").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save name").assertIsNotEnabled()
+        compose.waitForIdle()
         pressSystemBack()
         assertEquals(a.id, agent.selectedTeam?.id)
         assertNull(auth.runtimeSelections.bind(NuphosUser.preview.id, a.id).selectedId)
@@ -866,8 +919,7 @@ class HomeNavigationFixtureDeviceTest {
     /** `TeamSwitcherPopover`'s rows, avatar, divider and last row, read back from the layout. */
     @Test fun teamSwitcherUsesTheIosMeasures() {
         render(); select("agent"); waitText("Synthetic active conversation")
-        compose.onNodeWithTag("home-workspace-picker").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-switcher").fetchSemanticsNodes().isNotEmpty() }
+        openTeamSwitcherFromAccount()
         compose.waitForIdle()
         val density = compose.density.density
         fun dp(px: Float) = px / density
@@ -881,7 +933,9 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(52f, dp(first.height), 0.5f)
         compose.onNodeWithTag("team-option-${b.id}").assertIsNotSelected()
         // The avatar: 28 square, 8 in, its initials on the placeholder.
-        val avatar = compose.onNodeWithTag("team-avatar:${a.id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        // The Account page's current-team row under the switcher has the same avatar: take the one in the row.
+        val avatar = compose.onNode(hasTestTag("team-avatar:${a.id}") and hasAnyAncestor(hasTestTag("team-option-${a.id}")), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
         assertEquals(28f, dp(avatar.width), 0.5f)
         assertEquals(28f, dp(avatar.height), 0.5f)
         assertEquals(8f, dp(avatar.left - first.left), 0.5f)
@@ -893,24 +947,20 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(16f, dp(check.width), 0.5f)
         assertEquals(8f, dp(first.right - check.right), 0.5f)
         compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
-        // One hairline under each team and one above Team members, 48 in from the row's start to its end.
+        // One hairline under each team, 48 in from the row's start to its end; Team members is on the team's own page.
         val dividers = compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        assertEquals(3, dividers.size)
+        assertEquals(2, dividers.size)
         assertEquals(first.bottom, dividers[0].top, 1f)
         assertEquals(48f, dp(dividers[0].left - first.left), 0.5f)
         assertEquals(first.right, dividers[0].right, 1f)
         assertTrue(dividers[0].height <= 1f)
-        // Create team, then Team members under its own hairline: each a 28 box holding a 16 glyph, as tall as a team's row.
-        val create = compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.shell_create_workspace)))
+        // Create or join team last: a 28 box holding a 16 glyph, as tall as a team's row, and no Team members.
+        val create = compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.account_team_create_or_join)))
             .assertHasClickAction().fetchSemanticsNode().boundsInRoot
         assertEquals(52f, dp(create.height), 0.5f)
         assertEquals(dividers[1].top, create.top, 1f)
-        assertEquals(create.bottom, dividers[2].top, 1f)
-        val members = compose.onNode(hasTestTag("team-members") and hasText(app.getString(R.string.members_title)))
-            .assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        assertEquals(52f, dp(members.height), 0.5f)
-        assertTrue(members.top >= dividers[2].top)
-        listOf("team-create-mark", "team-members-mark").forEach {
+        compose.onNodeWithTag("team-members").assertDoesNotExist()
+        listOf("team-create-mark").forEach {
             val mark = compose.onNodeWithTag(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertEquals(28f, dp(mark.width), 0.5f)
             assertEquals(avatar.left, mark.left, 1f)
@@ -919,29 +969,26 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    private fun openTeamMembersFromTheToolbar() {
+    /** As iOS #7238: Account's current-team row opens the team's page, whose Team members row pushes the members page. */
+    private fun openTeamMembersFromAccount() {
         render(); select("agent"); waitText("Synthetic active conversation")
-        compose.onNodeWithTag("home-workspace-picker").performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-team-current").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("account-team-current").performScrollTo().performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("team-members").performClick()
         awaitMembersPage()
     }
 
-    /** The Account page's own Members row, or with [switcher] its Team row and that page's Team members. */
-    private fun openTeamMembersFromAccount(switcher: Boolean = false) {
-        render(); select("agent"); waitText("Synthetic active conversation")
-        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
-        val row = app.getString(if (switcher) R.string.profile_workspace else R.string.members_entry)
-        compose.waitUntil(8_000) { inAccount(row).fetchSemanticsNodes().isNotEmpty() }
-        inAccount(row).onFirst().performScrollTo().performClick()
-        if (switcher) {
-            compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("team-members").performClick()
+    /** As iOS #7238: Home has no team switcher; it is the Account sheet's Switch team row. Opens Account first unless it is up. */
+    private fun openTeamSwitcherFromAccount() {
+        if (compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("home-account").performClick()
         }
-        awaitMembersPage()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-team-switch").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("account-team-switch").performScrollTo().performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-switcher").fetchSemanticsNodes().isNotEmpty() }
     }
-
-    private fun inAccount(text: String) = compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("account-sheet")))
 
     private fun awaitMembersPage() {
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-title").fetchSemanticsNodes().isNotEmpty() }
@@ -957,7 +1004,7 @@ class HomeNavigationFixtureDeviceTest {
     /** Renames the team elsewhere, then [close]s the members page, which must read the teams again. */
     private fun assertClosingReadsTheTeamsAgain(close: () -> Unit) {
         val before = teamReadsAt.size
-        // A rename made while the page was open: closing it must bring the new name to the toolbar, as on iOS.
+        // A rename made while the page was open: closing it must read the new name, as on iOS.
         memberships = listOf(a.copy(name = "Fixture Alpha Renamed"), b)
         val closed = android.os.SystemClock.uptimeMillis()
         close()
@@ -965,32 +1012,23 @@ class HomeNavigationFixtureDeviceTest {
         val after = teamReadsAt.drop(before).map { it - closed }
         assertTrue("Closing Team members must read the teams again within 2 s; reads after Close (ms): $after",
             after.firstOrNull()?.let { it < 2_000 } == true)
-        awaitToolbarTeam("Fixture Alpha Renamed")
+        awaitSelectedTeam("Fixture Alpha Renamed")
         compose.onNodeWithTag("members-title").assertDoesNotExist()
         noWrites()
     }
 
-    private fun awaitToolbarTeam(name: String) {
-        runCatching {
-            compose.waitUntil(8_000) {
-                compose.onAllNodes(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
-        }
-        assertEquals("The toolbar's team", name, agent.selectedTeam?.name)
-        compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true).assertExists()
+    /** Home has no team title (#7238), so this waits for the selected team itself, with Home's Account showing. */
+    private fun awaitSelectedTeam(name: String) {
+        runCatching { compose.waitUntil(8_000) { agent.selectedTeam?.name == name } }
+        assertEquals("The selected team", name, agent.selectedTeam?.name)
+        compose.onNodeWithTag("home-account").assertExists()
     }
 
-    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
-        openTeamMembersFromTheToolbar()
-        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("members-close").performClick() }
-        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
-    }
-
-    @Test fun teamMembersFromTheSwitcherSignsOutWhenTheSignInExpired() {
-        openTeamMembersFromTheToolbar()
+    @Test fun teamMembersFromTheTeamPageSignsOutWhenTheSignInExpired() {
+        openTeamMembersFromAccount()
         teamsExpired = true
-        compose.onNodeWithTag("members-close").performClick()
+        // Members is pushed over the team's page, so two Back buttons are composed: the top page's is the last.
+        compose.onAllNodesWithTag("account-page-back").onLast().performClick()
         runCatching { compose.waitUntil(8_000) { auth.state is AuthSession.State.SignedOut } }
         assertEquals("An expired sign-in found on Close signs out, as when home loads",
             AuthSession.State.SignedOut(NuphosApi.Failure.Unauthorized.message), auth.state)
@@ -998,18 +1036,21 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun teamMembersFromAccountReadsTheTeamsAgainOnBack() {
         openTeamMembersFromAccount()
-        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("account-page-back").performClick() }
-        // Back returns to the Account page, whose Team row has the new name too.
+        assertClosingReadsTheTeamsAgain { compose.onAllNodesWithTag("account-page-back").onLast().performClick() }
+        // Back returns to the team's page, then Account, whose current-team row has the new name too.
+        compose.onNodeWithTag("team-detail").assertIsDisplayed()
+        compose.onNodeWithTag("account-page-back").performClick()
         compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
-        inAccount("Fixture Alpha Renamed").onFirst().assertExists()
+        compose.onNode(hasTestTag("account-team-current") and hasText("Fixture Alpha Renamed")).assertExists()
     }
 
-    @Test fun teamMembersFromAccountsSwitcherReadsTheTeamsAgainOnBack() {
-        openTeamMembersFromAccount(switcher = true)
+    @Test fun teamMembersFromTheTeamPageReadsTheTeamsAgainOnSystemBack() {
+        openTeamMembersFromAccount()
         assertClosingReadsTheTeamsAgain { pressSystemBack() }
-        // Back returns to the switcher, which lists the new name.
-        compose.onNode(hasTestTag("team-option-${a.id}") and hasAnyAncestor(hasTestTag("account-sheet")))
-            .assertIsDisplayed().assertTextContains("Fixture Alpha Renamed")
+        // Back returns to the team's page, which has the new name.
+        compose.onNode(hasTestTag("team-detail-header") and hasAnyAncestor(hasTestTag("account-sheet"))).assertIsDisplayed()
+        compose.onNode(hasText("Fixture Alpha Renamed") and hasAnyAncestor(hasTestTag("team-detail-header")), useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test fun teamMembersFromAccountReadsTheTeamsAgainWhenTheSheetIsDismissed() {
@@ -1024,16 +1065,19 @@ class HomeNavigationFixtureDeviceTest {
         openTeamMembersFromAccount()
         compose.onNodeWithTag("members-leave").performScrollTo().performClick()
         compose.onNodeWithTag("confirm-action").performClick()
-        awaitToolbarTeam(b.name)
+        awaitSelectedTeam(b.name)
         compose.onNodeWithTag("account-sheet").assertDoesNotExist()
         assertEquals(listOf("/teams/${a.id}/leave"), requests.filter { it.method != "GET" }.map { it.url.encodedPath })
     }
 
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); select("agent"); waitText("Synthetic active conversation")
-        compose.onNodeWithTag("home-workspace-picker").performClick()
-        compose.onNodeWithText(b.name).performScrollTo().performClick()
+        openTeamSwitcherFromAccount()
+        compose.onNode(hasText(b.name) and hasAnyAncestor(hasTestTag("team-switcher"))).performScrollTo().performClick()
         compose.waitUntil(8_000) { requests.any { it.url.encodedPath == "/agent/conversations" && it.url.queryParameter("teamId") == b.id } }
+        // As iOS #7238: the switcher and Account close together, back on Home.
+        awaitSelectedTeam(b.name)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty() }
         assertFixedListSelectors(); noWrites()
     }
 
@@ -1178,7 +1222,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.runOnIdle { auth.signOut() }
         compose.waitUntil(8_000) { auth.state is AuthSession.State.SignedOut }
         signIn()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-account").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("account-sheet-title").assertDoesNotExist()
         compose.onNodeWithText("Turn on").assertDoesNotExist()
     }

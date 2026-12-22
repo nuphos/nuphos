@@ -17,7 +17,7 @@ description: "在 Nuphos 中安装、登录与运行 Anthropic Claude Code，支
 
 ## 系统要求与安装
 
-在 Nuphos 中使用 Claude Code 需要 **Claude Code 2.1.326 或更新版本**。较旧的版本无法在启动会话时接收 Nuphos 工具配置，因此 Nuphos 会阻止低于 `2.1.326` 的版本，直到你完成更新。
+Nuphos 搭配最新版 Claude Code 效果最佳。较旧的版本仍可运行，有新版本时 Nuphos 会提示你更新。
 
 从**设置** → **电脑**添加 Claude Code 时，如果缺少 `claude`，Nuphos 会自动安装。如需使用 Anthropic 原生安装程序手动安装或更新：
 
@@ -92,6 +92,7 @@ Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终�
 ### 使用自定义提供商或云平台
 
 - **在这台电脑上（桌面版 App）：** 在**设置** → **电脑**打开 Claude Code 的详情，在**自定义提供商**下选择**设置**，输入 gateway 的**基础 URL**、**API 密钥**和可选的模型 ID，然后选择**测试连接**和**保存**。添加 Claude Code 运行环境时，也可以直接在**提供商**中选择**自定义端点**。
+- **终端已配置好时：** 如果 `~/.claude/settings.json`（或 `CLAUDE_CONFIG_DIR`）的 `env` 设置了 gateway，并包含 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`，这台电脑的 Claude Code 会直接沿用该 gateway、token 和模型（`ANTHROPIC_BASE_URL`、`ANTHROPIC_MODEL` 以及 `ANTHROPIC_DEFAULT_*_MODEL`），无需再填一次。只从该文件读取这些变量。你在 Nuphos 中登录过的密钥会单独使用，gateway token 会取代你在 Nuphos 中做的 Claude 账号登录。在 Nuphos 中退出 Claude Code 登录后，不再使用终端的 gateway。
 - **在运行 `nuphos agent` 的服务器或 Docker 上：** 运维人员环境中的标准 Claude Code 环境变量会自动传入，包括：
   - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`
   - Amazon Bedrock：`CLAUDE_CODE_USE_BEDROCK=1` 搭配 `AWS_REGION` 与 AWS 凭据或 profile
@@ -111,8 +112,8 @@ Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终�
 ## 故障排查
 
 <AccordionGroup>
-  <Accordion title="Nuphos 提示 Claude Code 版本过旧">
-    Nuphos 需要 Claude Code **2.1.326 或更新版本**。请运行上方 Anthropic 的安装命令（若使用 Claude 桌面版内置 CLI，请更新 Claude App）。`nuphos agent` 会在约 30 秒内自动检测更新；在 Nuphos Desktop 上请点击**重新检查**。
+  <Accordion title="Nuphos 提示更新 Claude Code">
+    较旧的 Claude Code 仍会继续运行。在 Nuphos Desktop 上，有新版本时，消息输入框运行环境菜单中的 Claude Code 运行环境会显示**有可用更新**，选择它即可更新。你也可以运行上方 Anthropic 的安装命令（若使用 Claude 桌面版内置 CLI，请更新 Claude App）。
   </Accordion>
   <Accordion title="在 Docker 运行 claude auth login 后仍显示未登录">
     容器内的 Claude Code 凭据保存在数据卷的独立配置目录中。请改从 Nuphos App 的**设置** → **电脑**登录，或使用 Vault token。

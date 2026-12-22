@@ -52,7 +52,7 @@ export default defineRailway(() => {
     },
   })
   const backend = service('backend', {
-    source: image('ghcr.io/nuphos/backend:v0.196.0'),
+    source: image('ghcr.io/nuphos/backend:v0.199.0'),
     replicas: { 'us-west2': 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     healthcheck: '/health/ready',
@@ -84,6 +84,15 @@ export default defineRailway(() => {
       }),
       // Optional: without a key, voice input in the mobile apps is off.
       ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
+      // Optional: without any of these, remote desktops use the WebSocket stream only.
+      ...(optional('WEBRTC_STUN_URLS') && { WEBRTC_STUN_URLS: required('WEBRTC_STUN_URLS') }),
+      ...(optional('WEBRTC_TURN_URLS') && { WEBRTC_TURN_URLS: required('WEBRTC_TURN_URLS') }),
+      ...(optional('WEBRTC_TURN_SECRET') && {
+        WEBRTC_TURN_SECRET: required('WEBRTC_TURN_SECRET'),
+      }),
+      ...(optional('WEBRTC_TURN_TTL_SECONDS') && {
+        WEBRTC_TURN_TTL_SECONDS: required('WEBRTC_TURN_TTL_SECONDS'),
+      }),
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',
       NUPHOS_FILE_TRANSFER_S3_REGION: 'us-east-1',
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: `https://${storageDomain}`,

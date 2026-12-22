@@ -199,7 +199,7 @@ async function stillOwned(session: TeamSession, transport: TeamPreviewClient): P
     (await isConversationArchived(session.conversationId, session.teamId))
   ) {
     // A turn that unarchived it may have taken the session over while this read ran.
-    if (session.client === transport) releaseSession(session)
+    if (session.client === transport) releaseSession(session, 'archived')
 
     return false
   }

@@ -153,6 +153,7 @@
     <string name="shell_desktop">데스크톱</string>
     <string name="shell_desktop_decode_failed">이 데스크톱을 디코딩할 수 없습니다. 다시 시도하여 새로 연결하세요.</string>
     <string name="shell_desktop_failed">데스크톱 연결에 실패했습니다.</string>
+    <string name="shell_desktop_unreachable">이 컴퓨터가 응답하지 않습니다. 오프라인일 수 있습니다. 전원을 켜거나 다시 연결한 뒤 다시 시도하세요.</string>
     <string name="shell_desktop_closed">데스크톱이 닫혔습니다.</string>
     <string name="shell_desktop_hand_back">반환</string>
     <string name="shell_desktop_take_over">인수</string>
@@ -167,4 +168,10 @@
     <string name="shell_use_recovery_code">복구 코드 사용</string>
     <string name="shell_use_authenticator">인증 앱 사용</string>
     <string name="shell_verifying">확인 중…</string>
+    <string name="shell_auth_mfa_invalid">유효하지 않은 코드입니다. 확인하고 다시 시도하세요.</string>
+    <string name="shell_auth_mfa_too_many">잘못된 코드가 너무 많습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="shell_two_factor_recovery_body">2단계 인증을 켤 때 저장한 복구 코드 중 하나를 입력하세요.</string>
+    <string name="shell_step_up_title">본인 확인</string>
+    <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
+    <string name="shell_step_up_continue">계속</string>
 </resources>

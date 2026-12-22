@@ -1,29 +1,19 @@
-import { randomUUID } from 'node:crypto'
-
 import { z } from 'zod'
 
-import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
-import { botInstructions } from '@/lib/agent/bot-instructions'
-import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
-import { BOT_PERSONAS, botPersonaState, rewriteBotPersona } from '@/lib/agent/bot-persona'
+import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
+import { faceUnavailable } from '@/lib/agent/bot-faces'
+import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
+import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import { startConversationTurn } from '@/lib/agent/conversation-turn'
-import {
-  claimBotAvatar,
-  getReadableConversation,
-  setConversationAvatar,
-  updateBotSelf,
-} from '@/lib/agent/db'
+import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'
 import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
-import { systemSender } from '@/lib/agent/message-metadata'
 import {
   validateRequestedAgentRuntime,
   validateRequestedRuntimeId,
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { pruneAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
-import { logError } from '@/lib/observability'
 import { avatarBodyLimit } from '@/routes/auth'
 
 import { agent } from './router'
@@ -32,10 +22,7 @@ import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 const avatarBody = z
   .object({
     // A bot-avatar file name without `.svg`, e.g. `05-rembrandt`; null resets it.
-    avatar: z
-      .string()
-      .regex(/^\d{2}-[a-z0-9-]{1,40}$/)
-      .nullable(),
+    avatar: z.string().regex(FACE_NAME).nullable(),
     // The tint the face sits on; left out, the Bot keeps the one it has.
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     teamId: z.string().optional(),
@@ -56,6 +43,10 @@ agent.patch('/conversations/:sessionId/avatar', async (c) => {
   if (!conversation || conversation.userId !== userId)
     throw new AppError(404, 'not_found', 'Conversation not found')
   const { avatar, background } = body.data
+
+  // A Bot keeps the face it already wears; only a new pick must be one the team can pick.
+  if (avatar && avatar !== conversation.avatar && (await faceUnavailable(teamId, avatar)))
+    throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   if (!(await setConversationAvatar(sessionId, avatar, userId, background))) {
     if (body.data.avatar !== null && !conversation.avatar)
@@ -111,12 +102,24 @@ agent.post('/bot-persona', async (c) => {
   await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions, persona } = body.data
 
-  if (!persona) return c.json({ current: botPersonaState(instructions) })
+  // `overBy` is how many characters each personality would put past the limit; 0 fits.
+  if (!persona) {
+    const overBy = Object.fromEntries(
+      BOT_PERSONAS.map((next) => [next, botPersonaFit(instructions, next).overBy]),
+    )
 
-  const rewritten = rewriteBotPersona(instructions, persona)
+    return c.json({ current: botPersonaState(instructions), overBy })
+  }
 
-  if (!botInstructions.safeParse(rewritten).success)
-    throw new AppError(400, 'invalid_request', 'The instructions are too long for this personality')
+  const { rewritten, length, overBy } = botPersonaFit(instructions, persona)
+
+  if (overBy > 0)
+    throw new AppError(
+      400,
+      'invalid_request',
+      `The instructions are too long for this personality: ${length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
+      { limit: BOT_INSTRUCTIONS_LIMIT, length, overBy },
+    )
 
   return c.json({ current: persona, instructions: rewritten })
 })
@@ -171,7 +174,7 @@ const createBotBody = z
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
     title: z.string().trim().min(1).max(120).optional(),
-    avatar: z.enum(BOT_AVATARS).optional(),
+    avatar: z.string().regex(FACE_NAME).optional(),
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     runtimeId: z.unknown().optional(),
     agentRuntime: z.unknown().optional(),
@@ -191,6 +194,8 @@ agent.post('/bots', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
+  if (await faceUnavailable(teamId, body.data.avatar))
+    throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
@@ -213,75 +218,5 @@ agent.post('/bots', async (c) => {
       runtimeLabel,
     }),
     201,
-  )
-})
-
-const MAKE_BOT_PROMPT =
-  'This conversation is now a Bot: a persistent agent with its own name, face and standing instructions. ' +
-  'From the conversation so far, choose a short name for yourself and write the instructions you should keep following, ' +
-  'then save both with the `update_self` tool. Reply with one line saying who you are now.'
-
-// "Make this a Bot": a top-level Task gets the face its id derives, so it is a Bot at
-// once, and is asked to name and describe itself with `update_self`.
-agent.post('/conversations/:sessionId/bot', async (c) => {
-  const userId = c.get('userId')
-  const sessionId = c.req.param('sessionId')
-  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
-  const conversation = await getReadableConversation(sessionId, userId, teamId)
-
-  if (!conversation || conversation.userId !== userId || conversation.kind === 'channel' || !teamId)
-    throw new AppError(404, 'not_found', 'Conversation not found')
-  if (conversation.avatar) return c.json({ avatar: conversation.avatar })
-  // A sub-task stays its parent's: as a Bot it would show both there and in Bots.
-  if (conversation.parentSessionId)
-    throw new AppError(400, 'invalid_request', 'A sub-task cannot become a Bot')
-  const avatar = derivedAvatar(sessionId)
-
-  // A second click that lost the race finds the face set: nothing more to do.
-  if (!(await claimBotAvatar(sessionId, avatar, userId))) {
-    const current = await getReadableConversation(sessionId, userId, teamId)
-
-    return c.json({ avatar: current?.avatar ?? avatar })
-  }
-  // Runs or queues as its own turn; the reply streams to whoever watches. Both
-  // the hand-off and the turn itself report a failure here, not as unhandled.
-  void startConversationTurn(
-    {
-      userId,
-      teamId,
-      targetSessionId: sessionId,
-      messageId: randomUUID(),
-      locale: conversation.metadata?.locale ?? 'en-US',
-    },
-    { ...conversation, avatar },
-    MAKE_BOT_PROMPT,
-    'agent.resource',
-    systemSender('nuphos:make-bot', 'Nuphos'),
-  )
-    .then(({ run }) => run)
-    .catch((error: unknown) => {
-      logError('agent.make_bot.turn_failed', error)
-    })
-
-  return c.json({ avatar })
-})
-
-const onboardingBody = z.object({ channelId: z.string().uuid() }).strict()
-
-agent.post('/conversations/:sessionId/bot-onboarding', async (c) => {
-  const body = onboardingBody.safeParse(await c.req.json().catch(() => ({})))
-
-  if (!body.success) throw new AppError(400, 'invalid_request', 'Invalid Bot chat')
-  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
-
-  if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
-
-  return c.json(
-    await startBotOnboarding(
-      c.get('userId'),
-      teamId,
-      c.req.param('sessionId'),
-      body.data.channelId,
-    ),
   )
 })

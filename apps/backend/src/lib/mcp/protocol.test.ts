@@ -146,7 +146,7 @@ describe('handleMcpMessage', () => {
     expect(res).toBeNull()
   })
 
-  test('an unexpected tool exception maps to a generic -32603 without the message', async () => {
+  test('a tool exception returns a classified tool result without the message', async () => {
     const res = await handleMcpMessage(
       { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'boom', arguments: {} } },
       {
@@ -154,6 +154,32 @@ describe('handleMcpMessage', () => {
           throw new Error('secret internal detail')
         },
       },
+    )
+    const result = (res as { result: { content: { text: string }[]; isError?: boolean } }).result
+
+    expect((res as { error?: unknown }).error).toBeUndefined()
+    expect(result.isError).toBe(true)
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
+      error: true,
+      code: 'INTERNAL_SERVER_ERROR',
+      is_retryable: false,
+    })
+    // The original message must never reach the agent.
+    expect(result.content[0]!.text).not.toContain('secret internal detail')
+  })
+
+  test('a non-tool method failure stays a JSON-RPC error', async () => {
+    const surface = {
+      serverName: 'nuphos-agent',
+      instructions: '',
+      get toolDefinitions(): readonly unknown[] {
+        throw new Error('secret internal detail')
+      },
+    }
+    const res = await handleMcpMessage(
+      { jsonrpc: '2.0', id: 10, method: 'tools/list' },
+      {},
+      surface,
     )
     const error = (res as { error: { code: number; message: string } }).error
 

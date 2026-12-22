@@ -304,12 +304,27 @@ test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {
 })
 
 test('only Codex on Android starts in full-access mode, because a phone cannot sandbox it', () => {
-  assert.deepEqual(codexModeEnv('codex', 'android'), { INITIAL_AGENT_MODE: 'agent-full-access' })
+  assert.deepEqual(codexModeEnv('codex', 'android', {}), {
+    INITIAL_AGENT_MODE: 'agent-full-access',
+  })
   for (const platform of ['darwin', 'linux', 'win32'] as const)
-    assert.deepEqual(codexModeEnv('codex', platform), {})
-  assert.deepEqual(codexModeEnv('claude-code', 'android'), {})
+    assert.deepEqual(codexModeEnv('codex', platform, {}), {})
+  assert.deepEqual(codexModeEnv('claude-code', 'android', {}), {})
   if (process.platform !== 'android')
     assert.equal(agentEnv({ ...launch, provider: 'codex' }).INITIAL_AGENT_MODE, undefined)
+})
+
+test('elsewhere Codex starts in full-access mode only where the computer opts in', () => {
+  const optIn = (value: string) => ({ ...launch.env, NUPHOS_CODEX_FULL_ACCESS: value })
+  const mode = (provider: LocalRuntimeLaunch['provider'], env: NodeJS.ProcessEnv) =>
+    agentEnv({ ...launch, provider, env }).INITIAL_AGENT_MODE
+
+  for (const value of ['1', 'true', 'TRUE', ' 1 '])
+    assert.equal(mode('codex', optIn(value)), 'agent-full-access', value)
+  for (const value of ['', '0', 'false', 'yes', 'on'])
+    assert.equal(mode('codex', optIn(value)), undefined, value)
+  for (const provider of ['claude-code', 'grok', 'opencode'] as const)
+    assert.equal(mode(provider, optIn('1')), undefined, provider)
 })
 
 test('an explicit default Keychain override wins over a custom terminal config', () => {

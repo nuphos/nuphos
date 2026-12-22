@@ -112,7 +112,7 @@ class BotActionsFixtureDeviceTest {
             var code = 200
             val body = when {
                 request.method == "GET" && path.endsWith("/agent-runtimes") ->
-                    """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                    """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                 request.method == "POST" && path.endsWith("/bot") -> { bots += path.split("/")[3]; "{}" }
                 request.method == "PATCH" && path.endsWith("/avatar") -> { bots -= path.split("/")[3]; "{}" }
                 request.method == "PATCH" && path.endsWith("/archive") -> {

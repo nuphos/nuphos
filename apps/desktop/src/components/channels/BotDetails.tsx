@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
@@ -10,6 +11,7 @@ import {
   useBotDetailsOpen,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
+import { botGuestChatsQuery } from '../../lib/query/team'
 import { selectInboxQuestion } from '../../views/inbox/inboxSelection'
 import { EditableConversationTitle } from '../agent/panel/ConversationTitleEditor'
 import { useBypassControl } from '../agent/panel/sessionBypass'
@@ -188,6 +190,7 @@ export function BotDetailsPanel({
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
   const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
+  const { data: guestChats } = useQuery({ ...botGuestChatsQuery(teamId, bot), enabled: owned })
   // The sidebar's row of the Bot stands in until the chat loads.
   const listed = useAgentSessions(teamId).data?.find((row) => row.sessionId === bot)
   const agent = agents.find((face) => face.sessionId === bot) ?? {
@@ -241,6 +244,11 @@ export function BotDetailsPanel({
         requests={inputQueue.requests}
         requestsLoaded={inputQueue.loaded}
         requestsFailed={inputQueue.failed}
+        teammates={
+          owned && guestChats?.length ? (
+            <BotGuestChatsSection teamId={teamId} bot={bot} chats={guestChats} />
+          ) : undefined
+        }
         access={
           <BotAccessSection credentials={credentials} bypassControl={bypassControl} owned={owned} />
         }
@@ -263,7 +271,6 @@ export function BotDetailsPanel({
               runtime={runtime}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
-            <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />
             <BotRuntimeSection
               teamId={teamId}
               bot={bot}

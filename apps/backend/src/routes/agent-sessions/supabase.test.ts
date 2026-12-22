@@ -148,9 +148,9 @@ describe('session-scoped Supabase execution', () => {
       expect(calls).toHaveLength(0)
     },
   )
-  test('denies member access removed after selection', async () => {
-    allowList = ['another-member', 'someone-else']
-    expect((await execute()).status).toBe(403)
+  test('hides a binding its owner made private after selection', async () => {
+    allowList = ['someone-else']
+    expect((await execute()).status).toBe(404)
     expect(calls).toHaveLength(0)
   })
   test('a missing allow-list fails closed', async () => {
@@ -190,7 +190,13 @@ describe('session-scoped Supabase execution', () => {
     })
 
     expect(writeRes.status).toBe(403)
-    expect(await writeRes.json()).toMatchObject({ error: { code: 'supabase_write_not_enabled' } })
+    expect(await writeRes.json()).toMatchObject({
+      error: {
+        code: 'supabase_write_not_enabled',
+        message:
+          'This Supabase connection is read-only; reconnect Supabase from the Desktop app to enable write access',
+      },
+    })
     expect(calls).toHaveLength(0)
   })
   test('forwards curated writes when writeEnabled is true and scrubs Auth response secrets', async () => {

@@ -6,7 +6,7 @@ export const MESSAGE_TOO_LARGE_CODE = 'message_too_large'
 
 const RUNTIME_FAILURES = {
   [RUNTIME_DISK_FULL_CODE]:
-    'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who manages that computer to free space, or switch to another runtime, then resend your message.',
+    'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who can use that computer to free space, or switch to another runtime, then resend your message.',
   [RUNTIME_INTERNAL_ERROR_CODE]:
     'The agent failed without saying why. Resend your message; if it keeps happening, check the runtime’s logs or switch this conversation to another runtime.',
   [MESSAGE_TOO_LARGE_CODE]:

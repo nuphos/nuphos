@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.inbox
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
 import ai.nuphos.android.R
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.DecisionQuestion
@@ -157,17 +159,12 @@ internal fun InboxQuestionDetail(
 /** The pushed page's bar: back at the left, and at the right the arrow that opens the asking conversation ("Open <title>"). */
 @Composable
 private fun DetailBar(title: String, onBack: () -> Unit, onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack, Modifier.size(44.dp).testTag("inbox-back")) {
-            Icon(painterResource(R.drawable.login_chevron_left), stringResource(R.string.chat_back), Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurface)
-        }
-        Box(Modifier.weight(1f))
-        IconButton(onOpen, Modifier.size(44.dp).testTag("inbox-open")) {
-            Icon(painterResource(R.drawable.inbox_lucide_arrow_up_right), stringResource(R.string.chats_file_open, title),
-                Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+    ai.nuphos.android.ui.components.NuphosTopBar(background = Color.Transparent, windowInsets = WindowInsets(0),
+        navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chat_back), modifier = Modifier.testTag("inbox-back")) },
+        actions = {
+            ai.nuphos.android.ui.components.NuphosHeaderButton(R.drawable.inbox_lucide_arrow_up_right, onClick = onOpen,
+                contentDescription = stringResource(R.string.chats_file_open, title), modifier = Modifier.testTag("inbox-open"))
+        }) {}
 }
 
 /** iOS `InboxQuestionView`'s title at 22: semibold, -0.2 tracking, spaced by 3, wrapped in full with no line limit (#6313). */
