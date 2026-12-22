@@ -40,6 +40,15 @@ export const agentChannelChannels = {
     agent.resolveEntityRefs(teamId, refs),
   'agent:setBotPublic': (_e: unknown, sessionId: string, teamId: string, isPublic: boolean) =>
     agent.setBotPublic(sessionId, teamId, isPublic),
+  'agent:listBotPinnedBoards': (_e: unknown, botId: string, teamId: string) =>
+    agent.listBotPinnedBoards(botId, teamId),
+  'agent:setBotPinnedBoard': (
+    _e: unknown,
+    botId: string,
+    teamId: string,
+    boardId: string,
+    pinned: boolean,
+  ) => agent.setBotPinnedBoard(botId, teamId, boardId, pinned),
   'agent:listBotGuestChats': (_e: unknown, botId: string, teamId: string) =>
     agent.listBotGuestChats(botId, teamId),
   'agent:readBotGuestChat': (_e: unknown, botId: string, chatId: string, teamId: string) =>
