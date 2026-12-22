@@ -12,6 +12,12 @@ struct NewRuntimeSheet: View {
     let device: AgentDevice
     /// The runtimes this computer already has: what to sign in, and the default name.
     let existing: [RuntimeInstance]
+    /// Goes straight to this provider's sign-in, with its default name, instead of listing providers (onboarding).
+    var preselected: RuntimeInstance.Provider? = nil
+    /// Closes with the round X other sheets use, in place of Cancel (onboarding).
+    var iconClose = false
+    /// Called when the sign-in finished, with the runtime that is now signed in.
+    var onConnected: ((RuntimeInstance) -> Void)? = nil
 
     /// What the backend answers with: the runtime is pending until it signs in, and its
     /// instance is what leaving the sign-in removes.
@@ -39,11 +45,21 @@ struct NewRuntimeSheet: View {
                 signIn(pending(created, provider)) { leave(created) }
             } else if let signingIn {
                 signIn(signingIn) { dismiss() }
+            } else if let provider, preselected != nil, error == nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
             } else if let provider {
                 settings(provider)
+            } else if preselected != nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
             } else {
                 providers
             }
+        }
+        .task {
+            guard let preselected, provider == nil, signingIn == nil else { return }
+            let action = NewRuntime.action(existing, preselected)
+            choose(preselected, action)
+            if case .create = action { create(preselected) }
         }
         .interactiveDismissDisabled(busy || created != nil)
     }
@@ -69,7 +85,7 @@ struct NewRuntimeSheet: View {
         .disabled(busy)
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { cancel { dismiss() } } }
     }
 
     private func row(_ candidate: RuntimeInstance.Provider, _ action: NewRuntime.Action) -> some View {
@@ -134,7 +150,7 @@ struct NewRuntimeSheet: View {
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { cancel { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 if busy {
                     ProgressView()
@@ -145,12 +161,22 @@ struct NewRuntimeSheet: View {
         }
     }
 
+    private func cancel(_ action: @escaping () -> Void) -> some View {
+        Group {
+            if iconClose {
+                Button(action: action) { LucideIcon("x") }.accessibilityLabel("Close")
+            } else {
+                Button("Cancel", action: action)
+            }
+        }
+    }
+
     // MARK: - Sign in
 
     private func signIn(_ runtime: RuntimeInstance, onCancel: @escaping () -> Void) -> some View {
-        AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
+        AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false, onConnected: onConnected)
             .environment(store)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { cancel(onCancel) } }
     }
 
     /// The runtime just made, as the sign-in knows one; its computer names it, as Desktop does.

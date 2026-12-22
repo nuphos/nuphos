@@ -27,6 +27,8 @@ struct AgentSetupView: View {
     private let selectOnCompletion: Bool
     private let canRemove: Bool
     private let runtime: RuntimeInstance
+    /// Called once the sign-in has finished and its Done was tapped, with the runtime as the store now lists it.
+    private let onConnected: ((RuntimeInstance) -> Void)?
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
     @State private var search = ""
@@ -46,8 +48,10 @@ struct AgentSetupView: View {
 
     init(
         team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
-        selectOnCompletion: Bool = true, canRemove: Bool = false
+        selectOnCompletion: Bool = true, canRemove: Bool = false,
+        onConnected: ((RuntimeInstance) -> Void)? = nil
     ) {
+        self.onConnected = onConnected
         self.team = team
         self.selectOnCompletion = selectOnCompletion
         self.canRemove = canRemove
@@ -202,24 +206,7 @@ struct AgentSetupView: View {
                 stepSections(step, login: login)
             } else {
                 // Device sign-in: the code comes first, since the page asks for it.
-                if let userCode = login.userCode {
-                    Section {
-                        HStack {
-                            Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
-                            Spacer()
-                            DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
-                                UIPasteboard.general.string = userCode
-                                copied = true
-                            }
-                            .labelStyle(.iconOnly)
-                            .contentTransition(.symbolEffect(.replace))
-                        }
-                    } header: {
-                        Text("Verification Code")
-                    } footer: {
-                        Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
-                    }
-                }
+                if let userCode = login.userCode { verificationCode(userCode) }
                 if let url = login.url {
                     Section {
                         Button { openSignInPage(url) } label: {
@@ -278,6 +265,27 @@ struct AgentSetupView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
+        }
+    }
+
+    /// The device code, large, with Copy: shown the same for every provider that signs in with one.
+    @ViewBuilder
+    private func verificationCode(_ userCode: String) -> some View {
+        Section {
+            HStack {
+                Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
+                Spacer()
+                DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
+                    UIPasteboard.general.string = userCode
+                    copied = true
+                }
+                .labelStyle(.iconOnly)
+                .contentTransition(.symbolEffect(.replace))
+            }
+        } header: {
+            Text("Verification Code")
+        } footer: {
+            Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
         }
     }
 
@@ -457,6 +465,7 @@ struct AgentSetupView: View {
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
+            onConnected?(currentRuntime)
             dismiss()
         }
     }
@@ -497,3 +506,4 @@ private struct SafariView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
+
