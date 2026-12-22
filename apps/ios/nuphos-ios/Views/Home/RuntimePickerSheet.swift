@@ -205,21 +205,19 @@ struct SelectorBoxHeader: View {
     private var fullBody: some View {
         HStack(alignment: .top, spacing: 12) {
             LucideIcon(systemName: box.isComputer ? "laptopcomputer" : "shippingbox")
-                .font(.system(size: compact ? 15 : 20)).frame(width: 28).foregroundStyle(compact ? Theme.muted : Theme.body)
+                .font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
-                            Text(box.label).font(.system(size: compact ? 13 : 16, weight: .semibold)).foregroundStyle(compact ? Theme.muted : Theme.heading).lineLimit(1)
+                            Text(box.label).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(1)
                             if current { Text("Current").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.muted) }
                         }
-                        if !compact || offline {
-                            Group {
-                                if offline { Text("Offline · open Nuphos on that computer") }
-                                else { Text("\(box.agents.count) \(box.agents.count == 1 ? "runtime" : "runtimes")") }
-                            }
-                            .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        Group {
+                            if offline { Text("Offline · open Nuphos on that computer") }
+                            else { Text("\(box.agents.count) \(box.agents.count == 1 ? "runtime" : "runtimes")") }
                         }
+                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
                     }
                     if let accessory {
                         Spacer(minLength: 4)
@@ -240,7 +238,7 @@ struct SelectorBoxHeader: View {
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted).padding(.top, 4)
             }
         }
-        .frame(minHeight: compact ? 32 : 48).contentShape(Rectangle())
+        .frame(minHeight: 48).contentShape(Rectangle())
         // Its controls stay their own elements.
         .accessibilityElement(children: accessory == nil ? .combine : .contain)
         .accessibilityLabel(box.label + (current ? ", current computer" : ""))

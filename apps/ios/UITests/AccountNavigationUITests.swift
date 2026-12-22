@@ -114,6 +114,7 @@ final class AccountNavigationUITests: XCTestCase {
         let theme = app.descendants(matching: .any)["account.theme"].firstMatch
         XCTAssertTrue(theme.waitForExistence(timeout: 5))
         XCTAssertTrue(theme.isHittable)
+        shot("account-appearance")
         app.tapAccountBack()
         let connectors = app.buttons["Connectors"]
         for _ in 0..<4 where !connectors.isHittable { app.swipeUp() }

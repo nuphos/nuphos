@@ -156,16 +156,8 @@ struct HomeView: View {
                         if showsSidebarToggle { GlassGroupSpacer() }
                     } else {
                         ToolbarItem(placement: .topBarLeading) { accountButton.buttonStyle(.plain) }
-                        if hasSideBySideLayout || usesConversationDrawer {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain)
-                                    .glass(interactive: true, in: Capsule())
-                            }
-                            .sharedBackgroundHidden()
-                        } else {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain)
-                            }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain)
                         }
                     }
                 }
@@ -449,6 +441,8 @@ struct HomeView: View {
 
     private var accountButton: some View {
         Button { showProfile = true } label: {
+            // Keep the portrait as large as the cover icon. The horizontal
+            // toolbar adds its own inset on both sides of the 30 pt slot.
             AvatarView(user: user, size: 38)
                 .frame(width: usesCoverToolbar ? 38 : 30, height: usesCoverToolbar ? 38 : 44)
         }
