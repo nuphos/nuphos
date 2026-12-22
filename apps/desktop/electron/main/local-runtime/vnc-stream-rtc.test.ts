@@ -80,6 +80,7 @@ process.stdin.on('data', (chunk) => {
     if (type === 'c') send('t', Buffer.from(JSON.stringify({ rtc: { kind: 'offer', sdp: 'v=0' } })))
     if (type === 's') for (const text of JSON.parse(payload).say ?? []) send('t', Buffer.from(text))
     if (type === 'e') send('w', Buffer.alloc(0))
+    if (type === 's' && JSON.parse(payload).connected) send('q', Buffer.from([6]))
   }
 })
 `
@@ -235,7 +236,7 @@ test("the viewer's input reaches the screen only while they hold control", { ski
 })
 
 test(
-  "while WebRTC carries the picture, the viewer's window fit and input go to the peer's connection",
+  "once the viewer is connected over WebRTC, its window fit and input go to the peer's connection",
   { skip },
   async () => {
     const { pool, clients, server } = await screen()
@@ -260,6 +261,16 @@ test(
       await tick()
       clients[0]?.on('data', (chunk: Buffer) => own.push(chunk))
       clients[1]?.on('data', (chunk: Buffer) => peers.push(chunk))
+      // Until the viewer connects it watches the picture of its own connection, and fits that.
+      stream.send(fit.toString('base64'))
+      await until(() => Buffer.concat(own).length >= fit.length)
+      assert.deepEqual(Buffer.concat(own), fit)
+      assert.deepEqual(Buffer.concat(peers), Buffer.alloc(0))
+      own.length = 0
+      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'answer', connected: true } }))
+      await until(() => fake.frames().some(([type]) => type === 's'))
+      await tick(100)
+      peers.length = 0
       stream.send(fit.toString('base64'))
       stream.send(pointer.toString('base64'))
       await until(() => Buffer.concat(peers).length >= fit.length + pointer.length)
