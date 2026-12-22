@@ -23,6 +23,7 @@ struct CredentialPickerSheet: View {
             ))
             .font(.system(size: 15))
             .foregroundStyle(Theme.heading)
+            .tint(Theme.toggleOn)
         } footer: {
             Text(scope == .devices ? "Includes computers added later." : "Includes credentials added later.")
         }

@@ -168,7 +168,7 @@ struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View 
                 .font(.footnote.monospacedDigit())
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             Group {
-                if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.forward") }
+                if busy { ProgressView().controlSize(.mini) }
             }
             .font(.footnote.weight(.semibold))
             .accessibilityHidden(true)
