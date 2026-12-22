@@ -65,6 +65,14 @@ type PermissionBridgeDeps = {
   nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
 }
 
+const defaultDeps: PermissionBridgeDeps = {
+  getSessionBypass,
+  registerWait: registerPreviewWait,
+  awaitDecision: awaitPreviewDecision,
+  hasPendingMessages: hasWaitingMessageFrom,
+  supersedePermissions: supersedePendingAgentPermissions,
+}
+
 export async function handleOpenAbPermissionRequest(
   args: {
     userId: string
