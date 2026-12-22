@@ -3,14 +3,40 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
+import { requireCanvaMemberAccess } from '@/middleware/auth/canva'
+import { requireFigmaMemberAccess } from '@/middleware/auth/figma'
+import { requireSupabaseMemberAccess } from '@/middleware/auth/supabase'
 import { requireTrelloMemberAccess } from '@/middleware/auth/trello'
+import { requireVercelMemberAccess } from '@/middleware/auth/vercel'
 
 import { connectorCredentialOptions } from './credential-options-connectors'
 
 import type { ConnectorBindingsDoc } from './credential-options-connectors'
 import type { BindingAccess } from '@/models'
+import type { MiddlewareHandler } from 'hono'
 
 type Role = 'ADMINISTRATOR' | 'EDITOR'
+
+type Connector = {
+  key: string
+  context: string
+  guard: () => MiddlewareHandler
+}
+
+const connector = (key: string, context: string, guard: unknown): Connector => ({
+  key,
+  context,
+  guard: guard as () => MiddlewareHandler,
+})
+
+/** Each connector whose route closes a binding that has no member list. */
+const connectors: Connector[] = [
+  connector('trelloIntegrations', 'trelloAccess', requireTrelloMemberAccess),
+  connector('figmaIntegrations', 'figmaAccess', requireFigmaMemberAccess),
+  connector('vercelIntegrations', 'vercelAccess', requireVercelMemberAccess),
+  connector('canvaIntegrations', 'canvaAccess', requireCanvaMemberAccess),
+  connector('supabaseIntegrations', 'supabaseAccess', requireSupabaseMemberAccess),
+]
 
 const stamp = { updatedAt: new Date(0), updatedBy: 'u1' }
 const shapes: [string, BindingAccess | undefined][] = [
@@ -22,50 +48,54 @@ const shapes: [string, BindingAccess | undefined][] = [
   ['an older list naming others', { ...stamp, memberAllowList: ['u1', 'u2'], ownerUserId: 'u1' }],
 ]
 
-function offered(access: BindingAccess | undefined, userId: string): boolean {
+function offered(key: string, access: BindingAccess | undefined, userId: string): boolean {
   const doc = {
-    trelloIntegrations: [
-      { id: new ObjectId(), label: 't', username: 'name', apiKey: 'k', token: 't', access },
-    ],
+    [key]: [{ id: new ObjectId(), label: 'binding', access }],
   } as unknown as ConnectorBindingsDoc
+  const options = connectorCredentialOptions(doc, userId) as unknown as Record<string, unknown[]>
 
-  return (connectorCredentialOptions(doc, userId).trelloIntegrations ?? []).length === 1
+  return (options[key] ?? []).length === 1
 }
 
-async function allowed(access: BindingAccess | undefined, userId: string, role: Role) {
+async function allowed(
+  connector: Connector,
+  access: BindingAccess | undefined,
+  userId: string,
+  role: Role,
+) {
   const app = new Hono()
 
   app.use('*', async (c, next) => {
     c.set('userId' as never, userId as never)
     c.set('teamRole' as never, role as never)
-    c.set('trelloAccess' as never, access as never)
+    c.set(connector.context as never, access as never)
     await next()
   })
-  app.use('*', requireTrelloMemberAccess() as never)
+  app.use('*', connector.guard())
   app.get('/', (c) => c.text('ok'))
   app.onError(errorHandler)
 
   return (await app.request('/')).status === 200
 }
 
-describe('Trello credential picker', () => {
-  test('offers a binding exactly when the Trello route would let the member use it', async () => {
+describe.each(connectors)('$key credential picker', (connector) => {
+  test('offers a binding exactly when the route would let the member use it', async () => {
     for (const [name, access] of shapes) {
       for (const userId of ['u1', 'u2', 'admin']) {
         const role: Role = userId === 'admin' ? 'ADMINISTRATOR' : 'EDITOR'
 
-        expect({ name, userId, offered: offered(access, userId) }).toEqual({
+        expect({ name, userId, offered: offered(connector.key, access, userId) }).toEqual({
           name,
           userId,
-          offered: await allowed(access, userId, role),
+          offered: await allowed(connector, access, userId, role),
         })
       }
     }
   })
 
-  test('does not offer a binding whose access has no list', () => {
-    expect(offered(shapes[0]?.[1], 'u1')).toBe(false)
-    expect(offered(shapes[1]?.[1], 'u1')).toBe(false)
-    expect(offered(shapes[3]?.[1], 'u2')).toBe(true)
+  test('does not offer a binding whose access has no list, but offers a team one', () => {
+    expect(offered(connector.key, undefined, 'u1')).toBe(false)
+    expect(offered(connector.key, shapes[1]?.[1], 'u1')).toBe(false)
+    expect(offered(connector.key, shapes[3]?.[1], 'u2')).toBe(true)
   })
 })

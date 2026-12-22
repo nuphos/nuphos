@@ -141,14 +141,14 @@ export function connectorCredentialOptions(
       username: binding.username,
     }))
   const figmaIntegrations = (doc?.figmaIntegrations ?? [])
-    .filter((binding) => canUseAccess(binding.access, userId))
+    .filter((binding) => canUseAccess(closedWithoutList(binding.access), userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
       handle: binding.handle,
     }))
   const supabaseIntegrations = (doc?.supabaseIntegrations ?? [])
-    .filter((binding) => canUseAccess(binding.access, userId))
+    .filter((binding) => canUseAccess(closedWithoutList(binding.access), userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
@@ -156,7 +156,7 @@ export function connectorCredentialOptions(
       writeEnabled: Boolean(binding.writeEnabled),
     }))
   const vercelIntegrations = (doc?.vercelIntegrations ?? [])
-    .filter((binding) => canUseAccess(binding.access, userId))
+    .filter((binding) => canUseAccess(closedWithoutList(binding.access), userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
@@ -164,7 +164,7 @@ export function connectorCredentialOptions(
       writeEnabled: Boolean(binding.writeEnabled),
     }))
   const canvaIntegrations = (doc?.canvaIntegrations ?? [])
-    .filter((binding) => canUseAccess(binding.access, userId))
+    .filter((binding) => canUseAccess(closedWithoutList(binding.access), userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
