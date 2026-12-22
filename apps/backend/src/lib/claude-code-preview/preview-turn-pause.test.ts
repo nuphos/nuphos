@@ -12,7 +12,7 @@ const { watchPreviewTurnPauses } = await import('./preview-turn-pause')
 beforeEach(() => resetLocalPreviewWaits())
 
 describe('watchPreviewTurnPauses', () => {
-  test('reports each wait once as a pause and once as a resume, leaving agent permissions to the bridge', async () => {
+  test('reports each wait once as a pause and once as a resume, and an agent permission only as a resume', async () => {
     const events: string[] = []
     const controller = new AbortController()
     const watching = watchPreviewTurnPauses({
@@ -28,7 +28,7 @@ describe('watchPreviewTurnPauses', () => {
       },
     })
 
-    await registerPreviewWait({
+    const asked = await registerPreviewWait({
       userId: 'u1',
       sessionId: 'conv-1',
       kind: 'agent-permission',
@@ -49,10 +49,22 @@ describe('watchPreviewTurnPauses', () => {
       streamId: 'st-9',
     })
     await new Promise((resolve) => setTimeout(resolve, 30))
+    await resolvePreviewDecision({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      waitId: asked.waitId,
+      payload: { decision: 'approved' },
+      streamId: 'st-10',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 30))
     controller.abort()
     await watching
 
-    expect(events).toEqual(['pause:permission-grant', 'resume:permission-grant:st-9'])
+    expect(events).toEqual([
+      'pause:permission-grant',
+      'resume:permission-grant:st-9',
+      'resume:agent-permission:st-10',
+    ])
   })
 })
 
