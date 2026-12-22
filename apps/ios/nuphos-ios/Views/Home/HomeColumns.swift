@@ -27,23 +27,22 @@ extension NavigationSplitViewVisibility {
 // The cover display and other devices keep their existing navigation.
 enum HomeSidebarLayout: Equatable {
     case standard
-    case duoLandscape
-    case duoPortrait
+    case sideBySide
+    case drawer
 
-    init(isPhone: Bool, isRegularWidth: Bool, isPortrait: Bool, hasVerticalBar: Bool) {
+    // Allow a 400 pt sidebar and at least as much room for the conversation.
+    static let columnWidth: CGFloat = 400
+
+    init(isPhone: Bool, isRegularWidth: Bool, width: CGFloat) {
         guard isPhone, isRegularWidth else {
             self = .standard
             return
         }
-        if isPortrait {
-            self = .duoPortrait
-        } else {
-            self = hasVerticalBar ? .duoLandscape : .standard
-        }
+        self = width >= 2 * Self.columnWidth ? .sideBySide : .drawer
     }
 
     func usesDrawer(hasConversation: Bool, desktopOpen: Bool) -> Bool {
-        self == .duoPortrait && hasConversation && !desktopOpen
+        self == .drawer && hasConversation && !desktopOpen
     }
 
     func initialVisibility(hasConversation: Bool, desktopOpen: Bool) -> NavigationSplitViewVisibility {

@@ -284,10 +284,10 @@ struct DesktopScreen: View {
         .opacity(desktop.controlling ? 1 : 0.4)
     }
 
-    /// Whether `status` has something to show: still connecting, or failed.
+    /// Whether `status` has something to show: connecting (again, once a picture has shown), or failed.
     private var showsStatus: Bool {
         switch desktop.phase {
-        case .connecting where desktop.screenSize == .zero, .failed: true
+        case .connecting, .failed: true
         default: false
         }
     }
@@ -295,8 +295,9 @@ struct DesktopScreen: View {
     @ViewBuilder
     private var status: some View {
         switch desktop.phase {
-        case .connecting where desktop.screenSize == .zero:
-            ProgressView("Connecting…")
+        case .connecting:
+            // A picture already on screen means the computer is coming back, not that it is new.
+            ProgressView(desktop.screenSize == .zero ? "Connecting…" : "Reconnecting…")
                 .tint(.white)
                 .foregroundStyle(.white.opacity(0.7))
         case .failed(let message):

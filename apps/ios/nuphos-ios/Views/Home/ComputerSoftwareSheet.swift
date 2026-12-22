@@ -41,6 +41,10 @@ struct ComputerSoftwareSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label).font(.title2.weight(.semibold)).foregroundStyle(Theme.heading)
                     Text("Software on this computer").font(.subheadline).foregroundStyle(Theme.muted)
+                    if let metrics = device?.liveMetrics {
+                        Text("Memory \(metrics.memory.formatted) · Disk \(metrics.disk.formatted)")
+                            .font(.footnote.monospacedDigit()).foregroundStyle(Theme.muted)
+                    }
                 }
                 .padding(.horizontal, 4)
                 VStack(spacing: 0) {

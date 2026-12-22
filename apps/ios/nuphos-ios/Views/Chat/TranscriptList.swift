@@ -912,6 +912,9 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
                 return false
             }.count
         }
+        // Compact phones and the Duo cover stay in portrait. The unfolded
+        // phone and iPad must still change width without animating rows.
+        let portraitOnly = traitCollection.userInterfaceIdiom == .phone && traitCollection.horizontalSizeClass == .compact
         for (name, orientation) in [("rotate_landscape", UIInterfaceOrientationMask.landscapeRight), ("rotate_portrait", .portrait)] {
             let width = collection.bounds.width
             var worst = 0
@@ -919,7 +922,10 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientation))
             try? await Task.sleep(for: .seconds(1.5))
             rotationProbe.stop()
-            check(name, collection.bounds.width != width && worst == 0,
+            let matchesPolicy = portraitOnly
+                ? collection.bounds.width == width && view.window?.windowScene?.interfaceOrientation == .portrait
+                : collection.bounds.width != width
+            check(name, matchesPolicy && worst == 0,
                   "width=\(width)->\(collection.bounds.width) maxAnimatedRows=\(worst)")
         }
         // The transcript resizes under a reader who drags or flings up. They
