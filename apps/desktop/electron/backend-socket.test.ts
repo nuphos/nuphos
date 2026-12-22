@@ -262,7 +262,9 @@ test('two failures that take turns are each reported once', async () => {
 
 test('proxies that fail differently in turn report each failure once', async () => {
   const refused = await closedPort()
-  const resetting = createTcpServer((socket) => socket.resetAndDestroy())
+  // Reset only after the CONNECT arrives: resetting on accept lets the client's write hit the dead
+  // socket first, which macOS reports as EPIPE instead of ECONNRESET.
+  const resetting = createTcpServer((socket) => socket.once('data', () => socket.resetAndDestroy()))
 
   await new Promise((resolve) => resetting.listen(0, '127.0.0.1', () => resolve(undefined)))
   const reset = (resetting.address() as AddressInfo).port
