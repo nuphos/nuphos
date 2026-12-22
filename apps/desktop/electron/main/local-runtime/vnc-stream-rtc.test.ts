@@ -212,9 +212,9 @@ test("the viewer's input reaches the screen only while they hold control", { ski
     await tick()
     stream.send(open)
     stream.send(config)
-    // A slow runner can take longer than any fixed pause to open the second connection.
-    await until(() => clients.length > 1)
-    await tick(300)
+    // The host answering means the viewer connection is up and its handshake traffic is behind us.
+    await until(() => fake.frames().some(([type]) => type === 'e'))
+    await tick()
     clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
     say(input)
     await tick()
