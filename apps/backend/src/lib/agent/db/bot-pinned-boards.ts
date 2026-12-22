@@ -33,6 +33,14 @@ export async function pinnedBoards(teamId: string, ids: readonly string[]): Prom
   })
 }
 
+/** The team's Bot with this chat id, whoever owns it; null for a Task, a chat or another team's. */
+export function teamBot(sessionId: string, teamId: string) {
+  return agentConversations().findOne(
+    { sessionId, teamId, kind: { $ne: 'channel' as const }, avatar: { $exists: true } },
+    { projection: { sessionId: 1, userId: 1, teamId: 1, pinnedBoardIds: 1 } },
+  )
+}
+
 const ownBot = (sessionId: string, userId: string, teamId: string) => ({
   sessionId,
   userId,

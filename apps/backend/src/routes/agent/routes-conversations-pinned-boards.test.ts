@@ -8,7 +8,7 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { agent } from './router'
 
-import type { getReadableConversation } from '@/lib/agent/db'
+import type { teamBot } from '@/lib/agent/db'
 
 const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const caller = 'bbbbbbbbbbbbbbbbbbbbbbbb'
@@ -27,16 +27,13 @@ useIdentity({
   getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
 })
 useAgentDb({
-  getReadableConversation: (sessionId, _user, team) =>
+  // Like the real query: a Bot of the team, whoever owns it or can read its chat.
+  teamBot: (sessionId, team) =>
     Promise.resolve(
-      team === teamId
-        ? ({
-            sessionId,
-            userId: owner,
-            teamId,
-            ...(avatar ? { avatar } : {}),
-            pinnedBoardIds: pinned,
-          } as Awaited<ReturnType<typeof getReadableConversation>>)
+      team === teamId && avatar
+        ? ({ sessionId, userId: owner, teamId, pinnedBoardIds: pinned } as Awaited<
+            ReturnType<typeof teamBot>
+          >)
         : null,
     ),
   pinnedBoards: (_team, ids) =>
@@ -70,7 +67,7 @@ beforeEach(() => {
   writes.length = 0
 })
 
-test('anyone who can read the Bot sees its pinned Boards; a Task has none', async () => {
+test("every member sees a Bot's pinned Boards, even without its chat; a Task has none", async () => {
   owner = 'someone-else'
   const response = await call('GET')
 
