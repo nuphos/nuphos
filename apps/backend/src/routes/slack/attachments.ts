@@ -40,8 +40,13 @@ async function slackFileUrl(
   try {
     return (await slackApiGet(token, 'files.info', { file: ref.id })).file?.url_private
   } catch (err) {
-    // Its message is Slack's error code: missing_scope or access_denied.
-    logError('slack.files.info.error', err, { slack_channel_id: channel, slack_file_id: ref.id })
+    // Slack refusing the file (missing_scope, access_denied) is its answer, not
+    // a backend failure; the note tells the sender.
+    logEvent('warn', 'slack.files.info.error', {
+      slack_channel_id: channel,
+      slack_file_id: ref.id,
+      error: err instanceof Error ? err.message : String(err),
+    })
 
     return undefined
   }
