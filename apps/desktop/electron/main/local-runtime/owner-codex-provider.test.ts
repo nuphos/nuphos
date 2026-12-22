@@ -82,7 +82,7 @@ test('the provider is written as root keys first and its table last, and replace
   assert.ok(once.indexOf('[plugins."p"]') < once.indexOf('[model_providers.relay]'))
   assert.equal(ownerCodexProviderConfig(once, provider), once)
   assert.doesNotMatch(once, /mcp_servers|profiles|approval_policy/u)
-  assert.equal(ownerCodexProviderConfig(once, undefined), own.replace(/\n*$/u, '\n\n'))
+  assert.equal(ownerCodexProviderConfig(once, undefined), `${own.trimEnd()}\n\n`)
 })
 
 test('a provider saved in Nuphos replaces the terminal one, so config.toml has one model_provider', (t) => {
@@ -95,7 +95,7 @@ test('a provider saved in Nuphos replaces the terminal one, so config.toml has o
   applyCodexProvider(config, { baseUrl: 'https://saved.example.com/v1', models: [] })
   const contents = readFileSync(config, 'utf8')
 
-  assert.equal(contents.match(/^model_provider/gmu)?.length, 1)
+  assert.equal(contents.match(/^model_provider =/gmu)?.length, 1)
   assert.doesNotMatch(contents, /relay/u)
 })
 

@@ -15,9 +15,9 @@ const TABLE_END = '# Terminal model provider table (end)'
 /** Codex's own providers, which need no table of the user's. */
 const BUILT_IN = new Set(['openai', 'oss', 'ollama', 'lmstudio'])
 /** The root keys taken along with the provider: which one to use, and the model it serves. */
-const ROOT_KEYS = ['model_provider', 'model']
+const ROOT_KEYS = new Set(['model_provider', 'model'])
 
-export interface OwnerCodexProvider {
+export type OwnerCodexProvider = {
   /** `model_provider` and `model`, as the terminal's config.toml writes them. */
   root: string[]
   /** The `[model_providers.<id>]` table, header included, as written. */
@@ -27,15 +27,15 @@ export interface OwnerCodexProvider {
 }
 
 const isHeader = (line: string) => /^\[\[?[^\]]+\]\]?\s*(?:#.*)?$/u.test(line.trim())
-const keyOf = (line: string) => /^\s*([A-Za-z0-9_-]+|"[^"]*")\s*=/u.exec(line)?.[1]?.replace(/"/gu, '')
+const keyOf = (line: string) =>
+  /^\s*([A-Za-z0-9_-]+|"[^"]*")\s*=/u.exec(line)?.[1]?.replace(/"/gu, '')
 const stringValue = (line: string | undefined) =>
   line && /=\s*"([^"\\]*)"\s*(?:#.*)?$/u.exec(line)?.[1]
 
 /** The provider table's id in a `[model_providers.<id>]` header, quoted or bare. */
 function tableId(line: string): string | undefined {
-  const match = /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*\]\s*(?:#.*)?$/u.exec(
-    line,
-  )
+  const match =
+    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*\]\s*(?:#.*)?$/u.exec(line)
 
   return match?.[1] ?? match?.[2]
 }
@@ -50,7 +50,7 @@ export function ownerCodexProvider(contents: string): OwnerCodexProvider | undef
   const lines = contents.split(/\r?\n/u)
   const first = lines.findIndex(isHeader)
   const rootLines = first === -1 ? lines : lines.slice(0, first)
-  const root = rootLines.filter((line) => ROOT_KEYS.includes(keyOf(line) ?? ''))
+  const root = rootLines.filter((line) => ROOT_KEYS.has(keyOf(line) ?? ''))
   const id = stringValue(root.find((line) => keyOf(line) === 'model_provider'))
 
   if (!id || BUILT_IN.has(id)) return
@@ -58,7 +58,7 @@ export function ownerCodexProvider(contents: string): OwnerCodexProvider | undef
 
   if (start === -1) return
   const next = lines.findIndex((line, index) => index > start && isHeader(line))
-  const table = lines.slice(start, next === -1 ? undefined : next)
+  const table = lines.slice(start, next === -1 ? lines.length : next)
 
   while (table.length > 1 && !table.at(-1)?.trim()) table.pop()
   if (!stringValue(table.find((line) => keyOf(line) === 'base_url'))) return
@@ -96,7 +96,9 @@ export function ownerCodexProviderConfig(
   const rest = strip(strip(contents, ROOT_BEGIN, ROOT_END), TABLE_BEGIN, TABLE_END)
 
   if (!provider) return rest
-  const body = rest.replace(/\n*$/u, '')
+  let body = rest
+
+  while (body.endsWith('\n')) body = body.slice(0, -1)
 
   return [
     ROOT_BEGIN,
