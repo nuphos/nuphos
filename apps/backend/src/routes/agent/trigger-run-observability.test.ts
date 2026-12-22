@@ -17,6 +17,7 @@ usePosthog({
 const { recordTriggerRunFailure } = await import('./trigger-run-observability')
 const { RuntimeStateProbeError } = await import('@/lib/claude-code-preview/turn-diagnostics')
 const { OpenAbRpcError } = await import('@/lib/claude-code-preview/openab-acp-errors')
+const { CodexTurnFailedError } = await import('@/lib/claude-code-preview/codex-turn-failure')
 
 const trace = {
   requestId: 'r-1',
@@ -223,6 +224,28 @@ test("the user's own setup is not reported: a conversation too long, or a model 
     ),
     trace,
     'agent.thread',
+  )
+  // A model the provider does not serve in the user's country, or does not serve at all, as logged in production.
+  recordTriggerRunFailure(
+    notice(
+      'This model is not available in your country\n> {"errorName":"APIError","service":"session"}',
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new CodexTurnFailedError(
+      "invalid params, code: 2013, msg: invalid params, unknown model 'gpt-6.3-astra' (2013)",
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new CodexTurnFailedError(
+      '{"error":{"message":"CC Switch local proxy failed while handling Codex endpoint /responses. Provider: OpenCode Go; model: gpt-6.3-astra; upstream_status: HTTP 400; cause: Model gpt-6.3-astra isn\'t included in OpenCode Go. See the models it includes at https://opencode.ai/console/go.","type":"server_error","code":"cc_switch_upstream_error"}}',
+    ),
+    trace,
+    'agent.resource',
   )
 
   expect(captured).toHaveLength(0)
