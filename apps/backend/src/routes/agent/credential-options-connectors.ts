@@ -1,4 +1,4 @@
-import { canUseAccess } from '@/lib/byos/access'
+import { canUseAccess, closedWithoutList } from '@/lib/byos/access'
 
 import type { AgentCredentialOptions } from './types'
 import type { TeamByosBindings } from '@/models'
@@ -134,7 +134,7 @@ export function connectorCredentialOptions(
       projects: binding.projects.map((project) => ({ id: project.id, name: project.name })),
     }))
   const trelloIntegrations = (doc?.trelloIntegrations ?? [])
-    .filter((binding) => canUseAccess(binding.access ?? { memberAllowList: [] }, userId))
+    .filter((binding) => canUseAccess(closedWithoutList(binding.access), userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,

@@ -64,9 +64,11 @@ test('its owner can disconnect it, and an admin can disconnect a shared one', as
   expect((await disconnect('admin')).status).toBe(204)
 })
 
-test("an older list naming others is its owner's to disconnect, not an admin's", async () => {
+test('an admin disconnects an older list naming others, whose owner may have left', async () => {
   memberAllowList = ['owner', 'u2']
-  expect((await disconnect('admin')).status).toBe(404)
-  expect(pulled).toBe(0)
+  expect((await disconnect('admin')).status).toBe(204)
+  expect(pulled).toBe(1)
+  memberAllowList = ['u2']
+  expect((await disconnect('admin')).status).toBe(204)
   expect((await disconnect('owner')).status).toBe(204)
 })
