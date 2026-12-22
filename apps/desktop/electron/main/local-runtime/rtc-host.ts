@@ -48,6 +48,8 @@ export class RtcHost implements Peer, RfbScreen {
   private next: (() => void) | undefined
   /** The update whose rectangles are being handed over; it ends once they all are. */
   private update: Promise<void> | undefined
+  /** rtc-host says its first quality level once the viewer connects (pacer.connect in main.go). */
+  live = false
   private readonly binary: string
   private readonly args: string[]
 
@@ -151,7 +153,10 @@ export class RtcHost implements Peer, RfbScreen {
         this.next = undefined
         next?.()
       } else if (type === 'k') this.client?.keyframe()
-      else if (type === 'q' && payload.length === 1) this.client?.quality(payload[0])
+      else if (type === 'q' && payload.length === 1) {
+        this.live = true
+        this.client?.quality(payload[0])
+      }
     }
   }
 }

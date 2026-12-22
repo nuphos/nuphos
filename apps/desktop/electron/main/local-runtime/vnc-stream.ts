@@ -20,6 +20,8 @@ export type Peer = {
   /** A signal from the viewer for the peer connection. */
   signal: (rtc: unknown) => void
   end: () => void
+  /** The viewer is connected, so its picture now comes from `screen`. */
+  readonly live: boolean
 }
 
 /** The computer-use proxy forgets a human owner 30 s after the last renewal. */
@@ -116,7 +118,8 @@ export class VncStream implements SocketLike {
 
       // While WebRTC carries the picture, a window fit and the input that points into it go to the
       // connection that captures it: a Mac's screen host fits a window for its own connection alone.
-      const to = this.screen && PICTURE_INPUT.has(bytes[0] ?? 0) ? this.screen : this.socket
+      // Until the viewer is connected it still watches this socket's picture.
+      const to = (this.peer?.live && PICTURE_INPUT.has(bytes[0] ?? 0) && this.screen) || this.socket
 
       to.write(bytes)
 
