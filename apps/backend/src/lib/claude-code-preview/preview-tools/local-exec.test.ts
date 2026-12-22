@@ -108,7 +108,9 @@ const credentialAccess = useAgentSessionsShared({
 const presence = createMemoryPresenceStore()
 
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+let bypass = false
+
+useAutoModeStore({ getSessionBypass: () => Promise.resolve(bypass) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
@@ -135,6 +137,8 @@ describe('localExecToolModule', () => {
   })
 
   test('opens no Vault item on a selected computer that allows no commands', async () => {
+    // Full Access, so the call reaches the device check without an approval card.
+    bypass = true
     const module = await localExecToolModule(ctx)
     const result = await module.handlers(ctx).vault_get!({
       label: 'get',
@@ -142,6 +146,8 @@ describe('localExecToolModule', () => {
       item: 'note',
       device: 'locked',
     })
+
+    bypass = false
 
     expect(result.structuredContent).toEqual({
       error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
