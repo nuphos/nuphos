@@ -29,6 +29,15 @@ class BotDetailsParityTest {
     }
 
     @Test
+    fun pickableFacesIsNullWhenTheListCannotBeRead() = runBlocking {
+        org.junit.Assert.assertNull(BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> throw java.io.IOException("offline") })
+        org.junit.Assert.assertNull(BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> """{"nope":1}""" })
+        assertEquals(setOf("05-rembrandt"), BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> """{"faces":["05-rembrandt"]}""" })
+        val cancelled = runCatching { BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> throw kotlinx.coroutines.CancellationException("gone") } }
+        org.junit.Assert.assertTrue("A cancelled read is not a failed one", cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
     fun setAvatarSendsAvatarAndBackground() = runBlocking {
         var method: String? = null
         var path: String? = null

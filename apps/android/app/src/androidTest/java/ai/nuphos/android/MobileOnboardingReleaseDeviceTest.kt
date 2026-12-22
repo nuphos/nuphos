@@ -145,6 +145,8 @@ class MobileOnboardingReleaseDeviceTest {
         "GET teams/$NEW_TEAM/agent-runtimes" -> 200 to (if (boxState == "running" && devicePolls >= 2)
             """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}}]}"""
         else """{"runtimes":[]}""")
+        // The faces this workspace can pick: a few of the bundled ones, and never the seasonal one that is closed.
+        "GET agent/bot-faces" -> 200 to PICKABLE.joinToString(",", "{\"faces\":[", "]}") { "\"$it\"" }
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
         "POST agent/bot-imports/batch-1/apply" -> 200 to applied
         "PATCH agent/conversations/bot-1/title" -> 200 to """{"title":"Ada"}"""
@@ -315,6 +317,7 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals(listOf(
             "GET teams",
             "POST teams",
+            "GET agent/bot-faces",
             "POST agent/bot-imports/preview",
             "POST agent/bot-imports/batch-1/apply",
             "PATCH agent/conversations/bot-1/title",
@@ -337,7 +340,8 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals(0, selection.getJSONArray("chatKeys").length())
         assertFalse(selection.getBoolean("enableSchedules"))
         assertEquals("Ada", JSONObject(sent.getValue("PATCH agent/conversations/bot-1/title").second).getString("title"))
-        assertTrue(JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar").isNotBlank())
+        val avatar = JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar")
+        assertTrue("the Bot wears $avatar, a face this workspace can't pick", avatar.removeSuffix(".svg") in PICKABLE)
     }
 
     @Test fun aBoxThatFailsSaysSoAndSkipCreatesNoBot() {
@@ -399,6 +403,8 @@ class MobileOnboardingReleaseDeviceTest {
 
     private companion object {
         const val NEW_TEAM = "6650c0ffee0000000000000b"
+        /** Two of the bundled faces, so a face drawn from every bundled one would almost never be among them. */
+        val PICKABLE = listOf("07-ada", "29-amelia-earhart")
         const val APPLIED = """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"applied","privateChatId":"channel-1"}]}"""
     }
 }

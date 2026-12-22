@@ -94,9 +94,7 @@ internal fun EditBotSheet(
     val scope = rememberCoroutineScope()
 
     // A Bot keeps the face it already wears, even when the team can no longer pick it.
-    val faces = remember(pickable, avatar) {
-        BotAvatars.files.map { it.removeSuffix(".svg") }.filter { pickable == null || it in pickable || it == avatar }
-    }
+    val faces = remember(pickable, avatar) { BotAvatars.offered(pickable, keep = avatar) }
     val trimmed = name.trim()
     val canSave = trimmed.isNotEmpty() && trimmed.length <= 120 && !saving
     val fieldShape = RoundedCornerShape(12.dp)
