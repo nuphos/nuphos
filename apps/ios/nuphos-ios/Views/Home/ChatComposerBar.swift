@@ -174,9 +174,9 @@ struct ChatComposerBar<Controls: View>: View {
         .onTapGesture { if dictation == nil { focused = true } }
         .gesture(pullDown)
         .accessibilityAction(.escape) { focused = false }
-        // A canvas-colored frost over the glass keeps the draft readable while
-        // rows still show through it, blurred, as it floats over the transcript.
-        .background(Theme.chatCanvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // Keep high-contrast media from bleeding through the draft as it scrolls
+        // under the glass. Leave a faint tint from the transcript.
+        .background(Theme.chatCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glass(interactive: true, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .animation(.snappy(duration: 0.28), value: expanded)
         .animation(.snappy(duration: 0.25), value: attachments)
