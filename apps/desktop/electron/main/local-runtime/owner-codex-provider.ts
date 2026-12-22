@@ -44,13 +44,12 @@ const stringValue = (line: string | undefined) => {
  * when the header is one of that table's subtables, such as `.http_headers`.
  */
 function tableId(line: string): { id: string; sub?: string } | undefined {
-  const match =
-    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+))\s*(\.[^\]]*)?\]\s*(?:#.*)?$/u.exec(
-      line,
-    )
-  const id = match?.[1] ?? match?.[2] ?? match?.[3]
+  const at = /^\s*\[\s*model_providers\s*\.\s*([^\]]+)\]\s*(?:#.*)?$/u.exec(line)?.[1]
+  const match = at && /^(?:"([^"]+)"|'([^']+)'|([\w-]+))(.*)$/u.exec(at)
+  const id = match ? (match[1] ?? match[2] ?? match[3]) : undefined
+  const sub = match?.[4]?.trim()
 
-  return id ? { id, ...(match?.[4] ? { sub: match[4] } : {}) } : undefined
+  return id ? { id, ...(sub ? { sub } : {}) } : undefined
 }
 
 /**
