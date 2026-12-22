@@ -9,6 +9,7 @@ import {
   openCodeLogout,
 } from './agent-cli-opencode.ts'
 import { agentCliEnv } from './config.ts'
+import { dropOwnerCodexProvider } from './owner-codex-provider.ts'
 import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { LOGIN_FILE } from './providers.ts'
 
@@ -88,12 +89,17 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
 
   for (const at of homes) for (const file of files) rmSync(path.join(at, file), { force: true })
   // The terminal's own login stays; this home just stops linking it (or, for Pi, copying its
-  // API keys), or the next start would.
+  // API keys, and for Claude Code and Codex, taking its gateway or model provider), or the next
+  // start would.
   if (
-    (OWNER_LOGIN_PROVIDERS.includes(provider) || provider === 'pi' || provider === 'claude-code') &&
+    (OWNER_LOGIN_PROVIDERS.includes(provider) ||
+      provider === 'pi' ||
+      provider === 'claude-code' ||
+      provider === 'codex') &&
     existsSync(home)
   )
     writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
+  if (provider === 'codex') for (const at of homes) dropOwnerCodexProvider(at)
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {
