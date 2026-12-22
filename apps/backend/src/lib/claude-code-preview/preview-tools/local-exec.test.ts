@@ -13,6 +13,7 @@ import { emptyConnectorCredentialOptions } from '@/routes/agent/credential-optio
 
 import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentCredentialOptions } from '@/routes/agent/types'
+import type { PreviewToolModule } from '../preview-tool-context'
 
 const options: AgentCredentialOptions = {
   awsRoles: [],
@@ -115,6 +116,9 @@ useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
   await import('./local-exec')
+const { localBrowserToolModule } = await import('./local-browser')
+const { localCuaToolModule } = await import('./local-cua')
+const { HOST_TOOLS } = await import('../host-tool-approval')
 
 const ctx = { userId: 'u1', teamId: 't1', sessionId: 'conv-1', locale: 'en' }
 
@@ -235,6 +239,39 @@ describe('approval on every runtime', () => {
   )('an automatic %s turn in Auto mode does not run %s', async (agentRuntime, name, args) => {
     const run = { ...automatic, agentRuntime }
     const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
+
+    expect((result.content[0] as { text: string }).text).toStartWith(
+      `Not run: nuphos-tools: ${name} needs approval`,
+    )
+    expect(result.isError).toBe(true)
+  })
+})
+
+describe('every host tool waits for approval', () => {
+  const automatic = { ...ctx, turnOrigin: 'trigger' as const, agentRuntime: 'codex' }
+  const modules = async () => [
+    await localExecToolModule(automatic),
+    localCuaToolModule,
+    localBrowserToolModule,
+  ]
+
+  test('the host tools are exactly the computer and Vault tools these modules define', async () => {
+    const names = (await modules()).flatMap((module) =>
+      module.definitions.map((definition) => (definition as { name: string }).name),
+    )
+
+    const sorted = (list: readonly string[]) => [...list].sort((a, b) => a.localeCompare(b))
+
+    // vault_list names the items only; reading one is vault_get.
+    expect(sorted(names.filter((name) => name !== 'vault_list'))).toEqual(sorted(HOST_TOOLS))
+  })
+
+  test.each(HOST_TOOLS.map((name) => [name]))('%s is approved before it runs', async (name) => {
+    const handlers: ReturnType<PreviewToolModule['handlers']> = Object.assign(
+      {},
+      ...(await modules()).map((module) => module.handlers(automatic)),
+    )
+    const result = await handlers[name]!({})
 
     expect((result.content[0] as { text: string }).text).toStartWith(
       `Not run: nuphos-tools: ${name} needs approval`,
