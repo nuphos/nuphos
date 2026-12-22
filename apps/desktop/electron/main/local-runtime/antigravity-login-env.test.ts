@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -11,26 +11,19 @@ import { agentCliEnv } from './config.ts'
 
 const WHERE = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']
 
-/** A stand-in `agy` that records where it was told to keep its files, then exits 0. */
+/**
+ * A stand-in `agy` that records where it was told to keep its files, then exits 0. It is a copy
+ * of Node run in `directory`, where files named `acp` and `models` (the arguments the sign-in and
+ * the check pass) are the recorder: a `.cmd` cannot be spawned directly on Windows.
+ */
 function fakeAgy(directory: string, dump: string) {
-  const script = path.join(directory, 'agy-fake.mjs')
+  const recorder = `require('node:fs').appendFileSync(${JSON.stringify(dump)}, JSON.stringify(Object.fromEntries(${JSON.stringify(WHERE)}.map((key) => [key, process.env[key] ?? null]))) + '\\n')\n`
 
-  writeFileSync(
-    script,
-    `import { appendFileSync } from 'node:fs'
-appendFileSync(${JSON.stringify(dump)}, JSON.stringify(Object.fromEntries(${JSON.stringify(WHERE)}.map((key) => [key, process.env[key] ?? null]))) + '\\n')\n`,
-  )
-  if (process.platform === 'win32') {
-    const file = path.join(directory, 'agy.cmd')
+  for (const name of ['acp', 'models']) writeFileSync(path.join(directory, name), recorder)
+  const file = path.join(directory, process.platform === 'win32' ? 'agy.exe' : 'agy')
 
-    writeFileSync(file, `@"${process.execPath}" "${script}" %*\r\n`)
-
-    return file
-  }
-  const file = path.join(directory, 'agy')
-
-  writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`)
-  chmodSync(file, 0o755)
+  copyFileSync(process.execPath, file)
+  process.chdir(directory)
 
   return file
 }
@@ -38,7 +31,12 @@ appendFileSync(${JSON.stringify(dump)}, JSON.stringify(Object.fromEntries(${JSON
 test('the Antigravity sign-in and the host check look for the token in the same place', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-env-'))
 
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const cwd = process.cwd()
+
+  t.after(() => {
+    process.chdir(cwd)
+    rmSync(directory, { recursive: true, force: true })
+  })
   const dump = path.join(directory, 'seen.jsonl')
   const executable = fakeAgy(directory, dump)
   const agentHome = path.join(directory, 'antigravity-home')
