@@ -8,7 +8,7 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
-import { conversationAsksForHostTools, nuphosAsksFirst } from './host-tool-approval'
+import { asksAboutHostTool } from './host-tool-approval'
 import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
@@ -61,8 +61,6 @@ type PermissionBridgeDeps = {
     agentSessionId: string
     ownerUserId: string
   }) => Promise<boolean>
-  /** Whether Nuphos itself asks before a host tool runs in this conversation. */
-  nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
 }
 
 const defaultDeps: PermissionBridgeDeps = {
@@ -108,9 +106,7 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
-  const asks = deps.nuphosAsksForHostTools ?? conversationAsksForHostTools
-  const nuphosAsks =
-    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, asks))
+  const nuphosAsks = !bypass && asksAboutHostTool(request, args.knownTool)
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
