@@ -212,7 +212,7 @@ test('says why each other selected computer is not offered', async () => {
   ])
 })
 
-describe('approval on a runtime that does not ask', () => {
+describe('approval on every runtime', () => {
   const computerTools = {
     local_upload: { label: 'upload', device: 'locked', path: 'notes.txt' },
     local_download: { label: 'download', device: 'locked', groupId: 'g1', path: 'notes.txt' },
@@ -223,7 +223,7 @@ describe('approval on a runtime that does not ask', () => {
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
 
   test.each(
-    ['opencode', 'codex'].flatMap((agentRuntime) =>
+    ['opencode', 'codex', 'claude-code', 'antigravity'].flatMap((agentRuntime) =>
       Object.entries(computerTools).map(([name, args]) => [agentRuntime, name, args] as const),
     ),
   )('an automatic %s turn in Auto mode does not run %s', async (agentRuntime, name, args) => {
@@ -235,18 +235,4 @@ describe('approval on a runtime that does not ask', () => {
     )
     expect(result.isError).toBe(true)
   })
-
-  test.each([['claude-code'], ['antigravity'], [undefined]])(
-    'runs vault_get as before on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const run = { ...automatic, agentRuntime }
-      const result = await (await localExecToolModule(run)).handlers(run).vault_get!(
-        computerTools.vault_get,
-      )
-
-      expect(result.structuredContent).toEqual({
-        error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
-      })
-    },
-  )
 })
