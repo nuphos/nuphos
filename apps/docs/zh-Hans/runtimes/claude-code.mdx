@@ -33,7 +33,7 @@ irm https://claude.ai/install.ps1 | iex
 
 </CodeGroup>
 
-Anthropic 也提供 Homebrew（`brew install --cask claude-code`）和 npm（`npm install -g @anthropic-ai/claude-code`）安装方式。Nuphos 会检查 `PATH`、`~/.local/bin`、`~/.claude/local`、标准 Homebrew／系统文件夹，以及 Claude 桌面版 App 内置的 CLI（包括 Windows 上的 Microsoft Store 版本）。如果 `claude` 位于其他位置，请在首次设置的**未安装**列表中选择 Claude Code 旁的**查找…**。
+Anthropic 也提供 Homebrew（`brew install --cask claude-code`）和 npm（`npm install -g @anthropic-ai/claude-code`）安装方式。Nuphos 会检查 `PATH`、`~/.local/bin`、`~/.claude/local`、bun 的全局 bin 文件夹（`$BUN_INSTALL/bin`，默认为 `~/.bun/bin`，适用于 `bun install -g`）、标准 Homebrew／系统文件夹，以及 Claude 桌面版 App 内置的 CLI（包括 Windows 上的 Microsoft Store 版本）。如果 `claude` 位于其他位置，请在首次设置的**未安装**列表中选择 Claude Code 旁的**查找…**。
 
 ## 选择登录方式
 

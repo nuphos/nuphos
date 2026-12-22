@@ -118,3 +118,54 @@ test('a CLI that is not a .cmd is kept as found', () => {
 
   assert.equal(npmShimTarget(file), file)
 })
+
+for (const [provider, command] of [
+  ['claude-code', 'claude'],
+  ['codex', 'codex'],
+] as const)
+  test(
+    `on macOS and Linux, ${command} installed with \`bun install -g\` is found without bun's bin on PATH`,
+    { skip: process.platform === 'win32' },
+    (t) => {
+      const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-bun-'))
+
+      t.after(() => rmSync(root, { recursive: true, force: true }))
+      // Bun's default global bin, which its installer adds to PATH only in a shell rc file.
+      const own = path.join(root, '.bun', 'bin', command)
+      const env = { HOME: root, PATH: '' }
+
+      // A copy in a system folder such as /usr/local/bin may be found first; never bun's own path.
+      assert.notEqual(findAgentCli(provider, env), own)
+      mkdirSync(path.dirname(own), { recursive: true })
+      writeFileSync(own, '', { mode: 0o755 })
+      assert.equal(findAgentCli(provider, env), own)
+
+      // A custom BUN_INSTALL comes first.
+      const custom = path.join(root, 'bun-elsewhere', 'bin', command)
+
+      mkdirSync(path.dirname(custom), { recursive: true })
+      writeFileSync(custom, '', { mode: 0o755 })
+      assert.equal(
+        findAgentCli(provider, { ...env, BUN_INSTALL: path.join(root, 'bun-elsewhere') }),
+        custom,
+      )
+    },
+  )
+
+test("on Windows, Claude Code installed with `bun install -g` is found without bun's bin on PATH", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-bun-win-'))
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const exe = path.join(root, '.bun', 'bin', 'claude.exe')
+
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform)
+    rmSync(root, { recursive: true, force: true })
+  })
+  const env = { USERPROFILE: root, LOCALAPPDATA: path.join(root, 'AppData', 'Local'), PATH: '' }
+
+  assert.equal(findAgentCli('claude-code', env), null)
+  mkdirSync(path.dirname(exe), { recursive: true })
+  writeFileSync(exe, '', { mode: 0o755 })
+  assert.equal(findAgentCli('claude-code', env), exe)
+})
