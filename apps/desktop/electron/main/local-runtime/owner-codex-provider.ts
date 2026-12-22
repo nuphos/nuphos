@@ -44,12 +44,26 @@ const stringValue = (line: string | undefined) => {
  * when the header is one of that table's subtables, such as `.http_headers`.
  */
 function tableId(line: string): { id: string; sub?: string } | undefined {
-  const at = /^\s*\[\s*model_providers\s*\.\s*([^\]]+)\]\s*(?:#.*)?$/u.exec(line)?.[1]
-  const match = at && /^(?:"([^"]+)"|'([^']+)'|([\w-]+))(.*)$/u.exec(at)
-  const id = match ? (match[1] ?? match[2] ?? match[3]) : undefined
-  const sub = match?.[4]?.trim()
+  const text = line.trim()
+  const close = text.indexOf(']')
+  const after = text.slice(close + 1).trim()
 
-  return id ? { id, ...(sub ? { sub } : {}) } : undefined
+  if (!text.startsWith('[') || close === -1 || (after && !after.startsWith('#'))) return
+  const header = text.slice(1, close).trim()
+
+  if (!header.startsWith('model_providers')) return
+  const dotted = header.slice('model_providers'.length).trimStart()
+
+  if (!dotted.startsWith('.')) return
+  const at = dotted.slice(1).trimStart()
+  const quote = ['"', "'"].find((mark) => at.startsWith(mark))
+  const end = quote ? at.indexOf(quote, 1) : (/^[\w-]+/u.exec(at)?.[0].length ?? 0)
+  const id = quote ? at.slice(1, end) : at.slice(0, end)
+  const sub = at.slice(quote ? end + 1 : end).trim()
+
+  if (!id || (quote && end === -1)) return
+
+  return sub ? { id, sub } : { id }
 }
 
 /**
