@@ -36,6 +36,11 @@ enum Theme {
     // Compatibility names keep existing controls on the shared palette.
     static let chatCanvas = surface
     static let bubble = sunken
+    /// The viewer's own message. Light: the brand fill, as the primary
+    /// button. Dark: the Bot widget's bubble color (the brand there is
+    /// near-white), so the white text keeps 12:1 contrast.
+    static let sentBubble = adaptive(light: 0x1C1A17, dark: 0x383633)
+    static let onSentBubble = adaptive(light: 0xFCFBF9, dark: 0xFFFFFF)
     static let brand = heading
     static let brandText = link
     static let violet500 = body

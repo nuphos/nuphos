@@ -185,12 +185,19 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New Task"].waitForExistence(timeout: 5))
         let composer = app.textViews.firstMatch
         composer.tap()
-        composer.typeText("Summarize the release checklist")
+        let prompt = "Summarize the release checklist"
+        composer.typeText(prompt)
         let send = app.buttons["Send"].firstMatch
         XCTAssertTrue(send.isEnabled)
         send.tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["conversation-trigger-entry"].waitForExistence(timeout: 10), "Submission must open the conversation after the sheet closes")
+        // This offline fixture has no chat endpoint. The draft still opens in the new
+        // conversation, but there is no saved task to summarize yet.
+        let transcript = app.collectionViews["chat.transcript"]
+        // The message renderer can append a paragraph break to the accessibility label.
+        let message = transcript.staticTexts.matching(NSPredicate(format: "label IN %@", [prompt, prompt + "\n"])).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 10),
+                      "The conversation must show the submitted prompt after the sheet closes")
         shot("new-task-submitted")
     }
 
