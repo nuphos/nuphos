@@ -140,18 +140,18 @@ describe('approvedFirst', () => {
   test.each([['opencode'], ['codex']])(
     'asks on a card in Auto mode on %p, and runs once approved',
     async (agentRuntime) => {
-    const { deps, frames, waits } = harness({ await: decided('approved') })
-    const result = await call(deps, { agentRuntime })
+      const { deps, frames, waits } = harness({ await: decided('approved') })
+      const result = await call(deps, { agentRuntime })
 
-    expect(result.isError).toBeUndefined()
-    expect(ran).toEqual(['local_exec ls'])
-    expect(waits).toHaveLength(1)
-    expect(frames.map((frame) => frame.type)).toEqual([
-      'tool-input-available',
-      'tool-approval-request',
-      'tool-output-available',
-    ])
-    expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
+      expect(result.isError).toBeUndefined()
+      expect(ran).toEqual(['local_exec ls'])
+      expect(waits).toHaveLength(1)
+      expect(frames.map((frame) => frame.type)).toEqual([
+        'tool-input-available',
+        'tool-approval-request',
+        'tool-output-available',
+      ])
+      expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
     },
   )
 
@@ -176,13 +176,13 @@ describe('approvedFirst', () => {
   test.each([['opencode'], ['codex']])(
     'refuses an automatic turn on %p, which nobody is there to approve',
     async (agentRuntime) => {
-    const { deps, frames, waits } = harness({})
-    const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
+      const { deps, frames, waits } = harness({})
+      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
 
-    expect(result.isError).toBe(true)
-    expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
-    expect(ran).toEqual([])
-    expect([frames, waits]).toEqual([[], []])
+      expect(result.isError).toBe(true)
+      expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
+      expect(ran).toEqual([])
+      expect([frames, waits]).toEqual([[], []])
     },
   )
 

@@ -861,7 +861,11 @@ describe('host tools Nuphos asks about itself', () => {
     expect(result.waited).toBe(false)
     expect(result.tools.some((tool) => tool.revealed)).toBe(false)
     expect(result.frames).toEqual([
-      expect.objectContaining({ type: 'authorization-decision', decision: 'allow', layer: 'nuphos' }),
+      expect.objectContaining({
+        type: 'authorization-decision',
+        decision: 'allow',
+        layer: 'nuphos',
+      }),
     ])
   })
 
