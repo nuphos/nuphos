@@ -163,7 +163,7 @@ final class DesktopSession {
             ready = false
             controlling = false
             if shown { live = true; misses = 0 } else { misses += 1 }
-            let known = !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
+            let known = !live && !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
             if !shown && (known || !live || misses >= Self.reconnects) {
                 phase = .failed((known ? failure : Unreachable()).localizedDescription)
                 return
