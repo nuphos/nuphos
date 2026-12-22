@@ -11,6 +11,17 @@ import {
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
+/** Where `bun install -g` links a package's bin: `$BUN_INSTALL/bin`, by default `~/.bun/bin`.
+ *  Bun's installer adds it to PATH only in the shell rc file it picks (e.g. ~/.bashrc, which a
+ *  macOS login shell skips), so an app or service may not see it. */
+function bunBinDirs(home: string, env: NodeJS.ProcessEnv): string[] {
+  const own = path.join(home, '.bun', 'bin')
+  const install = envValue(env, 'BUN_INSTALL')?.trim()
+  const custom = install && path.join(install, 'bin')
+
+  return custom && custom !== own ? [custom, own] : [own]
+}
+
 function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
   if (process.platform === 'win32') {
     const appData = envValue(env, 'APPDATA') ?? path.join(home, 'AppData', 'Roaming')
@@ -23,6 +34,7 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
       // Antigravity's own installer (antigravity.google/cli/install.ps1), which leaves PATH alone.
       path.join(localAppData, 'agy', 'bin'),
       path.join(appData, 'npm'),
+      ...bunBinDirs(home, env),
       path.join(localAppData, 'Microsoft', 'WinGet', 'Links'),
       // Command aliases of Microsoft Store apps.
       path.join(localAppData, 'Microsoft', 'WindowsApps'),
@@ -37,6 +49,7 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
     path.join(home, '.grok', 'bin'),
     // OpenCode's own installer (opencode.ai/install), which only adds it to PATH in some shells.
     path.join(home, '.opencode', 'bin'),
+    ...bunBinDirs(home, env),
     '/opt/homebrew/bin',
     '/usr/local/bin',
   ]
