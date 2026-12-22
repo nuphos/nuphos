@@ -190,13 +190,15 @@ test('a row collapsing through CSS does not send its neighbors back down when it
 
   try {
     await render(['archived', 'next'])
-    assert.equal(observers.length, 1)
-    assert.equal(observers[0].rows.size, 2, 'every row is watched for size changes')
-    // The archive collapses the row through CSS; only the observer hears it.
+    const watched = observers.map((observer) => observer.rows.size)
+
+    // The archive collapses the row through CSS; only a resize observer hears it.
     collapsing = 0
-    observers[0].callback()
+
+    for (const observer of observers) observer.callback()
     await render(['next'])
-    assert.equal(moves.length, 0, 'the neighbor already sits where it ends up')
+    assert.deepEqual(moves, [], 'the neighbor already sits where it ends up')
+    assert.deepEqual(watched, [2], 'every row is watched for size changes')
     assert.equal(observers[0].rows.size, 1, 'a removed row is no longer watched')
     await act(() => root.unmount())
   } finally {
