@@ -20,7 +20,10 @@ const ROOT_KEYS = new Set(['model_provider', 'model'])
 export type OwnerCodexProvider = {
   /** `model_provider` and `model`, as the terminal's config.toml writes them. */
   root: string[]
-  /** The `[model_providers.<id>]` table and its subtables, headers included, as written. */
+  /**
+   * The `[model_providers.<id>]` table and its subtables, headers included, as written, without
+   * its `env_http_headers`.
+   */
   table: string[]
   /** The variable its `env_key` names, which holds the key; undefined when it uses auth.json. */
   envKey?: string
@@ -28,22 +31,51 @@ export type OwnerCodexProvider = {
 
 const isHeader = (line: string) => /^\[\[?[^\]]+\]\]?\s*(?:#.*)?$/u.test(line.trim())
 const keyOf = (line: string) =>
-  /^\s*([A-Za-z0-9_-]+|"[^"]*")\s*=/u.exec(line)?.[1]?.replace(/"/gu, '')
-const stringValue = (line: string | undefined) =>
-  line && /=\s*"([^"\\]*)"\s*(?:#.*)?$/u.exec(line)?.[1]
+  /^\s*([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=/u.exec(line)?.[1]?.replace(/["']/gu, '')
+/** A basic string without escapes, or a literal string in single quotes. */
+const stringValue = (line: string | undefined) => {
+  const match = line && /=\s*(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/u.exec(line)
+
+  return match ? (match[1] ?? match[2]) : undefined
+}
 
 /**
- * The provider id in a `[model_providers.<id>]` header, quoted or bare, and whether the header is
- * one of that table's subtables, such as `[model_providers.<id>.http_headers]`.
+ * The provider id in a `[model_providers.<id>]` header, quoted or bare, and the rest of the path
+ * when the header is one of that table's subtables, such as `.http_headers`.
  */
-function tableId(line: string): { id: string; sub: boolean } | undefined {
+function tableId(line: string): { id: string; sub?: string } | undefined {
   const match =
-    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*(\.[^\]]*)?\]\s*(?:#.*)?$/u.exec(
+    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+))\s*(\.[^\]]*)?\]\s*(?:#.*)?$/u.exec(
       line,
     )
-  const id = match?.[1] ?? match?.[2]
+  const id = match?.[1] ?? match?.[2] ?? match?.[3]
 
-  return id ? { id, sub: Boolean(match?.[3]) } : undefined
+  return id ? { id, ...(match?.[4] ? { sub: match[4] } : {}) } : undefined
+}
+
+/**
+ * `env_http_headers` names variables whose values Codex sends as headers. Only `env_key` is passed
+ * to the agent's process, so a copy would send the header empty: it stays out, as a key, a dotted
+ * key or a subtable.
+ */
+const ENV_HEADERS_KEY = /^\s*["']?env_http_headers["']?\s*[.=]/u
+const ENV_HEADERS_SUB = /^\.\s*["']?env_http_headers["']?\s*(?:\.|$)/u
+
+/** The table's lines without its `env_http_headers`, in any of the forms TOML allows. */
+function withoutEnvHeaders(table: string[], id: string): string[] {
+  let skipping = false
+
+  return table.filter((line) => {
+    if (isHeader(line)) {
+      const sub = tableId(line)?.id === id ? tableId(line)?.sub : undefined
+
+      skipping = Boolean(sub && ENV_HEADERS_SUB.test(sub))
+
+      return !skipping
+    }
+
+    return !skipping && !ENV_HEADERS_KEY.test(line)
+  })
 }
 
 /**
@@ -71,7 +103,7 @@ export function ownerCodexProvider(contents: string): OwnerCodexProvider | undef
   const next = lines.findIndex(
     (line, index) => index > start && isHeader(line) && tableId(line)?.id !== id,
   )
-  const table = lines.slice(start, next === -1 ? lines.length : next)
+  const table = withoutEnvHeaders(lines.slice(start, next === -1 ? lines.length : next), id)
 
   while (table.length > 1 && !table.at(-1)?.trim()) table.pop()
   if (!stringValue(table.find((line) => keyOf(line) === 'base_url'))) return

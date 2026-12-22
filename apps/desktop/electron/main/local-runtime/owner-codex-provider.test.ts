@@ -78,14 +78,43 @@ test('the provider table keeps its own subtables and stops at the next other tab
     ].join('\n'),
   )
 
+  // env_http_headers names variables that are not passed to Codex, so it is left out.
   assert.deepEqual(provider?.table, [
     '[model_providers.relay]',
     'base_url = "https://x/v1"',
     '[model_providers.relay.http_headers]',
     '"X-Team" = "a"',
-    '[model_providers.relay.env_http_headers]',
-    '"X-Key" = "RELAY_HEADER"',
   ])
+})
+
+test('env_http_headers is left out as an inline table or a dotted key too', () => {
+  for (const line of [
+    'env_http_headers = { "X-Key" = "RELAY_HEADER" }',
+    'env_http_headers."X-Key" = "RELAY_HEADER"',
+  ])
+    assert.deepEqual(
+      ownerCodexProvider(
+        `model_provider = "relay"\n[model_providers.relay]\nbase_url = "https://x/v1"\n${line}\nhttp_headers = { "X-Team" = "a" }\n`,
+      )?.table,
+      ['[model_providers.relay]', 'base_url = "https://x/v1"', 'http_headers = { "X-Team" = "a" }'],
+      line,
+    )
+})
+
+test('single-quoted literal strings are read like basic strings', () => {
+  const provider = ownerCodexProvider(
+    "model_provider = 'my.relay'\n[model_providers.'my.relay']\nbase_url = 'https://x/v1'\nenv_key = 'RELAY_API_KEY'\n",
+  )
+
+  assert.deepEqual(provider, {
+    root: ["model_provider = 'my.relay'"],
+    table: [
+      "[model_providers.'my.relay']",
+      "base_url = 'https://x/v1'",
+      "env_key = 'RELAY_API_KEY'",
+    ],
+    envKey: 'RELAY_API_KEY',
+  })
 })
 
 test('a provider that reads its key from auth.json has no env_key, and a quoted table id is found', () => {
