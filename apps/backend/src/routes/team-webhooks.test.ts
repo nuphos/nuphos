@@ -128,11 +128,15 @@ describe('team webhooks routes', () => {
     const listed = (await (await call('GET', '')).json()) as {
       webhooks: Doc[]
       events: string[]
+      allEvents: string[]
     }
 
     expect(listed.webhooks[0]).toMatchObject({ headers: ['Authorization'], enabled: true })
     expect(JSON.stringify(listed)).not.toContain('s3cret')
     expect(listed.events).toContain('task.reported')
+    // Desktop v0.177.0 and older crash on an event they have no label for.
+    expect(listed.events).not.toContain('session.started')
+    expect(listed.allEvents).toContain('session.started')
   })
 
   test.each([
