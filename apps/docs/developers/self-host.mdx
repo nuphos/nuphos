@@ -141,6 +141,18 @@ desktop stays on the WebSocket stream. Set `NUPHOS_OPENH264=off` in its
 environment to never download or use it. Cisco's licence for the build ships in
 `rtc-host-LICENSES.txt`, next to the `rtc-host` program.
 
+## Agent run metrics
+
+With `OTEL_ENABLED`, the backend emits four `agent.run.*` OpenTelemetry
+instruments for each agent run: the `agent.run.active` up-down counter
+(in-flight runs), the `agent.run.duration` histogram (seconds from registration
+to finish), the `agent.run.phase.duration` histogram (seconds spent in each
+phase), and the `agent.run.outcomes` counter (terminal and admission outcomes).
+Attributes stay low-cardinality: `runtime_owned`, `wake_source` (`user`,
+`channel`, `trigger` or `internal`), `outcome` (`completed`, `paused`,
+`aborted`, `stalled`, `terminal_synthesized` or `rejected_draining`) and
+`phase`. No user, team, session or stream ids are attached.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not

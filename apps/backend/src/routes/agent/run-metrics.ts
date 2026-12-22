@@ -43,14 +43,34 @@ export function recordAgentRunPhase(previousPhase: string | undefined, durationM
   metricsRegistry().agentRunPhaseDuration.record(durationMs / 1000, { phase: previousPhase })
 }
 
-// Outcome precedence: stalled (watchdog) > terminal_synthesized (missing
-// producer terminal frame) > paused/completed turn frame > aborted (no
-// terminal turn frame emitted) > completed fallback.
+export function agentRunFrameType(frame: string): string | undefined {
+  if (frame.startsWith(':')) return 'comment'
+  if (!frame.startsWith('data: ')) return undefined
+  try {
+    const payload = JSON.parse(frame.slice('data: '.length).trimEnd()) as { type?: unknown }
+
+    return typeof payload.type === 'string' ? payload.type : undefined
+  } catch {
+    return 'malformed'
+  }
+}
+
+/**
+ * Which outcome an agent run is counted under, in precedence order:
+ *
+ * 1. `stalled` — the stall sweeper ended a silent producer (`AGENT_RUN_STALL_REASON`).
+ * 2. `terminal_synthesized` — the producer emitted no terminal turn frame, so
+ *    `finishAgentRun` had to synthesize the pause/done pair.
+ * 3. `paused` / `completed` — the last terminal turn frame the producer emitted.
+ *    A paused frame wins over `aborted`: a `RunHandoff` / shutdown pause aborts
+ *    the run after appending its paused frame.
+ * 4. `aborted` — aborted with no terminal turn frame.
+ * 5. `completed` — fallback when none of the above applies.
+ */
 export function classifyRunOutcome(
   run: AgentRun,
   terminalPauseReason: string,
   synthesized: boolean,
-  readFrameType: (frame: string) => string | undefined,
 ): AgentRunMetricOutcome {
   if (terminalPauseReason === AGENT_RUN_STALL_REASON) return 'stalled'
   if (synthesized) return 'terminal_synthesized'
@@ -58,7 +78,7 @@ export function classifyRunOutcome(
     const frame = run.frames[i]
 
     if (frame === undefined) continue
-    const frameType = readFrameType(frame)
+    const frameType = agentRunFrameType(frame)
 
     if (frameType === AGENT_TURN_PAUSED_EVENT) return 'paused'
     if (frameType === AGENT_TURN_COMPLETE_EVENT) return 'completed'
