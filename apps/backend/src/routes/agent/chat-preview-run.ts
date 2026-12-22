@@ -227,6 +227,8 @@ export function createPreviewRunState(args: {
       close()
     },
     onResume: (decision) => {
+      // Already on the stream the answer opened: the bridge and the watcher both report it.
+      if (decision.streamId !== undefined && decision.streamId === current.streamId) return false
       if (!current.done) {
         if (!decision.streamId) return false
         current.lastFinishReason = 'stop'
