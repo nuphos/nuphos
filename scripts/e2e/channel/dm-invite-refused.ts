@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict'
 
 import { agentEvents, agentLog } from '../agent-log.ts'
-import { client } from '../binding-access-scenarios.ts'
 import { openBotChat } from '../channel-quotes.ts'
 import { until } from '../processes.ts'
 
@@ -43,14 +42,7 @@ export default {
     assert.equal(second.status, 201)
     const secondBotId = second.body.sessionId
     let groupId: string | undefined
-    // The fixture replays this chat's earlier calls, local_exec among them, and Nuphos asks
-    // before a host tool runs out of Full Access. Nobody answers here, so allow them.
-    const api = client(stack.apiUrl, stack.token)
-    const before = await api('GET', `/agent/auto-mode/bypass?sessionId=${botId}`)
-    const mode = (bypass: boolean) =>
-      api('PUT', '/agent/auto-mode/bypass', { sessionId: botId, bypass })
 
-    await mode(true)
     try {
       // 1. MCP channel_invite against the 1-on-1 Bot chat is refused and points to channel_create.
       const dmFrom = agentLog(stack).length
@@ -158,7 +150,6 @@ export default {
         [botId, secondBotId],
       )
     } finally {
-      await mode((before.body as { bypass: boolean }).bypass)
       if (groupId)
         await callApi(stack, 'PATCH', `/agent/conversations/${groupId}/archive`, { archived: true })
       await callApi(stack, 'PATCH', `/agent/conversations/${secondBotId}/archive`, {
