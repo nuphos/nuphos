@@ -30,6 +30,7 @@ function harness(overrides: Partial<AppApprovalDeps>) {
       return Promise.resolve({ ...wait, waitId: wait.waitId ?? 'w', createdAt: 0 })
     },
     await: () => Promise.reject(new Error('unexpected wait')),
+    handOff: () => Promise.resolve(),
     timeoutMs: 1_000,
     ownerBotChat: () => Promise.resolve(false),
     ...overrides,
@@ -71,6 +72,27 @@ describe('approveAppForComputerUse', () => {
     expect(frames[0]).toMatchObject({ input: { title: request.message } })
     expect(frames[1]).toMatchObject({ toolCallId: card, approvalId: 'openab:w' })
     expect(frames[1]?.options).toContainEqual(expect.objectContaining({ kind: 'allow_once' }))
+  })
+
+  test('returns the answer only once the turn is on the stream the answer opened', async () => {
+    const handedOff: [string | undefined, number][] = []
+    const { deps, frames } = harness({
+      await: () =>
+        Promise.resolve({
+          status: 'decided' as const,
+          decision: { payload: { decision: 'approved' }, streamId: 'st-2', resolvedAt: 0 },
+        }),
+      handOff: (_ctx, streamId) => {
+        handedOff.push([streamId, frames.length])
+
+        return Promise.resolve()
+      },
+    })
+
+    expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
+    // Before the card's result, so the result and the next call reach the answering client.
+    expect(handedOff).toEqual([['st-2', 2]])
+    expect(frames.at(-1)).toMatchObject({ type: 'tool-output-available' })
   })
 
   test('a rejection or an unanswered card is not an approval', async () => {

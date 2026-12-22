@@ -16,6 +16,7 @@ import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
 import { unattendedDeniedText } from '../unattended-permission'
 
+import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -25,6 +26,7 @@ export type AppApprovalDeps = {
   publish: typeof publishPreviewFrame
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
+  handOff: typeof onAnsweringStream
   timeoutMs: number
   ownerBotChat: (ctx: PreviewToolContext) => Promise<boolean>
 }
@@ -44,6 +46,7 @@ const defaultDeps: AppApprovalDeps = {
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
+  handOff: (ctx, streamId) => onAnsweringStream(ctx, streamId),
   timeoutMs: OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
   ownerBotChat: async (ctx) =>
     askableInOwnerBotChat({
@@ -92,6 +95,9 @@ function approvalCard(
     })
     const approved =
       outcome.status === 'decided' && outcome.decision.payload.decision === 'approved'
+
+    // The agent's next call follows at once: it must find the turn on the answering stream.
+    if (outcome.status === 'decided') await deps.handOff(ctx, outcome.decision.streamId)
 
     await publish(
       approved
