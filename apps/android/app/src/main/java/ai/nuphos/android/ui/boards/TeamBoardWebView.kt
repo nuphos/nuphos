@@ -134,6 +134,15 @@ internal class TeamBoardFrame(
         if (ready) send(TeamBoardSandbox.change(next))
     }
 
+    private var toTop: Int? = null
+
+    /** Smoothly scrolls the page back to its top each time [request] changes; the first count only sets where to start. */
+    fun showTop(request: Int) {
+        val previous = toTop
+        toTop = request
+        if (previous != null && previous != request) view.pageUp(true)
+    }
+
     private fun deliver(payload: JsonValue) {
         if (ready) send(payload) else waiting += payload
     }
@@ -154,13 +163,17 @@ internal class TeamBoardFrame(
     }
 }
 
-/** A Board's page. [reloads] changing, or the page itself, starts it over; theme and [items] changes do not. */
+/**
+ * A Board's page. [reloads] changing, or the page itself, starts it over; theme and [items] changes do not.
+ * [toTop] changing scrolls it back to its top.
+ */
 @Composable
 internal fun TeamBoardWebView(
     boardId: String,
     html: String,
     items: List<TeamBoardItem>?,
     reloads: Int,
+    toTop: Int,
     host: TeamBoardHost,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
@@ -183,6 +196,7 @@ internal fun TeamBoardWebView(
                 val frame = view.tag as TeamBoardFrame
                 frame.showTheme(dark, vars)
                 items?.let(frame::showItems)
+                frame.showTop(toTop)
             },
             onRelease = { (it.tag as TeamBoardFrame).destroy() },
         )

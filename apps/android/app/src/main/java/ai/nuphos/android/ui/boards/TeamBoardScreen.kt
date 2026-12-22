@@ -64,6 +64,9 @@ internal class TeamBoardDetail(private val api: TeamBoardsApi, private val board
     /** Goes up when the page must start over though its HTML is the same. */
     var reloads by mutableIntStateOf(0)
         private set
+    /** Goes up each time the page is asked back to its top. */
+    var toTop by mutableIntStateOf(0)
+        private set
 
     /** Reads the Board and its items; [restart] also starts its page over. A failed read keeps what is open. */
     suspend fun reload(restart: Boolean) {
@@ -90,6 +93,11 @@ internal class TeamBoardDetail(private val api: TeamBoardsApi, private val board
         }
     }
 
+    /** Asks the open page back to its top. */
+    fun scrollToTop() {
+        toTop += 1
+    }
+
     /** The page itself could not be shown. */
     fun pageFailed() {
         state = State.Failed
@@ -113,7 +121,8 @@ internal fun TeamBoardScreen(boards: TeamBoardsStore, boardId: String, wide: Boo
         drawContent()
         if (wide) drawRect(line, size = Size(0.5.dp.toPx(), size.height))
     }.safeDrawingPadding().testTag("boards.detail")) {
-        NuphosTopBar(title, onBack = if (wide) null else onBack, backContentDescription = stringResource(R.string.chats_back)) {
+        NuphosTopBar(title, onBack = if (wide) null else onBack, backContentDescription = stringResource(R.string.chats_back),
+            onTitleClick = detail::scrollToTop) {
             NuphosIconButton(reload, stringResource(R.string.boards_reload), Modifier.testTag("boards.reload"), enabled = !detail.loading) { tint ->
                 Image(painterResource(R.drawable.failed_turn_retry), contentDescription = null, colorFilter = ColorFilter.tint(tint))
             }
@@ -123,7 +132,7 @@ internal fun TeamBoardScreen(boards: TeamBoardsStore, boardId: String, wide: Boo
                 TeamBoardDetail.State.Loading -> NuphosSpinner(Modifier.testTag("boards.detail.loading"))
                 TeamBoardDetail.State.Deleted -> Unavailable(R.string.boards_deleted, wide, onBack, onRetry = null)
                 TeamBoardDetail.State.Failed -> Unavailable(R.string.boards_board_failed, wide, onBack, onRetry = reload)
-                is TeamBoardDetail.State.Open -> TeamBoardWebView(boardId, state.board.html, detail.items, detail.reloads, host,
+                is TeamBoardDetail.State.Open -> TeamBoardWebView(boardId, state.board.html, detail.items, detail.reloads, detail.toTop, host,
                     onFailed = detail::pageFailed, modifier = Modifier.fillMaxSize())
             }
         }
