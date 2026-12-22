@@ -5,7 +5,7 @@ import UIKit
 @testable import nuphos_ios
 
 /// A desktop that was live comes back when its computer does, even if opening it fails once on the way (#7873).
-struct DesktopReconnectTests {
+@Suite(.serialized) struct DesktopReconnectTests {
     @Test func reconnectsAfterOneFailedOpen() async throws {
         let relay = try Relay()
         defer { relay.stop() }
