@@ -233,3 +233,49 @@ test("the viewer's input reaches the screen only while they hold control", { ski
     server.close()
   }
 })
+
+test(
+  "while WebRTC carries the picture, the viewer's window fit and input go to the peer's connection",
+  { skip },
+  async () => {
+    const { pool, clients, server } = await screen()
+    const fake = host()
+    const stream = new VncStream(pool, undefined, undefined, undefined, fake.peer)
+    // SetDesktopSize for one window of 400×300 (screen 1), then a pointer event, as the viewer sends them.
+    const fit = Buffer.from([
+      251, 0, 1, 144, 1, 44, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 144, 1, 44, 0, 0, 0, 0,
+    ])
+    const pointer = Buffer.from([5, 0, 0, 3, 0, 4])
+    const own: Buffer[] = []
+    const peers: Buffer[] = []
+    const until = async (done: () => boolean) => {
+      for (let waited = 0; !done() && waited < 5000; waited += 20) await tick(20)
+    }
+
+    try {
+      await tick()
+      stream.send(open)
+      stream.send(config)
+      await until(() => fake.frames().some(([type]) => type === 'e'))
+      await tick()
+      clients[0]?.on('data', (chunk: Buffer) => own.push(chunk))
+      clients[1]?.on('data', (chunk: Buffer) => peers.push(chunk))
+      stream.send(fit.toString('base64'))
+      stream.send(pointer.toString('base64'))
+      await until(() => Buffer.concat(peers).length >= fit.length + pointer.length)
+      await tick()
+      // The window is fitted where the picture comes from, and pointed at in its coordinates (#7903).
+      assert.deepEqual(Buffer.concat(peers), Buffer.concat([fit, pointer]))
+      assert.deepEqual(Buffer.concat(own), Buffer.alloc(0))
+      // Once the peer ends, the viewer's own connection carries the picture again, and the fit with it.
+      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'bye' } }))
+      await tick()
+      stream.send(fit.toString('base64'))
+      await until(() => Buffer.concat(own).length >= fit.length)
+      assert.deepEqual(Buffer.concat(own), fit)
+    } finally {
+      stream.close()
+      server.close()
+    }
+  },
+)
