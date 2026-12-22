@@ -1,7 +1,7 @@
 // Computer Use asks before it controls each app. The question becomes its own
 // approval card that parks the turn like any other decision, so the answer
-// resumes the turn on the decider's stream. OpenAB knows this wait kind as
-// `authorization-rule`.
+// resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
+// the Bot chat, Slack and Discord answer it too.
 import { randomUUID } from 'node:crypto'
 
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
@@ -9,7 +9,7 @@ import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
-import { registerPreviewWait } from '../decision-waiter'
+import { previewToolCall, registerPreviewWait } from '../decision-waiter'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
@@ -52,25 +52,41 @@ const defaultDeps: AppApprovalDeps = {
     }),
 }
 
+/** What a Slack, Discord or Bot chat card offers: allow this call once, or reject it. */
+const CARD_OPTIONS = [
+  { optionId: 'allow_once', name: 'Allow once', kind: 'allow_once' },
+  { optionId: 'reject_once', name: 'Reject', kind: 'reject_once' },
+]
+
 /** A card of its own, and the wait that parks the turn until someone answers it. */
-function approvalCard(ctx: PreviewToolContext, deps: AppApprovalDeps) {
+function approvalCard(
+  ctx: PreviewToolContext,
+  deps: AppApprovalDeps,
+  call: { title: string; input: unknown },
+) {
   const toolCallId = `nuphos-${randomUUID()}`
   const publish = (frame: Record<string, unknown>) =>
     deps.publish(ctx, { toolCallId, ...frame }).catch(() => {})
 
   const ask = async (): Promise<boolean> => {
-    await deps.register({
+    const wait = await deps.register({
       userId: ctx.userId,
       sessionId: ctx.sessionId,
-      waitId: toolCallId,
-      kind: 'authorization-rule',
+      kind: 'agent-permission',
+      ref: toolCallId,
+      toolCall: previewToolCall(call.title, call.input),
     })
-    await publish({ type: 'tool-approval-request', approvalId: toolCallId })
+
+    await publish({
+      type: 'tool-approval-request',
+      approvalId: `openab:${wait.waitId}`,
+      options: CARD_OPTIONS,
+    })
     const outcome = await deps.await({
       userId: ctx.userId,
       sessionId: ctx.sessionId,
-      waitId: toolCallId,
-      kind: 'authorization-rule',
+      waitId: wait.waitId,
+      kind: 'agent-permission',
       timeoutMs: deps.timeoutMs,
     })
     const approved =
@@ -97,7 +113,7 @@ export async function approveAppForComputerUse(
   deps: AppApprovalDeps = defaultDeps,
 ): Promise<boolean> {
   // Its own card: one call can ask for several apps, and each answer resumes the turn.
-  const card = approvalCard(ctx, deps)
+  const card = approvalCard(ctx, deps, { title: request.message, input: request.meta.tool_params })
 
   await card.publish({
     type: 'tool-input-available',
@@ -132,7 +148,7 @@ async function refusal(
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
     return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
-  const card = approvalCard(ctx, deps)
+  const card = approvalCard(ctx, deps, { title: name, input: args })
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })
 
