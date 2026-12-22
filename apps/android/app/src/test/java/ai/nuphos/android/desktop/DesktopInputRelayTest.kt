@@ -49,6 +49,29 @@ class DesktopInputRelayTest {
             } finally { session.stop(); scope.cancel() }
         }
     }
+
+    @Test fun thePersonKeepsControlWhenTheWebSocketDropsAndComesBack() = runBlocking {
+        InputRelay().use { relay ->
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            // Each refused connection is one failed attempt, not retried underneath.
+            val calls = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
+            val session = DesktopSession("synthetic", "team", "chat", scope, { true }, calls, relay.url, unreachable = "offline")
+            suspend fun asked(text: String) = withTimeout(3000) {
+                while (withContext(Dispatchers.IO) { relay.messages.poll(100, TimeUnit.MILLISECONDS) }?.contains(text) != true) Unit
+            }
+            try {
+                session.start()
+                withTimeout(3000) { while (session.phase != DesktopSession.Phase.Live) delay(10) }
+                session.control(true)
+                asked("\"owner\":\"human\"")
+                // The network goes away with the connection, and the first attempt to come back fails too (#7902).
+                relay.messages.clear(); relay.refuse.set(1); relay.drop()
+                withTimeout(15_000) { while (relay.upgrades.get() < 2 || session.phase != DesktopSession.Phase.Live) delay(10) }
+                asked("\"owner\":\"human\"")
+                withTimeout(3000) { while (!session.controlling) delay(10) }
+            } finally { session.stop(); scope.cancel() }
+        }
+    }
 }
 
 /** Loopback HTTP/WebSocket fixture, including an RFB handshake and a raw frame. */
@@ -59,9 +82,12 @@ internal class InputRelay(private val dropsAfterPicture: Boolean = false) : Auto
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
     val messages = LinkedBlockingQueue<String>()
     val upgrades = java.util.concurrent.atomic.AtomicInteger()
+    /** How many of the next connections are closed at once, as when the network is gone. */
+    val refuse = java.util.concurrent.atomic.AtomicInteger()
     val url = "http://127.0.0.1:${server.localPort}"
     init { pool.execute { while (!server.isClosed) {
         val socket = try { server.accept() } catch (_: Exception) { break }
+        if (refuse.getAndUpdate { maxOf(0, it - 1) } > 0) { socket.close(); continue }
         sockets += socket
         pool.execute { handle(socket) }
     } } }
@@ -107,5 +133,7 @@ internal class InputRelay(private val dropsAfterPicture: Boolean = false) : Auto
             }
         } } catch (_: Exception) { } finally { sockets -= socket }
     }
+    /** Every open connection goes away at once. */
+    fun drop() = sockets.forEach { runCatching { it.close() } }
     override fun close() { server.close(); sockets.forEach { runCatching { it.close() } }; pool.shutdownNow() }
 }
