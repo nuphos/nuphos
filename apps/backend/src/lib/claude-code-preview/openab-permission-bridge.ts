@@ -8,17 +8,15 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
+import { conversationAsksForHostTools, nuphosAsksFirst } from './host-tool-approval'
+import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
 
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
-import type {
-  OpenAbPermissionOption,
-  OpenAbPermissionOutcome,
-  OpenAbPermissionRequest,
-} from './openab-acp-session'
+import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { KnownTool, UnattendedRun } from './unattended-permission'
 
@@ -63,6 +61,8 @@ type PermissionBridgeDeps = {
     agentSessionId: string
     ownerUserId: string
   }) => Promise<boolean>
+  /** Whether Nuphos itself asks before a host tool runs in this conversation. */
+  nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
 }
 
 const defaultDeps: PermissionBridgeDeps = {
@@ -71,32 +71,6 @@ const defaultDeps: PermissionBridgeDeps = {
   awaitDecision: awaitPreviewDecision,
   hasPendingMessages: hasWaitingMessageFrom,
   supersedePermissions: supersedePendingAgentPermissions,
-}
-
-const cancelled = (): OpenAbPermissionOutcome => ({ outcome: { outcome: 'cancelled' } })
-
-function optionById(
-  options: OpenAbPermissionOption[],
-  optionId: unknown,
-): OpenAbPermissionOption | undefined {
-  return typeof optionId === 'string'
-    ? options.find((option) => option.optionId === optionId)
-    : undefined
-}
-
-function allowOnce(options: OpenAbPermissionOption[]): OpenAbPermissionOption | undefined {
-  return options.find((option) => option.kind === 'allow_once')
-}
-
-/** A reject lets the turn go on with the refusal; a cancel ends it. */
-function deniedOutcome(
-  options: OpenAbPermissionOption[],
-  answer: 'cancel' | 'reject',
-): OpenAbPermissionOutcome {
-  const rejected =
-    answer === 'reject' ? options.find((option) => option.kind === 'reject_once') : undefined
-
-  return rejected ? { outcome: { outcome: 'selected', optionId: rejected.optionId } } : cancelled()
 }
 
 export async function handleOpenAbPermissionRequest(
@@ -134,17 +108,19 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
+  const asks = deps.nuphosAsksForHostTools ?? conversationAsksForHostTools
+  const nuphosAsks =
+    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, asks))
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
-  // Full Access asks nothing, so revealing it would show such a call twice,
-  // beside the card its handler renders.
+  // Full Access, or a host tool Nuphos asks about itself, would show such a call twice.
   args.handleTool({
     kind: 'tool',
     toolCallId,
     title: request.toolCall.title,
     status: 'pending',
-    ...(bypass ? {} : { revealed: true }),
+    ...(bypass || nuphosAsks ? {} : { revealed: true }),
     ...(request.toolCall.rawInput === undefined ? {} : { rawInput: request.toolCall.rawInput }),
   })
 
@@ -171,6 +147,7 @@ export async function handleOpenAbPermissionRequest(
   }
 
   if (bypass) return allow('bypass', 'Full Access is enabled for this conversation.')
+  if (nuphosAsks) return allow('nuphos', 'Nuphos asks before this tool runs.')
   if (
     unattended.headless &&
     allowedUnattended(request.toolCall, unattended.wokenChannelIds, args.knownTool)
