@@ -10,16 +10,15 @@ import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { registerPreviewWait } from '../decision-waiter'
+import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
-import { runtimeProvider } from '../runtime-provider'
 import { unattendedDeniedText } from '../unattended-permission'
 
 import { awaitDecisionOnce } from './decision-wait'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
-import type { OpenAbProvider } from '../runtime-provider'
 
 export type AppApprovalDeps = {
   bypass: typeof getSessionBypass
@@ -123,11 +122,6 @@ export async function approveAppForComputerUse(
   return card.ask()
 }
 
-// Claude Code, Codex and Antigravity ask before each `nuphos-tools` call, so the
-// permission bridge decides those. Any other runtime runs a call as soon as its agent
-// makes it.
-const RUNTIMES_THAT_ASK = new Set<OpenAbProvider>(['claude-code', 'codex', 'antigravity'])
-
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */
 async function refusal(
   ctx: PreviewToolContext,
@@ -161,7 +155,7 @@ export function approvedFirst(
     handlers: (ctx) => {
       const handlers = module.handlers(ctx)
 
-      if (RUNTIMES_THAT_ASK.has(runtimeProvider(ctx.agentRuntime))) return handlers
+      if (!nuphosAsksForHostTools(ctx.agentRuntime)) return handlers
 
       return {
         ...handlers,

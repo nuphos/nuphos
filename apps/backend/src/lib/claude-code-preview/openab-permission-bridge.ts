@@ -1,4 +1,5 @@
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { getConversationBySessionId } from '@/lib/agent/db'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -8,7 +9,9 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
+import { isHostTool, nuphosAsksForHostTools } from './host-tool-approval'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { nuphosToolName, parseToolUpdate } from './preview-agent-update'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -63,6 +66,14 @@ type PermissionBridgeDeps = {
     agentSessionId: string
     ownerUserId: string
   }) => Promise<boolean>
+  /** Whether Nuphos itself asks before a host tool runs in this conversation. */
+  nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
+}
+
+async function conversationAsksForHostTools(conversationId: string): Promise<boolean> {
+  const conversation = await getConversationBySessionId(conversationId)
+
+  return nuphosAsksForHostTools(conversation?.agentRuntime)
 }
 
 const defaultDeps: PermissionBridgeDeps = {
@@ -71,6 +82,26 @@ const defaultDeps: PermissionBridgeDeps = {
   awaitDecision: awaitPreviewDecision,
   hasPendingMessages: hasWaitingMessageFrom,
   supersedePermissions: supersedePendingAgentPermissions,
+  nuphosAsksForHostTools: conversationAsksForHostTools,
+}
+
+/**
+ * Whether Nuphos shows its own card before this call runs, so asking here would ask twice.
+ * Only our own `nuphos-tools` server counts; a failed lookup asks here as before.
+ */
+async function nuphosAsksFirst(
+  conversationId: string,
+  request: OpenAbPermissionRequest,
+  knownTool: KnownTool | undefined,
+  deps: PermissionBridgeDeps,
+): Promise<boolean> {
+  const update = parseToolUpdate(request.toolCall.toolCallId, { ...request.toolCall })
+
+  if (update.kind !== 'tool') return false
+  if (!isHostTool(nuphosToolName(update.mcpToolId) ?? knownTool?.mcpToolName)) return false
+  const asks = deps.nuphosAsksForHostTools ?? defaultDeps.nuphosAsksForHostTools!
+
+  return asks(conversationId).catch(() => false)
 }
 
 const cancelled = (): OpenAbPermissionOutcome => ({ outcome: { outcome: 'cancelled' } })
@@ -134,17 +165,18 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
+  const nuphosAsks =
+    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, deps))
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
-  // Full Access asks nothing, so revealing it would show such a call twice,
-  // beside the card its handler renders.
+  // Full Access, or a host tool Nuphos asks about itself, would show such a call twice.
   args.handleTool({
     kind: 'tool',
     toolCallId,
     title: request.toolCall.title,
     status: 'pending',
-    ...(bypass ? {} : { revealed: true }),
+    ...(bypass || nuphosAsks ? {} : { revealed: true }),
     ...(request.toolCall.rawInput === undefined ? {} : { rawInput: request.toolCall.rawInput }),
   })
 
@@ -171,6 +203,7 @@ export async function handleOpenAbPermissionRequest(
   }
 
   if (bypass) return allow('bypass', 'Full Access is enabled for this conversation.')
+  if (nuphosAsks) return allow('nuphos', 'Nuphos asks before this tool runs.')
   if (
     unattended.headless &&
     allowedUnattended(request.toolCall, unattended.wokenChannelIds, args.knownTool)

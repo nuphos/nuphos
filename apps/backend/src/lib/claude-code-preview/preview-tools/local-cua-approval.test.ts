@@ -137,9 +137,11 @@ describe('approvedFirst', () => {
     return handlers[name]!({ command: 'ls' })
   }
 
-  test('asks on a card in Auto mode on a runtime that does not ask, and runs once approved', async () => {
+  test.each([['opencode'], ['codex']])(
+    'asks on a card in Auto mode on %p, and runs once approved',
+    async (agentRuntime) => {
     const { deps, frames, waits } = harness({ await: decided('approved') })
-    const result = await call(deps, { agentRuntime: 'opencode' })
+    const result = await call(deps, { agentRuntime })
 
     expect(result.isError).toBeUndefined()
     expect(ran).toEqual(['local_exec ls'])
@@ -150,7 +152,8 @@ describe('approvedFirst', () => {
       'tool-output-available',
     ])
     expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
-  })
+    },
+  )
 
   test('does not run what the person does not approve', async () => {
     const { deps } = harness({ await: decided('rejected') })
@@ -170,15 +173,18 @@ describe('approvedFirst', () => {
     expect([frames, waits]).toEqual([[], []])
   })
 
-  test('refuses an automatic turn, which nobody is there to approve', async () => {
+  test.each([['opencode'], ['codex']])(
+    'refuses an automatic turn on %p, which nobody is there to approve',
+    async (agentRuntime) => {
     const { deps, frames, waits } = harness({})
-    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+    const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
 
     expect(result.isError).toBe(true)
     expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
     expect(ran).toEqual([])
     expect([frames, waits]).toEqual([[], []])
-  })
+    },
+  )
 
   test("still asks an automatic turn in the owner's own Bot chat", async () => {
     const { deps, waits } = harness({
@@ -205,7 +211,7 @@ describe('approvedFirst', () => {
     expect(frames).toEqual([])
   })
 
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
+  test.each([['claude-code'], ['antigravity'], [undefined]])(
     'adds nothing on %p, whose own request already reaches the permission bridge',
     async (agentRuntime) => {
       const { deps, frames, waits } = harness({
