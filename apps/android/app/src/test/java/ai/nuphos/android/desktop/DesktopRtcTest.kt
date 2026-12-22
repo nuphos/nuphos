@@ -87,8 +87,12 @@ class DesktopRtcTest {
                 rtc.events.frame(key, true)
                 assertEquals(1, take(video).second)
 
+                val lostAt = System.nanoTime()
                 rtc.events.lost()
                 withTimeout(10_000) { while (relay.connections.get() < 2 || session.phase != DesktopSession.Phase.Live) delay(10) }
+                // The app's own reconnection is not a failure to back off from: the picture is frozen until it is back (#7829).
+                val backMillis = (System.nanoTime() - lostAt) / 1_000_000
+                assertTrue("The WebSocket showed the desktop again $backMillis ms after the loss", backMillis < 1000)
                 assertTrue(rtc.closed)
                 assertNotNull("The WebSocket shows the desktop again", session.picture)
                 assertTrue(viewers.isEmpty())

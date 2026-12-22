@@ -55,7 +55,7 @@ internal class DesktopSession(
     /** The viewer that shows the desktop, once its picture does; input goes on its channels. */
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
-    private var noRtc = false
+    @Volatile private var noRtc = false
     /** Set when that reconnection, the app's own doing, must take back the control the person held. */
     @Volatile private var resumeControl = false
     /** A picture was shown on this connection, or on an earlier one since the session started. */
@@ -84,9 +84,10 @@ internal class DesktopSession(
             var failures=0
             while(active(owner)) {
                 phase=Phase.Connecting; canFitWindow=false; showsWindow=true; controlling=false; error=null; shown=false
+                val withRtc=!noRtc
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
