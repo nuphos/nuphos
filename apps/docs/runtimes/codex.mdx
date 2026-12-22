@@ -25,7 +25,7 @@ When you add Codex from **Settings** → **Computers**, Nuphos installs `@openai
 npm install -g @openai/codex
 ```
 
-OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
+OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`, for `bun install -g`), and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
 
 ## Choose how to sign in
 

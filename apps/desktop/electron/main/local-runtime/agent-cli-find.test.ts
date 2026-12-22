@@ -134,7 +134,8 @@ for (const [provider, command] of [
       const own = path.join(root, '.bun', 'bin', command)
       const env = { HOME: root, PATH: '' }
 
-      assert.equal(findAgentCli(provider, env), null)
+      // A copy in a system folder such as /usr/local/bin may be found first; never bun's own path.
+      assert.notEqual(findAgentCli(provider, env), own)
       mkdirSync(path.dirname(own), { recursive: true })
       writeFileSync(own, '', { mode: 0o755 })
       assert.equal(findAgentCli(provider, env), own)

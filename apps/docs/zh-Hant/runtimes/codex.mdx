@@ -25,7 +25,7 @@ description: "在 Nuphos 中安裝、登入與執行 OpenAI Codex，支援 ChatG
 npm install -g @openai/codex
 ```
 
-OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）與 Homebrew（`brew install codex`）。Nuphos 會檢查 `PATH`，並自動偵測 macOS 上 `ChatGPT.app` 與 Windows 上 Microsoft Store 版 ChatGPT／Codex App 內附的 CLI。若 `codex` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Codex 旁的**尋找…**。
+OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）與 Homebrew（`brew install codex`）。Nuphos 會檢查 `PATH` 與 bun 的全域 bin 資料夾（`$BUN_INSTALL/bin`，預設為 `~/.bun/bin`，適用於 `bun install -g`），並自動偵測 macOS 上 `ChatGPT.app` 與 Windows 上 Microsoft Store 版 ChatGPT／Codex App 內附的 CLI。若 `codex` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Codex 旁的**尋找…**。
 
 ## 選擇登入方式
 
