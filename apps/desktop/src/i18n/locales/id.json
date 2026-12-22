@@ -4987,6 +4987,7 @@
   "The runtime": "Runtime",
   "The runtime couldn’t start": "Runtime tidak dapat dimulai",
   "The runtime did not accept the move. Check your connection and try again.": "Runtime tidak menerima pemindahan. Periksa koneksi Anda lalu coba lagi.",
+  "The runtime did not accept this model setting. Check its model provider or start a new chat.": "Runtime tidak menerima pengaturan model ini. Periksa penyedia modelnya atau mulai obrolan baru.",
   "The runtime did not start on {computer}": "Runtime tidak dapat dimulai di {computer}",
   "The runtime did not take the key. Update Nuphos on the computer it runs on, then try again.": "Runtime tidak menerima kunci. Perbarui Nuphos di komputer tempat runtime berjalan, lalu coba lagi.",
   "The runtime didn't respond; the turn was stopped here.": "Runtime tidak merespons; giliran ini dihentikan di sini.",

@@ -4987,6 +4987,7 @@
   "The runtime": "รันไทม์",
   "The runtime couldn’t start": "เริ่มรันไทม์ไม่ได้",
   "The runtime did not accept the move. Check your connection and try again.": "รันไทม์ไม่ยอมรับการย้าย ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "The runtime did not accept this model setting. Check its model provider or start a new chat.": "รันไทม์ไม่ยอมรับการตั้งค่าโมเดลนี้ ตรวจสอบผู้ให้บริการโมเดล หรือเริ่มแชทใหม่",
   "The runtime did not start on {computer}": "ไม่สามารถเริ่มรันไทม์บน {computer}",
   "The runtime did not take the key. Update Nuphos on the computer it runs on, then try again.": "รันไทม์ไม่ได้รับคีย์ โปรดอัปเดต Nuphos บนคอมพิวเตอร์ที่รันไทม์ทำงานอยู่ แล้วลองอีกครั้ง",
   "The runtime didn't respond; the turn was stopped here.": "รันไทม์ไม่ตอบสนอง จึงหยุดเทิร์นนี้ไว้ที่นี่แล้ว",

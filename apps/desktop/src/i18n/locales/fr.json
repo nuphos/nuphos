@@ -4987,6 +4987,7 @@
   "The runtime": "L’environnement d’exécution",
   "The runtime couldn’t start": "L’environnement d’exécution n’a pas pu démarrer",
   "The runtime did not accept the move. Check your connection and try again.": "L’environnement d’exécution n’a pas accepté le déplacement. Vérifiez votre connexion et réessayez.",
+  "The runtime did not accept this model setting. Check its model provider or start a new chat.": "L’environnement d’exécution n’a pas accepté ce paramètre de modèle. Vérifiez son fournisseur du modèle ou démarrez un nouveau chat.",
   "The runtime did not start on {computer}": "L’environnement d’exécution n’a pas démarré sur {computer}",
   "The runtime did not take the key. Update Nuphos on the computer it runs on, then try again.": "L’environnement d’exécution n’a pas accepté la clé. Mettez à jour Nuphos sur l’ordinateur où il s’exécute, puis réessayez.",
   "The runtime didn't respond; the turn was stopped here.": "L’environnement d’exécution n’a pas répondu ; le tour s’est arrêté ici.",

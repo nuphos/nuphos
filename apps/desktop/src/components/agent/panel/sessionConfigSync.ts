@@ -266,13 +266,18 @@ function bounded<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
  * What a refused change reports: the reason the backend authored, else the
  * generic line. A transport failure — a timeout, a dropped connection — carries
  * no code and reads as IPC noise, so it keeps the generic text. The same gate
- * `decideErrorToast` applies before a toast shows a failure.
+ * `decideErrorToast` applies before a toast shows a failure. A runtime that
+ * turned the pick down gets the next step in the reader's language.
  */
 function writeFailure(error: unknown): string {
   const parsed = parseAtlasError(error)
 
   if (parsed.code === undefined)
     return t('The change was not confirmed. Checking the current settings.')
+  if (parsed.code === 'runtime_config_rejected')
+    return t(
+      'The runtime did not accept this model setting. Check its model provider or start a new chat.',
+    )
 
   return parsed.message
 }

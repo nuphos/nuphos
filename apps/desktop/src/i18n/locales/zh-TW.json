@@ -4987,6 +4987,7 @@
   "The runtime": "執行環境",
   "The runtime couldn’t start": "執行環境無法啟動",
   "The runtime did not accept the move. Check your connection and try again.": "執行環境未接受此移動。請檢查連線後再試一次。",
+  "The runtime did not accept this model setting. Check its model provider or start a new chat.": "執行環境未接受這項模型設定。請檢查模型供應商，或開始新對話。",
   "The runtime did not start on {computer}": "執行環境未能在 {computer} 啟動",
   "The runtime did not take the key. Update Nuphos on the computer it runs on, then try again.": "執行環境沒有接收這組金鑰。請更新執行它的電腦上的 Nuphos，然後再試一次。",
   "The runtime didn't respond; the turn was stopped here.": "執行環境沒有回應，已在這裡停止這一輪。",
