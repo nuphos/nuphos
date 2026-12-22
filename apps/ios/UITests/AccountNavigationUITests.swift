@@ -154,7 +154,10 @@ final class AccountNavigationUITests: XCTestCase {
         XCTAssertTrue(version.isHittable)
         shot("account-version-footer")
         app.buttons["Close account"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+        // The cover has a side rail instead of a bottom tab bar.
+        XCTAssertTrue(app.buttons["Close account"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Computers & runtimes"].isHittable)
     }
 
     private func launchPreview() -> XCUIApplication {
