@@ -27,6 +27,9 @@ const CONTROL_RENEW_MS = 20_000
 /** Well inside a Mac screen's idle grace (mac-screen.ts); on Linux it keeps a watched record among the newest. */
 const WATCHING_MS = 60_000
 
+/** The viewer's RFB messages that act on the picture: KeyEvent, PointerEvent and SetDesktopSize. */
+const PICTURE_INPUT = new Set([4, 5, 251])
+
 /** While bytes flow, the session record is confirmed at most this often; a stream still ends within it. */
 const HELD_CHECK_MS = 100
 
@@ -108,7 +111,14 @@ export class VncStream implements SocketLike {
     if (this.readyState !== 1) return
     if (!data.startsWith('{')) {
       // Frames confirm the session still uses the desktop at most once per HELD_CHECK_MS, not only on timers.
-      if (this.socket && this.stillHeld()) this.socket.write(Buffer.from(data, 'base64'))
+      if (!this.socket || !this.stillHeld()) return
+      const bytes = Buffer.from(data, 'base64')
+
+      // While WebRTC carries the picture, a window fit and the input that points into it go to the
+      // connection that captures it: a Mac's screen host fits a window for its own connection alone.
+      const to = this.screen && PICTURE_INPUT.has(bytes[0] ?? 0) ? this.screen : this.socket
+
+      to.write(bytes)
 
       return
     }
