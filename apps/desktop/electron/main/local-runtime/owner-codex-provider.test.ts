@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 import { prepareAgentHome } from './agent-home.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
+import { withHostProvider } from './host-provider.ts'
 import { ownerCodexProvider, ownerCodexProviderConfig } from './owner-codex-provider.ts'
 import { withOwnerGateway } from './owner-gateway.ts'
 
@@ -154,20 +155,64 @@ test('without its key set, the terminal provider does not count as a sign-in', a
   assert.equal(off.loggedIn, false)
 })
 
-test('a Box, a host OPENAI_API_KEY and a terminal without a custom provider take nothing', async (t) => {
+test('a Box and a terminal without a custom provider take nothing', async (t) => {
   const box = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay' })
 
   assert.doesNotMatch(readFileSync(path.join(box.prepare(false), 'config.toml'), 'utf8'), /relay/u)
-
-  const host = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay', OPENAI_API_KEY: 'sk-host' })
-
-  await host.start()
-  assert.equal(host.started[0], undefined)
 
   const plain = setup(t, 'model = "gpt-5"\n', { RELAY_API_KEY: 'sk-relay' })
 
   await plain.start()
   assert.equal(plain.started[0], undefined)
+})
+
+test('on Desktop, an OPENAI_API_KEY the terminal provider names as its env_key is passed', async (t) => {
+  const terminal = TERMINAL.replace('RELAY_API_KEY', 'OPENAI_API_KEY')
+  const f = setup(t, terminal, { OPENAI_API_KEY: 'sk-relay' })
+
+  assert.match(readFileSync(path.join(f.home, 'config.toml'), 'utf8'), /model_provider = "relay"/u)
+  await f.start()
+  assert.deepEqual(f.started[0], { OPENAI_API_KEY: 'sk-relay' })
+})
+
+test('the key follows the provider imported into the agent home, not a second read of the terminal', async (t) => {
+  const f = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay', OTHER_KEY: 'sk-other' })
+
+  // The terminal changes after the home was prepared: the home still uses RELAY_API_KEY.
+  writeFileSync(
+    path.join(f.dir, '.codex', 'config.toml'),
+    TERMINAL.replace('RELAY_API_KEY', 'OTHER_KEY'),
+  )
+  await f.start()
+  assert.deepEqual(f.started[0], { RELAY_API_KEY: 'sk-relay' })
+})
+
+test('with a host provider for `nuphos agent`, its endpoint replaces the terminal one and only its key is passed', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'owner-codex-host-'))
+  const owner = { HOME: dir, RELAY_API_KEY: 'sk-relay', OPENAI_API_KEY: 'sk-host' }
+  const started: (Record<string, string> | undefined)[] = []
+  const base = {
+    probeCli: async () => ({ installed: true as const, path: '/bin/codex', loggedIn: false }),
+    prepareAgentHome,
+    createProcess: () => ({
+      start: async (o: { secretEnv?: Record<string, string> }) => void started.push(o.secretEnv),
+      stop: async () => {},
+      onExit: () => {},
+    }),
+  } as unknown as LocalRuntimeControllerDeps
+  const deps = withHostProvider(owner, withOwnerGateway(base, owner), () => {})
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(path.join(dir, '.codex'))
+  writeFileSync(path.join(dir, '.codex', 'config.toml'), TERMINAL)
+  const home = deps.prepareAgentHome('codex', path.join(dir, 'user'), path.join(dir, 'ws'), owner)!
+  const config = readFileSync(path.join(home, 'config.toml'), 'utf8')
+
+  assert.equal(config.match(/^model_provider =/gmu)?.length, 1)
+  assert.doesNotMatch(config, /relay/u)
+  await deps.createProcess().start({ provider: 'codex', agentHome: home, env: owner } as never)
+  assert.equal(started[0]?.RELAY_API_KEY, undefined)
+  assert.equal(started[0]?.OPENAI_API_KEY, 'sk-host')
 })
 
 test('a provider removed from the terminal config.toml is dropped at the next start', (t) => {

@@ -112,19 +112,33 @@ export function ownerCodexProviderConfig(
   ].join('\n')
 }
 
-/** Whether a Codex home's config.toml carries the terminal's provider. */
-export function hasOwnerCodexProvider(config: string): boolean {
+/**
+ * The `env_key` of the terminal's provider as imported into a Codex home's config.toml, read from
+ * the table between the markers. Undefined when the home carries no imported provider, which is
+ * also the case once a provider saved in Nuphos or set by the host has replaced it.
+ */
+function importedEnvKey(config: string): string | undefined {
+  let contents: string
+
   try {
-    return readFileSync(config, 'utf8').includes(ROOT_BEGIN)
+    contents = readFileSync(config, 'utf8')
   } catch {
-    return false
+    return
   }
+  const from = contents.indexOf(TABLE_BEGIN)
+  const to = contents.indexOf(TABLE_END)
+
+  if (!contents.includes(ROOT_BEGIN) || from === -1 || to < from) return
+  const table = contents.slice(from + TABLE_BEGIN.length, to).split(/\r?\n/u)
+
+  return stringValue(table.find((line) => keyOf(line) === 'env_key')) || undefined
 }
 
 /**
  * Brings the computer's own Codex home in line with the terminal's provider: taken when `take`
- * and the home was not signed out from Nuphos, removed otherwise. A provider saved in Nuphos or
- * set by the host's variables writes its own `model_provider`, so the caller passes false then.
+ * and the home was not signed out from Nuphos, removed otherwise. The caller passes false when a
+ * provider is saved in Nuphos; a provider set by the host's variables (host-provider.ts) removes
+ * the imported one afterwards when it writes its own `model_provider`.
  */
 export function applyOwnerCodexProvider(home: string, ownerHome: string, take: boolean): void {
   const config = path.join(home, 'config.toml')
@@ -137,16 +151,13 @@ export function applyOwnerCodexProvider(home: string, ownerHome: string, take: b
 }
 
 /**
- * The key the terminal's provider reads from its `env_key`, taken from the computer's environment
- * for the agent's process. Empty when the home carries no such provider or the variable is unset.
+ * The key the imported provider reads from its `env_key`, taken from the computer's environment
+ * for the agent's process. It follows what the home's config.toml actually uses, so it never
+ * reads the terminal's config.toml a second time. Empty when the home carries no imported
+ * provider, its table names no `env_key`, or the variable is unset.
  */
-export function ownerCodexKeyEnv(
-  home: string,
-  ownerHome: string,
-  env: NodeJS.ProcessEnv,
-): Record<string, string> {
-  if (!hasOwnerCodexProvider(path.join(home, 'config.toml'))) return {}
-  const name = readOwnerCodexProvider(ownerHome)?.envKey
+export function ownerCodexKeyEnv(home: string, env: NodeJS.ProcessEnv): Record<string, string> {
+  const name = importedEnvKey(path.join(home, 'config.toml'))
   const value = name && env[name]?.trim()
 
   return name && value ? { [name]: value } : {}
