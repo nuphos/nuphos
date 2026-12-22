@@ -102,7 +102,7 @@ struct BotWidgetSnapshot: Codable, Equatable {
     /// Markdown reduced to its first paragraph of plain text.
     static func plain(_ markdown: String) -> String {
         let paragraph = markdown.components(separatedBy: "\n\n").first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""
-        let text = (try? AttributedString(markdown: paragraph, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        let text = (try? AttributedString(markdown: SingleTilde.escaped(paragraph), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             .map { String($0.characters) } ?? paragraph
         return String(text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces).prefix(280))
     }
