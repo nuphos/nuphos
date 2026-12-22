@@ -209,7 +209,7 @@ describe('approvedFirst', () => {
     return handlers[name]!({ command: 'ls' })
   }
 
-  test.each([['opencode'], ['codex']])(
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
     'asks on a card in Auto mode on %p, and runs once approved',
     async (agentRuntime) => {
       const { deps, frames, waits } = harness({ await: decided('approved') })
@@ -251,7 +251,7 @@ describe('approvedFirst', () => {
     expect([frames, waits]).toEqual([[], []])
   })
 
-  test.each([['opencode'], ['codex']])(
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
     'refuses an automatic turn on %p, which nobody is there to approve',
     async (agentRuntime) => {
       const { deps, frames, waits } = harness({})
@@ -288,18 +288,4 @@ describe('approvedFirst', () => {
     expect(ran).toEqual(['vault_list'])
     expect(frames).toEqual([])
   })
-
-  test.each([['claude-code'], ['antigravity'], [undefined]])(
-    'adds nothing on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const { deps, frames, waits } = harness({
-        bypass: () => Promise.reject(new Error('unexpected Full Access lookup')),
-      })
-      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
-
-      expect(result.isError).toBeUndefined()
-      expect(ran).toEqual(['local_exec ls'])
-      expect([frames, waits]).toEqual([[], []])
-    },
-  )
 })
