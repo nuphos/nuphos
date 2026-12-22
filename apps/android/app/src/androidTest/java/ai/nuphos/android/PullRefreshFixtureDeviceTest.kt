@@ -1,14 +1,17 @@
 package ai.nuphos.android
 
 import android.content.Context
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -19,6 +22,7 @@ import ai.nuphos.android.model.*
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.*
 import ai.nuphos.android.ui.agent.AgentPage
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.*
 import okhttp3.*
@@ -59,6 +63,8 @@ class PullRefreshFixtureDeviceTest {
     private val historyRelease = CountDownLatch(1)
     @Volatile private var emptyHistory = false
     @Volatile private var failFavorites = false
+    // Home's floating bars as LocalNuphosChromeInsets reports them. None by default, as in a standalone page.
+    private var chrome = PaddingValues(0.dp)
     @Volatile private var entries = """[{"key":"agent-session:beyond","label":"Beyond first page"},{"key":"agent-session:normal","label":"Normal pin"},{"key":"agent-session:denied","label":"Stale pin"},{"href":"/dashboard","label":"Dashboard"}]"""
     @Suppress("UNCHECKED_CAST") private fun state(target: Any, name: String, delegated: Boolean = true) =
         target.javaClass.getDeclaredField(name + if (delegated) "\$delegate" else "").also { it.isAccessible = true }.get(target) as MutableState<Any?>
@@ -174,7 +180,7 @@ class PullRefreshFixtureDeviceTest {
                                 composable("history") {
                                     androidx.compose.foundation.layout.Column {
                                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                                            AgentPage(nav)
+                                            CompositionLocalProvider(LocalNuphosChromeInsets provides chrome) { AgentPage(nav) }
                                         }
                                         // Standalone harness launcher (the real Home screen opens NewTaskSheet from the top bar '+').
                                         ai.nuphos.android.ui.agent.NewChatComposer(nav)
@@ -314,6 +320,22 @@ class PullRefreshFixtureDeviceTest {
         pull(); waitText("Recovered history"); settled(); shot("retry-light")
         if (InstrumentationRegistry.getArguments().getString("refreshVideo") == "true") Thread.sleep(3000)
         assertNull(store.phaseError)
+    }
+
+    @Test fun thePullSpinnerShowsBelowHomesTopBar() {
+        val bar = 96.dp
+        chrome = PaddingValues(top = bar); render()
+        holdHistory = true; historyTitle = "Refreshed below the bar"
+        pull()
+        assertTrue(historyHeld.await(5, TimeUnit.SECONDS))
+        val spinner = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
+        compose.waitUntil(4_000) { compose.onAllNodes(spinner, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val rect = compose.onNode(spinner, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val page = compose.onNodeWithTag("chat-history-refresh").fetchSemanticsNode().boundsInRoot
+        shot("pull-below-bar-light")
+        historyRelease.countDown(); waitText("Refreshed below the bar"); settled()
+        val barBottom = page.top + with(compose.density) { bar.toPx() }
+        assertTrue("The pull spinner starts at ${rect.top}px, under the top bar that ends at ${barBottom}px", rect.top >= barBottom - 0.5f)
     }
 
     @Test fun emptyStillAcceptsGesture() {
