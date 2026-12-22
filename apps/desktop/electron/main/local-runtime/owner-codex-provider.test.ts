@@ -211,8 +211,8 @@ test('with a host provider for `nuphos agent`, its endpoint replaces the termina
   assert.equal(config.match(/^model_provider =/gmu)?.length, 1)
   assert.doesNotMatch(config, /relay/u)
   await deps.createProcess().start({ provider: 'codex', agentHome: home, env: owner } as never)
-  assert.equal(started[0]?.RELAY_API_KEY, undefined)
-  assert.equal(started[0]?.OPENAI_API_KEY, 'sk-host')
+  // Only the host's key, under the name its provider reads; never the terminal provider's.
+  assert.deepEqual(Object.values(started[0] ?? {}), ['sk-host'])
 })
 
 test('a provider removed from the terminal config.toml is dropped at the next start', (t) => {
