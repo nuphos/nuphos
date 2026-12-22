@@ -256,7 +256,10 @@ test('signing Codex out in Nuphos drops the terminal provider, and the next star
 
   mkdirSync(session, { recursive: true })
   writeFileSync(path.join(session, 'config.toml'), readFileSync(path.join(f.home, 'config.toml')))
-  assert.equal((await f.probe()).loggedIn, true)
+  const on = await f.probe()
+
+  assert.ok(on.installed)
+  assert.equal(on.loggedIn, true)
 
   deleteAgentCredentials('codex', f.home)
   for (const at of [f.home, session])
