@@ -56,7 +56,7 @@ struct NewBotSheet: View {
             .navigationTitle("New Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
                         if hasRuntime() { make() } else { choosingRuntime = true }

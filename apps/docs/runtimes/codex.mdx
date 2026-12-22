@@ -25,7 +25,7 @@ When you add Codex from **Settings** → **Computers**, Nuphos installs `@openai
 npm install -g @openai/codex
 ```
 
-OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
+OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`, for `bun install -g`), and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
 
 ## Choose how to sign in
 
@@ -52,7 +52,7 @@ OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.co
 
 You'll know it worked when Codex shows **Online** on the computer's card.
 
-On your own computer, the default Codex runtime links your terminal's `~/.codex/auth.json` login file automatically while keeping its `config.toml` and settings separate from your personal terminal setup. Signing in again on that default runtime updates your shared login.
+On your own computer, the default Codex runtime links your terminal's `~/.codex/auth.json` login file automatically while keeping its `config.toml` and settings separate from your personal terminal setup. The one exception is a custom model provider, described below. Signing in again on that default runtime updates your shared login.
 
 ### Use Azure OpenAI or a custom gateway
 
@@ -60,6 +60,7 @@ On your own computer, the default Codex runtime links your terminal's `~/.codex/
   - **Custom endpoint:** Enter your gateway's **Base URL**, **API key**, and optional **Model IDs**.
   - **Azure OpenAI:** Enter only your Azure **Resource name** (the part in `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
   Choose **Test connection**, then **Save**. You can also choose the provider directly when adding a new Codex runtime.
+- **Already set up in your terminal:** if `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) sets a root `model_provider` that is not built in, this computer's Codex starts with it. Nuphos copies only `model_provider`, `model` and that provider's `[model_providers.<id>]` table and its subtables, such as `http_headers` (it must have a `base_url`); your MCP servers, profiles and other settings stay out. Its `env_http_headers` is not copied, because only the variable `env_key` names is passed to Codex, so a gateway that needs a header from an environment variable does not get it. If the table names an `env_key`, that variable is passed to Codex from this computer's environment; with `requires_openai_auth = true`, the key comes from the linked `auth.json`. A provider saved under **Custom provider** in Nuphos, or set by `OPENAI_API_KEY` for `nuphos agent`, takes precedence. A provider written as an inline table (`model_providers.<id> = { ... }`) is not read. After you sign Codex out in Nuphos, the terminal's provider is no longer used.
 - **On a server or Docker running `nuphos agent`:** Setting `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL`, including an Azure OpenAI `/openai/v1` endpoint) in the operator's environment configures Codex automatically.
 
 ### Running Codex in Docker

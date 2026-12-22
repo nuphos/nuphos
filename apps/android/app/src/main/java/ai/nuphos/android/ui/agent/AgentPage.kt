@@ -31,6 +31,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import ai.nuphos.android.session.ConversationNesting
 import ai.nuphos.android.session.ArchivedList
@@ -232,9 +233,12 @@ fun AgentPage(
             }
     }
 
+    val chrome = LocalNuphosChromeInsets.current
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val refreshFailed = store.phase == AgentStore.Phase.Loaded && store.phaseError != null
+        if (refreshFailed) {
+            // Home's floating top bar is drawn over the page, so the row starts below it.
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = chrome.calculateTopPadding()), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
             }
@@ -252,6 +256,8 @@ fun AgentPage(
         LaunchedEffect(store.isRefreshing) { if (!store.isRefreshing) pulled = false }
         val pullState = rememberPullToRefreshState()
         val pullRefreshing = pulled && store.isRefreshing && !showInitialLoading
+        // Below the row, the list and its spinner start right under it: the row already took the bar's height.
+        CompositionLocalProvider(LocalNuphosChromeInsets provides if (refreshFailed) PaddingValues(bottom = chrome.calculateBottomPadding()) else chrome) {
         PullToRefreshBox(
             isRefreshing = pullRefreshing,
             onRefresh = { store.refresh(); pulled = store.isRefreshing },
@@ -425,6 +431,7 @@ fun AgentPage(
                     }
                 }
             }
+        }
         }
     }
 }

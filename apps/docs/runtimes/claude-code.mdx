@@ -33,7 +33,7 @@ irm https://claude.ai/install.ps1 | iex
 
 </CodeGroup>
 
-Anthropic also offers Homebrew (`brew install --cask claude-code`) and npm (`npm install -g @anthropic-ai/claude-code`). Nuphos checks your `PATH`, `~/.local/bin`, `~/.claude/local`, standard Homebrew/system folders, and the CLI bundled inside the Claude desktop app (including Microsoft Store installs on Windows). If `claude` lives elsewhere, choose **Locate…** next to Claude Code under **Not installed** during setup.
+Anthropic also offers Homebrew (`brew install --cask claude-code`) and npm (`npm install -g @anthropic-ai/claude-code`). Nuphos checks your `PATH`, `~/.local/bin`, `~/.claude/local`, bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`, for `bun install -g`), standard Homebrew/system folders, and the CLI bundled inside the Claude desktop app (including Microsoft Store installs on Windows). If `claude` lives elsewhere, choose **Locate…** next to Claude Code under **Not installed** during setup.
 
 ## Choose how to sign in
 

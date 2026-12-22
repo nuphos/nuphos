@@ -22,7 +22,7 @@ const events: ConversationTimelineEvent[] = [
 describe('session timeline events', () => {
   test('render the line both clients show', () => {
     expect(serializeTimelineEvents(events, people).map((event) => event.text)).toEqual([
-      'Alice invited Bob into this session',
+      'Alice added Bob to this task',
       'Alice removed Bob from this session',
       'Bob left this session',
       'Alice moved this session from Claude Code to Codex',
