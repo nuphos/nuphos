@@ -876,7 +876,7 @@ class AgentStore(
     /** The faces this team can pick, or null when they can't be read, so the pickers then list every bundled face. */
     suspend fun pickableFaces(): Set<String>? {
         val team = selectedTeam?.id ?: return null
-        return try { ai.nuphos.android.data.BotActions.faces(token, team) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        return ai.nuphos.android.data.BotActions.pickableFaces(token, team)
     }
 
     /** Saves what changed in Edit Bot; sends only modified fields and updates local state. */

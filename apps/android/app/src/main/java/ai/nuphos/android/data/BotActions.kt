@@ -80,6 +80,10 @@ object BotActions {
         return names.mapNotNull { it.stringValue }.toSet()
     }
 
+    /** [faces], or null when they can't be read, so the pickers then list every bundled face. */
+    suspend fun pickableFaces(token: String, team: String, request: Request = AgentChatApi::send): Set<String>? =
+        try { faces(token, team, request) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
     /** `PATCH …/instructions`: the owner rewrites a Bot's standing instructions; returns them as saved. */
     suspend fun setInstructions(token: String, team: String, session: String, instructions: String,
         request: Request = AgentChatApi::send,
