@@ -138,6 +138,15 @@ describe('plainText', () => {
     )
   })
 
+  test('keeps a lone tilde and drops only the strikethrough pair', () => {
+    expect(plainText('Copy ~/a and~/b, about ~3 GB.\n\nThe ~~old~~ plan ends.')).toBe(
+      'Copy ~/a and~/b, about ~3 GB. The old plan ends.',
+    )
+    expect(plainText('Down from ~~4 GB~~ to ~3 GB')).toBe('Down from 4 GB to ~3 GB')
+    expect(plainText('The ~~old plan')).toBe('The old plan')
+    expect(plainText('Run\n~~~sh\nnpm i\n~~~\ndone')).toBe('Run (code) done')
+  })
+
   test('drops a code block or link URL that a cut left open', () => {
     expect(plainText('Run\n```sh\nnpm i')).toBe('Run (code)')
     expect(plainText('See [docs](https://x.io/do')).toBe('See docs')

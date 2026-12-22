@@ -140,14 +140,19 @@ export function classifyTurn(facts: TurnFacts): TurnOutcome | null {
 export function plainText(input: string): string {
   // A preview may end inside a code block or a link's URL; those go too.
   return input
-    .replaceAll(/```[\s\S]*?(?:```|$)/g, '(code)')
+    .replaceAll(/(```|~~~)[\s\S]*?(?:\1|$)/g, '(code)')
     .replaceAll(/\]\([^()\s]*(?:\)|$)/g, '')
-    .replaceAll(/[*~`[\]]+/g, '')
+    .replaceAll(STRIKE, '$1')
+    .replaceAll(/[*`[\]]+/g, '')
     .replaceAll(/_+/g, keepInWord)
     .replaceAll(/^[ \t]*(?:#{1,6}|>|[-+]|\d+\.)[ \t]/gm, '')
     .replaceAll(/\s+/g, ' ')
     .trim()
 }
+
+// Only `~~text~~` strikes, as in the apps (#7810, #7815): a lone `~` in `~/notes` or `~3 GB` stays.
+// A cut may leave the closing pair out.
+const STRIKE = /(?<!~)~~(?=[^\s~])([\s\S]*?)(?:(?<![\s~])~~(?!~)|$)/g
 
 const WORD = /[\p{L}\p{N}]/u
 
