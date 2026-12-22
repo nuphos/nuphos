@@ -260,8 +260,10 @@ describe('every host tool waits for approval', () => {
       module.definitions.map((definition) => (definition as { name: string }).name),
     )
 
+    const sorted = (list: readonly string[]) => [...list].sort((a, b) => a.localeCompare(b))
+
     // vault_list names the items only; reading one is vault_get.
-    expect(names.filter((name) => name !== 'vault_list').sort()).toEqual([...HOST_TOOLS].sort())
+    expect(sorted(names.filter((name) => name !== 'vault_list'))).toEqual(sorted(HOST_TOOLS))
   })
 
   test.each(HOST_TOOLS.map((name) => [name]))('%s is approved before it runs', async (name) => {
