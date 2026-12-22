@@ -162,11 +162,18 @@ export function installUpdate() {
   } catch {
     // Only the failure notice depends on it; the restart goes ahead.
   }
-  // quitAndInstall closes every window before before-quit fires.
-  markAppQuitting()
-  // The AppImage updater launches the new copy with this environment; see instance-lock.ts.
+  // Squirrel.Mac closes every window before before-quit fires. Elsewhere before-quit
+  // marks it, so a restart that fails to quit leaves nothing marked.
+  if (process.platform === 'darwin') markAppQuitting()
+  // The AppImage updater spawns the new copy inside this call, with this environment
+  // (see instance-lock.ts), so the mark need not outlive it.
   process.env[UPDATE_RELAUNCH_ENV] = '1'
-  autoUpdater.quitAndInstall()
+  try {
+    autoUpdater.quitAndInstall()
+  } finally {
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- a fixed key
+    delete process.env[UPDATE_RELAUNCH_ENV]
+  }
 }
 
 /** The version the last restart was meant to install, if this app is older than
