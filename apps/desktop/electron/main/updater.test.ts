@@ -76,7 +76,10 @@ class FakeUpdater extends EventEmitter {
   }
 
   quitAndInstall() {
-    this.log.push('quit')
+    // What the relaunched copy inherits.
+    this.log.push(
+      process.env.NUPHOS_UPDATE_RELAUNCH === '1' ? 'quit' : 'quit without the relaunch mark',
+    )
   }
 }
 
