@@ -59,6 +59,7 @@ async function mount(agents: RuntimeInstance[], calls: string[]) {
     root.render(
       createElement(ComputerDetailDialog, {
         teamId: 'team',
+        on: true,
         device,
         agents,
         onSelect: (id: string) => calls.push(`select ${id}`),
