@@ -202,23 +202,34 @@ test("the viewer's input reaches the screen only while they hold control", { ski
   const seen: Buffer[] = []
   const say = (...lines: string[]) =>
     stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'candidate', say: lines } }))
+  const until = async (done: () => boolean) => {
+    for (let waited = 0; !done() && waited < 5000; waited += 20) await tick(20)
+    assert.ok(done(), 'timed out')
+  }
 
-  await tick()
-  stream.send(open)
-  stream.send(config)
-  await tick(300)
-  clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
-  say(input)
-  await tick()
-  assert.equal(seen.length, 0)
-  stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
-  say(input, '{"input":"junk"}')
-  await tick()
-  assert.deepEqual(Buffer.concat(seen), pointer)
-  stream.send(JSON.stringify({ t: 'control', owner: 'agent' }))
-  say(input)
-  await tick()
-  assert.deepEqual(Buffer.concat(seen), pointer)
-  stream.close()
-  server.close()
+  // Close in finally: a failed assertion must not leave the stream and server holding the process open.
+  try {
+    await tick()
+    stream.send(open)
+    stream.send(config)
+    // The host answering means the viewer connection is up and its handshake traffic is behind us.
+    await until(() => fake.frames().some(([type]) => type === 'e'))
+    await tick()
+    clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
+    say(input)
+    await tick()
+    assert.equal(seen.length, 0)
+    stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
+    say(input, '{"input":"junk"}')
+    await until(() => Buffer.concat(seen).length >= pointer.length)
+    await tick()
+    assert.deepEqual(Buffer.concat(seen), pointer)
+    stream.send(JSON.stringify({ t: 'control', owner: 'agent' }))
+    say(input)
+    await tick()
+    assert.deepEqual(Buffer.concat(seen), pointer)
+  } finally {
+    stream.close()
+    server.close()
+  }
 })
