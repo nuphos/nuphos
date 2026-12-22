@@ -1108,6 +1108,10 @@ private final class TranscriptCell: UICollectionViewCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        // The collection already accounts for the keyboard and safe area.
+        // A cell crossing that edge must not change its measured height:
+        // ChatLayout compensates the offset and moves it back across the edge.
+        host.safeAreaRegions = []
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(host.view)
