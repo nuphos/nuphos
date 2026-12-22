@@ -161,6 +161,8 @@ final class DesktopSession {
                 failure = error
             }
             ready = false
+            // A connection that ends without stop() did not hand the desktop back. A failed attempt keeps the flag for the next.
+            if controlling { resumeControl = true }
             controlling = false
             if shown { live = true; misses = 0 } else { misses += 1 }
             let known = !live && !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
@@ -341,7 +343,6 @@ final class DesktopSession {
     /// WebRTC dropped after it showed the desktop; the caller then ends the connection.
     func rtcLost() {
         noRtc = true
-        resumeControl = controlling
     }
 
     /// A picture over WebRTC. Nothing else tells its size, and input is in its pixels.
