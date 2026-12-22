@@ -10,6 +10,7 @@ import { toolError } from '@/lib/mcp/protocol'
 import { ownCardRef, previewToolCall, registerPreviewWait } from '../decision-waiter'
 import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
+import { listOwnCard } from '../own-card-waits'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
 import { unattendedDeniedText } from '../unattended-permission'
@@ -17,6 +18,7 @@ import { unattendedDeniedText } from '../unattended-permission'
 import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
 
+import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 export type AppApprovalDeps = {
@@ -25,6 +27,7 @@ export type AppApprovalDeps = {
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
   handOff: typeof onAnsweringStream
+  list: typeof listOwnCard
   timeoutMs: number
   ownerBotChat: (ctx: PreviewToolContext) => Promise<boolean>
 }
@@ -45,6 +48,7 @@ const defaultDeps: AppApprovalDeps = {
   register: registerPreviewWait,
   await: awaitDecisionOnce,
   handOff: (ctx, streamId) => onAnsweringStream(ctx, streamId),
+  list: listOwnCard,
   timeoutMs: OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
   ownerBotChat: async (ctx) =>
     askableInOwnerBotChat({
@@ -70,15 +74,7 @@ function approvalCard(
   const publish = (frame: Record<string, unknown>) =>
     deps.publish(ctx, { toolCallId, ...frame }).catch(() => {})
 
-  const ask = async (): Promise<boolean> => {
-    const wait = await deps.register({
-      userId: ctx.userId,
-      sessionId: ctx.sessionId,
-      kind: 'agent-permission',
-      ref: toolCallId,
-      toolCall: previewToolCall(call.title, call.input),
-    })
-
+  const answer = async (wait: PreviewWait): Promise<boolean> => {
     await publish({
       type: 'tool-approval-request',
       approvalId: `openab:${wait.waitId}`,
@@ -104,6 +100,25 @@ function approvalCard(
     )
 
     return approved
+  }
+
+  const ask = async (): Promise<boolean> => {
+    const wait = await deps.register({
+      userId: ctx.userId,
+      sessionId: ctx.sessionId,
+      kind: 'agent-permission',
+      ref: toolCallId,
+      toolCall: previewToolCall(call.title, call.input),
+    })
+    // Listed until the turn is on the answering stream: an answer between two looks of the
+    // pause watcher would otherwise never move the turn.
+    const unlist = await deps.list(wait)
+
+    try {
+      return await answer(wait)
+    } finally {
+      await unlist()
+    }
   }
 
   return { publish, ask }

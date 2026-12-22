@@ -31,6 +31,7 @@ function harness(overrides: Partial<AppApprovalDeps>) {
     },
     await: () => Promise.reject(new Error('unexpected wait')),
     handOff: () => Promise.resolve(),
+    list: () => Promise.resolve(() => Promise.resolve()),
     timeoutMs: 1_000,
     ownerBotChat: () => Promise.resolve(false),
     ...overrides,
@@ -95,6 +96,45 @@ describe('approveAppForComputerUse', () => {
     // Before the card's result, so the result and the next call reach the answering client.
     expect(handedOff).toEqual([['st-2', 2]])
     expect(frames.at(-1)).toMatchObject({ type: 'tool-output-available' })
+  })
+
+  test('keeps the card listed for the turn until the turn is on the answering stream', async () => {
+    const events: string[] = []
+    const { deps } = harness({
+      await: decided('approved'),
+      list: (wait) => {
+        events.push(`list:${wait.waitId}`)
+
+        return Promise.resolve(() => {
+          events.push(`unlist:${wait.waitId}`)
+
+          return Promise.resolve()
+        })
+      },
+      handOff: () => {
+        events.push('hand-off')
+
+        return Promise.resolve()
+      },
+    })
+
+    expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
+    expect(events).toEqual(['list:w', 'hand-off', 'unlist:w'])
+  })
+
+  test('takes the card off the list when the wait fails', async () => {
+    const events: string[] = []
+    const { deps } = harness({
+      list: () =>
+        Promise.resolve(() => {
+          events.push('unlist')
+
+          return Promise.resolve()
+        }),
+    })
+
+    await expect(approveAppForComputerUse(ctx, request, deps)).rejects.toThrow('unexpected wait')
+    expect(events).toEqual(['unlist'])
   })
 
   test('a rejection or an unanswered card is not an approval', async () => {
