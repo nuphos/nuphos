@@ -6,6 +6,7 @@ import { lintSource } from '@secretlint/core'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
 import { findNuphosSecrets } from './nuphos-rule'
+import { scanView } from './scan-view'
 
 import type { NuphosRuleOptions } from './nuphos-rule'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
@@ -143,6 +144,17 @@ export async function findSecrets(
   profile: ScanProfile = 'everything',
 ): Promise<SecretFinding[]> {
   if (text.length === 0) return []
+  const view = scanView(text)
+
+  if (!view) return scanFindings(text, profile)
+
+  return (await scanFindings(view.text, profile)).map(({ kind, range }) => ({
+    kind,
+    range: view.toOriginal(range),
+  }))
+}
+
+async function scanFindings(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
   const findings: SecretFinding[] = findNuphosSecrets(text, PROFILES[profile])
 
   for (const [chunk, [chunkStart, end]] of chunkBounds(text).entries()) {
@@ -244,12 +256,23 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
  * already covers the key shapes, assignments, auth headers and entropy sweep.
  */
 export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.everything)))
+  return replaceFindings(text, findSecretsSync(text, 'everything'))
 }
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.tokenShapes)))
+  return replaceFindings(text, findSecretsSync(text, 'tokenShapes'))
+}
+
+// The synchronous scan reads the same invisible-character-free view as findSecrets.
+function findSecretsSync(text: string, profile: ScanProfile): SecretFinding[] {
+  const view = scanView(text)
+  const source = view?.text ?? text
+  const findings = mergeFindings(source, findNuphosSecrets(source, PROFILES[profile]))
+
+  return view
+    ? findings.map(({ kind, range }) => ({ kind, range: view.toOriginal(range) }))
+    : findings
 }
 
 /** Replaces only well-known token shapes; leaves everything else readable. */
