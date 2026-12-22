@@ -108,9 +108,7 @@ const credentialAccess = useAgentSessionsShared({
 const presence = createMemoryPresenceStore()
 
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
-let bypass = false
-
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(bypass) })
+useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
@@ -137,8 +135,6 @@ describe('localExecToolModule', () => {
   })
 
   test('opens no Vault item on a selected computer that allows no commands', async () => {
-    // Full Access, so the call reaches the device check without an approval card.
-    bypass = true
     const module = await localExecToolModule(ctx)
     const result = await module.handlers(ctx).vault_get!({
       label: 'get',
@@ -146,8 +142,6 @@ describe('localExecToolModule', () => {
       item: 'note',
       device: 'locked',
     })
-
-    bypass = false
 
     expect(result.structuredContent).toEqual({
       error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
@@ -218,7 +212,7 @@ test('says why each other selected computer is not offered', async () => {
   ])
 })
 
-describe('approval on every runtime', () => {
+describe('approval on a runtime that does not ask', () => {
   const computerTools = {
     local_upload: { label: 'upload', device: 'locked', path: 'notes.txt' },
     local_download: { label: 'download', device: 'locked', groupId: 'g1', path: 'notes.txt' },
@@ -228,17 +222,30 @@ describe('approval on every runtime', () => {
   }
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
 
-  test.each(
-    ['opencode', 'codex', 'claude-code', 'antigravity'].flatMap((agentRuntime) =>
-      Object.entries(computerTools).map(([name, args]) => [agentRuntime, name, args] as const),
-    ),
-  )('an automatic %s turn in Auto mode does not run %s', async (agentRuntime, name, args) => {
-    const run = { ...automatic, agentRuntime }
-    const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
+  test.each(Object.entries(computerTools))(
+    'an automatic OpenCode turn in Auto mode does not run %s',
+    async (name, args) => {
+      const run = { ...automatic, agentRuntime: 'opencode' }
+      const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
 
-    expect((result.content[0] as { text: string }).text).toStartWith(
-      `Not run: nuphos-tools: ${name} needs approval`,
-    )
-    expect(result.isError).toBe(true)
-  })
+      expect((result.content[0] as { text: string }).text).toStartWith(
+        `Not run: nuphos-tools: ${name} needs approval`,
+      )
+      expect(result.isError).toBe(true)
+    },
+  )
+
+  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
+    'runs vault_get as before on %p, whose own request already reaches the permission bridge',
+    async (agentRuntime) => {
+      const run = { ...automatic, agentRuntime }
+      const result = await (await localExecToolModule(run)).handlers(run).vault_get!(
+        computerTools.vault_get,
+      )
+
+      expect(result.structuredContent).toEqual({
+        error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
+      })
+    },
+  )
 })
