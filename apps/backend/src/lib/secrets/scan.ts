@@ -3,6 +3,7 @@
 // what the preset leaves out, whose scan we call directly (see findSecrets). Redaction replaces the ranges secretlint reports.
 
 import { lintSource } from '@secretlint/core'
+import { secretLintProfiler } from '@secretlint/profiler'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
 import { findNuphosSecrets } from './nuphos-rule'
@@ -24,6 +25,8 @@ export type RedactionResult = {
   matches: RedactionMatch[]
   redactedCount: number
 }
+
+secretLintProfiler.setEnabled(false)
 
 const PRESET_RULE_PREFIX = '@secretlint/secretlint-rule-'
 
