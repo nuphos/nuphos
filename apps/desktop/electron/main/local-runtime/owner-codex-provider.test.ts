@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { withHostProvider } from './host-provider.ts'
@@ -58,6 +59,33 @@ test('a built-in provider, a missing table, a table without base_url or an inlin
     'model_provider = "relay"\nmodel_providers.relay = { base_url = "https://x/v1" }\n',
   ])
     assert.equal(ownerCodexProvider(contents), undefined, contents)
+})
+
+test('the provider table keeps its own subtables and stops at the next other table', () => {
+  const provider = ownerCodexProvider(
+    [
+      'model_provider = "relay"',
+      '[model_providers.relay]',
+      'base_url = "https://x/v1"',
+      '[model_providers.relay.http_headers]',
+      '"X-Team" = "a"',
+      '[model_providers.relay.env_http_headers]',
+      '"X-Key" = "RELAY_HEADER"',
+      '[model_providers.other]',
+      'base_url = "https://other/v1"',
+      '[mcp_servers.personal]',
+      'command = "personal-mcp"',
+    ].join('\n'),
+  )
+
+  assert.deepEqual(provider?.table, [
+    '[model_providers.relay]',
+    'base_url = "https://x/v1"',
+    '[model_providers.relay.http_headers]',
+    '"X-Team" = "a"',
+    '[model_providers.relay.env_http_headers]',
+    '"X-Key" = "RELAY_HEADER"',
+  ])
 })
 
 test('a provider that reads its key from auth.json has no env_key, and a quoted table id is found', () => {
@@ -220,4 +248,23 @@ test('a provider removed from the terminal config.toml is dropped at the next st
 
   writeFileSync(path.join(f.dir, '.codex', 'config.toml'), 'model = "gpt-5"\n')
   assert.doesNotMatch(readFileSync(path.join(f.prepare(), 'config.toml'), 'utf8'), /relay/u)
+})
+
+test('signing Codex out in Nuphos drops the terminal provider, and the next start does not take it again', async (t) => {
+  const f = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay' })
+  const session = path.join(f.home, '.nuphos', 'session-homes', 's1')
+
+  mkdirSync(session, { recursive: true })
+  writeFileSync(path.join(session, 'config.toml'), readFileSync(path.join(f.home, 'config.toml')))
+  assert.equal((await f.probe()).loggedIn, true)
+
+  deleteAgentCredentials('codex', f.home)
+  for (const at of [f.home, session])
+    assert.doesNotMatch(readFileSync(path.join(at, 'config.toml'), 'utf8'), /relay/u)
+  const deps = { probeCli: f.probe, userEnv: async () => ({}) } as never
+
+  assert.equal(await credentialsLeft('codex', f.home, deps), undefined)
+  assert.doesNotMatch(readFileSync(path.join(f.prepare(), 'config.toml'), 'utf8'), /relay/u)
+  await f.start()
+  assert.equal(f.started[0], undefined)
 })

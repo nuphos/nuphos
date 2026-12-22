@@ -20,7 +20,7 @@ const ROOT_KEYS = new Set(['model_provider', 'model'])
 export type OwnerCodexProvider = {
   /** `model_provider` and `model`, as the terminal's config.toml writes them. */
   root: string[]
-  /** The `[model_providers.<id>]` table, header included, as written. */
+  /** The `[model_providers.<id>]` table and its subtables, headers included, as written. */
   table: string[]
   /** The variable its `env_key` names, which holds the key; undefined when it uses auth.json. */
   envKey?: string
@@ -32,12 +32,18 @@ const keyOf = (line: string) =>
 const stringValue = (line: string | undefined) =>
   line && /=\s*"([^"\\]*)"\s*(?:#.*)?$/u.exec(line)?.[1]
 
-/** The provider table's id in a `[model_providers.<id>]` header, quoted or bare. */
-function tableId(line: string): string | undefined {
+/**
+ * The provider id in a `[model_providers.<id>]` header, quoted or bare, and whether the header is
+ * one of that table's subtables, such as `[model_providers.<id>.http_headers]`.
+ */
+function tableId(line: string): { id: string; sub: boolean } | undefined {
   const match =
-    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*\]\s*(?:#.*)?$/u.exec(line)
+    /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*(\.[^\]]*)?\]\s*(?:#.*)?$/u.exec(
+      line,
+    )
+  const id = match?.[1] ?? match?.[2]
 
-  return match?.[1] ?? match?.[2]
+  return id ? { id, sub: Boolean(match?.[3]) } : undefined
 }
 
 /**
@@ -54,10 +60,17 @@ export function ownerCodexProvider(contents: string): OwnerCodexProvider | undef
   const id = stringValue(root.find((line) => keyOf(line) === 'model_provider'))
 
   if (!id || BUILT_IN.has(id)) return
-  const start = lines.findIndex((line) => tableId(line) === id)
+  const start = lines.findIndex((line) => {
+    const header = tableId(line)
+
+    return header?.id === id && !header.sub
+  })
 
   if (start === -1) return
-  const next = lines.findIndex((line, index) => index > start && isHeader(line))
+  // The table goes on through its own subtables, such as `http_headers` written as a table.
+  const next = lines.findIndex(
+    (line, index) => index > start && isHeader(line) && tableId(line)?.id !== id,
+  )
   const table = lines.slice(start, next === -1 ? lines.length : next)
 
   while (table.length > 1 && !table.at(-1)?.trim()) table.pop()
@@ -161,4 +174,12 @@ export function ownerCodexKeyEnv(home: string, env: NodeJS.ProcessEnv): Record<s
   const value = name && env[name]?.trim()
 
   return name && value ? { [name]: value } : {}
+}
+
+/**
+ * Removes the terminal's provider from a Codex home signed out from Nuphos. The home's
+ * OWNER_LOGIN_OFF marker keeps it from being taken again at the next start.
+ */
+export function dropOwnerCodexProvider(home: string): void {
+  applyOwnerCodexProvider(home, '', false)
 }
