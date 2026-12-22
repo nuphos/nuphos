@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { prepareAgentHome } from './agent-home.ts'
+import { applyCodexProvider } from './custom-provider-codex.ts'
+import { ownerCodexProvider, ownerCodexProviderConfig } from './owner-codex-provider.ts'
+import { withOwnerGateway } from './owner-gateway.ts'
+
+import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+
+/** What a third-party gateway's setup guide has the user write in ~/.codex/config.toml. */
+const TERMINAL = `model = "gpt-5.2"
+model_provider = "relay"
+approval_policy = "never"
+
+[mcp_servers.personal]
+command = "personal-mcp"
+
+[model_providers.relay]
+name = "Relay"
+base_url = "https://relay.example.com/v1"
+wire_api = "responses"
+env_key = "RELAY_API_KEY"
+http_headers = { "X-Team" = "a" }
+
+[profiles.work]
+model = "o3"
+`
+
+test('only the selected provider, its table and the model are read from the terminal config.toml', () => {
+  const provider = ownerCodexProvider(TERMINAL)
+
+  assert.deepEqual(provider, {
+    root: ['model = "gpt-5.2"', 'model_provider = "relay"'],
+    table: [
+      '[model_providers.relay]',
+      'name = "Relay"',
+      'base_url = "https://relay.example.com/v1"',
+      'wire_api = "responses"',
+      'env_key = "RELAY_API_KEY"',
+      'http_headers = { "X-Team" = "a" }',
+    ],
+    envKey: 'RELAY_API_KEY',
+  })
+})
+
+test('a built-in provider, a missing table, a table without base_url or an inline table take nothing', () => {
+  for (const contents of [
+    '',
+    'model = "gpt-5"\n',
+    'model_provider = "openai"\n[model_providers.openai]\nbase_url = "https://x/v1"\n',
+    'model_provider = "relay"\n',
+    'model_provider = "relay"\n[model_providers.relay]\nname = "Relay"\n',
+    'model_provider = "relay"\nmodel_providers.relay = { base_url = "https://x/v1" }\n',
+  ])
+    assert.equal(ownerCodexProvider(contents), undefined, contents)
+})
+
+test('a provider that reads its key from auth.json has no env_key, and a quoted table id is found', () => {
+  const provider = ownerCodexProvider(
+    'model_provider = "my.relay"\n\n[model_providers."my.relay"]\nbase_url = "https://x/v1"\nrequires_openai_auth = true\n\n',
+  )
+
+  assert.deepEqual(provider?.table, [
+    '[model_providers."my.relay"]',
+    'base_url = "https://x/v1"',
+    'requires_openai_auth = true',
+  ])
+  assert.equal(provider?.envKey, undefined)
+})
+
+test('the provider is written as root keys first and its table last, and replaced in place', () => {
+  const provider = ownerCodexProvider(TERMINAL)
+  const own = 'notify = ["x"]\n\n[plugins."p"]\nenabled = true\n'
+  const once = ownerCodexProviderConfig(own, provider)
+
+  assert.ok(once.startsWith('# Terminal model provider (begin)\nmodel = "gpt-5.2"\n'))
+  assert.ok(once.indexOf('notify = ["x"]') < once.indexOf('[plugins."p"]'))
+  assert.ok(once.indexOf('[plugins."p"]') < once.indexOf('[model_providers.relay]'))
+  assert.equal(ownerCodexProviderConfig(once, provider), once)
+  assert.doesNotMatch(once, /mcp_servers|profiles|approval_policy/u)
+  assert.equal(ownerCodexProviderConfig(once, undefined), own.replace(/\n*$/u, '\n\n'))
+})
+
+test('a provider saved in Nuphos replaces the terminal one, so config.toml has one model_provider', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'owner-codex-'))
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const config = path.join(dir, 'config.toml')
+
+  writeFileSync(config, ownerCodexProviderConfig('', ownerCodexProvider(TERMINAL)))
+  applyCodexProvider(config, { baseUrl: 'https://saved.example.com/v1', models: [] })
+  const contents = readFileSync(config, 'utf8')
+
+  assert.equal(contents.match(/^model_provider/gmu)?.length, 1)
+  assert.doesNotMatch(contents, /relay/u)
+})
+
+/** A terminal ~/.codex with `config`, a Nuphos user dir, and deps recording what each start gets. */
+function setup(t: { after: (fn: () => void) => void }, config: string, env = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'owner-codex-home-'))
+  const owner = { HOME: dir, ...env }
+  const started: (Record<string, string> | undefined)[] = []
+  const base = {
+    probeCli: async () => ({ installed: true as const, path: '/bin/codex', loggedIn: false }),
+    createProcess: () => ({
+      start: async (o: { secretEnv?: Record<string, string> }) => void started.push(o.secretEnv),
+      stop: async () => {},
+      onExit: () => {},
+    }),
+  } as unknown as LocalRuntimeControllerDeps
+  const deps = withOwnerGateway(base, owner)
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(path.join(dir, '.codex'))
+  writeFileSync(path.join(dir, '.codex', 'config.toml'), config)
+  const userDir = path.join(dir, 'user')
+  const prepare = (shareLogin = true) =>
+    prepareAgentHome('codex', userDir, path.join(dir, 'ws'), owner, shareLogin) as string
+  const home = prepare()
+  const start = () =>
+    deps.createProcess().start({ provider: 'codex', agentHome: home, env: owner } as never)
+  const probe = () => deps.probeCli('codex', owner, home)
+
+  return { dir, home, started, start, probe, prepare }
+}
+
+test('the computer’s own Codex starts with the terminal’s provider and the key its env_key names', async (t) => {
+  const f = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay', OTHER_SECRET: 'no' })
+  const config = readFileSync(path.join(f.home, 'config.toml'), 'utf8')
+
+  assert.match(config, /model_provider = "relay"/u)
+  assert.match(config, /base_url = "https:\/\/relay.example.com\/v1"/u)
+  assert.doesNotMatch(config, /sk-relay|mcp_servers/u)
+  await f.start()
+  assert.deepEqual(f.started[0], { RELAY_API_KEY: 'sk-relay' })
+  const on = await f.probe()
+
+  assert.ok(on.installed)
+  assert.equal(on.loggedIn, true)
+})
+
+test('without its key set, the terminal provider does not count as a sign-in', async (t) => {
+  const f = setup(t, TERMINAL)
+
+  await f.start()
+  assert.equal(f.started[0], undefined)
+  const off = await f.probe()
+
+  assert.ok(off.installed)
+  assert.equal(off.loggedIn, false)
+})
+
+test('a Box, a host OPENAI_API_KEY and a terminal without a custom provider take nothing', async (t) => {
+  const box = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay' })
+
+  assert.doesNotMatch(readFileSync(path.join(box.prepare(false), 'config.toml'), 'utf8'), /relay/u)
+
+  const host = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay', OPENAI_API_KEY: 'sk-host' })
+
+  await host.start()
+  assert.equal(host.started[0], undefined)
+
+  const plain = setup(t, 'model = "gpt-5"\n', { RELAY_API_KEY: 'sk-relay' })
+
+  await plain.start()
+  assert.equal(plain.started[0], undefined)
+})
+
+test('a provider removed from the terminal config.toml is dropped at the next start', (t) => {
+  const f = setup(t, TERMINAL, { RELAY_API_KEY: 'sk-relay' })
+
+  writeFileSync(path.join(f.dir, '.codex', 'config.toml'), 'model = "gpt-5"\n')
+  assert.doesNotMatch(readFileSync(path.join(f.prepare(), 'config.toml'), 'utf8'), /relay/u)
+})

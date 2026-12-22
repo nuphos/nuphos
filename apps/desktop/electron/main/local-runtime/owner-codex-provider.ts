@@ -1,0 +1,151 @@
+// The custom model provider the user's terminal Codex already uses, for the computer's own Codex
+// runtime to start with (#7889), as the computer's own Claude Code takes the terminal's gateway
+// (owner-gateway.ts).
+
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { OWNER_LOGIN_OFF } from './owner-login.ts'
+
+const ROOT_BEGIN = '# Terminal model provider (begin)'
+const ROOT_END = '# Terminal model provider (end)'
+const TABLE_BEGIN = '# Terminal model provider table (begin)'
+const TABLE_END = '# Terminal model provider table (end)'
+
+/** Codex's own providers, which need no table of the user's. */
+const BUILT_IN = new Set(['openai', 'oss', 'ollama', 'lmstudio'])
+/** The root keys taken along with the provider: which one to use, and the model it serves. */
+const ROOT_KEYS = ['model_provider', 'model']
+
+export interface OwnerCodexProvider {
+  /** `model_provider` and `model`, as the terminal's config.toml writes them. */
+  root: string[]
+  /** The `[model_providers.<id>]` table, header included, as written. */
+  table: string[]
+  /** The variable its `env_key` names, which holds the key; undefined when it uses auth.json. */
+  envKey?: string
+}
+
+const isHeader = (line: string) => /^\[\[?[^\]]+\]\]?\s*(?:#.*)?$/u.test(line.trim())
+const keyOf = (line: string) => /^\s*([A-Za-z0-9_-]+|"[^"]*")\s*=/u.exec(line)?.[1]?.replace(/"/gu, '')
+const stringValue = (line: string | undefined) =>
+  line && /=\s*"([^"\\]*)"\s*(?:#.*)?$/u.exec(line)?.[1]
+
+/** The provider table's id in a `[model_providers.<id>]` header, quoted or bare. */
+function tableId(line: string): string | undefined {
+  const match = /^\s*\[\s*model_providers\s*\.\s*(?:"([^"]+)"|([A-Za-z0-9_-]+))\s*\]\s*(?:#.*)?$/u.exec(
+    line,
+  )
+
+  return match?.[1] ?? match?.[2]
+}
+
+/**
+ * The terminal config.toml's custom provider: the root `model_provider` naming a provider that is
+ * not built in, and its `[model_providers.<id>]` table with a `base_url`. Only these lines are
+ * read, so its MCP servers, profiles, instructions and other settings stay out. Undefined when the
+ * file sets no such provider, or writes it in a form this does not read (an inline table).
+ */
+export function ownerCodexProvider(contents: string): OwnerCodexProvider | undefined {
+  const lines = contents.split(/\r?\n/u)
+  const first = lines.findIndex(isHeader)
+  const rootLines = first === -1 ? lines : lines.slice(0, first)
+  const root = rootLines.filter((line) => ROOT_KEYS.includes(keyOf(line) ?? ''))
+  const id = stringValue(root.find((line) => keyOf(line) === 'model_provider'))
+
+  if (!id || BUILT_IN.has(id)) return
+  const start = lines.findIndex((line) => tableId(line) === id)
+
+  if (start === -1) return
+  const next = lines.findIndex((line, index) => index > start && isHeader(line))
+  const table = lines.slice(start, next === -1 ? undefined : next)
+
+  while (table.length > 1 && !table.at(-1)?.trim()) table.pop()
+  if (!stringValue(table.find((line) => keyOf(line) === 'base_url'))) return
+  const envKey = stringValue(table.find((line) => keyOf(line) === 'env_key'))
+
+  return { root, table, ...(envKey ? { envKey } : {}) }
+}
+
+/** Reads the terminal's provider from its Codex home; undefined without one or without the file. */
+export function readOwnerCodexProvider(ownerHome: string): OwnerCodexProvider | undefined {
+  try {
+    return ownerCodexProvider(readFileSync(path.join(ownerHome, 'config.toml'), 'utf8'))
+  } catch {
+    return
+  }
+}
+
+function strip(contents: string, begin: string, end: string): string {
+  const from = contents.indexOf(begin)
+  const to = contents.indexOf(end)
+
+  if (from === -1 || to < from) return contents
+
+  return contents.slice(0, from) + contents.slice(to + end.length).replace(/^\n/u, '')
+}
+
+/**
+ * A Codex home's config.toml with the terminal's provider in it, or with it removed. The root keys
+ * go first, as root keys must, and the table last, so neither lands inside another table.
+ */
+export function ownerCodexProviderConfig(
+  contents: string,
+  provider: OwnerCodexProvider | undefined,
+): string {
+  const rest = strip(strip(contents, ROOT_BEGIN, ROOT_END), TABLE_BEGIN, TABLE_END)
+
+  if (!provider) return rest
+  const body = rest.replace(/\n*$/u, '')
+
+  return [
+    ROOT_BEGIN,
+    ...provider.root,
+    ROOT_END,
+    ...(body ? [body, ''] : []),
+    TABLE_BEGIN,
+    ...provider.table,
+    TABLE_END,
+    '',
+  ].join('\n')
+}
+
+/** Whether a Codex home's config.toml carries the terminal's provider. */
+export function hasOwnerCodexProvider(config: string): boolean {
+  try {
+    return readFileSync(config, 'utf8').includes(ROOT_BEGIN)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Brings the computer's own Codex home in line with the terminal's provider: taken when `take`
+ * and the home was not signed out from Nuphos, removed otherwise. A provider saved in Nuphos or
+ * set by the host's variables writes its own `model_provider`, so the caller passes false then.
+ */
+export function applyOwnerCodexProvider(home: string, ownerHome: string, take: boolean): void {
+  const config = path.join(home, 'config.toml')
+  const off = lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })
+  const provider = take && !off ? readOwnerCodexProvider(ownerHome) : undefined
+  const current = existsSync(config) ? readFileSync(config, 'utf8') : ''
+  const next = ownerCodexProviderConfig(current, provider)
+
+  if (next !== current) writeFileSync(config, next, { mode: 0o600 })
+}
+
+/**
+ * The key the terminal's provider reads from its `env_key`, taken from the computer's environment
+ * for the agent's process. Empty when the home carries no such provider or the variable is unset.
+ */
+export function ownerCodexKeyEnv(
+  home: string,
+  ownerHome: string,
+  env: NodeJS.ProcessEnv,
+): Record<string, string> {
+  if (!hasOwnerCodexProvider(path.join(home, 'config.toml'))) return {}
+  const name = readOwnerCodexProvider(ownerHome)?.envKey
+  const value = name && env[name]?.trim()
+
+  return name && value ? { [name]: value } : {}
+}
