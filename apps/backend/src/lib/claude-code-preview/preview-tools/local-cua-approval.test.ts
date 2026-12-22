@@ -63,6 +63,8 @@ describe('approveAppForComputerUse', () => {
       },
     ])
 
+    // A card of Nuphos's own, which a new message does not cancel.
+    expect(card).toStartWith('nuphos-card-')
     expect(frames.map((frame) => frame.type)).toEqual([
       'tool-input-available',
       'tool-approval-request',

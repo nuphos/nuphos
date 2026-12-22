@@ -2,14 +2,12 @@
 // approval card that parks the turn like any other decision, so the answer
 // resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
 // the Bot chat, Slack and Discord answer it too.
-import { randomUUID } from 'node:crypto'
-
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
 import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
-import { previewToolCall, registerPreviewWait } from '../decision-waiter'
+import { ownCardRef, previewToolCall, registerPreviewWait } from '../decision-waiter'
 import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
@@ -68,7 +66,7 @@ function approvalCard(
   deps: AppApprovalDeps,
   call: { title: string; input: unknown },
 ) {
-  const toolCallId = `nuphos-${randomUUID()}`
+  const toolCallId = ownCardRef()
   const publish = (frame: Record<string, unknown>) =>
     deps.publish(ctx, { toolCallId, ...frame }).catch(() => {})
 
