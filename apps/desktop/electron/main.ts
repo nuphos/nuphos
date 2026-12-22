@@ -75,7 +75,7 @@ import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './
 import { initBrowserSessions } from './main/browser-sessions'
 import { offerMoveIfReadOnly } from './main/move-to-applications'
 import { initWindowChannels } from './main/window-channels'
-import { markAppQuitting } from './main/window-session'
+import { isAppQuitting, markAppQuitting } from './main/window-session'
 import { focusedAppWindow, restoreWindows, showMainWindow } from './main/windows'
 import * as podExec from './pod-exec'
 import * as plaudInstall from './plaud-install'
@@ -132,13 +132,10 @@ if (!isDev) {
 // delivered to the running window via `second-instance` instead of starting a
 // duplicate process.
 const claimIntro = prepareFirstLaunch(userDataDir)
-const instanceLock = acquireInstanceLock(app, userDataDir)
+const instanceLock = acquireInstanceLock(app)
 
 // Only with the lock: it ends the Crashpad handlers a quit Nuphos left behind (#4708).
-void instanceLock.then((got) => {
-  if (got) watchCrashes()
-  else app.quit()
-})
+void instanceLock.then((got) => (got ? watchCrashes() : app.quit()))
 
 let firstLaunchPending = instanceLock.then((got) => got && (isDev || claimIntro()))
 
@@ -151,6 +148,8 @@ ipcMain.handle('app:claimFirstLaunchIntro', () => {
 })
 
 app.on('second-instance', (_event, argv) => {
+  // An update's relaunched copy asks for the lock while this one quits: no window for it.
+  if (isAppQuitting()) return
   showMainWindow()
   const url = findDeepLinkInArgv(argv)
 

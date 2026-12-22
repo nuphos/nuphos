@@ -11,6 +11,7 @@ import { isNuphosCloud } from '../api-endpoint.ts'
 import { appLocation, bundlePath, readOnlyLocation } from './app-location.ts'
 import { startAutoInstall } from './auto-update-electron.ts'
 import { isDev } from './env.ts'
+import { UPDATE_RELAUNCH_ENV } from './instance-lock.ts'
 import { configureStableUpdateChannel } from './updater-channel.ts'
 import {
   classifyUpdaterError,
@@ -163,6 +164,8 @@ export function installUpdate() {
   }
   // quitAndInstall closes every window before before-quit fires.
   markAppQuitting()
+  // The AppImage updater launches the new copy with this environment; see instance-lock.ts.
+  process.env[UPDATE_RELAUNCH_ENV] = '1'
   autoUpdater.quitAndInstall()
 }
 
