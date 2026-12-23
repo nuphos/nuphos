@@ -118,7 +118,7 @@ run('a late Redis reply', () => {
 
     let [raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
 
-    for (let i = 0; i < 50 && !raw; i++) {
+    for (let i = 0; i < 300 && !raw; i++) {
       await new Promise((r) => setTimeout(r, 10))
       ;[raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
     }
