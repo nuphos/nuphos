@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { runtimeGone } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
@@ -80,6 +81,12 @@ const fire = [
 ]
 const tooLong = new Error('prompt is too long: 240000 tokens > 200000 maximum')
 const outOfUsage = new Error('Gateway (status 402 Payment Required): out of credits')
+// As claude-agent-acp 0.74.0 relayed it (#7792).
+const planLapsed = () =>
+  new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+    -32603,
+  )
 
 beforeEach(() => {
   alerts.length = 0
@@ -135,6 +142,18 @@ test('a signed-out agent counts as a lasting failure', async () => {
     await recordFailedFires(signedOut, fire, deps)
   expect(row.enabled).toBe(false)
   expect(row.executionAuthorizationError).toContain('sign-in is no longer valid')
+})
+
+test('an agent whose Claude plan has lapsed is told to renew, not to sign in (#7807)', async () => {
+  for (let run = 0; run < PAUSE_AFTER_FAILED_RUNS; run++)
+    await recordFailedFires(planLapsed(), fire, deps)
+  expect(row.enabled).toBe(false)
+  expect(row.executionAuthorizationError).toBe(
+    'Paused after 3 runs in a row failed. This agent’s Claude plan has ended or has a payment past due. Renew it at https://claude.ai/settings/billing, sign it in with another account, or switch to another runtime. Then turn the Trigger back on.',
+  )
+  expect(alerts).toEqual([
+    { title: 'Trigger paused', body: `Hourly report: ${row.executionAuthorizationError}` },
+  ])
 })
 
 // #3718: failed before the turn, while resolving the agent, and never counted.
