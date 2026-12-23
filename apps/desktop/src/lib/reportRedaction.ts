@@ -14,10 +14,37 @@ import { redactSecrets } from './secretRedaction.ts'
 /** Upper bound on reported text, applied after redaction. */
 export const MAX_REPORT_TEXT_LENGTH = 500
 
+// Backend and runtime errors echo what they were asked about: cloud account
+// ids, ARNs, database object ids and file or request paths. None of that is
+// needed to group a failure, and it names the user's resources, so it is
+// replaced. Every quantifier is bounded (`sonarjs/super-linear-regex`).
+//   - ARN: partition, service, region, 12-digit account, then the resource.
+//   - account id: exactly 12 digits, so longer numbers (timestamps) stay.
+//   - UUID, and a 24-character hex object id.
+//   - path: a leading `/` that does not follow a word, `:` or `/` (so a URL
+//     keeps its host and `and/or` is left alone) and has at least two
+//     segments, or a Windows drive path.
+const ARN = /\barn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g
+const ACCOUNT_ID = /(?<![\d-])\d{12}(?![\d-])/g
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
+const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
+const UNIX_PATH = /(?<![\w.:/-])(?:\/[\w.@+~-]{1,128}){2,32}/g
+const WINDOWS_PATH = /\b[a-z]:\\(?:[^\\\s"']{1,128}\\){0,32}[^\\\s"']{1,128}/gi
+
+function redactIdentifiers(value: string): string {
+  return value
+    .replace(ARN, '[redacted_arn]')
+    .replace(WINDOWS_PATH, '[redacted_path]')
+    .replace(UNIX_PATH, '[redacted_path]')
+    .replace(UUID, '[redacted_id]')
+    .replace(OBJECT_ID, '[redacted_id]')
+    .replace(ACCOUNT_ID, '[redacted_id]')
+}
+
 export function sanitizeReportText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
 
   // Report the English key, not the user's translation, so one failure stays
   // one group in every locale.
-  return redactSecrets(sourceText(value)).slice(0, MAX_REPORT_TEXT_LENGTH)
+  return redactIdentifiers(redactSecrets(sourceText(value))).slice(0, MAX_REPORT_TEXT_LENGTH)
 }
