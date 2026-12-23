@@ -229,6 +229,15 @@ class ChannelSession(
         open.refresh { BotQuestions.under(bot, it) }
     }
 
+    /**
+     * One post a live voice call speaks into the chat (`ask_nuphos`): sent with the call's own [id], so a repeat is
+     * not posted twice, and the chat then reads it back. Throws when the post fails.
+     */
+    suspend fun postSpokenMessage(id: String, text: String) {
+        transport.post(text, id, null, null)
+        refresh(force = true)
+    }
+
     /** Answers a question in this chat: the server wakes the agent that asked, which replies where it asked. */
     fun answer(question: BotQuestion, text: String, scope: kotlinx.coroutines.CoroutineScope) =
         open.answer(question, text, scope)

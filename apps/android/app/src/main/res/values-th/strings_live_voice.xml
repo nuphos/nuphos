@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">กำลังเชื่อมต่อ…</string>
+    <string name="live_voice_reconnecting">กำลังเชื่อมต่อใหม่…</string>
+    <string name="live_voice_muted">ปิดเสียงอยู่</string>
+    <string name="live_voice_speaking">กำลังพูด</string>
+    <string name="live_voice_thinking">กำลังคิด…</string>
+    <string name="live_voice_listening">กำลังฟัง</string>
+    <string name="live_voice_calling">กำลังโทรหา %1$s</string>
+    <string name="live_voice_still_open">สายของคุณยังเปิดอยู่</string>
+    <string name="live_voice_mic_off">ปิดไมค์แล้ว · ยังอยู่ในสาย</string>
+    <string name="live_voice_speak_to_interrupt">พูดเพื่อขัดจังหวะ</string>
+    <string name="live_voice_working_in_chat">%1$s กำลังทำงานในแชต</string>
+    <string name="live_voice_talking_with">กำลังคุยกับ %1$s</string>
+    <string name="live_voice_minutes_used">นาทีการโทรด้วยเสียงของเดือนนี้ใช้หมดแล้ว</string>
+    <string name="live_voice_too_long">การโทรนี้ถึงระยะเวลาสูงสุดแล้ว</string>
+    <string name="live_voice_mic_denied">อนุญาตให้ Nuphos เข้าถึงไมโครโฟนในการตั้งค่าเพื่อเริ่มการโทรด้วยเสียง</string>
+    <string name="live_voice_bot_unavailable">Bot นี้ไม่สามารถรับสายได้ในขณะนี้</string>
+    <string name="live_voice_connect_failed">ไม่สามารถเชื่อมต่อการโทรด้วยเสียงได้ โปรดลองอีกครั้ง</string>
+    <string name="live_voice_open_settings">เปิดการตั้งค่า</string>
+    <string name="live_voice_unmute">เปิดเสียงไมโครโฟน</string>
+    <string name="live_voice_mute">ปิดเสียงไมโครโฟน</string>
+    <string name="live_voice_end">วางสายเสียง</string>
+    <string name="live_voice_dismiss">ปิดการแจ้งเตือนเสียง</string>
+    <string name="live_voice_start">เริ่มการโทรด้วยเสียง</string>
+    <string name="live_voice_bot_offline">%1$s ออฟไลน์อยู่</string>
+    <string name="live_voice_transcript_held">ข้อความบทสนทนาเสียงจะแสดงเมื่อวางสาย</string>
+    <string name="live_voice_route_interrupted">การโทรสิ้นสุดลงเนื่องจากเส้นทางเสียงเปลี่ยนหรือถูกขัดจังหวะ</string>
+    <string name="live_voice_connection_lost">การเชื่อมต่อเสียงขาดหาย</string>
+    <string name="live_voice_mic_failed">ไม่สามารถเริ่มใช้ไมโครโฟนสำหรับการโทรนี้ได้</string>
+</resources>
