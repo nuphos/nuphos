@@ -116,8 +116,13 @@ run('a late Redis reply', () => {
     // Another connection's turn takes it from the list after the push ran, before the reply is back.
     const other = new Redis(REDIS_URL)
 
-    await new Promise((r) => setTimeout(r, 100))
-    const [raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
+    let [raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
+
+    for (let i = 0; i < 50 && !raw; i++) {
+      await new Promise((r) => setTimeout(r, 10))
+      ;[raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
+    }
+
     const took = raw ? await other.lrem(pm.pendingKey('u4', 's4'), 1, raw) : 0
 
     await other.quit()
