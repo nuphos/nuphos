@@ -87,7 +87,7 @@ internal class DesktopSession(
                 val withRtc=!noRtc
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; /* A refusal ends a desktop that never showed; one that was live counts it against its retries, its computer may be coming back (a 404 meanwhile). */ if(e is IllegalArgumentException && !wasLive) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
