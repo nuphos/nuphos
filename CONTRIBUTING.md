@@ -90,7 +90,7 @@ dependency bumps covered by CI) can write "not applicable" and one line of why.
 
 ## Design resources
 
-See the [design system references](docs/design-system.md) for Paper files and shared design tokens.
+The [shared design tokens](packages/design-tokens/README.md) define semantic tokens for Nuphos surfaces. The code token source is [`packages/design-tokens/src/tokens.mjs`](packages/design-tokens/src/tokens.mjs).
 
 ## Documentation and self-hosting
 
