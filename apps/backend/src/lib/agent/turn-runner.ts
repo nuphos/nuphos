@@ -18,6 +18,11 @@ export type TriggerRunParams = {
   // Durable conversation owner when a shared external thread is continued by
   // another teammate. Defaults to `userId`.
   conversationOwnerUserId?: string
+  /**
+   * The turn carries a person's own words, such as their answer to a question, so it
+   * acts as `userId` the way their own message does, whatever its `source`.
+   */
+  humanTurn?: boolean
   nuphosToken: string
   teamId: string | undefined
   sessionId: string
