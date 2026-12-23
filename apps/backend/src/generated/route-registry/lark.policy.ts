@@ -9,7 +9,7 @@ export const larkPolicies = {
   'lark.mappings.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'lark.mappings.put': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'lark.mappings.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'lark.pairCode.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'lark.pairCode.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'lark.userMappings.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'lark.userMappings.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'lark.userMappings.delete': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
 } as const satisfies PolicyFor<typeof larkRoutes>
