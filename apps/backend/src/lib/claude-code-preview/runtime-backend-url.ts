@@ -1,15 +1,12 @@
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
+import { isLoopbackHost } from '@/routes/oauth/shared'
 
 export type BackendUrlSources = {
   podNamespace?: string
   port: number
   backendUrl?: string
   publicBackendUrl?: string
-}
-
-function loopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
 }
 
 /** A `*.svc` name never leaves the pod network, so it is in-cluster by construction. */
@@ -30,7 +27,7 @@ export function isInternalRuntimeUrl(value: string): boolean {
   try {
     const { hostname } = new URL(value)
 
-    return loopback(hostname) || /^[a-z0-9-]+$/u.test(hostname)
+    return isLoopbackHost(hostname) || /^[a-z0-9-]+$/u.test(hostname)
   } catch {
     return false
   }
@@ -63,7 +60,7 @@ export function pickPublicBackendUrl(sources: BackendUrlSources): string | undef
     try {
       const url = new URL(candidate)
       const devLoopback =
-        url.protocol === 'http:' && loopback(url.hostname) && !sources.podNamespace
+        url.protocol === 'http:' && isLoopbackHost(url.hostname) && !sources.podNamespace
 
       if (url.protocol !== 'https:' && !devLoopback) continue
       if (isClusterInternalUrl(candidate)) continue
