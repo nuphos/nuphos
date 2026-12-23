@@ -7,21 +7,19 @@ import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.NuphosSpinner
-import ai.nuphos.android.ui.components.agentImageLoader
 import ai.nuphos.android.ui.profile.avatarJpeg
 import ai.nuphos.android.model.SenderAvatar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ai.nuphos.android.R
 import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.ui.components.BotFace
+import ai.nuphos.android.ui.components.BotPhotoPreview
 import ai.nuphos.android.ui.theme.AvatarBackgroundOrder
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
@@ -219,17 +217,7 @@ internal fun EditBotSheet(
 
                 EditBotField(stringResource(R.string.chat_bot_edit_photo)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(56.dp).clip(CircleShape).background(avatarBackground(tint), CircleShape).testTag("edit-bot-photo-preview"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (photoUrl != null) {
-                                AsyncImage(model = photoUrl, imageLoader = agentImageLoader(), contentDescription = null,
-                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            } else {
-                                BotFace("$face.svg", 46.dp)
-                            }
-                        }
+                        BotPhotoPreview(face, photoUrl, tint, 56.dp, Modifier.testTag("edit-bot-photo-preview"))
                         NuphosSecondaryButton(
                             text = stringResource(if (photoUrl == null) R.string.profile_edit_choose_photo else R.string.profile_edit_change_photo),
                             onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
