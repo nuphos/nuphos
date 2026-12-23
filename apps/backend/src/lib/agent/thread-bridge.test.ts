@@ -84,7 +84,6 @@ useConversationChatRoute({
 })
 useIdentity({
   getTeamMembership: async () => (member ? { role: 'MEMBER' } : null),
-  signNuphosToken: () => 'test-token',
 })
 const bypass = new Map<string, Record<string, unknown>>()
 const events: { conversationId: string; event: string }[] = []

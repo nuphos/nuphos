@@ -5,11 +5,12 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
-import { authenticateToken, signNuphosToken } from '@/lib/identity/auth'
+import { authenticateToken } from '@/lib/identity/auth'
 import { createUserSession, revokeUserSession } from '@/lib/identity/sessions'
 import { signInSocial } from '@/lib/identity/social'
 import { registerNativeSession, redeemNativeSession } from '@/lib/native-auth'
 import { useDb } from '@/lib/test/doubles/db'
+import { legacyRunJwt } from '@/lib/test/legacy-run-jwt'
 import { socialAuth } from '@/routes/auth-social'
 import { createCliAuthRoutes } from '@/routes/cli-auth'
 import { createDeviceApproval } from '@/routes/device-approval'
@@ -357,9 +358,9 @@ test('device page and session lookup take a sign-in cookie, not a run token', as
     email_verified: true,
   })
   const as = (token: string) => ({ headers: { cookie: `__Host-nuphos-social=${token}` } })
-  const runToken = signNuphosToken(user.id, 60)
+  const runToken = legacyRunJwt(user.id)
 
-  expect(await authenticateToken(runToken)).not.toBeNull()
+  expect(await authenticateToken(runToken)).toBeNull()
   expect((await app.request('/session', as(runToken))).status).toBe(401)
   expect(await (await app.request('/device', as(runToken))).text()).not.toContain('Signed in as')
   const session = await createUserSession(user.id)

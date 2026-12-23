@@ -89,7 +89,6 @@ useRedis({
 })
 
 useIdentity({
-  signNuphosToken: () => 'test-token',
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
 useAgentDb({

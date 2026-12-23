@@ -51,7 +51,6 @@ const conversations: Record<string, Partial<AgentConversation>> = {
 const replyAccess = new Set<string>()
 const members = new Set(['owner', 'teammate'])
 const runs: Parameters<TurnRunner['runAgentForTrigger']>[0][] = []
-const signed: string[] = []
 const updates: Record<string, unknown>[] = []
 let waiting: unknown[] = []
 
@@ -60,11 +59,6 @@ useConversationChatRoute({
 })
 useIdentity({
   getTeamMembership: async (userId) => (members.has(userId) ? { role: 'MEMBER' } : null),
-  signNuphosToken: (userId) => {
-    signed.push(String(userId))
-
-    return `token-for-${userId}`
-  },
 })
 useConversationComputer({
   canReplyIn: async (conversation, userId) =>
@@ -125,7 +119,6 @@ const actedAs = () =>
     userId: run.userId,
     owner: run.conversationOwnerUserId ?? run.userId,
     humanTurn: run.humanTurn === true,
-    token: run.nuphosToken,
   }))
 const idle: Partial<TurnRunner> = {
   claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
@@ -139,7 +132,6 @@ const idle: Partial<TurnRunner> = {
 
 beforeEach(() => {
   runs.length = 0
-  signed.length = 0
   updates.length = 0
   waiting = []
   replyAccess.clear()
@@ -164,7 +156,6 @@ test("the owner's answer runs as the owner, as before", async () => {
       userId: 'owner',
       owner: 'owner',
       humanTurn: false,
-      token: 'token-for-owner',
     },
   ])
 })
@@ -179,10 +170,8 @@ test("a teammate's answer runs as the teammate, in the owner's conversation", as
       userId: 'teammate',
       owner: 'owner',
       humanTurn: true,
-      token: 'token-for-teammate',
     },
   ])
-  expect(signed).not.toContain('owner')
 })
 
 test("a teammate's dismissal with a reason runs as the teammate", async () => {

@@ -23,7 +23,6 @@ export type TriggerRunParams = {
    * acts as `userId` the way their own message does, whatever its `source`.
    */
   humanTurn?: boolean
-  nuphosToken: string
   teamId: string | undefined
   sessionId: string
   messages: UIMessage[]

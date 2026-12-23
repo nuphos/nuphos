@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { outOfUsageUntilReset, refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
@@ -137,7 +136,6 @@ export async function runTurn(
         ...(answerer ? { conversationOwnerUserId: data.userId, humanTurn: true } : {}),
         teamId: data.teamId,
         sessionId: data.targetSessionId,
-        nuphosToken: signNuphosToken(actorUserId, 8 * 60 * 60),
         messages: [
           ...prior,
           ...fresh.map((message): UIMessage => ({
