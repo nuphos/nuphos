@@ -132,6 +132,19 @@ test('file paths and request paths are redacted from error text', () => {
   )
 })
 
+test('paths with spaces or non-ASCII names are redacted whole', () => {
+  assert.equal(sanitizeReportText("open '/Users/张三/.kube/config'"), "open '[redacted_path]'")
+  assert.equal(
+    sanitizeReportText(String.raw`cannot read C:\Users\Jane Doe\kubeconfig`),
+    'cannot read [redacted_path]',
+  )
+  assert.equal(sanitizeReportText('open /Users/Jane Doe/.kube/config'), 'open [redacted_path]')
+  assert.equal(
+    sanitizeReportText('open /Users/张三/.kube/config failed'),
+    'open [redacted_path] failed',
+  )
+})
+
 test('PEM private keys and their trailing content are redacted', () => {
   const pem = [
     'unable to load -----BEGIN PRIVATE KEY-----',

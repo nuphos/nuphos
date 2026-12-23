@@ -23,17 +23,24 @@ export const MAX_REPORT_TEXT_LENGTH = 500
 //   - UUID, and a 24-character hex object id.
 //   - path: a leading `/` that does not follow a word, `:` or `/` (so a URL
 //     keeps its host and `and/or` is left alone) and has at least two
-//     segments, or a Windows drive path.
+//     segments, or a Windows drive path. Segments take any letter or digit,
+//     not only ASCII. A path in quotes is taken whole, and a name under a
+//     home directory may hold spaces (up to three words), as `Jane Doe` does.
 const ARN = /\barn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g
 const ACCOUNT_ID = /(?<![\d-])\d{12}(?![\d-])/g
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
 const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
-const UNIX_PATH = /(?<![\w.:/-])(?:\/[\w.@+~-]{1,128}){2,32}/g
-const WINDOWS_PATH = /\b[a-z]:\\(?:[^\\\s"']{1,128}\\){0,32}[^\\\s"']{1,128}/gi
+const QUOTED_PATH = /(["'])(?:\/|[a-z]:\\)[^"'\n]{1,512}\1/giu
+const HOME_PATH =
+  /(?<![\p{L}\p{N}_.:/-])(?:\/(?:Users|home)\/|[a-z]:\\Users\\)[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}[/\\][^\s"']{0,512}/giu
+const UNIX_PATH = /(?<![\p{L}\p{N}_.:/-])(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
+const WINDOWS_PATH = /\b[a-z]:\\(?:[^\\\s"']{1,128}\\){0,32}[^\\\s"']{1,128}/giu
 
 function redactIdentifiers(value: string): string {
   return value
     .replace(ARN, '[redacted_arn]')
+    .replace(QUOTED_PATH, '$1[redacted_path]$1')
+    .replace(HOME_PATH, '[redacted_path]')
     .replace(WINDOWS_PATH, '[redacted_path]')
     .replace(UNIX_PATH, '[redacted_path]')
     .replace(UUID, '[redacted_id]')
