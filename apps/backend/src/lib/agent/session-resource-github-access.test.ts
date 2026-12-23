@@ -43,13 +43,16 @@ test('a GitHub installation without a list stays open to the conversation', asyn
   expect(await allowed('owner')).toBe(true)
 })
 
-test('a GitHub installation is refused unless the sender and the owner are both listed', async () => {
+test('a GitHub installation is refused unless both the sender and the owner may use it', async () => {
   access = listOf(['owner'])
   expect(await allowed('owner')).toBe(true)
   expect(await allowed('teammate')).toBe(false)
   access = listOf(['teammate'])
   expect(await allowed('teammate')).toBe(false)
   access = listOf(['owner', 'teammate'])
+  expect(await allowed('teammate')).toBe(false)
+  expect(await allowed('owner')).toBe(false)
+  access = listOf(['*'])
   expect(await allowed('teammate')).toBe(true)
 })
 

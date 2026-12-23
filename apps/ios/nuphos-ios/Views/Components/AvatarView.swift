@@ -29,7 +29,9 @@ struct AvatarView: View {
             )
             Text(user.initials)
                 .font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                // The gradient is body to heading, which flips with the theme, so the
+                // initials take the surface colour: light on dark, dark on light.
+                .foregroundStyle(Theme.surface)
         }
     }
 }

@@ -30,9 +30,11 @@ path="/teams/${team_enc}/jira-sites/${binding_enc}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-# Capture the HTTP status rather than -f so a 403 (not on the binding
-# allow-list) vs 404 (binding deleted) — documented in SKILL.md — stay
-# distinguishable, and the backend error body is surfaced.
+# Capture the HTTP status rather than -f so a 403 (another member's personal
+# connector, or not selected for this session, or your team role is Viewer,
+# which cannot use shared connectors) vs 404 (binding deleted) —
+# documented in SKILL.md — stay distinguishable, and the backend error body is
+# surfaced.
 status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \

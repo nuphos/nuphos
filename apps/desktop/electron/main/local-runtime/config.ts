@@ -124,7 +124,7 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
     ...agentCliEnv(launch),
     ...(hostHome ? { HOME: hostHome } : {}),
-    ...codexModeEnv(launch.provider),
+    ...codexModeEnv(launch.provider, process.platform, launch.env),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,

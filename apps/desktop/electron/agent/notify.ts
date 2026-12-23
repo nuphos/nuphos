@@ -35,6 +35,16 @@ function retainNotification(n: Notification): () => void {
   return () => liveNotifications.delete(n)
 }
 
+// A renderer can reload without unmounting its conversation panes.
+const visibleSessions = new WeakMap<WebContents, Set<string>>()
+
+export function setVisibleSessions(sender: WebContents, sessionIds: string[]) {
+  if (!visibleSessions.has(sender)) {
+    sender.once('did-navigate', () => visibleSessions.delete(sender))
+  }
+  visibleSessions.set(sender, new Set(sessionIds))
+}
+
 // Every window's sidebar polls the same mentions, so each is announced once here.
 // Only recent ones matter: an old mention is no longer new to any poll.
 const announcedMentions = new Set<string>()
@@ -74,7 +84,9 @@ export function notifyAgentStopped(args: {
   const owner = accountOf(authSession.context())
 
   if (!Notification.isSupported()) return
-  if (BrowserWindow.getAllWindows().some((w) => w.isFocused())) return
+  const focused = BrowserWindow.getFocusedWindow()
+
+  if (focused && visibleSessions.get(focused.webContents)?.has(sessionId)) return
   const n = new Notification({ title, body })
   const release = retainNotification(n)
 

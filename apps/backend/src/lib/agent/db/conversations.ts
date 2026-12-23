@@ -3,6 +3,7 @@ import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { teamCapabilities } from '@/lib/team-encryption'
+import { queueWebhookEvents } from '@/lib/webhooks/store'
 
 import { canReplyIn } from '../devices/conversation-computer'
 import { fallbackTitle } from '../title-fallback'
@@ -97,6 +98,9 @@ export async function upsertConversationShell(
 
   if (result.matchedCount === 0 && result.upsertedCount === 0)
     throw new AppError(409, 'runtime_required', 'Choose an agent before starting a conversation.')
+
+  if (result.upsertedCount > 0 && data.webhookId)
+    queueWebhookEvents(data.sessionId, 'session.started')
 
   return { isNew: result.upsertedCount > 0 }
 }

@@ -205,6 +205,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/rtcview/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
@@ -369,6 +370,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The simulator boots after the build, not beside it: beside a booting simulator the build
       # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
       # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
@@ -837,6 +843,13 @@ jobs:
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # Electron's binary is fetched on first use, so a failed download would otherwise cost the
+      # first scenario its 180 s wait for a DevTools port (#7739).
+      - name: Download Electron
+        if: steps.plan.outputs.run == 'true'
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
       # Before the 35-minute run, since a scenario that does not typecheck fails late and
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
@@ -864,8 +877,6 @@ jobs:
           disk="$workdir/disk.img"
           mountpoint="$workdir/mount"
           mkdir -p "$mountpoint" "$E2E_ARTIFACTS"
-          # Install Electron before HOME points at the nearly full test filesystem.
-          (cd apps/desktop && xvfb-run --auto-servernum pnpm exec electron --version)
           truncate -s 2G "$disk"
           mkfs.ext4 -q -F -m 0 "$disk"
           sudo mount -o loop "$disk" "$mountpoint"
@@ -1334,6 +1345,8 @@ jobs:
         run: node --test scripts/rfb-latency-probe.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the Android auto release
+        run: node --test scripts/android-auto-release.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache

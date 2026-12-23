@@ -232,14 +232,14 @@ describe('GET /onprem-clusters/:id/access', () => {
     })
   })
 
-  test('rejects a member outside the cluster allow-list', async () => {
+  test("hides another member's personal cluster", async () => {
     storedDoc = storedCluster({
       encryptedKubeconfig: { ciphertext: 'encrypted' },
-      access: { memberAllowList: ['someone-else', 'another-member'] },
+      access: { memberAllowList: ['someone-else'], ownerUserId: 'someone-else' },
     })
     const response = await app().request(`/${CLUSTER_ID}/access`)
 
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(404)
   })
 })
 
@@ -259,14 +259,14 @@ describe('GET /onprem-clusters/:id/kubeconfig', () => {
     expect(yaml).toContain('token: sa-token')
   })
 
-  test('rejects a member outside the cluster allow-list', async () => {
+  test("hides another member's personal cluster", async () => {
     storedDoc = storedCluster({
       encryptedKubeconfig: { ciphertext: 'encrypted' },
-      access: { memberAllowList: ['someone-else', 'another-member'] },
+      access: { memberAllowList: ['someone-else'], ownerUserId: 'someone-else' },
     })
     const response = await app().request(`/${CLUSTER_ID}/kubeconfig`)
 
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(404)
   })
 })
 

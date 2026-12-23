@@ -20,8 +20,26 @@ extension EnvironmentValues {
 struct ReadAloudAction {
     /// The reply is being read now, so the entry stops it.
     var isReading: () -> Bool
-    var toggle: () -> Void
+    /// Does what the entry says: stops the reading when it was shown as Stop
+    /// reading, else reads the reply. Not decided again at the tap, when the
+    /// reading may have ended since the menu opened.
+    var perform: (_ stopping: Bool) -> Void
 }
+
+#if canImport(UIKit)
+extension ReadAloudAction {
+    /// The menu entry, titled from the reading state when the menu is built.
+    /// Its tap does what that title said; `beforePerform` runs first.
+    func menuAction(beforePerform: @escaping () -> Void = {}) -> UIAction {
+        let reading = isReading()
+        return UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+                        image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { _ in
+            beforePerform()
+            perform(reading)
+        }
+    }
+}
+#endif
 
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
@@ -153,6 +171,16 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
+
+    /// The same, in white for the viewer's own colored bubble.
+    static var sentBubbleTheme: MarkdownTheme {
+        var theme = bubbleTheme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.onSentBubble)
+        theme.colors.code = UIColor(Theme.onSentBubble)
+        #endif
+        return theme
+    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line
@@ -161,17 +189,28 @@ struct AssistantMarkdown: View {
 struct PlainMessageText: View {
     let text: String
     var selectable = true
+    /// White text, for the viewer's own colored bubble.
+    var sent = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
+        MarkdownTextRepresentable(text: text, theme: sent ? Self.sentTheme : Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
     }
 
     /// Every line break is a paragraph end to the label, so no paragraph gap.
     static var theme: MarkdownTheme {
         var theme = AssistantMarkdown.theme
         theme.spacings.paragraph = 0
+        return theme
+    }
+
+    static var sentTheme: MarkdownTheme {
+        var theme = Self.theme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.onSentBubble)
+        theme.colors.code = UIColor(Theme.onSentBubble)
+        #endif
         return theme
     }
 }
@@ -369,9 +408,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             let content = if plain {
                 MarkdownContent(blocks: [.paragraph(content: [.text(text)])], rendered: [:], highlightMaps: [:])
             } else if keepsLineBreaks {
-                MarkdownContent(markdown: text, theme: theme).linkingURLs.keepingLineBreaks
+                MarkdownContent(markdown: SingleTilde.escaped(text), theme: theme).linkingURLs.keepingLineBreaks
             } else {
-                MarkdownContent(markdown: text, theme: theme).linkingURLs
+                MarkdownContent(markdown: SingleTilde.escaped(text), theme: theme).linkingURLs
             }
             fills = content.blocks.contains(where: \.isWide)
             view.setContentImmediately(content, theme: theme)
@@ -412,7 +451,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 }
 
 /// Offers Add reaction first in the selection menu where the message can take
-/// one, as a channel post's menu offers it, then Read aloud on a finished reply.
+/// one, as a channel post's menu offers it, and Read aloud after the system's
+/// entries on a finished reply: a third entry ahead of Copy pushes Copy off the
+/// menu's first page.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
     var readAloud: ReadAloudAction?
@@ -467,6 +508,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
         var leading: [UIMenuElement] = []
+        var trailing: [UIMenuElement] = []
         if addReaction != nil {
             leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
@@ -474,17 +516,12 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
             })
         }
         if let readAloud {
-            let reading = readAloud.isReading()
-            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
-                                    image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
-                textLabelView?.selectionRange = nil
-                readAloud.toggle()
-            })
+            trailing.append(readAloud.menuAction { [weak textLabelView] in textLabelView?.selectionRange = nil })
         }
-        guard !leading.isEmpty else {
+        guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        return UIMenu(children: leading + suggestedActions)
+        return UIMenu(children: leading + suggestedActions + trailing)
     }
 }
 #else
@@ -497,7 +534,7 @@ private struct MarkdownTextRepresentable: View {
     let selectable: Bool
     let onLink: ((URL) -> Void)?
     var body: some View {
-        if plain { Text(text) } else { MarkdownView(text, theme: theme) }
+        if plain { Text(text) } else { MarkdownView(SingleTilde.escaped(text), theme: theme) }
     }
 }
 #endif

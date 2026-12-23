@@ -33,12 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +100,8 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.session.SignedOutGate
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import ai.nuphos.android.ui.onboarding.rememberReduceMotion
 import kotlin.math.max
 import kotlin.math.min
@@ -187,11 +186,7 @@ internal fun OnboardingWelcome(onSignIn: () -> Unit, onUseOwnServer: () -> Unit,
         }
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = top + 8.dp, start = 24.dp + start, end = 24.dp + end),
             verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chats_back))
-                }
-            }
+            if (onBack != null) ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back))
             Spacer(Modifier.weight(1f))
             LanguageMenu()
         }
@@ -245,11 +240,11 @@ private fun LanguageMenu() {
                 Text(languages.first { it.first == current }.second, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+        NuphosMenu(open, onDismissRequest = { open = false }) {
             languages.forEach { (code, name, tag) ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    trailingIcon = { if (code == current) Icon(Icons.Outlined.Check, contentDescription = null) },
+                NuphosMenuItem(
+                    text = name,
+                    selected = code == current,
                     onClick = {
                         open = false
                         context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag)

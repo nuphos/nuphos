@@ -153,6 +153,7 @@
     <string name="shell_desktop">Escritorio</string>
     <string name="shell_desktop_decode_failed">No se pudo decodificar este escritorio. Reintenta para iniciar una conexión nueva.</string>
     <string name="shell_desktop_failed">Falló la conexión con el escritorio.</string>
+    <string name="shell_desktop_unreachable">Esta computadora no responde. Puede estar sin conexión. Enciéndela o vuelve a conectarla y inténtalo de nuevo.</string>
     <string name="shell_desktop_closed">Escritorio cerrado.</string>
     <string name="shell_desktop_hand_back">Devolver</string>
     <string name="shell_desktop_take_over">Tomar el control</string>

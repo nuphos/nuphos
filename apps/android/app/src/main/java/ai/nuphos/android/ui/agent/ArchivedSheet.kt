@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.HistoryTime
@@ -24,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -123,19 +125,16 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
     ) {
         // Full height whatever the row count, as iOS presents it.
         Column(Modifier.fillMaxSize().testTag("archived-sheet")) {
-            // `.navigationBarTitleDisplayMode(.inline)` in a sheet: a 70dp bar with the title, 17 semibold, centred
-            // 38 under the sheet's top, and Done as the confirmation action 20 from its end.
-            Box(Modifier.fillMaxWidth().height(ArchivedListMetrics.BAR.dp).padding(top = ArchivedListMetrics.BAR_TOP.dp)
-                .padding(horizontal = ArchivedListMetrics.BAR_HORIZONTAL.dp), contentAlignment = Alignment.Center) {
-                // Kept clear of Done on both sides, so a large font ends the title before it reaches the button.
-                Text(stringResource(R.string.agent_archived), style = IosText.headline, color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = ArchivedListMetrics.TITLE_CLEARANCE.dp).testTag("archived-title"))
-                TextButton(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-                    modifier = Modifier.align(Alignment.CenterEnd).testTag("archived-done")) {
-                    Text(stringResource(R.string.done), style = IosText.headline, color = MaterialTheme.colorScheme.primary)
-                }
-            }
+            // `.navigationBarTitleDisplayMode(.inline)` in a sheet: the shared sheet header, with the title, 17 semibold,
+            // centred 38 under the sheet's top, and Done as the confirmation action at its end.
+            NuphosSheetHeader(
+                title = stringResource(R.string.agent_archived),
+                titleModifier = Modifier.testTag("archived-title"),
+                actions = {
+                    NuphosSheetTextAction(stringResource(R.string.done), { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+                        Modifier.testTag("archived-done"), emphasized = true)
+                },
+            )
             LazyColumn(Modifier.fillMaxWidth().testTag("archived-list")) {
                 // A plain iOS list: a rule above the first row and one under every row, Load more and Retry included.
                 itemsIndexed(store.archived, key = { _, row -> row.sessionId }) { index, row ->

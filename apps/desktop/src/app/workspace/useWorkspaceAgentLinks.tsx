@@ -137,6 +137,7 @@ export function useWorkspaceAgentLinks(a: Args) {
       exposeDockBrowserTabs({
         userId: user.id,
         getState: workspaceStore.getState,
+        dispatch: workspaceStore.dispatch,
         actions: workspaceStore.actions,
       }),
     [user.id, workspaceStore],

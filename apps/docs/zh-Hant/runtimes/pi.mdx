@@ -69,7 +69,7 @@ Pi 支援多家供應商的 API 金鑰與 OAuth 登入——包括 Anthropic、O
 - `settings.json` 裡的**預設模型**（`defaultProvider` 與 `defaultModel`）
 - `auth.json` 裡的 **API 金鑰**
 
-每個檔案只在 Pi 的 Nuphos 主資料夾還沒有該檔案時複製，所以你在 Nuphos 中的設定不會被取代，之後在終端機做的變更也不會再複製過來。**OAuth 登入不會沿用**：每個對話都會複製 Pi 的登入，這會用掉終端機的一次性 refresh token，因此 OAuth 請在 Nuphos 中登入一次。Pi packages 同樣不會沿用。在 Nuphos 中登出 Pi 後，也不會再複製回來。
+每個供應商、設定和 API 金鑰只在 Pi 的 Nuphos 主資料夾還沒有該項時新增，所以你在 Nuphos 中的設定不會被取代，之後在終端機修改已有的項目也不會再複製過來。**OAuth 登入不會沿用**：每個對話都會複製 Pi 的登入，這會用掉終端機的一次性 refresh token，因此 OAuth 請在 Nuphos 中登入一次。Pi packages 同樣不會沿用。在 Nuphos 中登出 Pi 後，也不會再複製回來。在 Nuphos 的 Pi 主資料夾中刪除的項目，會在下次啟動時從終端機重新加入，直到你在 Nuphos 中登出 Pi。
 
 Nuphos 提供的電腦、你自己的伺服器，以及另外新增的 Pi 都不會複製任何設定。
 

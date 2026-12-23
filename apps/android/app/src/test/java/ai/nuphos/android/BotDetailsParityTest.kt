@@ -15,6 +15,29 @@ import org.junit.Test
 class BotDetailsParityTest {
 
     @Test
+    fun facesReadsTheTeamsPickableNames() = runBlocking {
+        var path: String? = null
+        var query: List<Pair<String, String>>? = null
+        val faces = BotActions.faces("tok", "team-1") { _, p, _, q, _ ->
+            path = p
+            query = q
+            """{"faces":["01-vermeer-girl","31-aurora"]}"""
+        }
+        assertEquals("agent/bot-faces", path)
+        assertEquals(listOf("teamId" to "team-1"), query)
+        assertEquals(setOf("01-vermeer-girl", "31-aurora"), faces)
+    }
+
+    @Test
+    fun pickableFacesIsNullWhenTheListCannotBeRead() = runBlocking {
+        org.junit.Assert.assertNull(BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> throw java.io.IOException("offline") })
+        org.junit.Assert.assertNull(BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> """{"nope":1}""" })
+        assertEquals(setOf("05-rembrandt"), BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> """{"faces":["05-rembrandt"]}""" })
+        val cancelled = runCatching { BotActions.pickableFaces("tok", "team-1") { _, _, _, _, _ -> throw kotlinx.coroutines.CancellationException("gone") } }
+        org.junit.Assert.assertTrue("A cancelled read is not a failed one", cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
     fun setAvatarSendsAvatarAndBackground() = runBlocking {
         var method: String? = null
         var path: String? = null

@@ -21,7 +21,7 @@ const layout = (page: Page, post: string) =>
     )
     const bar = [...document.querySelectorAll('[aria-label="Cancel reply"]')]
       .find(front)
-      ?.closest('.rounded-xl')
+      ?.closest('[data-composer-overlay]')
     const composer = [...document.querySelectorAll('.composer-surface')].find(front)!
     const box = (el: Element | null | undefined) => {
       const rect = el?.getBoundingClientRect()
@@ -97,11 +97,11 @@ const scenario: Scenario = {
     if (!bar) throw new Error('No reply bar')
     if (bottom.fromBottom > 1 || bottom.post.bottom > bar.top)
       throw new Error(`Replying at the bottom hid the newest post: ${JSON.stringify(bottom)}`)
-    // The bar keeps its place: just above the composer, a face (38px) in from each side.
+    // The reply sits just above the composer, inset 16px on each side like the status banner.
     if (
       !near(bar.bottom, bottom.composer.top) ||
-      !near(bar.left - bottom.composer.left, 38) ||
-      !near(bottom.composer.right - bar.right, 38)
+      !near(bar.left - bottom.composer.left, 16) ||
+      !near(bottom.composer.right - bar.right, 16)
     )
       throw new Error(`The reply bar moved: ${JSON.stringify(bottom)}`)
     await page.keyboard.press('Escape')

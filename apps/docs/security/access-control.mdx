@@ -44,7 +44,8 @@ connector is open to the whole team.
   shared, even after it is shared. Once it is shared, any Admin can remove it.
   An owner who is not an Admin asks an Admin to remove their connection.
 - **A private connection is its owner's alone.** An Admin who is not its owner
-  cannot use it, share it or remove it.
+  cannot use it, share it or remove it. There is no Admin exception, for people
+  or agents.
 - **An Admin can remove any shared connection.** An Admin can use and remove a
   connection that is not private, even one they did not connect.
 
@@ -62,8 +63,8 @@ An agent in a Task gets credentials only when all of these are true:
   selection when a Task should reach fewer accounts. See
   [Agents](/use/tasks).
 - **Everyone it acts for may use the connection.** The person sending the
-  message and the Task's owner must each be allowed to use it. An agent never gets
-  the Admin exception.
+  message and the Task's owner must each be allowed to use it. Being an Admin
+  changes nothing here: no one but its owner can use a personal connector.
 - **For cloud credentials, everyone it acts for is an Admin or Editor.** This
   covers cloud keys, tokens and kubeconfigs.
 

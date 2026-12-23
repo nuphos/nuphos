@@ -98,6 +98,7 @@ import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.data.AgentRuntimeApi
+import ai.nuphos.android.data.BotActions
 import ai.nuphos.android.data.NubieOnboardingImport
 import ai.nuphos.android.data.OnboardingBotChat
 import ai.nuphos.android.data.OnboardingLanguage
@@ -121,7 +122,6 @@ private val deskTurn = TourMotion.Timing(0.92, CubicBezierEasing(0.65f, 0f, 0.35
 
 private const val STICKER = 42
 private const val FACE = 104
-private val faces = BotAvatars.files.map { it.removeSuffix(".svg") }
 
 /** "09-frida" is Frida; "01-vermeer-girl" is Vermeer Girl. As iOS `ClaimFlow.defaultName`. */
 internal fun defaultBotName(face: String): String {
@@ -198,6 +198,10 @@ internal fun ClaimPage(
     var connectingAi by remember { mutableStateOf(false) }
     var aiRuntime by remember { mutableStateOf<AgentRuntime?>(null) }
     val jobs = remember { arrayOfNulls<Job>(2) } // provisioning, picking
+    // The faces the workspace can pick, read once it is known; null lists every bundled face, as New Bot does.
+    var pickable by remember { mutableStateOf<Set<String>?>(null) }
+    // Read when used, as selectedAvatar(), so provisioning sees the list it has just read.
+    fun shownFaces() = BotAvatars.offered(pickable)
 
     // The animation each kind of change is made with, as iOS's `withAnimation` and `.animation(_:value:)`.
     var phase by remember { mutableStateOf<TourMotion>(TourMotion.None) }
@@ -237,7 +241,7 @@ internal fun ClaimPage(
         // iOS's `.animation(_:value: ready)` makes this easeInOut 0.3.
         phase = m(TourMotion.easeInOut(0.3)); lightMotion = phase
         ready = true
-        if (face.isEmpty()) pick(faces.random())
+        if (face.isEmpty()) BotAvatars.draw(pickable)?.let { pick(it) }
     }
 
     /** The animation still takes about fourteen seconds. Ready waits for both that and the computer. */
@@ -318,6 +322,9 @@ internal fun ClaimPage(
                     try {
                         val team = resolveTeam(tokenValue)
                         teamId = team.id
+                        pickable = BotActions.pickableFaces(tokenValue, team.id)
+                        // A face picked while the list was read may be one the workspace can't pick, and the backend would refuse it.
+                        if (face.isNotEmpty() && face !in shownFaces()) BotAvatars.draw(pickable)?.let { pick(it) }
                         runtime = waitForOpenCode(tokenValue, team.id)
                         revealIfReady()
                     } catch (e: CancellationException) {
@@ -445,7 +452,7 @@ internal fun ClaimPage(
                 })
             }
             val asset = if (naming) face else displayedSticker
-            if (asset in faces && turn > 0.99f) {
+            if (BotAvatars.named(asset) != null && turn > 0.99f) {
                 val x = lerp(boxLeft + spot.x, width.value / 2, namingP)
                 val y = lerp(spot.y, FACE / 2f + 16, namingP)
                 val faceLabel = stringResource(R.string.onboarding_claim_face)
@@ -482,7 +489,7 @@ internal fun ClaimPage(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
             modifier = Modifier.height(124.dp).bleed(24.dp).testTag("onboarding.claim.faces"),
         ) {
-            items(faces, key = { it }) { file ->
+            items(shownFaces(), key = { it }) { file ->
                 val on = face == file
                 val label = defaultBotName(file)
                 Box(

@@ -37,6 +37,7 @@ export async function deliverWaitingAnswers(sessionId: string, claimedOnly = fal
       message,
       cause,
       resetsAt,
+      renewUrl,
       deliveringAt: held,
     } of conversation.waitingAnswers) {
       const key = `${sessionId}:${requestId}`
@@ -129,7 +130,11 @@ export async function deliverWaitingAnswers(sessionId: string, claimedOnly = fal
         // Not taken by a turn at all: released for the next trigger.
         async () => {
           inFlight.delete(key)
-          await keepWaitingAnswer(sessionId, message, cause, resetsAt, deliveringAt)
+          await keepWaitingAnswer(sessionId, message, cause, {
+            resetsAt,
+            renewUrl,
+            claim: deliveringAt,
+          })
         },
       )
     }

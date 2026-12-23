@@ -57,6 +57,7 @@ const {
   awaitPreviewDecision,
   findPreviewWaitByRef,
   listPendingPreviewWaits,
+  ownCardRef,
   previewToolCall,
   registerPreviewWait,
   resetLocalPreviewWaits,
@@ -285,6 +286,29 @@ describe('preview decision waiter', () => {
       (await listPendingPreviewWaits('actor-1', 'conversation-1')).map((wait) => wait.kind),
     ).toEqual(['permission-grant'])
     expect(await listPendingPreviewWaits('actor-2', 'conversation-1')).toHaveLength(1)
+  })
+
+  test('a new message leaves a card Nuphos shows itself waiting for its answer', async () => {
+    const card = await registerPreviewWait({
+      userId: 'actor-1',
+      sessionId: 'conversation-2',
+      kind: 'agent-permission',
+      ref: ownCardRef(),
+    })
+
+    await registerPreviewWait({
+      userId: 'actor-1',
+      sessionId: 'conversation-2',
+      kind: 'agent-permission',
+      ref: 'tool-1',
+    })
+
+    expect(
+      await supersedePendingAgentPermissions({ userId: 'actor-1', sessionId: 'conversation-2' }),
+    ).toBe(1)
+    expect(
+      (await listPendingPreviewWaits('actor-1', 'conversation-2')).map((wait) => wait.waitId),
+    ).toEqual([card.waitId])
   })
 
   test('uses runtime decisions when Redis routing is unavailable', async () => {

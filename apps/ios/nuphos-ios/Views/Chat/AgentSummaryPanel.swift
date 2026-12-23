@@ -11,6 +11,7 @@ struct AgentSummaryPanel: View {
     var lead: AnyView?
     /// Under the Bot's questions: what it may use, as Desktop's Bot details has it.
     var access: AnyView?
+    var editTrigger: ((String) -> Void)? = nil
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -121,7 +122,8 @@ struct AgentSummaryPanel: View {
                         ForEach(triggers) { trigger in
                             Button { showTriggers = true } label: {
                                 summaryRow(trigger.name, subtitle: trigger.enabled ? trigger.schedule : "Paused", icon: "clock")
-                            }.buttonStyle(.plain).disabled(!session.canManage)
+                            }.buttonStyle(.plain)
+                            .accessibilityIdentifier("summary-trigger-\(trigger.id)")
                         }
                     }
                 }
@@ -169,12 +171,9 @@ struct AgentSummaryPanel: View {
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 if sizeClass != .regular {
-                    if isBotDetails {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-                    } else {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(action: close) { LucideIcon("x") }.accessibilityLabel("Close summary")
-                        }
+                    // Closing is at the top left with an X, as the Account sheet does.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: close) { LucideIcon("x") }.accessibilityLabel(isBotDetails ? "Close details" : "Close summary")
                     }
                 }
             }
@@ -205,7 +204,7 @@ struct AgentSummaryPanel: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar(.visible, for: .navigationBar)
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(placement: .cancellationAction) {
                             Button { selectedQuestion = nil } label: { LucideIcon("x") }
                                 .accessibilityLabel("Close question")
                         }
@@ -213,7 +212,8 @@ struct AgentSummaryPanel: View {
                 }
             }
             .sheet(isPresented: $showTriggers) {
-                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token)
+                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                     readOnly: !session.canManage, onEdit: editTrigger)
             }
         }
     }

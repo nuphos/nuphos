@@ -2,19 +2,21 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import { getSessionBypass } from './auto-mode/store'
-import { BOT_AVATARS } from './bot-avatars'
+import { FACE_NAME } from './bot-avatars'
+import { faceUnavailable } from './bot-faces'
 import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import {
   credentialSourceOf,
+  getConversation,
   getConversations,
   getConversationTranscriptForAgent,
   liveTurnTranscriptLine,
   updateBotSelf,
 } from './db'
 import { getLiveTurn } from './live-turn'
-import { renameConversationTool } from './tools-rename'
 import { createCoordinationTools } from './tools-coordination'
+import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
 import { withLabel } from './tools-skilled/labeling'
 
@@ -182,7 +184,7 @@ export function createSessionTools(
         'Finish initial setup only after the person confirms your ongoing responsibilities. Include complete standing instructions. Answer or withdraw remaining setup questions first.',
       ),
     name: z.string().trim().min(1).max(120).optional().describe('Your new name, 1–120 characters.'),
-    avatar: z.enum(BOT_AVATARS).optional().describe('Your new face, by name.'),
+    avatar: z.string().regex(FACE_NAME).optional().describe('Your new face, by name.'),
     instructions: botInstructions
       .optional()
       .describe('Your complete standing instructions, replacing the old ones. Empty clears them.'),
@@ -204,6 +206,12 @@ export function createSessionTools(
         }
 
         if (Object.keys(update).length === 0) return { error: 'Pass at least one field to change.' }
+        // A Bot keeps the face it already wears, as the avatar route does.
+        if (
+          (await faceUnavailable(teamId, avatar)) &&
+          (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
+        )
+          return { error: `The face ${String(avatar)} is not available to this team.` }
         if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
           return {
             error:
@@ -219,7 +227,11 @@ export function createSessionTools(
 
   const createBotShape = {
     name: z.string().trim().min(1).max(120).describe('Its name, 1–120 characters.'),
-    avatar: z.enum(BOT_AVATARS).optional().describe('Its face, by name; one is picked otherwise.'),
+    avatar: z
+      .string()
+      .regex(FACE_NAME)
+      .optional()
+      .describe('Its face, by name; one is picked otherwise.'),
     instructions: botInstructions
       .optional()
       .describe('Its standing instructions, in the second person.'),
@@ -235,6 +247,8 @@ export function createSessionTools(
       description: CREATE_BOT_DESCRIPTION,
       inputSchema: z.object(createBotShape),
       execute: async ({ name, avatar, instructions, public: visible = false }) => {
+        if (await faceUnavailable(teamId, avatar))
+          return { error: `The face ${String(avatar)} is not available to this team.` }
         // Never more access than the caller has, as create_thread does.
         const [bypass, maker] = await Promise.all([
           getSessionBypass(conversationId, userId),

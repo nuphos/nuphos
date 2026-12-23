@@ -6,6 +6,8 @@ import { personalCredentialsChanged } from '../../lib/query/account'
 import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
+import { customMcpSignInFailureReason } from './customMcpSignInError'
+
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
 /** Fired after the main process claims an OAuth grant, for what waits on a sign-in in the browser.
@@ -147,23 +149,28 @@ export function isRobinhoodConnectorEnabled(
 }
 
 /** Starts browser sign-in for a team's OAuth custom MCP server. */
+export type CustomMcpSignInResult = { ok: true } | { ok: false; reason?: string }
+
 export async function connectCustomMcpServer(
   teamId: string,
   serverId: string,
   options?: { silent?: boolean },
-): Promise<boolean> {
+): Promise<CustomMcpSignInResult> {
   try {
     const { authorizeUrl } = await api.atlasStartMcpServerOAuth(teamId, serverId)
 
     await api.appOpenExternal(authorizeUrl)
 
-    return true
+    return { ok: true }
   } catch (err) {
+    const reason = customMcpSignInFailureReason(err)
+
     if (!options?.silent) {
-      toast.apiError(t("Sign-in didn't finish. Try again."), err)
+      if (reason) toast.error(t("Sign-in didn't finish. Try again."), reason)
+      else toast.apiError(t("Sign-in didn't finish. Try again."), err)
     }
 
-    return false
+    return { ok: false, reason }
   }
 }
 

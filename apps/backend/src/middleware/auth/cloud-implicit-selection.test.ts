@@ -20,10 +20,10 @@ const list = (memberAllowList: string[]) => ({
   updatedAt: new Date(),
   updatedBy: 'owner',
 })
-// The first binding is the owner's private one; the second is shared with someone else.
+// The first binding is the owner's private one; the second is shared with the team.
 const privateId = new ObjectId()
 const sharedId = new ObjectId()
-const accessOf = [list(['owner']), list(['owner', 'teammate'])]
+const accessOf = [list(['owner']), list(['*'])]
 
 useByosAccount({
   listAwsBindingsForAccount: async () =>
@@ -40,7 +40,7 @@ useByosAccount({
     })),
 })
 
-type Role = 'ADMINISTRATOR' | 'EDITOR'
+type Role = 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER'
 
 function app(userId: string, teamRole: Role) {
   const root = new Hono<{ Variables: AwsAccountVariables & GcpProjectVariables }>()
@@ -70,10 +70,12 @@ const picked = async (path: string, userId: string, teamRole: Role) => {
 test('without a named role, an admin gets the shared AWS binding, not a 403 from the private one', async () => {
   expect(await picked('/aws/123456789012', 'admin', 'ADMINISTRATOR')).toBe(sharedId.toHexString())
   expect(await picked('/aws/123456789012', 'owner', 'EDITOR')).toBe(privateId.toHexString())
-  expect(await picked('/aws/123456789012', 'stranger', 'EDITOR')).toBe(403)
+  expect(await picked('/aws/123456789012', 'stranger', 'EDITOR')).toBe(sharedId.toHexString())
+  expect(await picked('/aws/123456789012', 'stranger', 'VIEWER')).toBe(403)
 })
 
 test('the same holds for a GCP project', async () => {
   expect(await picked('/gcp/p', 'admin', 'ADMINISTRATOR')).toBe(sharedId.toHexString())
-  expect(await picked('/gcp/p', 'stranger', 'EDITOR')).toBe(403)
+  expect(await picked('/gcp/p', 'stranger', 'EDITOR')).toBe(sharedId.toHexString())
+  expect(await picked('/gcp/p', 'stranger', 'VIEWER')).toBe(403)
 })

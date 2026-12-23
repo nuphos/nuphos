@@ -101,7 +101,7 @@ export function serializeTimelineEvents(
     let text: string
 
     if (event.kind === 'participant_invited')
-      text = `${actor.name} invited ${target.name} into this session`
+      text = `${actor.name} added ${target.name} to this task`
     else if (event.targetId === event.actorId) text = `${actor.name} left this session`
     else text = `${actor.name} removed ${target.name} from this session`
 

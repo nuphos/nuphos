@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { LayoutDashboard, LogOut, Settings, Users } from 'lucide-react'
+import { LogOut, Settings, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -7,20 +7,20 @@ import { waitingAccounts } from '../../app/accounts'
 import { signOutLocally } from '../../app/signOutLocally'
 import { t } from '../../i18n'
 import { Avatar } from '../Avatar'
-import { SidebarSearchButton } from '../session-search/SidebarSearchButton'
 import { SkeletonReveal } from '../SkeletonReveal'
 import { Kbd } from '../ui/kbd'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/menu'
-import { Tooltip } from '../ui/tooltip'
 import { toast } from '../ui/toast'
 
 import { SidebarAccountItems } from './account-items'
+import { usePublishSidebarHeaderControls } from './collapsed-header-store'
+import { SidebarHeaderTools } from './header-tools'
 import { SidebarHistoryButtons } from './history-buttons'
 import { SidebarToggleButton } from './nav-stack'
 import { TeamSwitcherMenu } from './team-switcher-menu'
 import type { TeamSwitcherActions } from './team-switcher-menu'
-import { SidebarStatsButton } from './SidebarStatsButton'
 
+import type { SidebarHeaderControls } from './collapsed-header-store'
 import type { ChatLookup, HistoryTimeline } from './historyRows'
 import type { SidebarStatsButtonProps } from './SidebarStatsButton'
 import type { AccountSummary, UserInfo } from '../../types'
@@ -60,21 +60,7 @@ export function SidebarHeaderBar({
         {onToggleCollapse && (
           <SidebarToggleButton collapsed={false} compact onClick={onToggleCollapse} />
         )}
-        {onSearch && <SidebarSearchButton onSearch={onSearch} />}
-        {stats && <SidebarStatsButton {...stats} />}
-        {stats && (
-          <Tooltip content={t('Boards')}>
-            <button
-              type="button"
-              aria-label={t('Boards')}
-              aria-pressed={stats.active === 'team.boards'}
-              className="titlebar-no-drag flex size-7 items-center justify-center rounded-md text-tertiary hover:bg-[var(--sidebar-overlay-hover)] aria-pressed:bg-[var(--sidebar-overlay-active)]"
-              onClick={() => stats.onSelect('team.boards')}
-            >
-              <LayoutDashboard className="size-[15px]" strokeWidth={1.5} />
-            </button>
-          </Tooltip>
-        )}
+        <SidebarHeaderTools onSearch={onSearch} stats={stats} />
       </div>
       <div className={stats ? '[&_button]:w-6' : undefined}>
         <SidebarHistoryButtons
@@ -88,6 +74,20 @@ export function SidebarHeaderBar({
       </div>
     </div>
   )
+}
+
+/**
+ * The sidebar's header. Collapsed, it goes with the sidebar and hands its
+ * controls to the titlebar instead (see CollapsedSidebarControls).
+ */
+export function SidebarHeader({
+  collapsed,
+  onToggleCollapse,
+  ...controls
+}: SidebarHeaderControls & { collapsed: boolean; onToggleCollapse?: () => void }) {
+  usePublishSidebarHeaderControls(collapsed, controls)
+
+  return collapsed ? null : <SidebarHeaderBar {...controls} onToggleCollapse={onToggleCollapse} />
 }
 
 /** Placeholder shown while the team segment is still loading; SkeletonReveal pulses it. */

@@ -17,6 +17,7 @@ usePosthog({
 const { recordTriggerRunFailure } = await import('./trigger-run-observability')
 const { RuntimeStateProbeError } = await import('@/lib/claude-code-preview/turn-diagnostics')
 const { OpenAbRpcError } = await import('@/lib/claude-code-preview/openab-acp-errors')
+const { CodexTurnFailedError } = await import('@/lib/claude-code-preview/codex-turn-failure')
 
 const trace = {
   requestId: 'r-1',
@@ -143,6 +144,60 @@ test('a provider subscription that has ended is not reported', () => {
   expect(captured).toHaveLength(0)
 })
 
+test('any other refusal the provider sent is not reported, whatever its wording', () => {
+  // Each form as a runtime relayed it in production, with the provider's own text anonymised.
+  const refusals = [
+    notice(
+      'The model provider refused the request: 403: {"message":"You have used your one-time free allowance. To keep using the API, buy a pass: https://example.com/dashboard#billing","type":"permission_error","code":"free_allowance_exhausted","billing_url":"https://example.com/dashboard#billing"}',
+    ),
+    notice(
+      'The model provider refused the request: 503: {"message":"The service is busy right now. Please try again in a moment.","type":"server_error","code":"upstream_busy","retry_after_s":20}',
+    ),
+    notice(
+      'The model provider refused the request: The service is busy right now. Please try again in a moment.',
+    ),
+    notice(
+      'you (example_user) have reached your weekly usage limit, upgrade for higher limits: https://ollama.com/upgrade or add usage credits: https://ollama.com/settings (ref: 00000000-0000-0000-0000-000000000000)\n> {"errorName":"APIError","service":"session"}',
+    ),
+    notice(
+      'The monthly spend cap on this API key has 0.03 USD left, which does not cover this request\'s prompt (0.85 USD) and one output token. Shorten the prompt, or raise the cap.\n> {"errorName":"provider.quota","service":"session"}',
+    ),
+    new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error\n> API error: 403 OpenCode Go: This model is not available in your country (HTTP 403, RegionError) · model not changed',
+      -32603,
+    ),
+  ]
+
+  for (const refusal of refusals) recordTriggerRunFailure(refusal, trace, 'agent.resource')
+
+  expect(captured).toHaveLength(0)
+})
+
+test("the same words from the backend's own error, not the runtime's, are still reported", () => {
+  recordTriggerRunFailure(
+    new Error('The model provider refused the request: 403: forbidden'),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Resource not found',
+      -32603,
+    ),
+    trace,
+    'agent.thread',
+  )
+  // A 400 usually means the request we built was malformed, and our shim's prefix alone says nothing about the cause.
+  for (const fault of [
+    'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.1: tool_use ids were found without tool_result blocks immediately after"}}',
+    'The model provider refused the request: fetch failed',
+    'The model provider refused the request: The model failed mid-stream.',
+  ])
+    recordTriggerRunFailure(notice(fault), trace, 'agent.thread')
+
+  expect(captured).toHaveLength(5)
+})
+
 test('a busy runtime is not reported: the message waits and runs after the turn ahead', () => {
   // The runtime names what it is busy with; the refusal carries that label.
   for (const label of ['Running tools…', 'Responding…', 'Reading or updating session settings…'])
@@ -169,6 +224,28 @@ test("the user's own setup is not reported: a conversation too long, or a model 
     ),
     trace,
     'agent.thread',
+  )
+  // A model the provider does not serve in the user's country, or does not serve at all, as logged in production.
+  recordTriggerRunFailure(
+    notice(
+      'This model is not available in your country\n> {"errorName":"APIError","service":"session"}',
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new CodexTurnFailedError(
+      "invalid params, code: 2013, msg: invalid params, unknown model 'gpt-6.3-astra' (2013)",
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new CodexTurnFailedError(
+      '{"error":{"message":"CC Switch local proxy failed while handling Codex endpoint /responses. Provider: OpenCode Go; model: gpt-6.3-astra; upstream_status: HTTP 400; cause: Model gpt-6.3-astra isn\'t included in OpenCode Go. See the models it includes at https://opencode.ai/console/go.","type":"server_error","code":"cc_switch_upstream_error"}}',
+    ),
+    trace,
+    'agent.resource',
   )
 
   expect(captured).toHaveLength(0)

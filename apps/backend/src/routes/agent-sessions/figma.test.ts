@@ -138,9 +138,9 @@ describe('session-scoped Figma execution', () => {
       expect(calls).toHaveLength(0)
     },
   )
-  test('denies member access removed after selection', async () => {
-    allowList = ['another-member', 'someone-else']
-    expect((await execute()).status).toBe(403)
+  test('hides a binding its owner made private after selection', async () => {
+    allowList = ['someone-else']
+    expect((await execute()).status).toBe(404)
     expect(calls).toHaveLength(0)
   })
   test('a missing allow-list fails closed', async () => {

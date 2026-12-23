@@ -7,6 +7,7 @@ import '@/otel/bootstrap'
 
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
+import { seedBotFaces } from '@/lib/agent/bot-faces'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
 import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
@@ -90,6 +91,7 @@ assertRegistryInvariants()
 // duplicate records in on a fresh deploy. Index-spec conflicts (Mongo 85/86) are tolerated per
 // group (see tolerateIndexConflict); anything else fails the boot.
 await setupIndexes()
+await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await recoverDashboardPanelExecutions()

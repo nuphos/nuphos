@@ -1,5 +1,9 @@
 export type WebhookEvent =
-  'session.turn.completed' | 'session.turn.failed' | 'session.input_required' | 'task.reported'
+  | 'session.started'
+  | 'session.turn.completed'
+  | 'session.turn.failed'
+  | 'session.input_required'
+  | 'task.reported'
 
 export type WebhookAttempt = {
   at: string
@@ -24,7 +28,12 @@ export type TeamWebhook = {
   updatedAt: string
 }
 
-export type WebhookListing = { webhooks: TeamWebhook[]; events: WebhookEvent[] }
+export type WebhookListing = {
+  webhooks: TeamWebhook[]
+  /** Frozen for old builds; a backend that has `allEvents` lists the rest there. */
+  events: WebhookEvent[]
+  allEvents?: WebhookEvent[]
+}
 
 export type WebhookInput = {
   name: string

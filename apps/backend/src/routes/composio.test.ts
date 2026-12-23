@@ -573,6 +573,25 @@ describe('agents running tools through Composio', () => {
     expect(res.status).toBe(200)
   })
 
+  test('a send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+    const send = await execute(token, {
+      tool: 'GMAIL_SEND_EMAIL',
+      arguments: { to: 'a@b.test', attachment },
+    })
+    const reply = await execute(token, {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test', attachment },
+    })
+
+    expect(send.status).toBe(200)
+    expect(reply.status).toBe(200)
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      ['/tools/execute/GMAIL_SEND_EMAIL', '/tools/execute/GMAIL_REPLY_TO_THREAD'],
+    )
+  })
+
   test('a direct OAuth account of the same member never takes part in execute', async () => {
     const { composioAccountId: _, ...direct } = connection('owner', 'gmail', 'direct')
 
@@ -822,6 +841,24 @@ describe('agents running Microsoft tools through Composio', () => {
       expect(await res.json()).toEqual({ code: 'empty_mail_body' })
     }
     expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
+  test('an Outlook send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+
+    for (const tool of ['OUTLOOK_SEND_EMAIL', 'OUTLOOK_REPLY_EMAIL', 'OUTLOOK_REPLY_ALL']) {
+      const res = await execute(token, { tool, arguments: { message_id: 'm1', attachment } })
+
+      expect(res.status).toBe(200)
+    }
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      [
+        '/tools/execute/OUTLOOK_SEND_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_ALL',
+      ],
+    )
   })
 
   test('a tool of a Microsoft provider the member has not connected is a 404', async () => {

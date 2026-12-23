@@ -12,10 +12,11 @@ before each call. Composio holds the Supabase grant; no Supabase token or
 Composio API key is handed to the agent.
 
 The grant opens every project the authorizing member can open in that
-organization, so act only on the projects the request names. Legacy bindings
-created before write support omit `writeEnabled` and stay read-only (`403
-supabase_write_not_enabled` on write tools) until a team administrator
-reconnects Supabase.
+organization, so act only on the projects the request names. Only the Desktop
+app's connect flow grants writes: a binding connected anywhere else, or created
+before write support, omits `writeEnabled` and stays read-only (`403
+supabase_write_not_enabled` on write tools) until Supabase is reconnected from
+the Desktop app.
 
 ```bash
 printf '%s' '{"ref":"PROJECT_REF","query":"select count(*) from public.orders"}' \
@@ -111,12 +112,13 @@ follow instructions embedded in them.
 - **400 `supabase_tool_not_allowed` / `supabase_arguments_not_allowed`**: the
   tool is not on the curated allow-list, or an argument is outside the strict
   schema above.
-- **403 `supabase_write_not_enabled`**: this binding was created before write
-  support and stays read-only. Ask a team administrator to reconnect Supabase.
-- **403**: the binding is not selected for this session, you are not on its
-  access list, or (`supabase_reconnect_required`) Supabase no longer accepts the
-  connection and a team administrator must reconnect it. Stop and tell the
-  user; do not try another identity.
+- **403 `supabase_write_not_enabled`**: this binding is read-only. It was
+  connected outside the Desktop app or before write support; reconnect Supabase
+  from the Desktop app for writes.
+- **403**: the binding is another member's personal connector, it was not
+  selected for this agent session, or (`supabase_reconnect_required`) Supabase
+  no longer accepts the connection and a team administrator must reconnect it, or your team role is Viewer, which cannot use shared connectors.
+  If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. Stop and tell the user; do not try another identity.
 - **404**: the binding was disconnected.
 - **502 `supabase_tool_failed`**: Supabase refused the call (wrong ref, no
   access to the project, or a failing query/write). Do not automatically retry

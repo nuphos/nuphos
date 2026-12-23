@@ -1,6 +1,6 @@
 import '@/routes/agent'
 
-import { beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -11,6 +11,7 @@ import {
 } from '@/lib/agent/bot-persona'
 import { hostedAvatarOwner } from '@/lib/identity/avatar-url'
 import { options } from '@/lib/test/credential-options-fixture'
+import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
@@ -142,7 +143,10 @@ useDb({
 const app = new Hono().route('/agent', agent)
 
 app.onError((error, c) =>
-  c.json({ error: error.message }, (error as { status?: 400 | 404 }).status ?? 500),
+  c.json(
+    { error: error.message, details: (error as { details?: unknown }).details },
+    (error as { status?: 400 | 404 }).status ?? 500,
+  ),
 )
 beforeEach(() => {
   left = []
@@ -161,6 +165,14 @@ beforeEach(() => {
   signedInAs = {}
   turns.length = 0
 })
+// Faces the team has not been given.
+const closed = new Set<string>()
+
+useBotFaces({
+  faceUnavailable: async (_team, name) => !!name && closed.has(name),
+  pickableFaces: async () => ['05-rembrandt', '07-ada'],
+})
+afterEach(() => closed.clear())
 const pick = (avatar: unknown, team = teamId, background?: unknown) =>
   app.request(`/agent/conversations/s1/avatar?teamId=${team}`, {
     method: 'PATCH',
@@ -471,6 +483,8 @@ test('every voice on offer can be picked for a new Bot', async () => {
   }
 })
 
+type Read = { current: string | null; overBy: Record<string, number> }
+
 const botPersona = (body: Record<string, unknown>) =>
   app.request(`/agent/bot-persona?teamId=${teamId}`, {
     method: 'POST',
@@ -483,13 +497,17 @@ test('Bot details reads which personality the instructions carry, without changi
   const read = await botPersona({ instructions })
 
   expect(read.status).toBe(200)
-  expect(await read.json()).toEqual({ current: 'coach' })
-  expect(await (await botPersona({ instructions: 'Starter.' })).json()).toEqual({ current: null })
+  expect(((await read.json()) as Read).current).toBe('coach')
   expect(
-    await (
-      await botPersona({ instructions: `Starter.\n\n${BOT_PERSONA_HEADING}:\nBe a pirate.` })
-    ).json(),
-  ).toEqual({ current: 'custom' })
+    ((await (await botPersona({ instructions: 'Starter.' })).json()) as Read).current,
+  ).toBeNull()
+  expect(
+    (
+      (await (
+        await botPersona({ instructions: `Starter.\n\n${BOT_PERSONA_HEADING}:\nBe a pirate.` })
+      ).json()) as Read
+    ).current,
+  ).toBe('custom')
 })
 
 test('picking a personality returns the instructions with only that section switched', async () => {
@@ -510,6 +528,32 @@ test('an unknown personality, a bad body or a result that is too long is rejecte
   expect((await botPersona({ instructions: 'x'.repeat(7900), persona: 'cheeky' })).status).toBe(400)
 })
 
+test('a too-long result reports the limit, the resulting length and the excess', async () => {
+  const instructions = 'x'.repeat(7900)
+  const expected = `${instructions}\n\n${botPersonaInstructions('cheeky')}`.length
+  const response = await botPersona({ instructions, persona: 'cheeky' })
+  const { error, details } = (await response.json()) as { error: string; details: unknown }
+
+  expect(response.status).toBe(400)
+  expect(details).toEqual({ limit: 8000, length: expected, overBy: expected - 8000 })
+  expect(error).toContain(`${expected} characters`)
+})
+
+test('reading the personality also says how far each one would go past the limit', async () => {
+  const instructions = 'x'.repeat(7900)
+  const { overBy } = (await (await botPersona({ instructions })).json()) as Read
+
+  for (const persona of ['gentle', 'professional', 'concise', 'coach', 'cheeky'] as const) {
+    const length = `${instructions}\n\n${botPersonaInstructions(persona)}`.length
+
+    expect(overBy[persona]).toBe(Math.max(0, length - 8000))
+  }
+  expect(overBy.cheeky).toBeGreaterThan(0)
+  expect(
+    ((await (await botPersona({ instructions: 'Starter.' })).json()) as Read).overBy.cheeky,
+  ).toBe(0)
+})
+
 test('a voice without onboarding adds nothing, and an unknown voice is rejected', async () => {
   expect((await createBot({ persona: 'gentle' })).status).toBe(201)
   expect(shells[0]?.instructions).toBeUndefined()
@@ -519,4 +563,29 @@ test('a voice without onboarding adds nothing, and an unknown voice is rejected'
 test('unknown starters and invalid onboarding values are rejected', async () => {
   expect((await createBot({ starter: 'admin' })).status).toBe(400)
   expect((await createBot({ onboarding: 'yes' })).status).toBe(400)
+})
+
+test('a face the team has not been given is refused on every path that picks one', async () => {
+  closed.add('30-christmas-napoleon')
+  currentAvatar = '07-ada'
+  expect((await pick('30-christmas-napoleon')).status).toBe(400)
+  expect((await createBot({ avatar: '30-christmas-napoleon' })).status).toBe(400)
+  expect(saved).toEqual([])
+  expect(shells).toEqual([])
+  expect((await pick('05-rembrandt')).status).toBe(200)
+})
+
+test('the faces a team can pick are listed for the pickers', async () => {
+  const response = await app.request(`/agent/bot-faces?teamId=${teamId}`, {
+    headers: { authorization: 'Bearer test-token' },
+  })
+
+  expect(await response.json()).toEqual({ faces: ['05-rembrandt', '07-ada'] })
+})
+
+test('a Bot keeps a face that is no longer available until its owner picks another', async () => {
+  closed.add('30-christmas-napoleon')
+  currentAvatar = '30-christmas-napoleon'
+  expect((await pick('30-christmas-napoleon', teamId, 'sky')).status).toBe(200)
+  expect(saved).toEqual(['30-christmas-napoleon'])
 })
