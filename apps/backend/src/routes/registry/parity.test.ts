@@ -7,7 +7,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import declared from '@/routes/route-access.json'
 
-import { ALL_METHOD_ACCESS, currentAgentAnswers, ownAuthOf } from './current-policy'
+import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './current-policy'
 import { buildRegistry, renderRegistry } from './generate'
 
 import type { RouteAccess } from './types'
@@ -115,6 +115,14 @@ describe('generated route registry', () => {
   })
 
   test('routes that authenticate on their own carry their refine hook', () => {
+    // Every OWN_AUTH router still serves a route.
+    expect(
+      Object.keys(OWN_AUTH).filter(
+        (prefix) =>
+          !Object.values(routeMap).some((route) => ownAuthOf(route.path) === OWN_AUTH[prefix]),
+      ),
+    ).toEqual([])
+
     const missing = Object.entries(routeMap)
       .filter(([id, route]) => {
         const own = ownAuthOf(route.path)

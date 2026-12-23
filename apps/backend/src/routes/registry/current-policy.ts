@@ -46,14 +46,20 @@ export const ALL_METHOD_ACCESS: Readonly<
 }
 
 /**
- * Routers that authenticate tokens themselves instead of through `requireAuth`,
- * so `cliTokenDenied` does not apply. `/mcp` (`requireMcpAuth`) accepts every
- * CLI token and agent run; its refine hook limits what a Bot token may call.
+ * Routers that authenticate requests themselves instead of through
+ * `requireAuth`, so `cliTokenDenied` does not apply. Each lists the limited
+ * credentials it accepts; every other kind is denied there.
+ * - `/mcp` (`requireMcpAuth`) accepts every CLI token and agent run; its
+ *   refine hook limits what a Bot token may call.
+ * - `/admin` (`requireAdmin`) accepts an admin's session cookie only.
+ * - `/internal/claude-code-runtime-skills` accepts its own runtime-skills token only.
  */
 export const OWN_AUTH: Readonly<
-  Record<string, { accepts: readonly LimitedCredentialKind[]; refine: RefineHookName }>
+  Record<string, { accepts: readonly LimitedCredentialKind[]; refine?: RefineHookName }>
 > = {
   '/mcp': { accepts: ['personal', 'agent', 'run', 'bot'], refine: 'mcpTool' },
+  '/admin': { accepts: [] },
+  '/internal/claude-code-runtime-skills': { accepts: [] },
 }
 
 /** The `OWN_AUTH` entry whose router serves this path. */
@@ -127,9 +133,14 @@ function answersFor(verb: string, path: string): Record<LimitedCredentialKind, A
   }
   const own = ownAuthOf(path)
 
-  for (const kind of own?.accepts ?? []) answers[kind] = 'allow'
+  if (!own) return answers
 
-  return answers
+  return Object.fromEntries(
+    Object.keys(answers).map((kind) => [
+      kind,
+      own.accepts.includes(kind as LimitedCredentialKind) ? 'allow' : 'deny',
+    ]),
+  ) as Record<LimitedCredentialKind, AgentAnswer>
 }
 
 export type CurrentPolicy = {
