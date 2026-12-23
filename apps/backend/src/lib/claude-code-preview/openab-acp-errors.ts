@@ -5,6 +5,8 @@ import {
   runtimeUsageExhaustedMessage,
   isRuntimeAuthRequired,
   RUNTIME_AUTH_REQUIRED_MESSAGE,
+  subscriptionRenewMessage,
+  subscriptionRenewUrl,
 } from './acp-refusal-notice'
 
 import type { AcpAdapterError } from './acp-refusal-notice'
@@ -57,9 +59,11 @@ export function turnFailureCause(error: unknown): TurnFailureCause {
 
 /** The sentence for a runtime that cannot bill a turn — signed out or out of usage — or undefined. */
 export function runtimeProductStateMessage(error: unknown): string | undefined {
-  return isRuntimeAuthRequired(error)
-    ? RUNTIME_AUTH_REQUIRED_MESSAGE
-    : runtimeUsageExhaustedMessage(error)
+  if (!isRuntimeAuthRequired(error)) return runtimeUsageExhaustedMessage(error)
+  // Signing in again with the same account does not renew a lapsed plan.
+  const renewUrl = subscriptionRenewUrl(error)
+
+  return renewUrl ? subscriptionRenewMessage(renewUrl) : RUNTIME_AUTH_REQUIRED_MESSAGE
 }
 
 export function isSessionOutputSinkUnavailable(error: unknown): boolean {
