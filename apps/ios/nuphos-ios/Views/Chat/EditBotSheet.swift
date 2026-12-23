@@ -169,10 +169,11 @@ struct EditBotSheet: View {
             } placeholder: {
                 Circle().fill(Theme.muted.opacity(0.12)).frame(width: 56, height: 56)
             }
+            .background(AvatarBackground(name: tint))
         } else {
             Image(BotAvatars.asset(named: face) ?? "").resizable().scaledToFit()
                 .padding(5).frame(width: 56, height: 56)
-                .background(Circle().fill(Theme.avatarBackground(tint)))
+                .background(AvatarBackground(name: tint))
         }
     }
 

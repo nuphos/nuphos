@@ -99,7 +99,8 @@ fun BotFace(file: String, size: Dp, modifier: Modifier = Modifier) {
 /** A Bot's current picture at a fixed size: its uploaded photo when it has one, otherwise its face on its background. */
 @Composable
 fun BotPhotoPreview(face: String, photoUrl: String?, background: String?, size: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(size).clip(CircleShape).background(avatarBackground(background), CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
+        AvatarBackground(background, Modifier.fillMaxSize())
         if (photoUrl != null) {
             AsyncImage(model = photoUrl, imageLoader = agentImageLoader(), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
