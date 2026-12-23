@@ -69,7 +69,7 @@ struct EditBotSheet: View {
                         }
                     }
                     field("Background") {
-                        HStack(spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 30, maximum: 30), spacing: 10)], alignment: .leading, spacing: 10) {
                             ForEach(tints, id: \.self) { option in
                                 Button { tint = option } label: {
                                     AvatarBackground(name: option).frame(width: 30, height: 30)
