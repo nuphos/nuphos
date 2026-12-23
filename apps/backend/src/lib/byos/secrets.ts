@@ -226,10 +226,8 @@ export const { seal: encryptCloudflareApiKey, open: decryptCloudflareApiKey } = 
 export const { seal: encryptCustomMcpSecret, open: decryptCustomMcpSecret } = sealers.customMcp
 export const { seal: encryptGithubSecret, open: decryptGithubSecret } = sealers.github
 export const { seal: encryptGitlabSecret, open: decryptGitlabSecret } = sealers.gitlab
-export const {
-  seal: encryptGoogleOAuthClientSecret,
-  open: decryptGoogleOAuthClientSecret,
-} = sealers.googleOAuthClient
+export const { seal: encryptGoogleOAuthClientSecret, open: decryptGoogleOAuthClientSecret } =
+  sealers.googleOAuthClient
 export const { seal: encryptGrafanaSecret, open: decryptGrafanaSecret } = sealers.grafana
 export const { seal: encryptHetznerToken, open: decryptHetznerToken } = sealers.hetzner
 export const { seal: encryptInstaboxSecret, open: decryptInstaboxSecret } = sealers.instabox
