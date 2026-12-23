@@ -53,7 +53,10 @@ test('parameters that only pick a view of the page are kept', () => {
 })
 
 test('a page without a query string is reported as it is', () => {
-  const location = { pathname: '/teams/team1/inbox', href: 'https://app.example.test/teams/team1/inbox' }
+  const location = {
+    pathname: '/teams/team1/inbox',
+    href: 'https://app.example.test/teams/team1/inbox',
+  }
 
   assert.deepEqual(pageviewLocation(location), location)
 })
