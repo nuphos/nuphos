@@ -106,6 +106,7 @@ enum BotAvatars {
         case "cursor": "logo-cursor"
         case "codebuddy": "logo-codebuddy"
         case "minimax": "logo-minimax"
+        case "copilot": "logo-copilot"
         default: nil
         }
     }
