@@ -222,6 +222,8 @@ A Bot can wear a photo instead of a face and a background.
 
 The photo takes effect right away, without **Save**.
 
+On iPhone and Android, you can also upload a photo from the Nuphos mobile app. Open the Bot, select **Edit Bot**, then next to **Photo** select **Choose photo** (or **Change photo** if the Bot already wears one) and pick an image from your photo library. The app uses the center square of the image, so there is no crop step, and it can't take a new picture with the camera. As on desktop, the photo takes effect right away, without **Save**. Picking a face afterward replaces the photo.
+
 ## Control which faces a team can pick
 
 Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls. They only work when `ATLAS_ADMIN_TEAM_ID` is set to your team's ID, and they read your login token from the `nuphos_token` cookie.

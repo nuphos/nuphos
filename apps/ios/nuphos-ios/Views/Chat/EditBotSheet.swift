@@ -1,7 +1,9 @@
+import PhotosUI
 import SwiftUI
 
 /// A Bot's owner edits what Desktop's Edit Bot does: name, character, the tint
-/// it sits on, and its instructions. Save sends only what changed.
+/// it sits on, and its instructions. Save sends only what changed. A photo is the
+/// exception: like Desktop, it is uploaded and takes effect at once.
 struct EditBotSheet: View {
     let title: String
     let avatar: String
@@ -9,6 +11,7 @@ struct EditBotSheet: View {
     let instructions: String
     let save: (_ title: String?, _ face: (avatar: String, background: String)?, _ instructions: String?) async throws -> Void
     let pickableFaces: () async -> Set<String>?
+    let uploadPhoto: (_ image: Data) async throws -> String
     @Environment(\.dismiss) private var dismiss
     @State private var pickable: Set<String>?
     @State private var name: String
@@ -17,25 +20,34 @@ struct EditBotSheet: View {
     @State private var text: String
     @State private var saving = false
     @State private var failure: String?
+    /// The face the Bot wears now: what it came in with, or the photo uploaded since.
+    @State private var current: String
+    @State private var photoItem: PhotosPickerItem?
+    @State private var uploading = false
+    @State private var photoFailure: String?
 
     /// A Bot keeps the face it already wears, even when the team can no longer pick it.
     private var faces: [String] {
         BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
             .filter { (pickable?.contains($0) ?? true) || $0 == avatar }
     }
+    private var photoURL: URL? { BotAvatars.uploadedURL(face, apiBase: NuphosAPI.baseURL) }
     private let tints = ["none"] + BotAvatars.backgrounds.keys.sorted { BotAvatars.backgroundHex($0) < BotAvatars.backgroundHex($1) }
 
     init(title: String, avatar: String, background: String?, instructions: String?,
          pickableFaces: @escaping () async -> Set<String>?,
+         uploadPhoto: @escaping (Data) async throws -> String,
          save: @escaping (String?, (avatar: String, background: String)?, String?) async throws -> Void) {
         self.title = title
         self.avatar = avatar
         self.background = background ?? "none"
         self.instructions = instructions ?? ""
         self.pickableFaces = pickableFaces
+        self.uploadPhoto = uploadPhoto
         self.save = save
         _name = State(initialValue: title)
         _face = State(initialValue: avatar)
+        _current = State(initialValue: avatar)
         _tint = State(initialValue: background ?? "none")
         _text = State(initialValue: instructions ?? "")
     }
@@ -53,6 +65,17 @@ struct EditBotSheet: View {
                             .frame(height: 44)
                             .background(Theme.muted.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
+                    field("Photo") {
+                        HStack(spacing: 14) {
+                            photoPreview
+                            PhotosPicker(selection: $photoItem, matching: .images) {
+                                Text(photoURL == nil ? LocalizedStringKey("Choose photo") : LocalizedStringKey("Change photo"))
+                            }
+                            .disabled(uploading || saving)
+                            .accessibilityIdentifier("edit-bot-photo")
+                            if uploading { ProgressView() }
+                        }
+                    }
                     field("Character") {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 10) {
                             ForEach(faces, id: \.self) { option in
@@ -68,17 +91,20 @@ struct EditBotSheet: View {
                             }
                         }
                     }
-                    field("Background") {
-                        HStack(spacing: 10) {
-                            ForEach(tints, id: \.self) { option in
-                                Button { tint = option } label: {
-                                    Circle().fill(Theme.avatarBackground(option)).frame(width: 30, height: 30)
-                                        .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
-                                        .overlay(Circle().stroke(option == tint ? Theme.heading : .clear, lineWidth: 2).padding(-3))
+                    // A photo covers the whole disc, so there is no tint to pick behind it.
+                    if photoURL == nil {
+                        field("Background") {
+                            HStack(spacing: 10) {
+                                ForEach(tints, id: \.self) { option in
+                                    Button { tint = option } label: {
+                                        Circle().fill(Theme.avatarBackground(option)).frame(width: 30, height: 30)
+                                            .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                                            .overlay(Circle().stroke(option == tint ? Theme.heading : .clear, lineWidth: 2).padding(-3))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(option)
+                                    .accessibilityAddTraits(option == tint ? .isSelected : [])
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(option)
-                                .accessibilityAddTraits(option == tint ? .isSelected : [])
                             }
                         }
                     }
@@ -101,18 +127,28 @@ struct EditBotSheet: View {
             }
             .background(Theme.canvas)
             .task { pickable = await pickableFaces() }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                photoItem = nil
+                Task { await upload(item) }
+            }
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { commit() }.disabled(trimmed.isEmpty || trimmed.count > 120 || saving)
+                    Button("Save") { commit() }.disabled(trimmed.isEmpty || trimmed.count > 120 || saving || uploading)
                 }
             }
             .alert("Could not save Bot", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(failure ?? "")
+            }
+            .alert("Could not update photo", isPresented: Binding(get: { photoFailure != nil }, set: { if !$0 { photoFailure = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(photoFailure ?? "")
             }
         }
         .presentationDetents([.large])
@@ -125,13 +161,46 @@ struct EditBotSheet: View {
         }
     }
 
+    /// The Bot's photo, or the face it wears while it has none.
+    @ViewBuilder private var photoPreview: some View {
+        if let url = photoURL {
+            CachedAsyncImage(url: url) { image in
+                image.resizable().scaledToFill().frame(width: 56, height: 56).clipShape(Circle())
+            } placeholder: {
+                Circle().fill(Theme.muted.opacity(0.12)).frame(width: 56, height: 56)
+            }
+        } else {
+            Image(BotAvatars.asset(named: face) ?? "").resizable().scaledToFit()
+                .padding(5).frame(width: 56, height: 56)
+                .background(Circle().fill(Theme.avatarBackground(tint)))
+        }
+    }
+
+    private func upload(_ item: PhotosPickerItem) async {
+        uploading = true
+        defer { uploading = false }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = ImageAttachment.avatar(from: data) else {
+            photoFailure = String(localized: "This image could not be read.")
+            return
+        }
+        do {
+            let url = try await uploadPhoto(image)
+            face = url
+            current = url
+        } catch {
+            photoFailure = error.localizedDescription
+        }
+    }
+
     private func commit() {
         saving = true
         Task {
             do {
                 try await save(
                     trimmed == title ? nil : trimmed,
-                    face == avatar && tint == background ? nil : (face, tint),
+                    // A photo was saved when it was uploaded; only a catalog face or its tint is left to send.
+                    photoURL != nil || (face == current && tint == background) ? nil : (face, tint),
                     text == instructions ? nil : text
                 )
                 dismiss()

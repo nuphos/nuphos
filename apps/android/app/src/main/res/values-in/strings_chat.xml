@@ -221,4 +221,6 @@
     <string name="chat_bot_edit_instructions">Instruksi</string>
     <string name="chat_bot_edit_instructions_placeholder">Beri tahu Bot ini cara bekerja…</string>
     <string name="chat_bot_edit_save_failed">Tidak dapat menyimpan Bot</string>
+    <string name="chat_bot_edit_photo">Foto</string>
+    <string name="chat_bot_edit_photo_failed">Tidak dapat memperbarui foto</string>
 </resources>

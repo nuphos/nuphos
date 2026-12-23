@@ -225,4 +225,6 @@
     <string name="chat_bot_edit_instructions">Instructions</string>
     <string name="chat_bot_edit_instructions_placeholder">Tell this Bot how to work…</string>
     <string name="chat_bot_edit_save_failed">Could not save Bot</string>
+    <string name="chat_bot_edit_photo">Photo</string>
+    <string name="chat_bot_edit_photo_failed">Could not update photo</string>
 </resources>

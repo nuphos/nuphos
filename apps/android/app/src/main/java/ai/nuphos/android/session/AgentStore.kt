@@ -929,6 +929,27 @@ class AgentStore(
         loadChannels()
     }
 
+    /**
+     * Gives a Bot a photo for a face. It takes effect at once, without Edit Bot's Save, as on Desktop.
+     * Returns the URL the photo is served from.
+     */
+    suspend fun uploadBotPhoto(botId: String, image: ByteArray): String {
+        val team = selectedTeam?.id ?: throw NuphosApi.Failure.InvalidResponse
+        val workspace = workspaceRevision
+        val avatar = ai.nuphos.android.data.BotActions.uploadPhoto(token, team, botId, image)
+        if (!disposed && selectedTeam?.id == team && workspaceRevision == workspace) {
+            ai.nuphos.android.model.BotFaces.learn(botId, avatar, null)
+            fun updated(rows: List<AgentConversation>) = rows.map {
+                if (it.sessionId == botId && (it.teamId ?: team) == team) it.copy(avatar = avatar, avatarBackground = null) else it
+            }
+            bots = updated(bots)
+            conversations = updated(conversations)
+            reload()
+            loadChannels()
+        }
+        return avatar
+    }
+
     /** The owner's own Bot, listed and not archived. Its chats go with it. */
     fun canArchiveBot(botId: String) = botRow(botId)?.let { bot ->
         selectedTeam != null && bot.isBot && !bot.isArchived && bot.isOwner == true && bot.readOnly != true

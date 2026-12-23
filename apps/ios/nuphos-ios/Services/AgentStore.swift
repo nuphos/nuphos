@@ -713,6 +713,15 @@ final class AgentStore {
         await reload(afterChange: true)
     }
 
+    /// Gives a Bot a photo for a face. It takes effect at once, without Edit Bot's Save, as on Desktop.
+    /// Returns the URL the photo is served from.
+    func uploadBotPhoto(_ botId: String, image: Data) async throws -> String {
+        guard let team = selectedTeam?.id else { throw NuphosAPI.Failure.invalidResponse }
+        let avatar = try await AgentChatAPI.uploadAvatar(token: token, teamId: team, sessionId: botId, image: image)
+        await reload(afterChange: true)
+        return avatar
+    }
+
     func loadNewModelConfig() async {
         guard let team = selectedTeam, let runtime = newConversationRuntime, canConfigureNewModel else {
             newModelConfig = nil

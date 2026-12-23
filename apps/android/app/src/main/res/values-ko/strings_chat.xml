@@ -221,4 +221,6 @@
     <string name="chat_bot_edit_instructions">지침</string>
     <string name="chat_bot_edit_instructions_placeholder">이 Bot이 어떻게 일할지 알려 주세요…</string>
     <string name="chat_bot_edit_save_failed">Bot을 저장하지 못했습니다</string>
+    <string name="chat_bot_edit_photo">사진</string>
+    <string name="chat_bot_edit_photo_failed">사진을 업데이트할 수 없습니다</string>
 </resources>
