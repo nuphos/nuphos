@@ -25,6 +25,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let codebuddy = Self(rawValue: "codebuddy")
         static let minimax = Self(rawValue: "minimax")
         static let copilot = Self(rawValue: "copilot")
+        static let omp = Self(rawValue: "omp")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -148,6 +149,7 @@ extension RuntimeInstance.Provider {
         case "codebuddy": "CodeBuddy"
         case "minimax": "MiniMax Code"
         case "copilot": "GitHub Copilot"
+        case "omp": "Oh My Pi"
         case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
