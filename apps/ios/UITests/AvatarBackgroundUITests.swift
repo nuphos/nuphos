@@ -6,6 +6,8 @@ final class AvatarBackgroundUITests: XCTestCase {
     private var live: URL?
     /// Sky (`avatar.sky`, #D6E6F7) in light mode.
     private let sky: (Int, Int, Int) = (0xD6, 0xE6, 0xF7)
+    /// The holly leaves of the Winter grove scene (`#20614D`); no tint is anywhere near it.
+    private let holly: (Int, Int, Int) = (0x20, 0x61, 0x4D)
 
     override func tearDown() {
         if let live { try? FileManager.default.removeItem(at: live) }
@@ -19,8 +21,16 @@ final class AvatarBackgroundUITests: XCTestCase {
         XCTAssertGreaterThan(tinted.chat, plain.chat + 40, "chat: \(tinted.chat) sky pixels vs \(plain.chat) with None")
     }
 
-    /// Pixels of the Sky tint on the chat list, then in the opened chat.
-    private func skyPixels(background: String?) throws -> (list: Int, chat: Int) {
+    /// The Winter grove scene is drawn behind the character, as on Desktop, not a white disc (#7850).
+    func testWinterGroveSceneShowsInListAndChat() throws {
+        let plain = try skyPixels(background: nil, color: holly)
+        let scene = try skyPixels(background: "winter-grove", color: holly)
+        XCTAssertGreaterThan(scene.list, plain.list + 20, "list: \(scene.list) holly pixels vs \(plain.list) with None")
+        XCTAssertGreaterThan(scene.chat, plain.chat + 20, "chat: \(scene.chat) holly pixels vs \(plain.chat) with None")
+    }
+
+    /// Pixels of a color on the chat list, then in the opened chat.
+    private func skyPixels(background: String?, color: (Int, Int, Int)? = nil) throws -> (list: Int, chat: Int) {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         let file = fixture.deletingLastPathComponent().appending(path: "avatar-background-\(UUID().uuidString).json")
@@ -66,16 +76,16 @@ final class AvatarBackgroundUITests: XCTestCase {
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        let list = count(in: app, shot: "list-\(background ?? "none")")
+        let list = count(in: app, shot: "list-\(background ?? "none")", color: color ?? sky)
         row.tap()
         XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 10))
         sleep(1)
-        let opened = count(in: app, shot: "chat-\(background ?? "none")")
+        let opened = count(in: app, shot: "chat-\(background ?? "none")", color: color ?? sky)
         app.terminate()
         return (list, opened)
     }
 
-    private func count(in app: XCUIApplication, shot name: String) -> Int {
+    private func count(in app: XCUIApplication, shot name: String, color: (Int, Int, Int)) -> Int {
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = "avatar-background-" + name
@@ -95,8 +105,8 @@ final class AvatarBackgroundUITests: XCTestCase {
         guard drawn else { return 0 }
         var matches = 0
         for offset in stride(from: 0, to: pixels.count, by: 4)
-        where abs(Int(pixels[offset]) - sky.0) <= 4 && abs(Int(pixels[offset + 1]) - sky.1) <= 4
-            && abs(Int(pixels[offset + 2]) - sky.2) <= 4 {
+        where abs(Int(pixels[offset]) - color.0) <= 4 && abs(Int(pixels[offset + 1]) - color.1) <= 4
+            && abs(Int(pixels[offset + 2]) - color.2) <= 4 {
             matches += 1
         }
         return matches

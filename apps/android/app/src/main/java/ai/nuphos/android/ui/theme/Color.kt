@@ -67,9 +67,15 @@ private val AvatarBackgrounds = mapOf(
     "sky" to Color(0xFFD6E6F7), "mint" to Color(0xFFD3EEDF), "sage" to Color(0xFFE1E9D1), "slate" to Color(0xFFE1E4EA),
 )
 
-/** Swatch order in Edit Bot, matching iOS `EditBotSheet.tints` (`"none"` then tints sorted by hex). */
+/** Backgrounds drawn as an illustration (`assets/bot-avatar-backgrounds`) rather than a tint. */
+private val AvatarScenes = listOf("winter-grove")
+
+/** The bundled image of a picked scene; a tint, unset or a name this build doesn't know has none. */
+fun avatarScene(name: String?): String? = name?.takeIf { it in AvatarScenes }?.let { "bot-avatar-backgrounds/$it.svg" }
+
+/** Swatch order in Edit Bot, matching iOS `EditBotSheet.tints` (`"none"`, tints sorted by hex, then scenes). */
 val AvatarBackgroundOrder: List<String> = listOf("none") +
-    AvatarBackgrounds.entries.sortedBy { it.value.toArgb() and 0xFFFFFF }.map { it.key }
+    AvatarBackgrounds.entries.sortedBy { it.value.toArgb() and 0xFFFFFF }.map { it.key } + AvatarScenes
 
 /** The disc behind a Bot's character; none, unset or a tint this build doesn't know is white. */
 fun avatarBackground(name: String?): Color = name?.let { AvatarBackgrounds[it] } ?: Color.White
