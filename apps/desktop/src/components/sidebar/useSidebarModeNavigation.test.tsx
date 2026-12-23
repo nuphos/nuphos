@@ -195,7 +195,7 @@ test('switching to a Tasks page that is still loading does not open New Bot', as
   }
 })
 
-test('a Bots row that stays selected does not pull the sidebar back from a Tasks page that is still loading', async () => {
+test('a Bots row finishing its load does not pull the sidebar back from the Tasks page the user opened', async () => {
   const dom = new Window()
   const values = {
     window: dom,
@@ -216,12 +216,13 @@ test('a Bots row that stays selected does not pull the sidebar back from a Tasks
   const onPage = (page: SidebarPage) => pages.push(page)
   const ref = { current: null }
   let change: ((page: SidebarPage) => void) | undefined
-  const Probe = () => {
+  const Probe = ({ loading }: { loading: boolean }) => {
     change = useSidebarModeNavigation(
       onPage,
       [
         {
           title: 'Channels',
+          loading,
           items: [{ key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: true }],
         },
         { title: 'Tasks', items: [], loading: true },
@@ -238,10 +239,11 @@ test('a Bots row that stays selected does not pull the sidebar back from a Tasks
   }
 
   try {
-    await act(() => root.render(createElement(Probe)))
+    await act(() => root.render(createElement(Probe, { loading: true })))
+    // The user opens Tasks while the Bots list is still loading; the Bot row finishes loading after.
     change!(1)
-    await act(() => root.render(createElement(Probe)))
-    assert.deepEqual(pages, [0, 1])
+    await act(() => root.render(createElement(Probe, { loading: false })))
+    assert.deepEqual(pages, [1])
   } finally {
     await act(() => root.unmount())
     await dom.happyDOM.close()
