@@ -65,9 +65,11 @@ test('Grok Build loses its login file only', (t) => {
   assert.deepEqual(left(), ['.grok/settings.json'])
 })
 
-test('Oh My Pi loses its credential store, and keeps its models, settings and sessions', (t) => {
+test('Oh My Pi loses its database with its WAL, and keeps its models, config and sessions', (t) => {
   const { root, left } = home(t, {
     '.omp/agent/agent.db': 'sqlite',
+    '.omp/agent/agent.db-wal': 'wal',
+    '.omp/agent/agent.db-shm': 'shm',
     '.omp/agent/models.db': 'sqlite',
     '.omp/agent/config.yml': '{}',
     '.omp/agent/sessions/one.jsonl': '{}',
