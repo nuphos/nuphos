@@ -2,7 +2,6 @@
 // holds. Needs a real Redis (CI sets TEST_REDIS_URL; the backend reaches it through the
 // delaying proxy below); skipped without one.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { Redis } from 'ioredis'
 import net from 'node:net'
 
 const REDIS_URL = process.env.TEST_REDIS_URL ?? ''
@@ -11,6 +10,7 @@ const DELAY_MS = 800
 // The next request containing this command word gets its reply (and what follows) 800 ms late.
 let lateCommand = ''
 let proxy: net.Server | undefined
+let saved: { url: string | undefined; enabled: boolean } = { url: undefined, enabled: false }
 
 beforeAll(async () => {
   if (!UPSTREAM) return
@@ -42,9 +42,23 @@ beforeAll(async () => {
     client.on('close', () => up.destroy())
   })
   await new Promise<void>((r) => proxy!.listen(0, '127.0.0.1', r))
-  process.env.ATLAS_REDIS_URL = `redis://127.0.0.1:${(proxy.address() as net.AddressInfo).port}${UPSTREAM.pathname}`
+  // The config and the client are made once per process: point both at the proxy now.
+  const { config } = await import('@/config')
+  const { closeRedis } = await import('@/lib/redis')
+
+  saved = { url: config.redis.url, enabled: config.redis.enabled }
+  await closeRedis()
+  config.redis.url = `redis://127.0.0.1:${(proxy.address() as net.AddressInfo).port}${UPSTREAM.pathname}`
+  config.redis.enabled = true
 })
-afterAll(() => proxy?.close())
+afterAll(async () => {
+  const { config } = await import('@/config')
+  const { closeRedis } = await import('@/lib/redis')
+
+  await closeRedis()
+  Object.assign(config.redis, saved)
+  proxy?.close()
+})
 // Let the late reply of one test land before the next one starts.
 afterEach(async () => {
   lateCommand = ''
@@ -114,7 +128,7 @@ run('a late Redis reply', () => {
     const accepting = pm.enqueuePendingUserMessage('u4', 's4', msg)
 
     // Another connection's turn takes it from the list after the push ran, before the reply is back.
-    const other = new Redis(REDIS_URL)
+    const other = (await import('@/lib/redis')).getRedis().duplicate()
 
     let [raw] = await other.lrange(pm.pendingKey('u4', 's4'), 0, -1)
 
