@@ -2,29 +2,84 @@ import '@/routes/agent'
 
 import { expect, test } from 'bun:test'
 
-import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { useRedis } from '@/lib/test/doubles/redis'
+import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 
-useRedis({ redisEnabled: () => false })
+useRedis({ redisEnabled: () => false, withRedis: async () => null })
+useFakeRuntimeRequests()
 
-const { queuedHandOff } = await import('./chat-preview-run')
+const { handleOpenAbPermissionRequest } =
+  await import('@/lib/claude-code-preview/openab-permission-bridge')
 const { buildPendingUserMessage, enqueuePendingUserMessage } =
   await import('@/lib/agent/pending-messages')
+const { hasWaitingMessageFrom } = await import('@/lib/agent/pending-queue')
+const { awaitPreviewDecision, registerPreviewWait, supersedePendingAgentPermissions } =
+  await import('@/lib/claude-code-preview/decision-waiter')
+const { queuedHandOff } = await import('./chat-preview-run')
 
-test('a turn asking for approval has taken its own send off the queue first', async () => {
+const request = {
+  sessionId: 'openab-session',
+  toolCall: { toolCallId: 'tool-1', title: 'echo e2e', rawInput: { command: 'echo e2e' } },
+  options: [
+    { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+    { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+  ],
+}
+
+// A turn launched from the queue asks for approval before its agent has answered.
+async function askFromQueuedTurn(sessionId: string, withdraw = false) {
   const queued = buildPendingUserMessage({
     renderedText: 'Run the command again',
     source: 'app',
     actorUserId: 'u1',
   })
+  const abort = new AbortController()
 
-  await enqueuePendingUserMessage('u1', 'conv-hand-off', queued)
+  if (!withdraw) await enqueuePendingUserMessage('u1', sessionId, queued)
   const handOff = queuedHandOff(
-    { userId: 'u1', sessionId: 'conv-hand-off', queued } as never,
-    { current: () => ({ abortController: new AbortController() }) } as never,
+    { userId: 'u1', sessionId, queued } as never,
+    { current: () => ({ abortController: abort }) } as never,
   )
+  const frames: Record<string, unknown>[] = []
+  const outcome = handleOpenAbPermissionRequest(
+    {
+      userId: 'u1',
+      conversationId: sessionId,
+      request,
+      emit: (frame) => frames.push(frame),
+      handleTool: () => {},
+      signal: abort.signal,
+      beforeAsk: handOff.take,
+    },
+    {
+      getSessionBypass: async () => false,
+      registerWait: registerPreviewWait,
+      awaitDecision: (args) => awaitPreviewDecision({ ...args, pollMs: 5 }),
+      hasPendingMessages: hasWaitingMessageFrom,
+      supersedePermissions: supersedePendingAgentPermissions,
+    },
+  )
+  const settled = await Promise.race([
+    outcome.then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 100)),
+  ])
 
-  // Its own send must not count as "a message that waits" and supersede the approval it asks for.
-  expect(await handOff.take()).toBe(true)
-  expect(await hasWaitingMessageFrom('u1', 'conv-hand-off', 'u1')).toBe(false)
+  abort.abort()
+  await outcome
+
+  return { settled, frames }
+}
+
+test('a queued turn that asks before its agent answers shows its approval card', async () => {
+  const { settled, frames } = await askFromQueuedTurn('conv-hand-off')
+
+  // On main the turn's own send still waited, so the approval was superseded at once.
+  expect(settled).toBe(false)
+  expect(frames.some((frame) => frame.type === 'tool-approval-request')).toBe(true)
+})
+
+test('a send withdrawn before its agent asks stops the turn without an approval card', async () => {
+  const { frames } = await askFromQueuedTurn('conv-withdrawn', true)
+
+  expect(frames.some((frame) => frame.type === 'tool-approval-request')).toBe(false)
 })

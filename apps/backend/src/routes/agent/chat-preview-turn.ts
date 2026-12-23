@@ -114,12 +114,10 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts.appendTool(update.toolCallId)
     }
   }
-  const permissionRequest: OpenAbPermissionHandler = async (request) => {
-    // Asking means the agent started on this send: it leaves the queue first, or it would
-    // supersede its own approval as "a message that waits".
-    await handOff.take()
-
-    return handleOpenAbPermissionRequest({
+  const permissionRequest: OpenAbPermissionHandler = (request) =>
+    handleOpenAbPermissionRequest({
+      // Asking means the agent started on this send: it leaves the queue first.
+      beforeAsk: handOff.take,
       userId: actorUserId,
       conversationOwnerUserId: userId,
       conversationId: sessionId,
@@ -131,7 +129,6 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       onDecision: adopt,
       run,
     })
-  }
   const systemPrompt = appendMcpServerNotices(prepared.systemPrompt, access.notices)
   const promptOnce = () =>
     runClaudeCodePreviewPrompt({
@@ -152,7 +149,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       signal: state.signal,
       onTextDelta: (delta, metadata) => {
         diagnostic.progress()
-        handOff.take()
+        void handOff.take()
         steer.observe()
         acc.text += delta
         if (orderedParts.appendText(delta, metadata)) {
@@ -185,7 +182,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           return
         }
         diagnostic.progress()
-        handOff.take()
+        void handOff.take()
         if (update.kind === 'thought') {
           acc.reasoning += update.text
           orderedParts.appendReasoning(update.text)
