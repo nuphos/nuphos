@@ -4,10 +4,10 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity/auth'
 import { createUserSession } from '@/lib/identity/sessions'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { legacyRunJwt } from '@/lib/test/legacy-run-jwt'
 
 import { requireAdmin } from './auth'
 
@@ -55,6 +55,6 @@ test('admin pages take a sign-in session cookie, not a run token', async () => {
   const as = (token: string) =>
     app.request('/skills', { headers: { cookie: `nuphos_token=${token}` } })
 
-  expect((await as(signNuphosToken(USER, 60))).status).toBe(401)
+  expect((await as(legacyRunJwt(USER.toHexString()))).status).toBe(401)
   expect((await as(await createUserSession(USER.toHexString()))).status).toBe(200)
 })

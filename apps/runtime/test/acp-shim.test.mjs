@@ -39,7 +39,9 @@ rl.on('line', (line) => {
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
-    AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE }, cwd: process.cwd() }
+    AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
+    COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -2431,6 +2433,86 @@ test('minimax runs `mcode acp` with its .minimax directory shared from the runti
     assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
     assert.equal(prompt[1].text, 'hi')
   })
+})
+
+test('copilot runs `copilot --acp --stdio` with .copilot shared and its own approvals turned off', async () => {
+  await withShim(
+    'copilot',
+    async ({ call, children, home, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, ['copilot', '--acp', '--stdio'])
+      assert.equal(seen.env.COPILOT_HOME, join(seen.env.HOME, '.copilot'))
+      assert.equal(seen.env.COPILOT_ALLOW_ALL, '')
+      // The session's GitHub token would replace the Copilot sign-in.
+      assert.equal(seen.env.GH_TOKEN, undefined)
+      assert.equal(
+        await realpath(join(seen.env.HOME, '.copilot')),
+        await realpath(join(home, '.copilot')),
+      )
+      const forwarded = outputs.length
+      // Autopilot, allow_all and the commands that approve without asking never reach Copilot.
+      const mode = await call('session/set_mode', {
+        sessionId: 's1',
+        modeId: 'https://agentclientprotocol.com/protocol/session-modes#autopilot',
+      })
+      const option = await call('session/set_config_option', {
+        sessionId: 's1',
+        configId: 'allow_all',
+        value: true,
+      })
+      const yolo = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: '/yolo' }],
+      })
+
+      assert.match(mode.error.message, /Autopilot is turned off in Nuphos/u)
+      assert.match(option.error.message, /allow-all is turned off in Nuphos/u)
+      assert.deepEqual(yolo.result, { stopReason: 'end_turn' })
+      assert.ok(outputs.slice(forwarded).every((message) => message.result?.seen === undefined))
+      assert.match(
+        outputs.find((message) => message.params?.update?.content?.text?.startsWith('`/yolo`'))
+          .params.update.content.text,
+        /turned off in Nuphos/u,
+      )
+      // Any other prompt reaches it.
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+
+      assert.equal(prompt.at(-1).text, 'hi')
+    },
+    FAKE_AGENT,
+    undefined,
+    { runtimeEnv: { COPILOT_ALLOW_ALL: 'true', GH_TOKEN: 'connector-token' } },
+  )
+})
+
+test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
+  await withShim(
+    'omp',
+    async ({ call, children, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, ['omp', 'acp'])
+      assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+      assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
+      // Not the directory the computer set for Pi, which Oh My Pi would read too.
+      assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      assert.equal(seen.params._meta?.rules, undefined)
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+
+      assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+      assert.equal(prompt[1].text, 'hi')
+    },
+    undefined,
+    undefined,
+    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
+  )
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {

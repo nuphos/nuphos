@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, MiniMax Code, and the custom agent a
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, MiniMax Code, GitHub Copilot, Oh My Pi, and the custom agent a
 // computer's owner names), and for Pi behind the pi-acp adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -22,6 +22,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
+import {
+  copilotMcpNames,
+  copilotMcpServers,
+  copilotOffers,
+  copilotRefusal,
+} from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
@@ -209,6 +215,44 @@ export const PROVIDERS = {
     home: () => ({}),
     // Its login and sessions (minimax-login.mjs), under the OS home.
     shared: ['.minimax'],
+    instruct: null,
+    serialPrompts: true,
+  },
+  copilot: {
+    name: 'GitHub Copilot',
+    command: ['copilot', '--acp', '--stdio'],
+    // The home's .copilot even when the owner's env names another one. Copilot signs in with
+    // any GitHub token in its env ahead of its own login, so a GitHub connector's token would
+    // replace the Copilot account (or fail, being no Copilot token); its shells go without it.
+    // An owner's COPILOT_ALLOW_ALL would approve every tool without asking the conversation
+    // (copilot-session.mjs), and the CLI does not update itself under a running session.
+    home: (runtimeHome, sessionHome) => ({
+      COPILOT_HOME: join(sessionHome ?? runtimeHome, '.copilot'),
+      COPILOT_GITHUB_TOKEN: undefined,
+      GH_TOKEN: undefined,
+      GITHUB_TOKEN: undefined,
+      COPILOT_ALLOW_ALL: '',
+      COPILOT_AUTO_UPDATE: 'false',
+    }),
+    // Its login, settings and sessions (copilot-login.mjs), under the OS home.
+    shared: ['.copilot'],
+    instruct: null,
+    serialPrompts: true,
+    refuse: (message) => {
+      copilotMcpServers(message)
+      return copilotRefusal(message)
+    },
+    offers: (message) => copilotMcpNames(copilotOffers(message)),
+  },
+  omp: {
+    name: 'Oh My Pi',
+    command: ['omp', 'acp'],
+    // Its credential store (agent.db), settings and sessions, under the OS home. Oh My Pi also
+    // reads Pi's PI_CODING_AGENT_DIR, which a computer set up for Pi may have, so its agent
+    // directory is pinned to its own one there.
+    home: (runtimeHome) => ({ PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent') }),
+    shared: ['.omp'],
+    // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
   },
@@ -801,6 +845,7 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
+      spec.offers?.(message)
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1226,6 +1271,9 @@ export function runShim({
   const handle = async (message) => {
     trace('client', message)
     if (restarting) await restarting
+    // What the agent would do without asking the conversation is answered here instead.
+    const refusal = spec.refuse?.(message)
+    if (refusal) return void refusal.forEach(write)
     if (message.method === 'initialize') {
       // OpenAB offers to run terminals itself, in the gateway's environment rather
       // than this session's. The agent runs its own commands, as Claude and Codex do.

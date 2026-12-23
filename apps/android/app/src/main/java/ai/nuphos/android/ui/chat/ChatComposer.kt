@@ -132,6 +132,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -239,6 +240,10 @@ fun ChatComposer(
      * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
      */
     sendRequest: SendRequest? = null,
+    /** Starts a live voice call in this 1:1 Bot chat; with nothing typed, the send button becomes the call button (iOS `onStartCall`). */
+    onStartCall: (() -> Unit)? = null,
+    /** Why the call button is off (the Bot is offline), read as its hint; null when a call can start. */
+    callDisabledReason: String? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -1000,7 +1005,8 @@ fun ChatComposer(
                 if (!expanded && !voice.active) {
                     VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     TrailingButton(taskComposer = taskComposer, isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = onStop, onSend = ::send, action = sendAction)
+                        onStop = onStop, onSend = ::send, action = sendAction,
+                        onStartCall = onStartCall, callDisabledReason = callDisabledReason)
                 }
             }
 
@@ -1078,6 +1084,8 @@ fun ChatComposer(
                             onStop = if (hasPayload) null else onStop,
                             onSend = ::send,
                             action = sendAction,
+                            onStartCall = onStartCall,
+                            callDisabledReason = callDisabledReason,
                         )
                     }
                 }
@@ -1266,11 +1274,32 @@ private fun TrailingButton(
     onSend: () -> Unit,
     action: ComposerAction = ComposerAction.Send,
     secondary: Boolean = false,
+    onStartCall: (() -> Unit)? = null,
+    callDisabledReason: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
     val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
     val stop = isStreaming && onStop != null
+    // With nothing typed and no turn to stop, the primary button starts a call (iOS `primaryButton`).
+    if (!stop && !hasPayload && !secondary && onStartCall != null) {
+        val off = callDisabledReason != null
+        val container = if (off) muted.copy(alpha = 0.45f) else colors.onSurface
+        FilledIconButton(
+            onClick = onStartCall,
+            enabled = !off,
+            modifier = Modifier.size(34.dp).testTag("live-voice-call"),
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = container, contentColor = chatCanvas,
+                disabledContainerColor = container, disabledContentColor = chatCanvas,
+            ),
+        ) {
+            Icon(painterResource(R.drawable.live_voice_lucide_audio_lines), contentDescription = stringResource(R.string.live_voice_start),
+                modifier = Modifier.size(16.dp).semantics { callDisabledReason?.let { stateDescription = it } })
+        }
+        return
+    }
     val filled = stop || hasPayload
     val container = when {
         secondary -> muted.copy(alpha = 0.18f)

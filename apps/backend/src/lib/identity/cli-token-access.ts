@@ -52,12 +52,21 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+  // So is a permission change an agent proposed: approving or rejecting it is the person's call.
+  [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
   // So is what a conversation may use, which also answers a credential ask.
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/credentials\/?$/],
   // An import makes Bots with their own instructions and schedules, as "+" on Bots does.
   [/^POST$/, /^\/agent\/bot-imports\/(preview|[^/]+\/apply)\/?$/],
   // The vault's devices and items: reading an item stays open to them.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/vault\/(devices|items)(\/|$)/],
+  // A shell on a cloud instance and an on-prem cluster's connection token are new
+  // access handed out to whoever asks, so they take the person, in the app.
+  [
+    /^POST$/,
+    /^\/teams\/[^/]+\/(aws-accounts\/[^/]+\/(ec2|lightsail)|gcp-projects\/[^/]+\/gce)-instances\/[^/]+\/ssh-access\/?$/,
+  ],
+  [/^POST$/, /^\/teams\/[^/]+\/onprem-clusters\/[^/]+\/rotate-token\/?$/],
   // Agents post with channel_post, which wakes the others once at turn end; an agent
   // token or run posting here would count as a person and wake every agent at once, itself too.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
@@ -68,6 +77,9 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/(access|visibility)\/?$/],
   [/^POST$/, /^(\/teams\/[^/]+)?\/slack\/mappings\/[^/]+\/[^/]+\/bots\/?$/],
   [/^POST$/, /^\/teams\/[^/]+\/telegram\/chats\/[^/]+\/bots\/?$/],
+  // Switching a connection between its owner's own and shared with the whole team. On-prem
+  // clusters serve it at /member-access, as their /access reports what the cluster allows.
+  [/^PUT$/, /^\/teams\/[^/]+\/[^/]+\/[^/]+\/(member-)?access\/?$/],
   // Linking a chat account makes whoever holds it act as the person, so linking
   // and unlinking take the person: Slack, Lark and Discord.
   [/^(PUT|DELETE)$/, /^\/slack\/user-mappings(\/|$)/],
@@ -75,6 +87,13 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^DELETE$/, /^\/lark\/user-mappings(\/|$)/],
   [/^POST$/, /^\/teams\/[^/]+\/discord-installations\/start-(link|oauth)\/?$/],
   [/^POST$/, /^\/teams\/[^/]+\/slack-installations\/start-oauth\/?$/],
+  // Connecting a Slack or Lark channel routes its messages to the team and lets the team post
+  // there, and disconnecting it deletes what it held: a team admin's call, in the app. A
+  // conversation still manages its team's Slack channels through its own scoped routes.
+  [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
+  [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/lark\/mappings(\/[^/]+)?\/?$/],
+  // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
+  [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]
 
 /**
@@ -106,7 +125,7 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals and credential choices.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals, permission requests and credential choices.'
   }
   if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
     return 'A task reacts with message_react, as itself.'

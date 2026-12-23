@@ -45,6 +45,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 | [**Cursor**](/zh-Hant/runtimes/cursor) *（預覽）* | Cursor 帳號 | 支援 | 僅限 macOS 與 Linux |
 | [**CodeBuddy**](/zh-Hant/runtimes/codebuddy) *（預覽）* | CodeBuddy 帳號 | 支援 | 僅限 macOS 與 Linux |
 | [**MiniMax Code**](/zh-Hant/runtimes/minimax) *（預覽）* | MiniMax 國際站帳號 | 支援 | 僅限 macOS 與 Linux（Node.js 22.19–22.x 或 24–26） |
+| [**GitHub Copilot**](/zh-Hant/runtimes/copilot) *（預覽）* | 有 Copilot 方案的 GitHub 帳號 | 支援 | 僅限 macOS 與 Linux |
 
 工具缺少時，Nuphos 會自動安裝上述所有內建執行環境。想在電腦上執行其他 Agent 程式（macOS 與 Linux，預覽），請見[自訂 ACP](/zh-Hant/agent/custom-acp)。
 
@@ -137,7 +138,7 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
 ## 目前還做不到的事
 
 - 筆電上的執行環境只有在 Nuphos 桌面版 App 開啟且筆電處於喚醒狀態時才會運作。請見[使用你的筆電](/zh-Hant/runtimes/your-laptop)。
-- Nuphos 不會在 Windows 上安裝 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
+- Nuphos 不會在 Windows 上安裝 Cursor、CodeBuddy、MiniMax Code 或 GitHub Copilot 的 CLI。
 - 自架的 Nuphos 只有在伺服器上設定了 `INSTABOX_API_KEY`，或管理員連接了團隊自己的 instabox 帳號（請見[使用你自己的 instabox 帳號](/zh-Hant/connectors/instabox)）時，才能向 Nuphos 租用電腦。否則請改用你自己的伺服器，請見[自架 Nuphos](/zh-Hant/developers/self-host)。
 - 對話記錄不是電腦磁碟的備份。刪除 Nuphos 提供的電腦時，Nuphos 會刪除它的檔案。
 

@@ -69,7 +69,8 @@ useModels({
     }) as never,
 })
 useByosSecrets({
-  encryptLinearSecret: (plaintext: string) => ({ sealed: plaintext }) as unknown as EncryptedSecret,
+  encryptGoogleOAuthClientSecret: (plaintext: string) =>
+    ({ sealed: plaintext }) as unknown as EncryptedSecret,
   decryptLinearSecret: (envelope: EncryptedSecret) =>
     (envelope as unknown as { sealed: string }).sealed,
 })
