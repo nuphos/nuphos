@@ -81,8 +81,8 @@ object BotActions {
     }
 
     /**
-     * [faces], read up to [attempts] times a second apart, or null when they still can't be read, so the
-     * pickers then list every bundled face.
+     * [faces], read up to [attempts] times a second apart, or null when they still can't be read. The Bot
+     * pickers then list every bundled face; the onboarding claim page offers none.
      */
     suspend fun pickableFaces(token: String, team: String, attempts: Int = 1, request: Request = AgentChatApi::send): Set<String>? {
         repeat(attempts) { attempt ->
