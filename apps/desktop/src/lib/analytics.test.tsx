@@ -222,8 +222,9 @@ test('the component stack sent with an exception is redacted', async () => {
   assert.ok(componentStack.includes('at Panel ('), componentStack)
 })
 
-test('a pageview leaves the app without the file path or visited address in its query', async () => {
+test('a pageview of a route template leaves the app without ids, paths or a visited address', async () => {
   const analytics = await import('./analytics')
+  const { emptyNavigation, pageLocationForNavigation, routeTemplate } = await import('./appRoutes')
   const posthog = (await import('posthog-js')).default as PostHog
   const pageviews: { properties?: Record<string, unknown> }[] = []
 
@@ -234,20 +235,35 @@ test('a pageview leaves the app without the file path or visited address in its 
     if (event.event === '$pageview') pageviews.push(event)
   })
 
-  const files = '/teams/team1/files?path=%2Fworkspace%2Fpayroll.md'
-  const browser = '/teams/team1/browser?url=https%3A%2F%2Fexample.com%2F%3Fq%3Dprivate'
+  const team = { kind: 'team', teamId: 'team1' } as const
+  const aws = { kind: 'aws-account', teamId: 'team1', accountId: '682033483399' } as const
+  const pages = [
+    emptyNavigation(team, 'team.files', { filter: '/workspace/payroll.md' }),
+    emptyNavigation(team, 'team.browser', { browserUrl: 'https://example.com/?q=private' }),
+    emptyNavigation(aws, 'aws.s3', {
+      s3Detail: { bucket: 'payroll-bucket', region: '', prefix: 'exports/2026/' },
+    }),
+  ]
 
-  analytics.trackPageview({ pathname: files, href: files })
-  analytics.trackPageview({ pathname: browser, href: browser })
+  for (const nav of pages) {
+    analytics.trackPageview(routeTemplate(() => pageLocationForNavigation(nav)))
+  }
   await settle()
 
-  assert.equal(pageviews.length, 2)
-  assert.equal(pageviews[0].properties?.$current_url, '/teams/team1/files')
-  assert.equal(pageviews[0].properties?.pathname, '/teams/team1/files')
-  assert.equal(pageviews[1].properties?.$current_url, '/teams/team1/browser')
+  assert.deepEqual(
+    pageviews.map((event) => [event.properties?.$current_url, event.properties?.pathname]),
+    [
+      ['/teams/:param/files', '/teams/:param/files'],
+      ['/teams/:param/browser', '/teams/:param/browser'],
+      [
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+      ],
+    ],
+  )
   const reported = JSON.stringify(pageviews)
 
-  for (const part of ['payroll', 'example.com', 'private']) {
+  for (const part of ['team1', '682033483399', 'payroll', 'exports', 'example.com', 'private']) {
     assert.ok(!reported.includes(part), reported)
   }
 })
