@@ -6,25 +6,8 @@ final class ChannelMessageMenuUITests: XCTestCase {
 
     func testBubbleMenuAndPartialCopy() throws {
         continueAfterFailure = false
-        let fixture = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/channel-responses.json")
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
-        var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
-        var body = try XCTUnwrap(detail["body"] as? [String: Any])
-        body["messages"] = [post("first", text: "An earlier synthetic reply."), post("message", text: message)]
-        body["messageCount"] = 2
-        body["timelineEvents"] = []
-        detail["body"] = body
-        responses["GET /agent/conversations/chat-release"] = detail
-        let live = FileManager.default.temporaryDirectory.appending(path: "bubble-menu-\(UUID().uuidString).json")
+        let (app, live) = try launchChat()
         defer { try? FileManager.default.removeItem(at: live) }
-        try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-open-links",
-            "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/chat-release"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.launch()
         let cell = app.collectionViews["chat.transcript"].cells.element(boundBy: 2)
         XCTAssertTrue(cell.waitForExistence(timeout: 15))
         // The composer can appear a moment after the transcript does: wait for it, as a text view
@@ -54,6 +37,42 @@ final class ChannelMessageMenuUITests: XCTestCase {
         paste.tap()
         XCTAssertEqual(composer.value as? String, "Select", "Only the selected word should be copied")
         shot(app, "partial-copy")
+    }
+
+    func testBubbleMenuFollowsTheAppLanguage() throws {
+        continueAfterFailure = false
+        let (app, live) = try launchChat(arguments: ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"])
+        defer { try? FileManager.default.removeItem(at: live) }
+        let cell = app.collectionViews["chat.transcript"].cells.element(boundBy: 2)
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 10) || app.textFields.firstMatch.exists, "No composer")
+        cell.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Responder"].waitForExistence(timeout: 5), "Reply is not translated")
+        XCTAssertTrue(app.buttons["Seleccionar texto"].exists, "Select Text is not translated")
+        XCTAssertTrue(app.buttons["Copiar"].exists, "Copy is not translated")
+        shot(app, "context-menu-es")
+    }
+
+    private func launchChat(arguments: [String] = []) throws -> (XCUIApplication, URL) {
+        let fixture = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/channel-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
+        var body = try XCTUnwrap(detail["body"] as? [String: Any])
+        body["messages"] = [post("first", text: "An earlier synthetic reply."), post("message", text: message)]
+        body["messageCount"] = 2
+        body["timelineEvents"] = []
+        detail["body"] = body
+        responses["GET /agent/conversations/chat-release"] = detail
+        let live = FileManager.default.temporaryDirectory.appending(path: "bubble-menu-\(UUID().uuidString).json")
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-open-links",
+            "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/chat-release"] + arguments
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+        return (app, live)
     }
 
     private func post(_ id: String, text: String) -> [String: Any] {
