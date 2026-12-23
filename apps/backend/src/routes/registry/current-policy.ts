@@ -72,8 +72,9 @@ const allowed = (denied: string | null): AgentAnswer => (denied === null ? 'allo
 /**
  * What the access functions in use today answer for each limited credential
  * on this route. `behindRequireAuth` says whether the route's middleware
- * reaches `requireAuth`. The generated policies are written from this, and
- * the parity test holds them to it.
+ * reaches `requireAuth`. Checks a handler makes on its own are not seen
+ * here, so an `allow` is an upper bound. The generated policies are written
+ * from this, and the parity test holds them to it.
  */
 export function currentAgentAnswers(
   method: string,
