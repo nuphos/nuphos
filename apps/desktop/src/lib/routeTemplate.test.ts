@@ -22,7 +22,7 @@ const cases: { nav: NavigationSnapshot; route: string; hidden: string[] }[] = [
     nav: emptyNavigation(AWS, 'aws.s3', {
       s3Detail: { bucket: 'payroll-bucket', region: '', prefix: 'exports/2026/q3/' },
     }),
-    route: '/teams/:param/infra/aws/:param/s3/:param/:param',
+    route: '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
     hidden: ['payroll', 'exports', '2026', '682033483399'],
   },
   {
@@ -69,7 +69,8 @@ for (const { nav, route, hidden } of cases) {
   test(`${nav.active} is reported as its route ${route}`, () => {
     const address = pageLocationForNavigation(nav).href
 
-    assert.ok(hidden.some((part) => address.includes(part)), address)
+    // The address itself carries every value, so the check below means something.
+    for (const part of hidden) assert.ok(address.includes(part), address)
     assert.equal(template(nav), route)
     for (const part of [...hidden, 'team1']) assert.ok(!template(nav).includes(part), part)
   })
@@ -88,6 +89,6 @@ test('locations built after a template, or after one that failed, keep their val
   )
   assert.equal(
     pageLocationForNavigation(nav).href,
-    '/teams/team1/infra/aws/682033483399/s3/logs/a%20b/2026',
+    '/teams/team1/infra/aws/682033483399/s3-buckets/logs/a%20b/2026',
   )
 })
