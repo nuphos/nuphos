@@ -1,6 +1,12 @@
 import { t } from '../../../i18n/index.ts'
 import { listedAgents } from '../../../lib/agentName.ts'
-import { quotaSignedOut } from '../../../lib/runtimeQuota.ts'
+import {
+  quotaLeftPercent,
+  quotaRows,
+  quotaSignedOut,
+  quotaWindowTone,
+  tightestQuotaRow,
+} from '../../../lib/runtimeQuota.ts'
 import { agentDisplayName } from '../../../views/settings/agentPresentation.ts'
 import { diskWarning } from '../../../views/settings/boxMetricsPresentation.ts'
 import { computerOwner, ownerName } from '../../../views/settings/computerOwner.ts'
@@ -76,6 +82,48 @@ export function signInChoices(
     listed: agents.filter((agent) => !signedOut(agent)),
     signIn: agents.filter(signedOut),
   }
+}
+
+/** A model-scoped row names its model too, so every runtime in the menu gets the room. */
+export function runtimeMenuWidth(
+  agents: RuntimeInstance[],
+  quotas?: ReadonlyMap<string, RuntimeQuota>,
+) {
+  return agents.some((agent) => quotaRows(quotas?.get(agent.id)).some((row) => row.scope))
+    ? 'w-[23rem]'
+    : 'w-72'
+}
+
+/**
+ * A computer's runnable agents by the usage left in the window each row shows, most first; the
+ * used-up ones end the list in their own group. The selected agent stays first and listed, used
+ * up or not. Agents that report no usage keep their order after the ranked ones.
+ */
+export function quotaChoices(
+  agents: readonly RuntimeInstance[],
+  quotas?: ReadonlyMap<string, RuntimeQuota>,
+  selectedId?: string,
+) {
+  const window = (agent: RuntimeInstance) => tightestQuotaRow(quotas?.get(agent.id))?.window
+  const usedUp = (agent: RuntimeInstance) => {
+    const tightest = window(agent)
+
+    return (
+      agent.id !== selectedId && tightest !== undefined && quotaWindowTone(tightest) === 'exhausted'
+    )
+  }
+  // Selected above every share left (0–100), no usage below it.
+  const rank = (agent: RuntimeInstance) => {
+    const tightest = window(agent)
+
+    if (agent.id === selectedId) return 101
+
+    return tightest ? quotaLeftPercent(tightest) : -1
+  }
+  // Array.prototype.sort is stable, so equal ranks keep the connection order.
+  const ranked = agents.filter((agent) => !usedUp(agent)).sort((a, b) => rank(b) - rank(a))
+
+  return { listed: ranked, outOfQuota: agents.filter(usedUp) }
 }
 
 export type SelectorMetrics = NonNullable<ReturnType<typeof selectorMetrics>>

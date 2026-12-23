@@ -1,5 +1,5 @@
-// #6248: the runtime menu, the composer chip and Bot details show a runtime's 5-hour and weekly
-// usage on a line each. A made-up computer reports six agents' usage to the real backend and Desktop.
+// #6248: the composer chip and Bot details show a runtime's 5-hour and weekly usage on a line
+// each. A made-up computer reports six agents' usage to the real backend and Desktop.
 import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
@@ -11,7 +11,7 @@ import type { Scenario } from '../ui.ts'
 
 const COMPUTER = 'Studio Mac'
 
-function check(name: string, ok: boolean, detail: unknown) {
+export function check(name: string, ok: boolean, detail: unknown) {
   if (!ok) throw new Error(`${name}: ${JSON.stringify(detail)}`)
 }
 
@@ -22,7 +22,7 @@ const light = (page: Page) =>
   })
 
 const scenario: Scenario = {
-  name: 'the runtime menu, chip and Bot details show the 5-hour and weekly usage on a line each',
+  name: 'the chip and Bot details show the 5-hour and weekly usage on a line each',
   run: async (page, stack) => {
     await light(page)
     const forget = await computerWithUsage(stack, COMPUTER, undefined, undefined, claude, agents)
@@ -74,43 +74,10 @@ const scenario: Scenario = {
       const text = (await submenu.textContent()) ?? ''
       const box = await submenu.boundingBox()
 
-      check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
-      check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
-      check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
-      check(
-        'Antigravity: its tightest 5h and Week windows, named by model',
-        /5h Claude & GPT.*0%.*Week Gemini.*85%/u.test(text),
-        text,
-      )
-      check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
 
       check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      const aligned = await submenu.evaluate((root) => {
-        const edge = root.getBoundingClientRect().right
-        const bars = [...root.querySelectorAll('[role="progressbar"]')].map((el) =>
-          el.getBoundingClientRect(),
-        )
-        const resets = [...root.querySelectorAll('svg.lucide-rotate-cw')].map(
-          (el) => el.parentElement?.getBoundingClientRect().right ?? 0,
-        )
-
-        return {
-          sameGauge: bars.every(
-            (r) =>
-              Math.round(r.left) === Math.round(bars[0].left) &&
-              Math.round(r.width) === Math.round(bars[0].width),
-          ),
-          resetsInside: resets.every((right) => right <= edge),
-        }
-      })
-
-      check(
-        'every runtime shares one gauge column and no reset overflows',
-        aligned.sameGauge && aligned.resetsInside,
-        aligned,
-      )
       check('a scoped runtime widens the submenu to 368', Math.round(box?.width ?? 0) === 368, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 

@@ -13,10 +13,12 @@ import {
   quotaSummary,
   quotaWindowLine,
   quotaWindowTone,
+  tightestQuotaRow,
 } from '../../lib/runtimeQuota'
 
 import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from './runtimePresentation'
 
+import type { QuotaRow } from '../../lib/runtimeQuota'
 import type { RuntimeQuota, RuntimeQuotaWindow } from '../../types/runtime'
 import type { ReactNode } from 'react'
 
@@ -90,43 +92,60 @@ function UsageTooltip({
  *  (about 110px) together need about 545px. A used-up window adds when it resets, in red. */
 function ChipRows({ quota }: { quota?: RuntimeQuota }) {
   const rows = quotaRows(quota)
-  const tightest = mostConstrainedWindow(
-    quota && { ...quota, windows: rows.map((row) => row.window) },
-  )
+  const tightest = tightestQuotaRow(quota)?.window
 
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {rows.map(({ name, window }) => {
-        const tone = quotaWindowTone(window)
-        const duration = formatResetsDuration(window.resetsAt)
-
-        return (
-          <span
-            key={window.id}
-            className={`items-center gap-[3px] whitespace-nowrap text-xs tabular-nums ${
-              rows.length > 1 && window !== tightest ? 'hidden @[860px]:flex' : 'flex'
-            }`}
-          >
-            <span className="max-w-[5.5rem] truncate text-tertiary" title={name}>
-              {name}
-            </span>
-            <QuotaBar
-              window={window}
-              label={t('Usage remaining')}
-              valueText={quotaWindowLine(window, new Date())}
-              className="h-1.5 w-10 shrink-0"
-            />
-            <span className={QUOTA_LABEL_CLASS[tone]}>{String(quotaLeftPercent(window))}%</span>
-            {tone === 'exhausted' && duration && (
-              <span className={`flex items-center gap-0.5 ${QUOTA_LABEL_CLASS.exhausted}`}>
-                <RotateCw aria-hidden className="size-3" />
-                {duration}
-              </span>
-            )}
-          </span>
-        )
-      })}
+      {rows.map((row) => (
+        <ChipRow
+          key={row.window.id}
+          row={row}
+          className={rows.length > 1 && row.window !== tightest ? 'hidden @[860px]:flex' : 'flex'}
+        />
+      ))}
     </span>
+  )
+}
+
+/** One window as the chip reads it: its name, a 40px gauge, the share left, and when it resets
+ *  once it is used up. */
+function ChipRow({ row: { name, window }, className }: { row: QuotaRow; className: string }) {
+  const tone = quotaWindowTone(window)
+  const duration = formatResetsDuration(window.resetsAt)
+
+  return (
+    <span className={`items-center gap-[3px] whitespace-nowrap text-xs tabular-nums ${className}`}>
+      <span className="max-w-[5.5rem] truncate text-tertiary" title={name}>
+        {name}
+      </span>
+      <QuotaBar
+        window={window}
+        label={t('Usage remaining')}
+        valueText={quotaWindowLine(window, new Date())}
+        className="h-1.5 w-10 shrink-0"
+      />
+      <span className={QUOTA_LABEL_CLASS[tone]}>{String(quotaLeftPercent(window))}%</span>
+      {tone === 'exhausted' && duration && (
+        <span className={`flex items-center gap-0.5 ${QUOTA_LABEL_CLASS.exhausted}`}>
+          <RotateCw aria-hidden className="size-3" />
+          {duration}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** A runtime's usage on the one line a picker row has: only its tightest window, read as the
+ *  composer chip reads it. Every window's figures sit in the tooltip. */
+export function RuntimeUsageLine({ quota }: { quota?: RuntimeQuota }) {
+  const row = tightestQuotaRow(quota)
+
+  if (!row) return null
+
+  return (
+    <UsageTooltip quota={quota}>
+      <ChipRow row={row} className="flex" />
+    </UsageTooltip>
   )
 }
 

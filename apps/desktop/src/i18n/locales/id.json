@@ -4894,6 +4894,7 @@
   "Tell this Bot how to work…": "Beri tahu Bot ini cara bekerja…",
   "Template": "Templat",
   "Template labels": "Label template",
+  "Temporarily out of quota ({count})": "Kuota habis sementara ({count})",
   "Tenant": "Tenant",
   "Tenant ID": "ID Tenant",
   "Tenant, client, and subscription ids must all be GUIDs": "ID tenant, klien, dan langganan semuanya harus berupa GUID",

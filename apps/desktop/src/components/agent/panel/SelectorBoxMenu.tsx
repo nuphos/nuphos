@@ -5,9 +5,16 @@ import { t } from '../../../i18n'
 import { quotaRows } from '../../../lib/runtimeQuota'
 import { SHARED_COMPUTER_PRIVACY } from '../../../lib/sharedComputerDisclosure'
 import { agentProvider } from '../../../types/runtime'
-import { RuntimeUsageRows } from '../../../views/settings/RuntimeUsageBar'
+import { RuntimeUsageLine } from '../../../views/settings/RuntimeUsageBar'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
-import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../../ui/menu'
+import {
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSubmenu,
+  MenuSubmenuTrigger,
+} from '../../ui/menu'
 
 import { AgentFixChip } from './AgentFixChip'
 import { agentAskText, agentProblem } from './agentRowFix'
@@ -16,6 +23,8 @@ import { AgentProviderIcon } from './icons'
 import {
   boxAgentName,
   diskMeterHint,
+  quotaChoices,
+  runtimeMenuWidth,
   selectorMetrics,
   sharedBoxOwner,
   showSharedComputerDisclosure,
@@ -86,7 +95,7 @@ export function SelectorBoxMeters({
   )
 }
 
-/** A quiet extra line: whose a teammate's shared computer is. */
+/** A quiet extra line: whose a teammate's shared computer is, or why a runtime waits. */
 function QuietLine({ text }: { text: string | null }) {
   return (
     text && (
@@ -103,7 +112,6 @@ function AgentRow({
   selectedId,
   access,
   quotas,
-  wide,
   updates,
   fixes,
   selectDisabled,
@@ -113,7 +121,6 @@ function AgentRow({
   selectedId?: string
   access?: AgentDevice['access']
   quotas?: ReadonlyMap<string, RuntimeQuota>
-  wide?: boolean
   updates: ReadonlyMap<string, AgentUpdate>
   fixes: PickerFixes
   selectDisabled?: boolean
@@ -124,6 +131,14 @@ function AgentRow({
   const pickable = Boolean(onSelect) && (!problem || problem.pickable)
   const name = boxAgentName(instance)
   const provider = agentProvider(instance.provider).label
+  const note = [
+    problem?.reason,
+    problem?.fix?.kind === 'ask' && agentAskText(problem.fix),
+    instance.deletion && t('Being removed'),
+    instance.starting && t('Starting…'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <MenuItem
@@ -137,37 +152,27 @@ function AgentRow({
         else if (problem?.fix) fixes.run(problem.fix)
       }}
     >
-      <span className="flex min-w-0 flex-col py-1">
+      <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className={clsx('truncate', problem && !problem.pickable && 'text-secondary')}>
+          <span
+            title={name === provider ? undefined : provider}
+            className={clsx('truncate', problem && !problem.pickable && 'text-secondary')}
+          >
             {name}
           </span>
           {problem
             ? problem.fix && <AgentFixChip fix={problem.fix} fixes={fixes} />
             : update && <AgentUpdateBadge update={update} actionable />}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-tertiary">
-          {/* One line: a long name truncates with the rest instead of wrapping mid-name. */}
-          <span className="min-w-0 truncate">
-            {[
-              name !== provider && provider,
-              problem?.reason,
-              problem?.fix?.kind === 'ask' && agentAskText(problem.fix),
-              instance.deletion && t('Being removed'),
-              instance.starting && t('Starting…'),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+          <span className="ml-auto flex shrink-0 pl-1">
+            {instance.provider === 'antigravity' &&
+            quotaRows(quotas?.get(instance.id)).length === 0 ? (
+              <span className="text-xs text-tertiary">{t('Usage not reported')}</span>
+            ) : (
+              <RuntimeUsageLine quota={quotas?.get(instance.id)} />
+            )}
           </span>
         </span>
-        <span className="mt-1 block pr-1">
-          {instance.provider === 'antigravity' &&
-          quotaRows(quotas?.get(instance.id)).length === 0 ? (
-            <span className="text-xs text-tertiary">{t('Usage not reported')}</span>
-          ) : (
-            <RuntimeUsageRows quota={quotas?.get(instance.id)} wide={wide} />
-          )}
-        </span>
+        <QuietLine text={note || null} />
       </span>
     </MenuItem>
   )
@@ -199,16 +204,13 @@ export function SelectorBoxMenu({
   const BoxIcon = group.device?.box || !group.agents[0]?.local ? Box : Laptop
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
   const diskHint = diskMeterHint(group)
-  const { listed, signIn } = signInChoices(group.agents, quotas, selectedId)
-  // A model-scoped row needs a wider name column, so every runtime in the menu shares it.
-  const wide = group.agents.some((agent) =>
-    quotaRows(quotas?.get(agent.id)).some((row) => row.scope),
-  )
+  const { listed: runnable, signIn } = signInChoices(group.agents, quotas, selectedId)
+  const { listed, outOfQuota } = quotaChoices(runnable, quotas, selectedId)
+  const width = runtimeMenuWidth(group.agents, quotas)
   const rowProps = {
     selectedId,
     access: group.device?.access,
     quotas,
-    wide,
     updates,
     fixes,
     selectDisabled,
@@ -255,7 +257,7 @@ export function SelectorBoxMenu({
           </span>
         </span>
       </MenuSubmenuTrigger>
-      <MenuContent className={wide ? 'w-[23rem]' : 'w-72'}>
+      <MenuContent className={width}>
         <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium">{group.label}</p>
         {metrics && <p className="px-2.5 pb-2 text-[10px] text-tertiary">{metrics.capacity}</p>}
         {showSharedComputerDisclosure(group) && (
@@ -266,6 +268,17 @@ export function SelectorBoxMenu({
         {listed.map((instance) => (
           <AgentRow key={instance.id} instance={instance} {...rowProps} />
         ))}
+        {/* Used up: a group ending the list, as ModelMenu's More models, not a third level. */}
+        {outOfQuota.length > 0 && (
+          <MenuGroup>
+            <MenuGroupLabel className="text-xs font-normal normal-case tracking-normal">
+              {t('Temporarily out of quota ({count})', { count: outOfQuota.length })}
+            </MenuGroupLabel>
+            {outOfQuota.map((instance) => (
+              <AgentRow key={instance.id} instance={instance} {...rowProps} />
+            ))}
+          </MenuGroup>
+        )}
         {signIn.length > 0 && (
           <MenuSubmenu>
             <MenuSubmenuTrigger chevron={<ChevronRight className="h-3 w-3" />}>
