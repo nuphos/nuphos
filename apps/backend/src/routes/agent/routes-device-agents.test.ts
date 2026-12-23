@@ -438,6 +438,11 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.37.3').create({ provider: 'minimax' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.158.1').create({ provider: 'minimax' })).status).toBe(201)
   expect((await host('nuphos-cli/0.37.4').create({ provider: 'minimax' })).status).toBe(201)
+  // GitHub Copilot came after the releases below.
+  expect((await host('nuphos-desktop/0.178.0').create({ provider: 'copilot' })).status).toBe(409)
+  expect((await host('nuphos-cli/0.41.4').create({ provider: 'copilot' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.178.1').create({ provider: 'copilot' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.41.5').create({ provider: 'copilot' })).status).toBe(201)
   // Oh My Pi came after the releases below.
   const omp = await host('nuphos-desktop/0.178.0').create({ provider: 'omp' })
 

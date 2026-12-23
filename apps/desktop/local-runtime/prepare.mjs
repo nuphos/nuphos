@@ -70,6 +70,7 @@ export const ADAPTERS = {
   cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
   codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
   minimax: { shim: true, entry: 'index.mjs', version: 'minimax@acp-shim' },
+  copilot: { shim: true, entry: 'index.mjs', version: 'copilot@acp-shim' },
   omp: { shim: true, entry: 'index.mjs', version: 'omp@acp-shim' },
   custom: { shim: true, entry: 'index.mjs', version: 'custom@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
@@ -79,6 +80,7 @@ export const SHIM_SOURCES = [
   'acp-shim.mjs',
   'agent-adopt.mjs',
   'cmd-shell.mjs',
+  'copilot-session.mjs',
   'hermes-session.mjs',
   'opencode-session.mjs',
   'pi-session.mjs',
@@ -432,6 +434,8 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-auth.mjs'), join(out, 'minimax-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-login.mjs'), join(out, 'minimax-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'copilot-auth.mjs'), join(out, 'copilot-auth.mjs'))
+    cpSync(join(RUNTIME_DIR, 'copilot-login.mjs'), join(out, 'copilot-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'omp-login.mjs'), join(out, 'omp-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))

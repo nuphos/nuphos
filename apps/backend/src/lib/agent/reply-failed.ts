@@ -1,3 +1,7 @@
+import {
+  subscriptionRenewNotice,
+  subscriptionRenewUrl,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { withOutdatedHint } from '@/lib/claude-code-preview/host-minimum-version'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
@@ -42,6 +46,20 @@ async function tellOwnerSignedOut(
   )
 
   if (claimed.modifiedCount === 0) return
+  const name = agent.title || 'Nuphos agent'
+  const renewUrl = subscriptionRenewUrl(error)
+
+  // #7807: signed in, but on a Claude plan that has lapsed; signing in again does not help.
+  if (renewUrl) {
+    notify([agent.userId], {
+      sessionId: agent.sessionId,
+      teamId: agent.teamId,
+      title: 'Bot’s Claude plan ended',
+      body: `${name} could not reply in a channel. ${subscriptionRenewNotice(renewUrl)}`,
+    })
+
+    return
+  }
   const label = agent.agentRuntime ? `${runtimeLabel(agent.agentRuntime)} ` : ''
   const reason = withOutdatedHint(`its ${label}sign-in is no longer valid.`, error)
 
@@ -49,7 +67,7 @@ async function tellOwnerSignedOut(
     sessionId: agent.sessionId,
     teamId: agent.teamId,
     title: 'Bot signed out',
-    body: `${agent.title || 'Nuphos agent'} could not reply in a channel: ${reason ?? ''} Sign the agent in again.`,
+    body: `${name} could not reply in a channel: ${reason ?? ''} Sign the agent in again.`,
   })
 }
 

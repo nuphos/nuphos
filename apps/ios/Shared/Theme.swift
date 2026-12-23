@@ -343,3 +343,16 @@ private struct WindowStyleSetter: UIViewRepresentable {
     }
 }
 #endif
+
+/// The disc behind a Bot's character: its scene when it picked one, else its tint.
+struct AvatarBackground: View {
+    let name: String?
+
+    var body: some View {
+        if let scene = BotAvatars.scene(name) {
+            Image(scene).resizable().scaledToFill().clipShape(Circle())
+        } else {
+            Circle().fill(Theme.avatarBackground(name))
+        }
+    }
+}

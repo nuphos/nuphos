@@ -135,10 +135,21 @@ describe('personalCredentialSubject', () => {
       humanTurn,
     })
 
-  test('is the sender on a member’s own turn and the session owner otherwise', async () => {
+  test('is the sender on a member’s own turn and the session owner on the owner’s automated turns', async () => {
     expect(personalCredentialSubject(`Bearer ${await mint(true)}`)).toBe('actor-2')
-    expect(personalCredentialSubject(`Bearer ${await mint(false)}`)).toBe('owner-1')
-    expect(personalCredentialSubject(`Bearer ${await mint()}`)).toBe('owner-1')
+    const automated = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+
+    expect(personalCredentialSubject(`Bearer ${automated}`)).toBe('owner-1')
+  })
+
+  test('is nobody on a turn acting for someone other than the owner without being their own', async () => {
+    expect(personalCredentialSubject(`Bearer ${await mint(false)}`)).toBeNull()
+    expect(personalCredentialSubject(`Bearer ${await mint()}`)).toBeNull()
   })
 
   test('is nobody when the agent asks for the team identity', async () => {

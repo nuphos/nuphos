@@ -132,6 +132,7 @@
     <string name="onboarding_ai_plan_cursor">Cursor アカウント</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy アカウント</string>
     <string name="onboarding_ai_plan_minimax">MiniMax グローバルアカウント</string>
+    <string name="onboarding_ai_plan_copilot">GitHub Copilot のプラン</string>
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">コンピュータを準備しています…</string>
     <string name="onboarding_ai_retry">もう一度試す</string>

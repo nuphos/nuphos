@@ -23,6 +23,8 @@ description: "瀏覽並操作你的代管與自建 Kubernetes 叢集：工作負
 
 若叢集的 API 伺服器沒有 Nuphos 可路由到的位址，就會透過**中繼**連線：你在叢集內安裝一個小型代理程式，由它主動向外連線到 Nuphos，不需要開放任何對內連線。註冊流程刻意以通道為優先：你會先安裝通道並看到它連上，**之後**才交出任何憑證。
 
+更換中繼的連線權杖只能由你在 App 中進行，[Agent 權杖](/zh-Hant/developers/cli)無法更換它。
+
 ## 連線到叢集
 
 從帳號中開啟叢集，Nuphos 就會為你建立存取權，不需要手動處理 `kubeconfig`。雲端存取權取決於連接的身分；叢集權杖與 kubeconfig 則有各自的有效期限與 RBAC 權限。雲端 IAM 授權不一定等於叢集內的授權。請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。
