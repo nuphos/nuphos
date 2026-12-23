@@ -271,7 +271,7 @@ export function SelectorBoxMenu({
         {/* Used up: a group ending the list, as ModelMenu's More models, not a third level. */}
         {outOfQuota.length > 0 && (
           <MenuGroup>
-            <MenuGroupLabel className="text-xs font-normal normal-case tracking-normal">
+            <MenuGroupLabel className="text-xs font-normal normal-case tracking-wider">
               {t('Temporarily out of quota ({count})', { count: outOfQuota.length })}
             </MenuGroupLabel>
             {outOfQuota.map((instance) => (

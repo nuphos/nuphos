@@ -149,40 +149,17 @@ export function RuntimeUsageLine({ quota }: { quota?: RuntimeQuota }) {
   )
 }
 
-function columns(
-  rows: { scope?: string }[],
-  wide: boolean | undefined,
-  fluid: boolean | undefined,
-) {
-  if (fluid) return 'grid-cols-[minmax(0,max-content)_minmax(1.5rem,1fr)_auto_max-content]'
-
-  return (wide ?? rows.some((row) => row.scope))
-    ? 'grid-cols-[7rem_4rem_4ch_4rem]'
-    : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
-}
-
-/** A runtime's usage as one line per window: name, gauge, share left and when it resets. Columns
- *  are fixed so the gauges of runtimes stacked in a menu end at the same x; `fluid`, for a box
- *  of unknown width, lets the gauge give way first, then the names. */
-export function RuntimeUsageRows({
-  quota,
-  wide,
-  fluid,
-}: {
-  quota?: RuntimeQuota
-  wide?: boolean
-  fluid?: boolean
-}) {
+/** A runtime's usage as one line per window: name, gauge, share left and when it resets. It
+ *  fills a box of unknown width: the gauge gives way first, then the names, never the reset. */
+export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
   const rows = quotaRows(quota)
 
   if (rows.length === 0) return null
 
   return (
-    // Fluid, the tooltip's wrapper and the grid fill the box, or the gauge stays at its floor.
-    <UsageTooltip quota={quota} triggerClassName={fluid ? 'w-full min-w-0' : undefined}>
-      <span
-        className={`grid ${columns(rows, wide, fluid)} ${fluid ? 'min-w-0 flex-1 ' : ''}items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
-      >
+    // The tooltip's wrapper and the grid fill the box, or the gauge stays at its floor.
+    <UsageTooltip quota={quota} triggerClassName="w-full min-w-0">
+      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,max-content)_minmax(1.5rem,1fr)_auto_max-content] items-center gap-x-2 gap-y-1 text-xs tabular-nums">
         {rows.map(({ name, window }) => {
           const tone = quotaWindowTone(window)
           const duration = formatResetsDuration(window.resetsAt)

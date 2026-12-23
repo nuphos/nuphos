@@ -64,9 +64,13 @@ const usedUpGroup = (submenu: Locator) =>
       el.textContent?.startsWith('Temporarily out of quota'),
     )
     const rows = [...(group?.querySelectorAll('[role="menuitem"]') ?? [])]
+    const label = group?.firstElementChild
+    const style = label ? getComputedStyle(label) : undefined
 
     return {
-      label: group?.firstElementChild?.textContent ?? '',
+      label: label?.textContent ?? '',
+      // As the model picker's group labels draw it: 12px, 400, 0.6px, not upper case.
+      style: style && [style.fontSize, style.fontWeight, style.letterSpacing, style.textTransform],
       rows: rows.map((el) => el.textContent ?? ''),
       // Every reset stays inside the menu.
       inside: rows.every((row) =>
@@ -152,6 +156,12 @@ async function checkUsedUp(submenu: Locator, rows: Row[]) {
     usedUp.rows,
   )
   check('no reset overflows the menu', usedUp.inside, usedUp.rows)
+  console.log(`#7289 group label style: ${JSON.stringify(usedUp.style)}`)
+  check(
+    "the group label is drawn like the model picker's",
+    usedUp.style?.join(' ') === '12px 400 0.6px none',
+    usedUp.style,
+  )
 }
 
 /** Two levels only, side by side: the runtime menu never opens a third over the first. */
