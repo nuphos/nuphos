@@ -198,7 +198,11 @@ describe('team Google OAuth client', () => {
     const read = await app.request('/', { headers: { 'x-test-role': 'MEMBER' } })
     const text = await read.text()
 
-    expect(JSON.parse(text)).toEqual({ clientId: CLIENT.clientId, composio: false, redirectUris: [] })
+    expect(JSON.parse(text)).toEqual({
+      clientId: CLIENT.clientId,
+      composio: false,
+      redirectUris: [],
+    })
     expect(text).not.toContain(CLIENT.clientSecret)
   })
 
@@ -218,7 +222,11 @@ describe('team Google OAuth client', () => {
     const res = await remove()
 
     expect(res.status).toBe(204)
-    expect(await (await app.request('/')).json()).toEqual({ clientId: null, composio: false, redirectUris: [] })
+    expect(await (await app.request('/')).json()).toEqual({
+      clientId: null,
+      composio: false,
+      redirectUris: [],
+    })
   })
 
   test('a different client revokes the team’s grants once per Google account, and drops them', async () => {
