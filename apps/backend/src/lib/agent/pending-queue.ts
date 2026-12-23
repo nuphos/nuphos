@@ -5,7 +5,17 @@ import { config } from '@/config'
 import { withRedis } from '@/lib/redis'
 
 import { TRANSCRIPT_SOURCES } from './pending-message-types'
-import { localQueues, pendingKey, QUEUED_SESSIONS_KEY, queuedSession } from './pending-messages'
+import {
+  listPendingUserMessages,
+  parsePending,
+  localQueues,
+  pendingKey,
+  QUEUED_SESSIONS_KEY,
+  queuedSession,
+  takePendingUserMessages,
+} from './pending-messages'
+
+export { listPendingUserMessages, takePendingUserMessages }
 import { runsAlone } from './teammate-answerer'
 
 import type { PendingUserMessage } from './pending-message-types'
@@ -17,29 +27,6 @@ async function tryRedis<T>(op: (client: Redis) => Promise<T>): Promise<T | null>
   } catch {
     return null
   }
-}
-
-function parse(raw: unknown): PendingUserMessage | null {
-  if (typeof raw !== 'string') return null
-  try {
-    const parsed = JSON.parse(raw) as PendingUserMessage
-
-    return typeof parsed?.renderedText === 'string' ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-/** Everything queued for a session, oldest first. */
-export async function listPendingUserMessages(
-  userId: string,
-  sessionId: string,
-): Promise<PendingUserMessage[]> {
-  const key = pendingKey(userId, sessionId)
-  const raw = await tryRedis((c) => c.lrange(key, 0, -1))
-  const stored = (Array.isArray(raw) ? raw : []).map(parse).filter((m) => m !== null)
-
-  return [...(localQueues.get(key) ?? []), ...stored]
 }
 
 /**
@@ -106,37 +93,6 @@ export async function hasWaitingMessageFrom(
     (message) =>
       !AGENT_SOURCES.includes(message.source) && (message.actorUserId ?? userId) === actorUserId,
   )
-}
-
-/**
- * Remove exactly these messages. Each stored entry is removed by its own value,
- * so of two drains racing for one message only one gets it.
- */
-export async function takePendingUserMessages(
-  userId: string,
-  sessionId: string,
-  messages: readonly PendingUserMessage[],
-): Promise<PendingUserMessage[]> {
-  if (messages.length === 0) return []
-  const key = pendingKey(userId, sessionId)
-  const ids = new Set(messages.map((message) => message.id))
-  const taken = new Set<string>()
-  const local = localQueues.get(key) ?? []
-  const remaining = local.filter((message) => !ids.has(message.id))
-
-  for (const message of local) if (ids.has(message.id)) taken.add(message.id)
-  if (remaining.length > 0) localQueues.set(key, remaining)
-  else localQueues.delete(key)
-  const raw = await tryRedis((c) => c.lrange(key, 0, -1))
-
-  for (const value of Array.isArray(raw) ? raw : []) {
-    const id = parse(value)?.id
-
-    if (!id || !ids.has(id) || taken.has(id)) continue
-    if ((await tryRedis((c) => c.lrem(key, 1, value))) === 1) taken.add(id)
-  }
-
-  return messages.filter((message) => taken.has(message.id))
 }
 
 /**
@@ -288,7 +244,7 @@ export async function scanQueuedSessions(
     }
     const queue = [
       ...(localQueues.get(key) ?? []),
-      ...(read ? raw : []).map(parse).filter((m) => m !== null),
+      ...(read ? raw : []).map(parsePending).filter((m) => m !== null),
     ]
 
     // A queue that could not be read is tried; start() reads it again.
