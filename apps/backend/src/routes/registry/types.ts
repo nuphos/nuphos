@@ -49,7 +49,12 @@ export type RouteScope<P extends string> =
 
 export type RoutePolicy<P extends string = string> = {
   readonly access: RouteAccess
-  /** A kind that is not named here is denied. */
+  /**
+   * An upper bound on the limited credentials the route accepts: a kind that
+   * is not named here is denied. It records what the authentication middleware
+   * decides, not checks a handler makes on its own, so a named kind may still
+   * be refused inside the handler.
+   */
   readonly agents?: Readonly<Partial<Record<LimitedCredentialKind, AgentAnswer>>>
   readonly scope: RouteScope<P>
   readonly refine?: RefineHookName

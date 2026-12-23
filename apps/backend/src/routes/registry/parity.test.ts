@@ -1,0 +1,293 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+import { describe, expect, test } from 'bun:test'
+import { Hono } from 'hono'
+
+import { atlasApiOperations } from '@/lib/api'
+import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
+import declared from '@/routes/route-access.json'
+
+import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './current-policy'
+import { buildRegistry, renderRegistry } from './generate'
+
+import type { RouteAccess } from './types'
+import type { MiddlewareHandler } from 'hono'
+
+/*
+ * The generated registry lists every served route once, and each policy says
+ * what the access code in use today decides for it. A route added, removed or
+ * re-gated without regenerating fails here.
+ */
+
+const none = () => Promise.resolve(null)
+
+useDb({ db: () => ({ collection: () => ({ findOne: none }) }) })
+useIdentity({ authenticateToken: none, getTeamMembership: none })
+
+// Route modules capture their middleware when they load, so load every double first.
+for (const file of readdirSync(new URL('../../lib/test/doubles', import.meta.url))) {
+  await import(`@/lib/test/doubles/${file}`)
+}
+
+const { app } = await import('@/index-app')
+
+/*
+ * `use()` middleware is listed as method ALL too. Middleware takes `(c, next)`;
+ * an endpoint registered with `all()` takes `(c)`.
+ */
+const isEndpoint = (route: (typeof app.routes)[number]) =>
+  route.method !== 'ALL' || route.handler.length === 1
+
+const PROBE_ID = '0123456789abcdef01234567'
+const PROBE_VALUES = [
+  PROBE_ID,
+  '01234567-89ab-cdef-0123-456789abcdef',
+  '0a.json',
+  '0123456789ab.json',
+]
+
+/** The path with each parameter filled by a value its pattern accepts. */
+function probePath(path: string): string {
+  return path
+    .split('/')
+    .map((segment) => {
+      if (segment === '*') return 'x'
+      const param = /^:\w+(?:\{(.+)\})?\??$/u.exec(segment)
+
+      if (!param) return segment
+      const pattern = param[1]
+
+      if (pattern === undefined) return PROBE_ID
+
+      return (
+        PROBE_VALUES.find((value) => new RegExp(`^(?:${pattern})$`, 'u').test(value)) ?? PROBE_ID
+      )
+    })
+    .join('/')
+}
+
+type Matched = [[MiddlewareHandler, { method: string; path: string }], unknown][]
+
+const MISSING_BEARER = 'Missing Bearer token'
+
+/*
+ * Whether a request without credentials stops in `requireAuth`. The route's
+ * own middleware runs in front of a stand-in endpoint, so no handler runs.
+ * App-wide middleware (path `/*`) is left out; none of it authenticates.
+ */
+async function reachesRequireAuth(method: string, path: string): Promise<boolean> {
+  const verb = method === 'ALL' ? 'GET' : method
+  const url = probePath(path)
+  const [matched] = app.router.match(verb, url) as unknown as [Matched]
+  const at = matched.findLastIndex(([[, route]]) => route.method === method && route.path === path)
+
+  if (at < 0) throw new Error(`${method} ${path} does not match ${url}`)
+  const probe = new Hono()
+
+  for (const [[handler, route]] of matched.slice(0, at)) {
+    if (route.path !== '/*' && route.path !== '*') probe.use(path, handler)
+  }
+  probe.onError((error, c) => c.text(error instanceof Error ? error.message : 'error', 500))
+  probe.on(verb, path, (c) => c.text('reached'))
+  const response = await probe.request(url, { method: verb })
+
+  return (await response.text()).includes(MISSING_BEARER)
+}
+
+const endpoints = [
+  ...new Map(
+    app.routes
+      .filter(isEndpoint)
+      .map((route) => [
+        `${route.method} ${route.path}`,
+        { method: route.method, path: route.path },
+      ]),
+  ).values(),
+]
+const served = await Promise.all(
+  endpoints.map(async (route) => ({
+    ...route,
+    behindRequireAuth: await reachesRequireAuth(route.method, route.path),
+  })),
+)
+const behind = new Map(
+  served.map((route) => [`${route.method} ${route.path}`, route.behindRequireAuth]),
+)
+const behindRequireAuth = (route: { method: string; path: string }) =>
+  behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
+const built = buildRegistry(served, declared as Record<string, RouteAccess>, atlasApiOperations)
+const files = renderRegistry(built)
+const dir = new URL('../../generated/route-registry/', import.meta.url)
+
+if (process.env.ROUTE_REGISTRY_WRITE === '1') {
+  mkdirSync(dir, { recursive: true })
+  for (const [name, content] of files) writeFileSync(new URL(name, dir), content)
+}
+
+const { policies, routes } = await import('@/generated/route-registry')
+
+type Policy = {
+  access: RouteAccess
+  scope: string
+  agents?: Record<string, string>
+  refine?: string
+}
+const policyMap = policies as unknown as Record<string, Policy>
+const routeMap = routes as unknown as Record<string, { method: string; path: string }>
+
+describe('generated route registry', () => {
+  test('is up to date with the served routes and the access code', () => {
+    const stale = [...files]
+      .filter(([name, content]) => {
+        const file = new URL(name, dir)
+
+        return !existsSync(file) || readFileSync(file, 'utf8') !== content
+      })
+      .map(([name]) => name)
+    const extra = readdirSync(dir).filter((name) => !files.has(name))
+
+    expect({ stale, extra }).toEqual({ stale: [], extra: [] })
+  })
+
+  test('declares every served route once, and nothing else', () => {
+    const declaredRoutes = Object.values(routeMap)
+      .map((route) => `${route.method.toUpperCase()} ${route.path}`)
+      .sort((a, b) => a.localeCompare(b))
+    const servedRoutes = served
+      .map((route) => `${route.method} ${route.path}`)
+      .sort((a, b) => a.localeCompare(b))
+
+    expect(declaredRoutes).toEqual(servedRoutes)
+  })
+
+  test('every route has exactly one policy', () => {
+    expect(Object.keys(policyMap).sort((a, b) => a.localeCompare(b))).toEqual(
+      Object.keys(routeMap).sort((a, b) => a.localeCompare(b)),
+    )
+  })
+
+  test('access matches route-access.json', () => {
+    const table = declared as Record<string, RouteAccess>
+    const mismatched = Object.entries(routeMap)
+      .map(([id, route]) => ({
+        id,
+        declared:
+          route.method === 'all'
+            ? ALL_METHOD_ACCESS[route.path]?.access
+            : table[`${route.method.toUpperCase()} ${route.path}`],
+        policy: policyMap[id]?.access,
+      }))
+      .filter((row) => row.declared !== row.policy)
+
+    expect(mismatched).toEqual([])
+  })
+
+  test('routes that authenticate on their own carry their refine hook', () => {
+    // Every OWN_AUTH router still serves a route.
+    expect(
+      Object.keys(OWN_AUTH).filter(
+        (prefix) =>
+          !Object.values(routeMap).some((route) => ownAuthOf(route.path) === OWN_AUTH[prefix]),
+      ),
+    ).toEqual([])
+
+    const missing = Object.entries(routeMap)
+      .filter(([id, route]) => {
+        const own = ownAuthOf(route.path)
+
+        return own !== undefined && policyMap[id]?.refine !== own.refine
+      })
+      .map(([id]) => id)
+    const covered = Object.values(routeMap).filter((route) => ownAuthOf(route.path)).length
+
+    expect({ missing, covered: covered > 0 }).toEqual({ missing: [], covered: true })
+  })
+
+  test('every all-method entry is a served endpoint with its refine hook', () => {
+    const servedAll = new Set(
+      served.filter((route) => route.method === 'ALL').map((route) => route.path),
+    )
+    const refines = Object.fromEntries(
+      Object.entries(routeMap)
+        .filter(([, route]) => route.method === 'all')
+        .map(([id, route]) => [route.path, policyMap[id]?.refine]),
+    )
+
+    expect(Object.keys(ALL_METHOD_ACCESS).filter((path) => !servedAll.has(path))).toEqual([])
+    expect(refines).toEqual(
+      Object.fromEntries(
+        Object.entries(ALL_METHOD_ACCESS).map(([path, entry]) => [path, entry.refine]),
+      ),
+    )
+  })
+
+  test('the requireAuth probe matches how the routers authenticate', () => {
+    const sample = [
+      'GET /auth/cli-tokens',
+      'GET /teams/:teamId',
+      'GET /teams/:teamId/boards',
+      'GET /agent-sessions/:sessionId',
+      'POST /mcp',
+      'GET /admin/session',
+      'GET /internal/claude-code-runtime-skills/:teamId',
+      'POST /webhooks/:triggerId',
+      'GET /health',
+    ]
+
+    expect(Object.fromEntries(sample.map((key) => [key, behind.get(key)]))).toEqual({
+      'GET /auth/cli-tokens': true,
+      'GET /teams/:teamId': true,
+      'GET /teams/:teamId/boards': true,
+      'GET /agent-sessions/:sessionId': true,
+      'POST /mcp': false,
+      'GET /admin/session': false,
+      'GET /internal/claude-code-runtime-skills/:teamId': false,
+      'POST /webhooks/:triggerId': false,
+      'GET /health': false,
+    })
+  })
+
+  test('routes outside requireAuth answer only for the kinds OWN_AUTH names', () => {
+    const extra = Object.entries(routeMap)
+      .filter(([, route]) => !behindRequireAuth(route))
+      .filter(([id, route]) => {
+        const accepts = ownAuthOf(route.path)?.accepts ?? []
+
+        return Object.keys(policyMap[id]?.agents ?? {}).some(
+          (kind) => !accepts.includes(kind as (typeof accepts)[number]),
+        )
+      })
+      .map(([id]) => id)
+
+    expect(extra).toEqual([])
+  })
+
+  test('agent answers match what the access functions decide today', () => {
+    const mismatched = Object.entries(routeMap)
+      .map(([id, route]) => {
+        const live = Object.fromEntries(
+          Object.entries(
+            currentAgentAnswers(route.method, route.path, behindRequireAuth(route)),
+          ).filter(([, answer]) => answer !== 'deny'),
+        )
+
+        return { id, live, policy: policyMap[id]?.agents ?? {} }
+      })
+      .filter((row) => JSON.stringify(row.live) !== JSON.stringify(row.policy))
+
+    expect(mismatched).toEqual([])
+  })
+
+  test('published OpenAPI operations keep their operation id', () => {
+    const missing = atlasApiOperations
+      .filter((op) => {
+        const route = routeMap[op.operationId]
+
+        return route?.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+      })
+      .map((op) => op.operationId)
+
+    expect(missing).toEqual([])
+  })
+})
