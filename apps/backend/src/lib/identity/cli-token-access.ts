@@ -63,10 +63,11 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
   // Who may see, join or use what the person owns is the person's to share: inviting
   // (which can give use of their computer), opening a conversation to the team, making
-  // a Bot public and bringing a Bot into a group chat or a Slack channel. Reading stays open.
+  // a Bot public and bringing a Bot into a group chat, a Slack channel or a Telegram chat. Reading stays open.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/(participants|agents)\/?$/],
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/(access|visibility)\/?$/],
   [/^POST$/, /^(\/teams\/[^/]+)?\/slack\/mappings\/[^/]+\/[^/]+\/bots\/?$/],
+  [/^POST$/, /^\/teams\/[^/]+\/telegram\/chats\/[^/]+\/bots\/?$/],
   // Linking a chat account makes whoever holds it act as the person, so linking
   // and unlinking take the person: Slack, Lark and Discord.
   [/^(PUT|DELETE)$/, /^\/slack\/user-mappings(\/|$)/],

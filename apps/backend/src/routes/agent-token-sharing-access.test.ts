@@ -53,6 +53,7 @@ const sharing: [string, string][] = [
     'POST /teams/:teamId/slack/mappings/:workspaceId/:channelId/bots',
     `/teams/${TEAM}/slack/mappings/T1/C1/bots`,
   ],
+  ['POST /teams/:teamId/telegram/chats/:chatId/bots', `/teams/${TEAM}/telegram/chats/1/bots`],
 ]
 const linking: [string, string][] = [
   ['PUT /slack/user-mappings/self', '/slack/user-mappings/self'],
