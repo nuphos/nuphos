@@ -84,6 +84,54 @@ test('the refused modes, option and commands are not offered', () => {
   assert.deepEqual(commands.params.update.availableCommands, [{ name: 'model' }])
 })
 
+test('a model Copilot lists twice is offered once, keeping the entry with _meta', () => {
+  // What 1.0.129's session/new returns for a free plan.
+  const usage = { copilotUsage: '1x', copilotEnablement: 'enabled' }
+  const opened = copilotOffers({
+    id: 1,
+    result: {
+      models: {
+        currentModelId: 'auto',
+        availableModels: [
+          { modelId: 'auto', name: 'Auto', description: 'Let Copilot pick the best model' },
+          { modelId: 'auto', name: 'Auto', description: 'Auto', _meta: usage },
+          { modelId: 'gpt-5', name: 'GPT-5' },
+        ],
+      },
+      configOptions: [
+        {
+          id: 'model',
+          currentValue: 'auto',
+          options: [
+            { value: 'auto', name: 'Auto', _meta: null },
+            { value: 'auto', name: 'Auto', _meta: usage },
+            { value: 'gpt-5', name: 'GPT-5' },
+            { value: 'gpt-5', name: 'GPT-5 again' },
+          ],
+        },
+      ],
+    },
+  })
+  assert.deepEqual(opened.result.models.availableModels, [
+    { modelId: 'auto', name: 'Auto', description: 'Auto', _meta: usage },
+    { modelId: 'gpt-5', name: 'GPT-5' },
+  ])
+  assert.deepEqual(opened.result.configOptions[0].options, [
+    { value: 'auto', name: 'Auto', _meta: usage },
+    { value: 'gpt-5', name: 'GPT-5' },
+  ])
+  const updated = copilotOffers({
+    method: 'session/update',
+    params: {
+      update: {
+        sessionUpdate: 'config_option_update',
+        configOptions: [{ id: 'model', options: [{ value: 'auto' }, { value: 'auto' }] }],
+      },
+    },
+  })
+  assert.deepEqual(updated.params.update.configOptions[0].options, [{ value: 'auto' }])
+})
+
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
   copilotMcpServers({
     method: 'session/new',

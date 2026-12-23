@@ -65,18 +65,45 @@ export function copilotRefusal(message) {
   ]
 }
 
-/** Drops what copilotRefusal refuses from the modes, options and commands Copilot offers. */
+const hasMeta = (entry) => Boolean(entry?._meta) && typeof entry._meta === 'object'
+
+/**
+ * One entry per id, in the order Copilot gives them. Copilot can list a model twice under one
+ * id (1.0.129 lists `auto` twice for a free plan, once with its usage in `_meta`); the entry
+ * with `_meta` is kept, or the first when neither has one.
+ */
+export function uniqueModels(entries, idOf) {
+  const kept = new Map()
+  for (const entry of entries) {
+    const id = idOf(entry)
+    if (!kept.has(id) || (!hasMeta(kept.get(id)) && hasMeta(entry))) kept.set(id, entry)
+  }
+  return entries.filter((entry) => kept.get(idOf(entry)) === entry)
+}
+
+/**
+ * Drops what copilotRefusal refuses from the modes, options and commands Copilot offers, and
+ * any model it lists twice.
+ */
 export function copilotOffers(message) {
   for (const holder of [message?.result, message?.params?.update]) {
     if (!holder || typeof holder !== 'object') continue
     const modes = holder.modes ?? holder
     if (Array.isArray(modes.availableModes))
       modes.availableModes = modes.availableModes.filter((mode) => !isAutopilot(mode?.id))
+    if (Array.isArray(holder.models?.availableModels))
+      holder.models.availableModels = uniqueModels(
+        holder.models.availableModels,
+        (model) => model?.modelId,
+      )
     if (Array.isArray(holder.configOptions)) {
       holder.configOptions = holder.configOptions.filter((option) => option?.id !== 'allow_all')
-      for (const option of holder.configOptions)
+      for (const option of holder.configOptions) {
         if (option?.id === 'mode' && Array.isArray(option.options))
           option.options = option.options.filter((choice) => !isAutopilot(choice?.value))
+        if (option?.id === 'model' && Array.isArray(option.options))
+          option.options = uniqueModels(option.options, (choice) => choice?.value)
+      }
     }
     if (Array.isArray(holder.availableCommands))
       holder.availableCommands = holder.availableCommands.filter(
