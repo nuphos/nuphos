@@ -7,6 +7,8 @@ import { act, createElement } from 'react'
 import type { ReactNode } from 'react'
 
 const calls: unknown[][] = []
+const toasts: string[] = []
+const failing = { dm: false, create: false }
 
 mock.module('../../api', () => ({
   api: {
@@ -18,7 +20,9 @@ mock.module('../../api', () => ({
     agentCreateChannel: (...args: unknown[]) => {
       calls.push(['create', ...args])
 
-      return Promise.resolve({ sessionId: 'made-group' })
+      return failing.create
+        ? Promise.reject(new Error('create failed'))
+        : Promise.resolve({ sessionId: 'made-group' })
     },
     agentInviteConversationParticipants: (...args: unknown[]) => {
       calls.push(['invite', ...args])
@@ -44,11 +48,13 @@ mock.module('../channels/botChannel', () => ({
   openChatWithBot: (...args: unknown[]) => {
     calls.push(['dm', ...args])
 
-    return Promise.resolve('bot-dm')
+    return failing.dm ? Promise.reject(new Error('dm failed')) : Promise.resolve('bot-dm')
   },
 }))
 mock.module('../channels/channelKind', () => ({ markChannel: () => null }))
-mock.module('../ui/toast', () => ({ toast: { apiError: () => null } }))
+mock.module('../ui/toast', () => ({
+  toast: { apiError: (title: string) => void toasts.push(title) },
+}))
 mock.module('../Modal', () => ({
   Modal: ({ children, title }: { children: ReactNode; title: string }) =>
     createElement('div', { 'data-modal': title }, children),
@@ -238,6 +244,42 @@ test('a name, or a second pick, keeps it a group chat', async () => {
       ['agent', 'made-group', 'team', 'sre-bot'],
     ])
   } finally {
+    await ui.unmount()
+  }
+})
+
+test('a Bot whose 1:1 chat fails to open says the chat failed to open', async () => {
+  calls.length = 0
+  toasts.length = 0
+  failing.dm = true
+  const ui = await mount()
+
+  try {
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(calls, [['dm', 'team', 'sre-bot']])
+    assert.deepEqual(toasts, ['Failed to open chat'])
+    assert.deepEqual(ui.opened, [])
+  } finally {
+    failing.dm = false
+    await ui.unmount()
+  }
+})
+
+test('a group chat that fails to be made says so', async () => {
+  calls.length = 0
+  toasts.length = 0
+  failing.create = true
+  const ui = await mount()
+
+  try {
+    await ui.type('Launch')
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(toasts, ['Could not create the group chat'])
+    assert.deepEqual(ui.opened, [])
+  } finally {
+    failing.create = false
     await ui.unmount()
   }
 })
