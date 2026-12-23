@@ -6,6 +6,7 @@ import { computerUseGap } from '@/lib/agent/devices/conversation-computer'
 import { addTeamUse } from '@/lib/agent/devices/device-grants'
 import { moveConversationRuntime } from '@/lib/claude-code-preview/conversation-runtime-move'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { requestClient } from '@/lib/request-origin'
 
 import { buildConversationOwnerMap } from './conversation-view'
@@ -66,6 +67,14 @@ agent.post('/conversations/:sessionId/runtime', async (c) => {
     })
     .strict()
     .parse(await c.req.json())
+
+  // Giving teammates use of a computer is its person's to do, as on /agent/devices.
+  if (body.grantComputerUse && isAgentCredential(c.get('agentRun'), c.get('cliToken')))
+    throw new AppError(
+      403,
+      'cli_token_forbidden',
+      'A bot or task cannot give teammates use of a computer; move without it or ask its person.',
+    )
   const { conversation, userId } = await ownedConversation(c, body.teamId)
   const gap = body.grantComputerUse
     ? await participantsLosingReply(conversation, userId, body.runtimeId)
