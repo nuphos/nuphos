@@ -160,6 +160,9 @@ test('any other refusal the provider sent is not reported, whatever its wording'
       'you (example_user) have reached your weekly usage limit, upgrade for higher limits: https://ollama.com/upgrade or add usage credits: https://ollama.com/settings (ref: 00000000-0000-0000-0000-000000000000)\n> {"errorName":"APIError","service":"session"}',
     ),
     notice(
+      'you (example_user) have reached your session usage limit, upgrade for higher limits: https://ollama.com/upgrade or add usage credits: https://ollama.com/settings (ref: 00000000-0000-0000-0000-000000000000)\n> {"errorName":"APIError","service":"session"}',
+    ),
+    notice(
       'The monthly spend cap on this API key has 0.03 USD left, which does not cover this request\'s prompt (0.85 USD) and one output token. Shorten the prompt, or raise the cap.\n> {"errorName":"provider.quota","service":"session"}',
     ),
     new OpenAbRpcError(

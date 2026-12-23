@@ -90,8 +90,8 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.352), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.179.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.357), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.180.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -757,6 +757,21 @@ refresh there would spend the terminal's single-use refresh token. An added runt
 and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
+GitHub Copilot is never linked to the terminal's login: its `~/.copilot/config.json` also holds
+the terminal's trusted folders and plugins, and its token is normally in the Keychain. Each
+Copilot runtime signs in with `copilot-login.mjs`, which sets `storeTokenPlaintext` in the home's
+`.copilot/settings.json` so the login stays in that home's `config.json`.
+
+### GitHub Copilot approvals
+
+`copilot --acp --stdio` sends `session/request_permission` before it edits a file or runs a
+command (checked against Copilot CLI 1.0.129 with `test/copilot-acp-permission-smoke.mjs`), so
+the conversation's approvals and Full Access apply. Copilot's own ways to approve everything
+without asking the client (Autopilot mode, the `allow_all` session option, the `/allow-all`,
+`/yolo`, `/autopilot`, `/permissions` and `/escalate` commands, and `COPILOT_ALLOW_ALL`) are
+turned off by `copilot-session.mjs` and the shim's environment. The shim also starts Copilot
+without `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN`: Copilot prefers any of them to
+its stored login, and a connector's GitHub token is not a Copilot login.
 
 ### Antigravity CLI
 

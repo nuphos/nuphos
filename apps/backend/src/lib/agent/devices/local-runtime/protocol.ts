@@ -21,6 +21,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'cursor',
   'codebuddy',
   'minimax',
+  'copilot',
   'custom',
 ] as const
 
@@ -188,20 +189,12 @@ export const localRuntimeStatusSchema = z.object({
     )
     .max(64)
     .optional(),
-  agents: z.object({
-    'claude-code': localAgentStatusSchema.optional(),
-    codex: localAgentStatusSchema.optional(),
-    grok: localAgentStatusSchema.optional(),
-    antigravity: localAgentStatusSchema.optional(),
-    opencode: localAgentStatusSchema.optional(),
-    dsh: localAgentStatusSchema.optional(),
-    hermes: localAgentStatusSchema.optional(),
-    pi: localAgentStatusSchema.optional(),
-    cursor: localAgentStatusSchema.optional(),
-    codebuddy: localAgentStatusSchema.optional(),
-    minimax: localAgentStatusSchema.optional(),
-    custom: localAgentStatusSchema.optional(),
-  }),
+  // One optional status per agent a computer can run.
+  agents: z.object(
+    Object.fromEntries(
+      LOCAL_AGENT_PROVIDERS.map((provider) => [provider, localAgentStatusSchema.optional()]),
+    ) as Record<LocalAgentProvider, z.ZodOptional<typeof localAgentStatusSchema>>,
+  ),
   backendUrl: z.string().url().max(500).optional(),
 })
 

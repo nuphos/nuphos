@@ -38,5 +38,6 @@ export const AGENT_INSTALL: Partial<
   pi: { maker: 'npmjs.com', install: 'npm install -g @earendil-works/pi-coding-agent' },
   codebuddy: { maker: 'npmjs.com', install: 'npm install -g @tencent-ai/codebuddy-code' },
   minimax: { maker: 'npmjs.com', install: 'npm install -g @minimax-ai/code' },
+  copilot: { maker: 'npmjs.com', install: 'npm install -g @github/copilot' },
   dsh: { maker: 'npmjs.com', install: 'npm install -g @deepseek-ai/dsh@latest' },
 }

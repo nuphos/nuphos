@@ -186,6 +186,25 @@ test('a signed-out agent runtime opens the sign-in card instead of a stream fail
   assert.match(event?.message ?? '', /sign in again/)
 })
 
+test('a lapsed Claude plan keeps the backend sentence naming where to renew it', () => {
+  const errorText =
+    'This agent’s Claude plan has ended or has a payment past due, so it could not start the turn. Renew it at https://claude.ai/settings/billing, sign it in with another account, or switch to another runtime, then resend your message.'
+
+  assert.deepEqual(
+    agentReauthenticationEvent({
+      errorCode: 'runtime_auth_required',
+      errorText,
+      renewUrl: 'https://claude.ai/settings/billing',
+    }),
+    {
+      type: 'agent-setup-required',
+      reason: 'reauthentication',
+      message: errorText,
+      renewUrl: 'https://claude.ai/settings/billing',
+    },
+  )
+})
+
 test('keeps transient failures and ordinary unauthorized errors out of runtime reauthentication', () => {
   for (const errorText of [
     '**Internal Error** (code: -32603) Internal error',

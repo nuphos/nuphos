@@ -23,7 +23,7 @@ import ai.nuphos.android.ui.components.BotPhotoPreview
 import ai.nuphos.android.ui.theme.AvatarBackgroundOrder
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
-import ai.nuphos.android.ui.theme.avatarBackground
+import ai.nuphos.android.ui.components.AvatarBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -248,12 +248,13 @@ internal fun EditBotSheet(
                                                 contentDescription = option
                                                 selected = isSelected
                                             }
-                                            .padding(3.dp)
-                                            .background(avatarBackground(tint), CircleShape)
-                                            .padding(2.dp),
+                                            .padding(3.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        BotFace("$option.svg", 48.dp, Modifier.fillMaxSize())
+                                        AvatarBackground(tint, Modifier.fillMaxSize())
+                                        Box(Modifier.fillMaxSize().padding(2.dp)) {
+                                            BotFace("$option.svg", 48.dp, Modifier.fillMaxSize())
+                                        }
                                     }
                                 }
                                 repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -289,9 +290,8 @@ internal fun EditBotSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
-                                    Modifier.size(30.dp).background(avatarBackground(option), CircleShape)
-                                        .border(1.dp, hairline, CircleShape),
-                                )
+                                    Modifier.size(30.dp).border(1.dp, hairline, CircleShape),
+                                ) { AvatarBackground(option, Modifier.fillMaxSize()) }
                             }
                         }
                     }

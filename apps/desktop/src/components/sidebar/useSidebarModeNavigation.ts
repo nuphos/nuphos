@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import {
   modeItems,
@@ -34,10 +34,14 @@ export function useSidebarModeNavigation(
   const loading = sections.some(
     (section) => section.title === (page === 0 ? 'Channels' : 'Tasks') && section.loading,
   )
-  const key = selected?.active && !loading ? selected.key : null
+  const selectedKey = selected?.active ? selected.key : null
+  const key = selectedKey && !loading ? selectedKey : null
+  // The row that was open when the user left its page: it finishing its load must not pull them back.
+  const left = useRef<string | null>(null)
 
   useLayoutEffect(() => {
-    if (!key) return
+    if (selectedKey !== left.current) left.current = null
+    if (!key || key === left.current) return
     onPage(page)
     const rows = pages.current?.querySelectorAll<HTMLElement>(
       '[data-task-reflow-key], [data-pin-slot]',
@@ -47,7 +51,7 @@ export function useSidebarModeNavigation(
       [...rows].find((node) => node.dataset.taskReflowKey === key || node.dataset.pinSlot === key)
 
     row?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [key, page, onPage, pages])
+  }, [key, selectedKey, page, onPage, pages])
 
   useEffect(() => {
     if (selectedBot) rememberModeSelection(teamId, 1, selectedBot)
@@ -60,6 +64,7 @@ export function useSidebarModeNavigation(
   // never shows the page with nothing selected (Bots' New Bot page) in between.
   return useCallback(
     (next: SidebarPage) => {
+      left.current = selectedKey
       onPage(next)
       if (next === 2) {
         if (list.active !== 'team.inbox') list.onSelect('team.inbox')
@@ -70,7 +75,13 @@ export function useSidebarModeNavigation(
       const target = restoreModeItem(next === 0 ? bots : tasks, readModeSelection(teamId, mode))
 
       if (!target) {
-        if (list.active !== 'team.agent') list.onSelect('team.agent')
+        // A list still loading is not an empty one: opening New Bot here would select a Bots row,
+        // which the effect above follows back to the Bots page.
+        const loadingNext = sections.some(
+          (section) => section.title === (next === 0 ? 'Channels' : 'Tasks') && section.loading,
+        )
+
+        if (!loadingNext && list.active !== 'team.agent') list.onSelect('team.agent')
 
         return
       }
@@ -80,6 +91,6 @@ export function useSidebarModeNavigation(
       if (target.onActivate) target.onActivate(false)
       else list.onSelect(target.key)
     },
-    [onPage, list, bots, tasks, teamId],
+    [onPage, list, bots, tasks, teamId, sections, selectedKey],
   )
 }
