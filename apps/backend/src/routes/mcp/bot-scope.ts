@@ -1,6 +1,6 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isLiveBotOf } from '@/lib/agent/db/read-state'
-import { getTeamMembership, signNuphosToken } from '@/lib/identity'
+import { getTeamMembership } from '@/lib/identity'
 import { toolError } from '@/lib/mcp/protocol'
 
 import type { AgentConversation } from '@/lib/agent/db'
@@ -21,16 +21,6 @@ const BOT_TOOLS = new Set([
   'nuphos_list_teams',
   'nuphos_capabilities',
 ])
-
-// Token TTL for the minted per-call Nuphos identity. Mirrors executeTrigger's
-// 8h window — long enough to outlive a slow run, short enough to stay bounded.
-const NUPHOS_TOKEN_TTL_SECONDS = 60 * 60 * 8
-
-/** What a run started over MCP calls Nuphos with. Only an unbound agent token passes through to keep its team limit; personal and Bot-bound tokens get a scoped runtime JWT. */
-export const runToken = (ctx: McpCallContext) =>
-  (ctx.cliToken?.principal.kind === 'agent' && !ctx.cliToken.principal.botSessionId
-    ? ctx.cliToken.token
-    : undefined) ?? signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS)
 
 // What a Task runs on and how it is triggered comes from its Bot.
 const BOT_FIXED = ['full_access', 'webhook_id', 'runtime_id', 'model', 'effort']

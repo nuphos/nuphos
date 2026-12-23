@@ -11,10 +11,9 @@ in regular use does not end on its own), and ends at once when revoked.
 - `DELETE /auth/sessions/:id` ends one; `current` signs this client out.
 - `DELETE /auth/sessions` signs out every other device.
 
-These need a sign-in session. A CLI token or an agent run token has none and
-gets a `403`. A sign-in from before sessions existed is no longer accepted at
-all: every request with it gets `401 unauthorized`, and the user has to sign in
-again.
+These need a sign-in session. A CLI token has none and gets a `403`. A sign-in
+from before sessions existed is no longer accepted at all: every request with it
+gets `401 unauthorized`, and the user has to sign in again.
 
 ## Two-factor authentication
 

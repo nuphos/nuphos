@@ -49,7 +49,6 @@ const persisted: { role: string; parts: unknown[] }[][] = []
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 
 const cursor = () => ({

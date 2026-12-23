@@ -1,6 +1,6 @@
-import { createHmac, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 
-import { beforeEach, expect, spyOn, test } from 'bun:test'
+import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -20,7 +20,6 @@ import {
   revokeUserSession,
 } from './sessions'
 import { mapUser } from './shared'
-import { signNuphosToken } from './token'
 
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
@@ -32,6 +31,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useDownloadHandoffRateLimit } from '@/lib/test/doubles/download-handoff-rate-limit'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
 import { real as realIdentity, useIdentity } from '@/lib/test/doubles/identity'
+import { legacyRunJwt } from '@/lib/test/legacy-run-jwt'
 import { requireAuth } from '@/middleware/auth/core'
 
 import type { QuotaWindow } from '@/lib/download-handoff-rate-limit'
@@ -426,12 +426,7 @@ test('GET ai-consent answers for the notice the client shows', async () => {
   expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
 })
 
-test('password reset revokes earlier sessions and run tokens', async () => {
-  const earlier = Date.now() - 60_000
-  const clock = spyOn(Date, 'now').mockReturnValue(earlier)
-  const oldRunToken = signNuphosToken(USER, 60 * 60)
-
-  clock.mockRestore()
+test('password reset revokes earlier sessions and CLI tokens', async () => {
   const oldSession = await createUserSession(String(USER))
 
   docs('cli_tokens').push({ _id: new ObjectId(), userId: String(USER), kind: 'personal' })
@@ -442,7 +437,6 @@ test('password reset revokes earlier sessions and run tokens', async () => {
     code: '123456',
   })
 
-  expect(await realIdentity.authenticateToken(oldRunToken)).toBeNull()
   expect(await realIdentity.authenticateToken(oldSession)).toBeNull()
   expect(docs('user_sessions')).toHaveLength(0)
   expect(docs('cli_tokens')).toHaveLength(0)
@@ -460,9 +454,6 @@ test('a session authenticates until it is revoked, and only it carries a session
 
   expect(signedIn?.user.id).toBe(String(USER))
   expect(signedIn?.sessionId).toBe(String(docs('user_sessions')[0]!._id))
-  expect(
-    (await realIdentity.authenticateToken(signNuphosToken(USER, 60)))?.sessionId,
-  ).toBeUndefined()
   expect(await revokeUserSession(String(OTHER), signedIn!.sessionId!)).toBe(false)
   expect(await revokeUserSession(String(USER), signedIn!.sessionId!)).toBe(true)
   expect(await realIdentity.authenticateToken(token)).toBeNull()
@@ -534,28 +525,12 @@ test('an expired session is refused', async () => {
   expect(await realIdentity.authenticateToken(token)).toBeNull()
 })
 
-test('only JWTs signed for a day or less verify; 30-day sign-in JWTs are refused', async () => {
-  // Re-signs a run token with a longer lifetime, as the old sign-in code did.
-  const forge = (lifetimeSec: number) => {
-    const [header, payload] = signNuphosToken(USER, 60).split('.')
-    const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString()) as { iat: number }
-    const body = Buffer.from(JSON.stringify({ ...claims, exp: claims.iat + lifetimeSec })).toString(
-      'base64url',
-    )
-    const sig = createHmac('sha256', process.env.NUPHOS_JWT_SECRET!)
-      .update(`${header}.${body}`)
-      .digest('base64url')
-
-    return `${header}.${body}.${sig}`
-  }
-
-  expect(await realIdentity.authenticateToken(forge(30 * 24 * 60 * 60))).toBeNull()
-  expect(await realIdentity.authenticateToken(forge(24 * 60 * 60 + 1))).toBeNull()
-  const current = await realIdentity.authenticateToken(signNuphosToken(USER, 8 * 60 * 60))
-
-  expect(current?.user.id).toBe(String(USER))
-  expect(current?.agentRun).toBe(true)
-  expect(() => signNuphosToken(USER, 30 * 24 * 60 * 60)).toThrow()
+test('a backend-signed run JWT authenticates nothing, whatever its lifetime', async () => {
+  for (const lifetime of [60, 8 * 60 * 60, 24 * 60 * 60, 30 * 24 * 60 * 60])
+    expect(await realIdentity.authenticateToken(legacyRunJwt(String(USER), lifetime))).toBeNull()
+  expect(
+    (await realIdentity.authenticateToken(await createUserSession(String(USER))))?.user.id,
+  ).toBe(String(USER))
 })
 
 test('deletion can use the account password without access to the email inbox', async () => {
