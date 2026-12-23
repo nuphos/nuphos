@@ -1,27 +1,25 @@
-import type { RouteArea } from './types'
+import type { RouteIdFormat } from './route-ids'
 
-type KeysOf<T extends readonly object[]> = T extends readonly [
-  infer H,
-  ...infer R extends readonly object[],
-]
-  ? keyof H | KeysOf<R>
+type IdMap = Readonly<Record<RouteIdFormat, unknown>>
+
+type KeyOfAny<U> = U extends unknown ? keyof U : never
+
+type OtherKeys<T extends readonly IdMap[], I> = KeyOfAny<
+  { [J in keyof T]: J extends I ? never : T[J] }[number]
+>
+
+/* Mapped over the tuple, not recursive, so it stays shallow for many areas. */
+type DuplicateIds<T extends readonly IdMap[]> = {
+  [I in keyof T]: keyof T[I] & OtherKeys<T, I>
+}[number]
+
+type Merged<T extends readonly IdMap[]> = (
+  T[number] extends infer U ? (U extends unknown ? (area: U) => void : never) : never
+) extends (area: infer M) => void
+  ? M
   : never
 
-type DuplicateIds<T extends readonly object[]> = T extends readonly [
-  infer H,
-  ...infer R extends readonly object[],
-]
-  ? (keyof H & KeysOf<R>) | DuplicateIds<R>
-  : never
-
-type Merged<T extends readonly object[]> = T extends readonly [
-  infer H,
-  ...infer R extends readonly object[],
-]
-  ? H & Merged<R>
-  : unknown
-
-type NoDuplicateIds<T extends readonly object[]> = [DuplicateIds<T>] extends [never]
+type NoDuplicateIds<T extends readonly IdMap[]> = [DuplicateIds<T>] extends [never]
   ? unknown
   : { duplicateRouteIds: DuplicateIds<T> }
 
@@ -29,7 +27,7 @@ type NoDuplicateIds<T extends readonly object[]> = [DuplicateIds<T>] extends [ne
  * Merges per-area route or policy maps. An id defined in two areas fails to
  * type-check, and is also rejected at runtime for inputs the types cannot see.
  */
-export function mergeAreas<const T extends readonly RouteArea[]>(
+export function mergeAreas<const T extends readonly IdMap[]>(
   ...areas: T & NoDuplicateIds<T>
 ): Merged<T> {
   const merged: Record<string, unknown> = {}

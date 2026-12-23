@@ -17,8 +17,8 @@ export type RouteArea = Readonly<Record<RouteIdFormat, RouteDef>>
 
 export type RouteAccess = 'public' | 'user' | 'member' | 'editor' | 'admin'
 
-/** Credential kinds that carry a limit; sessions and personal CLI tokens are decided by `access` alone. */
-export type LimitedCredentialKind = 'agent' | 'run' | 'bot' | 'conversation' | 'panel'
+/** Credentials other than a browser session; a session is decided by `access` alone. */
+export type LimitedCredentialKind = 'personal' | 'agent' | 'run' | 'bot' | 'conversation' | 'panel'
 
 /**
  * `session` and `canonical` are the two ways a conversation token is dispatched today.
