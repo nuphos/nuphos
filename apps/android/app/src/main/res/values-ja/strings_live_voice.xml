@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">接続中…</string>
+    <string name="live_voice_reconnecting">再接続中…</string>
+    <string name="live_voice_muted">ミュート中</string>
+    <string name="live_voice_speaking">発話中</string>
+    <string name="live_voice_thinking">考え中…</string>
+    <string name="live_voice_listening">聞き取り中</string>
+    <string name="live_voice_calling">%1$s に発信中</string>
+    <string name="live_voice_still_open">通話はまだ続いています</string>
+    <string name="live_voice_mic_off">マイクはオフ · 通話は継続中</string>
+    <string name="live_voice_speak_to_interrupt">話すと割り込めます</string>
+    <string name="live_voice_working_in_chat">%1$s がチャットで作業中です</string>
+    <string name="live_voice_talking_with">%1$s と通話中</string>
+    <string name="live_voice_minutes_used">今月の音声通話分数を使い切りました。</string>
+    <string name="live_voice_too_long">この通話は最大通話時間に達しました。</string>
+    <string name="live_voice_mic_denied">音声通話を開始するには、「設定」で Nuphos のマイクへのアクセスを許可してください。</string>
+    <string name="live_voice_bot_unavailable">この Bot は現在通話に応答できません。</string>
+    <string name="live_voice_connect_failed">音声通話に接続できませんでした。もう一度お試しください。</string>
+    <string name="live_voice_open_settings">設定を開く</string>
+    <string name="live_voice_unmute">マイクのミュートを解除</string>
+    <string name="live_voice_mute">マイクをミュート</string>
+    <string name="live_voice_end">音声通話を終了</string>
+    <string name="live_voice_dismiss">音声通知を閉じる</string>
+    <string name="live_voice_start">音声通話を開始</string>
+    <string name="live_voice_bot_offline">%1$s はオフラインです</string>
+    <string name="live_voice_transcript_held">音声通話の文字起こしは通話終了後に表示されます</string>
+    <string name="live_voice_route_interrupted">オーディオ経路が変更または中断されたため、通話が終了しました。</string>
+    <string name="live_voice_connection_lost">音声接続が切れました。</string>
+    <string name="live_voice_mic_failed">この通話のマイクを開始できませんでした。</string>
+</resources>
