@@ -1096,7 +1096,8 @@ class BotDesktopFixtureDeviceTest {
 
             compose.waitUntil(30_000) { sentPhoto != null }
             val sent = sentPhoto!!
-            assertEquals("image/jpeg", sentPhotoType)
+            // The upload is a raw body, as on Desktop; the server reads the image format from the bytes.
+            assertEquals("application/octet-stream", sentPhotoType)
             assertTrue("Not a JPEG", sent.size > 3 && sent[0] == 0xFF.toByte() && sent[1] == 0xD8.toByte())
             assertTrue("Over the 2 MB limit", sent.size <= 2 * 1024 * 1024)
             val decoded = android.graphics.BitmapFactory.decodeByteArray(sent, 0, sent.size)
