@@ -785,6 +785,22 @@ class ChannelTest {
         assertTrue(session.sending.isEmpty()); assertNull(session.unsent); assertNull(session.sendError)
     }
 
+    @Test fun severalPostsThatFailWhileTheChatIsClosedAllComeBack() = runTest {
+        val transport = FakeTransport().apply { failPost = true; heldUpload = kotlinx.coroutines.CompletableDeferred() }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        fun photo() = ComposerAttachment(name = "crash.png", kind = ComposerAttachment.Kind.Image(byteArrayOf(1)))
+        assertTrue(session.idle)
+        assertTrue(session.send(ComposerSubmission("First", listOf(photo())), "me", "Me", null, this))
+        assertTrue(session.send(ComposerSubmission("Second", listOf(photo())), "me", "Me", null, this))
+        assertFalse("A chat still sending is never let go", session.idle)
+        transport.heldUpload!!.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals("First\n\nSecond", session.unsent?.text)
+        assertEquals(2, session.unsent?.attachments?.size)
+        assertFalse("Nor one holding a post to send again", session.idle)
+    }
+
     @Test fun aReplyQuotesItsPostIsSentAndComesBackAfterAFailure() = runTest {
         val transport = FakeTransport().apply { failPost = true }
         val session = ChannelSession("team", "chat-release", "Chat", transport)
