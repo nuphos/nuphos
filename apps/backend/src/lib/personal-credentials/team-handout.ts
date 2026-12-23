@@ -3,11 +3,12 @@
 // connected account without a usable token fails the request, so the call never
 // switches to the team identity on its own. The team identity stays available
 // through `identity=team` or the conversation's credential selection.
+import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { AppError } from '@/lib/errors'
 import { personalCredentials } from '@/models'
 
 import { accountRequired } from './choose'
-import { githubUserInstallationIds } from './github'
+import { githubOAuthClient, githubUserInstallationIds } from './github'
 import { personalTokenOf } from './handout'
 
 import type { PersonalToken } from './handout'
@@ -30,7 +31,21 @@ export const refreshUnavailable = () =>
     'Could not refresh the connected account right now. Try again shortly',
   )
 
-type Usable = PersonalToken | 'reconnect' | 'unavailable' | 'disconnected'
+/**
+ * This server has no OAuth client to refresh the member's token with. Retrying does not help: the
+ * operator has to configure the client, or the call can act as the team instead.
+ */
+export const refreshNotConfigured = (provider: 'github' | 'linear') =>
+  new AppError(
+    501,
+    'personal_credential_not_configured',
+    `Refreshing a connected ${provider === 'github' ? 'GitHub' : 'Linear'} account is not configured on this server. To act as the team instead, ask for identity=team`,
+  )
+
+type Usable = PersonalToken | 'reconnect' | 'unavailable' | 'not_configured' | 'disconnected'
+
+const hasRefreshClient = (provider: PersonalCredential['provider']) =>
+  (provider === 'github' ? githubOAuthClient() : getDefaultClientCredentials()) !== null
 
 /** The account's token, or why there is none. */
 async function usableToken(doc: PersonalCredential): Promise<Usable> {
@@ -44,6 +59,7 @@ async function usableToken(doc: PersonalCredential): Promise<Usable> {
   if (latest.reconnectRequiredAt || !latest.encryptedAccessToken) return 'reconnect'
   // An expired token with nothing to refresh it with waits for a reconnect too.
   if (!latest.encryptedRefreshToken) return 'reconnect'
+  if (!hasRefreshClient(latest.provider)) return 'not_configured'
 
   return 'unavailable'
 }
@@ -70,6 +86,7 @@ export async function personalGithubToken(
 
     if (current === 'disconnected') continue
     if (current === 'unavailable') throw refreshUnavailable()
+    if (current === 'not_configured') throw refreshNotConfigured('github')
     if (current === 'reconnect') {
       stale.push(doc)
       continue
@@ -120,6 +137,7 @@ export async function personalLinearToken(
 
     if (current === 'disconnected') continue
     if (current === 'unavailable') throw refreshUnavailable()
+    if (current === 'not_configured') throw refreshNotConfigured('linear')
     if (current === 'reconnect') {
       stale.push(doc)
       continue

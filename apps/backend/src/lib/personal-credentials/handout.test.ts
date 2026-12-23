@@ -1,7 +1,10 @@
 import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { GithubApiError } from '@/lib/byos/github-http'
+import { LinearApiError } from '@/lib/byos/linear-http'
+import * as linearOauth from '@/lib/byos/linear-oauth'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 import { usePersonalCredentialsGithub } from '@/lib/test/doubles/personal-credentials-github'
@@ -94,6 +97,28 @@ function credential(overrides: Partial<PersonalCredential>): PersonalCredential 
 
 const reconnect = { status: 409, code: 'personal_credential_reconnect_required' }
 const unavailable = { status: 503, code: 'personal_credential_refresh_unavailable' }
+const notConfigured = { status: 501, code: 'personal_credential_not_configured' }
+
+const savedClients = { github: { ...config.byos.github }, linear: { ...config.byos.linear } }
+const linearRefresh = spyOn(linearOauth, 'refreshTokens')
+
+/** Configure (or remove) the OAuth clients the server refreshes member tokens with. */
+function setRefreshClients(configured: boolean) {
+  Object.assign(config.byos.github, {
+    clientId: configured ? 'Iv1.test' : '',
+    clientSecret: configured ? 'github-secret' : '',
+  })
+  Object.assign(config.byos.linear, {
+    clientId: configured ? 'linear-client' : '',
+    clientSecret: configured ? 'linear-secret' : '',
+  })
+}
+
+afterAll(() => {
+  Object.assign(config.byos.github, savedClients.github)
+  Object.assign(config.byos.linear, savedClients.linear)
+  linearRefresh.mockRestore()
+})
 
 const linearLogin = (name: string, overrides: Partial<PersonalCredential> = {}) =>
   credential({
@@ -109,6 +134,9 @@ beforeEach(() => {
   rows = []
   visibleInstallations = []
   refreshResult = () => Promise.reject(new Error('unexpected refresh'))
+  setRefreshClients(true)
+  linearRefresh.mockClear()
+  linearRefresh.mockImplementation(() => Promise.reject(new Error('unexpected refresh')))
 })
 
 describe('personalGithubToken', () => {
@@ -149,6 +177,15 @@ describe('personalGithubToken', () => {
       await expect(personalGithubToken('user-5', 7)).rejects.toMatchObject(unavailable)
     }
     expect(rows).toHaveLength(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
+  })
+
+  test('an expired token on a server without a refresh client fails as not configured', async () => {
+    setRefreshClients(false)
+    rows = [credential({ userId: 'user-10', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
+    refreshResult = () => Promise.reject(new GithubApiError(503, 'not configured'))
+
+    await expect(personalGithubToken('user-10', 7)).rejects.toMatchObject(notConfigured)
     expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
   })
 
@@ -231,13 +268,28 @@ describe('personalLinearToken', () => {
   })
 
   test('a login that cannot be refreshed right now stops the call before later ones', async () => {
-    // No Linear OAuth client is configured here, so the expired token cannot be refreshed.
+    rows = [
+      linearLogin('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }),
+      linearLogin('second'),
+    ]
+    linearRefresh.mockImplementation(() =>
+      Promise.reject(new LinearApiError(503, 'Linear oauth/token (refresh) failed: 503')),
+    )
+
+    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(unavailable)
+    expect(linearRefresh).toHaveBeenCalledTimes(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
+  })
+
+  test('an expired login on a server without a refresh client fails as not configured', async () => {
+    setRefreshClients(false)
     rows = [
       linearLogin('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }),
       linearLogin('second'),
     ]
 
-    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(unavailable)
+    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(notConfigured)
+    expect(linearRefresh).not.toHaveBeenCalled()
   })
 })
 
