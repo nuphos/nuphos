@@ -1,5 +1,11 @@
-Feature: Remote Control of your computer now uses a faster live connection (WebRTC) and falls back automatically when it is not available.
+Feature: Nuphos lets you know when a newer version is on the App Store, with Update and Not now. Each version is offered only once.
 
-Feature: Nuphos can read replies aloud with the system voice.
+Feature: Conversation settings open in a scrollable sheet, so every option stays reachable while you type. Tap the title to open the Task summary, and tap the conversation to hide the keyboard.
 
-Fix: Shared computers can be operated by everyone they are shared with, and the Copy action stays on the first page of the text selection menu.
+Feature: The home screen gives Account, Create and Computers their own buttons, and the sidebar opens as a drawer when it does not fit beside the conversation.
+
+Feature: Bots wearing the Winter Grove background now show it, and GitHub Copilot runtimes show with their own name and logo.
+
+Fix: Remote Control keeps your control when the connection drops and comes back, and shows "Reconnecting…" instead of giving up.
+
+Fix: A single ~ in a reply, such as ~/path, no longer strikes the text through, in chat and in the Bot widget.
