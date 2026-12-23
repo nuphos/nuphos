@@ -296,3 +296,4 @@ function sha256(value: string): string {
 export { deleteAllPersonalCredentials, deletePersonalCredential } from './revoke'
 export * from './handout'
 export type { PersonalToken } from './handout'
+export * from './team-handout'

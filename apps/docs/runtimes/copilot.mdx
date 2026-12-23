@@ -1,0 +1,107 @@
+---
+title: "GitHub Copilot"
+description: "Install, sign in to, and run GitHub Copilot CLI in preview as a Nuphos runtime on macOS and Linux."
+---
+
+This page helps you install, sign in to, and run **GitHub Copilot CLI** (`copilot`) as a runtime in Nuphos. GitHub Copilot is currently in **preview**.
+
+A **runtime** is one coding tool installed and signed in on a **computer**: your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where GitHub Copilot runs in Nuphos
+
+| Computer | Supported in Nuphos | How `copilot` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes (Linux) | Installed by Nuphos via npm when you add GitHub Copilot |
+| **Your laptop or desktop** | macOS and Linux only | Installed by Nuphos via npm when missing, or install manually |
+| **Your own server** | Linux or macOS (`nuphos agent`) | Installed by Nuphos or manually (no standalone Docker image) |
+
+<Note>
+  Nuphos supports running GitHub Copilot as a local runtime on **macOS and Linux only**. Running it through Nuphos on Windows is not supported yet, and Nuphos does not publish a standalone Docker image for GitHub Copilot.
+</Note>
+
+## Requirements and installation
+
+GitHub Copilot needs a **GitHub account with a Copilot plan** (Free, Pro, Pro+, Business, or Enterprise). On a Business or Enterprise plan, an organization admin must allow Copilot CLI.
+
+When you add GitHub Copilot from **Settings** → **Computers** on macOS or Linux, Nuphos installs `@github/copilot` automatically via npm. To install or update manually:
+
+```bash
+npm install -g @github/copilot
+```
+
+If `copilot` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to GitHub Copilot under **Not installed** during setup.
+
+## Sign in
+
+Nuphos signs GitHub Copilot in with GitHub's device flow: Nuphos shows a one-time code, and you enter it on GitHub.
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Linux) and find the computer's card.
+  </Step>
+  <Step title="Start the sign-in">
+    Choose **+** → **GitHub Copilot** (or **Sign in to GitHub Copilot**), or select the dimmed GitHub Copilot tile and choose **Sign in**.
+  </Step>
+  <Step title="Enter the code on GitHub">
+    Open `https://github.com/login/device`, enter the code Nuphos shows, and authorize GitHub Copilot CLI. Nuphos detects the approval automatically.
+  </Step>
+</Steps>
+
+You'll know it worked when GitHub Copilot shows **Online** on the computer's card.
+
+Each GitHub Copilot runtime keeps its own sign-in in its own home folder (`.copilot/config.json`), in a file rather than the OS keychain, so several runtimes on one computer can use different GitHub accounts. Nuphos does not reuse the sign-in of the `copilot` in your terminal, and signing out in Nuphos never touches it.
+
+<Note>
+  Signing in with a token (`COPILOT_GITHUB_TOKEN`) is not supported in Nuphos yet. GitHub Copilot uses a GitHub token in its environment in place of its own sign-in, so Nuphos starts it without `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, or `GITHUB_TOKEN`. Commands GitHub Copilot runs therefore do not get a GitHub token from a connected GitHub account.
+</Note>
+
+## Approvals
+
+GitHub Copilot asks before it edits a file or runs a command, and Nuphos shows that request in the conversation, as it does for other runtimes. With **Full Access** on, Nuphos approves it for you.
+
+GitHub Copilot also has its own ways to approve everything without asking. Nuphos turns them off, so every edit and command still goes through the conversation:
+
+- **Autopilot** mode is not offered, and switching to it is refused.
+- The **allow-all** session option is not offered, and turning it on is refused.
+- The `/allow-all`, `/yolo`, `/autopilot`, `/permissions`, and `/escalate` commands are not offered. A message that starts with one of them ends the turn without being sent to GitHub Copilot.
+- `COPILOT_ALLOW_ALL` is cleared from GitHub Copilot's environment.
+
+When you choose **Always allow** for a tool, GitHub Copilot saves that rule in the runtime's `.copilot` folder, and later requests that match it run without asking.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot). The models offered depend on your Copilot plan.
+- **Usage:** GitHub Copilot does not report usage windows in Nuphos yet. Premium requests count against your Copilot plan.
+- **Platform limits in Nuphos:** Not available as a local Nuphos runtime on Windows, and no standalone Docker image.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) if you want another runtime to take over when GitHub Copilot fails a turn or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="GitHub Copilot is not offered on my Windows computer">
+    Nuphos supports GitHub Copilot as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run it.
+  </Accordion>
+  <Accordion title="Sign-in finished on GitHub but Nuphos still shows it signed out">
+    Check that your GitHub account has a Copilot plan and, on a Business or Enterprise plan, that your organization allows Copilot CLI. Then start the sign-in again.
+  </Accordion>
+  <Accordion title="Autopilot or /yolo says it is turned off in Nuphos">
+    This is expected. Turn on **Full Access** for the conversation if you want edits and commands approved without asking.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime for continuous availability.
+  </Card>
+  <Card title="A computer from Nuphos" icon="cloud" href="/runtimes/cloud-computer">
+    Run GitHub Copilot on a 24/7 Linux computer from Nuphos.
+  </Card>
+</CardGroup>
