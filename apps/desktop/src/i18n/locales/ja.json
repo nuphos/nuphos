@@ -2026,6 +2026,7 @@
   "Failed to load team members": "チームメンバーを読み込めませんでした",
   "Failed to load variable options": "変数の選択肢を読み込めませんでした",
   "Failed to open Slack thread": "Slack スレッドを開けませんでした",
+  "Failed to open chat": "チャットを開けませんでした",
   "Failed to open design": "デザインを開けませんでした",
   "Failed to open diagram": "構成図を開けませんでした",
   "Failed to open link": "リンクを開けませんでした",

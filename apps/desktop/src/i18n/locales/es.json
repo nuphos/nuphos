@@ -2026,6 +2026,7 @@
   "Failed to load team members": "No se pudieron cargar los miembros del equipo",
   "Failed to load variable options": "No se pudieron cargar las opciones de la variable",
   "Failed to open Slack thread": "No se pudo abrir el hilo de Slack",
+  "Failed to open chat": "No se pudo abrir el chat",
   "Failed to open design": "No se pudo abrir el diseño",
   "Failed to open diagram": "No se pudo abrir el diagrama",
   "Failed to open link": "No se pudo abrir el enlace",
