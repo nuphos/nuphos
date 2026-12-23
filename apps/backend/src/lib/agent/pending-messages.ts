@@ -64,6 +64,8 @@ export function buildPendingUserMessage(args: {
   }
 }
 
+const seenKey = (messageId: string) => `atlas:agentrun-pending-seen:${messageId}`
+
 /** False when the message could not be parked anywhere — the caller must not
  *  report it as queued. */
 export async function enqueuePendingUserMessage(
@@ -90,6 +92,7 @@ export async function enqueuePendingUserMessage(
     c.eval(
       `
         redis.call('SADD', KEYS[2], ARGV[3])
+        redis.call('SET', KEYS[3], 1, 'EX', 600)
         for _, raw in ipairs(ARGV[2] ~= '' and redis.call('LRANGE', KEYS[1], 0, -1) or {}) do
           local ok, item = pcall(cjson.decode, raw)
           if ok and type(item) == 'table' and (item.source == 'app' and 'app ' .. tostring(item.id)
@@ -101,9 +104,10 @@ export async function enqueuePendingUserMessage(
         redis.call('RPUSH', KEYS[1], ARGV[1])
         return 1
       `,
-      2,
+      3,
       key,
       QUEUED_SESSIONS_KEY,
+      seenKey(message.id),
       JSON.stringify(message),
       wakeUp,
       queuedSession(userId, sessionId),
@@ -111,9 +115,11 @@ export async function enqueuePendingUserMessage(
   )
 
   if (stored === 1) return true
-  // No reply is not "not stored": the push may still land. Withdraw it, which
-  // Redis runs after it, so "not queued" is only said of a message that will not run.
-  await removePendingUserMessage(userId, sessionId, message.id)
+  // No reply is not "not stored": the push may still land, and Redis runs the withdraw after
+  // it. Gone but seen means a turn already took it, so it will run.
+  const withdrawn = await removePendingUserMessage(userId, sessionId, message.id)
+
+  if (!withdrawn && (await tryRedis((c) => c.exists(seenKey(message.id)))) === 1) return true
   logEvent('error', 'agent.pending_messages.enqueue_failed', {
     user_id: userId,
     session_id: sessionId,
@@ -163,7 +169,7 @@ export async function removePendingUserMessage(
   return removedLocal || removedRedis === 1
 }
 
-export function parse(raw: unknown): PendingUserMessage | null {
+export function parsePending(raw: unknown): PendingUserMessage | null {
   if (typeof raw !== 'string') return null
   try {
     const parsed = JSON.parse(raw) as PendingUserMessage
@@ -181,7 +187,7 @@ export async function listPendingUserMessages(
 ): Promise<PendingUserMessage[]> {
   const key = pendingKey(userId, sessionId)
   const raw = await tryRedis((c) => c.lrange(key, 0, -1))
-  const stored = (Array.isArray(raw) ? raw : []).map(parse).filter((m) => m !== null)
+  const stored = (Array.isArray(raw) ? raw : []).map(parsePending).filter((m) => m !== null)
 
   return [...(localQueues.get(key) ?? []), ...stored]
 }
@@ -208,7 +214,7 @@ export async function takePendingUserMessages(
   const raw = await tryRedis((c) => c.lrange(key, 0, -1))
 
   for (const value of Array.isArray(raw) ? raw : []) {
-    const id = parse(value)?.id
+    const id = parsePending(value)?.id
 
     if (!id || !ids.has(id) || taken.has(id)) continue
     const removed = await tryRedis((c) => c.lrem(key, 1, value))

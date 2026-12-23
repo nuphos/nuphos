@@ -220,6 +220,13 @@ export async function awaitQueuedTurn(
         args.actorUserId ?? args.userId,
       )
 
+      // Not taken (no reply from Redis): it stays queued, so running it now would run it twice.
+      if (!carried.some((entry) => entry.id === args.messageId)) {
+        release()
+        await new Promise((resolve) => setTimeout(resolve, timing.pollMs))
+        continue
+      }
+
       return {
         mode: 'run',
         release,

@@ -7,7 +7,7 @@ import { withRedis } from '@/lib/redis'
 import { TRANSCRIPT_SOURCES } from './pending-message-types'
 import {
   listPendingUserMessages,
-  parse,
+  parsePending,
   localQueues,
   pendingKey,
   QUEUED_SESSIONS_KEY,
@@ -244,7 +244,7 @@ export async function scanQueuedSessions(
     }
     const queue = [
       ...(localQueues.get(key) ?? []),
-      ...(read ? raw : []).map(parse).filter((m) => m !== null),
+      ...(read ? raw : []).map(parsePending).filter((m) => m !== null),
     ]
 
     // A queue that could not be read is tried; start() reads it again.
