@@ -1,4 +1,4 @@
-import { ALL_METHOD_ACCESS, currentAgentAnswers } from './current-policy'
+import { ALL_METHOD_ACCESS, currentAgentAnswers, ownAuthOf } from './current-policy'
 import { invalidRouteIds } from './route-ids'
 
 import type {
@@ -120,6 +120,8 @@ function assignIds(
   return ids
 }
 
+const refineOf = (refine: RefineHookName | undefined) => (refine ? { refine } : {})
+
 /** Every served route with its id and the policy the access code enforces today. */
 export function buildRegistry(
   served: readonly ServedRoute[],
@@ -156,7 +158,7 @@ export function buildRegistry(
       access: declared,
       scope: scopeOf(route.path, declared),
       agents,
-      ...(allMethods ? { refine: allMethods.refine } : {}),
+      ...refineOf(allMethods?.refine ?? ownAuthOf(route.path)?.refine),
     }
   })
 }

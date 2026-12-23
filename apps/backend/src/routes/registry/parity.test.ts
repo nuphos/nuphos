@@ -7,7 +7,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import declared from '@/routes/route-access.json'
 
-import { ALL_METHOD_ACCESS, currentAgentAnswers } from './current-policy'
+import { ALL_METHOD_ACCESS, currentAgentAnswers, ownAuthOf } from './current-policy'
 import { buildRegistry, renderRegistry } from './generate'
 
 import type { RouteAccess } from './types'
@@ -112,6 +112,19 @@ describe('generated route registry', () => {
       .filter((row) => row.declared !== row.policy)
 
     expect(mismatched).toEqual([])
+  })
+
+  test('routes that authenticate on their own carry their refine hook', () => {
+    const missing = Object.entries(routeMap)
+      .filter(([id, route]) => {
+        const own = ownAuthOf(route.path)
+
+        return own !== undefined && policyMap[id]?.refine !== own.refine
+      })
+      .map(([id]) => id)
+    const covered = Object.values(routeMap).filter((route) => ownAuthOf(route.path)).length
+
+    expect({ missing, covered: covered > 0 }).toEqual({ missing: [], covered: true })
   })
 
   test('every all-method entry is a served endpoint with its refine hook', () => {

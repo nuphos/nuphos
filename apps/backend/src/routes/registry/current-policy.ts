@@ -45,6 +45,24 @@ export const ALL_METHOD_ACCESS: Readonly<
   },
 }
 
+/**
+ * Routers that authenticate tokens themselves instead of through `requireAuth`,
+ * so `cliTokenDenied` does not apply. `/mcp` (`requireMcpAuth`) accepts every
+ * CLI token and agent run; its refine hook limits what a Bot token may call.
+ */
+export const OWN_AUTH: Readonly<
+  Record<string, { accepts: readonly LimitedCredentialKind[]; refine: RefineHookName }>
+> = {
+  '/mcp': { accepts: ['personal', 'agent', 'run', 'bot'], refine: 'mcpTool' },
+}
+
+/** The `OWN_AUTH` entry whose router serves this path. */
+export function ownAuthOf(path: string) {
+  const prefix = Object.keys(OWN_AUTH).find((key) => path === key || path.startsWith(`${key}/`))
+
+  return prefix === undefined ? undefined : OWN_AUTH[prefix]
+}
+
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
 
 const allowed = (denied: string | null): AgentAnswer => (denied === null ? 'allow' : 'deny')
@@ -95,7 +113,7 @@ function answersFor(verb: string, path: string): Record<LimitedCredentialKind, A
     verb === 'GET' && sessionSuffix !== null && conversationTeamApiPathAllowed(verb, sessionSuffix)
   const conversationScoped = scopedPathAllowed(concrete, { sid: ID, tid: ID })
 
-  return {
+  const answers: Record<LimitedCredentialKind, AgentAnswer> = {
     personal: allowed(cliTokenDenied({ kind: 'personal' }, verb, concrete)),
     agent: allowed(cliTokenDenied({ kind: 'agent' }, verb, concrete)),
     run: allowed(cliTokenDenied({ kind: 'run' }, verb, concrete)),
@@ -107,6 +125,11 @@ function answersFor(verb: string, path: string): Record<LimitedCredentialKind, A
       (suffix === null ? null : dashboardPanelTeamApiRoute(verb, suffix)) ??
       (panelSession ? 'allow' : 'deny'),
   }
+  const own = ownAuthOf(path)
+
+  for (const kind of own?.accepts ?? []) answers[kind] = 'allow'
+
+  return answers
 }
 
 export type CurrentPolicy = {

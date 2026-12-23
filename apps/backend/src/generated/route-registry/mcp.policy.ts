@@ -4,6 +4,6 @@ import type { mcpRoutes } from './mcp.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const mcpPolicies = {
-  'mcp.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'mcp.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'mcp.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow', bot: 'allow' }, refine: 'mcpTool' },
+  'mcp.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow', bot: 'allow' }, refine: 'mcpTool' },
 } as const satisfies PolicyFor<typeof mcpRoutes>
