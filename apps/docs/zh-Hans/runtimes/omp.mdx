@@ -1,0 +1,104 @@
+---
+title: "Oh My Pi"
+description: "在你的电脑或服务器上安装、登录与运行预览中的 Oh My Pi（omp）运行环境，并使用你偏好的模型提供商。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **Oh My Pi**（`omp`）作为运行环境。Oh My Pi 是以 Pi 为基础打造的编程 Agent，有自己的工具、设置与登录。它在 Nuphos 中目前处于**预览**状态。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## Oh My Pi 可以在哪里运行
+
+| 电脑 | 是否支持 | `omp` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持（Linux） | 添加 Oh My Pi 时由 Nuphos 自动安装 |
+| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺少时由 Nuphos 通过 Oh My Pi 官方安装脚本安装，或自行手动安装 |
+| **你自己的服务器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安装或手动安装（无独立 Docker 镜像） |
+
+<Note>
+  Oh My Pi 仅在电脑上运行——Nuphos 不提供独立的 Oh My Pi Docker 运行环境镜像。
+</Note>
+
+## 系统要求与安装
+
+从**设置** → **电脑**添加 Oh My Pi 时，Nuphos 会运行 Oh My Pi 官方安装脚本，下载独立的 `omp` 可执行文件（不需要 Node.js 或 Bun）到 `~/.local/bin`，Windows 则为 `%LOCALAPPDATA%\omp`。若要手动安装或更新：
+
+<CodeGroup>
+
+```bash macOS 与 Linux（安装脚本）
+curl -fsSL https://omp.sh/install | bash
+```
+
+```powershell Windows（安装脚本）
+irm https://omp.sh/install.ps1 | iex
+```
+
+```bash Homebrew
+brew install can1357/tap/omp
+```
+
+```bash Bun
+bun install -g @oh-my-pi/pi-coding-agent
+```
+
+</CodeGroup>
+
+Bun 包需要 **Bun 1.3.14 或更新版本**。若 `omp` 安装在 `PATH` 与标准本地文件夹之外，请在首次设置的**未安装**列表中选择 Oh My Pi 旁的**查找…**。
+
+## 登录
+
+Oh My Pi 可以用 **Anthropic、OpenAI、Google Gemini、OpenRouter、DeepSeek、xAI、Mistral、Groq、Moonshot AI、Z.ai 或 MiniMax** 的 API 密钥登录。在 macOS 与 Linux 上，也可以用 **Claude Pro/Max 账号**、**ChatGPT Plus/Pro（Codex）**或 **GitHub Copilot** 登录。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Windows 与 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **Oh My Pi**（或**登录 Oh My Pi**），或选中呈灰色的 Oh My Pi 图标并选择**登录**。
+  </Step>
+  <Step title="选择提供商并输入密钥或授权">
+    选择模型提供商，并在隐藏字段粘贴 API 密钥。使用账号登录时，请打开 Nuphos 显示的页面。Claude 或 ChatGPT 完成后，请把页面最后停留的网址或代码粘贴回来；GitHub Copilot 则输入 Nuphos 显示的代码。
+  </Step>
+</Steps>
+
+当电脑卡片上的 Oh My Pi 显示为**在线**，就代表成功了。Nuphos 会将 Oh My Pi 的登录、设置与会话保存在该电脑上独立的主文件夹中，与你终端的 `~/.omp` 分开。Nuphos 不会沿用你终端里的 Oh My Pi 登录，因为 Oh My Pi 把它们存放在加密的数据库中，所以请在 Nuphos 中登录一次。
+
+在 Nuphos 中退出 Oh My Pi，会删除这个主文件夹里它所有的登录；设置与会话则会保留。
+
+## 模型、用量与限制
+
+- **选择模型：** 登录后 Oh My Pi 会以你所登录提供商的默认模型启动；你可以在任务的消息输入框（或 Bot 的 **Bot 详情** → **运行环境**）切换模型。
+- **用量：** Nuphos 对 Oh My Pi 的用量显示为未知。
+- **无独立 Docker 镜像：** 请在笔记本电脑、Nuphos 提供的电脑，或运行 `nuphos agent` 的服务器上运行 Oh My Pi。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 Oh My Pi 用量耗尽或离线时自动接手。
+
+## 故障排除
+
+<AccordionGroup>
+  <Accordion title="Nuphos 提示这台电脑上的 Nuphos 太旧，无法添加 Oh My Pi">
+    运行 Oh My Pi 的电脑需要 Nuphos Desktop 0.178.1 或更新版本，或 Nuphos CLI 0.41.5 或更新版本。请在该电脑上更新 Nuphos 后，再重新添加 Oh My Pi。
+  </Accordion>
+  <Accordion title="Oh My Pi 没有沿用我的终端登录">
+    这是预期行为。Nuphos 不会沿用你终端 `~/.omp/agent` 里的登录，请在 Nuphos 中登录一次。
+  </Accordion>
+  <Accordion title="Windows 上看不到账号登录选项">
+    在 Windows 上，Nuphos 只能用 API 密钥登录 Oh My Pi。请改用 API 密钥，或在 macOS 或 Linux 电脑上运行 Oh My Pi 以使用账号登录。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明设置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 与 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="电脑与运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
+    比较所有支持的运行环境与它们的运行位置。
+  </Card>
+  <Card title="用量上限与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 Oh My Pi 用量耗尽时设置备用运行环境。
+  </Card>
+  <Card title="Pi" icon="terminal" href="/zh-Hans/runtimes/pi">
+    运行 Oh My Pi 所基于的 Agent：Pi。
+  </Card>
+</CardGroup>
