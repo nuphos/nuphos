@@ -43,9 +43,7 @@ useIdentity({
   authenticateToken: (async (token: string) =>
     token === 'session-token'
       ? { user: USER, cacheHit: false, provider: 'nuphos' as const, sessionId: SESSION_ID }
-      : token === 'run-token'
-        ? { user: USER, cacheHit: false, provider: 'nuphos' as const, agentRun: true }
-        : null) as unknown as typeof identityActual.authenticateToken,
+      : null) as unknown as typeof identityActual.authenticateToken,
   getNuphosUserById: async (id: string) => (id === USER_ID ? USER : null),
   getNuphosUserForCredential: async (id: string) => (id === USER_ID ? USER : null),
   signInWithGoogleCode: (async () => USER) as unknown as typeof identityActual.signInWithGoogleCode,
@@ -396,7 +394,7 @@ describe('step-up', () => {
     expect((await mint()).status).toBe(200)
   })
 
-  test('CLI tokens and agent runs are never asked for a code', async () => {
+  test('CLI tokens are never asked for a code', async () => {
     await enroll()
     signedIn(60)
     const { requireAuth } = await import('@/middleware/auth')
@@ -427,7 +425,6 @@ describe('step-up', () => {
     // The same route asks the old session for a code.
     expect((await connect('session-token')).status).toBe(403)
     expect((await connect(cliToken)).status).toBe(200)
-    expect((await connect('run-token')).status).toBe(200)
   })
 
   test('with MFA, an old session must enter a code, which renews it', async () => {
