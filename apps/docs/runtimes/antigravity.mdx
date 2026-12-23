@@ -36,8 +36,8 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 Nuphos checks every folder in your `PATH`, then falls back to these folders:
 
-- **macOS and Linux:** `~/.local/bin` (default for `install.sh`), `~/.claude/local`, `~/.grok/bin`, `~/.opencode/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
-- **Windows:** `%USERPROFILE%\.local\bin`, `%USERPROFILE%\.grok\bin`, `%LOCALAPPDATA%\agy\bin` (default for `install.ps1`), `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and `%LOCALAPPDATA%\Microsoft\WindowsApps`.
+- **macOS and Linux:** `~/.local/bin` (default for `install.sh`), `~/.claude/local`, `~/.grok/bin`, `~/.opencode/bin`, bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`), `/opt/homebrew/bin`, and `/usr/local/bin`.
+- **Windows:** `%USERPROFILE%\.local\bin`, `%USERPROFILE%\.grok\bin`, `%LOCALAPPDATA%\agy\bin` (default for `install.ps1`), `%APPDATA%\npm`, bun's global bin (`%BUN_INSTALL%\bin`, by default `%USERPROFILE%\.bun\bin`), `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and `%LOCALAPPDATA%\Microsoft\WindowsApps`.
 
 If `agy` is not found in any of those folders, Antigravity shows **Install this runtime to get started**. If you installed `agy` somewhere else, choose **Locate…** next to Antigravity under **Not installed** during setup and pick the `agy` binary — Nuphos remembers the path across restarts. When `agy` is installed but not signed in, it shows **Sign in to use your subscription**; if Nuphos lists `agy` under **Installed** but cannot tell whether it is signed in, choose **Check again** or **Sign in**.
 
