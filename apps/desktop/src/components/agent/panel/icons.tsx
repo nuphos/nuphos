@@ -116,6 +116,15 @@ export function PiIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Oh My Pi's mark: the pi of its favicon, with a longer left leg. */
+export function OhMyPiIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="8 10 49 49" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M10 14h45v9h-9v33h-9V23h-9v22h-9V23h-9z" />
+    </svg>
+  )
+}
+
 export function CustomAgentIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -144,6 +153,7 @@ const PROVIDER_ICON: Record<AgentProvider, (props: SVGProps<SVGSVGElement>) => R
   codebuddy: CodeBuddyIcon,
   minimax: MiniMaxIcon,
   copilot: CopilotIcon,
+  omp: OhMyPiIcon,
   custom: CustomAgentIcon,
 }
 

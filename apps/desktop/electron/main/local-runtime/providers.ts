@@ -27,11 +27,12 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   codebuddy: 'CodeBuddy',
   minimax: 'MiniMax Code',
   copilot: 'GitHub Copilot',
+  omp: 'Oh My Pi',
   custom: 'Custom ACP',
 }
 
 /**
- * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi, Cursor, CodeBuddy, MiniMax Code and GitHub Copilot run behind the image's
+ * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi, Cursor, CodeBuddy, MiniMax Code, GitHub Copilot and Oh My Pi run behind the image's
  * ACP shim, whose /home/node this home stands in for. openab runs their login wrapper under its own
  * HOME, so the shim and the wrapper are both told the CLI and the home.
  */
@@ -124,6 +125,7 @@ export const AGENT_HOME_UNAVAILABLE: Record<LocalAgentProvider, string> = {
   codebuddy: 'Nuphos could not prepare a separate CodeBuddy home on this computer.',
   minimax: 'Nuphos could not prepare a separate MiniMax Code home on this computer.',
   copilot: 'Nuphos could not prepare a separate GitHub Copilot home on this computer.',
+  omp: 'Nuphos could not prepare a separate Oh My Pi home on this computer.',
   custom: 'Nuphos could not prepare a separate home for the custom agent on this computer.',
 }
 
@@ -146,5 +148,6 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
     'Install MiniMax Code with `npm install -g @minimax-ai/code` (Node.js 22.19 to 22.x, or 24 and newer) to run it as a local runtime.',
   copilot:
     'Install GitHub Copilot CLI with `npm install -g @github/copilot` to run it as a local runtime. It needs a GitHub Copilot plan.',
+  omp: 'Install Oh My Pi with `curl -fsSL https://omp.sh/install | bash` (on Windows, `irm https://omp.sh/install.ps1 | iex`) to run it as a local runtime.',
   custom: "Choose Custom ACP in the + menu on this computer's tile to set its command.",
 }
