@@ -4,8 +4,8 @@ import type { healthRoutes } from './health.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const healthPolicies = {
-  'health.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'health.db.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'health.ready.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'health.redis.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'health.list': { access: 'public', scope: 'none' },
+  'health.db.list': { access: 'public', scope: 'none' },
+  'health.ready.list': { access: 'public', scope: 'none' },
+  'health.redis.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof healthRoutes>

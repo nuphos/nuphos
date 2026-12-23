@@ -4,5 +4,5 @@ import type { asanaAppRoutes } from './asana-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const asanaAppPolicies = {
-  'asanaApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'asanaApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof asanaAppRoutes>

@@ -4,6 +4,6 @@ import type { slackAppRoutes } from './slack-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const slackAppPolicies = {
-  'slackApp.configured.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'slackApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'slackApp.configured.list': { access: 'public', scope: 'none' },
+  'slackApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof slackAppRoutes>

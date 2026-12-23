@@ -4,5 +4,5 @@ import type { meetingsRoutes } from './meetings.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const meetingsPolicies = {
-  'meetings.recall.webhook.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'meetings.recall.webhook.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof meetingsRoutes>

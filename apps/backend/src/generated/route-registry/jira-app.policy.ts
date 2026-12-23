@@ -4,5 +4,5 @@ import type { jiraAppRoutes } from './jira-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const jiraAppPolicies = {
-  'jiraApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'jiraApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof jiraAppRoutes>

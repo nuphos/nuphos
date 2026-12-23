@@ -4,5 +4,5 @@ import type { supabaseAppRoutes } from './supabase-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const supabaseAppPolicies = {
-  'supabaseApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'supabaseApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof supabaseAppRoutes>

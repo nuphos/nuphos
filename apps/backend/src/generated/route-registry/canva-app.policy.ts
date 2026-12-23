@@ -4,5 +4,5 @@ import type { canvaAppRoutes } from './canva-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const canvaAppPolicies = {
-  'canvaApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'canvaApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof canvaAppRoutes>

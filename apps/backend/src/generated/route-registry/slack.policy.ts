@@ -4,9 +4,9 @@ import type { slackRoutes } from './slack.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const slackPolicies = {
-  'slack.commands.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'slack.events.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'slack.interactions.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'slack.commands.create': { access: 'public', scope: 'none' },
+  'slack.events.create': { access: 'public', scope: 'none' },
+  'slack.interactions.create': { access: 'public', scope: 'none' },
   'slack.mappings.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'slack.mappings.put': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'slack.mappings.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

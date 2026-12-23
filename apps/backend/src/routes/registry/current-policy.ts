@@ -46,20 +46,16 @@ export const ALL_METHOD_ACCESS: Readonly<
 }
 
 /**
- * Routers that authenticate requests themselves instead of through
- * `requireAuth`, so `cliTokenDenied` does not apply. Each lists the limited
- * credentials it accepts; every other kind is denied there.
+ * Only routes behind `requireAuth` take their answers from `cliTokenDenied`.
+ * Every other route denies each limited credential, unless its router
+ * authenticates requests itself and is listed here with the kinds it accepts.
  * - `/mcp` (`requireMcpAuth`) accepts every CLI token and agent run; its
  *   refine hook limits what a Bot token may call.
- * - `/admin` (`requireAdmin`) accepts an admin's session cookie only.
- * - `/internal/claude-code-runtime-skills` accepts its own runtime-skills token only.
  */
 export const OWN_AUTH: Readonly<
   Record<string, { accepts: readonly LimitedCredentialKind[]; refine?: RefineHookName }>
 > = {
   '/mcp': { accepts: ['personal', 'agent', 'run', 'bot'], refine: 'mcpTool' },
-  '/admin': { accepts: [] },
-  '/internal/claude-code-runtime-skills': { accepts: [] },
 }
 
 /** The `OWN_AUTH` entry whose router serves this path. */
@@ -75,15 +71,19 @@ const allowed = (denied: string | null): AgentAnswer => (denied === null ? 'allo
 
 /**
  * What the access functions in use today answer for each limited credential
- * on this route. The generated policies are written from this, and the
- * parity test holds them to it.
+ * on this route. `behindRequireAuth` says whether the route's middleware
+ * reaches `requireAuth`. The generated policies are written from this, and
+ * the parity test holds them to it.
  */
 export function currentAgentAnswers(
   method: string,
   path: string,
+  behindRequireAuth: boolean,
 ): Record<LimitedCredentialKind, AgentAnswer> {
-  if (method.toUpperCase() !== 'ALL') return answersFor(method.toUpperCase(), path)
-  const perMethod = METHODS.map((verb) => answersFor(verb, path))
+  if (method.toUpperCase() !== 'ALL') {
+    return answersFor(method.toUpperCase(), path, behindRequireAuth)
+  }
+  const perMethod = METHODS.map((verb) => answersFor(verb, path, behindRequireAuth))
   const kinds = Object.keys(perMethod[0] ?? {}) as LimitedCredentialKind[]
 
   return Object.fromEntries(
@@ -110,7 +110,11 @@ function openAnswer(path: string, kind: string, answers: readonly AgentAnswer[])
   return open[0] ?? 'deny'
 }
 
-function answersFor(verb: string, path: string): Record<LimitedCredentialKind, AgentAnswer> {
+function answersFor(
+  verb: string,
+  path: string,
+  behindRequireAuth: boolean,
+): Record<LimitedCredentialKind, AgentAnswer> {
   const concrete = concretePath(path)
   const suffix = teamSuffix(concrete)
   const sessionSuffix = agentSessionTeamSuffix(concrete)
@@ -133,12 +137,13 @@ function answersFor(verb: string, path: string): Record<LimitedCredentialKind, A
   }
   const own = ownAuthOf(path)
 
-  if (!own) return answers
+  if (!own && behindRequireAuth) return answers
+  const accepts = own?.accepts ?? []
 
   return Object.fromEntries(
     Object.keys(answers).map((kind) => [
       kind,
-      own.accepts.includes(kind as LimitedCredentialKind) ? 'allow' : 'deny',
+      accepts.includes(kind as LimitedCredentialKind) ? 'allow' : 'deny',
     ]),
   ) as Record<LimitedCredentialKind, AgentAnswer>
 }

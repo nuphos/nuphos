@@ -4,5 +4,5 @@ import type { plaudAppRoutes } from './plaud-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const plaudAppPolicies = {
-  'plaudApp.callback.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'plaudApp.callback.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof plaudAppRoutes>

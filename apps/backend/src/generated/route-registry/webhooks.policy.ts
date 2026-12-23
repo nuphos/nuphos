@@ -4,6 +4,6 @@ import type { webhooksRoutes } from './webhooks.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const webhooksPolicies = {
-  'webhooks.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'webhooks.composio.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'webhooks.create': { access: 'public', scope: 'none' },
+  'webhooks.composio.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof webhooksRoutes>

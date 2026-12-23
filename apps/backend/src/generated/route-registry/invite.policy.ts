@@ -4,5 +4,5 @@ import type { inviteRoutes } from './invite.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const invitePolicies = {
-  'invite.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'invite.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof inviteRoutes>

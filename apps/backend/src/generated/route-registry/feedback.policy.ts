@@ -4,5 +4,5 @@ import type { feedbackRoutes } from './feedback.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const feedbackPolicies = {
-  'feedback.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'feedback.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof feedbackRoutes>

@@ -9,7 +9,8 @@ import type {
   RouteMethod,
 } from './types'
 
-export type ServedRoute = { method: string; path: string }
+/** `behindRequireAuth`: the route's middleware reaches `requireAuth`. */
+export type ServedRoute = { method: string; path: string; behindRequireAuth: boolean }
 
 export type GeneratedRoute = {
   id: string
@@ -129,7 +130,7 @@ export function buildRegistry(
   operations: readonly { method: string; path: string; operationId: string }[],
 ): GeneratedRoute[] {
   const routes = served
-    .map((route) => ({ method: route.method.toLowerCase(), path: route.path }))
+    .map((route) => ({ ...route, method: route.method.toLowerCase() }))
     .sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`))
   const ids = assignIds(routes, operationIds(operations))
 
@@ -146,7 +147,7 @@ export function buildRegistry(
       )
     }
     const agents = Object.fromEntries(
-      Object.entries(currentAgentAnswers(route.method, route.path)).filter(
+      Object.entries(currentAgentAnswers(route.method, route.path, route.behindRequireAuth)).filter(
         ([, answer]) => answer !== 'deny',
       ),
     )

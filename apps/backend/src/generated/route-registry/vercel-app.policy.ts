@@ -4,5 +4,5 @@ import type { vercelAppRoutes } from './vercel-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const vercelAppPolicies = {
-  'vercelApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'vercelApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof vercelAppRoutes>

@@ -4,9 +4,9 @@ import type { wellKnownRoutes } from './well-known.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const wellKnownPolicies = {
-  'wellKnown.jwksJson.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'wellKnown.oauthAuthorizationServer.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'wellKnown.oauthProtectedResource.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'wellKnown.oauthProtectedResource.mcp.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'wellKnown.openidConfiguration.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'wellKnown.jwksJson.list': { access: 'public', scope: 'none' },
+  'wellKnown.oauthAuthorizationServer.list': { access: 'public', scope: 'none' },
+  'wellKnown.oauthProtectedResource.list': { access: 'public', scope: 'none' },
+  'wellKnown.oauthProtectedResource.mcp.list': { access: 'public', scope: 'none' },
+  'wellKnown.openidConfiguration.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof wellKnownRoutes>

@@ -4,6 +4,6 @@ import type { gitlabAppRoutes } from './gitlab-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const gitlabAppPolicies = {
-  'gitlabApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'gitlabApp.webhook.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'gitlabApp.setup.list': { access: 'public', scope: 'none' },
+  'gitlabApp.webhook.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof gitlabAppRoutes>

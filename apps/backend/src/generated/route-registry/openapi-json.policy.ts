@@ -4,5 +4,5 @@ import type { openapiJsonRoutes } from './openapi-json.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const openapiJsonPolicies = {
-  'openapiJson.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'openapiJson.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof openapiJsonRoutes>

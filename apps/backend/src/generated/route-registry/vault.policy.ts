@@ -4,10 +4,10 @@ import type { vaultRoutes } from './vault.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const vaultPolicies = {
-  'vault.computer.devices.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'vault.computer.items.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'vault.computer.items.get': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'vault.computer.teamKey.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'vault.computer.devices.create': { access: 'user', scope: 'user' },
+  'vault.computer.items.list': { access: 'user', scope: 'user' },
+  'vault.computer.items.get': { access: 'user', scope: 'user' },
+  'vault.computer.teamKey.list': { access: 'user', scope: 'user' },
   'vault.computers.items.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'vault.computers.items.get': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'vault.devices.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

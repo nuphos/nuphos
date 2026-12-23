@@ -4,6 +4,6 @@ import type { linearAppRoutes } from './linear-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const linearAppPolicies = {
-  'linearApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'linearApp.webhook.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'linearApp.setup.list': { access: 'public', scope: 'none' },
+  'linearApp.webhook.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof linearAppRoutes>

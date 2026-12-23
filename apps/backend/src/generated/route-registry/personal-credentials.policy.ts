@@ -6,7 +6,7 @@ import type { PolicyFor } from '@/routes/registry/types'
 export const personalCredentialsPolicies = {
   'personalCredentials.list': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'personalCredentials.delete': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
-  'personalCredentials.callback.list': { access: 'public', scope: 'none', agents: { personal: 'allow' } },
+  'personalCredentials.callback.list': { access: 'public', scope: 'none' },
   'personalCredentials.complete.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'personalCredentials.start.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
 } as const satisfies PolicyFor<typeof personalCredentialsRoutes>

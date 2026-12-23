@@ -4,5 +4,5 @@ import type { trelloAppRoutes } from './trello-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const trelloAppPolicies = {
-  'trelloApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'trelloApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof trelloAppRoutes>

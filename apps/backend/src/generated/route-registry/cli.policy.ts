@@ -4,5 +4,5 @@ import type { cliRoutes } from './cli.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const cliPolicies = {
-  'cli.latest.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'cli.latest.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof cliRoutes>

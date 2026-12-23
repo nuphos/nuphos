@@ -4,5 +4,5 @@ import type { botFacesRoutes } from './bot-faces.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const botFacesPolicies = {
-  'botFaces.get': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'botFaces.get': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof botFacesRoutes>

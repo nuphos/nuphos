@@ -4,6 +4,6 @@ import type { discordAppRoutes } from './discord-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const discordAppPolicies = {
-  'discordApp.configured.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'discordApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'discordApp.configured.list': { access: 'public', scope: 'none' },
+  'discordApp.setup.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof discordAppRoutes>

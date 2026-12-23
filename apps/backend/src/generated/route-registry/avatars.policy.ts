@@ -4,5 +4,5 @@ import type { avatarsRoutes } from './avatars.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const avatarsPolicies = {
-  'avatars.get': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'avatars.get': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof avatarsRoutes>

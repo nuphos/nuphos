@@ -4,8 +4,8 @@ import type { githubAppRoutes } from './github-app.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const githubAppPolicies = {
-  'githubApp.confirm.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'githubApp.install.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'githubApp.setup.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'githubApp.webhook.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'githubApp.confirm.create': { access: 'public', scope: 'none' },
+  'githubApp.install.list': { access: 'public', scope: 'none' },
+  'githubApp.setup.list': { access: 'public', scope: 'none' },
+  'githubApp.webhook.create': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof githubAppRoutes>

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'bun:test'
+import { Hono } from 'hono'
 
 import { atlasApiOperations } from '@/lib/api'
 import { useDb } from '@/lib/test/doubles/db'
@@ -11,6 +12,7 @@ import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './c
 import { buildRegistry, renderRegistry } from './generate'
 
 import type { RouteAccess } from './types'
+import type { MiddlewareHandler } from 'hono'
 
 /*
  * The generated registry lists every served route once, and each policy says
@@ -37,7 +39,63 @@ const { app } = await import('@/index-app')
 const isEndpoint = (route: (typeof app.routes)[number]) =>
   route.method !== 'ALL' || route.handler.length === 1
 
-const served = [
+const PROBE_ID = '0123456789abcdef01234567'
+const PROBE_VALUES = [
+  PROBE_ID,
+  '01234567-89ab-cdef-0123-456789abcdef',
+  '0a.json',
+  '0123456789ab.json',
+]
+
+/** The path with each parameter filled by a value its pattern accepts. */
+function probePath(path: string): string {
+  return path
+    .split('/')
+    .map((segment) => {
+      if (segment === '*') return 'x'
+      const param = /^:\w+(?:\{(.+)\})?\??$/u.exec(segment)
+
+      if (!param) return segment
+      const pattern = param[1]
+
+      if (pattern === undefined) return PROBE_ID
+
+      return (
+        PROBE_VALUES.find((value) => new RegExp(`^(?:${pattern})$`, 'u').test(value)) ?? PROBE_ID
+      )
+    })
+    .join('/')
+}
+
+type Matched = [[MiddlewareHandler, { method: string; path: string }], unknown][]
+
+const MISSING_BEARER = 'Missing Bearer token'
+
+/*
+ * Whether a request without credentials stops in `requireAuth`. The route's
+ * own middleware runs in front of a stand-in endpoint, so no handler runs.
+ * App-wide middleware (path `/*`) is left out; none of it authenticates.
+ */
+async function reachesRequireAuth(method: string, path: string): Promise<boolean> {
+  const verb = method === 'ALL' ? 'GET' : method
+  const url = probePath(path)
+  const [matched] = app.router.match(verb, url) as unknown as [Matched]
+  const at = matched.findLastIndex(([[, route]]) => route.method === method && route.path === path)
+
+  if (at < 0) throw new Error(`${method} ${path} does not match ${url}`)
+  const probe = new Hono()
+
+  for (const [[handler, route]] of matched.slice(0, at)) {
+    if (route.path !== '/*' && route.path !== '*') probe.use(path, handler)
+  }
+  probe.onError((error, c) => c.text(error instanceof Error ? error.message : 'error', 500))
+  probe.on(verb, path, (c) => c.text('reached'))
+  const response = await probe.request(url, { method: verb })
+
+  return (await response.text()).includes(MISSING_BEARER)
+}
+
+const endpoints = [
   ...new Map(
     app.routes
       .filter(isEndpoint)
@@ -47,6 +105,17 @@ const served = [
       ]),
   ).values(),
 ]
+const served = await Promise.all(
+  endpoints.map(async (route) => ({
+    ...route,
+    behindRequireAuth: await reachesRequireAuth(route.method, route.path),
+  })),
+)
+const behind = new Map(
+  served.map((route) => [`${route.method} ${route.path}`, route.behindRequireAuth]),
+)
+const behindRequireAuth = (route: { method: string; path: string }) =>
+  behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
 const built = buildRegistry(served, declared as Record<string, RouteAccess>, atlasApiOperations)
 const files = renderRegistry(built)
 const dir = new URL('../../generated/route-registry/', import.meta.url)
@@ -153,13 +222,54 @@ describe('generated route registry', () => {
     )
   })
 
+  test('the requireAuth probe matches how the routers authenticate', () => {
+    const sample = [
+      'GET /auth/cli-tokens',
+      'GET /teams/:teamId',
+      'GET /teams/:teamId/boards',
+      'GET /agent-sessions/:sessionId',
+      'POST /mcp',
+      'GET /admin/session',
+      'GET /internal/claude-code-runtime-skills/:teamId',
+      'POST /webhooks/:triggerId',
+      'GET /health',
+    ]
+
+    expect(Object.fromEntries(sample.map((key) => [key, behind.get(key)]))).toEqual({
+      'GET /auth/cli-tokens': true,
+      'GET /teams/:teamId': true,
+      'GET /teams/:teamId/boards': true,
+      'GET /agent-sessions/:sessionId': true,
+      'POST /mcp': false,
+      'GET /admin/session': false,
+      'GET /internal/claude-code-runtime-skills/:teamId': false,
+      'POST /webhooks/:triggerId': false,
+      'GET /health': false,
+    })
+  })
+
+  test('routes outside requireAuth answer only for the kinds OWN_AUTH names', () => {
+    const extra = Object.entries(routeMap)
+      .filter(([, route]) => !behindRequireAuth(route))
+      .filter(([id, route]) => {
+        const accepts = ownAuthOf(route.path)?.accepts ?? []
+
+        return Object.keys(policyMap[id]?.agents ?? {}).some(
+          (kind) => !accepts.includes(kind as (typeof accepts)[number]),
+        )
+      })
+      .map(([id]) => id)
+
+    expect(extra).toEqual([])
+  })
+
   test('agent answers match what the access functions decide today', () => {
     const mismatched = Object.entries(routeMap)
       .map(([id, route]) => {
         const live = Object.fromEntries(
-          Object.entries(currentAgentAnswers(route.method, route.path)).filter(
-            ([, answer]) => answer !== 'deny',
-          ),
+          Object.entries(
+            currentAgentAnswers(route.method, route.path, behindRequireAuth(route)),
+          ).filter(([, answer]) => answer !== 'deny'),
         )
 
         return { id, live, policy: policyMap[id]?.agents ?? {} }

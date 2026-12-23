@@ -4,10 +4,10 @@ import type { oauthRoutes } from './oauth.routes'
 import type { PolicyFor } from '@/routes/registry/types'
 
 export const oauthPolicies = {
-  'oauth.authorize.list': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'oauth.authorize.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'oauth.authorize.email.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'oauth.register.create': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'oauth.revoke': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'oauth.tokenExchange': { access: 'public', scope: 'none', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'oauth.authorize.list': { access: 'public', scope: 'none' },
+  'oauth.authorize.create': { access: 'public', scope: 'none' },
+  'oauth.authorize.email.create': { access: 'public', scope: 'none' },
+  'oauth.register.create': { access: 'public', scope: 'none' },
+  'oauth.revoke': { access: 'public', scope: 'none' },
+  'oauth.tokenExchange': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof oauthRoutes>
