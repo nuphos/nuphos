@@ -194,3 +194,60 @@ test('switching to a Tasks page that is still loading does not open New Bot', as
     }
   }
 })
+
+test('a Bots row that stays selected does not pull the sidebar back from a Tasks page that is still loading', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  let change: ((page: SidebarPage) => void) | undefined
+  const Probe = () => {
+    change = useSidebarModeNavigation(
+      onPage,
+      [
+        {
+          title: 'Channels',
+          items: [{ key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: true }],
+        },
+        { title: 'Tasks', items: [], loading: true },
+      ],
+      {
+        scope: { kind: 'team', teamId: 'team-follow' },
+        active: 'agent-session:bot-chat',
+        onSelect: () => assert.fail('must not navigate'),
+      } as never,
+      ref,
+    )
+
+    return null
+  }
+
+  try {
+    await act(() => root.render(createElement(Probe)))
+    change!(1)
+    await act(() => root.render(createElement(Probe)))
+    assert.deepEqual(pages, [0, 1])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

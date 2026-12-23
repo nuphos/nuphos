@@ -46,8 +46,10 @@ export async function bothMenus(page: Page, row: Locator, title: string, shot: s
 
   await row.hover({ timeout: 10_000 }).catch(async (error: unknown) => {
     // Which sidebar page showed, and what covered the row (#7824), is gone once the next scenario runs.
-    const state = await page.evaluate(() => {
-      const row = [...document.querySelectorAll('aside [data-sidebar-row]')][0]
+    const state = await page.evaluate((title) => {
+      const row = [...document.querySelectorAll('aside [data-sidebar-row]')].find((node) =>
+        node.textContent?.includes(title),
+      )
       const box = row?.getBoundingClientRect()
       const hit = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
 
@@ -60,7 +62,7 @@ export async function bothMenus(page: Page, row: Locator, title: string, shot: s
         aside: document.querySelector('aside')?.getBoundingClientRect().width,
         covering: hit && `${hit.tagName}.${hit.className} ${hit.textContent?.slice(0, 60)}`,
       }
-    })
+    }, title)
 
     await page.screenshot({ path: `${artifacts}/${shot}-hover-failed.png` })
     throw new Error(`${String(error)}\nsidebar state: ${JSON.stringify(state)}`)
