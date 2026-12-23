@@ -43,7 +43,7 @@ bun install -g @oh-my-pi/pi-coding-agent
 
 </CodeGroup>
 
-Bun 包需要 **Bun 1.3.14 或更新版本**。若 `omp` 安装在 `PATH` 与标准本地文件夹之外，请在首次设置的**未安装**列表中选择 Oh My Pi 旁的**查找…**。
+Bun 包需要 **Bun 1.4.4 或更新版本**。若 `omp` 安装在 `PATH` 与标准本地文件夹之外，请在首次设置的**未安装**列表中选择 Oh My Pi 旁的**查找…**。
 
 ## 登录
 
@@ -63,7 +63,7 @@ Oh My Pi 可以用 **Anthropic、OpenAI、Google Gemini、OpenRouter、DeepSeek�
 
 当电脑卡片上的 Oh My Pi 显示为**在线**，就代表成功了。Nuphos 会将 Oh My Pi 的登录、设置与会话保存在该电脑上独立的主文件夹中，与你终端的 `~/.omp` 分开。Nuphos 不会沿用你终端里的 Oh My Pi 登录，因为 Oh My Pi 把它们存放在加密的数据库中，所以请在 Nuphos 中登录一次。
 
-在 Nuphos 中退出 Oh My Pi，会删除这个主文件夹里它所有的登录；设置与会话则会保留。
+在 Nuphos 中退出 Oh My Pi，会删除这个主文件夹里它的数据库。这个数据库存放所有登录，也存放部分设置、用量计数与缓存。存放在 Oh My Pi 配置文件中的设置会保留，会话也会保留。
 
 ## 模型、用量与限制
 

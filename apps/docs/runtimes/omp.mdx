@@ -43,7 +43,7 @@ bun install -g @oh-my-pi/pi-coding-agent
 
 </CodeGroup>
 
-The Bun package needs **Bun 1.3.14 or newer**. If `omp` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to Oh My Pi under **Not installed** during setup.
+The Bun package needs **Bun 1.4.4 or newer**. If `omp` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to Oh My Pi under **Not installed** during setup.
 
 ## Sign in
 
@@ -63,7 +63,7 @@ Oh My Pi signs in with an API key for **Anthropic, OpenAI, Google Gemini, OpenRo
 
 You'll know it worked when Oh My Pi shows **Online** on the computer's card. Nuphos keeps Oh My Pi's logins, settings and sessions in an isolated home folder on that computer, so they stay separate from your terminal's `~/.omp`. Your terminal's Oh My Pi logins are not reused: Oh My Pi keeps them in an encrypted database, so sign in once through Nuphos.
 
-Signing Oh My Pi out in Nuphos deletes every login it has in that home. Its settings and sessions stay.
+Signing Oh My Pi out in Nuphos deletes its database in that home. The database holds every login, along with some settings, usage counters and a cache. Settings kept in Oh My Pi's config files stay, and so do its sessions.
 
 ## Models, usage, and limits
 
