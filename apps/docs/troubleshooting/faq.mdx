@@ -174,6 +174,11 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
 
     If every Bot on every computer stops at once, check your connection and see [Is it Nuphos or my computer?](/troubleshooting/is-it-nuphos-or-my-computer#updates-can-look-like-an-outage).
   </Accordion>
+  <Accordion title="The desktop app closes as soon as I open it from a script or terminal.">
+    Check how it was started. An installed app quits right away when it’s opened with a developer debugging option, such as `--remote-debugging-port`, `--inspect` or `--js-flags`, and prints the option it refused in the terminal. These options are only for working on Nuphos itself.
+
+    Remove the option from the shortcut, script or command, and open the app again. To debug the app while changing its code, run it from source as described in the [contributing guide](https://github.com/nuphos/nuphos/blob/main/CONTRIBUTING.md#getting-it-running).
+  </Accordion>
 </AccordionGroup>
 
 ## Next steps
