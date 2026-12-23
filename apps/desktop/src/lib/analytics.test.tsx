@@ -245,7 +245,7 @@ test('a pageview leaves the app without the file path or visited address in its 
   assert.equal(pageviews[0].properties?.$current_url, '/teams/team1/files')
   assert.equal(pageviews[0].properties?.pathname, '/teams/team1/files')
   assert.equal(pageviews[1].properties?.$current_url, '/teams/team1/browser')
-  const sent = JSON.stringify(pageviews)
+  const reported = JSON.stringify(pageviews)
 
-  for (const part of ['payroll', 'example.com', 'private']) assert.ok(!sent.includes(part), sent)
+  for (const part of ['payroll', 'example.com', 'private']) assert.ok(!reported.includes(part), reported)
 })
