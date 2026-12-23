@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import ai.nuphos.android.model.RuntimeIdentity
 import ai.nuphos.android.ui.theme.avatarBackground
+import ai.nuphos.android.ui.theme.avatarScene
 import coil3.ImageLoader
 import coil3.executeBlocking
 import coil3.request.ImageRequest
@@ -58,6 +59,9 @@ internal object NotificationAvatars {
         }
         val face = load(context, "bot-avatars/$file", SIZE) ?: return null
         fill(canvas, whole, avatarBackground(sender.background).toArgb())
+        avatarScene(sender.background)?.let { load(context, it, SIZE) }?.let {
+            canvas.drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         canvas.drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, paint)
         val disc = RectF(74 * SCALE, 74 * SCALE, 106 * SCALE, 106 * SCALE)

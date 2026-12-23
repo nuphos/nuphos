@@ -14,6 +14,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { pruneAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { avatarBodyLimit } from '@/routes/auth'
 
 import { agent } from './router'
@@ -199,7 +200,16 @@ agent.post('/bots', async (c) => {
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
-  const fullAccess = !c.get('agentRun') && c.get('cliToken')?.kind !== 'agent'
+  const fromAgent = isAgentCredential(c.get('agentRun'), c.get('cliToken'))
+  const fullAccess = !fromAgent
+
+  // Making a Bot public shares it with the team: that is its person's to choose.
+  if (body.data.public && fromAgent)
+    throw new AppError(
+      403,
+      'cli_token_forbidden',
+      'A bot or task cannot create a public Bot; its person can make it public.',
+    )
 
   return c.json(
     await createBot(c.get('userId'), teamId, fullAccess, {

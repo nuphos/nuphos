@@ -15,7 +15,8 @@ usePosthog({
 
 const { AppError, errorHandler } = await import('@/lib/errors')
 
-async function answer(err: unknown): Promise<void> {
+// Resolves to how many warning lines the error handler logged.
+async function answer(err: unknown): Promise<number> {
   const app = new Hono()
 
   app.onError(errorHandler)
@@ -27,6 +28,8 @@ async function answer(err: unknown): Promise<void> {
 
   try {
     await app.request('/')
+
+    return warn.mock.calls.length
   } finally {
     warn.mockRestore()
     error.mockRestore()
@@ -41,6 +44,15 @@ test('a *_not_configured error stays out of Error Tracking', async () => {
   await answer(new AppError(503, 'knowledge_not_configured', 'not configured'))
 
   expect(captured).toHaveLength(0)
+})
+
+test('GitHub being unavailable is a warning, not Error Tracking', async () => {
+  const warnings = await answer(
+    new AppError(503, 'github_unavailable', 'GitHub API request failed: 503'),
+  )
+
+  expect(captured).toHaveLength(0)
+  expect(warnings).toBe(1)
 })
 
 test('another 503 still reaches Error Tracking', async () => {

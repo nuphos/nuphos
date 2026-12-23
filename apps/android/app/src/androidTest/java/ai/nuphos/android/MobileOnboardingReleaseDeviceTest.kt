@@ -68,6 +68,10 @@ class MobileOnboardingReleaseDeviceTest {
     @Volatile private var boxState = "running"
     @Volatile private var applied = APPLIED
     @Volatile private var devicePolls = 0
+    /** How many reads of the face list fail before it is answered, the faces it lists, and how the face change is answered. */
+    @Volatile private var facesFailures = 0
+    @Volatile private var facesListed = PICKABLE
+    @Volatile private var avatarStatus = 200
     private lateinit var server: ServerSocket
     private lateinit var origin: String
     private var launch by mutableIntStateOf(0)
@@ -146,7 +150,9 @@ class MobileOnboardingReleaseDeviceTest {
             """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}}]}"""
         else """{"runtimes":[]}""")
         // The faces this workspace can pick: a few of the bundled ones, and never the seasonal one that is closed.
-        "GET agent/bot-faces" -> 200 to PICKABLE.joinToString(",", "{\"faces\":[", "]}") { "\"$it\"" }
+        "GET agent/bot-faces" -> if (facesFailures-- > 0) 500 to """{"error":"fixture"}"""
+            else 200 to facesListed.joinToString(",", "{\"faces\":[", "]}") { "\"$it\"" }
+        "PATCH agent/conversations/bot-1/avatar" -> avatarStatus to (if (avatarStatus == 200) "{}" else """{"error":"That avatar is not available"}""")
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
         "POST agent/bot-imports/batch-1/apply" -> 200 to applied
         "PATCH agent/conversations/bot-1/title" -> 200 to """{"title":"Ada"}"""
@@ -342,6 +348,40 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals("Ada", JSONObject(sent.getValue("PATCH agent/conversations/bot-1/title").second).getString("title"))
         val avatar = JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar")
         assertTrue("the Bot wears $avatar, a face this workspace can't pick", avatar.removeSuffix(".svg") in PICKABLE)
+    }
+
+    /** Claimed, named and created: true once the Bot's chat opens, false if the page shows an error first. */
+    private fun createdBotOpens(): Boolean {
+        claimAndName()
+        compose.onNodeWithTag("onboarding.next").performClick()
+        return waitFor(never = { count("onboarding.claim.error") > 0 }, shown = ::botShown)
+    }
+
+    @Test fun aFaceTheBackendRefusesStillOpensTheBotsChat() {
+        avatarStatus = 400
+        assertTrue("a refused face failed the import the Bot was already made by: $requests", createdBotOpens())
+        assertEquals("the Bot was imported again", 1, requests.count { it == "POST agent/bot-imports/batch-1/apply" })
+    }
+
+    @Test fun aFaceListReadOnRetryIsTheOneTheBotWears() {
+        facesFailures = 1
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertEquals("the face list was not read again: $requests", 2, requests.count { it == "GET agent/bot-faces" })
+        val avatar = JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar")
+        assertTrue("the Bot wears $avatar, a face this workspace can't pick", avatar in PICKABLE)
+    }
+
+    @Test fun aFaceListThatCannotBeReadGivesTheBotNoFace() {
+        facesFailures = Int.MAX_VALUE
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertFalse("a face was sent with no list to check it against: $requests", "PATCH agent/conversations/bot-1/avatar" in requests)
+        assertEquals("the face list was not read three times: $requests", 3, requests.count { it == "GET agent/bot-faces" })
+    }
+
+    @Test fun aWorkspaceThatCanPickNoFaceGivesTheBotNone() {
+        facesListed = emptyList()
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertFalse("a face was sent though the workspace can pick none: $requests", "PATCH agent/conversations/bot-1/avatar" in requests)
     }
 
     @Test fun aBoxThatFailsSaysSoAndSkipCreatesNoBot() {

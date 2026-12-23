@@ -46,6 +46,13 @@ describe('runtime backend url', () => {
     expect(pickRuntimeBackendUrl(false, local)).toBe('http://localhost:3000')
   })
 
+  // WHATWG URL keeps the brackets on an IPv6 host: `new URL('http://[::1]:3000').hostname` is '[::1]'.
+  test('off-cluster, an IPv6 loopback backend url counts as loopback too', () => {
+    expect(pickPublicBackendUrl({ port: 3000, backendUrl: 'http://[::1]:3000' })).toBe(
+      'http://[::1]:3000',
+    )
+  })
+
   test('ignores a base that is neither https nor a dev loopback', async () => {
     expect(
       pickPublicBackendUrl({
@@ -90,6 +97,7 @@ describe('isAllowedRemoteOpenAbUrl', () => {
     expect(isAllowedRemoteOpenAbUrl('ws://runtime:8080/acp')).toBe(true)
     expect(isAllowedRemoteOpenAbUrl('ws://localhost:18180/acp')).toBe(true)
     expect(isAllowedRemoteOpenAbUrl('ws://127.0.0.1:18180/acp')).toBe(true)
+    expect(isAllowedRemoteOpenAbUrl('ws://[::1]:18180/acp')).toBe(true)
     expect(isInternalRuntimeUrl('ws://runtime:8080/acp')).toBe(true)
     expect(isAllowedRemoteOpenAbUrl('ws://10.0.0.5:8080/acp')).toBe(false)
     expect(isAllowedRemoteOpenAbUrl('ws://openab.example/acp')).toBe(false)

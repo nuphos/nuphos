@@ -152,6 +152,21 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
     : undefined
 }
 
+/** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
+function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
+  return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
+}
+
+/** The sentence for a Claude subscription Claude Code can no longer use, naming where to renew. */
+export function subscriptionRenewMessage(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl, ', so it could not start the turn')}, then resend your message.`
+}
+
+/** The same sentence for the agent's owner, outside any one turn: a channel push or a Trigger pause (#7807). */
+export function subscriptionRenewNotice(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl)}.`
+}
+
 export function isRuntimeAuthRequired(error: unknown): boolean {
   if (!(error instanceof OpenAbRpcError)) return false
   if (isAuthNotice(claudeNotice(error) ?? '') || subscriptionInactive(error)) return true
@@ -231,13 +246,14 @@ export function isUpstreamRateLimit(error: unknown): boolean {
  * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
  * transport and runtime failures; only the busy wording without a status is matched with it.
  * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
- * and a key's `monthly spend cap`. The user's provider account or plan decides it, not our code.
+ * (or its session one) and a key's `monthly spend cap`. The user's provider account or plan
+ * decides it, not our code.
  */
 const PROVIDER_REFUSED = [
   /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
   /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
   /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
-  /\bhave reached your (?:hourly|daily|weekly|monthly) usage limit\b/u,
+  /\bhave reached your (?:session|hourly|daily|weekly|monthly) usage limit\b/u,
   /\bmonthly spend cap on this API key\b/u,
 ]
 

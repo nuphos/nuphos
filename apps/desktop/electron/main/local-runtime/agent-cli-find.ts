@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import {
@@ -105,6 +105,66 @@ export function npmShimTarget(file: string): string {
   return target && executable(target) ? target : file
 }
 
+/**
+ * npm installs GitHub Copilot CLI's `copilot` as a Node script that only starts the native binary
+ * of the platform package installed beside it, and that script needs a recent Node: under an
+ * older `node` first on PATH it exits at once ("no platform package found"). Agents run the
+ * native binary directly when it is there, so the `node` on PATH does not matter.
+ */
+export function copilotNativeBinary(file: string): string {
+  let loader: string
+
+  try {
+    if (path.extname(file).toLowerCase() === '.cmd') {
+      const relative = /"%~?dp0%?\\(node_modules\\@github\\copilot\\npm-loader\.js)"/iu.exec(
+        readFileSync(file, 'utf8'),
+      )?.[1]
+
+      if (!relative) return file
+      loader = path.join(path.dirname(file), ...relative.split('\\'))
+    } else loader = realpathSync(file)
+  } catch {
+    return file
+  }
+  if (path.basename(loader) !== 'npm-loader.js') return file
+  const pkg = path.dirname(loader)
+  // The loader's own order: a musl Linux tries its own package first.
+  const platforms: string[] =
+    process.platform === 'linux' ? ['linuxmusl', 'linux'] : [process.platform]
+
+  for (const platform of platforms) {
+    const name = `copilot-${platform}-${process.arch}`
+
+    for (const dir of [
+      path.join(pkg, 'node_modules', '@github', name),
+      path.join(pkg, '..', name),
+    ]) {
+      const binary = platformEntry(dir)
+
+      if (binary && executable(binary)) return binary
+    }
+  }
+
+  return file
+}
+
+/** The file a platform package exports as its entry: the native binary. */
+function platformEntry(dir: string): string | null {
+  try {
+    const { exports } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      exports?: unknown
+    }
+    const entry =
+      typeof exports === 'string'
+        ? exports
+        : (exports as Record<string, unknown> | undefined)?.['.']
+
+    return typeof entry === 'string' ? path.join(dir, entry) : null
+  } catch {
+    return null
+  }
+}
+
 /** The last CLI found inside a Microsoft Store app, which only an async lookup can find, or picked by hand. */
 export const storeCli: Partial<Record<LocalAgentProvider, string>> = {}
 
@@ -131,7 +191,8 @@ export function findAgentCli(provider: LocalAgentProvider, env: NodeJS.ProcessEn
     ...dirs.flatMap((dir) => names.map((name) => path.join(dir, name))),
     ...appClis(provider, home, env),
   ])
-    if (executable(file)) return npmShimTarget(file)
+    if (executable(file))
+      return provider === 'copilot' ? copilotNativeBinary(file) : npmShimTarget(file)
   if (provider === 'claude-code') {
     const [desktop] = claudeDesktopClis(env)
 

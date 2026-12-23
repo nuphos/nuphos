@@ -73,6 +73,13 @@ test(
         path.join(dir, '.local'),
         '@minimax-ai/code',
       ])
+      assert.deepEqual(installCommand('copilot', { PATH: dir, HOME: dir })?.args, [
+        'install',
+        '-g',
+        '--prefix',
+        path.join(dir, '.local'),
+        '@github/copilot',
+      ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)
     } finally {

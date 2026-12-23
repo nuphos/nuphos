@@ -174,6 +174,11 @@ description: "新团队最常问的问题的快速解答：角色、离线的 Bo
 
     如果所有电脑上的所有 Bot 同时停止，请检查你的网络连接，并参见[是 Nuphos 的问题，还是我的电脑？](/zh-Hans/troubleshooting/is-it-nuphos-or-my-computer#更新看起来可能像服务中断)。
   </Accordion>
+  <Accordion title="从脚本或终端打开桌面应用后，它马上就关闭了。">
+    请检查它是怎么启动的。已安装的应用如果带着开发用的调试选项启动，例如 `--remote-debugging-port`、`--inspect` 或 `--js-flags`，会立即退出，并在终端打印它拒绝的选项。这些选项只用于开发 Nuphos 本身。
+
+    请从快捷方式、脚本或命令中移除该选项，再重新打开应用。如果要在修改代码时调试，请按照[贡献指南](https://github.com/nuphos/nuphos/blob/main/CONTRIBUTING.md#getting-it-running)从源代码运行。
+  </Accordion>
 </AccordionGroup>
 
 ## 后续步骤

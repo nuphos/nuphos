@@ -98,6 +98,11 @@ struct HomeView: View {
     @State private var chatReader = UUID()
     @State private var conversationReader = UUID()
 
+    private var canOfferUpdate: Bool {
+        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil
+            && !showProfile && !showNewBot && !showNewTask && !showNewGroupChat && workspacePage == nil
+    }
+
     var body: some View {
         // Collapses to a single stack when compact; side by side when wide,
         // such as iPhone Duo's inner display and iPad.
@@ -302,6 +307,7 @@ struct HomeView: View {
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
         #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
         .modifier(WatchSessionBinding(store: store))
+        .modifier(AppUpdatePrompt(atHome: canOfferUpdate))
         #endif
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
