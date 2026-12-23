@@ -415,6 +415,7 @@ export const teamsPolicies = {
   'teams.grafanaInstances.get': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' } },
   'teams.grafanaInstances.access.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.grafanaInstances.access.put': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.grafanaInstances.proxy.any.all': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' }, refine: 'grafanaProxy' },
   'teams.hetznerAccounts.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' } },
   'teams.hetznerAccounts.create': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.hetznerAccounts.delete': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

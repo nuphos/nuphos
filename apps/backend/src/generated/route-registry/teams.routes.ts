@@ -414,6 +414,7 @@ export const teamsRoutes = {
   'teams.grafanaInstances.get': { method: 'get', path: "/teams/:teamId/grafana-instances/:instanceId" },
   'teams.grafanaInstances.access.list': { method: 'get', path: "/teams/:teamId/grafana-instances/:instanceId/access" },
   'teams.grafanaInstances.access.put': { method: 'put', path: "/teams/:teamId/grafana-instances/:instanceId/access" },
+  'teams.grafanaInstances.proxy.any.all': { method: 'all', path: "/teams/:teamId/grafana-instances/:instanceId/proxy/*" },
   'teams.hetznerAccounts.list': { method: 'get', path: "/teams/:teamId/hetzner-accounts" },
   'teams.hetznerAccounts.create': { method: 'post', path: "/teams/:teamId/hetzner-accounts" },
   'teams.hetznerAccounts.delete': { method: 'delete', path: "/teams/:teamId/hetzner-accounts/:accountId" },

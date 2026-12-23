@@ -7,7 +7,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import declared from '@/routes/route-access.json'
 
-import { currentAgentAnswers } from './current-policy'
+import { ALL_METHOD_ACCESS, currentAgentAnswers } from './current-policy'
 import { buildRegistry, renderRegistry } from './generate'
 
 import type { RouteAccess } from './types'
@@ -30,10 +30,17 @@ for (const file of readdirSync(new URL('../../lib/test/doubles', import.meta.url
 
 const { app } = await import('@/index-app')
 
+/*
+ * `use()` middleware is listed as method ALL too. Middleware takes `(c, next)`;
+ * an endpoint registered with `all()` takes `(c)`.
+ */
+const isEndpoint = (route: (typeof app.routes)[number]) =>
+  route.method !== 'ALL' || route.handler.length === 1
+
 const served = [
   ...new Map(
     app.routes
-      .filter((route) => route.method !== 'ALL')
+      .filter(isEndpoint)
       .map((route) => [
         `${route.method} ${route.path}`,
         { method: route.method, path: route.path },
@@ -55,6 +62,7 @@ type Policy = {
   access: RouteAccess
   scope: string
   agents?: Record<string, string>
+  refine?: string
 }
 const policyMap = policies as unknown as Record<string, Policy>
 const routeMap = routes as unknown as Record<string, { method: string; path: string }>
@@ -95,12 +103,33 @@ describe('generated route registry', () => {
     const mismatched = Object.entries(routeMap)
       .map(([id, route]) => ({
         id,
-        declared: table[`${route.method.toUpperCase()} ${route.path}`],
+        declared:
+          route.method === 'all'
+            ? ALL_METHOD_ACCESS[route.path]?.access
+            : table[`${route.method.toUpperCase()} ${route.path}`],
         policy: policyMap[id]?.access,
       }))
       .filter((row) => row.declared !== row.policy)
 
     expect(mismatched).toEqual([])
+  })
+
+  test('every all-method entry is a served endpoint with its refine hook', () => {
+    const servedAll = new Set(
+      served.filter((route) => route.method === 'ALL').map((route) => route.path),
+    )
+    const refines = Object.fromEntries(
+      Object.entries(routeMap)
+        .filter(([, route]) => route.method === 'all')
+        .map(([id, route]) => [route.path, policyMap[id]?.refine]),
+    )
+
+    expect(Object.keys(ALL_METHOD_ACCESS).filter((path) => !servedAll.has(path))).toEqual([])
+    expect(refines).toEqual(
+      Object.fromEntries(
+        Object.entries(ALL_METHOD_ACCESS).map(([path, entry]) => [path, entry.refine]),
+      ),
+    )
   })
 
   test('agent answers match what the access functions decide today', () => {

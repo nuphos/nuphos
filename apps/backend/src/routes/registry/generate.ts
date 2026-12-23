@@ -1,7 +1,13 @@
-import { currentAgentAnswers } from './current-policy'
+import { ALL_METHOD_ACCESS, currentAgentAnswers } from './current-policy'
 import { invalidRouteIds } from './route-ids'
 
-import type { AgentAnswer, LimitedCredentialKind, RouteAccess, RouteMethod } from './types'
+import type {
+  AgentAnswer,
+  LimitedCredentialKind,
+  RefineHookName,
+  RouteAccess,
+  RouteMethod,
+} from './types'
 
 export type ServedRoute = { method: string; path: string }
 
@@ -12,6 +18,7 @@ export type GeneratedRoute = {
   access: RouteAccess
   scope: 'none' | 'user' | 'team' | 'conversation'
   agents: Partial<Record<LimitedCredentialKind, AgentAnswer>>
+  refine?: RefineHookName
 }
 
 const VERBS: Record<string, string> = {
@@ -20,6 +27,7 @@ const VERBS: Record<string, string> = {
   put: 'put',
   patch: 'update',
   delete: 'delete',
+  all: 'all',
 }
 
 const isParam = (segment: string) => segment.startsWith(':')
@@ -125,9 +133,16 @@ export function buildRegistry(
 
   return routes.map((route) => {
     const key = `${route.method.toUpperCase()} ${route.path}`
-    const declared = access[key]
+    const allMethods = route.method === 'all' ? ALL_METHOD_ACCESS[route.path] : undefined
+    const declared = allMethods?.access ?? access[key]
 
-    if (!declared) throw new Error(`${key} has no entry in route-access.json`)
+    if (!declared) {
+      throw new Error(
+        route.method === 'all'
+          ? `${key} has no entry in ALL_METHOD_ACCESS`
+          : `${key} has no entry in route-access.json`,
+      )
+    }
     const agents = Object.fromEntries(
       Object.entries(currentAgentAnswers(route.method, route.path)).filter(
         ([, answer]) => answer !== 'deny',
@@ -141,6 +156,7 @@ export function buildRegistry(
       access: declared,
       scope: scopeOf(route.path, declared),
       agents,
+      ...(allMethods ? { refine: allMethods.refine } : {}),
     }
   })
 }
@@ -163,7 +179,9 @@ function renderArea(area: string, routes: readonly GeneratedRoute[]): [string, s
     const agents = Object.entries(r.agents).map(([kind, answer]) => `${kind}: ${q(answer)}`)
     const agentField = agents.length > 0 ? `, agents: { ${agents.join(', ')} }` : ''
 
-    return `  ${q(r.id)}: { access: ${q(r.access)}, scope: ${q(r.scope)}${agentField} },`
+    const refineField = r.refine ? `, refine: ${q(r.refine)}` : ''
+
+    return `  ${q(r.id)}: { access: ${q(r.access)}, scope: ${q(r.scope)}${agentField}${refineField} },`
   })
   const file = fileOf(area)
 

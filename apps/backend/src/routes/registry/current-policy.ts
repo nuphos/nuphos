@@ -1,11 +1,12 @@
 import { scopedPathAllowed } from '@/lib/claude-code-preview/mcp-token'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import {
+  conversationTeamApiPathAllowed,
   conversationTeamApiRoute,
   dashboardPanelTeamApiRoute,
 } from '@/routes/teams/conversation-api-routes'
 
-import type { AgentAnswer, LimitedCredentialKind, RouteAccess } from './types'
+import type { AgentAnswer, LimitedCredentialKind, RefineHookName, RouteAccess } from './types'
 
 const ID = '64b5f1c2e4b0a1d2c3e4f501'
 
@@ -24,6 +25,28 @@ function teamSuffix(path: string): string | null {
   return path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : null
 }
 
+/** The rest of an `/agent-sessions/:sessionId/teams/:teamId/...` path. */
+function agentSessionTeamSuffix(path: string): string | null {
+  const prefix = `/agent-sessions/${ID}/teams/${ID}`
+
+  return path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : null
+}
+
+/**
+ * Endpoints registered for every method. route-access.json lists one method
+ * per entry, so their access is kept here; the refine hook decides by method.
+ */
+export const ALL_METHOD_ACCESS: Readonly<
+  Record<string, { access: RouteAccess; refine: RefineHookName }>
+> = {
+  '/teams/:teamId/grafana-instances/:instanceId/proxy/*': {
+    access: 'member',
+    refine: 'grafanaProxy',
+  },
+}
+
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
 const allowed = (denied: string | null): AgentAnswer => (denied === null ? 'allow' : 'deny')
 
 /**
@@ -35,9 +58,41 @@ export function currentAgentAnswers(
   method: string,
   path: string,
 ): Record<LimitedCredentialKind, AgentAnswer> {
+  if (method.toUpperCase() !== 'ALL') return answersFor(method.toUpperCase(), path)
+  const perMethod = METHODS.map((verb) => answersFor(verb, path))
+  const kinds = Object.keys(perMethod[0] ?? {}) as LimitedCredentialKind[]
+
+  return Object.fromEntries(
+    kinds.map((kind) => [
+      kind,
+      openAnswer(
+        path,
+        kind,
+        perMethod.map((answers) => answers[kind]),
+      ),
+    ]),
+  ) as Record<LimitedCredentialKind, AgentAnswer>
+}
+
+/**
+ * An all-method endpoint records the answer of the methods that open it to a
+ * kind; its refine hook (`ALL_METHOD_ACCESS`) narrows the request by method.
+ */
+function openAnswer(path: string, kind: string, answers: readonly AgentAnswer[]): AgentAnswer {
+  const open = [...new Set(answers.filter((answer) => answer !== 'deny'))]
+
+  if (open.length > 1) throw new Error(`ALL ${path} opens ${kind} in more than one way`)
+
+  return open[0] ?? 'deny'
+}
+
+function answersFor(verb: string, path: string): Record<LimitedCredentialKind, AgentAnswer> {
   const concrete = concretePath(path)
-  const verb = method.toUpperCase()
   const suffix = teamSuffix(concrete)
+  const sessionSuffix = agentSessionTeamSuffix(concrete)
+  // dashboardPanelSessionAuth: GETs of the panel's own session and team.
+  const panelSession =
+    verb === 'GET' && sessionSuffix !== null && conversationTeamApiPathAllowed(verb, sessionSuffix)
   const conversationScoped = scopedPathAllowed(concrete, { sid: ID, tid: ID })
 
   return {
@@ -48,7 +103,9 @@ export function currentAgentAnswers(
     conversation:
       (suffix === null ? null : conversationTeamApiRoute(verb, suffix)) ??
       (conversationScoped ? 'allow' : 'deny'),
-    panel: (suffix === null ? null : dashboardPanelTeamApiRoute(verb, suffix)) ?? 'deny',
+    panel:
+      (suffix === null ? null : dashboardPanelTeamApiRoute(verb, suffix)) ??
+      (panelSession ? 'allow' : 'deny'),
   }
 }
 
