@@ -9,6 +9,8 @@ const UPSTREAM = REDIS_URL ? new URL(REDIS_URL) : null
 const DELAY_MS = 800
 // The next request containing this command word gets its reply (and what follows) 800 ms late.
 let lateCommand = ''
+// Replies the proxy held back: a test that reached no proxy proves nothing.
+let delayed = 0
 let proxy: net.Server | undefined
 let saved: { url: string | undefined; enabled: boolean } = { url: undefined, enabled: false }
 
@@ -24,6 +26,7 @@ beforeAll(async () => {
     client.on('data', (d) => {
       if (lateCommand && d.toString().toUpperCase().includes(lateCommand)) {
         lateCommand = ''
+        delayed++
         due = Date.now() + DELAY_MS
       }
       up.write(d)
@@ -62,6 +65,8 @@ afterAll(async () => {
 // Let the late reply of one test land before the next one starts.
 afterEach(async () => {
   lateCommand = ''
+  expect(delayed).toBeGreaterThan(0)
+  delayed = 0
   await new Promise((r) => setTimeout(r, DELAY_MS + 100))
 })
 
