@@ -1,7 +1,7 @@
 import { api } from '../../api'
 
 import {} from '../../app/sidebarBackTarget'
-import { pageLocationForTab } from '../../app/workspaceTabFactory'
+import { pageLocationForTab, pageTemplateForTab } from '../../app/workspaceTabFactory'
 import { setActiveTeam, trackPageview } from '../../lib/analytics'
 import { externalPageLink } from '../../lib/externalPageLink'
 import { toAbsoluteAtlasUrl } from '../../lib/webBaseUrl'
@@ -28,7 +28,8 @@ export function usePageview(tab: WorkspaceTabState | null, paneActive: boolean) 
 
   useEffect(() => {
     if (!paneActive || !tab?.pageMeta) return
-    trackPageview(tab.pageMeta.location, {
+    // The route, not the address: ids, names, file paths and storage folders stay out.
+    trackPageview(pageTemplateForTab(tab), {
       scope_kind: tab.scope.kind,
       active_key: tab.active,
       // The page's fixed key, not its title: a title can be a chat's name, a
