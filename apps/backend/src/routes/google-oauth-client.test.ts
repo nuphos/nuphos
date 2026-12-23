@@ -2,9 +2,11 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import * as composioService from '@/lib/agent/trigger-service/composio'
 import { AppError } from '@/lib/errors'
 import * as composioAccounts from '@/lib/personal-credentials/composio'
+import { GOOGLE_PROVIDERS } from '@/lib/personal-credentials/google'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
@@ -23,6 +25,8 @@ type Grant = {
 }
 
 const TEAM = new ObjectId().toHexString()
+const ORIGINAL_PUBLIC_URL = config.agent.publicBackendUrl
+const ORIGINAL_BACKEND_URL = config.agent.backendUrl
 let doc: Record<string, unknown> | null = null
 let grants: Grant[] = []
 let failDelete = false
@@ -98,6 +102,8 @@ const composioPauseSpy = spyOn(
 })
 
 afterAll(() => {
+  config.agent.publicBackendUrl = ORIGINAL_PUBLIC_URL
+  config.agent.backendUrl = ORIGINAL_BACKEND_URL
   revokeSpy.mockRestore()
   composioDeleteSpy.mockRestore()
   composioPauseSpy.mockRestore()
@@ -161,6 +167,8 @@ function grant(
 const remaining = () => grants.map((g) => `${g.userId}:${g.provider}`)
 
 beforeEach(() => {
+  config.agent.publicBackendUrl = undefined
+  config.agent.backendUrl = undefined
   doc = null
   failDelete = false
   failRevoke = false
@@ -190,7 +198,7 @@ describe('team Google OAuth client', () => {
     const read = await app.request('/', { headers: { 'x-test-role': 'MEMBER' } })
     const text = await read.text()
 
-    expect(JSON.parse(text)).toEqual({ clientId: CLIENT.clientId, composio: false })
+    expect(JSON.parse(text)).toEqual({ clientId: CLIENT.clientId, composio: false, redirectUris: [] })
     expect(text).not.toContain(CLIENT.clientSecret)
   })
 
@@ -210,7 +218,7 @@ describe('team Google OAuth client', () => {
     const res = await remove()
 
     expect(res.status).toBe(204)
-    expect(await (await app.request('/')).json()).toEqual({ clientId: null, composio: false })
+    expect(await (await app.request('/')).json()).toEqual({ clientId: null, composio: false, redirectUris: [] })
   })
 
   test('a different client revokes the team’s grants once per Google account, and drops them', async () => {
@@ -322,5 +330,20 @@ describe('team Google OAuth client', () => {
     expect(res.status).toBe(200)
     // Given up on at Google, but no stored token outlives the client either.
     expect(remaining()).toEqual(['alice:github', 'carol:gmail'])
+  })
+
+  test('returns redirectUris for all Google providers when public backend URL is configured', async () => {
+    config.agent.publicBackendUrl = 'https://api.example.com/'
+
+    const res = await app.request('/', { headers: { 'x-test-role': 'ADMINISTRATOR' } })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      clientId: null,
+      composio: false,
+      redirectUris: GOOGLE_PROVIDERS.map(
+        (provider) => `https://api.example.com/personal-credentials/${provider}/callback`,
+      ),
+    })
   })
 })

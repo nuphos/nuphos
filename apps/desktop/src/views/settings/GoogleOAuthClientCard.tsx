@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Check, Copy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
@@ -22,6 +23,39 @@ export const GOOGLE_CLIENT_GUIDE_URL = 'https://docs.nuphos.ai/connectors/google
 const googleTools = (type: Intl.ListFormatType) =>
   new Intl.ListFormat(locale, { type }).format(GOOGLE_PROVIDERS.map(nameOf))
 
+function CopyUriButton({ uri }: { uri: string }) {
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    },
+    [],
+  )
+
+  return (
+    <button
+      type="button"
+      aria-label={t('Copy URL')}
+      onClick={() => {
+        void navigator.clipboard.writeText(uri).then(
+          () => {
+            setCopied(true)
+            if (timerRef.current) clearTimeout(timerRef.current)
+            timerRef.current = setTimeout(() => setCopied(false), 2000)
+          },
+          () => toast.error(t('Could not copy')),
+        )
+      }}
+      className="flex shrink-0 items-center gap-1 text-xs text-secondary hover:text-main"
+    >
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? t('Copied') : t('Copy')}
+    </button>
+  )
+}
+
 // The team's own Google OAuth client, which members' Google Personal
 // Credentials connect through. The secret is write-only. Where the
 // deployment offers Composio (Nuphos Cloud), members can connect without one,
@@ -32,6 +66,7 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
   const loaded = useTeamGoogleClientQuery(team.id)
   const savedClientId = loaded.data?.clientId
   const composio = loaded.data?.composio ?? false
+  const redirectUris = loaded.data?.redirectUris ?? []
   // A focus refetch must never pair a newly loaded ID with a secret entered
   // for the previous client. Editing either field starts one draft.
   const [draft, setDraft] = useState<{ clientId: string; clientSecret: string }>()
@@ -131,6 +166,31 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
             autoComplete="off"
             className={inputClasses}
           />
+          {redirectUris.length > 0 && (
+            <div className="space-y-1.5 border-t border-line-control/50 pt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[12px] font-medium text-secondary">
+                  {t('Authorized redirect URIs')}
+                </p>
+                <p className="text-[11.5px] text-tertiary">
+                  {t('Add these in Google Cloud Console.')}
+                </p>
+              </div>
+              <ul className="space-y-1">
+                {redirectUris.map((uri) => (
+                  <li
+                    key={uri}
+                    className="flex items-center justify-between gap-2 rounded-md border border-line-control/50 bg-page px-2.5 py-1.5"
+                  >
+                    <code className="min-w-0 truncate font-mono text-[11.5px] text-secondary">
+                      {uri}
+                    </code>
+                    <CopyUriButton uri={uri} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             {savedClientId && (
               <Button
