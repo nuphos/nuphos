@@ -49,7 +49,7 @@ const pathOf = (route: string) => route.replace(':teamId', TEAM).replace(/:[A-Za
 const accessRoutes = [
   ...new Set(
     app.routes
-      .filter((r) => /^\/teams\/:teamId\/[^/]+\/:[A-Za-z]+\/access$/u.test(r.path))
+      .filter((r) => /^\/teams\/:teamId\/[^/]+\/:[A-Za-z]+\/(member-)?access$/u.test(r.path))
       .filter((r) => r.method === 'PUT')
       .map((r) => r.path),
   ),
@@ -76,6 +76,7 @@ describe('agent tokens and runs leave a connection’s sharing to its person', (
   test('the app serves an access route for every connection kind', () => {
     expect(accessRoutes.length).toBeGreaterThanOrEqual(30)
     expect(accessRoutes).toContain('/teams/:teamId/aws-accounts/:accountId/access')
+    expect(accessRoutes).toContain('/teams/:teamId/onprem-clusters/:clusterId/member-access')
   })
 
   for (const token of ['agent', 'run']) {

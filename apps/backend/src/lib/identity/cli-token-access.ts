@@ -70,8 +70,9 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/(access|visibility)\/?$/],
   [/^POST$/, /^(\/teams\/[^/]+)?\/slack\/mappings\/[^/]+\/[^/]+\/bots\/?$/],
   [/^POST$/, /^\/teams\/[^/]+\/telegram\/chats\/[^/]+\/bots\/?$/],
-  // Switching a connection between its owner's own and shared with the whole team.
-  [/^PUT$/, /^\/teams\/[^/]+\/[^/]+\/[^/]+\/access\/?$/],
+  // Switching a connection between its owner's own and shared with the whole team. On-prem
+  // clusters serve it at /member-access, as their /access reports what the cluster allows.
+  [/^PUT$/, /^\/teams\/[^/]+\/[^/]+\/[^/]+\/(member-)?access\/?$/],
   // Linking a chat account makes whoever holds it act as the person, so linking
   // and unlinking take the person: Slack, Lark and Discord.
   [/^(PUT|DELETE)$/, /^\/slack\/user-mappings(\/|$)/],
