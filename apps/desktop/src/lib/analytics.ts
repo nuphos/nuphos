@@ -5,6 +5,7 @@
 import posthog from 'posthog-js'
 
 import { setFrontendErrorReporter } from './frontendErrorReporter'
+import { pageviewLocation } from './pageviewLocation'
 import { skipPersonProcessing } from './personlessEvents'
 import { sanitizeReportText } from './reportRedaction'
 import { redactedException, redactedExceptionProperties } from './secretRedaction'
@@ -268,11 +269,13 @@ export function trackError(report: RendererErrorReport, cause?: unknown): void {
 
 export function trackPageview(location: { pathname: string; href: string }, props?: Props): void {
   if (!sending) return
+  const page = pageviewLocation(location)
+
   posthog.capture(
     '$pageview',
     withTeam({
-      $current_url: location.href,
-      pathname: location.pathname,
+      $current_url: page.href,
+      pathname: page.pathname,
       ...props,
     }),
   )

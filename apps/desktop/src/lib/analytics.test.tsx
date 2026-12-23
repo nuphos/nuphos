@@ -221,3 +221,31 @@ test('the component stack sent with an exception is redacted', async () => {
   assert.ok(!componentStack.includes(fakeKey), componentStack)
   assert.ok(componentStack.includes('at Panel ('), componentStack)
 })
+
+test('a pageview leaves the app without the file path or visited address in its query', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const pageviews: { properties?: Record<string, unknown> }[] = []
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$pageview') pageviews.push(event)
+  })
+
+  const files = '/teams/team1/files?path=%2Fworkspace%2Fpayroll.md'
+  const browser = '/teams/team1/browser?url=https%3A%2F%2Fexample.com%2F%3Fq%3Dprivate'
+
+  analytics.trackPageview({ pathname: files, href: files })
+  analytics.trackPageview({ pathname: browser, href: browser })
+  await settle()
+
+  assert.equal(pageviews.length, 2)
+  assert.equal(pageviews[0].properties?.$current_url, '/teams/team1/files')
+  assert.equal(pageviews[0].properties?.pathname, '/teams/team1/files')
+  assert.equal(pageviews[1].properties?.$current_url, '/teams/team1/browser')
+  const sent = JSON.stringify(pageviews)
+
+  for (const part of ['payroll', 'example.com', 'private']) assert.ok(!sent.includes(part), sent)
+})
