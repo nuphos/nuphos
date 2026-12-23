@@ -102,6 +102,9 @@
   "build": {
     "appId": "ai.nuphos.desktop",
     "productName": "Nuphos",
+    "electronFuses": {
+      "enableNodeCliInspectArguments": false
+    },
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "directories": {
       "output": "release",

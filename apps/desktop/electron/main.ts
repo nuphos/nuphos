@@ -97,14 +97,6 @@ if (process.platform === 'darwin') {
   app.commandLine.appendSwitch('scroll-bounce')
 }
 
-// Dev-only: expose a CDP remote-debugging port so an e2e harness can attach to
-// the renderer. `bun run dev` claims a free one per instance and records it in
-// `bun run dev:instances`. Gated behind ATLAS_DEV_CDP_PORT so prod is
-// unaffected. Runs before app.whenReady() below; appendSwitch is a no-op after ready.
-if (process.env.ATLAS_DEV_CDP_PORT) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env.ATLAS_DEV_CDP_PORT)
-}
-
 // stdout/stderr are pipes to whoever launched us (the dev launcher, a
 // terminal). When that end closes first, the next console.log raises EPIPE
 // asynchronously on the stream — with no listener that is an uncaught
