@@ -70,7 +70,13 @@ export function useSidebarModeNavigation(
       const target = restoreModeItem(next === 0 ? bots : tasks, readModeSelection(teamId, mode))
 
       if (!target) {
-        if (list.active !== 'team.agent') list.onSelect('team.agent')
+        // A list still loading is not an empty one: opening New Bot here would select a Bots row,
+        // which the effect above follows back to the Bots page.
+        const loadingNext = sections.some(
+          (section) => section.title === (next === 0 ? 'Channels' : 'Tasks') && section.loading,
+        )
+
+        if (!loadingNext && list.active !== 'team.agent') list.onSelect('team.agent')
 
         return
       }
@@ -80,6 +86,6 @@ export function useSidebarModeNavigation(
       if (target.onActivate) target.onActivate(false)
       else list.onSelect(target.key)
     },
-    [onPage, list, bots, tasks, teamId],
+    [onPage, list, bots, tasks, teamId, sections],
   )
 }
