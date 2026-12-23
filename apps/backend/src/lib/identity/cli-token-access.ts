@@ -22,7 +22,7 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
 /**
  * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
  * the user's account, their tokens, their computers, the team's agents, team
- * membership or billing. Other teams are refused by `token-team-scope`, not here.
+ * membership or billing, nor share what the user owns or link a chat account to them. Other teams are refused by `token-team-scope`, not here.
  */
 const AGENT_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/auth\/cli-tokens(\/|$)/],
@@ -61,6 +61,19 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // Agents post with channel_post, which wakes the others once at turn end; an agent
   // token or run posting here would count as a person and wake every agent at once, itself too.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
+  // Who may see, join or use what the person owns is the person's to share: inviting
+  // (which can give use of their computer), opening a conversation to the team, making
+  // a Bot public and bringing a Bot into a group chat or a Slack channel. Reading stays open.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/(participants|agents)\/?$/],
+  [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/(access|visibility)\/?$/],
+  [/^POST$/, /^(\/teams\/[^/]+)?\/slack\/mappings\/[^/]+\/[^/]+\/bots\/?$/],
+  // Linking a chat account makes whoever holds it act as the person, so linking
+  // and unlinking take the person: Slack, Lark and Discord.
+  [/^(PUT|DELETE)$/, /^\/slack\/user-mappings(\/|$)/],
+  [/^POST$/, /^\/lark\/pair-code\/?$/],
+  [/^DELETE$/, /^\/lark\/user-mappings(\/|$)/],
+  [/^POST$/, /^\/teams\/[^/]+\/discord-installations\/start-(link|oauth)\/?$/],
+  [/^POST$/, /^\/teams\/[^/]+\/slack-installations\/start-oauth\/?$/],
 ]
 
 /**
@@ -92,11 +105,22 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, or answer its person’s questions, tool approvals and credential choices.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals and credential choices.'
   }
   if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
     return 'A task reacts with message_react, as itself.'
   }
 
   return null
+}
+
+/**
+ * Whether a request comes from an agent token or an agent run rather than from
+ * the person, for routes that allow them but not every option they offer.
+ */
+export function isAgentCredential(
+  agentRun: boolean | undefined,
+  cliToken: { kind: CliTokenKind } | undefined,
+): boolean {
+  return Boolean(agentRun) || (cliToken !== undefined && cliToken.kind !== 'personal')
 }
