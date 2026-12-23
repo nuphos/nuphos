@@ -42,6 +42,10 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   const { userId, teamId, sessionId, messages, firstMessage } = params
   const conversationOwnerUserId = params.conversationOwnerUserId ?? userId
   const source = params.source ?? 'agent.trigger'
+  // Only bridges whose actor is the verified human sender, or a turn carrying a
+  // person's own answer, act as that person; triggers, agent threads and
+  // resource events act as the session owner.
+  const humanTurn = HUMAN_SENDER_SOURCES.has(source) || params.humanTurn === true
   const channelDefaults = source === 'discord.agent' || source === 'slack.agent'
   const fullAccessDefault =
     source !== 'agent.resource' && (channelDefaults || (params.origin ?? 'user') !== 'user')
@@ -193,9 +197,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       userId: conversationOwnerUserId,
       actorUserId: userId,
       origin: params.origin ?? 'user',
-      // Only bridges whose actor is the verified human sender act as that sender;
-      // triggers, agent threads and resource events act as the session owner.
-      humanTurn: HUMAN_SENDER_SOURCES.has(source),
+      humanTurn,
       messages,
       firstMessage,
       locale,
@@ -208,7 +210,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
           teamId,
           provider: chatRuntime.endpoint.provider ?? 'claude-code',
           ...report,
-          actorUserId: HUMAN_SENDER_SOURCES.has(source) ? userId : conversationOwnerUserId,
+          actorUserId: humanTurn ? userId : conversationOwnerUserId,
           turnSource: source,
           runtimeId: chatRuntime.endpoint.runtimeId,
           deviceId: chatRuntime.endpoint.local?.deviceId,
