@@ -3687,7 +3687,7 @@
   "Pin a Board": "ボードをピン留め",
   "Pin any panel from your Nuphos dashboards.": "Nuphos ダッシュボードの任意のパネルを固定します。",
   "Pin chat": "チャットをピン留め",
-  "Pin the Boards this Bot works on to open them beside the chat.": "このボットが扱うボードをピン留めすると、チャットの横で開けます。",
+  "Pin the Boards this Bot works on to open them from here.": "このボットが扱うボードをピン留めすると、ここから開けます。",
   "Pin to toolbar": "ツールバーに固定",
   "Pinned Boards": "ピン留めしたボード",
   "Pinned Bots": "固定されたBot",

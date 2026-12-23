@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LayoutDashboard, PinOff, Plus } from 'lucide-react'
+import { useEffect } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
@@ -57,7 +58,7 @@ function PinBoardMenu({
 }
 
 /**
- * The Boards pinned to a Bot, each one click from opening beside the chat. Everyone who can open
+ * The Boards pinned to a Bot, each one click from opening. Everyone who can open
  * the Bot sees them; only its owner pins or unpins.
  */
 export function BotPinnedBoardsSection({
@@ -69,7 +70,7 @@ export function BotPinnedBoardsSection({
   teamId: string
   bot: string
   owned: boolean
-  /** Opens the Board's page beside the chat. */
+  /** Opens the Board's page. */
   onOpenBoard: (href: string) => void
 }) {
   const client = useQueryClient()
@@ -80,6 +81,18 @@ export function BotPinnedBoardsSection({
     onSuccess: ({ boards }) => client.setQueryData(queryKeys.botPinnedBoards(teamId, bot), boards),
     onError: (error) => toast.apiError(t('Could not change the pinned Boards'), error),
   })
+
+  const any = Boolean(pinned?.length)
+
+  // A pinned Board renamed or deleted while the details are open: read the pins again.
+  useEffect(() => {
+    if (!any) return
+
+    return api.onTeamBoardChanges((event) => {
+      if (event.teamId !== teamId) return
+      void client.invalidateQueries({ queryKey: queryKeys.botPinnedBoards(teamId, bot) })
+    })
+  }, [any, client, teamId, bot])
 
   if (!pinned || (!pinned.length && !owned)) return null
 
@@ -123,7 +136,7 @@ export function BotPinnedBoardsSection({
         ))
       ) : (
         <p className="px-1 text-[13px] leading-5 text-tertiary">
-          {t('Pin the Boards this Bot works on to open them beside the chat.')}
+          {t('Pin the Boards this Bot works on to open them from here.')}
         </p>
       )}
     </SummarySection>

@@ -21,6 +21,7 @@ let avatar: string | undefined = '07-ada'
 let pinned: string[] = []
 let full = false
 const writes: [string, boolean][] = []
+const forgotten: string[][] = []
 
 useIdentity({
   authenticateToken: () => Promise.resolve({ user: { id: caller } }),
@@ -38,6 +39,11 @@ useAgentDb({
     ),
   pinnedBoards: (_team, ids) =>
     Promise.resolve(ids.filter((id) => titles[id]).map((id) => ({ id, title: titles[id]! }))),
+  forgetDeletedPins: (_session, _team, ids) => {
+    forgotten.push([...ids])
+
+    return Promise.resolve()
+  },
   setBotPinnedBoard: (_session, _user, _team, boardId, pin) => {
     if (pin && full && !pinned.includes(boardId)) return Promise.resolve(false)
     writes.push([boardId, pin])
@@ -113,4 +119,14 @@ test('only a live Board of the team can be pinned, up to the limit', async () =>
   full = true
   expect((await call('PUT', `/${notes}`)).status).toBe(409)
   expect(writes).toEqual([])
+})
+
+test('pinning first forgets the pins whose Board is gone', async () => {
+  pinned = ['eeeeeeeeeeeeeeeeeeeeeeee', plan]
+  forgotten.length = 0
+
+  expect((await call('DELETE', `/${plan}`)).status).toBe(200)
+  expect(forgotten).toEqual([])
+  expect((await call('PUT', `/${notes}`)).status).toBe(200)
+  expect(forgotten).toEqual([['eeeeeeeeeeeeeeeeeeeeeeee', plan]])
 })

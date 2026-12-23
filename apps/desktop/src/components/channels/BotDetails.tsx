@@ -286,7 +286,7 @@ export function BotDetailsPanel({
                 teamId={teamId}
                 bot={bot}
                 owned={owned}
-                onOpenBoard={(href) => onOpenLink?.(href, true)}
+                onOpenBoard={(href) => onOpenLink?.(href)}
               />
             )}
           </>

@@ -4,7 +4,13 @@ import { ObjectId } from 'mongodb'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
-import { MAX_PINNED_BOARDS, pinnedBoards, setBotPinnedBoard } from './bot-pinned-boards'
+import {
+  forgetDeletedPins,
+  MAX_PINNED_BOARDS,
+  pinnedBoards,
+  setBotPinnedBoard,
+  teamBot,
+} from './bot-pinned-boards'
 import { agentConversations } from './shared'
 
 type BoardRow = { _id: ObjectId; teamId: string; title: string; deletedAt?: Date }
@@ -107,4 +113,33 @@ test('a Bot pins at most a fixed number of Boards', async () => {
   // Pinning one it already lists is no change, so it still succeeds.
   expect(await setBotPinnedBoard('bot', 'owner', 'team', ids[0]!, true)).toBe(true)
   expect(await pins()).toHaveLength(MAX_PINNED_BOARDS)
+})
+
+test('an archived Bot keeps its pins, unread and unchanged', async () => {
+  const plan = board('Plan')
+  const notes = board('Notes')
+
+  expect(await setBotPinnedBoard('bot', 'owner', 'team', plan, true)).toBe(true)
+  expect((await teamBot('bot', 'team'))?.pinnedBoardIds).toEqual([plan])
+  await agentConversations().updateOne({ sessionId: 'bot' }, { $set: { archivedAt: new Date() } })
+
+  expect(await teamBot('bot', 'team')).toBeNull()
+  expect(await setBotPinnedBoard('bot', 'owner', 'team', notes, true)).toBe(false)
+  expect(await setBotPinnedBoard('bot', 'owner', 'team', plan, false)).toBe(false)
+  expect(await pins()).toEqual([plan])
+})
+
+test('a deleted Board does not keep one of the places', async () => {
+  const ids = Array.from({ length: MAX_PINNED_BOARDS }, (_, index) =>
+    board(`Board ${String(index)}`),
+  )
+  const next = board('Next')
+
+  await agentConversations().updateOne({ sessionId: 'bot' }, { $set: { pinnedBoardIds: ids } })
+  boardRows.find((row) => row._id.toHexString() === ids[3])!.deletedAt = new Date()
+
+  expect(await setBotPinnedBoard('bot', 'owner', 'team', next, true)).toBe(false)
+  await forgetDeletedPins('bot', 'team', ids)
+  expect(await setBotPinnedBoard('bot', 'owner', 'team', next, true)).toBe(true)
+  expect(await pins()).toEqual([...ids.filter((id) => id !== ids[3]), next])
 })

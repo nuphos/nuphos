@@ -2,7 +2,11 @@ import { ObjectId } from 'mongodb'
 
 import { boards } from '@/models/boards'
 
+import { BOT } from './access'
 import { agentConversations } from './shared'
+
+// An archived Bot keeps its pins, unread and unchanged, until it is restored.
+const LIVE_BOT = { ...BOT, archivedAt: { $exists: false } }
 
 /** A Bot's details list at most this many Boards. */
 export const MAX_PINNED_BOARDS = 20
@@ -33,11 +37,26 @@ export async function pinnedBoards(teamId: string, ids: readonly string[]): Prom
   })
 }
 
-/** The team's Bot with this chat id, whoever owns it; null for a Task, a chat or another team's. */
+/**
+ * The team's live Bot with this chat id, whoever owns it; null for a Task, a chat, an archived
+ * Bot or another team's.
+ */
 export function teamBot(sessionId: string, teamId: string) {
   return agentConversations().findOne(
-    { sessionId, teamId, kind: { $ne: 'channel' as const }, avatar: { $exists: true } },
+    { sessionId, teamId, ...LIVE_BOT },
     { projection: { sessionId: 1, userId: 1, teamId: 1, pinnedBoardIds: 1 } },
+  )
+}
+
+/** Forgets the pins whose Board is gone, so a deleted Board does not keep one of the places. */
+export async function forgetDeletedPins(sessionId: string, teamId: string, ids: readonly string[]) {
+  const live = new Set((await pinnedBoards(teamId, ids)).map((board) => board.id))
+  const gone = ids.filter((id) => !live.has(id))
+
+  if (!gone.length) return
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $pull: { pinnedBoardIds: { $in: gone } } },
   )
 }
 
@@ -45,8 +64,7 @@ const ownBot = (sessionId: string, userId: string, teamId: string) => ({
   sessionId,
   userId,
   teamId,
-  kind: { $ne: 'channel' as const },
-  avatar: { $exists: true },
+  ...LIVE_BOT,
 })
 
 /**

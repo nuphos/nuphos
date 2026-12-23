@@ -1,7 +1,13 @@
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { MAX_PINNED_BOARDS, pinnedBoards, setBotPinnedBoard, teamBot } from '@/lib/agent/db'
+import {
+  forgetDeletedPins,
+  MAX_PINNED_BOARDS,
+  pinnedBoards,
+  setBotPinnedBoard,
+  teamBot,
+} from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
 
 import { agent } from './router'
@@ -49,6 +55,7 @@ async function changePin(c: AgentContext, pinned: boolean) {
 
   if (pinned && (!ObjectId.isValid(boardId) || !(await pinnedBoards(teamId, [boardId])).length))
     throw new AppError(404, 'not_found', 'Board not found')
+  if (pinned) await forgetDeletedPins(bot.sessionId, teamId, bot.pinnedBoardIds ?? [])
   if (!(await setBotPinnedBoard(bot.sessionId, userId, teamId, boardId, pinned)))
     throw new AppError(
       409,
