@@ -68,6 +68,7 @@ const fakeOpen = (envelope: EncryptedSecret) =>
 useByosSecrets({
   encryptGithubSecret: fakeSeal,
   decryptGithubSecret: fakeOpen,
+  decryptGoogleOAuthClientSecret: fakeOpen,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: fakeOpen,
 })

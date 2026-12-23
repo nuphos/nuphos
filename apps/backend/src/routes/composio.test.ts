@@ -92,6 +92,8 @@ useIdentity({
 const fakeSeal = (plaintext: string) => ({ plaintext }) as unknown as EncryptedSecret
 
 useByosSecrets({
+  decryptGoogleOAuthClientSecret: (e: EncryptedSecret) =>
+    (e as unknown as { plaintext: string }).plaintext,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: (e: EncryptedSecret) => (e as unknown as { plaintext: string }).plaintext,
 })

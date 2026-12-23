@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { config } from '@/config'
-import { encryptLinearSecret } from '@/lib/byos/secrets'
+import { encryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { parseObjectId } from '@/lib/objectid'
 import { GOOGLE_PROVIDERS } from '@/lib/personal-credentials/google'
 import { revokeQuietly } from '@/lib/personal-credentials/revoke'
@@ -96,7 +96,7 @@ googleOAuthClientRoutes.put(
         $set: {
           googleOAuthClient: {
             clientId,
-            encryptedClientSecret: encryptLinearSecret(clientSecret),
+            encryptedClientSecret: encryptGoogleOAuthClientSecret(clientSecret),
             updatedAt: now,
             updatedBy: c.get('userId'),
           },
