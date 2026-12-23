@@ -91,7 +91,13 @@ export const leaveTaskScenarios: Scenario[] = [
         goOffline()
         // Each reload loads the app's modules again, so the scenario reloads only twice.
         await page.reload()
-        await page.getByRole('tab', { name: 'Tasks' }).click()
+        // A click while the reloaded app is still loading its Tasks can bounce the sidebar back to Bots
+        // (#7824), so click again until the Tasks page is the one showing.
+        await until('the Tasks page to show after the reload', async () => {
+          await page.getByRole('tab', { name: 'Tasks' }).click()
+
+          return page.locator('#sidebar-tasks-tab[aria-selected="true"]').isVisible()
+        })
         await leaveFromRow(page, stack, teammate.token, {
           sessionId: usable,
           title: TASK,
