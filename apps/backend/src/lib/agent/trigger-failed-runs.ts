@@ -1,5 +1,9 @@
 import { ObjectId } from 'mongodb'
 
+import {
+  subscriptionRenewNotice,
+  subscriptionRenewUrl,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { USER_SETUP_MESSAGE, userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { AppError } from '@/lib/errors'
@@ -36,8 +40,14 @@ function lastingFailure(error: unknown): string | undefined {
 
   if (setup) return USER_SETUP_MESSAGE[setup]
   for (let cause = error; cause instanceof Error; cause = cause.cause)
-    if (turnFailureCause(cause) === 'auth')
-      return 'This agent’s sign-in is no longer valid. Sign the agent in again.'
+    if (turnFailureCause(cause) === 'auth') {
+      const renewUrl = subscriptionRenewUrl(cause)
+
+      // #7807: a lapsed Claude plan is renewed, not signed in again.
+      return renewUrl
+        ? subscriptionRenewNotice(renewUrl)
+        : 'This agent’s sign-in is no longer valid. Sign the agent in again.'
+    }
 
   return undefined
 }

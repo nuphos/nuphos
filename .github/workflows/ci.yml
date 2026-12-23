@@ -277,6 +277,8 @@ jobs:
               - 'apps/desktop/electron/main/updater*.ts'
               - 'apps/desktop/electron/main/auto-update-electron.ts'
               - 'apps/desktop/electron/main/quit-teardown.ts'
+              - 'apps/desktop/electron/main/launch-guard.ts'
+              - 'apps/desktop/electron/main/debug-switches.ts'
               - 'apps/desktop/package.json'
               - 'apps/desktop/pnpm-lock.yaml'
               - 'scripts/e2e/run-desktop-update.ts'
@@ -1869,7 +1871,8 @@ jobs:
           set -euo pipefail
           # The app reaches sign-in without its local agents.
           mkdir -p build/local-runtime/linux-x64
-          pnpm exec vite build
+          # The test reads the updated app over DevTools, which only a debuggable build allows.
+          NUPHOS_DEBUGGABLE_BUILD=1 pnpm exec vite build
           pnpm exec electron-builder --linux --x64 --publish never \
             --config.extraMetadata.version="$E2E_NEW_VERSION"
           echo "E2E_NEW_APPIMAGE=$PWD/release/Nuphos-$E2E_NEW_VERSION-x86_64.AppImage" >> "$GITHUB_ENV"
