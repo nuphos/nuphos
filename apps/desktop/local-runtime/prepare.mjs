@@ -70,7 +70,6 @@ export const ADAPTERS = {
   cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
   codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
   minimax: { shim: true, entry: 'index.mjs', version: 'minimax@acp-shim' },
-  omp: { shim: true, entry: 'index.mjs', version: 'omp@acp-shim' },
   custom: { shim: true, entry: 'index.mjs', version: 'custom@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
@@ -432,7 +431,6 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-auth.mjs'), join(out, 'minimax-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-login.mjs'), join(out, 'minimax-login.mjs'))
-    cpSync(join(RUNTIME_DIR, 'omp-login.mjs'), join(out, 'omp-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
     // A Linux Box's one desktop, shared by every session: the MCP wrapper Claude runs there.

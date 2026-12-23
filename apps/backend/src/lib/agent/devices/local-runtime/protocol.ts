@@ -3,15 +3,28 @@ import { z } from 'zod'
 import { boxMetricsSchema } from '../metrics-schema'
 
 import { agentUpdateSchema } from './agent-update-schema'
-import { LOCAL_AGENT_PROVIDERS } from './local-agent-providers'
 import { localUsageSchema } from './usage-schema'
 
-import type { LocalAgentProvider } from './local-agent-providers'
 import type { TunnelPurpose } from './tunnel-purpose'
 
-export type { LocalAgentProvider, TunnelPurpose }
+export type { TunnelPurpose }
 
-export { LOCAL_AGENT_PROVIDERS }
+export const LOCAL_AGENT_PROVIDERS = [
+  'claude-code',
+  'codex',
+  'grok',
+  'antigravity',
+  'opencode',
+  'dsh',
+  'hermes',
+  'pi',
+  'cursor',
+  'codebuddy',
+  'minimax',
+  'custom',
+] as const
+
+export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
 
 const controlChoicesSchema = z
   .array(
@@ -187,7 +200,6 @@ export const localRuntimeStatusSchema = z.object({
     cursor: localAgentStatusSchema.optional(),
     codebuddy: localAgentStatusSchema.optional(),
     minimax: localAgentStatusSchema.optional(),
-    omp: localAgentStatusSchema.optional(),
     custom: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),

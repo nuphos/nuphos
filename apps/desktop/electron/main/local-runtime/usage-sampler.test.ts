@@ -20,7 +20,6 @@ function sampler(read: () => Promise<unknown>, readTookMs = 0) {
     cursor: freshAgent(),
     codebuddy: freshAgent(),
     minimax: freshAgent(),
-    omp: freshAgent(),
     custom: freshAgent(),
   }
 

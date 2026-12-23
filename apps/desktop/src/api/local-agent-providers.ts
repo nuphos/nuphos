@@ -14,7 +14,6 @@ export const LOCAL_AGENT_PROVIDERS = [
   'cursor',
   'codebuddy',
   'minimax',
-  'omp',
   'custom',
 ] as const
 
