@@ -152,9 +152,19 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
     : undefined
 }
 
+/** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
+function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
+  return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
+}
+
 /** The sentence for a Claude subscription Claude Code can no longer use, naming where to renew. */
 export function subscriptionRenewMessage(renewUrl: string): string {
-  return `This agent’s Claude plan has ended or has a payment past due, so it could not start the turn. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime, then resend your message.`
+  return `${subscriptionRenewSentence(renewUrl, ', so it could not start the turn')}, then resend your message.`
+}
+
+/** The same sentence for the agent's owner, outside any one turn: a channel push or a Trigger pause (#7807). */
+export function subscriptionRenewNotice(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl)}.`
 }
 
 export function isRuntimeAuthRequired(error: unknown): boolean {
