@@ -753,7 +753,10 @@ leaves `.nuphos-no-terminal-login` in the home so the next refresh does not link
 sign-in made from Nuphos is then the runtime's own. Windows needs permission to create file
 symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
 Pi is not shared: `pi-session.mjs` copies its `auth.json` into every conversation, so a token
-refresh there would spend the terminal's single-use refresh token. An added runtime
+refresh there would spend the terminal's single-use refresh token. Oh My Pi is not shared
+either: its logins are in an encrypted database (`~/.omp/agent/agent.db`), not a file a link
+can stand in for, so `omp-login.mjs` signs it in to the runtime's own store (`omp auth import`
+for an API key, `omp login` in a terminal of its own for an account). An added runtime
 and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
