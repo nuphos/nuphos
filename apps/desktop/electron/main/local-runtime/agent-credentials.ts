@@ -32,6 +32,8 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   opencode: ['.local/share/opencode/auth.json'],
   // The token file beside MiniMax's LOGIN_FILE state.
   minimax: ['.minimax/auth/prod/en/mcode-public/auth.json'],
+  // Oh My Pi's credential store, which holds every login it has and nothing else of note.
+  omp: ['.omp/agent/agent.db'],
 }
 
 /** What opencode-login.mjs saves in OpenCode's config for Bedrock; its region stays. */

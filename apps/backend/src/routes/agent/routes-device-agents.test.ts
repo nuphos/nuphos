@@ -438,6 +438,16 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.37.3').create({ provider: 'minimax' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.158.1').create({ provider: 'minimax' })).status).toBe(201)
   expect((await host('nuphos-cli/0.37.4').create({ provider: 'minimax' })).status).toBe(201)
+  // Oh My Pi came after the releases below.
+  const omp = await host('nuphos-desktop/0.178.0').create({ provider: 'omp' })
+
+  expect(omp.status).toBe(409)
+  expect(await omp.json()).toEqual({
+    error: 'Nuphos on this computer is too old to add Oh My Pi. Update it there, then try again.',
+  })
+  expect((await host('nuphos-cli/0.41.4').create({ provider: 'omp' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.178.1').create({ provider: 'omp' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.41.5').create({ provider: 'omp' })).status).toBe(201)
   // The custom agent is set on the computer by its owner, so no one can add it from here.
   expect((await host('nuphos-desktop/0.200.0').create({ provider: 'custom' })).status).toBe(400)
   // Antigravity's several accounts came after these: an older host refuses every create.

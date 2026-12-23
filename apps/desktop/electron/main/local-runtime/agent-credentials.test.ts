@@ -65,6 +65,22 @@ test('Grok Build loses its login file only', (t) => {
   assert.deepEqual(left(), ['.grok/settings.json'])
 })
 
+test('Oh My Pi loses its credential store, and keeps its models, settings and sessions', (t) => {
+  const { root, left } = home(t, {
+    '.omp/agent/agent.db': 'sqlite',
+    '.omp/agent/models.db': 'sqlite',
+    '.omp/agent/config.yml': '{}',
+    '.omp/agent/sessions/one.jsonl': '{}',
+  })
+
+  deleteAgentCredentials('omp', root)
+  assert.deepEqual(left(), [
+    '.omp/agent/models.db',
+    '.omp/agent/config.yml',
+    '.omp/agent/sessions/one.jsonl',
+  ])
+})
+
 test('the copies of a login in each conversation home go too, and their sessions stay', (t) => {
   const session = '.nuphos/session-homes/abc'
   const { root, left } = home(t, {

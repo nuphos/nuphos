@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
-import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
+import { parseCodexLoginStatus, parseOmpModels, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './agent-credentials.ts'
 
 // Real child processes make sure the status command sees the runtime environment,
@@ -564,4 +564,44 @@ test('a .cmd in a directory with spaces still answers its probe', async (t) => {
   writeFileSync(cli, script, { mode: 0o700 })
 
   assert.match(await run(cli, ['--version'], process.env), /^2\.1\.0$/mu)
+})
+
+test(
+  'Oh My Pi is signed in when its own agent directory lists a model, whatever Pi points at',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-omp-probe-'))
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const node = `'${process.execPath.replaceAll("'", "'\\''")}'`
+    const home = path.join(dir, 'omp-home')
+    const own = JSON.stringify(path.join(home, '.omp', 'agent'))
+    const source = `#!/bin/sh
+exec ${node} - "$@" <<'NUPHOS_TEST_JS'
+const args = process.argv.slice(2).join(' ');
+if (args === '--version') console.log('omp/19.8.11');
+else if (args === 'models --json')
+  console.log(JSON.stringify({ models: process.env.PI_CODING_AGENT_DIR === ${own} ? [{ provider: 'deepseek', id: 'deepseek-chat' }] : [] }));
+else process.exit(2);
+NUPHOS_TEST_JS
+`
+
+    writeFileSync(path.join(dir, 'omp'), source, { mode: 0o700 })
+    const status = await probeAgentCli(
+      'omp',
+      { PATH: dir, HOME: dir, PI_CODING_AGENT_DIR: path.join(dir, '.pi', 'agent') },
+      home,
+    )
+
+    assert.equal(status.installed && status.loggedIn, true)
+  },
+)
+
+test('an Oh My Pi that lists no model is signed out, and output it cannot read is unknown', () => {
+  assert.deepEqual(parseOmpModels('{"models":[]}\n'), { loggedIn: false })
+  assert.deepEqual(
+    parseOmpModels('warning: something\n{"models":[{"provider":"anthropic","id":"x"}]}'),
+    { loggedIn: true },
+  )
+  assert.deepEqual(parseOmpModels('error: database is locked'), { loggedIn: null })
 })

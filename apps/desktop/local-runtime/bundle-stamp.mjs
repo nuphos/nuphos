@@ -67,6 +67,7 @@ export const RUNTIME_SOURCES = [
   'codebuddy-login.mjs',
   'minimax-auth.mjs',
   'minimax-login.mjs',
+  'omp-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',

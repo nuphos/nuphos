@@ -21,6 +21,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'cursor',
   'codebuddy',
   'minimax',
+  'omp',
   'custom',
 ] as const
 
@@ -200,6 +201,7 @@ export const localRuntimeStatusSchema = z.object({
     cursor: localAgentStatusSchema.optional(),
     codebuddy: localAgentStatusSchema.optional(),
     minimax: localAgentStatusSchema.optional(),
+    omp: localAgentStatusSchema.optional(),
     custom: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),
