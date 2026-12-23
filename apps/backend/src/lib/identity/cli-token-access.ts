@@ -52,6 +52,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+  // So is a permission change an agent proposed: approving or rejecting it is the person's call.
+  [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
   // So is what a conversation may use, which also answers a credential ask.
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/credentials\/?$/],
   // An import makes Bots with their own instructions and schedules, as "+" on Bots does.
@@ -68,6 +70,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/(access|visibility)\/?$/],
   [/^POST$/, /^(\/teams\/[^/]+)?\/slack\/mappings\/[^/]+\/[^/]+\/bots\/?$/],
   [/^POST$/, /^\/teams\/[^/]+\/telegram\/chats\/[^/]+\/bots\/?$/],
+  // Switching a connection between its owner's own and shared with the whole team.
+  [/^PUT$/, /^\/teams\/[^/]+\/[^/]+\/[^/]+\/access\/?$/],
   // Linking a chat account makes whoever holds it act as the person, so linking
   // and unlinking take the person: Slack, Lark and Discord.
   [/^(PUT|DELETE)$/, /^\/slack\/user-mappings(\/|$)/],
@@ -106,7 +110,7 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals and credential choices.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals, permission requests and credential choices.'
   }
   if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
     return 'A task reacts with message_react, as itself.'
