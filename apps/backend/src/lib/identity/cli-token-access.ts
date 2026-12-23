@@ -58,6 +58,13 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/agent\/bot-imports\/(preview|[^/]+\/apply)\/?$/],
   // The vault's devices and items: reading an item stays open to them.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/vault\/(devices|items)(\/|$)/],
+  // A shell on a cloud instance and an on-prem cluster's connection token are new
+  // access handed out to whoever asks, so they take the person, in the app.
+  [
+    /^POST$/,
+    /^\/teams\/[^/]+\/(aws-accounts\/[^/]+\/(ec2|lightsail)|gcp-projects\/[^/]+\/gce)-instances\/[^/]+\/ssh-access\/?$/,
+  ],
+  [/^POST$/, /^\/teams\/[^/]+\/onprem-clusters\/[^/]+\/rotate-token\/?$/],
   // Agents post with channel_post, which wakes the others once at turn end; an agent
   // token or run posting here would count as a person and wake every agent at once, itself too.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
