@@ -9,6 +9,7 @@ import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
 
+import { larkPlatformPolicyMessage } from './bind-lark/platformPolicy'
 import {
   CreateAppStep,
   CredentialsStep,
@@ -86,13 +87,18 @@ export function BindLarkDialog({ open, teamId, onClose, onBound, mode = 'install
       setWebhookUrl(url)
       onBound()
     } catch (e) {
-      toast.apiError(
-        reinstall
-          ? t('Could not reconnect {name}', { name: 'Lark' })
-          : t('Could not connect {name}', { name: 'Lark' }),
-        e,
-        { fallback: t('Check the credentials and your connection, then try again.') },
-      )
+      const title = reinstall
+        ? t('Could not reconnect {name}', { name: 'Lark' })
+        : t('Could not connect {name}', { name: 'Lark' })
+      const policyRefusal = larkPlatformPolicyMessage(e)
+
+      if (policyRefusal) {
+        toast.error(title, policyRefusal)
+      } else {
+        toast.apiError(title, e, {
+          fallback: t('Check the credentials and your connection, then try again.'),
+        })
+      }
     } finally {
       setSaving(false)
     }

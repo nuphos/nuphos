@@ -44,7 +44,8 @@ export const reminderApiOperations = [
       'Delivery needs no Bot turn and no model. It is retried a bounded number of times, still ' +
       'happens after a backend restart, and writes the same message however often it is attempted. ' +
       'If it cannot be delivered you are notified once and the reminder stays `failed`. ' +
-      '`dedupeKey` makes a retried create return the existing reminder. An agent conversation can only ' +
+      '`dedupeKey` makes a retried create in the same conversation return the existing reminder; a ' +
+      'key another reminder already uses answers 409. An agent conversation can only ' +
       'create, read and cancel reminders of itself.',
     auth: 'bearer',
     requestSchema: z.object({

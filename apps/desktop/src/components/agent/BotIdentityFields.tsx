@@ -51,8 +51,10 @@ export function BotIdentityFields({
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [picking, setPicking] = useState(false)
   const shown = preview ?? avatar
+  // Flex so the span takes its size inside the avatar button, where it would otherwise stay
+  // inline and leave the tint disc squeezed off to one side.
   const face = (size: string) => (
-    <span className={`relative ${size} shrink-0`}>
+    <span className={`relative flex ${size} shrink-0`}>
       <span
         className="absolute inset-0 rounded-full"
         style={{ background: botAvatarBackgroundColor(background) }}

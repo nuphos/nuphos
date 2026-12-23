@@ -8,6 +8,7 @@ import {
   canPrincipalsUseAccess,
   canUseAccess,
   canUseBinding,
+  closedWithoutList,
   createBinderOnlyAccess,
   createDefaultAccess,
   isPrivateAccess,
@@ -163,10 +164,12 @@ describe('canSeeBinding', () => {
     expect(canSeeBinding(undefined, 'u2')).toBe(true)
   })
 
-  test('only the owner sees an older list naming others', () => {
+  test('everyone sees an older list naming others, so an Admin can find it when its owner has left', () => {
     expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u1')).toBe(true)
-    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u2')).toBe(false)
-    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u3')).toBe(false)
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u2')).toBe(true)
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'admin')).toBe(true)
+    expect(canSeeBinding(access(['u2'], 'u1'), 'admin')).toBe(true)
+    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(false)
   })
 
   test('only its owner sees a personal binding, with no exception for admins', () => {
@@ -221,5 +224,31 @@ describe('canDisconnectBinding', () => {
     expect(canDisconnectBinding(access(['*'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(true)
     expect(canDisconnectBinding(access(['*'], 'u1'), 'u1', 'EDITOR')).toBe(false)
     expect(canDisconnectBinding(access([]), 'admin', 'ADMINISTRATOR')).toBe(true)
+  })
+
+  test('an admin disconnects an older list naming others, even when its owner is gone', () => {
+    expect(canDisconnectBinding(access(['u1', 'u2'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(true)
+    expect(canDisconnectBinding(access(['u2'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(true)
+    expect(canDisconnectBinding(access(['u1', 'u2'], 'u1'), 'u1', 'EDITOR')).toBe(true)
+  })
+
+  test("another member still cannot disconnect it, and a plain personal binding stays its owner's", () => {
+    expect(canDisconnectBinding(access(['u1', 'u2'], 'u1'), 'u2', 'EDITOR')).toBe(false)
+    expect(canDisconnectBinding(access(['u1'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(false)
+  })
+})
+
+describe('closedWithoutList', () => {
+  test('closes a binding with no access, or access with no list, to everyone', () => {
+    expect(canUseAccess(closedWithoutList(undefined), 'u1')).toBe(false)
+    const noList = { updatedAt: new Date(0), updatedBy: 'u1', ownerUserId: 'u1' }
+
+    expect(canUseAccess(closedWithoutList(noList as never), 'u1')).toBe(false)
+  })
+
+  test('leaves a stored list as it is', () => {
+    expect(canUseAccess(closedWithoutList(access(['*'], 'u1')), 'u2')).toBe(true)
+    expect(canUseAccess(closedWithoutList(access(['u1'], 'u1')), 'u1')).toBe(true)
+    expect(canUseAccess(closedWithoutList(access(['u1'], 'u1')), 'u2')).toBe(false)
   })
 })

@@ -25,7 +25,7 @@ description: "在 Nuphos 中安裝、登入與執行 OpenAI Codex，支援 ChatG
 npm install -g @openai/codex
 ```
 
-OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）與 Homebrew（`brew install codex`）。Nuphos 會檢查 `PATH`，並自動偵測 macOS 上 `ChatGPT.app` 與 Windows 上 Microsoft Store 版 ChatGPT／Codex App 內附的 CLI。若 `codex` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Codex 旁的**尋找…**。
+OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）與 Homebrew（`brew install codex`）。Nuphos 會檢查 `PATH` 與 bun 的全域 bin 資料夾（`$BUN_INSTALL/bin`，預設為 `~/.bun/bin`，適用於 `bun install -g`），並自動偵測 macOS 上 `ChatGPT.app` 與 Windows 上 Microsoft Store 版 ChatGPT／Codex App 內附的 CLI。若 `codex` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Codex 旁的**尋找…**。
 
 ## 選擇登入方式
 
@@ -52,7 +52,7 @@ OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/insta
 
 當電腦卡片上的 Codex 顯示為**線上**，就代表成功了。
 
-在你自己的電腦上，預設的 Codex 執行環境會自動連結終端機的 `~/.codex/auth.json` 登入檔案，同時將 `config.toml` 與設定和個人終端機保持隔離。在預設執行環境重新登入會同步更新共用的登入狀態。
+在你自己的電腦上，預設的 Codex 執行環境會自動連結終端機的 `~/.codex/auth.json` 登入檔案，同時將 `config.toml` 與設定和個人終端機保持隔離。唯一的例外是下方說明的自訂模型供應商。在預設執行環境重新登入會同步更新共用的登入狀態。
 
 ### 使用 Azure OpenAI 或自訂 gateway
 
@@ -60,13 +60,14 @@ OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/insta
   - **自訂端點：** 輸入 gateway 的**基礎 URL**、**API 金鑰**與選填的模型 ID。
   - **Azure OpenAI：** 僅輸入 Azure 資源名稱（`https://<resource>.openai.azure.com` 中的 `<resource>`）、**API 金鑰**，以及至少一個部署名稱。
   選擇**測試連線**，再選擇**儲存**。新增 Codex 執行環境時也可以直接選擇提供者。
+- **已在終端機設定好：** 若 `~/.codex/config.toml`（或 `$CODEX_HOME/config.toml`）在最上層以 `model_provider` 指定了非內建的供應商，這台電腦的 Codex 會直接使用它。Nuphos 只複製 `model_provider`、`model` 與該供應商的 `[model_providers.<id>]` 表格及其子表格，例如 `http_headers`（必須包含 `base_url`），你的 MCP 伺服器、profiles 與其他設定都不會帶入。表格中的 `env_http_headers` 不會複製，因為只有 `env_key` 指定的變數會傳給 Codex，所以需要從環境變數取得標頭的閘道不會收到該標頭。若表格指定了 `env_key`，Nuphos 會從這台電腦的環境變數把該變數傳給 Codex；若設定 `requires_openai_auth = true`，金鑰則來自已連結的 `auth.json`。在 Nuphos 的**自訂供應商**儲存的供應商，或 `nuphos agent` 透過 `OPENAI_API_KEY` 設定的供應商優先。以行內表格（`model_providers.<id> = { ... }`）撰寫的供應商不會被讀取。在 Nuphos 登出 Codex 後，就不再使用終端機的供應商。
 - **在執行 `nuphos agent` 的伺服器或 Docker 上：** 在操作者環境中設定 `OPENAI_API_KEY`（以及選填的 `OPENAI_BASE_URL`，包含 Azure OpenAI 的 `/openai/v1` 端點）即可自動設定 Codex。
 
 ### 在 Docker 中執行 Codex
 
 請依[使用你自己的伺服器](/zh-Hant/runtimes/your-server#在-docker-中執行)的說明使用 `ghcr.io/nuphos/runtime:<tag>-codex` 映像檔，再從 Nuphos App 的**設定** → **電腦**登入。
 
-在該映像檔中，Codex 以完整存取模式執行：它不經自身沙箱執行命令，也不要求核准，因為容器本身就是邊界。若要在你自己的容器中達到同樣效果，請參閱下方的疑難排解項目。
+在該映像檔中，Codex 以完整存取模式執行：它不經自身沙箱執行命令，自身也不要求核准，因為容器本身就是邊界。在**自動模式**下，代理於電腦上執行命令或開啟終端機之前，Nuphos 仍會親自詢問你，請參閱[權限模式](/zh-Hant/security/auto-mode)。若要在你自己的容器中達到同樣效果，請參閱下方的疑難排解項目。
 
 ## 模型、用量與限制
 
@@ -89,7 +90,7 @@ OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/insta
   <Accordion title="容器中每個命令都失敗">
     在 Linux 上，Codex 會把它執行的命令放進 bubblewrap 沙箱中執行，這需要非特權使用者命名空間。許多容器無法建立這種命名空間，限制它的主機也不行，例如 Ubuntu 24.04 及更新版本。在這些環境中，Codex 執行的每個命令都會失敗，並出現錯誤 `bwrap: No permissions to create a new namespace`。
 
-    當容器就是邊界時，請在 `nuphos agent` 的環境中設定 `NUPHOS_CODEX_FULL_ACCESS=1` 並重新啟動它。之後 Codex 會以完整存取模式啟動：它不經沙箱執行命令，可以操作容器能存取的一切，而且不要求核准。Nuphos 絕不會自行開啟此設定，因此如果 Codex 不應能修改某台伺服器自身的檔案，就不要在該伺服器上設定它。若要還原，請移除該變數並重新啟動 `nuphos agent`。
+    當容器就是邊界時，請在 `nuphos agent` 的環境中設定 `NUPHOS_CODEX_FULL_ACCESS=1` 並重新啟動它。之後 Codex 會以完整存取模式啟動：它不經沙箱執行命令，可以操作容器能存取的一切，而且自身不要求核准。在**自動模式**下，代理於電腦上執行命令或開啟終端機之前，Nuphos 仍會親自詢問你，請參閱[權限模式](/zh-Hant/security/auto-mode)。Nuphos 絕不會自行開啟此設定，因此如果 Codex 不應能修改某台伺服器自身的檔案，就不要在該伺服器上設定它。若要還原，請移除該變數並重新啟動 `nuphos agent`。
 
     該變數在任何電腦上都有效，不只限於容器。macOS、Windows 或 Linux 上的 Nuphos Desktop 會從你的 shell 環境讀取它（在 Windows 上，則從 App 啟動時的環境讀取），此時那裡的 Codex 可以修改你的使用者帳號能修改的任何內容。
   </Accordion>

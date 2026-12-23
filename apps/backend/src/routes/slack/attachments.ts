@@ -8,7 +8,7 @@ import {
 } from '@/lib/agent/inbound-files'
 import { listSessionDownloadsSince } from '@/lib/file-transfer/service'
 import { logError, logEvent } from '@/lib/observability'
-import { downloadSlackFile } from '@/lib/slack/api'
+import { downloadSlackFile, slackApiGet } from '@/lib/slack/api'
 import { shareTransferGroupsToSlackThread } from '@/lib/slack/files'
 
 import type { InboundFile } from '@/lib/agent/inbound-files'
@@ -27,10 +27,37 @@ export function slackFileName(ref: SlackFileRef): string {
 }
 
 /**
+ * A file's url_private. Events in a Slack Connect channel carry only a stub
+ * (file_access: check_file_info) for every file, whoever uploaded it, and
+ * files.info returns the full object.
+ */
+async function slackFileUrl(
+  token: string,
+  ref: SlackFileRef,
+  channel?: string,
+): Promise<string | undefined> {
+  if (ref.url_private || !ref.id) return ref.url_private
+  try {
+    return (await slackApiGet(token, 'files.info', { file: ref.id })).file?.url_private
+  } catch (err) {
+    // Slack refusing the file (missing_scope, access_denied) is its answer, not
+    // a backend failure; the note tells the sender.
+    logError(
+      'slack.files.info.error',
+      err,
+      { slack_channel_id: channel, slack_file_id: ref.id },
+      'warn',
+    )
+
+    return undefined
+  }
+}
+
+/**
  * Fetches a Slack message's files with the bot token. Never throws: a file
- * Slack did not share (no url_private, when the token lacks files:read or the
- * file is another organization's) or could not fetch is counted instead, as
- * is one past the message's byte budget.
+ * Slack did not share (no url_private even from files.info, when the token
+ * lacks files:read or Slack refuses it) or could not fetch is counted instead,
+ * as is one past the message's byte budget.
  */
 export async function downloadSlackFiles(
   token: string,
@@ -38,17 +65,23 @@ export async function downloadSlackFiles(
   channel?: string,
 ): Promise<{ files: InboundFile[]; unshared: number; failed: number }> {
   const files: InboundFile[] = []
+  let unshared = 0
   let failed = 0
   let bytesLeft = MAX_HISTORY_FILE_BYTES
 
   for (const ref of refs) {
-    if (!ref.url_private) continue
+    const urlPrivate = await slackFileUrl(token, ref, channel)
+
+    if (!urlPrivate) {
+      unshared++
+      continue
+    }
     try {
       const file =
         bytesLeft > 0 &&
         (await downloadSlackFile({
           token,
-          urlPrivate: ref.url_private,
+          urlPrivate,
           maxBytes: Math.min(MAX_SLACK_ATTACHMENT_BYTES, bytesLeft),
         }))
 
@@ -71,14 +104,14 @@ export async function downloadSlackFiles(
     }
   }
 
-  return { files, unshared: refs.filter((ref) => !ref.url_private).length, failed }
+  return { files, unshared, failed }
 }
 
 /** Says why a Slack message's files are missing, or nothing when none are. Never a token. */
 export function slackFilesNote(unshared: number, failed: number): string {
   const reasons = [
     unshared > 0 &&
-      `Slack did not share ${String(unshared)} attached file(s) with the Nuphos app: it may lack the files:read scope, which reinstalling the app grants, or the files belong to another organization.`,
+      `Slack did not share ${String(unshared)} attached file(s) with the Nuphos app: it may lack the files:read scope, which reinstalling the app grants, or Slack refused it access to them.`,
     failed > 0 &&
       `${String(failed)} attached file(s) could not be fetched or stored, or are too large (25 MB each, 50 MB per message).`,
   ].filter(Boolean)
@@ -111,7 +144,8 @@ export async function ingestSlackAttachments(args: {
   } = await downloadSlackFiles(args.runtime.botToken, attached, args.event.channel)
 
   // None is fetchable: a workspace installed before files:read still has such a
-  // token. A note, not silence, so the agent can tell the user it missed them.
+  // token, or Slack refused files.info. A note, not silence, so the agent can
+  // tell the user it missed them.
   if (unshared === attached.length) {
     logEvent('warn', 'slack.agent.attachments_unreadable', {
       team_id: args.teamId,

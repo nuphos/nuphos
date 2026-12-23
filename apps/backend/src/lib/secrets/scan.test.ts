@@ -12,6 +12,16 @@ import {
   shannonEntropy,
 } from './scan'
 
+describe('findSecrets', () => {
+  test('leaves no performance marks behind', async () => {
+    const before = performance.getEntriesByType('mark').length
+
+    await findSecrets('hello')
+
+    expect(performance.getEntriesByType('mark')).toHaveLength(before)
+  })
+})
+
 describe('redactSecrets', () => {
   test('AWS access key ids', async () => {
     const { redacted, matches } = await redactSecrets(

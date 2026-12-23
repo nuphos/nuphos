@@ -21,7 +21,9 @@ and optionally a Resend API key with a verified sender. Without one, email
 sign-in is off: create the first user and team with
 `railway ssh --service backend -- nuphos-admin bootstrap --email <email> --team <name>`,
 which also prints their sign-in code (see the
-[Helm README](../helm/README.md#first-user-and-team) for the other commands). The default data volumes are
+[Helm README](../helm/README.md#first-user-and-team) for the other commands). To make
+that team the admin team, put the `ATLAS_ADMIN_TEAM_ID` it prints in `.env` and plan and
+apply again, so the template declares it. The default data volumes are
 10 GiB each in `us-west2`; services are explicitly placed in the same region.
 Keep service and volume regions aligned when customizing; changing an existing
 volume region can require a destructive replacement. Review capacity and pricing before applying.

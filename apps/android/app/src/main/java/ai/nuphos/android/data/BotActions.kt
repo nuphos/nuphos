@@ -73,6 +73,17 @@ object BotActions {
         )
     }
 
+    /** `GET agent/bot-faces`: the faces this team can pick, by name without `.svg`. */
+    suspend fun faces(token: String, team: String, request: Request = AgentChatApi::send): Set<String> {
+        val response = request("GET", "agent/bot-faces", token, listOf("teamId" to team), null)
+        val names = JsonValue.parse(response)?.get("faces")?.arrayValue ?: throw NuphosApi.Failure.InvalidResponse
+        return names.mapNotNull { it.stringValue }.toSet()
+    }
+
+    /** [faces], or null when they can't be read, so the pickers then list every bundled face. */
+    suspend fun pickableFaces(token: String, team: String, request: Request = AgentChatApi::send): Set<String>? =
+        try { faces(token, team, request) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
     /** `PATCH …/instructions`: the owner rewrites a Bot's standing instructions; returns them as saved. */
     suspend fun setInstructions(token: String, team: String, session: String, instructions: String,
         request: Request = AgentChatApi::send,

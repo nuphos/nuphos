@@ -99,6 +99,20 @@ export function reportDrift(send, sessionId) {
   })
 }
 
+// While a `refuse-settings` file sits beside the log, the agent turns every settings change down,
+// as a provider that no longer serves a model does. OpenAB reports that as the agent's refusal.
+const refusing = join(dirname(process.env.E2E_ACP_LOG ?? ''), 'refuse-settings')
+
+/** The answer to `session/set_config_option`, or the agent's refusal while the scenario asks for one. */
+export function setSetting({ sessionId, configId, value }, log) {
+  if (existsSync(refusing)) {
+    log({ sessionId, event: 'setting-refused', detail: `${configId}=${value}` })
+    throw Object.assign(new Error('The provider does not serve this model'), { code: -32603 })
+  }
+
+  return { configOptions: applySetting(sessionId, configId, value, log) }
+}
+
 /** A session's settings, after setting `id` to `value` when that is on offer; `log` records the request. */
 export function applySetting(sessionId, id, value, log) {
   log?.({ sessionId, event: 'setting', detail: `${id}=${value}` })

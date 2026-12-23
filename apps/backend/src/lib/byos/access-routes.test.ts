@@ -75,7 +75,7 @@ describe('registerBindingAccessRoutes', () => {
     }
   })
 
-  test('shows an older list naming others to its owner alone, as private', async () => {
+  test('shows an older list naming others as the owner alone, to everyone, so an admin can find it', async () => {
     const own = await app('EDITOR', 'u1').request('/access')
 
     expect(own.status).toBe(200)
@@ -84,7 +84,7 @@ describe('registerBindingAccessRoutes', () => {
       ['ADMINISTRATOR', 'admin'],
       ['EDITOR', 'u2'],
     ] as const) {
-      expect((await app(role, userId).request('/access')).status).toBe(403)
+      expect((await app(role, userId).request('/access')).status).toBe(200)
     }
   })
 

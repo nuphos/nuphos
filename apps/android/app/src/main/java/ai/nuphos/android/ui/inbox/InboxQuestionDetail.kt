@@ -20,6 +20,7 @@ import ai.nuphos.android.ui.chats.QuestionDesktopSignIn
 import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.ownCredentialName
 import ai.nuphos.android.ui.chats.rememberFormEntries
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +117,10 @@ internal fun InboxQuestionDetail(
         }
     }
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().testTag("inbox-detail")) {
+    // Home hides its top bar for this page but keeps the floating tab bar: the page starts under the status bar and
+    // ends above the tab bar (LocalNuphosChromeInsets), as iOS's safe area places InboxQuestionView.
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(LocalNuphosChromeInsets.current)
+        .imePadding().testTag("inbox-detail")) {
         DetailBar(question.title, onBack, onOpen)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, bottom = DetailMetrics.bottom)) {

@@ -478,11 +478,14 @@ export function failedMcpServer(error, servers) {
 }
 
 // Worded and listed as the backend's MCP server notices (appendMcpServerNotices).
-function mcpServerNotice(prompt, name) {
+function mcpServerNotice(prompt, names) {
   const block = [
     '## Custom MCP servers',
     '',
-    `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
+    ...names.map(
+      (name) =>
+        `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
+    ),
   ].join('\n')
   return prompt ? `${prompt}\n\n${block}` : block
 }
@@ -1181,13 +1184,16 @@ export function runShim({
     spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
-      const failed = spec.mcpFailFast && failedMcpServer(reply.error, params.mcpServers)
-      if (failed) {
-        // Opened once more without the failed server, which the instructions then name.
+      // Opened again without each failed server in turn, which the instructions then name. Every
+      // open drops one custom server, so there are at most as many as the session has.
+      const dropped = []
+      let failed
+      while (spec.mcpFailFast && (failed = failedMcpServer(reply.error, params.mcpServers))) {
         params.mcpServers = params.mcpServers.filter((server) => server !== failed)
-        text = mcpServerNotice(text, failed.name)
+        dropped.push(failed.name)
         reply = { ...(await call(message.method, params)), id: message.id }
       }
+      if (dropped.length) text = mcpServerNotice(text, dropped)
       opening.delete(params.sessionId)
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.

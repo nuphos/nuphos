@@ -304,26 +304,19 @@ describe('local_cua description', () => {
   })
 })
 
-describe('approval on a runtime that does not ask', () => {
+describe('approval on every runtime', () => {
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
 
-  test('an automatic OpenCode turn in Auto mode does not use Computer Use', async () => {
-    const run = { ...automatic, agentRuntime: 'opencode' }
-    const result = await localCuaToolModule.handlers(run).local_cua!({ tool: 'list_apps' })
-
-    expect((result.content[0] as { text: string }).text).toStartWith(
-      'Not run: nuphos-tools: local_cua needs approval',
-    )
-    expect(result.isError).toBe(true)
-  })
-
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
-    'runs local_cua as before on %p, whose own request already reaches the permission bridge',
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
+    'an automatic %s turn in Auto mode does not use Computer Use',
     async (agentRuntime) => {
       const run = { ...automatic, agentRuntime }
-      const result = await localCuaToolModule.handlers(run).local_cua!({})
+      const result = await localCuaToolModule.handlers(run).local_cua!({ tool: 'list_apps' })
 
-      expect(result.content[0]).toMatchObject({ text: 'Pass either tool or code.' })
+      expect((result.content[0] as { text: string }).text).toStartWith(
+        'Not run: nuphos-tools: local_cua needs approval',
+      )
+      expect(result.isError).toBe(true)
     },
   )
 })

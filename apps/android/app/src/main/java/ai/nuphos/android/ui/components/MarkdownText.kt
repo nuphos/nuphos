@@ -206,7 +206,10 @@ fun MarkdownText(
         if (streaming) streamLatch.value = true
     }
 
-    val segments = remember(text) { splitMarkdownSegments(text) }
+    // A lone `~` stays a tilde (SingleTilde); each segment is its own document, so each is escaped on its own.
+    val segments = remember(text) {
+        splitMarkdownSegments(text).map { if (it is MarkdownSegment.Markdown) MarkdownSegment.Markdown(SingleTilde.escaped(it.text)) else it }
+    }
     val spacing = if (compact) MarkdownSpacing.Bubble else MarkdownSpacing.Chat
     val documentModifier = modifier.fillMaxWidth()
 
@@ -1114,4 +1117,235 @@ internal fun markdownStreamUpdate(applied: String, latest: String): MarkdownStre
     latest == applied -> MarkdownStreamUpdate.None
     latest.startsWith(applied) -> MarkdownStreamUpdate.Append(latest.substring(applied.length))
     else -> MarkdownStreamUpdate.Restart
+}
+
+/**
+ * The renderer's GFM parser strikes text between two single `~`, so `~/a and~/b` lost its tildes and drew
+ * `/a and` struck through. Only `~~` means strikethrough here, as on Desktop (#7810) and iOS
+ * `SingleTilde` (#7815): each lone `~` gets a backslash before it is parsed. Text the parser takes
+ * literally keeps its tildes as written, since a backslash would show there: fenced and indented code,
+ * code spans, `<scheme:…>` autolinks and bare URLs.
+ */
+internal object SingleTilde {
+    fun escaped(markdown: String): String =
+        if ('~' !in markdown) markdown else SingleTildeEscaper(markdown).run()
+}
+
+private class SingleTildeEscaper(private val text: String) {
+    private val output = StringBuilder(text.length + 8)
+
+    /** The open fence's character and length, while inside one: a fence closes only at a run of the same character at least as long. */
+    private var fence: Pair<Char, Int>? = null
+    private var inIndentedCode = false
+    private var previousLineBlank = true
+
+    /** Inside a list, an indented line continues an item rather than opening a code block. */
+    private var inList = false
+
+    fun run(): String {
+        var index = 0
+        while (index < text.length) {
+            val end = lineEnd(index)
+            if (takesVerbatim(index, end)) {
+                val next = minOf(end + 1, text.length)
+                output.append(text, index, next)
+                index = next
+            } else {
+                index = escapeInline(index)
+            }
+        }
+        return output.toString()
+    }
+
+    // Blocks
+
+    /** Whether the line is code, copied as written. Updates the block state. */
+    private fun takesVerbatim(start: Int, end: Int): Boolean {
+        val blank = isBlank(start, end)
+        try {
+            val open = fence
+            if (open != null) {
+                if (closes(open, start, end)) fence = null
+                return true
+            }
+            fenceOpening(start, end)?.let {
+                fence = it
+                inIndentedCode = false
+                return true
+            }
+            val indent = indentWidth(start, end)
+            if (inIndentedCode) {
+                if (blank || indent >= 4) return true
+                inIndentedCode = false
+            } else if (!blank && indent >= 4 && previousLineBlank && !inList) {
+                inIndentedCode = true
+                return true
+            }
+            if (!blank) {
+                if (markerEnd(contentStart(start, end, skippingMarkers = false), end) != null) {
+                    inList = true
+                } else if (previousLineBlank && indent < 2) {
+                    inList = false
+                }
+            }
+            return false
+        } finally {
+            previousLineBlank = blank
+        }
+    }
+
+    /** A run of three or more backticks or tildes after the line's indentation and container markers; a backtick fence's info string holds no backtick. */
+    private fun fenceOpening(start: Int, end: Int): Pair<Char, Int>? {
+        val at = contentStart(start, end, skippingMarkers = true)
+        if (at >= end || (text[at] != '`' && text[at] != '~')) return null
+        val mark = text[at]
+        val runEnd = runEnd(at, end)
+        if (runEnd - at < 3) return null
+        if (mark == '`' && text.indexOf('`', runEnd).let { it in runEnd until end }) return null
+        return mark to (runEnd - at)
+    }
+
+    private fun closes(open: Pair<Char, Int>, start: Int, end: Int): Boolean {
+        val at = contentStart(start, end, skippingMarkers = false)
+        if (at >= end || text[at] != open.first) return false
+        val runEnd = runEnd(at, end)
+        return runEnd - at >= open.second && isBlank(runEnd, end)
+    }
+
+    /** The offset past the line's indentation and quote markers, and past list markers too when [skippingMarkers]. */
+    private fun contentStart(start: Int, end: Int, skippingMarkers: Boolean): Int {
+        var index = start
+        while (index < end) {
+            val marker = if (skippingMarkers) markerEnd(index, end) else null
+            index = when {
+                text[index] == ' ' || text[index] == '\t' || text[index] == '>' -> index + 1
+                marker != null -> marker
+                else -> return index
+            }
+        }
+        return index
+    }
+
+    /** The end of a bullet (`-`, `*`, `+`) or ordinal (`1.`, `1)`) at [index] followed by a space, or null when none starts there. */
+    private fun markerEnd(index: Int, limit: Int): Int? {
+        if (index >= limit) return null
+        var end = index
+        if (text[index] == '-' || text[index] == '*' || text[index] == '+') {
+            end++
+        } else {
+            while (end < limit && text[end] in '0'..'9') end++
+            if (end == index || end >= limit || (text[end] != '.' && text[end] != ')')) return null
+            end++
+        }
+        return end.takeIf { it < limit && (text[it] == ' ' || text[it] == '\t') }
+    }
+
+    private fun indentWidth(start: Int, end: Int): Int {
+        var width = 0
+        for (index in start until end) {
+            when (text[index]) {
+                ' ' -> width++
+                '\t' -> width += 4 - width % 4
+                else -> return width
+            }
+        }
+        return width
+    }
+
+    private fun isBlank(start: Int, end: Int) = (start until end).all { isSpace(text[it]) }
+
+    // Inline
+
+    /** Copies from [start] through the end of its line, escaping each lone `~`, and returns where the next line starts. A code span may carry the copy past a line break. */
+    private fun escapeInline(start: Int): Int {
+        var index = start
+        while (index < text.length) {
+            val char = text[index]
+            var end = index + 1
+            when (char) {
+                '\n' -> {
+                    output.append(char)
+                    return end
+                }
+                // An escape pair, `\~` among them, stays as written.
+                '\\' -> if (end < text.length && text[end] != '\n') end++
+                '`' -> end = codeSpanEnd(index)
+                '<' -> end = autolinkEnd(index) ?: end
+                'h', 'H', 'w', 'W', 'f', 'F' -> end = bareUrlRunEnd(index) ?: end
+                '~' -> {
+                    end = runEnd(index, text.length)
+                    if (end - index == 1) output.append('\\')
+                }
+            }
+            output.append(text, index, end)
+            index = end
+        }
+        return index
+    }
+
+    /** The end of the code span a backtick run at [index] opens: the next run of the same length within the paragraph. Unmatched, the run is literal backticks and ends where it does. */
+    private fun codeSpanEnd(index: Int): Int {
+        val opener = runEnd(index, text.length)
+        var at = opener
+        while (at < text.length) {
+            when {
+                text[at] == '\n' -> {
+                    val next = lineEnd(at + 1)
+                    if (at + 1 >= text.length || isBlank(at + 1, next) || fenceOpening(at + 1, next) != null) break
+                    at++
+                }
+                text[at] == '`' -> {
+                    val end = runEnd(at, text.length)
+                    if (end - at == opener - index) return end
+                    at = end
+                }
+                else -> at++
+            }
+        }
+        return opener
+    }
+
+    /** The end of a `<scheme:…>` autolink at [index], inside which a backslash is not an escape. */
+    private fun autolinkEnd(index: Int): Int? {
+        var at = index + 1
+        while (at < text.length && text[at].let { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '+' || it == '.' || it == '-' }) at++
+        if (at - index - 1 < 2 || at >= text.length || text[at] != ':') return null
+        while (at < text.length && text[at] != '>') {
+            if (text[at] == '<' || isSpace(text[at]) || text[at] == '\n') return null
+            at++
+        }
+        return if (at < text.length) at + 1 else null
+    }
+
+    /**
+     * The end of a bare `http://`, `https://`, `ftp://` or `www.` URL at [index], which GFM links up to the next
+     * space; a backslash in it would stay in the link. A scheme URL links after anything but an ASCII letter, and
+     * a `www.` URL only after a space, a line start or `*_~(`.
+     */
+    private fun bareUrlRunEnd(index: Int): Int? {
+        val before = text.getOrNull(index - 1)
+        val rest = text.substring(index, minOf(index + 8, text.length)).lowercase()
+        when {
+            rest.startsWith("http://") || rest.startsWith("https://") || rest.startsWith("ftp://") ->
+                if (before != null && (before in 'a'..'z' || before in 'A'..'Z')) return null
+            rest.startsWith("www.") ->
+                if (before != null && !(isSpace(before) || before == '\n' || before in "*_~(")) return null
+            else -> return null
+        }
+        var at = index
+        while (at < text.length && !isSpace(text[at]) && text[at] != '\n' && text[at] != '<') at++
+        return at
+    }
+
+    // Scanning
+
+    private fun lineEnd(start: Int): Int = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+
+    private fun runEnd(start: Int, limit: Int): Int {
+        var at = start
+        while (at < limit && text[at] == text[start]) at++
+        return at
+    }
+
+    private fun isSpace(char: Char) = char == ' ' || char == '\t' || char == '\r'
 }

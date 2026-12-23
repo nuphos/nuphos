@@ -5,7 +5,8 @@ import { slackFileUrl, slackPosts, slackUploads } from './slack-stub.ts'
 import type { Stack } from './stack.ts'
 
 // #6993: a screenshot posted without words reaches the Bot as an upload, and a file Slack did
-// not share with the app (no files:read, or another organization's) as a note saying so.
+// not share with the app (no files:read, or refused) as a note saying so. #7855: a Slack
+// Connect stub (file_access: check_file_info) reaches it as an upload through files.info.
 export async function verifySlackFileShare(
   stack: Stack,
   channel: string,
@@ -34,18 +35,29 @@ export async function verifySlackFileShare(
       url_private: slackFileUrl('TE2E-FE2ESHOT/screenshot.png'),
     },
   ])
+  const connect = await send([
+    {
+      id: 'FE2ECONNECT',
+      name: 'connect.png',
+      mimetype: 'image/png',
+      file_access: 'check_file_info',
+    },
+  ])
   const hidden = await send([
     { id: 'FE2EHIDDEN', name: 'hidden.png', mimetype: 'image/png', file_access: 'check_file_info' },
   ])
 
   await until('the file-only messages to reach the Bot', async () =>
-    Boolean(stored(shot) && stored(hidden)),
+    Boolean(stored(shot) && stored(connect) && stored(hidden)),
   )
   const withFile = stored(shot)!
+  const fromConnect = stored(connect)!
   const unshared = stored(hidden)!
 
   if (withFile.uploads.join() !== 'screenshot.png' || withFile.text)
     throw new Error(`The screenshot-only message reached the Bot as ${JSON.stringify(withFile)}`)
+  if (fromConnect.uploads.join() !== 'connect.png' || fromConnect.text)
+    throw new Error(`The Slack Connect file reached the Bot as ${JSON.stringify(fromConnect)}`)
   if (unshared.uploads.length > 0 || !unshared.text.includes('Slack did not share 1 attached'))
     throw new Error(`The unshared file reached the Bot as ${JSON.stringify(unshared)}`)
   await until('the Bot to answer the file-only messages', async () => botPosts() > before)

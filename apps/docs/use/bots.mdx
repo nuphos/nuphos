@@ -224,17 +224,17 @@ The photo takes effect right away, without **Save**.
 
 ## Control which faces a team can pick
 
-Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls.
+Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls. They only work when `ATLAS_ADMIN_TEAM_ID` is set to your team's ID, and they read your login token from the `nuphos_token` cookie.
 
 ```bash
 # Add or update a face. It is hidden from teams unless they are listed below.
 curl -X PUT "$API/admin/bot-faces/31-example" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
   -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
 
 # Set the extra faces one team can pick.
 curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
   -d '{"availableFaces": ["31-example"]}'
 ```
 
@@ -242,6 +242,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 - Otherwise only teams whose `availableFaces` includes it can see and pick it.
 - A Bot that already wears a face keeps it, even if the team can no longer pick it.
 - Desktop loads every face from the backend. Against a backend that predates this feature, `/bot-faces` returns 404, so every Bot face is a broken image, and `/agent/bot-faces` returns 404, so the face picker is empty except for the face a Bot already wears. When you self-host, Desktop updates itself soon after a release, so upgrade the backend as soon as a new Desktop ships.
+- iOS and Android keep their faces bundled, but their pickers also list only the faces the team can pick. When the list cannot be read, for example offline, they show every bundled face. A face added as data is not bundled, so their pickers never list it, and a Bot wearing it shows its default face there and in [Google Meet](/connectors/google-meet) calls.
 
 ## Let teammates use your Bot
 
