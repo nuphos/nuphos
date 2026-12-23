@@ -24,6 +24,8 @@ final class DeviceWordingUITests: XCTestCase {
         account.tap()
         let vault = app.buttons["Vault"].firstMatch
         XCTAssertTrue(vault.waitForExistence(timeout: 5))
+        // The account page grew a team section (#7882), so Vault is below the fold.
+        for _ in 0..<4 where !vault.isHittable { app.swipeUp() }
         vault.tap()
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
