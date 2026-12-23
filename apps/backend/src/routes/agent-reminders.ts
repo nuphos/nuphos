@@ -32,8 +32,9 @@ function present(reminder: Reminder) {
   })
 }
 
-const scopeOf = (actor: { userId: string; sessionId?: string }) => ({
+const scopeOf = (actor: { userId: string; teamId?: string; sessionId?: string }) => ({
   userId: actor.userId,
+  ...(actor.teamId ? { teamId: actor.teamId } : {}),
   ...(actor.sessionId ? { sessionId: actor.sessionId } : {}),
 })
 

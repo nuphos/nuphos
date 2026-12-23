@@ -1,6 +1,7 @@
 import { config } from '@/config'
 import { stripTrailingSlashes } from '@/lib/agent/text-scan'
 import { AppError } from '@/lib/errors'
+import { tokenTeamScope } from '@/lib/identity/token-team-scope'
 import { resolveVerifiedTeamId } from '@/routes/agent'
 
 import type { TriggerActorContext } from '@/lib/agent/trigger-access'
@@ -15,6 +16,9 @@ import type { TriggerActorContext } from '@/lib/agent/trigger-access'
  * to fall back to personal scope: silently downgrading would answer a team
  * request with personal data, and would have `POST /` quietly create a
  * personal Trigger where a team one was intended.
+ *
+ * An agent token limited to one team stays in it: a request that names no
+ * team is that team's, never every team of its person.
  */
 export async function triggerActor(
   c: Parameters<typeof resolveVerifiedTeamId>[0] & { get(key: 'userId'): string },
@@ -34,7 +38,7 @@ export async function triggerActor(
   if (pathTeamId && requested && requested !== pathTeamId) {
     throw new AppError(403, 'team_out_of_scope', 'teamId does not match the team in the path')
   }
-  const candidate = pathTeamId ?? requested
+  const candidate = pathTeamId ?? requested ?? tokenTeamScope()
   const conversationAgent = variables.get('conversationAgent')
 
   if (!candidate) {
