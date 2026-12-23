@@ -5,9 +5,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { parseOmpModels } from './agent-cli-omp.ts'
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
-import { parseCodexLoginStatus, parseOmpModels, probeAgentCli, run } from './agent-cli.ts'
+import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './agent-credentials.ts'
 
 // Real child processes make sure the status command sees the runtime environment,

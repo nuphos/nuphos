@@ -10,6 +10,7 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 import { readAccountKey } from './agent-account.ts'
 import { appManagedCli, homeOf } from './agent-cli-apps.ts'
 import { locateAgentCli } from './agent-cli-find.ts'
+import { ompLogin } from './agent-cli-omp.ts'
 import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
 import { claudeKeychainService } from './claude-keychain.ts'
@@ -101,19 +102,6 @@ export function parseCodexLoginStatus(
   return { loggedIn: null }
 }
 
-/** `omp models --json` lists only the models of providers it is signed in to: none before a login. */
-export function parseOmpModels(output: string): { loggedIn: boolean | null } {
-  const line = output.split(/\r?\n/u).find((text) => text.startsWith('{'))
-
-  try {
-    const { models } = JSON.parse(line ?? '') as { models?: unknown }
-
-    return { loggedIn: Array.isArray(models) ? models.length > 0 : null }
-  } catch {
-    return { loggedIn: null }
-  }
-}
-
 /** The agent's login in its isolated home; never the shell's, so null without that home. */
 async function loginOf(
   provider: LocalAgentProvider,
@@ -127,12 +115,7 @@ async function loginOf(
     return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(parseOpenCodeAuthList, () => ({
       loggedIn: true,
     }))
-  // Its logins are in an encrypted database that is there signed in or not: ask the CLI.
-  if (provider === 'omp')
-    return run(file, ['models', '--json'], {
-      ...runtimeEnv,
-      PI_CODING_AGENT_DIR: path.join(agentHome, '.omp', 'agent'),
-    }).then(parseOmpModels, () => ({ loggedIn: null }))
+  if (provider === 'omp') return ompLogin(run, file, runtimeEnv, agentHome)
   const fromHome = await homeLogin(provider, agentHome)
 
   if (fromHome !== undefined) return { loggedIn: fromHome }
