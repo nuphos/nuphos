@@ -95,6 +95,16 @@ function credential(overrides: Partial<PersonalCredential>): PersonalCredential 
 const reconnect = { status: 409, code: 'personal_credential_reconnect_required' }
 const unavailable = { status: 503, code: 'personal_credential_refresh_unavailable' }
 
+const linearLogin = (name: string, overrides: Partial<PersonalCredential> = {}) =>
+  credential({
+    provider: 'linear',
+    providerUserId: name,
+    login: name,
+    workspaceId: 'org-1',
+    encryptedAccessToken: sealed(`lin_${name}`),
+    ...overrides,
+  })
+
 beforeEach(() => {
   rows = []
   visibleInstallations = []
@@ -208,31 +218,24 @@ describe('personalLinearToken', () => {
     expect(await personalLinearToken('user-1', 'org-2')).toBeNull()
   })
 
-  const login = (login: string, overrides: Partial<PersonalCredential> = {}) =>
-    credential({
-      provider: 'linear',
-      providerUserId: login,
-      login,
-      workspaceId: 'org-1',
-      encryptedAccessToken: sealed(`lin_${login}`),
-      ...overrides,
-    })
-
   test('skips a login awaiting a reconnect for a usable one of the same workspace', async () => {
-    rows = [login('first', { reconnectRequiredAt: new Date() }), login('second')]
+    rows = [linearLogin('first', { reconnectRequiredAt: new Date() }), linearLogin('second')]
 
     expect(await personalLinearToken('user-1', 'org-1')).toMatchObject({ login: 'second' })
   })
 
   test('a workspace whose only login awaits a reconnect fails instead of using the team', async () => {
-    rows = [login('first', { reconnectRequiredAt: new Date() })]
+    rows = [linearLogin('first', { reconnectRequiredAt: new Date() })]
 
     await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(reconnect)
   })
 
   test('a login that cannot be refreshed right now stops the call before later ones', async () => {
     // No Linear OAuth client is configured here, so the expired token cannot be refreshed.
-    rows = [login('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }), login('second')]
+    rows = [
+      linearLogin('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }),
+      linearLogin('second'),
+    ]
 
     await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(unavailable)
   })
