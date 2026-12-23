@@ -6,6 +6,7 @@ import ai.nuphos.android.data.RuntimeQuota
 import ai.nuphos.android.model.CredentialCatalog
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.ui.theme.AvatarBackgroundOrder
+import ai.nuphos.android.ui.theme.avatarScene
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -126,8 +127,14 @@ class BotDetailsParityTest {
     @Test
     fun avatarBackgroundOrderMatchesIosHexSortedOrder() {
         assertEquals(
-            listOf("none", "mint", "sky", "slate", "sage", "lilac", "sand", "rose", "peach"),
+            listOf("none", "mint", "sky", "slate", "sage", "lilac", "sand", "rose", "peach", "winter-grove"),
             AvatarBackgroundOrder,
         )
+    }
+
+    @Test
+    fun aSceneHasItsBundledImageAndATintDoesNot() {
+        assertEquals("bot-avatar-backgrounds/winter-grove.svg", avatarScene("winter-grove"))
+        listOf(null, "", "none", "mint", "future-scene").forEach { assertNull(it, avatarScene(it)) }
     }
 }

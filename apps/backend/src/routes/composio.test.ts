@@ -679,6 +679,14 @@ describe('agents running tools through Composio', () => {
     expect((await execute('not-a-token', { tool: 'GMAIL_FETCH_EMAILS' })).status).toBe(403)
     expect(requests).toHaveLength(0)
   })
+
+  test('a turn acting for a teammate gets nothing, even one not sent as their message', async () => {
+    const res = await execute(await turn('teammate', false), { tool: 'GMAIL_FETCH_EMAILS' })
+
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
+    expect(requests).toHaveLength(0)
+  })
 })
 
 const MICROSOFT = ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams']

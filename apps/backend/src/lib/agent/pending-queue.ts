@@ -6,6 +6,7 @@ import { withRedis } from '@/lib/redis'
 
 import { TRANSCRIPT_SOURCES } from './pending-message-types'
 import { localQueues, pendingKey, QUEUED_SESSIONS_KEY, queuedSession } from './pending-messages'
+import { runsAlone } from './teammate-answerer'
 
 import type { PendingUserMessage } from './pending-message-types'
 import type { Redis } from 'ioredis'
@@ -68,25 +69,26 @@ const AGENT_SOURCES: readonly string[] = ['agent.thread', 'agent.resource']
 
 /**
  * The messages the next turn answers: every waiting transcript message up to the
- * first app send, whoever sent it, so a backlog is answered in one turn. An app
- * send always runs alone, as its sender's own chat turn. A channel message stays
- * where it is, and so does an older client's steering message from a teammate:
- * only that teammate's own turn may answer it.
+ * first app send or teammate's answer to a question, whoever sent it, so a backlog
+ * is answered in one turn. Each of those runs alone, as its sender's own turn. A
+ * channel message stays where it is, and so does an older client's steering
+ * message from a teammate: only that teammate's own turn may answer it.
  */
 export function queueHead(
   queue: readonly PendingUserMessage[],
   ownerUserId: string,
 ): PendingUserMessage[] {
+  const alone = (message: PendingUserMessage) => runsAlone(message, ownerUserId)
   const waiting = queue.filter(
     (message) =>
       isTranscriptMessage(message) &&
-      (message.chat !== undefined || (message.actorUserId ?? ownerUserId) === ownerUserId),
+      (alone(message) || (message.actorUserId ?? ownerUserId) === ownerUserId),
   )
-  const chat = waiting.findIndex((message) => message.chat)
+  const first = waiting.findIndex(alone)
 
-  if (chat === 0) return waiting.slice(0, 1)
+  if (first === 0) return waiting.slice(0, 1)
 
-  return chat === -1 ? waiting : waiting.slice(0, chat)
+  return first === -1 ? waiting : waiting.slice(0, first)
 }
 
 /** Whether a turn waits to start; a new message must queue behind it, not overtake it. */

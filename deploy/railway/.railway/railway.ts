@@ -77,6 +77,10 @@ export default defineRailway(() => {
         RESEND_API_KEY: required('RESEND_API_KEY'),
         NUPHOS_EMAIL_FROM: required('NUPHOS_EMAIL_FROM'),
       }),
+      // Optional: the team `nuphos-admin bootstrap` prints; it unlocks the self-host admin APIs.
+      ...(optional('ATLAS_ADMIN_TEAM_ID') && {
+        ATLAS_ADMIN_TEAM_ID: required('ATLAS_ADMIN_TEAM_ID'),
+      }),
       // Optional: without a key, live voice calls in Desktop are off.
       ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {

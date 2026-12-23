@@ -69,6 +69,27 @@ class DesktopRecoveryTest {
             try { failedWithin(session,8000);assertEquals(unreachable,session.error);assertTrue(relay.upgrades.get()>=2) } finally {session.stop();scope.cancel()}
         }
     }
+    @Test fun aComputerThatWasLiveComesBackAfterAFailedOpen()=runBlocking {
+        InputRelay().use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,unreachable=unreachable)
+            try {
+                session.start();withTimeout(3000){while(session.phase!=DesktopSession.Phase.Live)delay(10)}
+                // The computer drops, and while it comes back the backend does not find its desktop yet.
+                relay.notFound.set(1);relay.drop()
+                withTimeout(15_000){while(session.phase!=DesktopSession.Phase.Failed && (relay.upgrades.get()<2 || session.phase!=DesktopSession.Phase.Live))delay(10)}
+                assertEquals("error: ${session.error}",DesktopSession.Phase.Live,session.phase);assertEquals(0,relay.notFound.get())
+            } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aDesktopThatNeverShowedEndsOnARefusedOpenWithTheBackendsReason()=runBlocking {
+        InputRelay().use { relay ->
+            relay.notFound.set(1)
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing.copy(maxFailures=6),unreachable=unreachable)
+            try { failedWithin(session,1500);assertEquals("Conversation desktop not found",session.error);assertEquals(0,relay.upgrades.get()) } finally {session.stop();scope.cancel()}
+        }
+    }
     @Test fun scopedCancellationDuringHandshakeDoesNotBecomeATimeoutFailure()=runBlocking {
         SilentRelay(false).use {relay ->
             val allowed=AtomicBoolean(true);val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
