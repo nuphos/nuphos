@@ -17,8 +17,7 @@ export const BINDING_SEALERS: Partial<Record<string, SealerName>> = {
   betterStackIntegrations: 'betterStack',
   cloudflareAccounts: 'cloudflare',
   gitlabAccounts: 'gitlab',
-  // Google OAuth client secrets share the key of the grants they issue.
-  googleOAuthClient: 'linear',
+  googleOAuthClient: 'googleOAuthClient',
   grafanaInstances: 'grafana',
   hetznerAccounts: 'hetzner',
   instaboxAccounts: 'instabox',
