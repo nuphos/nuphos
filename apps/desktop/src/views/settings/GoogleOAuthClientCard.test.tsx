@@ -130,6 +130,7 @@ test('shows copyable redirect URIs for admins only when provided', async () => {
     value: {
       writeText: (text: string) => {
         copied.push(text)
+
         return Promise.resolve()
       },
     },
@@ -153,7 +154,7 @@ test('shows copyable redirect URIs for admins only when provided', async () => {
     assert.ok(container.textContent?.includes('Authorized redirect URIs'))
     for (const uri of uris) assert.ok(container.textContent?.includes(uri))
 
-    const copyButtons = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Copy URL"]')
+    const copyButtons = container.querySelectorAll<HTMLButtonElement>('button[title="Copy"]')
 
     assert.equal(copyButtons.length, uris.length)
     await act(async () => {

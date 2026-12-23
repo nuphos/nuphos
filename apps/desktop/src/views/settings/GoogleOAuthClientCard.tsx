@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
@@ -9,6 +8,7 @@ import { locale, t } from '../../i18n'
 import { useTeamGoogleClientQuery } from '../../lib/query/account'
 import { queryKeys } from '../../lib/query/keys'
 import { GOOGLE_PROVIDERS } from '../../types'
+import { CopyIconButton } from '../bind-account/shared'
 
 import { nameOf } from './personalCredentials'
 import { LoadFailed } from './shared'
@@ -22,39 +22,6 @@ export const GOOGLE_CLIENT_GUIDE_URL = 'https://docs.nuphos.ai/connectors/google
 /** Every Google tool members connect through the client, named as Connectors lists them. */
 const googleTools = (type: Intl.ListFormatType) =>
   new Intl.ListFormat(locale, { type }).format(GOOGLE_PROVIDERS.map(nameOf))
-
-function CopyUriButton({ uri }: { uri: string }) {
-  const [copied, setCopied] = useState(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(
-    () => () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
-    },
-    [],
-  )
-
-  return (
-    <button
-      type="button"
-      aria-label={t('Copy URL')}
-      onClick={() => {
-        void navigator.clipboard.writeText(uri).then(
-          () => {
-            setCopied(true)
-            if (timerRef.current) clearTimeout(timerRef.current)
-            timerRef.current = setTimeout(() => setCopied(false), 2000)
-          },
-          () => toast.error(t('Could not copy')),
-        )
-      }}
-      className="flex shrink-0 items-center gap-1 text-xs text-secondary hover:text-main"
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? t('Copied') : t('Copy')}
-    </button>
-  )
-}
 
 // The team's own Google OAuth client, which members' Google Personal
 // Credentials connect through. The secret is write-only. Where the
@@ -185,7 +152,7 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
                     <code className="min-w-0 truncate font-mono text-[11.5px] text-secondary">
                       {uri}
                     </code>
-                    <CopyUriButton uri={uri} />
+                    <CopyIconButton value={uri} className="shrink-0" />
                   </li>
                 ))}
               </ul>
