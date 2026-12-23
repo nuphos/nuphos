@@ -38,6 +38,18 @@ class BotDetailsParityTest {
     }
 
     @Test
+    fun pickableFacesReadsAgainUpToItsAttempts() = kotlinx.coroutines.test.runTest {
+        var reads = 0
+        assertEquals(setOf("05-rembrandt"), BotActions.pickableFaces("tok", "team-1", attempts = 3) { _, _, _, _, _ ->
+            if (++reads < 3) throw java.io.IOException("offline") else """{"faces":["05-rembrandt"]}"""
+        })
+        assertEquals(3, reads)
+        reads = 0
+        org.junit.Assert.assertNull(BotActions.pickableFaces("tok", "team-1", attempts = 3) { _, _, _, _, _ -> reads++; throw java.io.IOException("offline") })
+        assertEquals("read more than its attempts", 3, reads)
+    }
+
+    @Test
     fun setAvatarSendsAvatarAndBackground() = runBlocking {
         var method: String? = null
         var path: String? = null
