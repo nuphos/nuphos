@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { FileText, Play } from 'lucide-react'
+import { FileText, Loader2, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../../api'
@@ -222,5 +222,19 @@ export function PdfFrame({
       />
     )
 
-  return <span role="status" aria-label={t('Loading {name}', { name })} />
+  // The read can take a while for a large file, so the wait is shown: a spinner
+  // and the file's name, in the colour the failure line above already uses on
+  // each surface (white on the dark lightbox, tertiary on the right panel).
+  return (
+    <span
+      role="status"
+      className={clsx(
+        'flex max-w-full items-center gap-2 text-[13px]',
+        docked ? 'p-4 text-tertiary' : 'text-white/80',
+      )}
+    >
+      <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
+      <span className="truncate">{t('Loading {name}', { name })}</span>
+    </span>
+  )
 }
