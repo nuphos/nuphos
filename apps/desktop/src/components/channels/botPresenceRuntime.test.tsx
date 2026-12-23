@@ -30,6 +30,19 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',
     ],
+    // As the backend's plain-failure.ts reads them (#7846): a region block, MiniMax and CC Switch.
+    [
+      'Internal error: This model is not available in your country\n> {"errorName":"APIError","service":"session"}',
+      'The model isn’t available',
+    ],
+    [
+      "Internal error: invalid params, code: 2013, msg: invalid params, unknown model 'example-model' (2013)",
+      'The model isn’t available',
+    ],
+    [
+      "Internal error: Model example-model isn't included in OpenCode Go. See the models it includes at https://opencode.ai/console/go.",
+      'The model isn’t available',
+    ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
     [
       '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
