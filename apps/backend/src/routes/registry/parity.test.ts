@@ -1,0 +1,133 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+import { describe, expect, test } from 'bun:test'
+
+import { atlasApiOperations } from '@/lib/api'
+import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
+import declared from '@/routes/route-access.json'
+
+import { currentAgentAnswers } from './current-policy'
+import { buildRegistry, renderRegistry } from './generate'
+
+import type { RouteAccess } from './types'
+
+/*
+ * The generated registry lists every served route once, and each policy says
+ * what the access code in use today decides for it. A route added, removed or
+ * re-gated without regenerating fails here.
+ */
+
+const none = () => Promise.resolve(null)
+
+useDb({ db: () => ({ collection: () => ({ findOne: none }) }) })
+useIdentity({ authenticateToken: none, getTeamMembership: none })
+
+// Route modules capture their middleware when they load, so load every double first.
+for (const file of readdirSync(new URL('../../lib/test/doubles', import.meta.url))) {
+  await import(`@/lib/test/doubles/${file}`)
+}
+
+const { app } = await import('@/index-app')
+
+const served = [
+  ...new Map(
+    app.routes
+      .filter((route) => route.method !== 'ALL')
+      .map((route) => [
+        `${route.method} ${route.path}`,
+        { method: route.method, path: route.path },
+      ]),
+  ).values(),
+]
+const built = buildRegistry(served, declared as Record<string, RouteAccess>, atlasApiOperations)
+const files = renderRegistry(built)
+const dir = new URL('../../generated/route-registry/', import.meta.url)
+
+if (process.env.ROUTE_REGISTRY_WRITE === '1') {
+  mkdirSync(dir, { recursive: true })
+  for (const [name, content] of files) writeFileSync(new URL(name, dir), content)
+}
+
+const { policies, routes } = await import('@/generated/route-registry')
+
+type Policy = {
+  access: RouteAccess
+  scope: string
+  agents?: Record<string, string>
+}
+const policyMap = policies as unknown as Record<string, Policy>
+const routeMap = routes as unknown as Record<string, { method: string; path: string }>
+
+describe('generated route registry', () => {
+  test('is up to date with the served routes and the access code', () => {
+    const stale = [...files]
+      .filter(([name, content]) => {
+        const file = new URL(name, dir)
+
+        return !existsSync(file) || readFileSync(file, 'utf8') !== content
+      })
+      .map(([name]) => name)
+    const extra = readdirSync(dir).filter((name) => !files.has(name))
+
+    expect({ stale, extra }).toEqual({ stale: [], extra: [] })
+  })
+
+  test('declares every served route once, and nothing else', () => {
+    const declaredRoutes = Object.values(routeMap)
+      .map((route) => `${route.method.toUpperCase()} ${route.path}`)
+      .sort((a, b) => a.localeCompare(b))
+    const servedRoutes = served
+      .map((route) => `${route.method} ${route.path}`)
+      .sort((a, b) => a.localeCompare(b))
+
+    expect(declaredRoutes).toEqual(servedRoutes)
+  })
+
+  test('every route has exactly one policy', () => {
+    expect(Object.keys(policyMap).sort((a, b) => a.localeCompare(b))).toEqual(
+      Object.keys(routeMap).sort((a, b) => a.localeCompare(b)),
+    )
+  })
+
+  test('access matches route-access.json', () => {
+    const table = declared as Record<string, RouteAccess>
+    const mismatched = Object.entries(routeMap)
+      .map(([id, route]) => ({
+        id,
+        declared: table[`${route.method.toUpperCase()} ${route.path}`],
+        policy: policyMap[id]?.access,
+      }))
+      .filter((row) => row.declared !== row.policy)
+
+    expect(mismatched).toEqual([])
+  })
+
+  test('agent answers match what the access functions decide today', () => {
+    const mismatched = Object.entries(routeMap)
+      .map(([id, route]) => {
+        const live = Object.fromEntries(
+          Object.entries(currentAgentAnswers(route.method, route.path)).filter(
+            ([, answer]) => answer !== 'deny',
+          ),
+        )
+
+        return { id, live, policy: policyMap[id]?.agents ?? {} }
+      })
+      .filter((row) => JSON.stringify(row.live) !== JSON.stringify(row.policy))
+
+    expect(mismatched).toEqual([])
+  })
+
+  test('published OpenAPI operations keep their operation id', () => {
+    const missing = atlasApiOperations
+      .filter((op) => {
+        const route = routeMap[op.operationId]
+
+        return route?.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+      })
+      .map((op) => op.operationId)
+
+    expect(missing).toEqual([])
+  })
+})

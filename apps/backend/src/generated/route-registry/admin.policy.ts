@@ -1,0 +1,40 @@
+// Generated from the served routes and the current access code. Do not edit by hand:
+// run `ROUTE_REGISTRY_WRITE=1 bun test src/routes/registry/parity.test.ts`.
+import type { adminRoutes } from './admin.routes'
+import type { PolicyFor } from '@/routes/registry/types'
+
+export const adminPolicies = {
+  'admin.accountDeletions.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.accountDeletions.update': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.conversations.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.conversations.get': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.conversations.rewake.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.directory.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.directory.search.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.events.get': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.feedback.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.agent.stats.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.botFaces.put': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.teams.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.teams.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.teams.get': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.users.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.users.get': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.directory.users.mfaReset.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.finops.summary.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.finops.teams.users.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.finops.teams.users.sessions.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.overview.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.session.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.history.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.manifest.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.object.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.object.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.object.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.objects.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.scopes.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.skills.skill.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.teams.faces.put': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.telemetry.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'admin.telemetry.put': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+} as const satisfies PolicyFor<typeof adminRoutes>
