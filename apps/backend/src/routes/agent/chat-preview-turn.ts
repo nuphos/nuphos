@@ -114,8 +114,12 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts.appendTool(update.toolCallId)
     }
   }
-  const permissionRequest: OpenAbPermissionHandler = (request) =>
-    handleOpenAbPermissionRequest({
+  const permissionRequest: OpenAbPermissionHandler = async (request) => {
+    // Asking means the agent started on this send: it leaves the queue first, or it would
+    // supersede its own approval as "a message that waits".
+    await handOff.take()
+
+    return handleOpenAbPermissionRequest({
       userId: actorUserId,
       conversationOwnerUserId: userId,
       conversationId: sessionId,
@@ -127,6 +131,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       onDecision: adopt,
       run,
     })
+  }
   const systemPrompt = appendMcpServerNotices(prepared.systemPrompt, access.notices)
   const promptOnce = () =>
     runClaudeCodePreviewPrompt({
