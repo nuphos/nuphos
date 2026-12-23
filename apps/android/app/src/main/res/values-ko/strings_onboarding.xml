@@ -132,7 +132,6 @@
     <string name="onboarding_ai_plan_cursor">Cursor 계정</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy 계정</string>
     <string name="onboarding_ai_plan_minimax">MiniMax 글로벌 계정</string>
-    <string name="onboarding_ai_plan_omp">모델 제공업체의 API 키 또는 로그인</string>
     <string name="onboarding_ai_name_codex">ChatGPT(Codex)</string>
     <string name="onboarding_ai_preparing">컴퓨터를 준비하는 중…</string>
     <string name="onboarding_ai_retry">다시 시도</string>

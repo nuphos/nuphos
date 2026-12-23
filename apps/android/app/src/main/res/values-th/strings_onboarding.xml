@@ -132,7 +132,6 @@
     <string name="onboarding_ai_plan_cursor">บัญชี Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">บัญชี CodeBuddy</string>
     <string name="onboarding_ai_plan_minimax">บัญชี MiniMax สากล</string>
-    <string name="onboarding_ai_plan_omp">คีย์ API หรือการลงชื่อเข้าใช้ของผู้ให้บริการโมเดล</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">กำลังเตรียมคอมพิวเตอร์ของคุณ…</string>
     <string name="onboarding_ai_retry">ลองอีกครั้ง</string>

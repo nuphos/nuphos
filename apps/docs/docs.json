@@ -88,8 +88,7 @@
                   "runtimes/pi",
                   "runtimes/cursor",
                   "runtimes/codebuddy",
-                  "runtimes/minimax",
-                  "runtimes/omp"
+                  "runtimes/minimax"
                 ]
               },
               {
@@ -322,8 +321,7 @@
                   "zh-Hant/runtimes/pi",
                   "zh-Hant/runtimes/cursor",
                   "zh-Hant/runtimes/codebuddy",
-                  "zh-Hant/runtimes/minimax",
-                  "zh-Hant/runtimes/omp"
+                  "zh-Hant/runtimes/minimax"
                 ]
               },
               {
@@ -560,8 +558,7 @@
                   "zh-Hans/runtimes/pi",
                   "zh-Hans/runtimes/cursor",
                   "zh-Hans/runtimes/codebuddy",
-                  "zh-Hans/runtimes/minimax",
-                  "zh-Hans/runtimes/omp"
+                  "zh-Hans/runtimes/minimax"
                 ]
               },
               {

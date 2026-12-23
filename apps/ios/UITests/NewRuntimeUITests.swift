@@ -60,7 +60,7 @@ final class NewRuntimeUITests: XCTestCase {
         let app = computers()
         addRuntime(app, "macbook")
 
-        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "omp"]
+        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"]
         for provider in order {
             XCTAssertTrue(app.buttons["provider-\(provider)"].waitForExistence(timeout: 15),
                           "\(provider) is missing from the New runtime list")
@@ -75,16 +75,6 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(text(app, "DeepSeek Harness · Preview").exists, "DeepSeek Harness is not marked a preview")
         XCTAssertTrue(text(app, "Pi · Preview").exists, "Pi is not marked a preview")
         XCTAssertTrue(text(app, "Cursor · Preview").exists, "Cursor is not marked a preview")
-        XCTAssertTrue(text(app, "Oh My Pi · Preview").exists, "Oh My Pi is not marked a preview")
-
-        // Oh My Pi is last, below the fold: scrolled into view and kept as a screenshot.
-        let omp = app.buttons["provider-omp"]
-        for _ in 0..<5 where !omp.isHittable { app.swipeUp() }
-        XCTAssertTrue(omp.isHittable, "Oh My Pi cannot be reached in the New runtime list")
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "new-runtime-omp-row"
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 
     func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {
