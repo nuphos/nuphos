@@ -136,6 +136,9 @@ An agent token:
   Bot public, bring a Bot into a Slack channel or Telegram chat, give teammates
   use of a computer when it moves a conversation, link or unlink your Slack or
   Lark account, or start a Slack or Discord install;
+- cannot hand out new access: it cannot open a shell on an AWS, Lightsail or
+  Google Cloud instance, replace an on-prem cluster's relay token, connect or
+  disconnect a Slack or Lark channel, or connect or remove your WhatsApp;
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
@@ -346,7 +349,9 @@ Add these to any command:
   members, roles, billing, runtimes, computers, or Vault devices and items,
   import Bots, grant Full Access, switch a connection between personal and
   shared, or answer your questions, tool approvals, permission requests, and
-  credential choices.
+  credential choices. It also cannot share what you own, link a chat account to
+  you, open an instance shell, replace an on-prem relay token, or connect or
+  disconnect a Slack, Lark or WhatsApp channel.
 - `nuphos vault set` reads values from stdin only. To change who an item is
   shared with, use the desktop app.
 
