@@ -217,8 +217,16 @@ function outdated(release: string, install: () => Promise<void> = async () => {}
     idleRetryMs: 1,
   })
 
-  return { updates, calls }
+  return { updates, calls, root }
 }
+
+test('a CLI whose version cannot be read is skipped, not fatal to the check', async () => {
+  const { updates, calls, root } = outdated('1.1.0')
+
+  writeFileSync(path.join(root, 'package.json'), '{')
+  await updates.updateOutdated(async () => false)
+  assert.deepEqual(calls, { installs: 0, restarts: 0 })
+})
 
 test('an automatic update takes an outdated CLI, only while no task runs', async () => {
   const { updates, calls } = outdated('1.1.0')

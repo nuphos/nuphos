@@ -87,10 +87,15 @@ export async function npmLatest(pkg: string): Promise<string | null> {
   }
 }
 
+/** Empty when the manifest cannot be read, so that CLI is skipped and the others still checked. */
 function installedVersion(prefix: string, pkg: string): string {
   const manifest = path.join(prefix, 'lib', 'node_modules', ...pkg.split('/'), 'package.json')
 
-  return String((JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version)
+  try {
+    return String((JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version)
+  } catch {
+    return ''
+  }
 }
 
 export type AgentUpdateDeps = {
