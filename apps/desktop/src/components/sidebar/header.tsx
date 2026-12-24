@@ -8,7 +8,7 @@ import { signOutLocally } from '../../app/signOutLocally'
 import { t } from '../../i18n'
 import { Avatar } from '../Avatar'
 import { Kbd } from '../ui/kbd'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/menu'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { toast } from '../ui/toast'
 
 import { SidebarAccountItems } from './account-items'
@@ -149,10 +149,10 @@ export function SidebarUserEntry({
             {user.email && <div className="truncate text-[12px] text-tertiary">{user.email}</div>}
           </div>
         </div>
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
         <SidebarAvatarTeamSection teamSegment={teamSegment} {...teamActions} />
         <SidebarAccountItems waiting={waiting} />
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
         {onOpenUserSettings && (
           <MenuItem
             icon={<Settings className="h-3.5 w-3.5" />}

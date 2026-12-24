@@ -2,7 +2,7 @@ import { ChevronRight, Monitor, Settings, SlidersHorizontal, Users } from 'lucid
 
 import { t } from '../../i18n'
 import { Kbd } from '../ui/kbd'
-import { MenuContent, MenuItem, MenuSeparator, MenuSubmenu, MenuSubmenuTrigger } from '../ui/menu'
+import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../ui/menu'
 import { renderWorkspaceMenuOptions } from '../WorkspaceMenuOptions'
 
 import type { BreadcrumbSegment } from '../Toolbar'
@@ -82,7 +82,7 @@ export function SidebarAvatarTeamSection({
       <>
         <AvatarTeamSkeleton />
         {entries}
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
       </>
     )
   if (!teamSegment && !onCreateTeam) return null
@@ -90,7 +90,7 @@ export function SidebarAvatarTeamSection({
     return (
       <>
         {createItem}
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
       </>
     )
 
@@ -114,14 +114,14 @@ export function SidebarAvatarTeamSection({
           {renderWorkspaceMenuOptions(teamSegment.options ?? [])}
           {createItem && (
             <>
-              <MenuSeparator />
+              <div aria-hidden className="h-2" />
               {createItem}
             </>
           )}
         </MenuContent>
       </MenuSubmenu>
       {entries}
-      <MenuSeparator />
+      <div aria-hidden className="h-2" />
     </>
   )
 }
