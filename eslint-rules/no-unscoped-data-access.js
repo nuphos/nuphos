@@ -1,19 +1,9 @@
-import path from 'node:path'
-
-import { staticMemberName, typeServices } from './type-utils.js'
+import { CLEAN_MESSAGE, baselineReporter, baselineSchema } from './baseline.js'
+import { aliasOf, staticMemberName, typeServices } from './type-utils.js'
 
 const RAW_DATA_MODULE = /^@\/lib\/(?:db|(?:.+\/)?store(?:\/.+)?)$/u
-
-/** The `@/…` form of an import, so a relative path to the same module reads alike. */
-function aliasOf(source, filename) {
-  const bare = source.replace(/(?:\/index)?(?:\.[jt]s)?$/u, '')
-
-  if (!bare.startsWith('.')) return bare
-  const absolute = path.resolve(path.dirname(filename), bare).split(path.sep).join('/')
-  const root = absolute.lastIndexOf('/src/')
-
-  return root === -1 ? bare : `@/${absolute.slice(root + '/src/'.length)}`
-}
+const MODELS_MODULE = /^@\/models(?:\/.+)?$/u
+const DRIVER_PACKAGE = /(?:^|\/)mongodb\//u
 
 /** `import type`, `export type`, or a list whose every name is marked `type`. */
 const isTypeOnly = (node) =>
@@ -21,6 +11,53 @@ const isTypeOnly = (node) =>
   node.exportKind === 'type' ||
   (node.specifiers?.length > 0 &&
     node.specifiers.every((one) => one.importKind === 'type' || one.exportKind === 'type'))
+
+/** The names a statement takes from its module, or null for the whole module. */
+function takenNames(node) {
+  if (!node.specifiers) return null
+  if (node.specifiers.some((one) => one.type === 'ImportNamespaceSpecifier')) return null
+
+  return node.specifiers
+    .filter((one) => one.importKind !== 'type' && one.exportKind !== 'type')
+    .map((one) => {
+      if (one.type === 'ImportDefaultSpecifier') return 'default'
+      const name = one.type === 'ImportSpecifier' ? one.imported : one.local
+
+      return name.name ?? name.value
+    })
+}
+
+/** Is this the MongoDB driver's own `Collection` or `Db`? */
+const isDriverHandle = (type) =>
+  type.isUnion()
+    ? type.types.some(isDriverHandle)
+    : ['Collection', 'Db'].includes(type.symbol?.name) &&
+      (type.symbol.declarations ?? []).some((declaration) =>
+        DRIVER_PACKAGE.test(declaration.getSourceFile().fileName),
+      )
+
+/** The names a statement takes that are, or return, a collection. Types decide, not a list. */
+function collectionAccessors(node, { checker, nodeOf }) {
+  const module = checker.getSymbolAtLocation(nodeOf(node.source))
+
+  if (!module) return []
+  const names = takenNames(node)
+
+  return checker
+    .getExportsOfModule(module)
+    .filter((one) => names === null || names.includes(one.name))
+    .filter((one) => {
+      const type = checker.getTypeOfSymbol(one)
+      const results = type
+        .getCallSignatures()
+        .map((signature) => checker.getReturnTypeOfSignature(signature))
+
+      return [type, ...results.map((result) => checker.getAwaitedType(result) ?? result)].some(
+        isDriverHandle,
+      )
+    })
+    .map((one) => one.name)
+}
 
 /** The `c` of `c.req.param(…)`, else null. */
 function paramContext({ callee }) {
@@ -62,8 +99,11 @@ export default {
       description:
         'Keep raw database access out of route files, and read the team from the verified context instead of the path.',
     },
-    schema: [],
+    schema: baselineSchema,
     messages: {
+      clean: CLEAN_MESSAGE,
+      accessor:
+        "`{{name}}` from `{{source}}` hands a route a whole collection, with no team or user filter. Call a function in the feature's own `@/lib` module that takes the verified team or user and does the query.",
       rawImport:
         "`{{source}}` gives a route raw database access. Call a function in the feature's own `@/lib` module that takes the verified team or user and does the query.",
       teamParam:
@@ -72,15 +112,25 @@ export default {
   },
 
   create(context) {
+    const { report, atEnd } = baselineReporter(context)
+
     const checkSource = (node) => {
       const source = node.source?.value
 
       if (typeof source !== 'string' || isTypeOnly(node)) return
-      if (!RAW_DATA_MODULE.test(aliasOf(source, context.filename))) return
-      context.report({ node: node.source, messageId: 'rawImport', data: { source } })
+      const alias = aliasOf(source, context.filename)
+
+      if (RAW_DATA_MODULE.test(alias)) {
+        report({ node: node.source, messageId: 'rawImport', data: { source } })
+      } else if (MODELS_MODULE.test(alias)) {
+        for (const name of collectionAccessors(node, typeServices(context))) {
+          report({ node: node.source, messageId: 'accessor', data: { name, source } })
+        }
+      }
     }
 
     return {
+      ...atEnd,
       ImportDeclaration: checkSource,
       ExportNamedDeclaration: checkSource,
       ExportAllDeclaration: checkSource,
@@ -91,7 +141,7 @@ export default {
 
         if (receiver === null || !readsTeamId(node)) return
         if (!hasVerifiedTeam(receiver, typeServices(context))) return
-        context.report({ node, messageId: 'teamParam' })
+        report({ node, messageId: 'teamParam' })
       },
     }
   },

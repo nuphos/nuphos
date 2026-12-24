@@ -11,10 +11,10 @@ export const typedSettings = {
     parserOptions: {
       project: './tsconfig.json',
       tsconfigRootDir,
-      // With `CI` set the parser would type-check `file.ts` from disk, not the case's code.
+      // With `CI` set the parser would type-check `typedFile` from disk, not the case's code.
       disallowAutomaticSingleRunInference: true,
     },
   },
 }
 
-export const typedFile = path.join(tsconfigRootDir, 'file.ts')
+export const typedFile = path.join(tsconfigRootDir, 'src/routes/file.ts')

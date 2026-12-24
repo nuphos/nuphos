@@ -1,4 +1,5 @@
-import { staticMemberName, typeServices } from './type-utils.js'
+import { CLEAN_MESSAGE, baselineReporter, baselineSchema } from './baseline.js'
+import { aliasOf, staticMemberName, typeServices } from './type-utils.js'
 
 const APP_METHODS = new Set([
   'get',
@@ -17,7 +18,7 @@ const APP_METHODS = new Set([
   'fetch',
 ])
 
-const ROUTER_MODULE = /(?:^|\/)registry\/router$|^\.\/router$/u
+const ROUTER_MODULE = '@/routes/registry/router'
 const HONO_PACKAGE = /(?:^|\/)hono\//u
 
 const isHonoClass = (type) =>
@@ -37,7 +38,7 @@ function isHonoApp(type, checker) {
 }
 
 /** Is `node` the `createRouter` this file imports from the route registry? */
-function isCreateRouter(node, sourceCode) {
+function isCreateRouter(node, { sourceCode, filename }) {
   if (node.type !== 'Identifier') return false
   let scope = sourceCode.getScope(node)
 
@@ -48,7 +49,7 @@ function isCreateRouter(node, sourceCode) {
     definition?.type === 'ImportBinding' &&
     definition.node.type === 'ImportSpecifier' &&
     definition.node.imported.name === 'createRouter' &&
-    ROUTER_MODULE.test(definition.parent.source.value)
+    aliasOf(definition.parent.source.value, filename) === ROUTER_MODULE
   )
 }
 
@@ -59,8 +60,9 @@ export default {
       description:
         'Require backend routes to be registered through `createRouter()` and `handle()`, which take the method and path from the route registry.',
     },
-    schema: [],
+    schema: baselineSchema,
     messages: {
+      clean: CLEAN_MESSAGE,
       member:
         '`.{{name}}` on a Hono app goes around the route registry. Create the router with `createRouter(prefix, new Hono())` from `@/routes/registry/router` and serve each route with `router.handle(routeId, …)`. For a route served at several paths, use one router and one route id per path.',
       construct:
@@ -70,14 +72,16 @@ export default {
 
   create(context) {
     const { checker, typeOf } = typeServices(context)
+    const { report, atEnd } = baselineReporter(context)
 
     return {
+      ...atEnd,
       MemberExpression(node) {
         const name = staticMemberName(node)
 
         if (name === null || !APP_METHODS.has(name)) return
         if (!isHonoApp(typeOf(node.object), checker)) return
-        context.report({ node: node.property, messageId: 'member', data: { name } })
+        report({ node: node.property, messageId: 'member', data: { name } })
       },
 
       NewExpression(node) {
@@ -86,10 +90,10 @@ export default {
         if (
           parent.type === 'CallExpression' &&
           parent.arguments.includes(node) &&
-          isCreateRouter(parent.callee, context.sourceCode)
+          isCreateRouter(parent.callee, context)
         )
           return
-        if (isHonoApp(typeOf(node), checker)) context.report({ node, messageId: 'construct' })
+        if (isHonoApp(typeOf(node), checker)) report({ node, messageId: 'construct' })
       },
     }
   },

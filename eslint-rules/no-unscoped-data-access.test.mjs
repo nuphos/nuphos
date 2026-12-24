@@ -71,4 +71,59 @@ typedRuleTester.run('team id from the path', rule, {
   ],
 })
 
+const accessor = (code, ...names) => ({
+  ...typed(code),
+  errors: names.map((name) => ({ messageId: 'accessor', data: { name, source: '@/models' } })),
+})
+
+typedRuleTester.run('collection accessors', rule, {
+  valid: [
+    // What the models also export: types, constants and helpers that return no collection.
+    typed(`import { TEAM_KINDS, emptyTeam, setupIndexes } from '@/models'`),
+    typed(`import type { Team, teams } from '@/models'`),
+    typed(`import { type Team, type teams, emptyTeam } from '@/models'`),
+    typed(`export { emptyTeam } from '@/models'`),
+    typed(`import { teams } from '@/lib/teams'`),
+  ],
+  invalid: [
+    accessor(`import { teams } from '@/models'`, 'teams'),
+    accessor(`import { type Team, emptyTeam, teams as t } from '@/models'`, 'teams'),
+    // An inferred return type, a promise, and the collection itself.
+    accessor(
+      `import { boards, openTeams, teamRows } from '@/models'`,
+      'boards',
+      'openTeams',
+      'teamRows',
+    ),
+    accessor(`export { teams } from '@/models'`, 'teams'),
+    // The whole module.
+    accessor(`import * as models from '@/models'`, 'teams', 'boards', 'openTeams', 'teamRows'),
+    accessor(`export * from '@/models'`, 'teams', 'boards', 'openTeams', 'teamRows'),
+    accessor(
+      `export const m = () => import('@/models')`,
+      'teams',
+      'boards',
+      'openTeams',
+      'teamRows',
+    ),
+    {
+      ...typed(`import { teams } from '../models'`),
+      errors: [{ messageId: 'accessor', data: { name: 'teams', source: '../models' } }],
+    },
+  ],
+})
+
+const listed = [{ baseline: ['src/routes/file.ts'] }]
+
+typedRuleTester.run('listed files', rule, {
+  valid: [{ ...typed(`import { teams } from '@/models'`), options: listed }],
+  invalid: [
+    {
+      ...typed(`import { emptyTeam } from '@/models'`),
+      options: listed,
+      errors: [{ messageId: 'clean' }],
+    },
+  ],
+})
+
 console.log('no-unscoped-data-access: ok')

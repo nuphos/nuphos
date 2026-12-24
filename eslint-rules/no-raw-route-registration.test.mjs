@@ -14,6 +14,7 @@ const member = (code, ...names) => ({
   ...at(code),
   errors: names.map((name) => ({ messageId: 'member', data: { name } })),
 })
+const listed = [{ baseline: ['src/routes/file.ts'] }]
 const construct = (code) => ({ ...at(code), errors: [{ messageId: 'construct' }] })
 
 ruleTester.run('no-raw-route-registration', rule, {
@@ -34,6 +35,8 @@ ruleTester.run('no-raw-route-registration', rule, {
     // Reading the table of routes registers nothing.
     at(`${PARAM}export const table = (app: Hono) => app.routes`),
     at(`${PARAM}export const pick = (app: Hono, key: 'get' | 'post') => app[key]`),
+    // A listed file keeps its problems for now.
+    { ...at(`${HONO}export const app = new Hono()`), options: listed },
   ],
   invalid: [
     member(`${PARAM}export const a = (app: Hono) => app.get('/x', (c) => c)`, 'get'),
@@ -62,6 +65,15 @@ ruleTester.run('no-raw-route-registration', rule, {
     construct(
       `${HONO}const createRouter = (p: string, a: Hono) => a\ncreateRouter('/x', new Hono())`,
     ),
+    // `./router` here is `routes/router`, not the registry's.
+    construct(`${HONO}import { createRouter } from './router'\ncreateRouter('/x', new Hono())`),
+    // A listed file with nothing left to fix has to leave the list; other files are unaffected.
+    {
+      ...at(`${HONO}${FACTORY}export const r = createRouter('/x', new Hono())`),
+      options: listed,
+      errors: [{ messageId: 'clean' }],
+    },
+    { ...construct(`${HONO}export const app = new Hono()`), options: [{ baseline: ['other.ts'] }] },
     construct(`${HONO}import { createRouter } from './mine'\ncreateRouter('/x', new Hono())`),
   ],
 })

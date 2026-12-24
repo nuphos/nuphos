@@ -360,20 +360,26 @@ export default defineConfig([
 
   {
     // Routes are served through `createRouter()` in the ignored registry file. The baseline
-    // lists the files not migrated yet, and CI fails when one is added to it.
+    // lists the files not migrated yet: CI fails when one is added, lint when one is clean.
     files: ['src/**/*.ts'],
-    ignores: [
-      ...testSupport,
-      'src/routes/registry/router.ts',
-      ...routeLintBaseline['nuphos/no-raw-route-registration'],
-    ],
-    rules: { 'nuphos/no-raw-route-registration': 'error' },
+    ignores: [...testSupport, 'src/routes/registry/router.ts'],
+    rules: {
+      'nuphos/no-raw-route-registration': [
+        'error',
+        { baseline: routeLintBaseline['nuphos/no-raw-route-registration'] },
+      ],
+    },
   },
 
   {
     files: ['src/routes/**/*.ts'],
-    ignores: [...testSupport, ...routeLintBaseline['nuphos/no-unscoped-data-access']],
-    rules: { 'nuphos/no-unscoped-data-access': 'error' },
+    ignores: testSupport,
+    rules: {
+      'nuphos/no-unscoped-data-access': [
+        'error',
+        { baseline: routeLintBaseline['nuphos/no-unscoped-data-access'] },
+      ],
+    },
   },
 
   // Must stay last: turns off every stylistic rule Prettier owns.
