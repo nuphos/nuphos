@@ -123,7 +123,7 @@ export function useComposerMentions(
 
     if (!dismissed) dismissedAt.current = null
     setQuery(dismissed ? null : next)
-    // After a space nothing is picked yet, so Enter sends the text as typed.
+    // After a space nothing is picked yet: Enter sends the text as typed, Tab picks the first match.
     setActive(next !== null && /\s$/.test(next) ? -1 : 0)
     if (next === null || dismissed || !el || !caret) return
     const range = document.createRange()
@@ -183,7 +183,7 @@ export function useComposerMentions(
         (index) => (Math.max(index, step > 0 ? -1 : 0) + step + matches.length) % matches.length,
       )
     } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
-      if (active < 0) {
+      if (active < 0 && e.key === 'Enter') {
         setQuery(null)
 
         return false

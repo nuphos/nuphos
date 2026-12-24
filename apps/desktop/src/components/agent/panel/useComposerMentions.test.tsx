@@ -199,3 +199,11 @@ test('a space narrows the menu, Enter after it sends and Escape keeps it closed'
     assert.match(await type('and @Deploy'), /Deploy agent/, 'another @ opens the menu')
   })
 })
+
+test('Tab right after a space picks the first match instead of leaving the composer', async () => {
+  await inComposer({ teamId: 'team', sessionId: 'here' }, async (type, press) => {
+    assert.match(await type('@Deploy '), /Deploy agent/)
+    assert.equal(await press('Tab'), true, 'the menu takes Tab')
+    assert.doesNotMatch(document.body.textContent ?? '', /@Deploy/, 'the query became the mention')
+  })
+})
