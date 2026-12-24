@@ -5,24 +5,11 @@ import path from 'node:path'
 import { sessionFile } from './desktop-pool.ts'
 import { rfbInput } from './rtc-input.ts'
 
+import type { Peer } from './rtc-host.ts'
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
 import type { Duplex } from 'node:stream'
 
 type Listener = (event: SocketEvent) => void
-
-/** One viewer's WebRTC peer for the screen: rtc-host's (rtc-host.ts). */
-export type Peer = {
-  /**
-   * Offers the screen read from its own RFB connection `screen` to a viewer who got `iceServers`.
-   * What it has to say comes to `say` as JSON texts: `{"rtc":…}` for the viewer, `{"input":…}` from them.
-   */
-  start: (iceServers: unknown, screen: Duplex, say: (text: string) => void) => void
-  /** A signal from the viewer for the peer connection. */
-  signal: (rtc: unknown) => void
-  end: () => void
-  /** The viewer is connected, so its picture now comes from `screen`. */
-  readonly live: boolean
-}
 
 /** The computer-use proxy forgets a human owner 30 s after the last renewal. */
 const CONTROL_RENEW_MS = 20_000
@@ -81,6 +68,10 @@ export class VncStream implements SocketLike {
   private display = 0
   /** The peer's own connection to the screen. */
   private screen: Duplex | undefined
+  /** The connection the viewer's picture comes from: `socket`, or `screen` once WebRTC connects. */
+  private picture: Duplex | undefined
+  /** The viewer's last window fit (SetDesktopSize). */
+  private fit: Buffer | undefined
 
   constructor(
     pool: string,
@@ -116,12 +107,12 @@ export class VncStream implements SocketLike {
       if (!this.socket || !this.stillHeld()) return
       const bytes = Buffer.from(data, 'base64')
 
-      // While WebRTC carries the picture, a window fit and the input that points into it go to the
-      // connection that captures it: a Mac's screen host fits a window for its own connection alone.
-      // Until the viewer is connected it still watches this socket's picture.
-      const to = (this.peer?.live && PICTURE_INPUT.has(bytes[0] ?? 0) && this.screen) || this.socket
+      // A window fit and the input that points into it go to the connection the picture comes from:
+      // a Mac's screen host fits a window for its own connection alone.
+      if (bytes[0] === 251) this.fit = bytes
+      const to = PICTURE_INPUT.has(bytes[0]) ? this.picture : this.socket
 
-      to.write(bytes)
+      to?.write(bytes)
 
       return
     }
@@ -171,6 +162,7 @@ export class VncStream implements SocketLike {
     const socket = this.connectScreen(display)
 
     this.socket = socket
+    this.picture = socket
     socket.on('data', (chunk: Buffer) => {
       if (this.stillHeld()) this.emit('message', { data: chunk })
     })
@@ -190,10 +182,24 @@ export class VncStream implements SocketLike {
       this.screen = screen
       screen.on('close', () => this.stopPeer())
       screen.on('error', () => this.stopPeer())
-      peer.start(rtc.iceServers, screen, (data) => {
-        if (this.peer === peer) this.fromPage(data)
-      })
+      peer.start(
+        rtc.iceServers,
+        screen,
+        (data) => {
+          if (this.peer === peer) this.fromPage(data)
+        },
+        () => {
+          if (this.peer === peer) this.show(screen)
+        },
+      )
     } else this.peer?.signal(rtc)
+  }
+
+  /** The picture now comes from `picture`: the window a viewer in control has fitted is fitted there too. */
+  private show(picture: Duplex | undefined): void {
+    if (this.picture === picture) return
+    this.picture = picture
+    if (this.fit && this.renew) picture?.write(this.fit)
   }
 
   /** A text from the peer: a signal for the viewer, or the viewer's input, taken only while they hold control. */
@@ -209,7 +215,10 @@ export class VncStream implements SocketLike {
 
   /** Ends the peer and says so: a viewer still here goes back to the RFB bytes at once, not after ICE gives up. */
   private stopPeer(): void {
-    if (this.peer && this.readyState !== 3) this.emit('message', { data: '{"rtc":{"kind":"bye"}}' })
+    if (this.peer && this.readyState !== 3) {
+      this.emit('message', { data: '{"rtc":{"kind":"bye"}}' })
+      this.show(this.socket)
+    }
     this.peer?.end()
     this.peer = undefined
     this.screen?.destroy()
