@@ -5,13 +5,14 @@ import { expect, test } from 'bun:test'
 import { conversationChangesBody } from './conversation-changes'
 import { teamChangeWatcher } from './team-change-watcher'
 
+import type { BoardChange } from './board-changes'
 import type { ChangedConversation } from './conversation-changes'
 import type { ChangeStream } from 'mongodb'
 
 test('a board cursor fault leaves chat events flowing on the team SSE', async () => {
   const cursor = Object.assign(new EventEmitter(), { close: () => Promise.resolve() })
   let opened = 0
-  const subscribeBoards = teamChangeWatcher<{ teamId: string }, string>(
+  const subscribeBoards = teamChangeWatcher<{ teamId: string }, BoardChange>(
     () => {
       opened += 1
 
@@ -70,7 +71,7 @@ test('a board cursor fault leaves chat events flowing on the team SSE', async ()
 test('clients that leave at once share one cursor and never close it mid-open (#5577)', () => {
   let opened = 0
   let closed = 0
-  const subscribe = teamChangeWatcher<{ teamId: string }, string>(
+  const subscribe = teamChangeWatcher<{ teamId: string }, BoardChange>(
     () => {
       opened += 1
 

@@ -4,22 +4,27 @@ import { z } from 'zod'
 
 import { MAX_ITEMS } from '@/lib/agent/board-item-schema'
 import { startBoardRunner } from '@/lib/agent/board-runners'
+import { canEditBoard } from '@/lib/boards/visibility'
 import { nextScheduledRefresh } from '@/lib/dashboards/refresh-cadence'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
-import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
 import { normalizeCredentialSelection } from '@/routes/agent/team-scope'
 import { cadenceSchema } from '@/routes/dashboards/dashboards'
 import { assertNoEmbeddedKey } from '@/routes/dashboards/panel-code'
 import { panelCredentialAccess } from '@/routes/dashboards/panels'
 
+import { boardFilter, boardNotFound, checkBoard, loadBoard } from './board-access'
+
+import type { NuphosTeamRole } from '@/lib/identity/types'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { BoardRunner } from '@/models/boards'
 import type { Context } from 'hono'
 
 export const MAX_RUNNERS = 20
+
+const WRITE_ROLES: NuphosTeamRole[] = ['ADMINISTRATOR', 'EDITOR']
 
 const createRunnerSchema = z
   .object({
@@ -36,26 +41,12 @@ const updateRunnerSchema = createRunnerSchema
   .partial()
   .refine((input) => Object.keys(input).length > 0)
 
-const edit = requireTeamRole('ADMINISTRATOR', 'EDITOR')
-
 type RunnerContext = Context<{ Variables: TeamAuthVariables }>
 
 export const boardRunnersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
-function boardFilter(c: RunnerContext) {
-  return {
-    _id: parseObjectId(c.req.param('boardId') ?? '', 'boardId'),
-    teamId: c.get('teamId'),
-    deletedAt: { $exists: false },
-  }
-}
-
 function runnerId(c: RunnerContext) {
   return parseObjectId(c.req.param('runnerId') ?? '', 'runnerId').toHexString()
-}
-
-function boardNotFound() {
-  return new AppError(404, 'board_not_found', 'Board not found')
 }
 
 function runnerNotFound() {
@@ -79,27 +70,32 @@ function serialize(runner: BoardRunner, showCode: boolean) {
   }
 }
 
-function canEdit(c: RunnerContext) {
-  const role = c.get('teamRole')
+/** A board's runners, once `need` is allowed, and whether the caller may see their scripts. */
+async function loadRunners(c: RunnerContext, need: 'read' | 'edit' = 'read') {
+  const { board, viewer, inTeam } = await loadBoard(c, need)
 
-  return role === 'ADMINISTRATOR' || role === 'EDITOR'
+  return { runners: board.runners ?? [], canEdit: canEditBoard(board, viewer, inTeam) }
 }
 
-async function loadRunners(c: RunnerContext) {
-  const board = await boards().findOne(boardFilter(c), { projection: { runners: 1 } })
-
-  if (!board) throw boardNotFound()
-
-  return board.runners ?? []
-}
-
-async function loadRunner(c: RunnerContext) {
+async function loadRunner(c: RunnerContext, need: 'read' | 'edit' = 'read') {
   const id = runnerId(c)
-  const runner = (await loadRunners(c)).find((entry) => entry.id === id)
+  const { runners, canEdit } = await loadRunners(c, need)
+  const runner = runners.find((entry) => entry.id === id)
 
   if (!runner) throw runnerNotFound()
 
-  return runner
+  return { runner, canEdit }
+}
+
+/**
+ * A runner's script runs with its author's access, so managing one takes a team
+ * write role on top of editing the board, as a Dashboard panel's script does.
+ */
+async function checkRunnerAccess(c: RunnerContext) {
+  await checkBoard(c, 'edit')
+  if (!WRITE_ROLES.includes(c.get('teamRole'))) {
+    throw new AppError(403, 'forbidden', `Requires one of: ${WRITE_ROLES.join(', ')}`)
+  }
 }
 
 /** Credentials are always checked against whoever saves, since the runner then runs as them. */
@@ -108,14 +104,15 @@ function credentialAccess(c: RunnerContext, selection: unknown) {
 }
 
 boardRunnersRoutes.get('/', async (c) => {
-  const runners = await loadRunners(c)
+  const { runners, canEdit } = await loadRunners(c)
 
-  return c.json({ runners: runners.map((runner) => serialize(runner, canEdit(c))) })
+  return c.json({ runners: runners.map((runner) => serialize(runner, canEdit)) })
 })
 
-boardRunnersRoutes.post('/', edit, zv('json', createRunnerSchema), async (c) => {
+boardRunnersRoutes.post('/', zv('json', createRunnerSchema), async (c) => {
   const input = c.req.valid('json')
 
+  await checkRunnerAccess(c)
   await assertNoEmbeddedKey(input.code)
   const access = await credentialAccess(c, input.credentialAccess)
   const now = new Date()
@@ -157,13 +154,17 @@ boardRunnersRoutes.post('/', edit, zv('json', createRunnerSchema), async (c) => 
   return c.json(serialize(runner, true), 201)
 })
 
-boardRunnersRoutes.get('/:runnerId', async (c) =>
-  c.json(serialize(await loadRunner(c), canEdit(c))),
-)
+boardRunnersRoutes.get('/:runnerId', async (c) => {
+  const { runner, canEdit } = await loadRunner(c)
 
-boardRunnersRoutes.patch('/:runnerId', edit, zv('json', updateRunnerSchema), async (c) => {
+  return c.json(serialize(runner, canEdit))
+})
+
+boardRunnersRoutes.patch('/:runnerId', zv('json', updateRunnerSchema), async (c) => {
   const input = c.req.valid('json')
-  const current = await loadRunner(c)
+
+  await checkRunnerAccess(c)
+  const { runner: current } = await loadRunner(c, 'edit')
 
   if (input.code !== undefined) await assertNoEmbeddedKey(input.code)
   const access = await credentialAccess(
@@ -208,26 +209,29 @@ boardRunnersRoutes.patch('/:runnerId', edit, zv('json', updateRunnerSchema), asy
   return c.json(serialize(runner, true))
 })
 
-boardRunnersRoutes.delete('/:runnerId', edit, async (c) => {
+boardRunnersRoutes.delete('/:runnerId', async (c) => {
   const id = runnerId(c)
+
+  await checkRunnerAccess(c)
   const result = await boards().updateOne(
     { ...boardFilter(c), 'runners.id': id },
     { $pull: { runners: { id }, items: { id } }, $currentDate: { updatedAt: true } },
   )
 
   if (!result.matchedCount) {
-    await loadRunners(c)
+    await checkRunnerAccess(c)
     throw runnerNotFound()
   }
 
   return c.body(null, 204)
 })
 
-boardRunnersRoutes.post('/:runnerId/run', edit, async (c) => {
+boardRunnersRoutes.post('/:runnerId/run', async (c) => {
   const filter = boardFilter(c)
   const id = runnerId(c)
 
+  await checkRunnerAccess(c)
   if (await startBoardRunner(filter._id, filter.teamId, id)) return c.json({ started: true }, 202)
-  await loadRunner(c)
+  await loadRunner(c, 'edit')
   throw new AppError(409, 'board_runner_running', 'Board runner is already running')
 })

@@ -7,7 +7,9 @@ import { ACCESS_PROJECTION, generalAccessOf, isBot, isParticipant } from './db/a
 import { agentConversations } from './db/shared'
 import { teamChangeWatcher } from './team-change-watcher'
 
+import type { BoardChange } from './board-changes'
 import type { AgentConversation } from './db/shared'
+import type { NuphosTeamRole } from '@/lib/identity/types'
 import type { ChangeStreamDocument } from 'mongodb'
 
 /** What decides who hears of a change, read from the conversation as it is now. */
@@ -127,12 +129,15 @@ export const onConversationChange = teamChangeWatcher<AgentConversation, Changed
 )
 
 type SubscribeIds = (teamId: string, listener: (id: string) => void) => () => void
+type SubscribeBoards = (teamId: string, listener: (change: BoardChange) => void) => () => void
 
 type StreamDeps = {
   teamId: string
   viewerId: string
   subscribe?: (teamId: string, listener: Listener) => () => void
-  subscribeBoards?: SubscribeIds
+  /** Their team role when the stream opened; a board's own sharing is read per change. */
+  viewerRole?: NuphosTeamRole
+  subscribeBoards?: SubscribeBoards
   subscribeBoardFolders?: SubscribeIds
   isMember: () => Promise<boolean>
   heartbeatMs: number
@@ -146,6 +151,7 @@ type StreamDeps = {
 export function conversationChangesBody({
   teamId,
   viewerId,
+  viewerRole = 'VIEWER',
   subscribe,
   subscribeBoards,
   subscribeBoardFolders,
@@ -217,7 +223,8 @@ export function conversationChangesBody({
           if (member) send(`data: ${JSON.stringify(change)}\n\n`)
         })
       })
-      unsubscribeBoards = subscribeBoards?.(teamId, (boardId) => {
+      unsubscribeBoards = subscribeBoards?.(teamId, ({ boardId, readableBy }) => {
+        if (!readableBy({ userId: viewerId, role: viewerRole })) return
         void stillMember().then((member) => {
           if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
         })

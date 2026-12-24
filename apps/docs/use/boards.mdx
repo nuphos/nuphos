@@ -79,6 +79,7 @@ You can do some things yourself, right on the page. For bigger changes, go back 
 - **Reload it.** Choose **Reload** if the page looks out of date.
 - **Export it.** Choose **Export** to save a copy of the page with its current entries as one HTML file. The copy opens in any browser without Nuphos or an internet connection. It is read-only and doesn't update when the Board changes. Viewers can export too.
 - **Go back.** Choose **All Boards** to return to the list.
+- **Choose who sees it.** Open the sharing menu next to the Board's name and pick **Team**, **Private** or **Specific members**. See [Who can see and edit](#who-can-see-and-edit).
 - **Delete it.** Choose **Delete Board** and confirm. The Board and its entries are removed for everyone on the team.
 
 ### In the chat
@@ -128,7 +129,22 @@ To create, rename, move or delete Boards or manage folders, use the desktop app 
 
 ## Who can see and edit
 
-Every Board is visible to the whole team. There is no private Board.
+A Board is shared with the whole team unless the member who holds it narrows that. To change it, open the Board on desktop and use the sharing menu next to its name.
+
+| Sharing | Who can open it | Who can change it |
+|---|---|---|
+| **Team** | Everyone on the team. This is the default. | Editors and Administrators. |
+| **Private** | Only you. | Only you. |
+| **Specific members** | You and the members you pick. | You, and the members you give **Can edit**. The rest get **Can view**. |
+
+You hold the Boards you create, including the ones a Bot or Task of yours creates. Only the holder can change who a Board is shared with, and only the holder can delete a Board that isn't shared with the team. If the holder leaves the team, its Administrators take the Board over.
+
+- **Any member can keep a Board private or share it with specific members**, including a Viewer. Sharing a Board with the whole team needs an Editor or Administrator.
+- **Can edit works whatever the member's role.** A Viewer you give **Can edit** can change that Board's entries, rename it and move it. Seeing, changing or running a runner's script still needs an Editor or Administrator.
+- **A Board that isn't shared with you doesn't exist for you.** It's missing from your list, and its link shows a Board that can't be found.
+- **A Bot reaches what its owner reaches.** A Bot or Task can only read and change the Boards its owner can open.
+
+On a Board shared with the team, your role decides what you can do:
 
 | Role | What it can do |
 |---|---|
@@ -139,7 +155,7 @@ Every Board is visible to the whole team. There is no private Board.
 See [Members and roles](/team/members-and-roles) for the full list.
 
 <Warning>
-Anyone on your team can read a Board and its entries. Don't put passwords, API keys, tokens or other secrets in a Board. Don't ask a Bot to put them there either.
+Everyone a Board is shared with can read it and its entries, and that is your whole team unless you make it private or pick specific members. Don't put passwords, API keys, tokens or other secrets in a Board. Don't ask a Bot to put them there either.
 </Warning>
 
 A Board's page runs in an isolated sandbox with no internet access. It can't load images, fonts, scripts or data from the web, and it can't open pop-ups or submit forms. A page that needs live data from the web can't get it by itself. Ask a Bot to put the data into the Board's entries instead.
@@ -148,7 +164,7 @@ A Board's page runs in an isolated sandbox with no internet access. It can't loa
 
 - **Create a Board from the Boards list.** Boards come from a Bot, a Task or **Save to Boards**.
 - **Edit a Board's page by hand.** Ask a Bot to change the layout.
-- **Make a private Board.** Every Board is visible to the whole team.
+- **Change sharing on mobile.** iPhone, iPad and Android only show the Boards shared with you, but the sharing menu is on desktop.
 - **Nest folders.** Folders have one level.
 - **Pin Boards or set a custom order on desktop.** The desktop list is sorted by name. On iPhone, iPad and Android, Editors and Administrators can pin or unpin Boards, and the list follows the team's shared order.
 - **Save a page larger than 500 KB.**

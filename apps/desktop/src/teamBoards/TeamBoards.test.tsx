@@ -12,14 +12,17 @@ const noop = () => {
 }
 const subscribe = () => noop
 let folders: { id: string; name: string }[] | null = [{ id: 'planning', name: 'Planning' }]
+// A backend from before Boards had visibility: no board says who sees it or what you may do.
+const legacyBoards: Record<string, unknown>[] = [
+  { ...summary, id: 'nested', title: 'Nested board', folderId: 'planning' },
+  { ...summary, id: 'orphan', title: 'Orphan board', folderId: 'missing' },
+]
+let boards = legacyBoards
 
 mock.module('../api', () => ({
   api: {
     onTeamBoardChanges: subscribe,
-    teamBoardsList: async () => [
-      { ...summary, id: 'nested', title: 'Nested board', folderId: 'planning' },
-      { ...summary, id: 'orphan', title: 'Orphan board', folderId: 'missing' },
-    ],
+    teamBoardsList: async () => boards,
     teamBoardFolders: async () => folders,
   },
   parseAtlasError: () => ({}),
@@ -67,7 +70,7 @@ for (const mode of ['editor', 'viewer', 'legacy']) {
       await act(async () => {
         root.render(
           <QueryClientProvider client={client}>
-            <TeamBoardsList teamId="team" canEdit={mode !== 'viewer'} onOpenBoard={noop} />
+            <TeamBoardsList teamId="team" teamWriter={mode !== 'viewer'} onOpenBoard={noop} />
           </QueryClientProvider>,
         )
       })
@@ -100,6 +103,61 @@ for (const mode of ['editor', 'viewer', 'legacy']) {
     }
   })
 }
+
+test("a Board that is not the team's carries its mark, and its own access decides who moves it", async () => {
+  const client = new QueryClient()
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  folders = [{ id: 'planning', name: 'Planning' }]
+  boards = [
+    { ...summary, id: 'mine', title: 'Mine', visibility: 'private', access: 'edit' },
+    { ...summary, id: 'shared', title: 'Shared', visibility: 'members', access: 'view' },
+    { ...summary, id: 'team', title: 'Everyone', visibility: 'team', access: 'view' },
+  ]
+
+  try {
+    // A Viewer: no folder of the team's to manage, yet the private Board is theirs to move.
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <TeamBoardsList teamId="team" teamWriter={false} onOpenBoard={noop} />
+        </QueryClientProvider>,
+      )
+    })
+    await act(async () => {
+      await client.refetchQueries()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    const row = (title: string) => {
+      const item = [...container.querySelectorAll('li')].find((li) =>
+        li.textContent.includes(title),
+      )
+
+      assert.ok(item, title)
+
+      return {
+        mark: item.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
+        movable: Boolean(item.querySelector('[role="combobox"]')),
+      }
+    }
+
+    assert.deepEqual(row('Mine'), { mark: 'Private', movable: true })
+    assert.deepEqual(row('Shared'), { mark: 'Specific members', movable: false })
+    assert.deepEqual(row('Everyone'), { mark: null, movable: false })
+    assert.equal(
+      [...container.querySelectorAll('button')].some((b) => b.textContent === 'New folder'),
+      false,
+    )
+  } finally {
+    boards = legacyBoards
+    await act(async () => root.unmount())
+    client.clear()
+    container.remove()
+  }
+})
 
 test('only the opaque board frame presenting the document nonce gets a port', async () => {
   const container = dom.document.createElement('div')

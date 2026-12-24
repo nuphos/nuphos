@@ -1,5 +1,7 @@
 import { config } from '@/config'
 import { ITEM_DATA_BYTES, itemDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
+import { creatorInTeam } from '@/lib/boards/holder'
+import { ACCESS_PROJECTION, canEditBoard } from '@/lib/boards/visibility'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
 import { emittedJson } from '@/lib/dashboards/exec/runtime-run'
 import { authorUnavailable, runScript } from '@/lib/dashboards/exec/scheduler'
@@ -8,6 +10,7 @@ import { getTeamMembership } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 import { boards } from '@/models/boards'
 
+import type { BoardAccessFields } from '@/lib/boards/visibility'
 import type { BoardItem, BoardRunner } from '@/models/boards'
 import type { ObjectId } from 'mongodb'
 
@@ -26,6 +29,8 @@ type Claimed = {
   boardId: ObjectId
   teamId: string
   runner: BoardRunner
+  /** Who sees and edits the board, as it was when the run was claimed. */
+  access: BoardAccessFields
   lease: Date
   previous?: BoardItem
 }
@@ -54,6 +59,7 @@ async function claimRunner(
     {
       projection: {
         teamId: 1,
+        ...ACCESS_PROJECTION,
         items: { $elemMatch: { id: runnerId } },
         runners: { $elemMatch: { id: runnerId } },
       },
@@ -64,7 +70,10 @@ async function claimRunner(
   // An $elemMatch projection drops `items` when the runner's item was deleted.
   const [previous] = board?.items ?? []
 
-  return runner ? { boardId, teamId, runner, lease, previous } : null
+  if (!board || !runner) return null
+  const { createdBy, visibility, members } = board
+
+  return { boardId, teamId, runner, access: { createdBy, visibility, members }, lease, previous }
 }
 
 function successData(output: unknown): string {
@@ -156,13 +165,21 @@ async function writeItem({ boardId, teamId, runner, lease }: Claimed, dataJson: 
 
 /** Never throws for a script failure: that is written into the item. */
 async function run(claimed: Claimed): Promise<void> {
-  const { boardId, teamId, runner, previous } = claimed
+  const { boardId, teamId, runner, access, previous } = claimed
   let dataJson: string
 
   try {
     const membership = await getTeamMembership(runner.authoredBy, teamId)
 
-    if (membership?.role !== 'ADMINISTRATOR' && membership?.role !== 'EDITOR') {
+    const author = membership && { userId: runner.authoredBy, role: membership.role }
+
+    // The script runs as its author: a team write role, as for a Dashboard panel, and
+    // only while they may still edit the board it writes to.
+    if (
+      !author ||
+      author.role === 'VIEWER' ||
+      !canEditBoard(access, author, await creatorInTeam(teamId, access, author))
+    ) {
       throw authorUnavailable(Boolean(membership))
     }
     // Without a `claim`, runScript always returns a result or throws.

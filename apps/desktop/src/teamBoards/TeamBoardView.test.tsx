@@ -16,6 +16,7 @@ const downloads: ArtifactVersion[] = []
 const failures: string[] = []
 let title = 'Launch plan'
 let offline = false
+let sharing: Record<string, unknown> = {}
 
 mock.module('../api', () => ({
   api: {
@@ -27,6 +28,7 @@ mock.module('../api', () => ({
       html: '<p>Example</p>',
       createdAt: now,
       updatedAt: now,
+      ...sharing,
     }),
     teamBoardItems: async () => {
       if (offline) throw new Error('offline')
@@ -86,7 +88,13 @@ test('a Viewer can export the Board with its latest items, and a failed read sav
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <TeamBoardView teamId="team" boardId="board" canEdit={false} onBack={noop} />
+          <TeamBoardView
+            teamId="team"
+            boardId="board"
+            currentUserId="me"
+            teamWriter={false}
+            onBack={noop}
+          />
         </QueryClientProvider>,
       )
     })
@@ -118,4 +126,92 @@ test('a Viewer can export the Board with its latest items, and a failed read sav
     client.clear()
     container.remove()
   }
+})
+
+async function toolbar(teamWriter: boolean, board: Record<string, unknown>) {
+  const client = new QueryClient()
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  sharing = board
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <TeamBoardView
+            teamId="team"
+            boardId="board"
+            currentUserId="me"
+            teamWriter={teamWriter}
+            onBack={noop}
+          />
+        </QueryClientProvider>,
+      )
+    })
+    await act(settle)
+    const has = (selector: string) => Boolean(container.querySelector(selector))
+
+    return {
+      rename: has('[title="Launch plan — click to rename"]'),
+      remove: has('button[aria-label="Delete Board"]'),
+      share: has('button[aria-label="Who can see this Board"]'),
+      label: ['Private', 'Team', 'Specific members'].find((label) =>
+        [...container.querySelectorAll('span, button')].some(
+          (node) => node.textContent.trim() === label,
+        ),
+      ),
+    }
+  } finally {
+    sharing = {}
+    await act(async () => root.unmount())
+    client.clear()
+    container.remove()
+  }
+}
+
+test('the Board itself, not the team role, says who renames, deletes and shares it', async () => {
+  // A Viewer holding a private Board does everything with it.
+  assert.deepEqual(
+    await toolbar(false, {
+      visibility: 'private',
+      createdBy: 'me',
+      access: 'edit',
+      canShare: true,
+      canDelete: true,
+    }),
+    { rename: true, remove: true, share: true, label: 'Private' },
+  )
+  // An Editor named with view access on someone else's Board only reads it.
+  assert.deepEqual(
+    await toolbar(true, {
+      visibility: 'members',
+      createdBy: 'someone',
+      members: [{ userId: 'me', access: 'view' }],
+      access: 'view',
+      canShare: false,
+      canDelete: false,
+    }),
+    { rename: false, remove: false, share: false, label: 'Specific members' },
+  )
+  // A named member who may edit changes the Board, yet only its holder deletes or shares it.
+  assert.deepEqual(
+    await toolbar(false, {
+      visibility: 'members',
+      createdBy: 'someone',
+      members: [{ userId: 'me', access: 'edit' }],
+      access: 'edit',
+      canShare: false,
+      canDelete: false,
+    }),
+    { rename: true, remove: false, share: false, label: 'Specific members' },
+  )
+  // A backend that names no access: the team role decides, and the Board is the team's.
+  assert.deepEqual(await toolbar(true, {}), {
+    rename: true,
+    remove: true,
+    share: false,
+    label: 'Team',
+  })
 })
