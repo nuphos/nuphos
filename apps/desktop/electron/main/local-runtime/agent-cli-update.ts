@@ -5,11 +5,11 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
 import { homeOf } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_PROVIDERS, findAgentCli } from './agent-cli.ts'
+import { npmLatest } from './agent-update-request.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
 const UPDATE_TIMEOUT_MS = 5 * 60_000
-const LATEST_TIMEOUT_MS = 10_000
 const LATEST_TTL_MS = 60 * 60_000
 /** Grok Build, OpenCode and DeepSeek Harness update on their own, so Nuphos offers no update. */
 const NPM_PACKAGE: Partial<Record<LocalAgentProvider, string>> = {
@@ -47,27 +47,19 @@ export function updateAgentCli(
 let latest: { at: number; versions: Promise<Partial<Record<LocalAgentProvider, string>>> } | null =
   null
 
-async function npmLatest(provider: LocalAgentProvider): Promise<string | undefined> {
+async function latestVersion(provider: LocalAgentProvider): Promise<string | undefined> {
   const name = NPM_PACKAGE[provider]
 
-  if (!name) return
-  try {
-    const response = await fetch(`https://registry.npmjs.org/${name}/latest`, {
-      signal: AbortSignal.timeout(LATEST_TIMEOUT_MS),
-    })
-    const body = response.ok ? ((await response.json()) as { version?: unknown }) : {}
-
-    return typeof body.version === 'string' ? body.version : undefined
-  } catch {
-    return
-  }
+  return name ? ((await npmLatest(name)) ?? undefined) : undefined
 }
 
 /** Each CLI's newest release, for the update hint only: a failure just shows no hint. */
 export function latestAgentCliVersions(): Promise<Partial<Record<LocalAgentProvider, string>>> {
   if (!latest || Date.now() - latest.at > LATEST_TTL_MS) {
     const versions = Promise.all(
-      LOCAL_AGENT_PROVIDERS.map(async (provider) => [provider, await npmLatest(provider)] as const),
+      LOCAL_AGENT_PROVIDERS.map(
+        async (provider) => [provider, await latestVersion(provider)] as const,
+      ),
     ).then((entries) => Object.fromEntries(entries.filter(([, version]) => version)))
 
     latest = { at: Date.now(), versions }

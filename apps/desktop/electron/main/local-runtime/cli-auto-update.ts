@@ -4,6 +4,7 @@
 // Desktop it does not wait for idle minutes: a computer several agents use is free between turns
 // but never for long (#4210).
 // `nuphos update` installs it and restarts the service the host runs under, also for Update.
+// The same switch keeps the agent CLIs npm installed current (agent-update-request.ts).
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -11,12 +12,17 @@ import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { DEFAULT_AUTO_INSTALL, parseAutoInstall, shouldAutoInstall } from '../auto-update.ts'
+import {
+  DEFAULT_AUTO_INSTALL,
+  newerRelease,
+  parseAutoInstall,
+  shouldAutoInstall,
+} from '../auto-update.ts'
 
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
 
-import type { AppUpdateStatus } from './app-update-request.ts'
 import type { AutoInstallPreferences } from '../auto-update.ts'
+import type { AppUpdateStatus } from './app-update-request.ts'
 
 export const CLI_UPDATE_CHECK_MS = 15 * 60_000
 
@@ -36,17 +42,6 @@ export function readCliAutoInstall(home: string): AutoInstallPreferences {
   }
 }
 
-/** Whether `candidate` is a newer `major.minor.patch` than `current`. */
-export function newerRelease(candidate: string, current: string): boolean {
-  const release = /^\d+\.\d+\.\d+$/u
-
-  if (!release.test(candidate) || !release.test(current)) return false
-  // As one number: each part below 100 000, which a release never reaches.
-  const value = (v: string) => v.split('.').reduce((sum, part) => sum * 100_000 + Number(part), 0)
-
-  return value(candidate) > value(current)
-}
-
 export type CliAutoUpdateDeps = {
   /** The CLI this host runs (`NUPHOS_CLI_VERSION`). */
   version: string
@@ -56,6 +51,8 @@ export type CliAutoUpdateDeps = {
   busy: () => Promise<boolean>
   /** Starts `nuphos update`; false when it could not start. */
   update: () => Promise<boolean>
+  /** Updates the outdated agent CLIs, when `nuphos update` did not start. */
+  updateAgents?: () => Promise<void>
 }
 
 /** One check: starts `nuphos update` and returns the release when it is time to. */
@@ -86,12 +83,18 @@ export async function checkCliUpdate(deps: CliAutoUpdateDeps): Promise<string | 
 }
 
 /** A check on the timer: whatever goes wrong is logged, never thrown at the host. */
-export function tickCliUpdate(deps: CliAutoUpdateDeps): Promise<string | null> {
-  return checkCliUpdate(deps).catch((error: unknown) => {
+export async function tickCliUpdate(deps: CliAutoUpdateDeps): Promise<string | null> {
+  try {
+    const release = await checkCliUpdate(deps)
+
+    if (!release && readCliAutoInstall(deps.home).enabled) await deps.updateAgents?.()
+
+    return release
+  } catch (error) {
     console.error(`Could not check for a Nuphos update: ${String(error)}`)
 
     return null
-  })
+  }
 }
 
 function readTried(file: string): string {
@@ -133,19 +136,6 @@ export function checkInterval(env: NodeJS.ProcessEnv): number {
   return Number.isFinite(seconds) && seconds > 0
     ? Math.max(5, Math.floor(seconds)) * 1_000
     : CLI_UPDATE_CHECK_MS
-}
-
-export function startCliAutoUpdate(
-  deps: CliAutoUpdateDeps,
-  every = CLI_UPDATE_CHECK_MS,
-): () => void {
-  const timer = setInterval(() => void tickCliUpdate(deps), every)
-
-  timer.unref()
-
-  return () => {
-    clearInterval(timer)
-  }
 }
 
 /** Gives the backend's `update` request to `update`, and every other request to `handle`. */
@@ -221,6 +211,7 @@ export function writeCliAutoInstall(home: string, value: unknown): AutoInstallPr
 export function cliAutoUpdate(
   apiUrl: () => string,
   changed: () => void,
+  updateAgents?: (busy: () => Promise<boolean>) => Promise<void>,
   env = process.env,
   run = { latest: () => latestCliRelease(apiUrl()), update: runCliUpdate },
 ) {
@@ -244,16 +235,16 @@ export function cliAutoUpdate(
 
   if (self) {
     void read().catch(() => null)
-    startCliAutoUpdate(
-      {
-        version: self.version,
-        home: self.home,
-        latest: read,
-        busy: () => activity.refresh(),
-        update: () => run.update(self.exe),
-      },
-      checkInterval(env),
-    )
+    const deps: CliAutoUpdateDeps = {
+      version: self.version,
+      home: self.home,
+      latest: read,
+      busy: () => activity.refresh(),
+      update: () => run.update(self.exe),
+      updateAgents: updateAgents && (() => updateAgents(() => activity.refresh())),
+    }
+
+    setInterval(() => void tickCliUpdate(deps), checkInterval(env)).unref()
   }
 
   return {

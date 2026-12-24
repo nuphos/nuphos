@@ -5304,7 +5304,7 @@
   "Up to {n} vCPU running": "ทำงานได้สูงสุด {n} vCPU",
   "Up-to-date": "อัปเดตล่าสุด",
   "Update": "อัปเดต",
-  "Update Nuphos on this computer to the newest release when nothing is running on it. The update restarts Nuphos on it.": "อัปเดต Nuphos บนคอมพิวเตอร์เครื่องนี้เป็นรุ่นล่าสุดเมื่อไม่มีอะไรทำงานอยู่ การอัปเดตจะรีสตาร์ต Nuphos บนเครื่องนี้",
+  "Update Nuphos on this computer when nothing is running on it, and on a computer that runs the Nuphos CLI, also the runtimes installed with npm. An update restarts what it updated.": "อัปเดต Nuphos บนคอมพิวเตอร์เครื่องนี้เมื่อไม่มีสิ่งใดกำลังทำงาน และบนเครื่องที่รัน Nuphos CLI จะอัปเดต รันไทม์ที่ติดตั้งด้วย npm ด้วย การอัปเดตจะรีสตาร์ตส่วนที่ถูกอัปเดต",
   "Update and restart": "อัปเดตและรีสตาร์ท",
   "Update available": "มีอัปเดต",
   "Update failed": "อัปเดตไม่สำเร็จ",

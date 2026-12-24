@@ -56,3 +56,14 @@ export function idleThreshold(env: NodeJS.ProcessEnv): number {
     ? Math.max(30, Math.floor(seconds))
     : AUTO_INSTALL_IDLE_SECONDS
 }
+
+/** Whether `candidate` is a newer `major.minor.patch` than `current`. */
+export function newerRelease(candidate: string, current: string): boolean {
+  const release = /^\d+\.\d+\.\d+$/u
+
+  if (!release.test(candidate) || !release.test(current)) return false
+  // As one number: each part below 100 000, which a release never reaches.
+  const value = (v: string) => v.split('.').reduce((sum, part) => sum * 100_000 + Number(part), 0)
+
+  return value(candidate) > value(current)
+}
