@@ -8,7 +8,12 @@ const tsconfigRootDir = import.meta.dirname
 export const typedSettings = {
   languageOptions: {
     parser: tseslint.parser,
-    parserOptions: { project: './tsconfig.json', tsconfigRootDir },
+    parserOptions: {
+      project: './tsconfig.json',
+      tsconfigRootDir,
+      // With `CI` set the parser would type-check `file.ts` from disk, not the case's code.
+      disallowAutomaticSingleRunInference: true,
+    },
   },
 }
 
