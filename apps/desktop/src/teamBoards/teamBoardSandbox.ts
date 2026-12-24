@@ -3,6 +3,7 @@
 // board's items only through one MessagePort the host hands over after load.
 import {
   artifactBootstrap,
+  readArtifactFrameMessage,
   withArtifactHead,
 } from '../components/agent/artifacts/artifactSandbox.ts'
 import { stripResourceHints } from '../components/agent/artifacts/resourceHints.ts'
@@ -81,4 +82,22 @@ export function readTeamBoardRequest(data: unknown): TeamBoardRequest | null {
   if (typeof id !== 'number' || typeof op !== 'string' || !OPS.has(op)) return null
 
   return { id, op: op as TeamBoardOp, args: Array.isArray(args) ? args : [] }
+}
+
+/**
+ * A web page the board asked the app to open, or null. The frame has no allow-popups, so the
+ * bootstrap turns a clicked link and `window.open` into an `open` message instead; only http
+ * and https go on to the browser.
+ */
+export function readTeamBoardLink(data: unknown, nonce: string): string | null {
+  const message = readArtifactFrameMessage(data, nonce)
+
+  if (message?.type !== 'open') return null
+  try {
+    const url = new URL(message.message)
+
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
 }
