@@ -18,7 +18,6 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.Words
 import ai.nuphos.android.model.BotFaces
 import ai.nuphos.android.model.botsList
 import ai.nuphos.android.model.ConversationScope
@@ -91,7 +90,7 @@ class AgentStore(
     fun taskState(row: AgentConversation, now: Double = RuntimeObservation.now()): TaskState {
         if (row.isWaiting) return TaskState.Waiting
         val observed = historyObservation(row)?.takeIf { it.runtime.fresh(now) }
-        val running = if (observed != null) observed.label(now) == Words(R.string.convtext_status_running)
+        val running = if (observed != null) observed.label(now) == HistoryStatus.Indicator.Running
             else row.activeRun != null && row.activeRun != JsonValue.Null
         return if (running) TaskState.Running else TaskState.Idle
     }
