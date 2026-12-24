@@ -219,7 +219,7 @@ export const Sidebar = memo(function Sidebar({
           />
           {teamView ? (
             <SidebarTeamPages
-              openSessionId={agentSessionId}
+              openSessionId={chatShown ? agentSessionId : null}
               page={sidebarPage}
               onPage={changeSidebarPage}
               sections={sidebarSections}

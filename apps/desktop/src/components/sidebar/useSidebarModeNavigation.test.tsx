@@ -320,3 +320,65 @@ test('an open chat whose row is not listed yet does not pull the sidebar back fr
     }
   }
 })
+
+test('a chat reopened after the Inbox covered it moves the sidebar to its page again', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  let change: ((page: SidebarPage) => void) | undefined
+  // Sidebar passes no open chat while the Inbox covers it, and its row stops being active.
+  const Probe = ({ shown }: { shown: boolean }) => {
+    change = useSidebarModeNavigation(
+      onPage,
+      [
+        {
+          title: 'Channels',
+          items: [
+            { key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: shown },
+          ],
+        },
+        { title: 'Tasks', items: [], loading: true },
+      ],
+      {
+        scope: { kind: 'team', teamId: 'team-reopened' },
+        active: shown ? 'team.agent-conversation' : 'team.inbox',
+        onSelect: () => {},
+      } as never,
+      ref,
+      shown ? 'bot-chat' : null,
+    )
+
+    return null
+  }
+
+  try {
+    await act(() => root.render(createElement(Probe, { shown: true })))
+    change!(2)
+    await act(() => root.render(createElement(Probe, { shown: false })))
+    await act(() => root.render(createElement(Probe, { shown: true })))
+    assert.deepEqual(pages, [0, 2, 0])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
