@@ -12,16 +12,24 @@ import {
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
 import { agentStreamErrorFrame } from './errors'
-import {
-  agentRunFrameType,
-  classifyRunOutcome,
-  recordAgentRunFinished,
-  recordAgentRunPhase,
-} from './run-metrics'
+import { classifyRunOutcome, recordAgentRunFinished, recordAgentRunPhase } from './run-metrics'
 import { listInFlightAgentRuns, scheduleAgentRunCleanup } from './run-registry'
 import { traceAgentChatEvent, traceAgentChatRefusal } from './trace'
 
 import type { AgentRun } from './types'
+
+/** The frame's event type: `comment` for SSE keep-alives, `malformed` for a non-JSON data frame. */
+export function agentRunFrameType(frame: string): string | undefined {
+  if (frame.startsWith(':')) return 'comment'
+  if (!frame.startsWith('data: ')) return undefined
+  try {
+    const payload = JSON.parse(frame.slice('data: '.length).trimEnd()) as { type?: unknown }
+
+    return typeof payload.type === 'string' ? payload.type : undefined
+  } catch {
+    return 'malformed'
+  }
+}
 
 export function appendAgentRunFrame(run: AgentRun, frame: string) {
   // Drop late frames (buffered chunks after an abort) once the run is done.

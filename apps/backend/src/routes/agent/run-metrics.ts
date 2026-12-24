@@ -5,6 +5,7 @@ import {
   AGENT_TURN_COMPLETE_EVENT,
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
+import { agentRunFrameType } from './run-frames'
 
 import type { AgentRun } from './types'
 
@@ -41,18 +42,6 @@ export function recordAgentRunPhase(previousPhase: string | undefined, durationM
   if (previousPhase === undefined || durationMs < 0) return
 
   metricsRegistry().agentRunPhaseDuration.record(durationMs / 1000, { phase: previousPhase })
-}
-
-export function agentRunFrameType(frame: string): string | undefined {
-  if (frame.startsWith(':')) return 'comment'
-  if (!frame.startsWith('data: ')) return undefined
-  try {
-    const payload = JSON.parse(frame.slice('data: '.length).trimEnd()) as { type?: unknown }
-
-    return typeof payload.type === 'string' ? payload.type : undefined
-  } catch {
-    return 'malformed'
-  }
 }
 
 /**
