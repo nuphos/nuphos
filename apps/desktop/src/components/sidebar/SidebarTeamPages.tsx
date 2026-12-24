@@ -8,6 +8,7 @@ import { SidebarPageList } from './SidebarPageList'
 import { SidebarPageTabs } from './SidebarPageTabs'
 import { SidebarSwipePages } from './SidebarSwipePages'
 import { countUnreadTasks } from './unread-task-count'
+import { useBotPostNotifications } from './use-bot-post-notifications'
 import { useInboxBadge } from './use-inbox-badge'
 import { useSidebarModeNavigation } from './useSidebarModeNavigation'
 
@@ -38,6 +39,8 @@ export function SidebarTeamPages({
       .map((item) => item.key),
   ).size
   const inboxCount = useInboxBadge(listProps.scope.teamId)
+
+  useBotPostNotifications(listProps.scope.teamId)
   const total = botCount + count + inboxCount
 
   useEffect(() => {
