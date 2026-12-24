@@ -99,6 +99,7 @@ internal fun TaskSummarySheet(
     allowed: () -> Boolean,
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
+    onLink: (String) -> Unit,
     /** A Bot's card: with one, this is the Bot's details, its dispatched Tasks listed right after its questions. */
     lead: (@Composable () -> Unit)? = null,
     /** Under Needs your input: what the Bot may use, as iOS `AgentSummaryPanel.access`. */
@@ -222,6 +223,7 @@ internal fun TaskSummarySheet(
                         onForm = { if (allowed()) inbox.answer(selected, it, scope) },
                         failure = inbox.failures[selected.id],
                         onConnect = { connect(selected) },
+                        onLink = onLink,
                     )
                 }
             } else {
