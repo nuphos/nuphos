@@ -95,6 +95,7 @@ test('a Bot’s post in a chat the viewer watches raises a system notification',
             onPage: () => {},
             sections: [],
             onScroll: () => {},
+            openSessionId: null,
             listProps: {
               scope: { kind: 'team', teamId: TEAM },
               active: '',

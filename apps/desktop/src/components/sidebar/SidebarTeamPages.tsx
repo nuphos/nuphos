@@ -23,12 +23,14 @@ export function SidebarTeamPages({
   sections,
   listProps,
   onScroll,
+  openSessionId,
 }: {
   page: SidebarPage
   onPage: (page: SidebarPage) => void
   sections: Section[]
   listProps: Omit<ComponentProps<typeof SidebarSectionList>, 'sections'>
   onScroll: UIEventHandler<HTMLElement>
+  openSessionId: string | null
 }) {
   // An open question counts on the Inbox alone, not again on the Bot or Task that asked.
   const count = countUnreadTasks(sections)
@@ -49,7 +51,7 @@ export function SidebarTeamPages({
   // Signing out or leaving the team view must not leave the last count on the Dock.
   useEffect(() => () => void api.appSetDockBadge(0).catch(() => {}), [])
   const pages = useRef<HTMLDivElement>(null)
-  const changePage = useSidebarModeNavigation(onPage, sections, listProps, pages)
+  const changePage = useSidebarModeNavigation(onPage, sections, listProps, pages, openSessionId)
   const row = useRef<HTMLDivElement>(null)
   const content = (index: 0 | 1) => (
     <SidebarPageList page={index} sections={sections} listProps={listProps} onScroll={onScroll} />
