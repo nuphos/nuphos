@@ -349,9 +349,7 @@ test('a chat reopened after the Inbox covered it moves the sidebar to its page a
       [
         {
           title: 'Channels',
-          items: [
-            { key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: shown },
-          ],
+          items: [{ key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: shown }],
         },
         { title: 'Tasks', items: [], loading: true },
       ],
