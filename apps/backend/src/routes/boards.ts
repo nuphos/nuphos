@@ -72,7 +72,7 @@ type BoardSummaryFields = Pick<
   | keyof typeof ACCESS_PROJECTION
 >
 
-function summary(board: BoardSummaryFields, viewer: BoardViewer, inTeam = true) {
+function summary(board: BoardSummaryFields, viewer: BoardViewer, inTeam: boolean) {
   return {
     id: board._id.toHexString(),
     title: board.title,
@@ -132,10 +132,13 @@ boardsRoutes.post('/', zv('json', boardSchema), async (c) => {
   const teamId = c.get('teamId')
   const viewer = viewerOf(c)
   // A new board is its creator's to share: the team's takes a team write role.
-  const sharing = await sharingUpdate(teamId, { createdBy: viewer.userId }, viewer, {
-    visibility,
-    members,
-  })
+  const sharing = await sharingUpdate(
+    teamId,
+    { createdBy: viewer.userId },
+    viewer,
+    { visibility, members },
+    true,
+  )
 
   await checkBot(c, input.botId)
   const now = new Date()
@@ -154,7 +157,8 @@ boardsRoutes.post('/', zv('json', boardSchema), async (c) => {
     boards().insertOne(board, { session }),
   )
 
-  return c.json({ ...summary(board, viewer), html: board.html }, 201)
+  // The caller holds the board they just created.
+  return c.json({ ...summary(board, viewer, true), html: board.html }, 201)
 })
 
 boardsRoutes.get('/:boardId', async (c) => {

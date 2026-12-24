@@ -33,70 +33,70 @@ describe('board visibility', () => {
   test('a board with no visibility stored is a team board, as before', () => {
     expect(visibilityOf(legacy)).toBe('team')
     for (const board of [legacy, team]) {
-      for (const role of ROLES) expect(canReadBoard(board, as('other', role))).toBe(true)
-      expect(canEditBoard(board, as('other', 'ADMINISTRATOR'))).toBe(true)
-      expect(canEditBoard(board, as('other', 'EDITOR'))).toBe(true)
-      expect(canDeleteBoard(board, as('other', 'EDITOR'))).toBe(true)
-      expect(canEditBoard(board, as('other', 'VIEWER'))).toBe(false)
-      expect(canDeleteBoard(board, as('other', 'VIEWER'))).toBe(false)
+      for (const role of ROLES) expect(canReadBoard(board, as('other', role), true)).toBe(true)
+      expect(canEditBoard(board, as('other', 'ADMINISTRATOR'), true)).toBe(true)
+      expect(canEditBoard(board, as('other', 'EDITOR'), true)).toBe(true)
+      expect(canDeleteBoard(board, as('other', 'EDITOR'), true)).toBe(true)
+      expect(canEditBoard(board, as('other', 'VIEWER'), true)).toBe(false)
+      expect(canDeleteBoard(board, as('other', 'VIEWER'), true)).toBe(false)
     }
     // Its creator gets nothing more than their role on a team board.
-    expect(canEditBoard(team, as(owner, 'VIEWER'))).toBe(false)
+    expect(canEditBoard(team, as(owner, 'VIEWER'), true)).toBe(false)
   })
 
   test('a private board is its creator’s alone, whatever anyone’s role', () => {
-    expect(canReadBoard(secret, as(owner, 'VIEWER'))).toBe(true)
-    expect(canEditBoard(secret, as(owner, 'VIEWER'))).toBe(true)
-    expect(canDeleteBoard(secret, as(owner, 'VIEWER'))).toBe(true)
+    expect(canReadBoard(secret, as(owner, 'VIEWER'), true)).toBe(true)
+    expect(canEditBoard(secret, as(owner, 'VIEWER'), true)).toBe(true)
+    expect(canDeleteBoard(secret, as(owner, 'VIEWER'), true)).toBe(true)
     for (const role of ROLES) {
-      expect(canReadBoard(secret, as('other', role))).toBe(false)
-      expect(canEditBoard(secret, as('other', role))).toBe(false)
-      expect(canDeleteBoard(secret, as('other', role))).toBe(false)
+      expect(canReadBoard(secret, as('other', role), true)).toBe(false)
+      expect(canEditBoard(secret, as('other', role), true)).toBe(false)
+      expect(canDeleteBoard(secret, as('other', role), true)).toBe(false)
     }
   })
 
   test('a named member reads, and edits only with the edit grant', () => {
     for (const role of ROLES) {
-      expect(canReadBoard(named, as('reader', role))).toBe(true)
-      expect(canEditBoard(named, as('reader', role))).toBe(false)
-      expect(canReadBoard(named, as('writer', role))).toBe(true)
-      expect(canEditBoard(named, as('writer', role))).toBe(true)
-      expect(canDeleteBoard(named, as('writer', role))).toBe(false)
-      expect(canReadBoard(named, as('other', role))).toBe(false)
+      expect(canReadBoard(named, as('reader', role), true)).toBe(true)
+      expect(canEditBoard(named, as('reader', role), true)).toBe(false)
+      expect(canReadBoard(named, as('writer', role), true)).toBe(true)
+      expect(canEditBoard(named, as('writer', role), true)).toBe(true)
+      expect(canDeleteBoard(named, as('writer', role), true)).toBe(false)
+      expect(canReadBoard(named, as('other', role), true)).toBe(false)
     }
-    expect(canDeleteBoard(named, as(owner, 'VIEWER'))).toBe(true)
+    expect(canDeleteBoard(named, as(owner, 'VIEWER'), true)).toBe(true)
   })
 
   test('members left on a board that is no longer shared with them grant nothing', () => {
     const stale = { ...named, visibility: 'private' as const }
 
-    expect(canReadBoard(stale, as('writer', 'EDITOR'))).toBe(false)
-    expect(canEditBoard({ ...named, visibility: 'team' }, as('writer', 'VIEWER'))).toBe(false)
+    expect(canReadBoard(stale, as('writer', 'EDITOR'), true)).toBe(false)
+    expect(canEditBoard({ ...named, visibility: 'team' }, as('writer', 'VIEWER'), true)).toBe(false)
   })
 
   test('an Administrator holds a board with no creator, or whose creator left', () => {
     const admin = as('admin', 'ADMINISTRATOR')
     const orphan = { visibility: 'private' as const }
 
-    expect(holdsBoard(secret, admin)).toBe(false)
+    expect(holdsBoard(secret, admin, true)).toBe(false)
     expect(canReadBoard(secret, admin, false)).toBe(true)
     expect(canDeleteBoard(secret, admin, false)).toBe(true)
-    expect(canReadBoard(orphan, admin)).toBe(true)
-    expect(canShareBoard(legacy, admin, 'private')).toBe(true)
+    expect(canReadBoard(orphan, admin, true)).toBe(true)
+    expect(canShareBoard(legacy, admin, 'private', true)).toBe(true)
     for (const role of ['EDITOR', 'VIEWER'] as const) {
       expect(canReadBoard(secret, as('other', role), false)).toBe(false)
-      expect(canReadBoard(orphan, as('other', role))).toBe(false)
-      expect(canShareBoard(legacy, as('other', role), 'private')).toBe(false)
+      expect(canReadBoard(orphan, as('other', role), true)).toBe(false)
+      expect(canShareBoard(legacy, as('other', role), 'private', true)).toBe(false)
     }
   })
 
   test('only the holder changes who sees a board, and sharing with the team takes a write role', () => {
-    expect(canShareBoard(team, as(owner, 'EDITOR'), 'private')).toBe(true)
-    expect(canShareBoard(secret, as(owner, 'EDITOR'), 'team')).toBe(true)
-    expect(canShareBoard(secret, as(owner, 'VIEWER'), 'members')).toBe(true)
-    expect(canShareBoard(secret, as(owner, 'VIEWER'), 'team')).toBe(false)
-    expect(canShareBoard(team, as('other', 'ADMINISTRATOR'), 'private')).toBe(false)
-    expect(canShareBoard(named, as('writer', 'EDITOR'), 'team')).toBe(false)
+    expect(canShareBoard(team, as(owner, 'EDITOR'), 'private', true)).toBe(true)
+    expect(canShareBoard(secret, as(owner, 'EDITOR'), 'team', true)).toBe(true)
+    expect(canShareBoard(secret, as(owner, 'VIEWER'), 'members', true)).toBe(true)
+    expect(canShareBoard(secret, as(owner, 'VIEWER'), 'team', true)).toBe(false)
+    expect(canShareBoard(team, as('other', 'ADMINISTRATOR'), 'private', true)).toBe(false)
+    expect(canShareBoard(named, as('writer', 'EDITOR'), 'team', true)).toBe(false)
   })
 
   test('the list filter keeps team boards, the caller’s own and the ones naming them', () => {

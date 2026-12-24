@@ -22,13 +22,13 @@ export function visibilityOf(board: Pick<Board, 'visibility'>): BoardVisibility 
 /**
  * Who holds a board: its creator while they are in the team. A board with no
  * creator stored, or whose creator left, is held by any Administrator, who can
- * then take it over. `creatorInTeam` only matters for that last case; a caller
- * that has not looked it up passes nothing.
+ * then take it over. `creatorInTeam` only matters for that last case, and every
+ * caller passes it: one that has not looked it up would otherwise read the board wrong.
  */
 export function holdsBoard(
   board: BoardAccessFields,
   viewer: BoardViewer,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   if (board.createdBy === viewer.userId) return true
 
@@ -45,7 +45,7 @@ function grantOf(board: BoardAccessFields, viewer: BoardViewer) {
 export function canReadBoard(
   board: BoardAccessFields,
   viewer: BoardViewer,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   if (visibilityOf(board) === 'team') return true
 
@@ -59,7 +59,7 @@ export function canReadBoard(
 export function canEditBoard(
   board: BoardAccessFields,
   viewer: BoardViewer,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   if (visibilityOf(board) === 'team') return writesTeam(viewer.role)
 
@@ -73,7 +73,7 @@ export function canEditBoard(
 export function canDeleteBoard(
   board: BoardAccessFields,
   viewer: BoardViewer,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   return visibilityOf(board) === 'team'
     ? writesTeam(viewer.role)
@@ -84,7 +84,7 @@ export function canDo(
   board: BoardAccessFields,
   viewer: BoardViewer,
   need: BoardNeed,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   if (need === 'read') return canReadBoard(board, viewer, creatorInTeam)
 
@@ -102,7 +102,7 @@ export function canShareBoard(
   board: BoardAccessFields,
   viewer: BoardViewer,
   to: BoardVisibility,
-  creatorInTeam = true,
+  creatorInTeam: boolean,
 ): boolean {
   return holdsBoard(board, viewer, creatorInTeam) && (to !== 'team' || writesTeam(viewer.role))
 }

@@ -1,6 +1,8 @@
 import { currentMemberIds } from '@/lib/dashboards/members'
 import { parseObjectId } from '@/lib/objectid'
 
+import { visibilityOf } from './visibility'
+
 import type { BoardAccessFields, BoardViewer } from './visibility'
 
 /**
@@ -18,4 +20,14 @@ export async function creatorInTeam(
   if (!board.createdBy || board.createdBy === viewer.userId) return true
 
   return (members ?? (await currentMemberIds(parseObjectId(teamId, 'teamId')))).has(board.createdBy)
+}
+
+/**
+ * Whether a board's creator is still in the team, for every viewer at once. Only
+ * a board that is not the team's and names a creator needs the lookup.
+ */
+export async function boardCreatorInTeam(teamId: string, board: BoardAccessFields) {
+  if (visibilityOf(board) === 'team' || !board.createdBy) return true
+
+  return (await currentMemberIds(parseObjectId(teamId, 'teamId'))).has(board.createdBy)
 }

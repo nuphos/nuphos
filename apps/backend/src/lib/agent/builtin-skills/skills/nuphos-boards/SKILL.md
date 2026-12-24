@@ -115,7 +115,7 @@ bash "$SCRIPT" "$TEAM_ID" PATCH "/$BOARD_ID" '{"visibility":"team"}'
 - Any member can create a `private` or `members` board. A `team` board takes an editor or administrator role.
 - `members` is the whole list, so send every member to keep. Each must be a current team member other than you. Sending `members` with another visibility returns HTTP 400 with `board_members_invalid`.
 - On a `private` or `members` board an `edit` member can change the page and items whatever their team role. Only the holder can delete it.
-- A board you can't open is absent from the list and returns HTTP 404 with `board_not_found`. You act as the owner of this conversation, so you reach exactly the boards they can open. Don't copy a private board's content into a chat or board other people read unless they ask.
+- A board you can't open is absent from the list and returns HTTP 404 with `board_not_found`. You act as the owner of this conversation, so you reach exactly the boards they can open.
 
 ## Folders
 

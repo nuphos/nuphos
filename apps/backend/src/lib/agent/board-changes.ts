@@ -1,4 +1,6 @@
+import { boardCreatorInTeam } from '@/lib/boards/holder'
 import { canReadBoard } from '@/lib/boards/visibility'
+import { errorMessage, logEvent } from '@/lib/observability'
 import { boards } from '@/models/boards'
 
 import { teamChangeWatcher } from './team-change-watcher'
@@ -46,10 +48,21 @@ export const onBoardChange = teamChangeWatcher<Board, BoardChange>(
     // carries who reads it now. So a change of sharing goes to the team: it names an id,
     // and reading the board is still checked.
     const reshared = changed.some((field) => SHARING.has(field))
+    const publish = publishToTeam(teamId)
 
-    publishToTeam(teamId)?.({
-      boardId: _id.toHexString(),
-      readableBy: (viewer) => reshared || canReadBoard(access, viewer),
-    })
+    if (!publish) return
+    // Administrators read a board whose creator left, so the stream looks that up too.
+    void boardCreatorInTeam(teamId, access)
+      .then((inTeam) => {
+        publish({
+          boardId: _id.toHexString(),
+          readableBy: (viewer) => reshared || canReadBoard(access, viewer, inTeam),
+        })
+      })
+      .catch((error: unknown) => {
+        logEvent('warn', 'agent.board_changes.member_lookup_failed', {
+          error: errorMessage(error),
+        })
+      })
   },
 )

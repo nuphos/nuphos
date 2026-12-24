@@ -72,7 +72,7 @@ export function assertBoardAccess<T extends BoardAccessFields>(
   board: T | null,
   viewer: BoardViewer,
   need: BoardNeed,
-  inTeam = true,
+  inTeam: boolean,
 ): asserts board is T {
   if (!board || !canReadBoard(board, viewer, inTeam)) throw boardNotFound()
   if (!canDo(board, viewer, need, inTeam)) {
@@ -103,7 +103,7 @@ export async function checkBoard(c: BoardContext, need: BoardNeed) {
 }
 
 /** What a response says about who sees the board and what the caller may do with it. */
-export function sharingOf(board: BoardAccessFields, viewer: BoardViewer, inTeam = true) {
+export function sharingOf(board: BoardAccessFields, viewer: BoardViewer, inTeam: boolean) {
   return {
     visibility: visibilityOf(board),
     createdBy: board.createdBy ?? null,
@@ -139,7 +139,7 @@ export async function sharingUpdate(
   board: BoardAccessFields,
   viewer: BoardViewer,
   input: SharingInput,
-  inTeam = true,
+  inTeam: boolean,
 ) {
   if (input.visibility === undefined && input.members === undefined) return null
   const to = input.visibility ?? visibilityOf(board)

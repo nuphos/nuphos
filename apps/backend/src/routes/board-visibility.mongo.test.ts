@@ -84,6 +84,38 @@ async function listed(actor: ObjectId) {
 
 const grant = (user: ObjectId, access: 'view' | 'edit') => ({ userId: user.toHexString(), access })
 
+/** Board ids the team stream names to `actor`, and a way to wait for one. */
+async function watchStream(actor: ObjectId) {
+  const response = await request('GET', `/teams/${team}/agent-changes`, undefined, actor)
+
+  if (!response.body) throw new Error('Missing SSE body')
+  const reader = response.body.getReader()
+  const seen: string[] = []
+  const pump = (async () => {
+    for (;;) {
+      const chunk = await reader.read()
+
+      if (chunk.done) return
+      const text = new TextDecoder().decode(chunk.value)
+
+      for (const match of text.matchAll(/"boardId":"([a-f0-9]+)"/gu)) seen.push(match[1] ?? '')
+    }
+  })()
+  const until = async (id: string, write: (attempt: number) => Promise<unknown>) => {
+    for (let attempt = 0; attempt < 12 && !seen.includes(id); attempt += 1) {
+      await write(attempt)
+      await Bun.sleep(250)
+    }
+    expect(seen).toContain(id)
+  }
+  const stop = async () => {
+    await reader.cancel()
+    await pump
+  }
+
+  return { seen, until, stop }
+}
+
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', () => {
   beforeAll(async () => {
     await connectDb()
@@ -408,28 +440,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
       create(EDITOR, { visibility: 'private' }),
       create(EDITOR),
     ])
-    const response = await request('GET', `/teams/${team}/agent-changes`, undefined, ADMIN)
-
-    if (!response.body) throw new Error('Missing SSE body')
-    const reader = response.body.getReader()
-    const seen: string[] = []
-    const pump = (async () => {
-      for (;;) {
-        const chunk = await reader.read()
-
-        if (chunk.done) return
-        const text = new TextDecoder().decode(chunk.value)
-
-        for (const match of text.matchAll(/"boardId":"([a-f0-9]+)"/gu)) seen.push(match[1] ?? '')
-      }
-    })()
-    const until = async (id: string, write: (attempt: number) => Promise<unknown>) => {
-      for (let attempt = 0; attempt < 12 && !seen.includes(id); attempt += 1) {
-        await write(attempt)
-        await Bun.sleep(250)
-      }
-      expect(seen).toContain(id)
-    }
+    const { seen, until, stop } = await watchStream(ADMIN)
 
     try {
       // The cursor starts asynchronously: write to both until the readable one arrives.
@@ -451,8 +462,40 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
       })
       expect(await status('GET', `${path}/${hidden.id}`, undefined, ADMIN)).toBe(404)
     } finally {
-      await reader.cancel()
-      await pump
+      await stop()
+    }
+  })
+
+  test('the team stream tells Administrators of a board whose creator left', async () => {
+    const [left, kept] = [new ObjectId(), new ObjectId()]
+    const now = new Date()
+    const board = (_id: ObjectId, createdBy: ObjectId) => ({
+      _id,
+      teamId: team,
+      title: 'Left behind',
+      html: '',
+      botId: null,
+      items: [],
+      createdBy: createdBy.toHexString(),
+      visibility: 'private' as const,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    await boards().insertMany([board(left, GONE), board(kept, EDITOR)])
+    const { seen, until, stop } = await watchStream(ADMIN)
+
+    try {
+      // A title change is not a sharing change, so only those who read the board hear of it.
+      await until(left.toHexString(), async (attempt) => {
+        const $set = { title: `Still left ${String(attempt)}` }
+
+        await boards().updateOne({ _id: kept }, { $set })
+        await boards().updateOne({ _id: left }, { $set })
+      })
+      expect(seen).not.toContain(kept.toHexString())
+    } finally {
+      await stop()
     }
   })
 })
