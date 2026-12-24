@@ -53,6 +53,21 @@ export function postJson(url, headers, body) {
   })
 }
 
+// The error's code, then the step and address Node names for it ("connect 127.0.0.1:8080",
+// "read"), so a refused or reset request says whether it reached the backend, a proxy or
+// neither. A host with several addresses fails with an AggregateError holding one per address.
+function requestFailure(error) {
+  const where = (Array.isArray(error?.errors) ? error.errors : [error]).flatMap((cause) => {
+    const host = cause?.address ?? cause?.hostname
+    const target =
+      host && cause.port ? `${host.includes(':') ? `[${host}]` : host}:${String(cause.port)}` : host
+    const step = [cause?.syscall, target].filter(Boolean).join(' ')
+    return step ? [step] : []
+  })
+  const code = error?.code ?? error?.message ?? 'network error'
+  return where.length ? `${code} (${[...new Set(where)].join(', ')})` : code
+}
+
 function requestIds(message) {
   return (Array.isArray(message) ? message : [message])
     .filter((entry) => entry && typeof entry.method === 'string' && entry.id != null)
@@ -90,7 +105,7 @@ export async function relay(line, { url, env, post = postJson, write }) {
       JSON.stringify(message),
     )
   } catch (error) {
-    fail(`Nuphos MCP request failed: ${error?.code ?? error?.message ?? 'network error'}`)
+    fail(`Nuphos MCP request failed: ${requestFailure(error)}`)
     return
   }
   const text = response.text.trim()
