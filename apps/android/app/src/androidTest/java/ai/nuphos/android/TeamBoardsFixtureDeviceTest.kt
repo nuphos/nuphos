@@ -307,26 +307,50 @@ class TeamBoardsFixtureDeviceTest {
         compose.runOnIdle { assertEquals(1, back) }
     }
 
-    @Test fun theTabRowStaysAtTheTopOfABoardWhoseGridIsWiderThanThePhone() {
-        board = { JSONObject().put("id", "b1").put("title", "Q4 Release Readiness").put("html", wideGridBoard).toString() }
+    /** Opens a Board that shows [html] and waits until the element [id] is in its page. */
+    private fun openPage(html: String, id: String): WebView {
+        board = { JSONObject().put("id", "b1").put("title", "Q4 Release Readiness").put("html", html).toString() }
         render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
         waitTag("boards.webview")
         val web = webView()
-        compose.waitUntil(15_000) { eval(web, "document.getElementById('tabs')!==null&&document.readyState==='complete'") == "true" }
+        compose.waitUntil(15_000) { eval(web, "document.getElementById('$id')!==null&&document.readyState==='complete'") == "true" }
+        return web
+    }
+
+    private fun assertTheTabRowStaysAtTheTop(html: String, shotName: String) {
+        val web = openPage(html, "tabs")
         fun number(script: String) = eval(web, script).toDouble()
         fun state() = eval(web, "JSON.stringify({innerWidth:innerWidth,visualWidth:visualViewport.width,scrollY:scrollY,visualTop:visualViewport.offsetTop})")
-        // pageDown does nothing until the WebView has measured the page, so ask again until the page has moved.
-        compose.waitUntil(8_000) {
-            compose.runOnUiThread { web.pageDown(true) }
-            number("scrollY+visualViewport.offsetTop") > 1_000
-        }
+        // pageDown does nothing until the WebView has measured the page, and a second call restarts the scroll, so wait and ask once.
+        compose.waitUntil(8_000) { compose.runOnUiThread { web.canScrollVertically(1) } }
+        compose.runOnUiThread { web.pageDown(true) }
+        compose.waitUntil(8_000) { number("scrollY+visualViewport.offsetTop") > 1_000 }
         Thread.sleep(500)
         assertEquals("The tab row stays at the top of the screen (${state()})", 0.0,
             number("document.getElementById('tabs').getBoundingClientRect().top-visualViewport.offsetTop"), 1.0)
         assertEquals("The page is laid out as wide as the screen (${state()})", number("visualViewport.width"), number("innerWidth"), 1.0)
-        val side = "(function(){var w=document.querySelector('.two-col .scroll');w.scrollLeft=120;var l=w.scrollLeft;w.scrollLeft=0;return l})()"
-        assertTrue("A wide table in the grid scrolls inside its own frame (${state()})", number(side) > 0)
-        shot("board-sticky-grid")
+        val side = "(function(){scrollBy(120,0);var x=scrollX;scrollBy(-120,0);return x})()"
+        assertTrue("The part of the page past the screen's right edge can be scrolled to (${state()})", number(side) > 0)
+        shot(shotName)
+    }
+
+    @Test fun theTabRowStaysAtTheTopOfABoardWhoseGridIsWiderThanThePhone() =
+        assertTheTabRowStaysAtTheTop(wideGridBoard, "board-sticky-grid")
+
+    @Test fun theTabRowStaysAtTheTopOfAWideBoardThatBringsItsOwnViewport() = assertTheTabRowStaysAtTheTop(
+        "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body>$wideGridBoard</body></html>",
+        "board-sticky-own-viewport")
+
+    @Test fun aSmallTableBesideTextKeepsItsWidthAndDoesNotCoverTheText() {
+        val rows = (1..4).joinToString("") { "<tr><td>Pro</td><td>12</td><td>80</td></tr>" }
+        val web = openPage("<style>body{padding:16px}.row{display:flex;gap:16px}p{margin:0}td{white-space:nowrap;padding:4px 12px;border:1px solid #bbb}</style>" +
+            "<div class='row'><div><table id='table' style='border-collapse:collapse'>$rows</table></div>" +
+            "<p id='text'>This paragraph sits beside the table and explains what the numbers mean.</p></div>", "table")
+        fun edge(id: String, side: String) = eval(web, "document.getElementById('$id').getBoundingClientRect().$side").toDouble()
+        shot("board-small-table")
+        val table = edge("table", "right")
+        val text = edge("text", "left")
+        assertTrue("The table ends at ${table}px, over the text that starts at ${text}px", table <= text)
     }
 
     @Test fun aBoardThatCannotBeReadOffersARetryAndADeletedOneDoesNot() {

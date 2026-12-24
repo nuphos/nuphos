@@ -55,7 +55,7 @@ internal object TeamBoardSandbox {
             (if (Visualize.VIEWPORT.containsMatchIn(html)) "" else VIEWPORT) +
             themeStyle(dark, vars) +
             "<script>${bridge(boardId, nonce, themeName(dark))}</script></head>" +
-            Visualize.stripResourceHints(html)
+            holdPageScale(Visualize.stripResourceHints(html))
 
     /** A call from the page, or null when it is not one this load's bridge could have made. */
     fun parseRequest(raw: String?, nonce: String): Request? {
@@ -89,19 +89,32 @@ internal object TeamBoardSandbox {
     /** 2^53 - 1, the largest whole number the page's own counter can hold. */
     private const val MAX_ID = 9_007_199_254_740_991.0
 
-    private const val VIEWPORT = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
+    // Without minimum-scale=1, WebView widens its layout viewport to fit a page wider than the screen, and a sticky
+    // header then sticks to that taller viewport and scrolls away. The page can still be dragged sideways.
+    private const val VIEWPORT = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover\">"
+
+    private val META_TAG = Regex("<meta\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
+    private val CONTENT = Regex("(?<![\\w-])content\\s*=\\s*[\"']?", RegexOption.IGNORE_CASE)
+    private val SHRUNK = Regex("(?<![\\w-])width\\s*=\\s*\\d|-scale\\s*=\\s*0?\\.\\d", RegexOption.IGNORE_CASE)
+
+    /**
+     * A later viewport tag replaces ours whole, so a page that brings its own gets `minimum-scale=1` inside it. It goes
+     * first because the last value wins: a scale the page names itself still counts.
+     * A page drawn for a fixed width, or that opens zoomed out, is left alone.
+     */
+    private fun holdPageScale(page: String): String = META_TAG.replace(page) { tag ->
+        val own = tag.value
+        val at = if (!Visualize.VIEWPORT.containsMatchIn(own) || SHRUNK.containsMatchIn(own)) null else CONTENT.find(own)
+        if (at == null) own else own.replaceRange(at.range.last + 1, at.range.last + 1, "minimum-scale=1,")
+    }
 
     private fun themeName(dark: Boolean) = if (dark) "dark" else "light"
 
-    // :where() keeps these at zero specificity, so the page's own rules win. Grid and flex items start at
-    // min-width:auto, so a wide table in a `fr` column would push the page past the screen; WebView then widens its
-    // layout viewport, and a sticky header scrolls away with it. Only the boxes that hold a table give up that
-    // minimum: flex rows of chips, tiles and labels keep their text width. A WebView without :has() matches nothing.
+    // :where() keeps these at zero specificity, so the page's own rules win.
     private fun themeStyle(dark: Boolean, vars: Map<String, String>) =
         "<style>:root{color-scheme:${themeName(dark)};${Visualize.cssVars(vars)}}" +
             ":where(html){-webkit-text-size-adjust:100%;text-size-adjust:100%}" +
             ":where(body){margin:0;background:transparent;color:var(--nuphos-text);font:15px/1.5 var(--nuphos-font)}" +
-            ":where(body *:has(table)){min-width:0}" +
             ":where(img,video,canvas){max-width:100%;height:auto}" +
             ":where(svg,iframe,embed,object,table){max-width:100%}" +
             ":where(pre){overflow-x:auto}</style>"
