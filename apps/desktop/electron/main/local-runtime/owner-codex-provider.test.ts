@@ -8,7 +8,11 @@ import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { withHostProvider } from './host-provider.ts'
-import { ownerCodexProvider, ownerCodexProviderConfig } from './owner-codex-provider.ts'
+import {
+  applyOwnerCodexProvider,
+  ownerCodexProvider,
+  ownerCodexProviderConfig,
+} from './owner-codex-provider.ts'
 import { withOwnerGateway } from './owner-gateway.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -299,4 +303,42 @@ test('signing Codex out in Nuphos drops the terminal provider, and the next star
   assert.doesNotMatch(readFileSync(path.join(f.prepare(), 'config.toml'), 'utf8'), /relay/u)
   await f.start()
   assert.equal(f.started[0], undefined)
+})
+
+test('the terminal catalog is imported with its path resolved against the terminal home, once', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'owner-codex-catalog-'))
+
+  try {
+    const ownerHome = path.join(dir, 'terminal')
+    const home = path.join(dir, 'nuphos')
+
+    mkdirSync(ownerHome)
+    mkdirSync(home)
+    writeFileSync(
+      path.join(ownerHome, 'config.toml'),
+      TERMINAL.replace('approval_policy', 'model_catalog_json = "models.json"\napproval_policy'),
+    )
+    applyOwnerCodexProvider(home, ownerHome, true)
+    const config = path.join(home, 'config.toml')
+    const imported = readFileSync(config, 'utf8')
+
+    assert.ok(
+      imported.includes(
+        `model_catalog_json = ${JSON.stringify(path.join(ownerHome, 'models.json'))}`,
+      ),
+    )
+    // Applying again keeps a single key.
+    applyOwnerCodexProvider(home, ownerHome, true)
+    assert.equal(readFileSync(config, 'utf8').match(/model_catalog_json/gu)?.length, 1)
+
+    // A line the user added by hand outside the markers is not written a second time.
+    const manual = 'model_catalog_json = "/mine/models.json"\n'
+
+    writeFileSync(config, manual)
+    applyOwnerCodexProvider(home, ownerHome, true)
+    assert.equal(readFileSync(config, 'utf8').match(/model_catalog_json/gu)?.length, 1)
+    assert.ok(readFileSync(config, 'utf8').includes('/mine/models.json'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
