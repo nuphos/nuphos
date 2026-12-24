@@ -32,6 +32,7 @@ import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -113,6 +114,8 @@ class ChannelBackWhileSendingDeviceTest {
                 .get(store) as MutableMap<Pair<String, String>, ChannelSession>
             sessions[team.id to "chat-a"] = session
         }
+        // The composer stays inert until the share inbox is bound to the signed-in account, as the app's root binds it.
+        runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
     }
 
     @After fun after() {
