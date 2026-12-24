@@ -93,11 +93,15 @@ internal object TeamBoardSandbox {
 
     private fun themeName(dark: Boolean) = if (dark) "dark" else "light"
 
-    // :where() keeps these at zero specificity, so the page's own rules win.
+    // :where() keeps these at zero specificity, so the page's own rules win. Grid and flex items start at
+    // min-width:auto, so a wide table in a `fr` column would push the page past the screen; WebView then widens its
+    // layout viewport, and a sticky header scrolls away with it. Only the boxes that hold a table give up that
+    // minimum: flex rows of chips, tiles and labels keep their text width. A WebView without :has() matches nothing.
     private fun themeStyle(dark: Boolean, vars: Map<String, String>) =
         "<style>:root{color-scheme:${themeName(dark)};${Visualize.cssVars(vars)}}" +
             ":where(html){-webkit-text-size-adjust:100%;text-size-adjust:100%}" +
             ":where(body){margin:0;background:transparent;color:var(--nuphos-text);font:15px/1.5 var(--nuphos-font)}" +
+            ":where(body *:has(table)){min-width:0}" +
             ":where(img,video,canvas){max-width:100%;height:auto}" +
             ":where(svg,iframe,embed,object,table){max-width:100%}" +
             ":where(pre){overflow-x:auto}</style>"
