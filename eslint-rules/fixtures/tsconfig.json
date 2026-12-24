@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "paths": { "hono": ["./hono/index.d.ts"] }
+  },
+  "include": ["file.ts", "hono/index.d.ts"]
+}
