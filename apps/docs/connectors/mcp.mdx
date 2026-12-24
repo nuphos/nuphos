@@ -204,7 +204,9 @@ or **Browser sign-in** (there is no stdio transport):
 A legacy HTTP+SSE endpoint, often ending in `/sse`, doesn't work: use the
 server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use
 `https://` with no query string, and the server name must start with a letter or
-digit using only letters, digits, hyphens and underscores (up to 64 characters).
+digit using only letters, digits, hyphens and underscores (up to 64 characters),
+so it cannot contain spaces. `nuphos-tools` and `nuphos-credentials` are
+reserved. Desktop says so under the **Name** field.
 
 ## Self-hosted Nuphos
 
