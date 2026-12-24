@@ -361,4 +361,14 @@ test('a home-relative or escaped terminal catalog path is imported as Codex read
   )
   // A value that cannot be read is dropped rather than copied with a path that would not resolve.
   assert.equal(catalogLine('"broken\\q"'), undefined)
+  // An `=` in a trailing comment is not taken for the value.
+  assert.equal(
+    catalogLine(`"models.json" # was = 'old.json'`),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'models.json'))}`,
+  )
+  // An escaped backslash before `U` is not read as a `\U` escape.
+  assert.equal(
+    catalogLine('"cat\\\\Uabcdef01\\\\models.json"'),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'cat\\Uabcdef01\\models.json'))}`,
+  )
 })

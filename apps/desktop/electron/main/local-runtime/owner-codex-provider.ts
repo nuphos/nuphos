@@ -48,17 +48,21 @@ const stringValue = (line: string | undefined) => {
  * read, so the key is dropped rather than copied with a path that would not resolve.
  */
 function catalogPath(line: string): string | null {
-  const literal = /=\s*'([^']*)'\s*(?:#.*)?$/u.exec(line)?.[1]
+  // Anchored to the key's own `=`, so an `=` inside a trailing comment is not read as the value.
+  const literal = /^[^=]*=\s*'([^']*)'\s*(?:#.*)?$/u.exec(line)?.[1]
 
   if (literal !== undefined) return literal
-  const basic = /=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/u.exec(line)?.[1]
+  const basic = /^[^=]*=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/u.exec(line)?.[1]
 
   if (!basic) return null
   try {
-    // TOML's basic-string escapes are JSON's, plus \UXXXXXXXX.
+    // TOML's basic-string escapes are JSON's, plus \UXXXXXXXX. Escapes are read in pairs, so the
+    // `\U` after an escaped backslash (`C:\\Users`) stays a backslash followed by `U`.
     const decoded: unknown = JSON.parse(
-      basic.replace(/\\U([0-9A-Fa-f]{8})/gu, (_, hex: string) =>
-        JSON.stringify(String.fromCodePoint(Number.parseInt(hex, 16))).slice(1, -1),
+      basic.replace(/\\(?:U([0-9A-Fa-f]{8})|.)/gu, (escape, hex?: string) =>
+        hex === undefined
+          ? escape
+          : JSON.stringify(String.fromCodePoint(Number.parseInt(hex, 16))).slice(1, -1),
       ),
     )
 
