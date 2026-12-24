@@ -46,6 +46,7 @@ test('switching to Bots opens its Bot in the same call, with no frame of the emp
         onSelect: (key: string) => events.push(`open ${key}`),
       } as never,
       { current: null },
+      null,
     )
 
     return null
@@ -104,6 +105,7 @@ test('external navigation follows the selected row without restoring the previou
         onSelect: () => assert.fail('must not navigate again'),
       } as never,
       ref,
+      id,
     )
 
     return null
@@ -175,6 +177,7 @@ test('switching to a Tasks page that is still loading does not open New Bot', as
         onSelect: (key: string) => events.push(`open ${key}`),
       } as never,
       { current: null },
+      null,
     )
 
     return null
@@ -233,6 +236,7 @@ test('a Bots row finishing its load does not pull the sidebar back from the Task
         onSelect: () => assert.fail('must not navigate'),
       } as never,
       ref,
+      'bot-chat',
     )
 
     return null
@@ -241,6 +245,69 @@ test('a Bots row finishing its load does not pull the sidebar back from the Task
   try {
     await act(() => root.render(createElement(Probe, { loading: true })))
     // The user opens Tasks while the Bots list is still loading; the Bot row finishes loading after.
+    change!(1)
+    await act(() => root.render(createElement(Probe, { loading: false })))
+    assert.deepEqual(pages, [1])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test('an open chat whose row is not listed yet does not pull the sidebar back from the Tasks page the user opened', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  let change: ((page: SidebarPage) => void) | undefined
+  const Probe = ({ loading }: { loading: boolean }) => {
+    change = useSidebarModeNavigation(
+      onPage,
+      [
+        {
+          title: 'Channels',
+          loading,
+          // The list has not arrived: the open chat has no row to mark yet.
+          items: loading
+            ? []
+            : [{ key: 'agent-session:bot-chat', label: 'Bot', enabled: true, active: true }],
+        },
+        { title: 'Tasks', items: [], loading: true },
+      ],
+      {
+        scope: { kind: 'team', teamId: 'team-unlisted' },
+        active: 'team.agent-conversation',
+        onSelect: () => assert.fail('must not navigate'),
+      } as never,
+      ref,
+      'bot-chat',
+    )
+
+    return null
+  }
+
+  try {
+    await act(() => root.render(createElement(Probe, { loading: true })))
+    // The user opens Tasks before the Bots list arrives (#7824).
     change!(1)
     await act(() => root.render(createElement(Probe, { loading: false })))
     assert.deepEqual(pages, [1])
