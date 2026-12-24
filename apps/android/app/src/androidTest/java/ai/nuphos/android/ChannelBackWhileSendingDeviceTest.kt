@@ -21,6 +21,7 @@ import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
+import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
@@ -97,8 +98,14 @@ class ChannelBackWhileSendingDeviceTest {
         tokens = TokenStore(authContext)
         inst.runOnMainSync {
             savedAccess = access().value
-            auth = AuthSession(app, tokens); auth.signOut()
+            auth = AuthSession(app, tokens)
+            // Signed in: the composer only sends, and takes a message back, for a user who allows AI.
+            AuthSession::class.java.getDeclaredField("token").also { it.isAccessible = true }.set(auth, token)
             AiAccess.activate(token); AiAccess.grant(token)
+            @Suppress("UNCHECKED_CAST")
+            val state = AuthSession::class.java.getDeclaredField("state\$delegate").also { it.isAccessible = true }
+                .get(auth) as MutableState<AuthSession.State>
+            state.value = AuthSession.State.SignedIn(NuphosUser.preview)
             store = AgentStore(token, context)
             store.acceptMemberships(listOf(team), team.id)
             @Suppress("UNCHECKED_CAST")
