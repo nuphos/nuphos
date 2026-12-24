@@ -1237,6 +1237,18 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
+      # The list of files the route rules skip may lose files but not gain any. The base is
+      # chosen as for the version-only diff; a run without one only checks the listed files exist.
+      - name: Check the route lint baseline only shrinks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            node scripts/check-route-lint-baseline.mjs FETCH_HEAD
+          else
+            node scripts/check-route-lint-baseline.mjs
+          fi
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1355,6 +1367,8 @@ jobs:
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
+      - name: Test the route lint baseline check
+        run: node --test scripts/check-route-lint-baseline.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
