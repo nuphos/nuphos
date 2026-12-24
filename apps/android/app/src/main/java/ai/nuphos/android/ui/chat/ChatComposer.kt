@@ -1084,7 +1084,8 @@ fun ChatComposer(
                             onStop = if (hasPayload) null else onStop,
                             onSend = ::send,
                             action = sendAction,
-                            onStartCall = onStartCall,
+                            // Typed text that cannot be sent keeps the (disabled) send button, as iOS `primaryButton` (`!hasPayload`).
+                            onStartCall = if (hasPayload) null else onStartCall,
                             callDisabledReason = callDisabledReason,
                         )
                     }
