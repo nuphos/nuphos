@@ -1,6 +1,6 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
-import type { ChannelFace } from './channel-face-types.ts'
+import type { AtWork, ChannelFace } from './channel-face-types.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
 import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
@@ -71,7 +71,8 @@ export type AgentConversationParticipant = AgentConversationPerson & {
 }
 
 /** An agent in a channel: its session, which is the agent. */
-export type ChannelAgent = AgentFace & { sessionId: string; title: string; ownerId: string }
+export type ChannelAgent = AgentFace &
+  AtWork & { sessionId: string; title: string; ownerId: string }
 
 export type AgentConversation = {
   /** Answered questions whose agent has not run the answer yet, with the line their card shows. */

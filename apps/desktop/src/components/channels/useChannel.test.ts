@@ -52,10 +52,25 @@ test("a Bot's computer coming back shows without a post, from the probe alone (#
 })
 
 test('with the push up, only a chat with Bots in it polls, for their presence', () => {
-  const loaded = (agents: number) => ({ data: { agents: Array.from({ length: agents }) } }) as never
+  const loaded = (agents: number) =>
+    ({ data: { agents: Array.from({ length: agents }, () => ({})), detail: {} } }) as never
 
   assert.equal(presencePollMs(loaded(2)), 10_000)
   assert.equal(presencePollMs(loaded(0)), false, 'people alone change only by push')
+})
+
+test('a chat reads its Bots closely while one answers it or a post may have woken one', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z')
+  const loaded = (agent: object, transcriptUpdatedAt: string) =>
+    ({ data: { agents: [agent], detail: { transcriptUpdatedAt } } }) as never
+
+  assert.equal(
+    presencePollMs(loaded({ runtimeState: { state: 'active' } }, '2026-12-24T11:00:00Z'), now),
+    2_000,
+    'a member sees a turn only from this list',
+  )
+  assert.equal(presencePollMs(loaded({}, '2026-12-24T11:59:50Z'), now), 2_000)
+  assert.equal(presencePollMs(loaded({}, '2026-12-24T11:59:00Z'), now), 10_000)
 })
 
 test('a refresh from any pane of the channel fetches it all, even with nothing changed', async () => {

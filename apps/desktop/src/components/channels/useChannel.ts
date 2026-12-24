@@ -20,6 +20,10 @@ const POLL_MS = 4_000
 // With the push up, a chat with Bots in it still reads who is here this often: no push says
 // that a Bot's computer came back, only the presence its agents list carries (#6843).
 const PRESENCE_MS = 10_000
+// While a Bot answers the chat, and just after a post that may wake one: a member who cannot
+// read the Bot's own session hears of its turn only from that list, so it is read closely.
+const WORKING_MS = 2_000
+const WAKE_WINDOW_MS = 20_000
 const RETRY_MAX_MS = 60_000
 const TAIL = 200
 
@@ -114,9 +118,18 @@ export function channelRetryMs(state: QueryState<Channel>): number {
   return Math.min(RETRY_MAX_MS, Math.max(2 * POLL_MS, failingFor))
 }
 
-/** Where the backend pushes changes, only a chat with Bots in it polls, for their presence. */
-export const presencePollMs = (state: QueryState<Channel>) =>
-  state.data?.agents.length ? PRESENCE_MS : false
+/**
+ * Where the backend pushes changes, only a chat with Bots in it polls, for their presence:
+ * closely while one answers it or a post is fresh enough to have woken one.
+ */
+export function presencePollMs(state: QueryState<Channel>, now = Date.now()) {
+  const { agents = [], detail } = state.data ?? {}
+  const posted = Date.parse(detail?.transcriptUpdatedAt ?? '')
+  const close = agents.some((agent) => agent.runtimeState) || now - posted < WAKE_WINDOW_MS
+  const every = close ? WORKING_MS : PRESENCE_MS
+
+  return agents.length ? every : false
+}
 
 /**
  * A channel's messages and agents, read again when the backend says it changed (or polled

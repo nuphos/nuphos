@@ -38,6 +38,16 @@ function typingLabel(faces: ChannelFace[], words: string): string {
   return words
 }
 
+/**
+ * An agent's turn as this viewer knows it: their own reading of the session, which only
+ * its owner and those it is shared with have, else what the chat's listing says of the
+ * turn it runs here, which every member of the chat is given.
+ */
+const stateIn = (
+  states: ReadonlyMap<string, RuntimeExecution>,
+  agent: ChannelAgent | undefined,
+): RuntimeExecution | undefined => (agent && states.get(agent.sessionId)) ?? agent?.runtimeState
+
 function typingWords(
   working: ChannelAgent[],
   fallback: boolean,
@@ -46,9 +56,8 @@ function typingWords(
 ): string {
   if (fallback) return ''
   if (working.length > 1) return crowdWords(working.map((agent) => agent.title))
-  const sole = working[0]?.sessionId
 
-  return heldWords(previous, sole ? states.get(sole) : undefined, working.length === 1)
+  return heldWords(previous, stateIn(states, working[0]), working.length === 1)
 }
 
 /**
@@ -70,7 +79,7 @@ export function Typing({
 }) {
   const states = useAgentRuntimeStates()
   const working = agents.filter((agent) => {
-    const snapshot = states.get(agent.sessionId)
+    const snapshot = stateIn(states, agent)
 
     // A turn held on a question or on a tool approval runs no step, whatever its
     // held call's status says: the card it put in the chat is what answers it.
