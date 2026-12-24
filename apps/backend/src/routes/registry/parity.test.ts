@@ -10,6 +10,7 @@ import declared from '@/routes/route-access.json'
 
 import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './current-policy'
 import { buildRegistry, renderRegistry } from './generate'
+import { routeIdOf } from './router'
 
 import type { RouteAccess } from './types'
 import type { MiddlewareHandler } from 'hono'
@@ -277,6 +278,34 @@ describe('generated route registry', () => {
       .filter((row) => JSON.stringify(row.live) !== JSON.stringify(row.policy))
 
     expect(mismatched).toEqual([])
+  })
+
+  test('routes served through handle() sit at the method and path of their id', () => {
+    const tagged = app.routes.flatMap((route) => {
+      const id = routeIdOf(route.handler)
+
+      return id === undefined ? [] : [{ id, method: route.method, path: route.path }]
+    })
+    const misplaced = tagged
+      .filter(({ id, method, path }) => {
+        const route = routeMap[id]
+
+        return route?.method.toUpperCase() !== method || route.path !== path
+      })
+      .map(({ id }) => id)
+
+    expect({
+      misplaced,
+      ids: tagged.map(({ id }) => id).sort((a, b) => a.localeCompare(b)),
+    }).toEqual({
+      misplaced: [],
+      ids: [
+        'teams.instructions.create',
+        'teams.instructions.delete',
+        'teams.instructions.list',
+        'teams.instructions.update',
+      ],
+    })
   })
 
   test('published OpenAPI operations keep their operation id', () => {

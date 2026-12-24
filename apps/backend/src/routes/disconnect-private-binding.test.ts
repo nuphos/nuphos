@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { awsAccountsRoutes } from './aws-accounts'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const roleId = new ObjectId()
 let memberAllowList: string[] = []
@@ -39,7 +39,7 @@ function disconnect(userId: string) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

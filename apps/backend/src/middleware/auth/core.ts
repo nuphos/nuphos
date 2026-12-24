@@ -9,7 +9,7 @@ import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 
 import type { NuphosTeamRole } from '@/lib/identity'
-import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth/types'
+import type { AuthVariables, TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 import type { MiddlewareHandler } from 'hono'
 
 export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
@@ -91,7 +91,7 @@ export function requireTeamMember(): MiddlewareHandler<{ Variables: TeamAuthVari
       throw new AppError(403, 'forbidden', 'You are not a member of this team')
     }
 
-    c.set('teamId', teamIdParam)
+    c.set('teamId', teamIdParam as VerifiedTeamId)
     c.set('teamRole', membership.role)
     c.set('team', membership.team)
     await next()

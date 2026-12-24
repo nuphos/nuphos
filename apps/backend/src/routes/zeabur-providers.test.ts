@@ -9,7 +9,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { ZeaburProviderBinding } from '@/models'
 
 const teamId = new ObjectId()
@@ -74,7 +74,7 @@ const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', teamId.toHexString())
+  c.set('teamId', teamId.toHexString() as VerifiedTeamId)
   c.set('teamRole', teamRole)
   await next()
 })
