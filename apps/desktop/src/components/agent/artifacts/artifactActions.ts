@@ -7,6 +7,7 @@ import { boardFromArtifact } from './artifactBoard.ts'
 import { exportArtifact } from './artifactExport.ts'
 import { artifactFileName, artifactMimeType } from './artifactPayload.ts'
 
+import type { BoardCreateInput } from '../../../api/app-types.ts'
 import type { ArtifactVersion } from './artifactPayload.ts'
 
 export function fixPrompt(version: ArtifactVersion, errors: string[]): string {
@@ -34,12 +35,16 @@ function warnMissing(missing: string[], fileName: string) {
 
 let savingToBoards = false
 
+type CreateBoard = (teamId: string, input: BoardCreateInput) => Promise<{ updated?: boolean }>
+
 /** Keep the page as a team Board, listed and shared like any other. The exported
- * file is what is stored, so the Board works offline like a download does. */
+ * file is what is stored, so the Board works offline like a download does. Given its
+ * chat, the Board remembers the artifact: saving it again updates that Board. */
 export async function saveToBoards(
-  create: (teamId: string, input: { title: string; html: string }) => Promise<unknown>,
+  create: CreateBoard,
   teamId: string,
   version: ArtifactVersion,
+  sessionId?: string | null,
 ) {
   if (savingToBoards) return
   savingToBoards = true
@@ -52,8 +57,12 @@ export async function saveToBoards(
 
       return
     }
-    await create(teamId, board)
-    toast.success(t('Saved to Boards'), board.title)
+    const saved = await create(
+      teamId,
+      sessionId ? { ...board, source: { sessionId, artifactId: version.artifactId } } : board,
+    )
+
+    toast.success(saved.updated ? t('Updated its Board') : t('Saved to Boards'), board.title)
     warnMissing(file.missing, board.title)
   } catch (e) {
     toast.apiError(t('Failed to save to Boards'), e)

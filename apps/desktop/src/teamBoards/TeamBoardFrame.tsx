@@ -89,7 +89,10 @@ export function TeamBoardFrame({
   }, [items])
 
   return (
+    // A new page gets a new frame: swapping srcdoc while the old page is still loading can leave
+    // the new one blank.
     <iframe
+      key={nonce}
       ref={frame}
       name={VISUALIZE_FRAME_NAME}
       title={title}

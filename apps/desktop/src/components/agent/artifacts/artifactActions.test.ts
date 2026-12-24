@@ -41,7 +41,15 @@ test('a page over the cap is refused and nothing is created', async () => {
   exported.content = 'x'.repeat(MAX_BOARD_HTML + 1)
   let created = 0
 
-  await saveToBoards(() => Promise.resolve(created++), 'team', version)
+  await saveToBoards(
+    () => {
+      created++
+
+      return Promise.resolve({})
+    },
+    'team',
+    version,
+  )
   assert.equal(created, 0)
   assert.deepEqual(toasts, [{ type: 'error', title: 'This page is too large to save to Boards' }])
 })
@@ -50,9 +58,41 @@ test('the exported page is what is stored', async () => {
   setup()
   const inputs: unknown[] = []
 
-  await saveToBoards((_team, input) => Promise.resolve(inputs.push(input)), 'team', version)
+  await saveToBoards(
+    (_team, input) => {
+      inputs.push(input)
+
+      return Promise.resolve({})
+    },
+    'team',
+    version,
+  )
   assert.deepEqual(inputs, [{ title: 'Q3 plan', html: '<h1>exported</h1>' }])
   assert.deepEqual(toasts, [{ type: 'success', title: 'Saved to Boards' }])
+})
+
+test('a save from a chat names the artifact, and a second save says its Board was updated', async () => {
+  setup()
+  const inputs: unknown[] = []
+
+  await saveToBoards(
+    (_team, input) => {
+      inputs.push(input)
+
+      return Promise.resolve({ updated: true })
+    },
+    'team',
+    version,
+    'chat-1',
+  )
+  assert.deepEqual(inputs, [
+    {
+      title: 'Q3 plan',
+      html: '<h1>exported</h1>',
+      source: { sessionId: 'chat-1', artifactId: 'a1' },
+    },
+  ])
+  assert.deepEqual(toasts, [{ type: 'success', title: 'Updated its Board' }])
 })
 
 test('a rejected create shows the failure toast', async () => {
@@ -66,9 +106,9 @@ test('a second save while the first is pending is ignored', async () => {
   let created = 0
   let release!: () => void
   const slow = () =>
-    new Promise<void>((resolve) => {
+    new Promise<{ updated?: boolean }>((resolve) => {
       created++
-      release = resolve
+      release = () => resolve({})
     })
   const first = saveToBoards(slow, 'team', version)
 
@@ -82,7 +122,7 @@ test('a second save while the first is pending is ignored', async () => {
 test('what the page loads from the web and could not be inlined is reported', async () => {
   setup()
   exported.missing = ['https://cdn.example/lib.js']
-  await saveToBoards(() => Promise.resolve(), 'team', version)
+  await saveToBoards(() => Promise.resolve({}), 'team', version)
   assert.deepEqual(
     toasts.map((x) => x.type),
     ['success', 'error'],

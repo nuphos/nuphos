@@ -160,3 +160,40 @@ test('only the opaque board frame presenting the document nonce gets a port', as
     container.remove()
   }
 })
+
+test('a board whose page changed gets a new frame instead of a swapped srcdoc', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const show = (html: string, title: string) =>
+    act(async () => {
+      root.render(
+        <TeamBoardFrame
+          teamId="team"
+          boardId="board"
+          title={title}
+          html={html}
+          items={undefined}
+          theme="light"
+        />,
+      )
+    })
+
+  try {
+    await show('<p>First page</p>', 'Board')
+    const first = container.querySelector('iframe')
+
+    await show('<p>First page</p>', 'Renamed')
+    assert.equal(container.querySelector('iframe'), first)
+    await show('<p>Second page</p>', 'Renamed')
+    const second = container.querySelector('iframe')
+
+    assert.ok(first && second)
+    assert.notEqual(second, first)
+    assert.match(second.getAttribute('srcdoc') ?? '', /Second page/)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+  }
+})
