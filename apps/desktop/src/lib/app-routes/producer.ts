@@ -8,6 +8,7 @@ import {
   ecsClusterPageSegment,
   pageLocation,
   pathSegment,
+  pathSegments,
   resourceTargetPath,
   sectionSegment,
 } from './sections.ts'
@@ -70,9 +71,7 @@ export function pageLocationForNavigation(
       }
       if (active === 'aws.s3' && navigation.s3Detail) {
         const { bucket, prefix } = navigation.s3Detail
-        const prefixSuffix = prefix
-          ? `/${prefix.replace(/\/$/, '').split('/').map(pathSegment).join('/')}`
-          : ''
+        const prefixSuffix = prefix ? `/${pathSegments(prefix)}` : ''
 
         return pageLocation(`${base}/${pathSegment(bucket)}${prefixSuffix}`)
       }
@@ -113,9 +112,7 @@ export function pageLocationForNavigation(
 
       if (cfDetail && active === CLOUDFLARE_DETAIL_ACTIVE[cfDetail.kind]) {
         if (cfDetail.kind === 'r2') {
-          const prefixSuffix = cfDetail.prefix
-            ? `/${cfDetail.prefix.replace(/\/$/, '').split('/').map(pathSegment).join('/')}`
-            : ''
+          const prefixSuffix = cfDetail.prefix ? `/${pathSegments(cfDetail.prefix)}` : ''
 
           return pageLocation(`${cfBase}/${pathSegment(cfDetail.name)}${prefixSuffix}`)
         }
