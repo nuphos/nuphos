@@ -342,3 +342,23 @@ test('the terminal catalog is imported with its path resolved against the termin
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a home-relative or escaped terminal catalog path is imported as Codex reads it', () => {
+  const ownerHome = path.join(tmpdir(), 'terminal-codex')
+  const catalogLine = (value: string) =>
+    ownerCodexProvider(
+      TERMINAL.replace('approval_policy', `model_catalog_json = ${value}\napproval_policy`),
+      ownerHome,
+    )?.root.find((line) => line.startsWith('model_catalog_json'))
+
+  // Codex expands `~` itself, so the line is kept as written instead of joined to the Codex home.
+  assert.equal(catalogLine('"~/.codex/models.json"'), 'model_catalog_json = "~/.codex/models.json"')
+  assert.equal(catalogLine("'~\\models.json'"), "model_catalog_json = '~\\models.json'")
+  // A basic string's escapes are decoded before the path is resolved against the terminal home.
+  assert.equal(
+    catalogLine('"catalogs\\\\models.json"'),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'catalogs\\models.json'))}`,
+  )
+  // A value that cannot be read is dropped rather than copied with a path that would not resolve.
+  assert.equal(catalogLine('"broken\\q"'), undefined)
+})

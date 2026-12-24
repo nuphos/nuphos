@@ -43,6 +43,35 @@ const stringValue = (line: string | undefined) => {
 }
 
 /**
+ * The `model_catalog_json` path as Codex reads it: a basic string with its escapes decoded (a
+ * Windows path writes each backslash as `\\`), or a literal string. Null when the value cannot be
+ * read, so the key is dropped rather than copied with a path that would not resolve.
+ */
+function catalogPath(line: string): string | null {
+  const literal = /=\s*'([^']*)'\s*(?:#.*)?$/u.exec(line)?.[1]
+
+  if (literal !== undefined) return literal
+  const basic = /=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/u.exec(line)?.[1]
+
+  if (!basic) return null
+  try {
+    // TOML's basic-string escapes are JSON's, plus \UXXXXXXXX.
+    const decoded: unknown = JSON.parse(
+      basic.replace(/\\U([0-9A-Fa-f]{8})/gu, (_, hex: string) =>
+        JSON.stringify(String.fromCodePoint(Number.parseInt(hex, 16))).slice(1, -1),
+      ),
+    )
+
+    return typeof decoded === 'string' ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+/** `~` and `~/...` (or `~\\...`), which Codex expands to the user's home before resolving. */
+const HOME_RELATIVE = /^~(?:$|[/\\])/u
+
+/**
  * The provider id in a `[model_providers.<id>]` header, quoted or bare, and the rest of the path
  * when the header is one of that table's subtables, such as `.http_headers`.
  */
@@ -109,13 +138,16 @@ export function ownerCodexProvider(
   const rootLines = first === -1 ? lines : lines.slice(0, first)
   const root = rootLines
     .filter((line) => ROOT_KEYS.has(keyOf(line) ?? ''))
-    .map((line) => {
-      const catalog = keyOf(line) === 'model_catalog_json' ? stringValue(line) : undefined
+    .flatMap((line) => {
+      if (keyOf(line) !== 'model_catalog_json') return [line]
+      const catalog = catalogPath(line)
 
-      // A relative catalog path means the terminal's Codex home, not the one it is copied into.
-      return catalog && ownerHome && !path.isAbsolute(catalog)
-        ? `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, catalog))}`
-        : line
+      if (catalog === null) return []
+      // Codex runs with the user's real HOME, so a `~` path names the same file as in the terminal.
+      // A relative path means the terminal's Codex home, not the one it is copied into.
+      if (!ownerHome || HOME_RELATIVE.test(catalog) || path.isAbsolute(catalog)) return [line]
+
+      return [`model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, catalog))}`]
     })
   const id = stringValue(root.find((line) => keyOf(line) === 'model_provider'))
 
