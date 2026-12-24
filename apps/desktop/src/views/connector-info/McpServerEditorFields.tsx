@@ -155,10 +155,10 @@ export function ServerNameField({
         maxLength={64}
         placeholder={t('e.g. homelab-mcp')}
         aria-invalid={problem !== null}
-        className={clsx(inputClasses, 'aria-invalid:border-danger')}
+        className={clsx(inputClasses, problem && '!border-error')}
         autoFocus
       />
-      <span className={clsx('block mt-1.5 text-[12px]', problem ? 'text-danger' : 'text-tertiary')}>
+      <span className={clsx('block mt-1.5 text-[12px]', problem ? 'text-error' : 'text-tertiary')}>
         {problem === 'reserved'
           ? t('This name is reserved by Nuphos.')
           : t(
