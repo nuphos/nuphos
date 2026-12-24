@@ -47,10 +47,20 @@ export function nuphosDecodeStderr(bytes, truncated = false, codePage = nuphosWi
   const encoding = NUPHOS_CODE_PAGE_ENCODINGS[codePage()]
   if (encoding) {
     try {
-      return new TextDecoder(encoding).decode(bytes)
+      return new TextDecoder(encoding).decode(bytes.subarray(nuphosCodePageStart(bytes, truncated)))
     } catch {}
   }
   return bytes.toString()
+}
+
+// Whether a cut tail starts on a lead or a trail byte cannot be told from the
+// byte alone, so a cut tail starts at its first byte below 0x40, which these
+// double-byte code pages never use as a trail byte, so it always starts a
+// character. A tail with no such byte is decoded whole.
+function nuphosCodePageStart(bytes, truncated) {
+  if (!truncated) return 0
+  const start = bytes.findIndex((byte) => byte < 0x40)
+  return start === -1 ? 0 : start
 }
 
 // The last maxChars characters Codex wrote to stderr: push takes each chunk,

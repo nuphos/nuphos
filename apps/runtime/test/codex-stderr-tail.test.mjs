@@ -47,6 +47,23 @@ test('the Windows tail keeps the last characters and drops a UTF-8 character cut
   )
 })
 
+test('a Windows code-page tail cut mid-character starts at the next whole character', () => {
+  const cut = Buffer.concat([Buffer.from('bedc', 'hex'), Buffer.from('\n'), accessDenied])
+
+  assert.equal(
+    nuphosDecodeStderr(cut.subarray(1), true, () => 936),
+    '\n拒绝访问。',
+  )
+  assert.equal(
+    nuphosDecodeStderr(cut, true, () => 936),
+    '\n拒绝访问。',
+  )
+  assert.equal(
+    nuphosDecodeStderr(accessDenied, true, () => 936),
+    '拒绝访问。',
+  )
+})
+
 test('stderr off Windows is read exactly as upstream reads it', () => {
   const tail = nuphosStderrTail(3, 'linux', () => assert.fail('decoded off Windows'))
   let upstream = ''
