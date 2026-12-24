@@ -9,7 +9,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { notionIntegrationsRoutes } from './notion-integrations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // What the connect dialog sends reaches the binding that is stored.
 let pushed: { access?: { memberAllowList: string[]; ownerUserId?: string } } | undefined
@@ -40,7 +40,7 @@ async function request(share: unknown) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'u1')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

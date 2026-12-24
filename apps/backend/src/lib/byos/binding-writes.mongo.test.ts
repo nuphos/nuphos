@@ -14,7 +14,7 @@ import { registerBindingAccessRoutes } from './access-routes'
 import { disconnectDepartedMemberBindings } from './departing-member'
 import { appendCheckedBinding } from './environment-bindings'
 
-import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 import type { BindingAccess } from '@/models'
 import type { Context } from 'hono'
 
@@ -104,7 +104,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
     const app = new Hono<{ Variables: TeamAuthVariables }>()
 
     app.use('*', async (c, next) => {
-      c.set('teamId', team.toHexString())
+      c.set('teamId', team.toHexString() as VerifiedTeamId)
       c.set('userId', 'owner')
       c.set('teamRole', 'EDITOR')
       await next()

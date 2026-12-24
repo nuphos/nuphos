@@ -11,7 +11,7 @@ import { useVaultLastKey } from '@/lib/test/doubles/vault-last-key'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { TransferTeamOwnershipResult } from '@/lib/identity/team-roles'
 import type { NuphosTeam, NuphosTeamMember } from '@/lib/identity/types'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const MEMBER: NuphosTeamMember = {
   id: 'member-1',
@@ -124,7 +124,7 @@ function createApp(teamId = 'team-1', userEmail = 'admin@example.com') {
 
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('teamRole', 'ADMINISTRATOR')
     c.set('userEmail', userEmail)
     c.set('team', { ...TEAM, id: teamId })

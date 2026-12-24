@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { googleOAuthClientRoutes } from './google-oauth-client'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const TEAM = new ObjectId().toHexString()
 const KEY = '11'.repeat(32)
@@ -37,7 +37,7 @@ const app = new Hono<{ Variables: TeamAuthVariables }>()
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
   c.set('userId', 'admin-1')
-  c.set('teamId', TEAM)
+  c.set('teamId', TEAM as VerifiedTeamId)
   c.set('teamRole', 'ADMINISTRATOR' as never)
   await next()
 })

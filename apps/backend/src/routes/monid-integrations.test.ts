@@ -16,7 +16,7 @@ import { monidIntegrationsRoutes } from './monid-integrations'
 
 import type * as dbActual from '@/lib/db'
 import type { InputRequest } from '@/lib/agent/db/pending-decision'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { MonidIntegrationBinding } from '@/models'
 
 const TEAM_ID = new ObjectId()
@@ -76,7 +76,7 @@ function buildApp(userId: string, role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' = 
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', role)
     await next()
