@@ -83,7 +83,10 @@ test('a chat opened with a prompt switches the sidebar to Tasks, where it sends'
 })
 
 // #8073: a page comment left while a Bot chat was open went to the Task prompt queue.
-async function openInBotChat(chat: string, cover: { botTask?: boolean; mainPage?: boolean }) {
+async function openInBotChat(
+  chat: string,
+  cover: { botTask?: boolean; mainPage?: boolean; waiting?: AgentPromptSeed },
+) {
   const { Window } = await import('happy-dom')
   const dom = new Window()
   const values = {
@@ -115,7 +118,7 @@ async function openInBotChat(chat: string, cover: { botTask?: boolean; mainPage?
     botTaskSessionId: cover.botTask ? 'bot-task' : null,
     mainPageOpen: cover.mainPage === true,
   })
-  let queue: AgentPromptSeed[] = []
+  let queue: AgentPromptSeed[] = cover.waiting ? [cover.waiting] : []
   let open: ReturnType<typeof useWorkspaceScopeActions>['openInChat'] | undefined
   const Pane = () => {
     open = useWorkspaceScopeActions({
@@ -178,4 +181,16 @@ test('from a management page, the Bot chat is brought on screen with the text', 
 
   assert.equal(seed?.text, 'Comment 1: rename this button')
   assert.equal(mainPageOpen, false)
+})
+
+test('under a Bot Task, the text does not wait behind a new-Task prompt', async () => {
+  const { queue } = await openInBotChat('bot-chat-waiting', {
+    botTask: true,
+    waiting: { text: 'start over', newChat: true, nonce: 0 },
+  })
+
+  assert.deepEqual(
+    queue.map((prompt) => prompt.text),
+    ['Comment 1: rename this button', 'start over'],
+  )
 })

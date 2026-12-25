@@ -189,14 +189,24 @@ export function useWorkspaceScopeActions(a: Args) {
       // A seeded prompt is an interactive entry — leave any audit read-only
       // context or the composer would refuse the seed.
       workspaceActions.setSessionReadOnly(false)
-      enqueueChatPrompt({
+      const prompt = {
         text: href,
         mode,
         filePaths: options?.filePaths,
         nonce: chatPromptNonceRef.current,
-      })
+      }
+
+      // A Bot Task takes no new-Task prompt, so this must not wait behind one.
+      if (botTaskSessionId) setPendingChatPromptQueue((prev) => [prompt, ...prev])
+      else enqueueChatPrompt(prompt)
     },
-    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions, workspaceStore],
+    [
+      chatPromptNonceRef,
+      enqueueChatPrompt,
+      setPendingChatPromptQueue,
+      workspaceActions,
+      workspaceStore,
+    ],
   )
 
   // Open a fresh agent chat with a plain-text prompt. Auto-sends by default
