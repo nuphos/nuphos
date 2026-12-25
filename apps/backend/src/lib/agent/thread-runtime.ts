@@ -3,7 +3,11 @@ import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-previ
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
-import { choiceList, pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
+import {
+  pickOf,
+  storedPick,
+  unofferedChoiceMessage,
+} from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from './db'
@@ -164,12 +168,9 @@ export async function setThreadModel(
       const offered = (await conversationSessionConfig(conversation, undefined, userId)).options
       const choices = offered.find((option) => option.kind === configId)?.options ?? []
 
-      throw new Error(
-        `${configId} "${value}" is not offered by the thread's agent. Choose one of: ${
-          choiceList(choices) || 'none'
-        }.`,
-        { cause: error },
-      )
+      throw new Error(unofferedChoiceMessage("the thread's agent", configId, value, choices), {
+        cause: error,
+      })
     }
   }
 
