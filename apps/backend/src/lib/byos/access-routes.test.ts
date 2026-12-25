@@ -7,7 +7,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { registerBindingAccessRoutes } from './access-routes'
 
-import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 
 const teamId = new ObjectId().toHexString()
 const bindingId = new ObjectId()
@@ -41,7 +41,7 @@ function app(role: 'ADMINISTRATOR' | 'EDITOR', userId = 'admin') {
   const scoped = new Hono<{ Variables: TeamAuthVariables }>()
 
   scoped.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('teamRole', role)
     c.set('userId', userId)
     await next()

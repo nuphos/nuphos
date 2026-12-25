@@ -265,12 +265,15 @@ class ChannelSession(
     var waitingPostId by mutableStateOf<String?>(null)
         private set
     /**
-     * The held post. It keeps no scope: the wake, and the post after it, run in the scope of whoever starts them, so a
-     * Retry after the chat was left and opened again runs in the screen that shows it, never in the gone composer's.
+     * The held post. It keeps no scope: the wake, and the post after it, run in the scope of whoever starts them,
+     * which for the chat screen is the store's, so leaving the chat does not cancel them.
      */
     private class Waiting(val id: String, val text: String, val reply: ChannelReply?, val submission: ComposerSubmission, val box: BoxWake,
         val allowed: () -> Boolean, val posted: () -> Unit)
     private var waiting: Waiting? = null
+
+    /** Nothing on its way out or waiting to go back into the composer, so the store may let this chat go. */
+    val idle get() = sending.isEmpty() && waiting == null && unsent == null
 
     /**
      * Shown at once; files upload first, then the post goes out with their group. With [waking], the post
@@ -333,15 +336,19 @@ class ChannelSession(
                 }
                 if (allowed()) refresh(force = true)
             } catch (e: CancellationException) {
-                // Left, or the scope ended: never posted later, never put back into another composer.
+                // The scope ended: never posted later, never put back into another composer.
                 drop(id)
                 throw e
             } catch (e: Exception) {
                 drop(id)
                 if (!allowed()) return@launch
                 sendError = postFailureMessage(e)
-                unsent = submission
-                replying = reply
+                // With the chat closed, an earlier failed post is still here: keep both, and a reply only if they agree.
+                val earlier = unsent
+                unsent = if (earlier == null) submission else ComposerSubmission(
+                    listOf(earlier.text, submission.text).filter { it.isNotEmpty() }.joinToString("\n\n"),
+                    earlier.attachments + submission.attachments)
+                replying = reply.takeIf { earlier == null || replying?.id == it?.id }
             }
         }
     }
@@ -349,7 +356,7 @@ class ChannelSession(
     /**
      * Wakes the held post's computer and sends the post once it is up, as iOS (ChannelSession.swift:313-347):
      * the first check wakes it, then it is asked every [wakeCheckMs] up to [wakeChecks] times, about 90 s.
-     * It runs in [scope], the transcript's, which outlives the wake row: an ended scope starts nothing and leaves
+     * It runs in [scope], which must outlive the wake row: an ended scope starts nothing and leaves
      * Retry as it was, and a post already on its way still goes out if the scope ends.
      */
     fun retryBoxWake(scope: kotlinx.coroutines.CoroutineScope) {
@@ -377,7 +384,7 @@ class ChannelSession(
                 if (!post.allowed() || readOnly) { drop(post.id); return@launch }
                 submit(post.id, post.text, post.reply, post.submission, scope, post.allowed, post.posted)
             } catch (e: CancellationException) {
-                // Left the chat: the held post is never sent later.
+                // The scope ended: the held post is never sent later.
                 wakingPostId = null
                 wakeFailed = false
                 waiting = null

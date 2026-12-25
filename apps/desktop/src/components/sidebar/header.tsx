@@ -7,19 +7,18 @@ import { waitingAccounts } from '../../app/accounts'
 import { signOutLocally } from '../../app/signOutLocally'
 import { t } from '../../i18n'
 import { Avatar } from '../Avatar'
-import { SkeletonReveal } from '../SkeletonReveal'
 import { Kbd } from '../ui/kbd'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/menu'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { toast } from '../ui/toast'
 
 import { SidebarAccountItems } from './account-items'
+import { SidebarAvatarTeamSection } from './avatar-team-section'
 import { usePublishSidebarHeaderControls } from './collapsed-header-store'
 import { SidebarHeaderTools } from './header-tools'
 import { SidebarHistoryButtons } from './history-buttons'
 import { SidebarToggleButton } from './nav-stack'
-import { TeamSwitcherMenu } from './team-switcher-menu'
-import type { TeamSwitcherActions } from './team-switcher-menu'
 
+import type { TeamMenuActions } from './avatar-team-section'
 import type { SidebarHeaderControls } from './collapsed-header-store'
 import type { ChatLookup, HistoryTimeline } from './historyRows'
 import type { SidebarStatsButtonProps } from './SidebarStatsButton'
@@ -90,50 +89,27 @@ export function SidebarHeader({
   return collapsed ? null : <SidebarHeaderBar {...controls} onToggleCollapse={onToggleCollapse} />
 }
 
-/** Placeholder shown while the team segment is still loading; SkeletonReveal pulses it. */
-function SidebarTeamSwitcherSkeleton() {
-  return (
-    <div className="px-2.5 pb-1.5">
-      <div className="h-9 flex items-center gap-2.5 px-2">
-        <div className="h-5 w-5 flex-shrink-0 rounded-md bg-state-selected" />
-        <div className="h-3.5 w-28 rounded bg-state-selected" />
-      </div>
-    </div>
-  )
-}
-
-/** The team switcher, revealed from its skeleton once the team segment loads. */
-export function SidebarTeamSwitcher({
-  teamSegment,
-  loading,
-  ...actions
-}: TeamSwitcherActions & { teamSegment?: BreadcrumbSegment; loading: boolean }) {
-  if (!teamSegment && !loading) return null
-
-  return (
-    <SkeletonReveal ready={Boolean(teamSegment)} skeleton={<SidebarTeamSwitcherSkeleton />}>
-      {teamSegment && <TeamSwitcherMenu teamSegment={teamSegment} {...actions} />}
-    </SkeletonReveal>
-  )
-}
-
 export function SidebarUserEntry({
   user,
   onOpenUserSettings,
   onLogout,
   compact = false,
+  teamSegment,
+  ...teamActions
 }: {
   compact?: boolean
   user: UserInfo
   onOpenUserSettings?: () => void
   onLogout: () => void
-}) {
+  teamSegment?: BreadcrumbSegment
+} & TeamMenuActions) {
   const name = user.name || user.username || user.email
   const [waiting, setWaiting] = useState<AccountSummary[]>([])
 
   return (
     <Menu
       onOpenChange={(open) => {
+        if (open) teamSegment?.onExpand?.()
         if (open)
           api
             .authListAccounts()
@@ -143,6 +119,7 @@ export function SidebarUserEntry({
     >
       <MenuTrigger
         aria-label={name}
+        data-testid="avatar-menu"
         title={compact ? name : undefined}
         className={clsx(
           'titlebar-no-drag flex items-center text-main outline-none transition-colors hover:bg-[var(--sidebar-overlay-hover)] focus-visible:bg-[var(--sidebar-overlay-focus)] data-[popup-open]:bg-[var(--sidebar-overlay-active)]',
@@ -172,9 +149,10 @@ export function SidebarUserEntry({
             {user.email && <div className="truncate text-[12px] text-tertiary">{user.email}</div>}
           </div>
         </div>
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
+        <SidebarAvatarTeamSection teamSegment={teamSegment} {...teamActions} />
         <SidebarAccountItems waiting={waiting} />
-        <MenuSeparator />
+        <div aria-hidden className="h-2" />
         {onOpenUserSettings && (
           <MenuItem
             icon={<Settings className="h-3.5 w-3.5" />}

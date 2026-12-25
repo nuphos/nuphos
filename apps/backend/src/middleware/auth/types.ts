@@ -44,8 +44,15 @@ export type AuthVariables = {
   sessionId?: string
 }
 
+/**
+ * A team id the caller was found to be a member of. Only `requireTeamMember`
+ * produces one, so a value of this type has been through that check. It is
+ * still a plain string at runtime and wherever a string is expected.
+ */
+export type VerifiedTeamId = string & { readonly __brand: 'VerifiedTeamId' }
+
 export type TeamAuthVariables = AuthVariables & {
-  teamId: string
+  teamId: VerifiedTeamId
   teamRole: NuphosTeamRole
   team: NuphosTeam
 }

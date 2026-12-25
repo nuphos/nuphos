@@ -8,6 +8,7 @@ import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared
 import { useByosUptimeKuma } from '@/lib/test/doubles/byos-uptime-kuma'
 import { useModels } from '@/lib/test/doubles/models'
 
+import type { VerifiedTeamId } from '@/middleware/auth'
 import type { AgentUptimeKumaVars } from '@/routes/agent-sessions/shared'
 
 const TEAM_ID = new ObjectId()
@@ -53,7 +54,7 @@ async function getMonitor(): Promise<{ status: number; code?: string }> {
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', USER_ID)
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentUptimeKumaVars['agent'])
     await next()

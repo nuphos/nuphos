@@ -117,7 +117,7 @@ Computers** shows its runtimes as **Online** after a restart.
 
 The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag
 carries one coding tool, named at the end of the tag, such as
-`0.1.115-claude-code`. The
+`0.1.118-claude-code`. The
 [Docker Compose guide](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)
 lists the current tag. Inside the container, Nuphos runs in the foreground, and
 Docker's restart policy keeps it running.
@@ -137,7 +137,7 @@ Docker's restart policy keeps it running.
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.115-claude-code
+      ghcr.io/nuphos/runtime:0.1.118-claude-code
     ```
 
     The container saves its own sign-in in the `nuphos-runtime-home` volume, so

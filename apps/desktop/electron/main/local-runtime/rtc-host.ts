@@ -12,9 +12,26 @@ import { existsSync } from 'node:fs'
 import { RfbClient } from './rfb-client.ts'
 
 import type { RfbScreen } from './rfb-client.ts'
-import type { Peer } from './vnc-stream.ts'
 import type { ChildProcessByStdio } from 'node:child_process'
 import type { Duplex, Readable, Writable } from 'node:stream'
+
+/** One viewer's WebRTC peer for the screen: `RtcHost`. */
+export type Peer = {
+  /**
+   * Offers the screen read from its own RFB connection `screen` to a viewer who got `iceServers`.
+   * What it has to say comes to `say` as JSON texts: `{"rtc":…}` for the viewer, `{"input":…}` from them.
+   * `connected` is told, maybe more than once, that their picture now comes from `screen`.
+   */
+  start: (
+    iceServers: unknown,
+    screen: Duplex,
+    say: (text: string) => void,
+    connected: () => void,
+  ) => void
+  /** A signal from the viewer for the peer connection. */
+  signal: (rtc: unknown) => void
+  end: () => void
+}
 
 /** A frame from rtc-host larger than this is not one; its offer is the largest. */
 const MAX_FRAME = 1 << 20
@@ -48,8 +65,6 @@ export class RtcHost implements Peer, RfbScreen {
   private next: (() => void) | undefined
   /** The update whose rectangles are being handed over; it ends once they all are. */
   private update: Promise<void> | undefined
-  /** rtc-host says its first quality level once the viewer connects (pacer.connect in main.go). */
-  live = false
   private readonly binary: string
   private readonly args: string[]
 
@@ -59,7 +74,12 @@ export class RtcHost implements Peer, RfbScreen {
     this.args = args
   }
 
-  start(iceServers: unknown, screen: Duplex, say: (text: string) => void): void {
+  start(
+    iceServers: unknown,
+    screen: Duplex,
+    say: (text: string) => void,
+    connected: () => void,
+  ): void {
     const child = spawn(this.binary, this.args, { stdio: ['pipe', 'pipe', 'inherit'] })
 
     this.child = child
@@ -68,7 +88,7 @@ export class RtcHost implements Peer, RfbScreen {
     child.on('error', () => this.end())
     child.on('exit', () => this.end())
     child.stdin.on('error', () => this.end())
-    child.stdout.on('data', (chunk: Buffer) => this.read(chunk, say))
+    child.stdout.on('data', (chunk: Buffer) => this.read(chunk, say, connected))
     this.write('c', Buffer.from(JSON.stringify(iceServers ?? [])))
     this.client = RfbClient.watch(screen, this)
   }
@@ -135,7 +155,7 @@ export class RtcHost implements Peer, RfbScreen {
     this.child?.stdin.write(Buffer.concat([head, ...payload]))
   }
 
-  private read(chunk: Buffer, say: (text: string) => void): void {
+  private read(chunk: Buffer, say: (text: string) => void, connected: () => void): void {
     this.buffer = Buffer.concat([this.buffer, chunk])
     while (this.buffer.length >= 5) {
       const length = this.buffer.readUInt32BE(0)
@@ -154,8 +174,9 @@ export class RtcHost implements Peer, RfbScreen {
         next?.()
       } else if (type === 'k') this.client?.keyframe()
       else if (type === 'q' && payload.length === 1) {
-        this.live = true
         this.client?.quality(payload[0])
+        // rtc-host says its first quality level once the viewer connects (pacer.connect in main.go).
+        connected()
       }
     }
   }

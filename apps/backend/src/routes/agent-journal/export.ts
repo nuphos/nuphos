@@ -20,7 +20,7 @@ import {
   contentMatches,
   assertJournalSessionsReadable,
   journalConversationTitle,
-  normalizeRangeTimestamp,
+  normalizeJournalRange,
   unreadableSessionIds,
 } from '@/routes/agent-journal/shared'
 
@@ -84,12 +84,8 @@ export function registerAgentJournalExportRoute(agentJournal: Hono<{ Variables: 
       selected.sessionId = { $in: explicitSessionIds }
     }
 
-    const from = normalizeRangeTimestamp('from', c.req.query('from'))
-    const to = normalizeRangeTimestamp('to', c.req.query('to'))
+    const { from, to } = normalizeJournalRange(c.req.query('from'), c.req.query('to'))
 
-    if (from && to && from > to) {
-      throw new AppError(400, 'invalid_request', 'from must be before to')
-    }
     if (explicitSessionIds.length === 0 && (from || to)) {
       selected.ts = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }
     }

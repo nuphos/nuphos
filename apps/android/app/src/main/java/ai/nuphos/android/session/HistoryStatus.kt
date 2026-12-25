@@ -3,23 +3,31 @@ package ai.nuphos.android.session
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.Words
+import androidx.annotation.StringRes
 
 object HistoryStatus {
     fun sequence(value: JsonValue?): Long? = value?.numberValue?.takeIf {
         it.isFinite() && it >= 0 && it <= 9007199254740991.0 && it % 1.0 == 0.0
     }?.toLong()
     fun unread(row: AgentConversation) = row.isOwner == true && row.unread?.boolValue == true
+    /** A row's leading state, as iOS `ConversationIndicator`. Compared as a value; [words] become text only for display. */
+    enum class Indicator(@StringRes val words: Int?, val urgency: Int) {
+        Waiting(R.string.agent_needs_your_input, 5),
+        Running(R.string.convtext_status_running, 4),
+        Paused(R.string.convtext_status_paused, 3),
+        Background(R.string.convtext_status_background_tools, 2),
+        Unread(null, 1),
+    }
     data class Observation(val runtime: RuntimeObservation, val activeRun: Boolean) {
         fun accepts(next: Observation) = runtime.accepts(next.runtime)
-        fun label(now: Double): String? {
+        fun label(now: Double): Indicator? {
             if (!runtime.fresh(now) || runtime.snapshot["schemaVersion"]?.numberValue != 2.0) return null
             val state = runtime.snapshot["state"]?.stringValue
             if (state !in setOf("active", "idle", "dormant", "interrupted")) return null
             return when {
-                runtime.phase == "resume_disconnected" -> Words(R.string.convtext_status_paused)
-                state == "active" || activeRun -> Words(R.string.convtext_status_running)
-                runtime.phase == "background_tools" -> Words(R.string.convtext_status_background_tools)
+                runtime.phase == "resume_disconnected" -> Indicator.Paused
+                state == "active" || activeRun -> Indicator.Running
+                runtime.phase == "background_tools" -> Indicator.Background
                 else -> null
             }
         }

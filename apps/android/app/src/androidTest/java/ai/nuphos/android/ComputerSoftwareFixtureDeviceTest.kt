@@ -273,6 +273,30 @@ class ComputerSoftwareFixtureDeviceTest {
         reads("rt-mac", "Signed out")
     }
 
+    /** A computer that drops mid-update reports nothing, so its last read still says installing (#8080). */
+    @Test fun aComputerThatDropsMidUpdateSaysOffline() {
+        onUpdate = { update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(updating = true) else it }) }
+        rowStates()
+        render()
+        updateHere("claude-code")
+        goesOffline()
+        list().performScrollToIndex(0)
+        open()
+        shot("software-offline-mid-update.png")
+        state("Computer offline")
+        compose.onNodeWithText("Installing 2.0.3…").assertDoesNotExist()
+        compose.onNodeWithTag("update-claude-code").assertIsNotEnabled()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("software-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNode(hasText("Updating…") and hasTestTag("software-device:mac")).assertDoesNotExist()
+        reads("rt-mac", "Offline")
+        // Back while the CLI is still installing, it says so again.
+        online(true)
+        compose.runOnIdle { runtimes.refresh() }
+        compose.waitUntil(5_000) { runtimes.devices.all { it.online } }
+        reads("rt-mac", "Updating…")
+    }
+
     @Test fun aRestartShowsOnThatComputersRowsInsteadOfOffline() {
         rowStates()
         render()

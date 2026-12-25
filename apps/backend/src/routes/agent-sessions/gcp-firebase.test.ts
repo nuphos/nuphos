@@ -8,7 +8,7 @@ import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { AgentVars } from './shared'
-import type { GcpProjectVariables } from '@/middleware/auth'
+import type { GcpProjectVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const team = new ObjectId()
 const binding = new ObjectId()
@@ -48,7 +48,7 @@ const app = new Hono<{ Variables: AgentVars & GcpProjectVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', team.toHexString())
+  c.set('teamId', team.toHexString() as VerifiedTeamId)
   c.set('userId', 'member')
   c.set('agent', { sessionId: 'fixture' } as never)
   await next()

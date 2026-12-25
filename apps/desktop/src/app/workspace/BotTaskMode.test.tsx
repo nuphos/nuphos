@@ -8,7 +8,10 @@ import type { ReactNode } from 'react'
 
 const none = () => null
 
-mock.module('../../components/agent/AgentPanel', () => ({ AgentPanel: none }))
+mock.module('../../components/agent/AgentPanel', () => ({
+  AgentPanel: ({ pendingPrompt }: { pendingPrompt?: { text: string } | null }) =>
+    createElement('output', null, pendingPrompt?.text),
+}))
 mock.module('../../components/agent/summary/ChatSummaryPanel', () => ({
   ChatSummaryPanel: ({ open, sessionId }: { open: boolean; sessionId: string }) =>
     open ? createElement('aside', { 'aria-label': 'Task summary' }, sessionId) : null,
@@ -65,7 +68,11 @@ test('a Bot Task exposes its summary without changing the underlying conversatio
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
   let returned = false
-  const ws = { dockOpen: false, stableOpenSessionResource: none }
+  const ws = {
+    dockOpen: false,
+    stableOpenSessionResource: none,
+    pendingChatPrompt: null as { text: string; newChat?: boolean } | null,
+  }
   const props = {
     ws: ws as never,
     user: { id: 'me', name: 'Me' } as never,
@@ -103,6 +110,13 @@ test('a Bot Task exposes its summary without changing the underlying conversatio
     ws.dockOpen = false
     await act(render)
     assert.equal(container.querySelector('aside'), null)
+    ws.pendingChatPrompt = { text: 'a page comment' }
+    await act(render)
+    assert.equal(container.querySelector('output')?.textContent, 'a page comment')
+    // #8073: a new-Task prompt moves the panel off its Task, which closes it.
+    ws.pendingChatPrompt = { text: 'start over', newChat: true }
+    await act(render)
+    assert.equal(container.querySelector('output')?.textContent, '')
     await act(() => toggle.click())
     assert.equal(container.querySelector('aside')?.textContent, 'bot')
     assert.equal(isChatSummaryOpen('bot-pane'), true)

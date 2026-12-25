@@ -13,12 +13,12 @@ Telegram **连接器**让你的某个 Bot 参与 Telegram 群组。群组中的�
 Telegram 通过 @BotFather 提供的 **bot token** 连接，而不是登录 Telegram。
 
 <Note>
-  Nuphos 应用目前还没有 Telegram 设置界面。现阶段请按照下方说明，在终端中向 Nuphos API 发送几个请求来设置 Telegram。
+  Nuphos 应用目前还没有 Telegram 设置界面。现阶段你可以按照下方说明，在终端中向 Nuphos API 发送请求来连接 Telegram 机器人与群组。把 Bot 带进已连接的群组目前还无法使用。
 </Note>
 
 ## 开始之前
 
-- 你需要在 Nuphos 团队中拥有**管理员**角色，才能添加 Telegram 机器人并连接群组。之后任何成员都可以把自己的 Bot 带进已连接的群组。
+- 你需要在 Nuphos 团队中拥有**管理员**角色，才能添加 Telegram 机器人并连接群组。
 - 你需要一个 Telegram 账号，以及一个你可以添加成员的群组。
 - 你需要一个可以使用 `curl` 的终端。
 - 你的团队只能有**一个** Telegram 机器人。一个 Telegram 机器人只能属于一个 Nuphos 团队。
@@ -85,27 +85,11 @@ Telegram 通过 @BotFather 提供的 **bot token** 连接，而不是登录 Tele
 
 ## 把你的 Bot 带进群组
 
-每个已连接的群组只会由**一个** Bot 回答。只有 Bot 的所有者可以把它带进群组，任何成员都可以为自己拥有的 Bot 这么做。
+<Note>
+  这个步骤目前还无法使用。在 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 创建的令牌是 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)，无法把 Bot 带进 Telegram 聊天，而且 Nuphos 应用与命令行工具目前也都没有 Telegram 选项。
+</Note>
 
-<Steps>
-  <Step title="找出你的 Bot ID">
-    在已登录的[Nuphos 命令行工具](/zh-Hans/developers/cli)中运行 `nuphos bots --json`。复制你要使用的 Bot 的 `sessionId`。
-  </Step>
-  <Step title="把 Bot 带进群组">
-    ```bash
-    curl -sS -X POST "$API/teams/$TEAM/telegram/chats/$CHAT/bots" -H "$AUTH" \
-      -H "Content-Type: application/json" \
-      --data '{"botSessionId":"YOUR-BOT-ID"}'
-    ```
-
-    这个步骤请使用你自己的 Nuphos 令牌。
-  </Step>
-  <Step title="打声招呼">
-    在 Telegram 群组中发送一条提及 Telegram 机器人的消息，例如 `@your_bot_username what can you do?`
-
-    当 Telegram 机器人在群组中回复时，就表示成功了。
-  </Step>
-</Steps>
+每个已连接的群组只会由**一个** Bot 回答，且只有 Bot 的所有者可以把它带进群组。当 Bot 已在已连接的群组中时，在群组里提及 Telegram 机器人（例如 `@your_bot_username what can you do?`）即可收到回复。
 
 ## Bot 在群组中如何运行
 
@@ -121,8 +105,6 @@ Telegram 通过 @BotFather 提供的 **bot token** 连接，而不是登录 Tele
 - **“A bot token is required”或“Telegram rejected this bot token”。** 请确认 `telegram-token.txt` 中只有 BotFather 提供的完整令牌，没有其他内容。
 - **“This bot is already connected to another team”。** 为这个团队创建新的 Telegram 机器人，或先从另一个团队移除它。
 - **“Add the bot to the chat first”。** Telegram 机器人还没加入群组，或你复制了错误的 `id`。
-- **“Only a Bot’s owner can bring it into a Telegram chat”。** 请使用你自己的 Nuphos 令牌，并选择你拥有的 Bot。
-- **“This chat already has a teammate’s Bot”。** 只有该 Bot 的所有者可以更改它。
 - **“Requires one of: ADMINISTRATOR”。** 添加 Telegram 机器人与连接群组需要管理员的令牌。
 - **Bot 没有回答。** 请确认群组显示 `"connected": true`、已有 Bot 被带进群组，且你的消息有提及 Telegram 机器人或回复它。
 
@@ -144,7 +126,8 @@ curl -sS -X DELETE "$API/teams/$TEAM/telegram" -H "$AUTH"
 
 ## 目前还无法做到
 
-- **在 Nuphos 应用中设置 Telegram。** 请使用本页的 API 请求。
+- **在 Nuphos 应用中设置 Telegram。** 请使用本页的 API 请求来连接 Telegram 机器人与群组。
+- **把 Bot 带进已连接的群组。** [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)无法把 Bot 带进 Telegram 聊天，而且 Nuphos 应用与命令行工具目前也都没有 Telegram 选项。
 - **在 Telegram 私聊中与 Bot 对话。** 它只会在群组中回答。
 - **让 Bot 发送文件或图片。** 请改为分享链接。
 - **每个团队连接一个以上的 Telegram 机器人。** 连接不同的令牌会替换旧的 Telegram 机器人，并中断它所有群组的连接。
