@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptVantaSecret } from '@/lib/byos/secrets'
 import {
@@ -24,11 +24,15 @@ import {
   requireVantaMemberAccess,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { VantaIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { VantaIntegrationBinding } from '@/models'
 
-export const vantaIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/vanta-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // client_credentials bind: the team pastes its own "Manage Vanta" app's
 // client_id (vci_…) and client_secret (vcs_…). Works without Vanta partner
@@ -52,7 +56,7 @@ export function publicView(binding: VantaIntegrationBinding) {
   }
 }
 
-vantaIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.vantaIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -64,8 +68,8 @@ vantaIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-vantaIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.vantaIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -123,12 +127,20 @@ vantaIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: VantaIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/vanta-integrations/:integrationId',
+  new Hono<{ Variables: VantaIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireVantaIntegration())
-registerBindingAccessRoutes(integrationScoped, 'vantaIntegrations', (c) => c.get('vantaBinding'))
+integrationRouter.use(requireVantaIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.vantaIntegrations.access.list', put: 'teams.vantaIntegrations.access.put' },
+  'vantaIntegrations',
+  (c) => c.get('vantaBinding'),
+)
 
-integrationScoped.get('/', (c) => {
+integrationRouter.handle('teams.vantaIntegrations.get', (c) => {
   return c.json({
     id: c.get('vantaIntegrationId'),
     label: c.get('vantaIntegrationLabel'),
@@ -137,8 +149,8 @@ integrationScoped.get('/', (c) => {
   })
 })
 
-integrationScoped.delete(
-  '/',
+integrationRouter.handle(
+  'teams.vantaIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('vantaAccess'),
   async (c) => {
@@ -167,8 +179,8 @@ const testsQuerySchema = z
 // Server-side proxy: the agent (and desktop) read failing tests via this route
 // so the raw Vanta token never leaves the backend. The agent's Vanta skill
 // prefers this over the raw /credentials token.
-integrationScoped.get(
-  '/tests',
+integrationRouter.handle(
+  'teams.vantaIntegrations.tests.list',
   requireVantaMemberAccess(),
   zv('query', testsQuerySchema),
   async (c) => {
@@ -198,4 +210,6 @@ integrationScoped.get(
 // No raw-credential endpoint: Vanta is read-only and fully served by the
 // server-side /tests proxy above, so the access token never leaves the backend.
 
-vantaIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const vantaIntegrationsRoutes = router.mount()

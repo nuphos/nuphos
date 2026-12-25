@@ -12,12 +12,16 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { ZeaburProviderBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const zeaburProvidersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/zeabur-providers',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 const ZEABUR_IDENTITY_SYNC_INTERVAL_MS = 5 * 60 * 1000
 
 const bindSchema = z
@@ -30,7 +34,7 @@ export function publicView(binding: ZeaburProviderBinding) {
   return publicZeaburProviders([binding])
 }
 
-zeaburProvidersRoutes.get('/', async (c) => {
+router.handle('teams.zeaburProviders.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const bindings = await syncZeaburProviderBindings(teamId, {
     minIntervalMs: ZEABUR_IDENTITY_SYNC_INTERVAL_MS,
@@ -40,8 +44,8 @@ zeaburProvidersRoutes.get('/', async (c) => {
   return c.json({ providers: publicZeaburProviders(bindings) })
 })
 
-zeaburProvidersRoutes.post(
-  '/',
+router.handle(
+  'teams.zeaburProviders.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -101,8 +105,8 @@ async function getZeaburHandle(teamId: ObjectId, zeaburId: string) {
   }
 }
 
-zeaburProvidersRoutes.get(
-  '/:zeaburId/credentials',
+router.handle(
+  'teams.zeaburProviders.credentials.list',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
@@ -115,21 +119,21 @@ zeaburProvidersRoutes.get(
   },
 )
 
-zeaburProvidersRoutes.get('/:zeaburId/projects', async (c) => {
+router.handle('teams.zeaburProjects.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const projects = await listZeaburProjects(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 
   return c.json({ projects })
 })
 
-zeaburProvidersRoutes.get('/:zeaburId/servers', async (c) => {
+router.handle('teams.zeaburServers.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const servers = await listZeaburServers(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 
   return c.json({ servers })
 })
 
-zeaburProvidersRoutes.delete('/:zeaburId', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.zeaburProviders.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const zeaburId = getZeaburIdParam(c)
   const result = await teamByosBindings().updateOne(
     {
@@ -152,3 +156,5 @@ zeaburProvidersRoutes.delete('/:zeaburId', requireTeamRole('ADMINISTRATOR'), asy
 
   return c.body(null, 204)
 })
+
+export const zeaburProvidersRoutes = router.mount()
