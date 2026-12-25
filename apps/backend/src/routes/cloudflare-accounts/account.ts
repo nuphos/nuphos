@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import {
   createCloudflareDnsRecord,
   deleteCloudflareDnsRecord,
@@ -20,8 +20,7 @@ import { disconnectBinding, requireCanDisconnect, requireTeamRole } from '@/midd
 import { teamByosBindings } from '@/models'
 import { accountHandleFor, parseCloudflareIdParam } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const dnsRecordSchema = z
   .object({
@@ -66,11 +65,9 @@ const dnsRecordSchema = z
   }))
 
 /** Disconnecting and the member list are the admin's, so they skip the member gate. */
-export function registerCloudflareAdminRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.delete(
-    '/',
+export function registerCloudflareAdminRoutes(router: CloudflareAccountRouter): void {
+  router.handle(
+    'teams.cloudflareAccounts.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('cloudflareBinding'),
     async (c) => {
@@ -85,23 +82,27 @@ export function registerCloudflareAdminRoutes(
     },
   )
 
-  registerBindingAccessRoutes(accountScoped, 'cloudflareAccounts', (c) =>
-    c.get('cloudflareBinding'),
+  handleBindingAccess(
+    router,
+    {
+      get: 'teams.cloudflareAccounts.access.list',
+      put: 'teams.cloudflareAccounts.access.put',
+    },
+    'cloudflareAccounts',
+    (c) => c.get('cloudflareBinding'),
   )
 }
 
-export function registerCloudflareAccountRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/', (c) => {
+export function registerCloudflareAccountRoutes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.get', (c) => {
     return c.json({
       accountId: c.get('cloudflareAccountId'),
       accountName: c.get('cloudflareAccountName'),
     })
   })
 
-  accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  accountScoped.get('/credentials', (c) => {
+  router.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.cloudflareCredentials.get', (c) => {
     // OAuth access tokens stay server-side — they are broader than a scoped API
     // token and the backend already proxies every Cloudflare call. Only legacy
     // api_token bindings export their (user-scoped) key.
@@ -125,13 +126,13 @@ export function registerCloudflareAccountRoutes(
     })
   })
 
-  accountScoped.get('/zones', async (c) => {
+  router.handle('teams.cloudflareAccounts.zones.list', async (c) => {
     const zones = await listCloudflareZones(await accountHandleFor(c))
 
     return c.json({ zones })
   })
 
-  accountScoped.get('/iam-permissions', async (c) => {
+  router.handle('teams.cloudflareAccounts.iamPermissions.list', async (c) => {
     const binding = c.get('cloudflareBinding')
 
     // OAuth bindings (current bind flow) have no inspectable API token — report
@@ -170,15 +171,15 @@ export function registerCloudflareAccountRoutes(
     return c.json({ ...result, authType: 'api_token' as const })
   })
 
-  accountScoped.get('/zones/:zoneId/dns-records', async (c) => {
+  router.handle('teams.cloudflareAccounts.zones.dnsRecords.list', async (c) => {
     const zoneId = parseCloudflareIdParam(c.req.param('zoneId'), 'zoneId')
     const records = await listCloudflareDnsRecords(await accountHandleFor(c), zoneId)
 
     return c.json({ records })
   })
 
-  accountScoped.post(
-    '/zones/:zoneId/dns-records',
+  router.handle(
+    'teams.cloudflareAccounts.zones.dnsRecords.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', dnsRecordSchema),
     async (c) => {
@@ -193,8 +194,8 @@ export function registerCloudflareAccountRoutes(
     },
   )
 
-  accountScoped.put(
-    '/zones/:zoneId/dns-records/:recordId',
+  router.handle(
+    'teams.cloudflareAccounts.zones.dnsRecords.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', dnsRecordSchema),
     async (c) => {
@@ -211,8 +212,8 @@ export function registerCloudflareAccountRoutes(
     },
   )
 
-  accountScoped.delete(
-    '/zones/:zoneId/dns-records/:recordId',
+  router.handle(
+    'teams.cloudflareAccounts.zones.dnsRecords.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const zoneId = parseCloudflareIdParam(c.req.param('zoneId'), 'zoneId')

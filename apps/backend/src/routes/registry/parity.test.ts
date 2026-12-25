@@ -124,7 +124,15 @@ const behind = new Map(
 const behindRequireAuth = (route: { method: string; path: string }) =>
   behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
 /* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
-const HANDLED = ['admin', 'plans', 'push', 'teams.instructions', 'vault']
+const HANDLED = [
+  'admin',
+  'plans',
+  'push',
+  'teams.cloudflareAccounts',
+  'teams.cloudflareCredentials',
+  'teams.instructions',
+  'vault',
+]
 
 /* The committed document is what clients see, so its operation ids decide those route ids. */
 const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
