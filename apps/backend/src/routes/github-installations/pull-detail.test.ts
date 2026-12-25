@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
 import { useByosGithub } from '@/lib/test/doubles/byos-github'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerGithubPullDetailRoute } from './pull-detail'
 
@@ -72,7 +73,14 @@ app.use('*', async (c, next) => {
   c.set('githubInstallationId', 7)
   await next()
 })
-registerGithubPullDetailRoute(app)
+
+const router = createRouter(
+  '/teams/:teamId/github-installations/:installationId',
+  new Hono<{ Variables: GithubInstallationVariables }>(),
+)
+
+registerGithubPullDetailRoute(router)
+app.route('/', router.mount())
 
 afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
