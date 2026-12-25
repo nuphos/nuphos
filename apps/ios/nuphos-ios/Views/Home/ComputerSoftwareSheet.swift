@@ -26,6 +26,8 @@ struct ComputerSoftwareSheet: View {
 
     private var device: AgentDevice? { store.agentDevices.first { $0.deviceId == deviceId } }
     private var label: String { device?.label ?? "" }
+    /// A computer away reports nothing: an update last read as underway may not be.
+    private var online: Bool { device?.running == true }
     /// Nuphos on the computer restarts for the runtime's Update.
     private var restarting: Bool { restart != nil || requesting == ComputerUpdate.runtime }
     private var rows: [ComputerUpdate.Row] { update.map { ComputerUpdate.rows($0) } ?? [] }
@@ -116,7 +118,7 @@ struct ComputerSoftwareSheet: View {
     }
 
     @ViewBuilder private func caption(_ row: ComputerUpdate.Row) -> some View {
-        if row.updating, let latest = row.latest {
+        if row.updating, online, let latest = row.latest {
             Text("Installing \(latest)…").foregroundStyle(Theme.link)
         } else if row.error != nil {
             Text("Couldn't update").foregroundStyle(Theme.attention)
@@ -134,7 +136,7 @@ struct ComputerSoftwareSheet: View {
     }
 
     @ViewBuilder private func trailing(_ row: ComputerUpdate.Row) -> some View {
-        if row.updating {
+        if row.updating, online {
             ProgressView().controlSize(.small).tint(Theme.muted)
         } else if restarting, row.id == ComputerUpdate.runtime {
             capsule("Updating…", target: row.id)
@@ -151,7 +153,7 @@ struct ComputerSoftwareSheet: View {
 
     private func capsule(_ title: LocalizedStringKey, target: String) -> some View {
         Button(title) { confirming = target }
-            .buttonStyle(CapsuleButtonStyle()).disabled(busy || device?.running != true)
+            .buttonStyle(CapsuleButtonStyle()).disabled(busy || !online)
             .accessibilityIdentifier("update-\(target)")
     }
 
@@ -161,6 +163,10 @@ struct ComputerSoftwareSheet: View {
     private var state: AnyView? {
         if restarting {
             return AnyView(StateLine(icon: .spinner, title: String(localized: "Updating, restarting…"), text: String(localized: "Tasks on \(label) wait until it reconnects.")))
+        }
+        if !online {
+            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "\(label) is offline"),
+                                     text: String(localized: "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again.")))
         }
         if let running {
             let cli = name(running.id)

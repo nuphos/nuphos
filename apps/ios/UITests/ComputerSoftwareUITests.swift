@@ -133,6 +133,41 @@ final class ComputerSoftwareUITests: XCTestCase {
         attach(app, "Shared with you")
     }
 
+    /// A computer that drops mid-update is offline, not still installing (#8076).
+    func testOfflineMidUpdateSaysOffline() throws {
+        computer(access: "manage")
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0", codexUpdating: true)
+        try write()
+        let app = launch()
+
+        let chip = app.buttons["software-device:pc-1"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "A computer has no Updating chip")
+        chip.tap()
+        XCTAssertTrue(text(app, "Installing 0.177.3").waitForExistence(timeout: 10), "Codex's update does not show")
+
+        // It drops: it reports nothing, and what was last read is not what is happening now.
+        computer(access: "manage", online: false)
+        responses["GET /teams/\(team)/agent-runtimes/\(runtime)/status"] = ["status": 200, "body": ["online": false]]
+        try write()
+        XCTAssertTrue(text(app, "Acme build server is offline").waitForExistence(timeout: 20), "The sheet does not say the computer is offline")
+        XCTAssertFalse(text(app, "Installing 0.177.3").exists, "An offline computer still says it is installing")
+        XCTAssertFalse(text(app, "Restarting Codex…").exists, "An offline computer still says Codex is restarting")
+        XCTAssertFalse(app.buttons["update-claude-code"].isEnabled, "An offline computer offers Update")
+        attach(app, "Offline mid-update")
+
+        computer(access: "manage")
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.177.3")
+        try write()
+        XCTAssertTrue(text(app, "Codex updated").waitForExistence(timeout: 20), "The update does not end once it is back")
+
+        // Nothing can be updated on an offline computer, so its header offers nothing.
+        computer(access: "manage", online: false)
+        try write()
+        XCTAssertTrue(text(app, "Acme build server is offline").waitForExistence(timeout: 20))
+        close(app)
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 10), "An offline computer's header still offers Update")
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]
@@ -170,9 +205,9 @@ final class ComputerSoftwareUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
-    private func computer(access: String) {
+    private func computer(access: String, online: Bool = true) {
         responses["GET /agent/devices"] = ["status": 200, "body": ["boxAvailable": true, "canCreateBox": true, "devices": [
-            ["deviceId": "pc-1", "label": "Acme build server", "access": access, "online": true, "metricsStatus": "offline", "metrics": NSNull()],
+            ["deviceId": "pc-1", "label": "Acme build server", "access": access, "online": online, "metricsStatus": "offline", "metrics": NSNull()],
         ]]]
     }
 
