@@ -3,17 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { Modal } from '../Modal'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 const ACTION = 'cursor-pointer hover:text-main'
 
-/** A table as one filled block: no rules, sideways scroll, actions on hover. */
-export function MarkdownTable({ children }: { children?: ReactNode }) {
+/** The sideways scroller, which fades its right edge while more columns sit past it. */
+function TableScroll({ table, children }: { table?: Ref<HTMLTableElement>; children?: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const table = useRef<HTMLTableElement>(null)
   const [more, setMore] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [expanded, setExpanded] = useState(false)
 
   const measure = () => {
     const el = scroller.current
@@ -27,11 +24,29 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
 
-    if (scroller.current) observer.observe(scroller.current)
-    if (table.current) observer.observe(table.current)
+    for (const node of [scroller.current, scroller.current?.firstElementChild])
+      if (node) observer.observe(node)
 
     return () => observer.disconnect()
   }, [])
+
+  return (
+    <div
+      ref={scroller}
+      className="md-table-scroll scrollbar-thin"
+      data-more={more || undefined}
+      onScroll={measure}
+    >
+      <table ref={table}>{children}</table>
+    </div>
+  )
+}
+
+/** A table as one filled block: no rules, sideways scroll, actions on hover. */
+export function MarkdownTable({ children }: { children?: ReactNode }) {
+  const table = useRef<HTMLTableElement>(null)
+  const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     if (!copied) return
@@ -56,14 +71,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
   return (
     <>
       <div className="md-table">
-        <div
-          ref={scroller}
-          className="md-table-scroll scrollbar-thin"
-          data-more={more || undefined}
-          onScroll={measure}
-        >
-          <table ref={table}>{children}</table>
-        </div>
+        <TableScroll table={table}>{children}</TableScroll>
         <div className="md-table-actions">
           <button type="button" className={ACTION} onClick={copy}>
             {copied ? t('Copied') : t('Copy')}
@@ -77,9 +85,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
         {expanded && (
           <div className="message-response selectable min-w-0 px-5 pb-5 text-[14px] text-main">
             <div className="md-table">
-              <div className="md-table-scroll scrollbar-thin">
-                <table>{children}</table>
-              </div>
+              <TableScroll>{children}</TableScroll>
             </div>
           </div>
         )}

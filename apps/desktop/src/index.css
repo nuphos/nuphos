@@ -952,7 +952,7 @@
   }
 
   .md-table {
-    @apply relative my-3 w-fit min-w-[120px] max-w-full overflow-hidden rounded-[10px];
+    @apply relative my-3 w-fit min-w-[120px] max-w-full rounded-[10px];
     background: var(--md-fill, var(--color-state-selected));
   }
 
@@ -982,8 +982,20 @@
     max-width: 268px;
   }
 
+  /* Straddles the top edge, in the margin above the block, so it never covers a header. */
   .md-table-actions {
-    @apply absolute right-2 top-1.5 flex gap-3 rounded-lg bg-surface-sheet px-2.5 py-0.5 text-[12px] font-medium leading-4 text-secondary opacity-0;
+    @apply absolute -top-2.5 right-2 z-10 flex shadow-sm ring-1 ring-white/10 gap-3 rounded-lg bg-surface-sheet px-2.5 py-0.5 text-[12px] font-medium leading-4 text-secondary opacity-0;
+  }
+
+  html.light .md-table-actions {
+    @apply ring-black/5;
+  }
+
+  /* A table that opens a message or a Bot's bubble gets no margin from its
+     wrapper, and a clipping box would cut the actions in half: keep their room.
+     Important, because the utilities that zero the margin outrank this layer. */
+  .md-table:first-child:has(> .md-table-actions) {
+    margin-top: 0.625rem !important;
   }
 
   .md-table:hover > .md-table-actions,

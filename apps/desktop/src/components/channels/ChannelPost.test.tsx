@@ -261,3 +261,54 @@ test('Reply and Add reaction share one compact group on either side of a post', 
     }
   }
 })
+
+test("an agent's table leaves the bubble and a person's stays inside it", () => {
+  const text = 'Before.\n\n| Service | Owner |\n| --- | --- |\n| compress-api | Richard |\n\nAfter.'
+  const bubbles = '.user-message-bubble, .rounded-tl-md'
+  const render = (sender: { type: 'user' | 'agent'; id: string; displayName: string }) => {
+    const { document } = new Window()
+
+    document.body.innerHTML = renderToStaticMarkup(
+      <ChannelMessage
+        message={
+          {
+            ...botPost,
+            parts: [{ type: 'text', text }],
+            metadata: {
+              ...botPost.metadata,
+              sender,
+              // A Bot's source would read a person's post as an agent's.
+              source: sender.type === 'user' ? 'nuphos' : 'agent.thread',
+            },
+          } as AgentPersistedMessage
+        }
+        at={0}
+        first
+        fresh={false}
+        viewerId="viewer"
+        teamId="t"
+        links={{ channelId: 'c', renderLink: (_, children) => children }}
+        onOpenBot={() => {}}
+      />,
+    )
+
+    return document.body
+  }
+
+  const agent = render({ type: 'agent', id: 'bot-1', displayName: 'Scribe' })
+
+  assert.equal(agent.querySelectorAll('table').length, 1)
+  assert.equal(agent.querySelector('table')?.closest(bubbles), null)
+  // The prose on either side keeps a bubble of its own.
+  assert.deepEqual(
+    [...agent.querySelectorAll(bubbles)].map((bubble) => bubble.textContent.trim()),
+    ['Before.', 'After.'],
+  )
+
+  for (const id of ['viewer', 'someone-else']) {
+    const person = render({ type: 'user', id, displayName: 'Mei' })
+
+    assert.equal(person.querySelectorAll('table').length, 1, id)
+    assert.ok(person.querySelector('table')?.closest(bubbles), id)
+  }
+})
