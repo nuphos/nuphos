@@ -1,13 +1,12 @@
+import type { routes } from '@/generated/route-registry'
 import type { z } from 'zod'
 
 export type HttpMethod = 'get' | 'post' | 'patch' | 'put' | 'delete'
 export type ApiAuth = 'bearer' | 'none'
 
+/** The `openapi` part of a registry entry. The entry gives the operation id, method and path. */
 export type ApiOperation = {
-  operationId: string
-  method: HttpMethod
-  path: string
-  tags: string[]
+  tags: readonly string[]
   summary: string
   description: string
   auth: ApiAuth
@@ -26,27 +25,11 @@ export type ApiOperation = {
   }
 }
 
-const methodsWithJsonBody = new Set<HttpMethod>(['post', 'patch', 'put'])
+type Registry = typeof routes
 
-export function assertApiOperationSchemas(operation: ApiOperation): void {
-  const hasPathParams = /\{[^{}]+\}/.test(operation.path) || /:\w+/.test(operation.path)
+/* An `all` route has no single OpenAPI method. */
+type DocumentableRouteId = {
+  [K in keyof Registry]: Registry[K]['method'] extends HttpMethod ? K : never
+}[keyof Registry]
 
-  if (hasPathParams && !operation.pathSchema) {
-    throw new Error(`API operation ${operation.operationId} is missing pathSchema`)
-  }
-  if (methodsWithJsonBody.has(operation.method) && !operation.requestSchema) {
-    throw new Error(`API operation ${operation.operationId} is missing requestSchema`)
-  }
-}
-
-export function routePathForMount(operation: ApiOperation, mountPath: string): string {
-  if (!operation.path.startsWith(`${mountPath}/`)) {
-    throw new Error(`API operation ${operation.operationId} must use ${mountPath} path prefix`)
-  }
-
-  return operation.path.slice(mountPath.length).replace(/\{([^{}]+)\}/g, ':$1')
-}
-
-export function byOperationId(operations: readonly ApiOperation[]): Map<string, ApiOperation> {
-  return new Map(operations.map((operation) => [operation.operationId, operation]))
-}
+export type ApiOperations = Readonly<Partial<Record<DocumentableRouteId, ApiOperation>>>

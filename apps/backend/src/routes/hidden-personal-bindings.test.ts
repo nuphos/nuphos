@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { linodeAccountsRoutes } from './linode-accounts'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const access = (memberAllowList: string[], ownerUserId?: string) => ({
   memberAllowList,
@@ -53,7 +53,7 @@ function app(userId: string, teamRole: string) {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', teamRole as never)
     await next()

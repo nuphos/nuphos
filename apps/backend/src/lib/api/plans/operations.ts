@@ -6,46 +6,36 @@ import {
   planIdPathSchema,
 } from './update-schemas'
 
-import type { ApiOperation } from '../registry'
+import type { ApiOperations } from '../registry'
 
-export const planListOperation = {
-  operationId: 'plans.list',
-  method: 'get',
-  path: '/agent/plans',
-  tags: ['Plans'],
-  summary: 'List plans',
-  description: 'List recent plans visible to the current team or current user.',
-  auth: 'bearer',
-  querySchema: listPlansQuerySchema,
-  responseSchema: listPlansResponseSchema,
-  agent: {
-    toolName: 'plan_list',
-    readOnly: true,
-    description:
-      'List recent plans visible in the current Nuphos team context. Use this when the user asks for plan list, recent plans, or plan status without naming a plan id.',
-    inputSchema: listPlansAgentInputSchema,
+export const planApiOperations = {
+  'plans.list': {
+    tags: ['Plans'],
+    summary: 'List plans',
+    description: 'List recent plans visible to the current team or current user.',
+    auth: 'bearer',
+    querySchema: listPlansQuerySchema,
+    responseSchema: listPlansResponseSchema,
+    agent: {
+      toolName: 'plan_list',
+      readOnly: true,
+      description:
+        'List recent plans visible in the current Nuphos team context. Use this when the user asks for plan list, recent plans, or plan status without naming a plan id.',
+      inputSchema: listPlansAgentInputSchema,
+    },
   },
-} satisfies ApiOperation
-
-export const planGetOperation = {
-  operationId: 'plans.get',
-  method: 'get',
-  path: '/agent/plans/{planId}',
-  tags: ['Plans'],
-  summary: 'Get a plan',
-  description: 'Fetch one plan by public plan id, scoped to the current team or user.',
-  auth: 'bearer',
-  pathSchema: planIdPathSchema,
-  responseSchema: planSchema,
-  agent: {
-    toolName: 'plan_get',
-    readOnly: true,
-    description: 'Fetch a plan by id and return its latest lifecycle and per-command status.',
-    inputSchema: planIdPathSchema,
+  'plans.get': {
+    tags: ['Plans'],
+    summary: 'Get a plan',
+    description: 'Fetch one plan by public plan id, scoped to the current team or user.',
+    auth: 'bearer',
+    pathSchema: planIdPathSchema,
+    responseSchema: planSchema,
+    agent: {
+      toolName: 'plan_get',
+      readOnly: true,
+      description: 'Fetch a plan by id and return its latest lifecycle and per-command status.',
+      inputSchema: planIdPathSchema,
+    },
   },
-} satisfies ApiOperation
-
-export const planApiOperations = [
-  planListOperation,
-  planGetOperation,
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

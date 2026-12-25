@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, MiniMax Code, GitHub Copilot, and the custom agent a
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, MiniMax Code, GitHub Copilot, Oh My Pi, and the custom agent a
 // computer's owner names), and for Pi behind the pi-acp adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -243,6 +243,18 @@ export const PROVIDERS = {
       return copilotRefusal(message)
     },
     offers: (message) => copilotMcpNames(copilotOffers(message)),
+  },
+  omp: {
+    name: 'Oh My Pi',
+    command: ['omp', 'acp'],
+    // Its credential store (agent.db), settings and sessions, under the OS home. Oh My Pi also
+    // reads Pi's PI_CODING_AGENT_DIR, which a computer set up for Pi may have, so its agent
+    // directory is pinned to its own one there.
+    home: (runtimeHome) => ({ PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent') }),
+    shared: ['.omp'],
+    // No system prompt parameter over ACP: the instructions lead the first prompt.
+    instruct: null,
+    serialPrompts: true,
   },
   custom: {
     name: 'Custom agent',

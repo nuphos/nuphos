@@ -155,7 +155,7 @@ export function teamPageLocation(
     // arrive; serialize it back so copy-URL and restored tabs round-trip.
     const planNumber = /^#?(\d+)$/.exec(navigation.filter?.trim() ?? '')
 
-    return pageLocation(planNumber ? `${base}/${planNumber[1]}` : base)
+    return pageLocation(planNumber ? `${base}/${pathSegment(planNumber[1])}` : base)
   }
   // A top-level path, not /agent/triggers: every page added under /agent/
   // must also be taught to AGENT_SUBPAGE_SEGMENTS below, and missing that

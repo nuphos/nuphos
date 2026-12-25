@@ -41,7 +41,7 @@ rl.on('line', (line) => {
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
     COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
-    GH_TOKEN: process.env.GH_TOKEN }, cwd: process.cwd() }
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -1797,7 +1797,7 @@ rl.on('line', (line) => {
 })
 `
 
-test('a reopened session takes the stored settings; a value not offered or not taken is left as restored', async () => {
+test('a reopened session takes the stored settings; a value not offered, not taken or rejected is left as restored', async () => {
   await withShim(
     'grok',
     async ({ call }) => {
@@ -1812,7 +1812,7 @@ test('a reopened session takes the stored settings; a value not offered or not t
 
       assert.equal((await load('b')).result.configOptions[0].currentValue, 'b')
       assert.equal((await load('retired')).result.configOptions[0].currentValue, 'a')
-      assert.match((await load('c')).error.message, /rejected/)
+      assert.equal((await load('c')).result.configOptions[0].currentValue, 'a')
       assert.equal((await load('d')).result.configOptions[0].currentValue, 'a')
     },
     RESTORING_AGENT,
@@ -2486,6 +2486,32 @@ test('copilot runs `copilot --acp --stdio` with .copilot shared and its own appr
     FAKE_AGENT,
     undefined,
     { runtimeEnv: { COPILOT_ALLOW_ALL: 'true', GH_TOKEN: 'connector-token' } },
+  )
+})
+
+test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
+  await withShim(
+    'omp',
+    async ({ call, children, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, ['omp', 'acp'])
+      assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+      assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
+      // Not the directory the computer set for Pi, which Oh My Pi would read too.
+      assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      assert.equal(seen.params._meta?.rules, undefined)
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+
+      assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+      assert.equal(prompt[1].text, 'hi')
+    },
+    undefined,
+    undefined,
+    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
   )
 })
 

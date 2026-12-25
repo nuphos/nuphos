@@ -7,6 +7,7 @@ import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
+import type { VerifiedTeamId } from '@/middleware/auth'
 import type { AgentPosthogVars } from '@/routes/agent-sessions/shared'
 
 const TEAM_ID = new ObjectId()
@@ -66,7 +67,7 @@ function fetchCredentials() {
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', USER_ID)
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentPosthogVars['agent'])
     await next()

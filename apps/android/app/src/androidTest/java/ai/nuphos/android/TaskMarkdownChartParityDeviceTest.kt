@@ -508,8 +508,8 @@ class TaskMarkdownChartParityDeviceTest {
                         .verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ToolCardView(grouped)
-                    ToolCardView(line)
+                    ToolCardView(grouped, onLink = {})
+                    ToolCardView(line, onLink = {})
                 }
             }
         }

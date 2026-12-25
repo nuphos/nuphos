@@ -16,6 +16,20 @@ export type Draft = {
   scopes: string
 }
 
+// Mirrors `MCP_SERVER_NAME_PATTERN` and the reserved names in the backend's lib/mcp/team-servers.ts.
+const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+const RESERVED_SERVER_NAME = /^nuphos-(credentials|tools)(_|$)/i
+
+/** Why the backend would refuse this name; an empty one is left to Save. */
+export function serverNameProblem(raw: string): 'invalid' | 'reserved' | null {
+  const name = raw.trim()
+
+  if (!name) return null
+  if (!SERVER_NAME_PATTERN.test(name)) return 'invalid'
+
+  return RESERVED_SERVER_NAME.test(name) ? 'reserved' : null
+}
+
 export function parseScopes(raw: string): string[] {
   return raw
     .split(/[\s,]+/)

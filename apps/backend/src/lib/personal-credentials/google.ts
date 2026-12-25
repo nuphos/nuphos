@@ -2,7 +2,7 @@
 // brings its own OAuth client (Team settings); each provider is its own grant
 // with its own scopes, issued by the team's client.
 import { config } from '@/config'
-import { decryptLinearSecret } from '@/lib/byos/secrets'
+import { decryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { getGoogleProfile } from '@/lib/identity/google'
@@ -59,7 +59,10 @@ export async function teamGoogleClient(teamId: string): Promise<GoogleClient | n
   const stored = doc?.googleOAuthClient
 
   return stored
-    ? { clientId: stored.clientId, clientSecret: decryptLinearSecret(stored.encryptedClientSecret) }
+    ? {
+        clientId: stored.clientId,
+        clientSecret: decryptGoogleOAuthClientSecret(stored.encryptedClientSecret),
+      }
     : null
 }
 
@@ -179,15 +182,49 @@ export async function getGoogleUser(token: string): Promise<{ id: string; login:
   return { id: profile.id, login: profile.email }
 }
 
+/** Google did not confirm a revocation. `retryable` when asking again may succeed. */
+export class GoogleRevokeError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+    this.name = 'GoogleRevokeError'
+  }
+}
+
+async function googleErrorCode(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as { error?: unknown } | null
+
+  return typeof body?.error === 'string' ? body.error : undefined
+}
+
 /**
- * Best-effort. Google revokes the member's whole grant to the client, which
- * covers both Google providers of a team, so callers only revoke the last one.
+ * Google revokes the member's whole grant to the client, which covers every
+ * Google provider of a team, so callers only revoke the last one. Resolves once
+ * Google confirms, or answers `invalid_token` (expired, already revoked or
+ * unknown, so nothing is left to end). Throws a `GoogleRevokeError` otherwise.
  */
 export async function revokeGoogleToken(token: string): Promise<void> {
-  await fetch(REVOKE_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ token }).toString(),
-    signal: AbortSignal.timeout(10_000),
-  })
+  let response: Response
+
+  try {
+    response = await fetch(REVOKE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    })
+  } catch (error) {
+    throw new GoogleRevokeError('Google token revocation did not complete', true, {
+      cause: error,
+    })
+  }
+  if (response.ok) return
+  if (response.status === 400 && (await googleErrorCode(response)) === 'invalid_token') return
+  throw new GoogleRevokeError(
+    `Google token revocation failed with HTTP ${String(response.status)}`,
+    response.status === 429 || response.status >= 500,
+  )
 }

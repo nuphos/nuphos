@@ -276,36 +276,33 @@ describe('nuphos_ask on a teammate’s session', () => {
 })
 
 describe('nuphos_ask with a Bot’s agent token', () => {
-  test('the message is the Bot’s, and the run keeps the agent token', async () => {
+  test('the message is the Bot’s', async () => {
     const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }
     const bot = { userId: ME, cliToken: { principal, token: 'nup_bot' } } as never
     const sent = nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bot)
 
     expect(body(await sent).status).toBe('running')
-    expect(runs[0]).toMatchObject({ userId: ME, nuphosToken: 'nup_bot' })
+    expect(runs[0]).toMatchObject({ userId: ME })
     expect((runs[0]!.messages as { metadata: unknown }[]).at(-1)!.metadata).toMatchObject({
       sender: { type: 'agent', id: 'bot-1', displayName: 'Deploy Bot' },
     })
     finishRun()
   })
 
-  test('a token bound to a Bot starts its run under the person’s run token, not the token itself', async () => {
-    const principal = { id: 'bot-1', kind: 'agent', teamId: 't1', botSessionId: 'b1', name: 'Bot' }
-    const bound = { userId: ME, cliToken: { principal, token: 'nup_bound' } } as never
+  test.each([
+    ['an unbound agent token', { id: 'a', kind: 'agent', teamId: 't1', name: 'Agent' }],
+    [
+      'a Bot-bound token',
+      { id: 'b', kind: 'agent', teamId: 't1', botSessionId: 'b1', name: 'Bot' },
+    ],
+    ['a personal CLI token', { id: 'p', kind: 'personal', name: 'Laptop' }],
+  ])('a run started with %s carries no bearer of its own', async (_, principal) => {
+    const caller = { userId: ME, cliToken: { principal, token: 'nup_caller' } } as never
 
-    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bound)
+    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, caller)
 
-    expect(runs[0]!.nuphosToken).not.toBe('nup_bound')
-    finishRun()
-  })
-
-  test('a personal CLI token starts its run under a scoped runtime JWT, not the personal token itself', async () => {
-    const principal = { id: 'tok-p', kind: 'personal', name: 'Laptop' }
-    const personal = { userId: ME, cliToken: { principal, token: 'nup_personal' } } as never
-
-    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, personal)
-
-    expect(runs[0]!.nuphosToken).not.toBe('nup_personal')
+    expect(runs[0]).not.toHaveProperty('nuphosToken')
+    expect(JSON.stringify(runs[0])).not.toContain('nup_caller')
     finishRun()
   })
 })

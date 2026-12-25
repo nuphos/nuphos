@@ -12,6 +12,7 @@ import {
   LIST_MAX_CONVERSATIONS,
   assertJournalSessionsReadable,
   journalConversationTitle,
+  normalizeJournalRange,
 } from '@/routes/agent-journal/shared'
 
 import type { JournalDoc } from '@/lib/journal'
@@ -66,8 +67,7 @@ export function registerAgentJournalListRoute(agentJournal: Hono<{ Variables: Au
       await assertJournalSessionsReadable([sessionId], userId)
       base.sessionId = sessionId
     }
-    const from = c.req.query('from')
-    const to = c.req.query('to')
+    const { from, to } = normalizeJournalRange(c.req.query('from'), c.req.query('to'))
 
     if (from || to) {
       base.ts = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }

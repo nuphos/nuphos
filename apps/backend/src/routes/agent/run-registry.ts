@@ -3,6 +3,7 @@ import {
   hasPendingUserMessage,
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
+import { requeuePendingAtHead } from '@/lib/agent/pending-queue'
 import { agentRuns, claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { addRunChannels, startAgentRunOwnership } from '@/lib/agent/run-store'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
@@ -219,6 +220,14 @@ export async function awaitQueuedTurn(
         args.sessionId,
         args.actorUserId ?? args.userId,
       )
+
+      // Not taken (no reply from Redis): it stays queued, so running it now would run it twice.
+      if (!carried.some((entry) => entry.id === args.messageId)) {
+        await requeuePendingAtHead(args.userId, args.sessionId, carried)
+        release()
+        await new Promise((resolve) => setTimeout(resolve, timing.pollMs))
+        continue
+      }
 
       return {
         mode: 'run',

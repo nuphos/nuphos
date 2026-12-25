@@ -85,6 +85,8 @@ export async function handleOpenAbPermissionRequest(
     signal?: AbortSignal
     /** Called with the decision before the agent is answered, so the continuation lands on the decider's stream. */
     onDecision?: (decision: PreviewDecision) => void
+    /** Runs before anything is asked: the turn's own send leaves the queue, so it cannot supersede its approval. */
+    beforeAsk?: () => Promise<unknown>
     /** The turn's run: a headless one has nobody in the app to approve its requests. */
     run?: UnattendedRun
   },
@@ -92,6 +94,9 @@ export async function handleOpenAbPermissionRequest(
 ): Promise<OpenAbPermissionOutcome> {
   const { request } = args
   const unattended = unattendedTurn(args.run)
+
+  await args.beforeAsk?.()
+  if (args.signal?.aborted) return cancelled()
   const toolCallId = request.toolCall.toolCallId
 
   if (!toolCallId || request.options.length === 0) {

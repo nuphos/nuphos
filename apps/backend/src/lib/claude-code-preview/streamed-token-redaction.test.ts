@@ -109,6 +109,51 @@ test('a key printed by a tool is redacted in the streamed tool update', () => {
   })
 })
 
+test.each(['\n', '\r\n', '\t', '%3D'])(
+  'a key right after %j is redacted in a tool update',
+  (before) => {
+    const { seen, live } = collect()
+    const stdout = (value: string) => ({ stdout: `line${before}${value}` })
+
+    live.deliver({
+      kind: 'agent',
+      update: {
+        kind: 'tool',
+        toolCallId: 'c1',
+        title: 'Bash',
+        status: 'completed',
+        rawOutput: stdout('ghp_abcdefghijklmnopqrstuvwxyz0123'),
+      },
+    })
+
+    expect(seen).toMatchObject([{ update: { rawOutput: stdout('[REDACTED:github-token]') } }])
+  },
+)
+
+test.each(['%3D', '%253D', String.raw`\n`, String.raw`\u000b`])(
+  'a token right after a literal %s is caught wherever the text is split',
+  (before) => {
+    const text = `see ${before}${token} done`
+
+    for (let at = 1; at < text.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: text.slice(0, at) })
+      live.deliver({ kind: 'text', text: text.slice(at) })
+      live.flush()
+      // A chunk that ends on the token's first letter has already sent that letter.
+      const first = at === text.indexOf(token) + 1 ? 'e' : ''
+
+      expect(emitted()).toBe(`see ${before}${first}[redacted] done`)
+    }
+    const { live, emitted } = collect()
+
+    for (const character of text) live.deliver({ kind: 'text', text: character })
+    live.flush()
+    expect(emitted()).toBe(`see ${before}e[redacted] done`)
+  },
+)
+
 test('an update without a key is passed through as the same object', () => {
   const { seen, live } = collect()
   const update: OpenAbSessionUpdate = { kind: 'status', status: 'active' }

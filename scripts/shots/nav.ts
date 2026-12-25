@@ -1,17 +1,18 @@
 // Ways around the window that the shots of every file share.
+import { avatarMenu } from '../e2e/team-menu.ts'
+
 import { start, t } from './i18n.ts'
-import { scene } from './seed.ts'
 
 import type { Page } from 'playwright-core'
 
 export async function openTeamSettings(app: Page, section: string) {
-  await app.getByRole('button', { name: new RegExp(scene.team) }).click()
+  await avatarMenu(app).click()
   await app.getByRole('menuitem', { name: t('Team settings') }).click()
   await app.getByRole('button', { name: t(section), exact: true }).click()
 }
 
 export async function openComputers(app: Page) {
-  await app.getByRole('button', { name: new RegExp(scene.team) }).click()
+  await avatarMenu(app).click()
   await app.getByRole('menuitem', { name: start('Computers & runtimes') }).click()
 }
 

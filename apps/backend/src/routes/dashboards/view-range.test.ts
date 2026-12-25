@@ -12,7 +12,7 @@ import { registerDashboardExecutionRoutes } from './execution'
 import { dashboardForView, dashboardViewSchema } from './view-range'
 
 import type { serializePanel } from './serialize'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { NuphosDashboard, DashboardPanel, DashboardPanelSnapshot } from '@/models'
 
 const teamId = new ObjectId()
@@ -120,7 +120,7 @@ function readDashboard(query: string) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', teamId.toHexString())
+    c.set('teamId', teamId.toHexString() as VerifiedTeamId)
     await next()
   })
   registerDashboardRoutes(app)
@@ -206,7 +206,7 @@ for (const action of ['refresh', `panels/${panel._id.toHexString()}/execute`]) {
       const app = new Hono<{ Variables: TeamAuthVariables }>()
 
       app.use('*', async (c, next) => {
-        c.set('teamId', teamId.toHexString())
+        c.set('teamId', teamId.toHexString() as VerifiedTeamId)
         c.set('teamRole', 'EDITOR')
         await next()
       })
@@ -238,7 +238,7 @@ for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
       c.json({ error: err.message }, err instanceof AppError ? err.status : 500),
     )
     app.use('*', async (c, next) => {
-      c.set('teamId', teamId.toHexString())
+      c.set('teamId', teamId.toHexString() as VerifiedTeamId)
       c.set('teamRole', role)
       await next()
     })

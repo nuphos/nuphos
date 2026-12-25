@@ -1,3 +1,5 @@
+import { mergeAreas } from '@/routes/registry/merge-areas'
+
 import { conversationSettingsApiOperations } from './conversation-settings'
 import { credentialApiOperations } from './credentials'
 import { feedbackApiOperations } from './feedback'
@@ -7,16 +9,16 @@ import { reminderApiOperations } from './reminders'
 import { triggerHistoryApiOperations } from './trigger-history'
 import { zeaburProviderApiOperations } from './zeabur-providers'
 
-export const atlasApiOperations = [
-  ...credentialApiOperations,
-  ...conversationSettingsApiOperations,
-  ...zeaburProviderApiOperations,
-  ...planApiOperations,
-  ...feedbackApiOperations,
-  ...oauthApiOperations,
-  ...triggerHistoryApiOperations,
-  ...reminderApiOperations,
-] as const
+/** The `openapi` part of every documented route, by route id, in the order of the document. */
+export const atlasApiOperations = mergeAreas(
+  credentialApiOperations,
+  conversationSettingsApiOperations,
+  zeaburProviderApiOperations,
+  planApiOperations,
+  feedbackApiOperations,
+  oauthApiOperations,
+  triggerHistoryApiOperations,
+  reminderApiOperations,
+)
 
-export { assertApiOperationSchemas, byOperationId, routePathForMount } from './registry'
-export type { ApiOperation, ApiAuth, HttpMethod } from './registry'
+export type { ApiOperation, ApiOperations, ApiAuth, HttpMethod } from './registry'

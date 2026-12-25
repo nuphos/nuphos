@@ -1,5 +1,6 @@
 import type { CAPABILITIES } from './capabilities'
 import type { RouteIdFormat } from './route-ids'
+import type { ApiOperation } from '@/lib/api'
 import type { ParamKeys } from 'hono/types'
 
 export type RouteMethod = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'all'
@@ -11,6 +12,8 @@ export type RouteDef = {
   readonly path: RoutePath
   /** Other paths that serve the same handler under the same policy (legacy aliases, second mounts). */
   readonly aliases?: readonly RoutePath[]
+  /** Present when the route is in the OpenAPI document; the route id is its operation id. */
+  readonly openapi?: ApiOperation
 }
 
 export type RouteArea = Readonly<Record<RouteIdFormat, RouteDef>>
@@ -49,7 +52,12 @@ export type RouteScope<P extends string> =
 
 export type RoutePolicy<P extends string = string> = {
   readonly access: RouteAccess
-  /** A kind that is not named here is denied. */
+  /**
+   * An upper bound on the limited credentials the route accepts: a kind that
+   * is not named here is denied. It records what the authentication middleware
+   * decides, not checks a handler makes on its own, so a named kind may still
+   * be refused inside the handler.
+   */
   readonly agents?: Readonly<Partial<Record<LimitedCredentialKind, AgentAnswer>>>
   readonly scope: RouteScope<P>
   readonly refine?: RefineHookName

@@ -1,18 +1,16 @@
 // #4505: the sidebar's Tasks tab after a switch of workspace, in the app against the real backend.
 import { api } from './dashboard-scenarios.ts'
 import { artifacts, until } from './processes.ts'
+import { currentTeam, openTeamList } from './team-menu.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
-const switcher = (page: Page) =>
-  page.getByRole('button', { name: /^\S*\s*(?:E2E|No agent E2E)$/ }).first()
-const team = async (page: Page) => String(await switcher(page).textContent()).trim()
+const team = currentTeam
 
 /** Switches back to E2E, whose Tasks tab reopens its last Task, which must keep the app in E2E. */
 async function backToTasks(page: Page, shot: string) {
-  await switcher(page).click()
-  await page.getByRole('menuitem', { name: 'Switch team' }).click()
+  await openTeamList(page)
   await page.getByRole('menuitem', { name: /^\S*\s*E2E$/ }).click()
   await until('the app to show E2E', async () => !(await team(page)).includes('No agent'))
   await page.getByRole('tab', { name: 'Tasks' }).click()

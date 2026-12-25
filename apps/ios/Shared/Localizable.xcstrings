@@ -13753,7 +13753,6 @@
       }
     },
     "Close %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14232,7 +14231,6 @@
       }
     },
     "Close tab" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -27019,7 +27017,6 @@
       }
     },
     "Forward" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -28082,7 +28079,6 @@
       }
     },
     "Hand back" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -30499,7 +30495,6 @@
       }
     },
     "I’m done" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -31595,7 +31590,6 @@
       }
     },
     "Let them reply" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -35093,7 +35087,6 @@
       }
     },
     "New tab" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {

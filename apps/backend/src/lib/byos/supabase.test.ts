@@ -7,8 +7,8 @@ import {
   SUPABASE_TOOLS,
   SUPABASE_WRITE_TOOLS,
   isSupabaseWriteTool,
-  supabaseTokenRevoked,
   supabaseToolArguments,
+  supabaseUpstreamStatus,
 } from './supabase'
 import { sanitizeSupabaseToolData } from './supabase-write-tools'
 
@@ -156,14 +156,15 @@ describe('sanitizeSupabaseToolData', () => {
   })
 })
 
-describe('supabaseTokenRevoked', () => {
-  test('recognizes a revoked token', () => {
-    expect(supabaseTokenRevoked('{"status":401,"err":"Invalid token"}')).toBe(true)
+describe('supabaseUpstreamStatus', () => {
+  test('reads the status from the data, then from a JSON error', () => {
+    expect(supabaseUpstreamStatus({ status_code: 400 }, 'ERROR: 42883')).toBe(400)
+    expect(supabaseUpstreamStatus({}, '{"status":401,"err":"Invalid token"}')).toBe(401)
   })
-  test.each([['{"status":403,"err":"Forbidden"}'], ['{"status":404}'], ['not json'], [undefined]])(
-    'treats %j as an ordinary failed call',
+  test.each([['not json'], ['null'], ['{"status":"401"}'], [undefined]])(
+    'finds no status in %j',
     (error) => {
-      expect(supabaseTokenRevoked(error)).toBe(false)
+      expect(supabaseUpstreamStatus(null, error)).toBeUndefined()
     },
   )
 })

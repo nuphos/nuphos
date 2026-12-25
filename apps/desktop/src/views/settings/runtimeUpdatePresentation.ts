@@ -1,6 +1,6 @@
 import { t } from '../../i18n/index.ts'
 
-import type { RuntimeUpdateStatus } from '../../types/team'
+import type { RuntimeUpdateStatus } from '../../types/runtime-update'
 
 export function runtimeUpdatePresentation(update: RuntimeUpdateStatus, enabled: boolean) {
   const pending = update.state === 'waiting' || update.state === 'updating'

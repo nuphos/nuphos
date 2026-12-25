@@ -90,7 +90,7 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.357), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.358), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
 | `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.180.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
@@ -753,7 +753,10 @@ leaves `.nuphos-no-terminal-login` in the home so the next refresh does not link
 sign-in made from Nuphos is then the runtime's own. Windows needs permission to create file
 symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
 Pi is not shared: `pi-session.mjs` copies its `auth.json` into every conversation, so a token
-refresh there would spend the terminal's single-use refresh token. An added runtime
+refresh there would spend the terminal's single-use refresh token. Oh My Pi is not shared
+either: its logins are in an encrypted database (`~/.omp/agent/agent.db`), not a file a link
+can stand in for, so `omp-login.mjs` signs it in to the runtime's own store (`omp auth import`
+for an API key, `omp login` in a terminal of its own for an account). An added runtime
 and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
