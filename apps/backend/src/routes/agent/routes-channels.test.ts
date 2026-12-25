@@ -65,12 +65,25 @@ const channelChat = useChannelChat({
 // Agents whose owner's turn is running, and what was steered into it.
 let running = new Set<string>()
 let steers: { sessionId: string; text: string; senderId?: string }[] = []
+// The chats each running turn answers, by its stream, as the shared store keeps them.
+let answers = new Map<string, string[]>()
+const streamOf = (sessionId: string) => (sessionId === 'agent-a' ? 's' : `s-${sessionId}`)
+const runOf = (userId: string, sessionId: string) =>
+  running.has(sessionId)
+    ? { streamId: streamOf(sessionId), startedAt: null, actorUserId: userId, runtimeOwned: false }
+    : null
 
 useAgentRunStore({
-  getActiveAgentRunForSession: async (userId, sessionId) =>
-    running.has(sessionId)
-      ? { streamId: 's', startedAt: null, actorUserId: userId, runtimeOwned: false }
-      : null,
+  getActiveAgentRunForSession: async (userId, sessionId) => runOf(userId, sessionId),
+  getActiveAgentRunsForSessions: async (sessions) =>
+    sessions.map(({ userId, sessionId }) => {
+      const run = runOf(userId, sessionId)
+
+      return run ? { ...run, channelIds: answers.get(run.streamId) ?? [] } : null
+    }),
+  addRunChannels: async (_userId, streamId, channelIds) => {
+    answers.set(streamId, [...(answers.get(streamId) ?? []), ...channelIds])
+  },
 })
 useSessionExecutionState({
   steerConversationRuntime: async (conversation, steer) => {
@@ -96,8 +109,11 @@ useIdentity({
 
 const { channelRoutes } = await import('./routes-channels')
 const { conversationParticipantsRoutes } = await import('./routes-conversation-participants')
-const { agentConversations } = await import('@/lib/agent/db')
+const { agentConversations, agentMessages } = await import('@/lib/agent/db')
 const { authorizeThreadDelivery } = await import('@/lib/agent/thread-bridge')
+const { channelNoticeSender, steerRunningTurn } = await import('@/lib/agent/channel-wake')
+const { agentRuns } = await import('@/lib/agent/run-admission')
+const { rememberRuntimeState } = await import('@/lib/claude-code-preview/runtime-state-store')
 const app = new Hono<{ Variables: AuthVariables }>()
 
 app.use('*', async (c, next) => {
@@ -160,6 +176,7 @@ beforeEach(() => {
   appended = []
   running = new Set()
   steers = []
+  answers = new Map()
 })
 
 describe('creating a channel', () => {
@@ -427,6 +444,105 @@ describe('agents in a channel', () => {
     )
     viewer = TEAMMATE
     expect((await send('DELETE', `/conversations/${channelId}/agents/agent-a`)).status).toBe(403)
+  })
+
+  // What a member who does not own the Bot is given of it by the chat's listing.
+  async function listedBot(channelId: string) {
+    viewer = TEAMMATE
+    const response = await send('GET', `/conversations/${channelId}/agents`)
+    const body = (await response.json()) as { agents: Record<string, unknown>[] }
+
+    viewer = OWNER
+
+    return { status: response.status, bot: body.agents[0], text: JSON.stringify(body) }
+  }
+
+  test('a member is told the Bot is at work for the chat, and no more', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER, { claudeCodePreview: { openabSessionId: 'openab-a' } })
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('POST', `/conversations/${channelId}/participants`, { userIds: [TEAMMATE] })
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+
+    // The owner starts a turn in private: its words are about work the chat cannot read.
+    running.add('agent-a')
+    rememberRuntimeState(
+      TEAM,
+      'openab-a',
+      {
+        state: 'active',
+        schemaVersion: 2,
+        phase: 'plan',
+        label: 'Drafting the offer for Northwind',
+        tools: [{ id: 't', status: 'in_progress', description: 'Reading contract.pdf' } as never],
+      },
+      'agent-a',
+    )
+    answers.set('s', ['private-chat'])
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+
+    // A member posts in the chat: the post is steered into the private turn.
+    await agentMessages().insertOne({
+      sessionId: channelId,
+      userId: OWNER,
+      index: 0,
+      messageId: 'm0',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Is the release out?' }],
+      metadata: {
+        version: 1,
+        sender: { type: 'user', id: TEAMMATE, displayName: 'Tom' },
+        source: 'nuphos',
+        sentAt: new Date().toISOString(),
+      },
+    } as never)
+    await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: 1 } })
+    const [bot, channel] = await Promise.all(
+      ['agent-a', channelId].map((sessionId) => agentConversations().findOne({ sessionId })),
+    )
+
+    expect(await steerRunningTurn(bot!, channel!, channelNoticeSender(TEAM, channel!, 'Tom'))).toBe(
+      true,
+    )
+    expect(answers.get('s')).toEqual(['private-chat', channelId])
+    const listed = await listedBot(channelId)
+
+    expect(listed.status).toBe(200)
+    expect(listed.bot?.runtimeState).toEqual({
+      state: 'active',
+      schemaVersion: 2,
+      phase: 'working',
+      channelIds: [channelId],
+    })
+    expect(listed.text).not.toMatch(/Northwind|contract|private-chat|Drafting|Reading/)
+
+    // Held on a question, or over: the line goes.
+    running.delete('agent-a')
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+  })
+
+  test('a turn this backend runs itself is read from its own channels', async () => {
+    const channelId = await createChannel()
+    const turn = { userId: OWNER, sessionId: 'agent-a', streamId: 'local', done: false }
+
+    await seedAgent('agent-a', OWNER)
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('POST', `/conversations/${channelId}/participants`, { userIds: [TEAMMATE] })
+    try {
+      agentRuns.set('local', { ...turn, createdAt: 1, channelIds: [channelId] } as never)
+      expect((await listedBot(channelId)).bot?.runtimeState).toEqual({
+        state: 'active',
+        schemaVersion: 2,
+        phase: 'working',
+        channelIds: [channelId],
+      })
+      // The same turn is no news to a chat it does not answer.
+      agentRuns.set('local', { ...turn, createdAt: 1, channelIds: ['elsewhere'] } as never)
+      expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+    } finally {
+      agentRuns.delete('local')
+    }
   })
 
   test('an ordinary conversation has no agents to list', async () => {
