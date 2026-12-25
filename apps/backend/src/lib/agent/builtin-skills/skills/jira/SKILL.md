@@ -22,7 +22,7 @@ progress → transition it to Done when the fix is verified.
 
 ```bash
 # 1. Discover the Jira sites the team has bound.
-ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/jira-sites | python3 -m json.tool
 # → { "sites": [ { "id": "<bindingId>", "siteName": "Acme",
 #       "siteUrl": "https://acme.atlassian.net", "cloudId": "<uuid>", ... } ] }
@@ -37,7 +37,7 @@ bash skills/jira/scripts/setup-credentials.sh "$TEAM" "$BINDING" && source ~/.ji
 jira() (
   # usage: jira <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$JIRA_ACCESS_TOKEN" >"$h"
   curl -sS -X "$method" \
     "https://api.atlassian.com/ex/jira/$JIRA_CLOUD_ID/rest/api/3$path" \

@@ -38,7 +38,7 @@ gone. Pulling an upload likewise happens within the active turn.
 # Helper: authenticated call to the backend, scoped to this agent session.
 ft() (
   local method="$1" path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h"
   curl -fsSL -X "$method" \
     -H "@$h" \

@@ -66,7 +66,7 @@ Helper used throughout:
 ```bash
 resend() (
   method="$1"; path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "${RESEND_API_KEY}" >"$h"
   curl -sS -X "$method" \
     -H "@$h" \

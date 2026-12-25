@@ -43,7 +43,7 @@ TEABLE_BASE_URL=${TEABLE_BASE_URL:-https://app.teable.ai/api}   # a self-hosted 
 tb() (
   # usage: tb <path> [curl args...]   (GET)
   local path="$1"; shift
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" >"$h"
   curl -sS --fail-with-body -G "${TEABLE_BASE_URL}${path}" \
     -H "@$h" \
@@ -53,7 +53,7 @@ tb() (
 tb_write() (
   # usage: tb_write <POST|PATCH|DELETE> <path> [curl args...]
   local method="$1" path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" >"$h"
   curl -sS --fail-with-body -X "$method" "${TEABLE_BASE_URL}${path}" \
     -H "@$h" \

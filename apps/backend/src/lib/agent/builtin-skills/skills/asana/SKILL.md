@@ -29,7 +29,7 @@ set -o pipefail   # so a failed curl piped into python3 fails the step, not sile
 # 1. Discover the Asana accounts the team has bound. --fail-with-body makes a
 # 401/403/5xx exit non-zero (still printing the error body) so a bad listing
 # doesn't look successful.
-ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/asana-accounts | python3 -m json.tool
 # → { "accounts": [ { "id": "<bindingId>", "accountName": "Jane Doe",
 #       "accountEmail": "jane@acme.com", "accountGid": "<gid>", ... } ] }
@@ -47,7 +47,7 @@ bash skills/asana/scripts/setup-credentials.sh "$TEAM" "$BINDING" && source ~/.a
 asana() (
   # usage: asana <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$ASANA_ACCESS_TOKEN" >"$h"
   curl -sS --fail-with-body -X "$method" \
     "${ASANA_API_BASE_URL:-https://app.asana.com/api/1.0}$path" \

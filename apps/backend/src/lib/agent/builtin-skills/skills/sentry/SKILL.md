@@ -42,7 +42,7 @@ set -o pipefail   # so a failed curl piped into python3 fails the step, not sile
 # 1. Discover the Sentry accounts the team has bound. --fail-with-body makes a
 # 401/403/5xx exit non-zero (still printing the error body) so a bad listing
 # doesn't look successful.
-ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/sentry-accounts | python3 -m json.tool
 # → { "accounts": [ { "id": "<bindingId>", "userName": "Jane Doe",
 #       "userEmail": "jane@acme.com", "userId": "<id>", "scope": "...", ... } ] }
@@ -59,7 +59,7 @@ bash skills/sentry/scripts/setup-credentials.sh "$TEAM" "$BINDING" && source ~/.
 sentry() (
   # usage: sentry <path> [curl args...]
   local path="$1"; shift
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$SENTRY_ACCESS_TOKEN" >"$h"
   curl -sS --fail-with-body \
     "${SENTRY_API_BASE_URL:-https://sentry.io/api/0}$path" \

@@ -84,7 +84,7 @@ is exported in the runtime environment.
 
 ```bash
 # Reuse the helper from the nuphos-api skill (loads it if needed):
-ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 
 ac /teams/$TEAM/github-installations | python3 -m json.tool
 # → { "installations": [
@@ -147,7 +147,7 @@ other JSON instead of adding a Python formatting call.
 
 ```bash
 gh_api() (
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$(gh auth token)" >"$h"
   curl -sS \
     -H "@$h" \

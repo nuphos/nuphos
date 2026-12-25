@@ -37,7 +37,7 @@ source ~/.notion/nuphos.env
 notion() (
   # usage: notion <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
-  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
   printf 'Authorization: Bearer %s\n' "$NOTION_TOKEN" >"$h"
   curl -sS -X "$method" "https://api.notion.com/v1${path}" \
     -H "@$h" \
@@ -65,7 +65,7 @@ Only if the credential section is missing or looks stale. `$TEAM` is exported in
 environment.
 
 ```bash
-ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/notion-integrations | python3 -m json.tool
 # → { "integrations": [ { "id": "<integrationId>", "label": "Acme",
 #       "workspaceName": "Acme", ... } ] }

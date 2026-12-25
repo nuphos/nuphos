@@ -49,7 +49,9 @@ read -r -p "Tailscale OAuth client ID: " tailscale_client_id
 read -r -s -p "Tailscale OAuth client secret: " tailscale_client_secret
 printf '\n'
 
-auth=$(mktemp) && printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" >"$auth"
+(
+auth=$(mktemp) && trap 'rm -f "$auth"' EXIT HUP INT TERM &&
+  printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" >"$auth" || exit
 python3 - "$team_id" "$label" "$tailscale_client_id" "$tailscale_client_secret" <<'PY' | \
   curl -fsS -X POST "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/${team_id}/tailscale-clients" \
     -H "@$auth" \
@@ -65,7 +67,7 @@ print(json.dumps({
     "clientSecret": client_secret,
 }))
 PY
-rm -f "$auth"
+)
 ```
 
 After binding, list clients:
