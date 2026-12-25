@@ -254,6 +254,26 @@ test('a key around an invisible character is replaced when its end looks like an
   }
 })
 
+test('two whole keys with an invisible character between them are both replaced', () => {
+  const pairs = [
+    [`phx_${body(32)}`, `sk-${body(32)}`],
+    [`ghp_${body(36)}`, `nus_${body(32)}`],
+    [`sb_secret_${body(31)}`, `sk-proj-${body(40)}`],
+    [`phx_${body(20)}\u200B${body(12)}`, `ghp_${body(36)}`],
+  ]
+
+  for (const [first = '', second = ''] of pairs) {
+    const both = `${first}\u200B${second}`
+
+    for (const size of [1, 3, 7, 20])
+      expect(streamed(both.match(new RegExp(`.{1,${String(size)}}`, 'gu')) ?? [])).not.toContain(
+        body(9),
+      )
+    for (let at = 1; at < both.length; at++)
+      expect(streamed([both.slice(0, at), both.slice(at), ' done'])).not.toContain(body(9))
+  }
+})
+
 test('random splits of keys among text show what a whole scan shows', () => {
   let seed = 7
   const random = (below: number) => {

@@ -57,8 +57,9 @@ const NAME_SO_FAR = atTokenStart(
 const PEM_BEGIN = '-----BEGIN '
 // Far above a real label such as `RSA `, so a run of capitals is not waited for.
 const PEM_LABEL = '[A-Z0-9 ]{0,64}'
+const PEM_REST = `${PEM_LABEL}-{0,5}`
 // The dashes that close an END line do not open another block.
-const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], `${PEM_LABEL}-{0,5}`, 5)})$`)
+const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], PEM_REST, 5)})$`)
 const PEM_HEADER = new RegExp(`^-----BEGIN ${PEM_LABEL}PRIVATE KEY-----`)
 const PEM_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/
 // The END line so far, or a field's name before its colon.
@@ -189,10 +190,16 @@ export function redactArrivingShapes(text: string): { text: string; pending: num
   // An invisible character may stand inside a key, or be all that parts it from a word.
   const inView = arrivingInView(text, view)
   const first = upTo(Math.min(start, inView))
+  const whole = redactTokenShapesSync(text)
+  const sent = first.text.slice(0, first.pending)
 
-  // A key around the invisible character is complete, and what follows only looks like a start.
-  if (start < inView && !redactTokenShapesSync(text).startsWith(first.text.slice(0, first.pending)))
-    return upTo(inView)
+  if (whole.startsWith(sent)) return first
+  // The cut is inside a complete key, and another may begin there: both wait, from the first on.
+  let from = 0
 
-  return first
+  while (sent[from] === whole[from]) from++
+
+  return first.text.length - from > MAX_TOKEN_CHARS
+    ? upTo(Math.max(start, inView))
+    : { text: first.text, pending: from }
 }
