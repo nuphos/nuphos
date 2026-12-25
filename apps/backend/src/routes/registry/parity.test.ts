@@ -19,6 +19,12 @@ import type { MiddlewareHandler } from 'hono'
  * The generated registry lists every served route once, and each policy says
  * what the access code in use today decides for it. A route added, removed or
  * re-gated without regenerating fails here.
+ *
+ * To regenerate, run this file with `ROUTE_REGISTRY_WRITE=1`, then `check:api`.
+ * A route keeps its id only while its method and path match an operation in the
+ * committed openapi.json. Moving a documented route derives a new id, which
+ * becomes its public operationId: generated clients see that as a rename. Keep
+ * the old id unless the rename is intended.
  */
 
 const none = () => Promise.resolve(null)
@@ -117,6 +123,9 @@ const behind = new Map(
 )
 const behindRequireAuth = (route: { method: string; path: string }) =>
   behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
+/* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
+const HANDLED = ['admin', 'plans', 'push', 'teams.instructions', 'vault']
+
 /* The committed document is what clients see, so its operation ids decide those route ids. */
 const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([method, { operationId }]) => ({ method, path, operationId })),
@@ -298,19 +307,17 @@ describe('generated route registry', () => {
       })
       .map(({ id }) => id)
 
+    const under = (prefix: string) =>
+      Object.keys(routeMap).filter((id) => id.startsWith(`${prefix}.`))
+
     expect({
       misplaced,
+      unknown: HANDLED.filter((prefix) => under(prefix).length === 0),
       ids: tagged.map(({ id }) => id).sort((a, b) => a.localeCompare(b)),
     }).toEqual({
       misplaced: [],
-      ids: [
-        'plans.get',
-        'plans.list',
-        'teams.instructions.create',
-        'teams.instructions.delete',
-        'teams.instructions.list',
-        'teams.instructions.update',
-      ],
+      unknown: [],
+      ids: HANDLED.flatMap(under).sort((a, b) => a.localeCompare(b)),
     })
   })
 
