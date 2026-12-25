@@ -6,7 +6,7 @@ import type { MarkdownSegment } from '../../lib/splitAtTables'
 import type { ReactNode } from 'react'
 
 const AGENT_BUBBLE =
-  'agent-chat-bubble max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words'
+  'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words'
 
 type Props = {
   segments: MarkdownSegment[]

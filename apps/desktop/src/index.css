@@ -999,6 +999,11 @@
     --md-fill: rgba(var(--color-text-primary), 0.1);
   }
 
+  /* Secondary text on your own post's fill falls under 4.5:1. */
+  html .user-message-bubble.chat-bubble-mine :is(.md-table th, .md-quote) {
+    @apply text-main;
+  }
+
   .user-message-bubble .md-table-actions {
     background: #2e2e2e;
   }
