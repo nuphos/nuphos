@@ -222,4 +222,6 @@
     <string name="chat_bot_edit_instructions_placeholder">この Bot の働き方を伝えてください…</string>
     <string name="chat_bot_edit_save_failed">Bot を保存できませんでした</string>
     <string name="chat_link_unopenable">リンクを開けませんでした</string>
+    <string name="chat_bot_edit_photo">写真</string>
+    <string name="chat_bot_edit_photo_failed">写真を更新できませんでした</string>
 </resources>
