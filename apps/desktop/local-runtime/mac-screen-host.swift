@@ -91,13 +91,13 @@ let terminated = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 terminated.setEventHandler { leave() }
 terminated.resume()
 
-/// Every window a viewer fitted, so the host puts them back however it ends.
+/// Every window fitted now, once each, so the host puts them back however it ends.
 let fittedLock = NSLock()
-nonisolated(unsafe) var fittedWindows: [ObjectIdentifier: FittedWindow] = [:]
+nonisolated(unsafe) var fittedWindows: [FittedWindow] = []
 
 func leave() -> Never {
     fittedLock.lock()
-    let windows = fittedWindows.values
+    let windows = fittedWindows
     fittedLock.unlock()
     for window in windows { window.restore() }
     exit(0)
@@ -497,11 +497,14 @@ nonisolated final class FittedWindow: @unchecked Sendable {
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return old }
         let element = value as! AXUIElement
         AXUIElementSetMessagingTimeout(element, 1)
-        // The same window keeps the frame it had before the first fit.
-        let same = old.map { CFEqual($0.element, element) } ?? false
-        if !same { old?.restore() }
+        fittedLock.lock()
+        defer { fittedLock.unlock() }
         guard let current = frame(of: element) else { return nil }
-        let window = FittedWindow(element: element, pid: pid, before: same ? old!.before : current)
+        // The same window keeps the frame it had before the first fit, whichever connection made
+        // that one: a viewer's own and the one WebRTC captures fit it in turn (#7903).
+        let same = fittedWindows.firstIndex { CFEqual($0.element, element) }.map { fittedWindows.remove(at: $0) }
+        let window = FittedWindow(element: element, pid: pid, before: same?.before ?? current)
+        fittedWindows.append(window)
         // Top-left stays, unless the new size would hang off the display.
         var origin = current.origin
         origin.x = max(display.minX, min(origin.x, display.maxX - size.width))
@@ -512,7 +515,14 @@ nonisolated final class FittedWindow: @unchecked Sendable {
 
     var frame: CGRect? { Self.frame(of: element) }
 
-    func restore() { set(before) }
+    /// Back where it was, unless a later fit of the same window has that to do.
+    func restore() {
+        fittedLock.lock()
+        defer { fittedLock.unlock() }
+        guard let index = fittedWindows.firstIndex(where: { $0 === self }) else { return }
+        fittedWindows.remove(at: index)
+        set(before)
+    }
 
     private func set(_ rect: CGRect) {
         var origin = rect.origin, size = rect.size
@@ -799,14 +809,14 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
             next = FittedWindow.fit(size, on: bounds, keeping: old)
             usleep(150_000) // The app takes its new size.
             window = next?.captureWindow()
-            if window == nil { next = nil }
+            if window == nil {
+                next?.restore()
+                next = nil
+            }
         }
-        if next == nil { old?.restore() }
+        if next !== old { old?.restore() }
         let frame = window.map(\.frame) ?? bounds
         stream?.stopCapture { _ in }
-        fittedLock.lock()
-        fittedWindows[ObjectIdentifier(self)] = next
-        fittedLock.unlock()
         lock.lock()
         fitted = next
         width = max(Int(frame.width.rounded()) & ~1, 2)
@@ -950,9 +960,6 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         fitted = nil
         lock.unlock()
         window?.restore()
-        fittedLock.lock()
-        fittedWindows[ObjectIdentifier(self)] = nil
-        fittedLock.unlock()
         connection.close()
     }
 }

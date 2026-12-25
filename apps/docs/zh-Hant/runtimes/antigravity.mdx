@@ -36,8 +36,8 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備用資料夾：
 
-- **macOS 與 Linux：** `~/.local/bin`（`install.sh` 預設位置）、`~/.claude/local`、`~/.grok/bin`、`~/.opencode/bin`、`/opt/homebrew/bin` 與 `/usr/local/bin`。
-- **Windows：** `%USERPROFILE%\.local\bin`、`%USERPROFILE%\.grok\bin`、`%LOCALAPPDATA%\agy\bin`（`install.ps1` 預設位置）、`%APPDATA%\npm`、`%LOCALAPPDATA%\Microsoft\WinGet\Links` 與 `%LOCALAPPDATA%\Microsoft\WindowsApps`。
+- **macOS 與 Linux：** `~/.local/bin`（`install.sh` 預設位置）、`~/.claude/local`、`~/.grok/bin`、`~/.opencode/bin`、bun 的全域 bin 資料夾（`$BUN_INSTALL/bin`，預設為 `~/.bun/bin`）、`/opt/homebrew/bin` 與 `/usr/local/bin`。
+- **Windows：** `%USERPROFILE%\.local\bin`、`%USERPROFILE%\.grok\bin`、`%LOCALAPPDATA%\agy\bin`（`install.ps1` 預設位置）、`%APPDATA%\npm`、bun 的全域 bin 資料夾（`%BUN_INSTALL%\bin`，預設為 `%USERPROFILE%\.bun\bin`）、`%LOCALAPPDATA%\Microsoft\WinGet\Links` 與 `%LOCALAPPDATA%\Microsoft\WindowsApps`。
 
 若上述位置都找不到 `agy`，Antigravity 會顯示**安裝此執行環境以開始使用**。如果你把 `agy` 安裝在其他位置，請在設定畫面的**未安裝**清單中選擇 Antigravity 旁的**尋找…**並選取 `agy` 執行檔，Nuphos 重新啟動後仍會記住該路徑。當 `agy` 已安裝但尚未登入時會顯示**登入以使用你的訂閱**；若 Nuphos 將 `agy` 列在**已安裝**下卻無法判斷是否已登入，請選擇**再檢查一次**或**登入**。
 

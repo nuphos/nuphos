@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { findAgentCli, npmShimTarget } from './agent-cli-find.ts'
+import { copilotNativeBinary, findAgentCli, npmShimTarget } from './agent-cli-find.ts'
 
 /** The .cmd shim npm's cmd-shim writes on Windows around a package's executable bin. */
 const exeShim = (bin: string) =>
@@ -117,4 +117,120 @@ test('a CLI that is not a .cmd is kept as found', () => {
   const file = path.join('C:', 'Users', 'u', '.local', 'bin', 'claude.exe')
 
   assert.equal(npmShimTarget(file), file)
+})
+
+for (const [provider, command] of [
+  ['claude-code', 'claude'],
+  ['codex', 'codex'],
+] as const)
+  test(
+    `on macOS and Linux, ${command} installed with \`bun install -g\` is found without bun's bin on PATH`,
+    { skip: process.platform === 'win32' },
+    (t) => {
+      const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-bun-'))
+
+      t.after(() => rmSync(root, { recursive: true, force: true }))
+      // Bun's default global bin, which its installer adds to PATH only in a shell rc file.
+      const own = path.join(root, '.bun', 'bin', command)
+      const env = { HOME: root, PATH: '' }
+
+      // A copy in a system folder such as /usr/local/bin may be found first; never bun's own path.
+      assert.notEqual(findAgentCli(provider, env), own)
+      mkdirSync(path.dirname(own), { recursive: true })
+      writeFileSync(own, '', { mode: 0o755 })
+      assert.equal(findAgentCli(provider, env), own)
+
+      // A custom BUN_INSTALL comes first.
+      const custom = path.join(root, 'bun-elsewhere', 'bin', command)
+
+      mkdirSync(path.dirname(custom), { recursive: true })
+      writeFileSync(custom, '', { mode: 0o755 })
+      assert.equal(
+        findAgentCli(provider, { ...env, BUN_INSTALL: path.join(root, 'bun-elsewhere') }),
+        custom,
+      )
+    },
+  )
+
+test("on Windows, Claude Code installed with `bun install -g` is found without bun's bin on PATH", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-bun-win-'))
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const exe = path.join(root, '.bun', 'bin', 'claude.exe')
+
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform)
+    rmSync(root, { recursive: true, force: true })
+  })
+  const env = { USERPROFILE: root, LOCALAPPDATA: path.join(root, 'AppData', 'Local'), PATH: '' }
+
+  assert.equal(findAgentCli('claude-code', env), null)
+  mkdirSync(path.dirname(exe), { recursive: true })
+  writeFileSync(exe, '', { mode: 0o755 })
+  assert.equal(findAgentCli('claude-code', env), exe)
+})
+
+/** `npm install -g @github/copilot` under a Unix prefix: bin/copilot links to the Node loader, and
+ *  the platform package sits in the package's node_modules, or beside it when npm hoists it. */
+function copilotGlobal(platformPackage: 'nested' | 'hoisted' | 'none') {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'nuphos-npm-copilot-')))
+  const pkg = path.join(root, 'lib', 'node_modules', '@github', 'copilot')
+  const bin = path.join(root, 'bin', 'copilot')
+  const name = `copilot-${process.platform === 'linux' ? 'linux' : process.platform}-${process.arch}`
+  const platformDir =
+    platformPackage === 'nested'
+      ? path.join(pkg, 'node_modules', '@github', name)
+      : path.join(pkg, '..', name)
+
+  mkdirSync(pkg, { recursive: true })
+  mkdirSync(path.dirname(bin), { recursive: true })
+  writeFileSync(path.join(pkg, 'npm-loader.js'), '#!/usr/bin/env node\n', { mode: 0o755 })
+  symlinkSync(path.join(pkg, 'npm-loader.js'), bin)
+  if (platformPackage !== 'none') {
+    mkdirSync(platformDir, { recursive: true })
+    writeFileSync(
+      path.join(platformDir, 'package.json'),
+      JSON.stringify({ exports: { '.': './copilot' } }),
+    )
+    writeFileSync(path.join(platformDir, 'copilot'), '', { mode: 0o755 })
+  }
+
+  return { root, bin, native: path.join(platformDir, 'copilot') }
+}
+
+for (const layout of ['nested', 'hoisted'] as const)
+  test(
+    `npm's copilot loader resolves to the native binary of its ${layout} platform package`,
+    {
+      skip: process.platform === 'win32',
+    },
+    (t) => {
+      const { root, bin, native } = copilotGlobal(layout)
+
+      t.after(() => rmSync(root, { recursive: true, force: true }))
+      assert.equal(copilotNativeBinary(bin), native)
+      assert.equal(findAgentCli('copilot', { HOME: root, PATH: path.dirname(bin) }), native)
+    },
+  )
+
+test(
+  'the copilot loader is kept when its platform package is missing',
+  {
+    skip: process.platform === 'win32',
+  },
+  (t) => {
+    const { root, bin } = copilotGlobal('none')
+
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    assert.equal(copilotNativeBinary(bin), bin)
+  },
+)
+
+test("a copilot that is not npm's loader is kept as found", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-copilot-'))
+  const file = path.join(root, 'copilot')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(file, '', { mode: 0o755 })
+  assert.equal(copilotNativeBinary(file), file)
 })

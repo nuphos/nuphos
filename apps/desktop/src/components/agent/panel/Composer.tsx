@@ -1,20 +1,21 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 
+import { t } from '../../../i18n'
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 import { CallBar } from '../../live-voice/CallBar'
 
 import { AttachmentChips } from './composerAttachments'
 import { ComposerEditor, ComposerTools } from './composerControls'
-import { ComposerOverlays } from './ComposerOverlays'
 import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
+import { ComposerOverlays } from './ComposerOverlays'
+import { ComposerSendControls } from './ComposerSendControls'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
 import { ModelSelector } from './ModelSelector'
 import { runtimeSendRefusal } from './queuedAutoSend'
 import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
 import { runtimeControlSendBlock, shouldSwitchAgent } from './runtimeControlSignOut'
 import { RuntimeSelector } from './RuntimeSelector'
-import { ComposerSendControls } from './ComposerSendControls'
 import { useComposerActions } from './useComposerActions'
 import { useComposerDraft } from './useComposerDraft'
 import { useComposerMentions } from './useComposerMentions'
@@ -22,6 +23,9 @@ import { useComposerSlashCommands } from './useComposerSlashCommands'
 import { useComposerState } from './useComposerState'
 import { useSessionConfig } from './useSessionConfig'
 
+import type { AgentConversation, AgentSlackThread, LocalAgentSessionInfo } from '../../../api'
+import type { RuntimeExecution } from '../../../lib/runtimeExecution'
+import type { CallTarget } from '../../live-voice/CallButton'
 import type { ComposerSend } from './composerMentionChips'
 import type { ComposerRecall } from './composerRecall'
 import type { CredentialSelectorControl } from './credentialSections'
@@ -29,9 +33,6 @@ import type { AgentPromptSeed } from './model'
 import type { RuntimeControl } from './RuntimeSelector'
 import type { ModelSession } from './useSessionConfig'
 import type { ViewOnlyNotice } from './viewOnlyNotice'
-import type { AgentConversation, AgentSlackThread, LocalAgentSessionInfo } from '../../../api'
-import type { RuntimeExecution } from '../../../lib/runtimeExecution'
-import type { CallTarget } from '../../live-voice/CallButton'
 import type { ReactNode } from 'react'
 
 export function Composer({
@@ -154,6 +155,7 @@ export function Composer({
   const send: ComposerSend = (text, paths, people, options) =>
     onSend(text, paths, people, { ...options, imageThumbs: state.imageThumbs })
   const actions = useComposerActions(state, {
+    draftKey,
     sendBlocked,
     readOnly,
     streaming,
@@ -166,7 +168,9 @@ export function Composer({
   const { filePaths, isEmpty } = state
   const call = callTarget ?? modelSession
   const canSteer = runtimeAllows(runtimeState, 'steer') && !runtimeAllows(runtimeState, 'reply')
-  const sendDisabled = sendBlocked || (isEmpty && filePaths.length === 0) || streaming || readOnly
+  const { pastes } = actions
+  const empty = isEmpty && !filePaths.length && !pastes.items.length
+  const sendDisabled = sendBlocked || empty || streaming || readOnly || pastes.failed
 
   // Its width and side clearance are the ChatColumn's it sits in. Docked, its bottom gap
   // matches the content card's own (`pb-2` on the main pane) so the two columns end on the
@@ -200,14 +204,7 @@ export function Composer({
         >
           {mentions.ui}
           {slash.ui}
-          {filePaths.length > 0 && (
-            <AttachmentChips
-              filePaths={filePaths}
-              folderPaths={state.folderPaths}
-              imageThumbs={state.imageThumbs}
-              onRemove={state.removeAttachment}
-            />
-          )}
+          <AttachmentChips state={state} pastes={pastes} />
           {readOnly ? (
             <ReadOnlyConversationNotice
               activitySource={activitySource}
@@ -225,6 +222,7 @@ export function Composer({
               placeholderRef={state.placeholderRef}
               editorRef={state.ref}
               onInput={() => {
+                pastes.edited()
                 state.syncEmpty()
                 mentions.onInput()
                 slash.onInput()
@@ -281,9 +279,12 @@ export function Composer({
               hero={hero}
               readOnly={readOnly}
               slackThread={slackThread}
-              hasQueueablePayload={!(isEmpty && filePaths.length === 0)}
+              hasQueueablePayload={!empty}
+              preparing={pastes.waiting}
               sendDisabled={sendDisabled}
-              sendBlockedReason={agentSendBlock ?? runtimeSendBlock}
+              sendBlockedReason={
+                pastes.failed ? t('Could not attach files') : (agentSendBlock ?? runtimeSendBlock)
+              }
               onConnectAgent={runtimeControl?.onConnectAgent}
               onSubmit={() => actions.submit()}
               onQueue={() => actions.submit('queue')}

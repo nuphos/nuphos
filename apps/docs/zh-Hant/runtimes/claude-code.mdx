@@ -33,7 +33,7 @@ irm https://claude.ai/install.ps1 | iex
 
 </CodeGroup>
 
-Anthropic 也提供 Homebrew（`brew install --cask claude-code`）與 npm（`npm install -g @anthropic-ai/claude-code`）安裝方式。Nuphos 會檢查 `PATH`、`~/.local/bin`、`~/.claude/local`、標準 Homebrew／系統資料夾，以及 Claude 桌面版 App 內附的 CLI（包含 Windows 上的 Microsoft Store 版本）。如果 `claude` 位於其他位置，請在首次設定的**未安裝**清單中選擇 Claude Code 旁的**尋找…**。
+Anthropic 也提供 Homebrew（`brew install --cask claude-code`）與 npm（`npm install -g @anthropic-ai/claude-code`）安裝方式。Nuphos 會檢查 `PATH`、`~/.local/bin`、`~/.claude/local`、bun 的全域 bin 資料夾（`$BUN_INSTALL/bin`，預設為 `~/.bun/bin`，適用於 `bun install -g`）、標準 Homebrew／系統資料夾，以及 Claude 桌面版 App 內附的 CLI（包含 Windows 上的 Microsoft Store 版本）。如果 `claude` 位於其他位置，請在首次設定的**未安裝**清單中選擇 Claude Code 旁的**尋找…**。
 
 ## 選擇登入方式
 
@@ -92,7 +92,7 @@ Nuphos 會在獨立的設定資料夾中執行 Claude Code，因此你個人終�
 ### 使用自訂供應商或雲端平台
 
 - **在這台電腦上（桌面版 App）：** 在**設定** → **電腦**開啟 Claude Code 的詳細資料，在**自訂供應商**下選擇**設定**，輸入 gateway 的**基礎 URL**、**API 金鑰**與選填的模型 ID，接著選擇**測試連線**與**儲存**。新增 Claude Code 執行環境時，也可以直接在**提供者**選擇**自訂端點**。
-- **終端機已設定好時：** 若 `~/.claude/settings.json`（或 `CLAUDE_CONFIG_DIR`）的 `env` 設定了 gateway，並含 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`，這台電腦的 Claude Code 會直接沿用該 gateway、token 與模型（`ANTHROPIC_BASE_URL`、`ANTHROPIC_MODEL` 與 `ANTHROPIC_DEFAULT_*_MODEL`），不必再填一次。只讀這些變數，不讀終端機的帳號登入。你在 Nuphos 登入過的金鑰會單獨使用，gateway token 會取代你在 Nuphos 做的 Claude 帳號登入。在 Nuphos 登出 Claude Code 後，不再使用終端機的 gateway。
+- **終端機已設定好時：** 若 `~/.claude/settings.json`（或 `CLAUDE_CONFIG_DIR`）的 `env` 設定了 gateway，並含 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`，這台電腦的 Claude Code 會直接沿用該 gateway、token 與模型（`ANTHROPIC_BASE_URL`、`ANTHROPIC_MODEL` 與 `ANTHROPIC_DEFAULT_*_MODEL`），不必再填一次。只從該檔案讀取這些變數。你在 Nuphos 登入過的金鑰會單獨使用，gateway token 會取代你在 Nuphos 做的 Claude 帳號登入。在 Nuphos 登出 Claude Code 後，不再使用終端機的 gateway。
 - **在執行 `nuphos agent` 的伺服器或 Docker 上：** 操作者環境中的標準 Claude Code 環境變數會自動傳遞，包括：
   - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`
   - Amazon Bedrock：`CLAUDE_CODE_USE_BEDROCK=1` 搭配 `AWS_REGION` 與 AWS 憑證或 profile

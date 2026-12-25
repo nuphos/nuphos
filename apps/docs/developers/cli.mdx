@@ -126,10 +126,19 @@ An agent token:
 - can do in that team what you can do, except manage tokens, approve sign-in
   codes, change your account or profile, manage members and roles, change
   billing, manage the team's runtimes and computers, import Bots, change the
-  Vault's devices or items, or answer your questions, tool approvals, and
-  credential choices. Full Access and the connections a Task may use stay
+  Vault's devices or items, or answer your questions, tool approvals,
+  permission requests, and credential choices. Full Access and the connections a Task may use stay
   yours to change too, so a Bot or Task it creates starts without Full
   Access;
+- cannot share what you own or link a chat account to you: it cannot invite
+  people or Bots into a conversation, change who can see or join one, switch
+  one of your connections between personal and shared with the team, make a
+  Bot public, bring a Bot into a Slack channel or Telegram chat, give teammates
+  use of a computer when it moves a conversation, link or unlink your Slack or
+  Lark account, or start a Slack or Discord install;
+- cannot hand out new access: it cannot open a shell on an AWS, Lightsail or
+  Google Cloud instance, replace an on-prem cluster's relay token, connect or
+  disconnect a Slack or Lark channel, or connect or remove your WhatsApp;
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
@@ -338,8 +347,11 @@ Add these to any command:
 - The install script supports macOS and Linux only. There is no Windows build.
 - An agent token cannot create tokens, approve sign-in codes, or manage
   members, roles, billing, runtimes, computers, or Vault devices and items,
-  import Bots, grant Full Access, or answer your questions, tool approvals,
-  and credential choices.
+  import Bots, grant Full Access, switch a connection between personal and
+  shared, or answer your questions, tool approvals, permission requests, and
+  credential choices. It also cannot share what you own, link a chat account to
+  you, open an instance shell, replace an on-prem relay token, or connect or
+  disconnect a Slack, Lark or WhatsApp channel.
 - `nuphos vault set` reads values from stdin only. To change who an item is
   shared with, use the desktop app.
 

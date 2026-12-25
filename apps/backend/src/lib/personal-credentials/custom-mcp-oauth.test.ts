@@ -298,6 +298,67 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     })
   })
 
+  test('says why when the server refuses to register Nuphos as a client', async () => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'AllowListedOnly',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const refusing: OAuth21Fetch = async (url, init) =>
+      url.endsWith('/oauth/register')
+        ? new Response(JSON.stringify({ error: 'invalid_redirect_uri' }), { status: 400 })
+        : upstream.fetch(url, init)
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), refusing),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'oauth_registration_failed',
+      message: expect.stringContaining('HTTP 400, invalid_redirect_uri'),
+    })
+  })
+
+  test.each([
+    ['is rate limited', async () => new Response('{}', { status: 429 }), '(HTTP 429). Try again.'],
+    [
+      'cannot be reached',
+      async (): Promise<Response> => {
+        throw new TypeError('connection refused')
+      },
+      'with this MCP server. Try again.',
+    ],
+  ])('asks to try again when registration %s', async (_name, register, message) => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'Flaky',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const failing: OAuth21Fetch = async (url, init) =>
+      url.endsWith('/oauth/register') ? register() : upstream.fetch(url, init)
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), failing),
+    ).rejects.toMatchObject({
+      status: 503,
+      code: 'oauth_registration_unavailable',
+      message: expect.stringContaining(message),
+    })
+  })
+
   test('supports manual clientId/clientSecret fallback and rejects callback if server URL changed', async () => {
     const serverId = new ObjectId()
 

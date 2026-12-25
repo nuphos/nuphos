@@ -36,6 +36,7 @@ function CustomMcpRow({
   name,
   url,
   status,
+  errorReason,
   interactive,
   onSignIn,
   onSelect,
@@ -43,6 +44,7 @@ function CustomMcpRow({
   name: string
   url?: string
   status: CustomMcpRowStatus
+  errorReason?: string
   interactive: boolean
   onSignIn: () => void
   onSelect: () => void
@@ -91,8 +93,10 @@ function CustomMcpRow({
         {trailing}
       </div>
       {status === 'error' && (
-        <p className="mt-1.5 text-[12px] text-status-danger">
-          {t("Sign-in didn't finish. Try again.")}
+        <p className="mt-1.5 break-words text-[12px] text-status-danger">
+          {errorReason
+            ? t("Sign-in didn't finish: {reason}", { reason: errorReason })
+            : t("Sign-in didn't finish. Try again.")}
         </p>
       )}
     </li>
@@ -115,6 +119,7 @@ export function CustomMcpConnectCard({
   const credentials = useContext(ConnectCardContext)?.credentials
   const interactive = Boolean(credentials && teamId) && state === 'open'
   const [phases, setPhases] = useState<Record<string, Phase>>({})
+  const [errorReasons, setErrorReasons] = useState<Record<string, string | undefined>>({})
   const servers = credentials?.options.mcpServers ?? []
 
   const serverOf = (id: string) =>
@@ -183,9 +188,13 @@ export function CustomMcpConnectCard({
     const normalized = serverId.toLowerCase()
 
     setPhase(normalized, 'connecting')
-    const opened = await connectCustomMcpServer(teamId, serverId, { silent: true })
+    setErrorReasons((prev) => ({ ...prev, [normalized]: undefined }))
+    const result = await connectCustomMcpServer(teamId, serverId, { silent: true })
 
-    if (!opened) setPhase(normalized, 'error')
+    if (!result.ok) {
+      setErrorReasons((prev) => ({ ...prev, [normalized]: result.reason }))
+      setPhase(normalized, 'error')
+    }
   }
 
   function selectServer(serverId: string) {
@@ -226,6 +235,7 @@ export function CustomMcpConnectCard({
             name={nameOfServer(serverId)}
             url={serverOf(serverId)?.url}
             status={statusOf(serverId)}
+            errorReason={errorReasons[serverId.toLowerCase()]}
             interactive={interactive}
             onSignIn={() => void signIn(serverId)}
             onSelect={() => selectServer(serverId)}

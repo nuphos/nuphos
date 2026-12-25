@@ -110,6 +110,7 @@ const fakeOpen = (envelope: EncryptedSecret) =>
 useByosSecrets({
   encryptGithubSecret: fakeSeal,
   decryptGithubSecret: fakeOpen,
+  decryptGoogleOAuthClientSecret: fakeOpen,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: fakeOpen,
 })
@@ -562,10 +563,13 @@ describe('Google token handout', () => {
       expect(res.status).toBe(200)
       expect(await res.json()).toMatchObject({ token: 'owner-mail', login: 'owner@example.com' })
     }
-    // An agent's turn on the owner's behalf, e.g. a thread message.
-    expect(await (await fetchToken('gmail', await turn('teammate', false))).json()).toMatchObject({
-      token: 'owner-mail',
-    })
+  })
+
+  test('a turn acting for anyone but the owner gets no token, even one not sent as their message', async () => {
+    const res = await fetchToken('gmail', await turn('teammate', false))
+
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
   test('each team’s conversations get that team’s grant', async () => {
@@ -698,10 +702,11 @@ describe('GitHub and Linear handout without a team binding', () => {
     expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
-  test('an automated turn uses the owner’s grant, never the actor’s', async () => {
+  test('a turn acting for anyone but the owner gets neither the owner’s grant nor the actor’s', async () => {
     const res = await fetchToken('github', await turn('teammate', false))
 
-    expect(await res.json()).toMatchObject({ token: 'owner-gh' })
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
   test('nothing without the conversation’s selection', async () => {

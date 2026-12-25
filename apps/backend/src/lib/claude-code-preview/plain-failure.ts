@@ -20,9 +20,15 @@ const OPENCODE_START_COLLISION_MESSAGE =
  */
 const CONTEXT_TOO_LONG =
   /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|conversation history too large to compact/iu
-/** How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI. */
+/**
+ * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
+ * OpenCode Go's region block (`This model is not available in your country`, relayed by
+ * OpenCode with no status and by Codex as a 403 RegionError); MiniMax's code 2013 (`unknown
+ * model 'gpt-…'`); and a model outside an OpenCode Go plan (`Model gpt-… isn't included in
+ * OpenCode Go`, also through the CC Switch proxy).
+ */
 const MODEL_UNAVAILABLE =
-  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist/iu
+  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
  * API (<code>)` for a TLS failure, a reset or a timeout, which the computer's own network,

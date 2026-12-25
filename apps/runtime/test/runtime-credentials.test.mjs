@@ -144,6 +144,50 @@ test('the MCP bridge turns transport and HTTP failures into JSON-RPC errors', as
   ])
 })
 
+test('a failed MCP bridge request names where it failed', async () => {
+  // A port nothing listens on refuses the dial; this socket accepts it, then resets it.
+  const closed = createServer()
+  await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
+  const refusedPort = closed.address().port
+  await new Promise((resolve) => closed.close(resolve))
+  const reset = createNetServer((socket) => socket.once('data', () => socket.resetAndDestroy()))
+  await new Promise((resolve) => reset.listen(0, '127.0.0.1', resolve))
+  const written = []
+  const send = (id, url, post) =>
+    relay(`{"jsonrpc":"2.0","id":${String(id)},"method":"tools/list"}`, {
+      url: new URL(url),
+      env: {},
+      write: (m) => written.push(m.error.message),
+      ...(post ? { post } : {}),
+    })
+
+  try {
+    await send(1, `http://127.0.0.1:${String(refusedPort)}/mcp`)
+    await send(2, `http://127.0.0.1:${String(reset.address().port)}/mcp`)
+  } finally {
+    reset.close()
+  }
+  // A host with several addresses is dialed at each in turn, and fails with one error for each.
+  await send(3, 'http://backend/mcp', async () => {
+    const dial = (address) =>
+      Object.assign(new Error(`connect ECONNREFUSED ${address}:443`), {
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address,
+        port: 443,
+      })
+    throw Object.assign(new AggregateError([dial('2001:db8::1'), dial('192.0.2.1')]), {
+      code: 'ECONNREFUSED',
+    })
+  })
+
+  assert.deepEqual(written, [
+    `Nuphos MCP request failed: ECONNREFUSED (connect 127.0.0.1:${String(refusedPort)})`,
+    'Nuphos MCP request failed: ECONNRESET (read)',
+    'Nuphos MCP request failed: ECONNREFUSED (connect [2001:db8::1]:443, connect 192.0.2.1:443)',
+  ])
+})
+
 test('the MCP bridge answers a call whose keepalive stream ends without JSON', async () => {
   // The backend answers a slow call 200 and sends spaces until its JSON; this one ends first.
   const server = createServer((request, response) => {

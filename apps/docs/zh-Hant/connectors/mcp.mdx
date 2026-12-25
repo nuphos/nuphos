@@ -130,6 +130,11 @@ Authorization: Bearer <your Nuphos token>
 
     - **靜態標頭** —— 按一下 **新增標頭**，輸入每個標頭的名稱與值（例如 `Authorization` / `Bearer …`）。
     - **瀏覽器登入** —— 自動使用 OAuth 2.1 探索、PKCE `S256` 與動態用戶端註冊；僅在伺服器需要手動設定時，才展開 **進階** 填寫 **Client ID**、**Client secret** 或 **權限範圍**。
+      向核發 Client ID 的服務商註冊時，重新導向 URI 請填
+      `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`。
+
+    有些服務商只接受自己核准過的登入用戶端。這時登入會回報伺服器未將 Nuphos
+    註冊為登入用戶端：請改用服務商提供的 Client ID，或使用 **靜態標頭** 搭配 API token。
   </Step>
   <Step title="儲存">
     按一下 **儲存**。
@@ -144,7 +149,7 @@ Authorization: Bearer <your Nuphos token>
 - **瀏覽器登入（OAuth 2.1，個人授權）。** 由管理員註冊 server URL（支援 RFC 9728／RFC 8414 自動探索、PKCE `S256` 與動態用戶端註冊，並可在 **進階** 中選填 Client ID、Client secret 與權限範圍）。任何團隊成員皆可在 **連接器 > 自訂 MCP server** 查看個人狀態（**尚未登入**、**已連線 · 僅限本人** 或 **登入已過期**），並操作 **登入**、**重新登入** 或 **中斷連線**；僅管理員可 **新增**、**編輯** 或 **移除伺服器**。OAuth 權杖依成員加密儲存、不跨隊友共用，並於該成員自己的回合由後端注入。
 - **聊天內登入卡片與憑證選擇器。** 在對話的 **憑證** 選擇器中選取 **全部** 時，僅會包含你已登入的瀏覽器登入 server，尚未登入或已過期的 server 不會自動勾選。當任務需要你尚未登入（或登入已過期）的瀏覽器登入 server 時，聊天中會顯示 **登入 \<伺服器\>** 卡片，於瀏覽器完成登入後任務會自動繼續。
 
-舊版 HTTP+SSE 端點（通常以 `/sse` 結尾）無法使用：請改用 server 的 Streamable HTTP 端點，通常以 `/mcp` 結尾。公開 URL 必須使用 `https://` 且不能帶查詢字串；server 名稱必須以字母或數字開頭，且只能包含字母、數字、連字號與底線（最多 64 個字元）。
+舊版 HTTP+SSE 端點（通常以 `/sse` 結尾）無法使用：請改用 server 的 Streamable HTTP 端點，通常以 `/mcp` 結尾。公開 URL 必須使用 `https://` 且不能帶查詢字串；server 名稱必須以字母或數字開頭，且只能包含字母、數字、連字號與底線（最多 64 個字元），因此不能有空格。`nuphos-tools` 與 `nuphos-credentials` 是保留名稱。Desktop 會在**名稱**欄位下方提示。
 
 ## 自行架設 Nuphos
 

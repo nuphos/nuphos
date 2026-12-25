@@ -12,6 +12,7 @@ import ai.nuphos.android.ui.components.GroupedCard
 import ai.nuphos.android.ui.components.GroupedHeader
 import ai.nuphos.android.ui.components.GroupedList
 import ai.nuphos.android.ui.components.GroupedRow
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.components.NuphosMenu
 import ai.nuphos.android.ui.components.NuphosMenuItem
 import ai.nuphos.android.ui.components.NuphosPullToRefresh
@@ -82,7 +83,7 @@ internal fun TeamBoardsPage(
         // The empty page is a list too, so it can still be pulled. One pull covers both: the Boards arrive before the
         // folders, and the reload must outlive the empty page it started on.
         else -> NuphosPullToRefresh(boards::refresh, Modifier.fillMaxSize()) {
-            if (boards.boards.isEmpty() && boards.folders.isEmpty()) LazyColumn(Modifier.fillMaxSize()) {
+            if (boards.boards.isEmpty() && boards.folders.isEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalNuphosChromeInsets.current) {
                 item {
                     PageEmptyState(R.drawable.home_tab_boards, stringResource(R.string.boards_title), stringResource(R.string.boards_empty),
                         Modifier.fillParentMaxSize(), tag = "boards.empty")
@@ -108,6 +109,7 @@ private fun BoardList(boards: TeamBoardsStore, canEdit: Boolean, wide: Boolean, 
     val entries = boards.entries
     val gap = if (wide) 16.dp else 18.dp
     val rowHeight = if (wide) 44.dp else 46.dp
+    val chrome = LocalNuphosChromeInsets.current
 
     @Composable
     fun BoardEntry(board: TeamBoardSummary, tag: String, first: Boolean, last: Boolean, pin: Boolean = board.isPinned, nested: Boolean = false) =
@@ -116,7 +118,7 @@ private fun BoardList(boards: TeamBoardsStore, canEdit: Boolean, wide: Boolean, 
 
     LazyColumn(
         Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(interactions).testTag("boards.list"),
-        contentPadding = PaddingValues(top = 16.dp, bottom = gap),
+        contentPadding = PaddingValues(top = chrome.calculateTopPadding() + 16.dp, bottom = chrome.calculateBottomPadding() + gap),
     ) {
         if (boards.foldersFailed) item(key = "folders-failed") {
             GroupedCard(first = true, last = true) {

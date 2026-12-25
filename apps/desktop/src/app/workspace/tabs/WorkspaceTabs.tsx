@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { api } from '../../../api'
 import { SidebarToggleButton } from '../../../components/Sidebar'
+import { CollapsedSidebarControls } from '../../../components/sidebar/collapsed-header'
 import { Kbd } from '../../../components/ui/kbd'
 import { Tooltip } from '../../../components/ui/tooltip'
 import { UiIcon } from '../../../components/ui/ui-icon'
@@ -193,11 +194,10 @@ export function WorkspaceTabs({
         // Mirror the sidebar's titlebar button once the sidebar is hidden. On
         // macOS the leading margin clears the traffic lights it now sits beside;
         // off macOS there are none, so it sits flush left.
-        <SidebarToggleButton
-          collapsed
-          onClick={onToggleSidebarCollapse}
-          className="titlebar-lead-ml mr-0.5 flex-shrink-0"
-        />
+        <div className="titlebar-lead-ml titlebar-no-drag mr-0.5 flex flex-shrink-0 items-center">
+          <SidebarToggleButton collapsed onClick={onToggleSidebarCollapse} />
+          <CollapsedSidebarControls />
+        </div>
       )}
       {leading}
       <div

@@ -145,6 +145,7 @@ export function applyStreamEvent(
           agentSetupRequired: {
             message,
             ...(ev.reason === 'reauthentication' ? { reason: 'reauthentication' as const } : {}),
+            ...(typeof ev.renewUrl === 'string' ? { renewUrl: ev.renewUrl } : {}),
           },
         }
 

@@ -2,30 +2,15 @@
 // already is and clicks what they would click. None reaches a page through `⌘K`,
 // which finds it by name whether or not the product points at it.
 import { must } from './binding-access-scenarios.ts'
+import { avatarMenu } from './team-menu.ts'
 import { botDetailsToggle, setBotDetails } from './ui.ts'
 
-import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
 /** The Computers page, wherever the way in led. */
 async function computersPage(page: Page) {
   await page.getByRole('region', { name: 'Runtimes' }).waitFor({ timeout: 15_000 })
-}
-
-/** The team's name, which is what the sidebar's workspace menu is called. */
-async function teamName(stack: Stack) {
-  const response = await fetch(`${stack.apiUrl}/teams`, {
-    headers: { authorization: `Bearer ${stack.token}` },
-  })
-
-  if (!response.ok) throw new Error(`GET /teams answered ${String(response.status)}`)
-  const teams = (await response.json()) as { teams?: { id: string; name: string }[] }
-  const team = (teams.teams ?? []).find((row) => row.id === stack.teamId)
-
-  if (!team) throw new Error('the signed-in account has no team to name')
-
-  return team.name
 }
 
 /** The Task whose row these scenarios read. Long, so its title is clipped. */
@@ -36,17 +21,10 @@ export const entryPointScenarios: Scenario[] = [
   {
     // #2797: Computers left the sidebar in #2232, and a public report after the
     // update called machines and runtimes "very well hidden".
-    name: "the sidebar's workspace menu reaches Computers & runtimes",
-    run: async (page, stack) => {
-      // The team's name is in the Bot's row and its menu too; the workspace's
-      // own button is the first of them in the sidebar.
-      const workspace = page
-        .locator('aside')
-        .getByRole('button', { name: await teamName(stack) })
-        .first()
-
-      await workspace.waitFor({ timeout: 15_000 })
-      await workspace.click()
+    name: "the sidebar's avatar menu reaches Computers & runtimes",
+    run: async (page) => {
+      await avatarMenu(page).waitFor({ timeout: 15_000 })
+      await avatarMenu(page).click()
       const computers = page.getByRole('menuitem', { name: 'Computers & runtimes' })
 
       await computers.waitFor({ timeout: 10_000 })

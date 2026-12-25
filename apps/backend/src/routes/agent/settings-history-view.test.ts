@@ -146,7 +146,7 @@ test('what the new agent picks right after a move goes on the move line', () => 
   const lines = settingsTimelineLines([placed, moved, filled], lookup)
 
   expect(lines.map((line) => [line.kind, line.text])).toEqual([
-    ['runtime_moved', 'Yuanlin moved this session from Box to Mac Mini · GPT-6.2-Sol · Low'],
+    ['runtime_moved', 'Yuanlin moved this task from Box to Mac Mini · GPT-6.2-Sol · Low'],
   ])
   expect(lines[0]).toMatchObject({
     picks: [
@@ -164,7 +164,7 @@ test('what the new agent picks right after a move goes on the move line', () => 
       { ...filled, at: at(12), fast: { to: on } },
     ]),
   ).toEqual([
-    'Yuanlin moved this session from Box to Mac Mini',
+    'Yuanlin moved this task from Box to Mac Mini',
     'Yuanlin changed effort to High',
     'Codex set GPT-6.2-Sol · Low · fast mode on',
   ])
@@ -220,7 +220,7 @@ test('a fallback move keeps its line, and the agent’s own change names the age
   )
 
   expect(lines.map((line) => line.text)).toEqual([
-    'Box was low on usage, so this session moved to Mini',
+    'Box was low on usage, so this task moved to Mini',
     'Codex turned fast mode off',
   ])
 })

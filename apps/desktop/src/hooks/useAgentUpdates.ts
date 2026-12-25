@@ -20,7 +20,7 @@ import { useThisComputer } from './useThisComputer.ts'
 import type { AgentCliStatus, CliLoginProvider, LocalAgentProvider } from '../api'
 import type { AgentUpdate } from './agentUpdateStore.ts'
 import type { RuntimeInstance } from '../types/runtime'
-import type { RuntimeUpdateStatus } from '../types/team'
+import type { RuntimeUpdateStatus } from '../types/runtime-update'
 
 export type { AgentUpdate } from './agentUpdateStore.ts'
 

@@ -5,12 +5,8 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 import { usePersonalCredentialsGithub } from '@/lib/test/doubles/personal-credentials-github'
 
-import {
-  teamCredentialFor,
-  personalGithubToken,
-  personalLinearToken,
-  personalOwnToken,
-} from './handout'
+import { teamCredentialFor, personalOwnToken } from './handout'
+import { personalGithubToken, personalLinearToken } from './team-handout'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { PersonalCredential } from '@/models'

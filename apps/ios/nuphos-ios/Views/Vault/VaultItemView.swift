@@ -148,7 +148,7 @@ struct VaultItemEditor: View {
             .navigationTitle(name ?? String(localized: "New item"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await save() } }
                         .disabled(busy || value.isEmpty || (name ?? newName).isEmpty)

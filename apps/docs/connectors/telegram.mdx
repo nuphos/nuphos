@@ -18,15 +18,15 @@ Two different things are called a bot on this page:
 Telegram connects with a **bot token** from @BotFather, not with a Telegram sign-in.
 
 <Note>
-  The Nuphos app doesn't have a Telegram screen yet. For now, you set Telegram up
-  by sending a few requests to the Nuphos API from a terminal, as shown below.
+  The Nuphos app doesn't have a Telegram screen yet. For now, you can connect a
+  Telegram bot and groups by sending requests to the Nuphos API from a terminal,
+  as shown below. Bringing a Bot into a connected group isn't available yet.
 </Note>
 
 ## Before you start
 
 - You need the **Admin** role in your Nuphos team to add the Telegram bot
-  and connect groups. Any member can then bring their own Bot into a connected
-  group.
+  and connect groups.
 - You need a Telegram account and a group where you can add members.
 - You need a terminal with `curl`.
 - Your team can have **one** Telegram bot. A Telegram bot can belong to only one
@@ -106,30 +106,17 @@ topics.
 
 ## Bring your Bot into the group
 
-Each connected group answers with **one** Bot. Only the Bot's owner can bring it
-in, and any member can do it for a Bot they own.
+<Note>
+  This step isn't available yet. Tokens created at
+  [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) are
+  [agent tokens](/developers/cli#agent-tokens), which can't bring a Bot into a
+  Telegram chat, and neither the Nuphos app nor the command line has a Telegram
+  option yet.
+</Note>
 
-<Steps>
-  <Step title="Find your Bot's ID">
-    With the [Nuphos command line](/developers/cli) signed in, run `nuphos bots --json`.
-    Copy the ID shown as `sessionId` for the Bot you want.
-  </Step>
-  <Step title="Bring the Bot in">
-    ```bash
-    curl -sS -X POST "$API/teams/$TEAM/telegram/chats/$CHAT/bots" -H "$AUTH" \
-      -H "Content-Type: application/json" \
-      --data '{"botSessionId":"YOUR-BOT-ID"}'
-    ```
-
-    Use a Nuphos token of your own for this step.
-  </Step>
-  <Step title="Say hello">
-    In the Telegram group, send a message that mentions the Telegram bot, such as
-    `@your_bot_username what can you do?`
-
-    You'll know it worked when the Telegram bot replies in the group.
-  </Step>
-</Steps>
+Each connected group answers with **one** Bot, and only the Bot's owner can
+bring it in. Once a Bot is in a connected group, mention the Telegram bot in the
+group (such as `@your_bot_username what can you do?`) to get a reply.
 
 ## How the Bot works in the group
 
@@ -154,10 +141,6 @@ Risky steps can ask for your approval first. See [Approvals](/use/approvals).
   for this team, or remove it from the other team first.
 - **"Add the bot to the chat first".** The Telegram bot isn't in the group yet, or
   you copied the wrong `id`.
-- **"Only a Bot’s owner can bring it into a Telegram chat".** Use your own Nuphos
-  token, and pick a Bot you own.
-- **"This chat already has a teammate’s Bot".** Only that Bot's owner can change
-  it.
 - **"Requires one of: ADMINISTRATOR".** Adding the Telegram bot and connecting
   groups needs an Admin's token.
 - **The Bot doesn't answer.** Check that the group shows `"connected": true`,
@@ -184,7 +167,11 @@ in Telegram. To stop using the Telegram bot for good, also delete it with
 
 ## What you can't do yet
 
-- **Set up Telegram in the Nuphos app.** Use the API requests on this page.
+- **Set up Telegram in the Nuphos app.** Use the API requests on this page to
+  connect the Telegram bot and groups.
+- **Bring a Bot into a connected group.** [Agent tokens](/developers/cli#agent-tokens)
+  can't bring a Bot into a Telegram chat, and neither the Nuphos app nor the
+  command line has a Telegram option yet.
 - **Chat with the Bot in a private Telegram chat.** It answers only in groups.
 - **Send files or images from the Bot.** Share a link instead.
 - **Connect more than one Telegram bot per team.** Connecting a different token

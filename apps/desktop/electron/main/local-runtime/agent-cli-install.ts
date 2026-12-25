@@ -31,6 +31,7 @@ export const INSTALLABLE = [
   'cursor',
   'codebuddy',
   'minimax',
+  'copilot',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -44,6 +45,7 @@ const NPM_PACKAGE = {
   dsh: '@deepseek-ai/dsh@latest',
   codebuddy: '@tencent-ai/codebuddy-code',
   minimax: '@minimax-ai/code',
+  copilot: '@github/copilot',
 }
 
 /** The Node.js range `@minimax-ai/code` declares in its `engines`; npm only warns about a miss. */

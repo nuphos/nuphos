@@ -61,10 +61,10 @@ export function serializeTimelineEvents(
       const reason = event.reason
       const moved =
         reason && from
-          ? `${FALLBACK_CAUSE[reason](from.label)}, so this session moved to ${to.label}`
+          ? `${FALLBACK_CAUSE[reason](from.label)}, so this task moved to ${to.label}`
           : from
-            ? `${actor.name} moved this session from ${from.label} to ${to.label}`
-            : `${actor.name} moved this session to ${to.label}`
+            ? `${actor.name} moved this task from ${from.label} to ${to.label}`
+            : `${actor.name} moved this task to ${to.label}`
       const text = event.retrying ? `${moved}. Retrying on ${to.label}` : moved
 
       return {
@@ -101,9 +101,9 @@ export function serializeTimelineEvents(
     let text: string
 
     if (event.kind === 'participant_invited')
-      text = `${actor.name} invited ${target.name} into this session`
-    else if (event.targetId === event.actorId) text = `${actor.name} left this session`
-    else text = `${actor.name} removed ${target.name} from this session`
+      text = `${actor.name} added ${target.name} to this task`
+    else if (event.targetId === event.actorId) text = `${actor.name} left this task`
+    else text = `${actor.name} removed ${target.name} from this task`
 
     return { kind: event.kind, at, text, actor, target }
   })

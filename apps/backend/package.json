@@ -1,6 +1,6 @@
 {
   "name": "nuphos-backend",
-  "version": "0.198.1",
+  "version": "0.200.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -61,6 +61,7 @@
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@opentelemetry/semantic-conventions": "^1.28.0",
     "@secretlint/core": "^13.1.0",
+    "@secretlint/profiler": "^13.1.0",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@simplewebauthn/server": "^14.0.3",
     "@smithy/protocol-http": "^5.3.14",
@@ -74,7 +75,7 @@
     "cron-parser": "^5.0.0",
     "fflate": "0.8.3",
     "google-auth-library": "^10.6.2",
-    "hono": "^4.12.25",
+    "hono": "^4.13.28",
     "ioredis": "^6.0.0",
     "jose": "^6.2.15",
     "marked": "18.0.5",

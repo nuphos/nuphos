@@ -72,6 +72,8 @@ const TOKEN_SHAPES: Shape[] = [
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
   { kind: 'nuphos-token', pattern: /\bnu[ps]_[A-Za-z0-9_-]{20,}/dg },
+  // Supabase access tokens, personal and OAuth, and secret API keys (sb_publishable_ is public).
+  { kind: 'supabase-key', pattern: /\b(?:sbp_(?:oauth_)?|sb_secret_)[A-Za-z0-9_-]{20,}/dg },
   { kind: 'github-token', pattern: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/dg },
   { kind: 'slack-token', pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/dg },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
