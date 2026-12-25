@@ -26,6 +26,24 @@ import UIKit
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
     }
 
+    /// The computer comes back and says hello, but no picture follows: the last one must not stay up as if live.
+    @Test func reconnectsWhenNoPictureFollowsTheHello() async throws {
+        let relay = try Relay(pictures: { $0 != 1 })
+        defer { relay.stop() }
+        NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: "no-picture")
+        let session = DesktopSession(teamId: "t", sessionId: "s", token: "no-picture", display: 0, device: "d")
+        session.start()
+        defer { session.stop() }
+
+        try await until("the desktop shows") { session.phase == .live }
+        relay.drop(0)
+
+        try await until("the second connection opens", within: 8) { relay.connections >= 2 }
+        try await Task.sleep(for: .seconds(2))
+        #expect(session.phase == .connecting, "The old picture stands as live")
+        try await until("a third connection shows the desktop", within: 25) { relay.connections >= 3 && session.phase == .live }
+    }
+
     /// What the person sees: the last picture stays with "Reconnecting…" on top, then the desktop resumes.
     @MainActor @Test func showsReconnectingWhileTheComputerComesBack() async throws {
         let relay = try Relay()

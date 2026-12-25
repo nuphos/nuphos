@@ -115,6 +115,7 @@ final class DesktopSession {
         if screenSize != size { screenSize = size } // The remote screen changed resolution.
         lastFrame = image
         onFrame?(image)
+        pictured()
     }
 
     // MARK: - Connection
@@ -136,8 +137,9 @@ final class DesktopSession {
         latched = []
     }
 
-    /// How long a connection has to show its first picture once the desktop is open. A computer that
-    /// is off, or whose host is gone, accepts the socket and then says nothing, so waiting longer only spins.
+    /// How long a connection may go without a byte before its first picture. A computer that is off, or
+    /// whose host is gone, accepts the socket and then says nothing, and a host that cannot capture its
+    /// screen says hello and no more, so waiting longer only spins.
     static let firstPicture = Duration.seconds(8)
     /// Attempts in a row that may fail after the desktop has been live, for a network switch or a relay restart.
     private static let reconnects = 3
@@ -206,8 +208,14 @@ final class DesktopSession {
         socket.maximumMessageSize = 16 << 20
         self.socket = socket
         socket.resume()
+        let received = ByteCount()
         let deadline = Task {
-            try await Task.sleep(for: Self.firstPicture)
+            // A slow network may still be bringing the picture: only a quiet connection is cut.
+            var seen = -1
+            while !shown, seen != received.value {
+                seen = received.value
+                try await Task.sleep(for: Self.firstPicture)
+            }
             if !shown {
                 stalled = true
                 socket.cancel(with: .goingAway, reason: nil)
@@ -221,7 +229,6 @@ final class DesktopSession {
         if browserTab == nil, !noRtc, DesktopRtc.available { socket.send(.string(#"{"rtc":{"kind":"hello"}}"#)) { _ in } }
 
         let (chunks, input) = AsyncThrowingStream<[UInt8], Error>.makeStream()
-        let received = ByteCount()
         let videoState = video
         let link = RtcLink<DesktopRtc>()
         defer {
@@ -300,7 +307,11 @@ final class DesktopSession {
             guard !link.live, let sample = videoState.sample(data, reset: flags & 3 != 0) else { return }
             // H.264 deltas must reach the layer in order; the main queue keeps it, a Task per sample does not promise to.
             // A sample that WebRTC's first keyframe overtook on the way is not shown.
-            DispatchQueue.main.async { MainActor.assumeIsolated { if !link.live { self.onVideo?(sample) } } }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                guard !link.live else { return }
+                self.onVideo?(sample)
+                self.pictured()
+            } }
         }
         // Once WebRTC shows the picture, the stream stops sending pictures but still carries the clipboard, for Copy to phone.
         handlers.quiet = { link.live }
@@ -355,15 +366,22 @@ final class DesktopSession {
             else if screenSize != CGSize(width: Int(size.width), height: Int(size.height)) { screenSize = CGSize(width: Int(size.width), height: Int(size.height)) }
         }
         onVideo?(sample)
+        pictured()
     }
 
+    /// The computer said hello: its screen's size is known, but a picture may never come.
     private func began(width: Int, height: Int) {
         ready = true
         screenSize = CGSize(width: width, height: height)
         if pointer == .zero { pointer = CGPoint(x: width / 2, y: height / 2) }
+        sendFit()
+    }
+
+    /// A picture came on this connection.
+    private func pictured() {
+        guard ready, !shown else { return }
         shown = true
         phase = .live
-        sendFit()
         if takesOver || resumeControl {
             takesOver = false
             resumeControl = false
