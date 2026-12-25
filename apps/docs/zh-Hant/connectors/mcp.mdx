@@ -130,6 +130,11 @@ Authorization: Bearer <your Nuphos token>
 
     - **靜態標頭** —— 按一下 **新增標頭**，輸入每個標頭的名稱與值（例如 `Authorization` / `Bearer …`）。
     - **瀏覽器登入** —— 自動使用 OAuth 2.1 探索、PKCE `S256` 與動態用戶端註冊；僅在伺服器需要手動設定時，才展開 **進階** 填寫 **Client ID**、**Client secret** 或 **權限範圍**。
+      向核發 Client ID 的服務商註冊時，重新導向 URI 請填
+      `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`。
+
+    有些服務商只接受自己核准過的登入用戶端。這時登入會回報伺服器未將 Nuphos
+    註冊為登入用戶端：請改用服務商提供的 Client ID，或使用 **靜態標頭** 搭配 API token。
   </Step>
   <Step title="儲存">
     按一下 **儲存**。

@@ -167,6 +167,12 @@ call its tools.
     - **Browser sign-in** — uses OAuth 2.1 discovery, PKCE `S256`, and Dynamic
       Client Registration automatically. Expand **Advanced** only if the server
       requires a manual **Client ID**, **Client secret**, or **Scopes**.
+      Register `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`
+      as the redirect URI with the provider that issues the Client ID.
+
+    Some providers only accept sign-in clients they have approved. Sign-in then
+    reports that the server did not register Nuphos: use a Client ID from the
+    provider, or **Static headers** with an API token.
   </Step>
   <Step title="Save">
     Click **Save**.
