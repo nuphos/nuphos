@@ -22,6 +22,7 @@ export function AgentSetupRequiredCard({
   message,
   runtimeId,
   reason,
+  renewUrl,
   details,
   retryText,
   signInRequest,
@@ -35,6 +36,8 @@ export function AgentSetupRequiredCard({
   /** This viewer's own turn failed with it; absent when shown only for an ask. */
   message?: string
   reason?: 'reauthentication'
+  /** Where a lapsed plan is renewed; the message then names it and is shown as is. */
+  renewUrl?: string
   /** The runtime's own error, kept for support but folded away: the card explains it. */
   details?: string | null
   /** Sent again once the agent is signed in, so nobody retypes it. */
@@ -107,7 +110,7 @@ export function AgentSetupRequiredCard({
           ? t('{name} asked you to sign this runtime in. Their message runs once you do.', {
               name: signInRequest.requesterName,
             })
-          : route.kind === 'none'
+          : route.kind === 'none' || renewUrl
             ? message
             : t('This runtime needs to be signed in again before it can answer.')}
       </p>

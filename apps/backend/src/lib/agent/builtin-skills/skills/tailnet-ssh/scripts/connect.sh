@@ -52,8 +52,8 @@ keyfile="${state_dir}/authkey"
 cleanup() { rm -f "$response" "$keyfile"; }
 trap cleanup EXIT
 
-status="$(curl -sS -X POST -w '%{http_code}' -o "$response" \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+status="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sS -X POST -w '%{http_code}' -o "$response" \
+  -H @- \
   -H 'Content-Type: application/json' \
   "$url" || true)"
 

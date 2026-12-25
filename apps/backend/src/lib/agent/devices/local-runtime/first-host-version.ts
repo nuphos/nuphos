@@ -13,6 +13,8 @@ const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: str
   codebuddy: { desktop: '0.147.0', cli: '0.33.1' },
   // After 0.158.0 / 0.37.3, the releases current when MiniMax Code was added.
   minimax: { desktop: '0.158.1', cli: '0.37.4' },
+  // After 0.178.0 / 0.41.4, the releases current when GitHub Copilot was added.
+  copilot: { desktop: '0.178.1', cli: '0.41.5' },
   // The first that signs in several accounts; an older one refuses every Antigravity create
   // ("shared OS sign-in"). The next release after 0.157.0 / 0.37.2 at the earliest.
   antigravity: { desktop: '0.157.1', cli: '0.37.3' },

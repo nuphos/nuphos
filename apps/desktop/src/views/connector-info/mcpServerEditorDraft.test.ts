@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { draftOf, inputOf, parseScopes, updateDraftUrl } from './mcpServerEditorDraft.ts'
+import {
+  draftOf,
+  inputOf,
+  parseScopes,
+  serverNameProblem,
+  updateDraftUrl,
+} from './mcpServerEditorDraft.ts'
 
 import type { TeamMcpServer } from '../../types/mcp-servers.ts'
 
@@ -139,4 +146,24 @@ test('draftOf and inputOf handle browser sign-in (OAuth) servers and secret rete
 test('parseScopes splits whitespace and commas cleanly', () => {
   assert.deepEqual(parseScopes(' read, write  admin '), ['read', 'write', 'admin'])
   assert.deepEqual(parseScopes('   '), [])
+})
+
+test('serverNameProblem agrees with the backend name rule', () => {
+  for (const name of ['a', 'Homelab_MCP-2', ' padded ', 'nuphos-toolbox', 'a'.repeat(64)]) {
+    assert.equal(serverNameProblem(name), null, name)
+  }
+  for (const name of ['MCP Portal', '-lead', '_lead', 'dots.no', '中文', 'a'.repeat(65)]) {
+    assert.equal(serverNameProblem(name), 'invalid', name)
+  }
+  for (const name of ['nuphos-tools', 'NUPHOS-Credentials', 'nuphos-tools_2']) {
+    assert.equal(serverNameProblem(name), 'reserved', name)
+  }
+  // The form mirrors these two expressions; a backend change must change both.
+  const backend = readFileSync(
+    new URL('../../../../backend/src/lib/mcp/team-servers.ts', import.meta.url),
+    'utf8',
+  )
+
+  assert.ok(backend.includes('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/'))
+  assert.ok(backend.includes('/^nuphos-(credentials|tools)(_|$)/i'))
 })

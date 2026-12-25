@@ -68,8 +68,8 @@ export const teamApi = {
     window.api.atlasRemoveRuntimeInstance(teamId, runtimeId),
   atlasGetRuntimeModelConfig: (teamId: string, runtimeId: string, pick: SessionConfigPick) =>
     window.api.atlasGetRuntimeModelConfig(teamId, runtimeId, pick),
-  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string) =>
-    window.api.atlasRequestRuntimeUpdate(teamId, runtimeId),
+  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string, target?: string) =>
+    window.api.atlasRequestRuntimeUpdate(teamId, runtimeId, target),
   atlasGetRuntimeInstanceStatus: (teamId: string, runtimeId: string, wake?: boolean) =>
     window.api.atlasGetRuntimeInstanceStatus(teamId, runtimeId, wake),
   atlasGetRuntimeInstanceMetrics: (teamId: string, runtimeId: string, hours: number) =>

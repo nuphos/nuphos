@@ -110,7 +110,7 @@ allowed.
 
 ```bash
 source ~/.google/gmail.env
-gmail() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GMAIL_ACCESS_TOKEN") "https://gmail.googleapis.com/gmail/v1/users/me$1" "${@:2}"; }
+gmail() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GMAIL_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://gmail.googleapis.com/gmail/v1/users/me$1" "${@:2}")
 
 gmail '/messages?q=is:unread%20newer_than:2d&maxResults=20'   # Gmail search syntax in q
 gmail '/messages/<id>?format=full'                             # headers + MIME parts (base64url bodies)
@@ -138,7 +138,7 @@ reach.
 
 ```bash
 source ~/.google/google-drive.env
-drive() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_DRIVE_ACCESS_TOKEN") "https://www.googleapis.com/drive/v3$1" "${@:2}"; }
+drive() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GOOGLE_DRIVE_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://www.googleapis.com/drive/v3$1" "${@:2}")
 
 drive "/files?q=$(python3 -c 'import urllib.parse;print(urllib.parse.quote("name contains '"'"'roadmap'"'"' and trashed = false"))')&fields=files(id,name,mimeType,modifiedTime,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true"
 drive '/files/<id>?fields=id,name,mimeType,owners,webViewLink&supportsAllDrives=true'
@@ -158,7 +158,7 @@ the member can reach. It cannot share calendars or change their settings.
 
 ```bash
 source ~/.google/google-calendar.env
-gcal() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_CALENDAR_ACCESS_TOKEN") "https://www.googleapis.com/calendar/v3$1" "${@:2}"; }
+gcal() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GOOGLE_CALENDAR_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://www.googleapis.com/calendar/v3$1" "${@:2}")
 
 gcal "/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=$(date -u +%Y-%m-%dT%H:%M:%SZ)&maxResults=20"
 gcal '/calendars/primary/events/<eventId>'
@@ -179,7 +179,7 @@ member asked for and say which file and range, paragraph or slide you touched.
 
 ```bash
 source ~/.google/google-sheets.env
-sheets() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_SHEETS_ACCESS_TOKEN") "https://sheets.googleapis.com/v4/spreadsheets$1" "${@:2}"; }
+sheets() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GOOGLE_SHEETS_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://sheets.googleapis.com/v4/spreadsheets$1" "${@:2}")
 
 sheets '/<spreadsheetId>?fields=properties.title,sheets.properties'
 sheets '/<spreadsheetId>/values/Sheet1!A1:D20'
@@ -189,7 +189,7 @@ sheets '/<spreadsheetId>/values/Sheet1!A1:B2?valueInputOption=USER_ENTERED' -X P
 
 ```bash
 source ~/.google/google-docs.env
-gdocs() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_DOCS_ACCESS_TOKEN") "https://docs.googleapis.com/v1/documents$1" "${@:2}"; }
+gdocs() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GOOGLE_DOCS_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://docs.googleapis.com/v1/documents$1" "${@:2}")
 
 gdocs '/<documentId>'
 gdocs '/<documentId>:batchUpdate' -X POST -H 'Content-Type: application/json' \
@@ -198,7 +198,7 @@ gdocs '/<documentId>:batchUpdate' -X POST -H 'Content-Type: application/json' \
 
 ```bash
 source ~/.google/google-slides.env
-slides() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_SLIDES_ACCESS_TOKEN") "https://slides.googleapis.com/v1/presentations$1" "${@:2}"; }
+slides() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$GOOGLE_SLIDES_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "https://slides.googleapis.com/v1/presentations$1" "${@:2}")
 
 slides '/<presentationId>'
 slides '/<presentationId>:batchUpdate' -X POST -H 'Content-Type: application/json' \

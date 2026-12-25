@@ -91,8 +91,8 @@ skill's credentials setup first.
 2. **Watchdog heartbeat** — create via API:
 
 ```bash
-curl -s -X POST https://uptime.betterstack.com/api/v2/heartbeats \
-  -H @<(printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN" | curl -s -X POST https://uptime.betterstack.com/api/v2/heartbeats \
+  -H @- \
   -H "Content-Type: application/json" \
   -d '{"name": "kube-prometheus watchdog — <cluster name>", "period": 300, "grace": 300}'
 # → response.data.attributes.url is the heartbeat URL

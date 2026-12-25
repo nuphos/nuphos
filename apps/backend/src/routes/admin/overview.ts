@@ -1,8 +1,7 @@
 import { getAdminOverview } from '@/lib/admin/overview'
 
-import type { AdminVars } from '@/routes/admin/auth'
-import type { Hono } from 'hono'
+import type { AdminRouter } from '@/routes/admin/auth'
 
-export function registerAdminOverviewRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
-  adminRoutes.get('/overview', async (c) => c.json(await getAdminOverview()))
+export function registerAdminOverviewRoutes(router: AdminRouter) {
+  router.handle('admin.overview.list', async (c) => c.json(await getAdminOverview()))
 }

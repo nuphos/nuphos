@@ -121,6 +121,27 @@ class TeamBoardsTest {
         assertEquals(1, Regex("name=\"viewport\"").findAll(own).count())
     }
 
+    @Test fun documentHoldsThePageScaleUnlessThePageIsDrawnWiderOrZoomedOut() {
+        fun viewports(page: String) = Regex("<meta\\b[^>]*\\bviewport\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(document(page)).map { it.value }.toList()
+        assertEquals(listOf("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover\">"), viewports("<p>x</p>"))
+        for ((page, held) in listOf(
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" to
+                "<meta name=\"viewport\" content=\"minimum-scale=1,width=device-width, initial-scale=1\">",
+            "<meta content='width=device-width' name='viewport'>" to "<meta content='minimum-scale=1,width=device-width' name='viewport'>",
+            "<META NAME=viewport CONTENT=width=device-width>" to "<META NAME=viewport CONTENT=minimum-scale=1,width=device-width>",
+        )) assertEquals(listOf(held), viewports("$page<p>x</p>"))
+        for (content in listOf(
+            "width=1024",
+            "width=1024,initial-scale=0.4",
+            "width=device-width,initial-scale=0.5",
+            "width=device-width,initial-scale=1,minimum-scale=0.5",
+            "width=device-width,minimum-scale=.25",
+        )) {
+            val own = "<meta name=\"viewport\" content=\"$content\">"
+            assertEquals(listOf(own), viewports("$own<p>x</p>"))
+        }
+    }
+
     @Test fun responsePolicyIsThePagesOwnWithASandbox() {
         val header = TeamBoardSandbox.RESPONSE_HEADERS.getValue("Content-Security-Policy")
         assertTrue(header.startsWith(TeamBoardSandbox.CSP))

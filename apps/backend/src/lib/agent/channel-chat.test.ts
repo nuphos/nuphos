@@ -106,7 +106,6 @@ let departed = new Set<string>()
 useIdentity({
   getTeamMembership: async (userId) =>
     departed.has(userId) ? null : ({ role: 'MEMBER' } as never),
-  signNuphosToken: () => 'test-token',
   getTeamMembers: async () =>
     [
       ...['owner', 'agent-a-owner', 'mei'].map((id) => ({

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -17,6 +17,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { emptyTeamByosBindings, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { MonidIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { MonidIntegrationBinding } from '@/models'
@@ -53,9 +54,12 @@ export function publicView(binding: MonidIntegrationBinding) {
  * Vault reference (`vaultOwnerUserId`, `vaultItemName`) to the team with
  * standard private/team connector access controls.
  */
-export const monidIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/monid-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-monidIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.monidIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -69,8 +73,8 @@ monidIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-monidIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.monidIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -116,17 +120,25 @@ monidIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: MonidIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/monid-integrations/:integrationId',
+  new Hono<{ Variables: MonidIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireMonidIntegration())
-registerBindingAccessRoutes(integrationScoped, 'monidIntegrations', (c) => c.get('monidBinding'))
+integrationRouter.use(requireMonidIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.monidIntegrations.access.list', put: 'teams.monidIntegrations.access.put' },
+  'monidIntegrations',
+  (c) => c.get('monidBinding'),
+)
 
-integrationScoped.get('/', requireMonidMemberAccess(), (c) =>
+integrationRouter.handle('teams.monidIntegrations.get', requireMonidMemberAccess(), (c) =>
   c.json(publicView(c.get('monidBinding'))),
 )
 
-integrationScoped.delete(
-  '/',
+integrationRouter.handle(
+  'teams.monidIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('monidAccess'),
   async (c) => {
@@ -142,4 +154,6 @@ integrationScoped.delete(
   },
 )
 
-monidIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const monidIntegrationsRoutes = router.mount()

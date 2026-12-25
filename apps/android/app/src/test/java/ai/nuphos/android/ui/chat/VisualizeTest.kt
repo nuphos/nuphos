@@ -77,6 +77,18 @@ class VisualizeTest {
         assertEquals(1, Regex("name=.?viewport").findAll(Visualize.artifactDocument("<meta name=viewport content=x><p>a</p>")).count())
     }
 
+    @Test fun artifactHoldsThePageScaleUnlessThePageIsDrawnWiderOrZoomedOut() {
+        fun viewports(page: String) = Regex("<meta\\b[^>]*\\bviewport\\b[^>]*>", RegexOption.IGNORE_CASE)
+            .findAll(Visualize.artifactDocument("$page<p>x</p>")).map { it.value }.toList()
+        assertEquals(listOf("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1\">"), viewports(""))
+        assertEquals(listOf("<meta name=\"viewport\" content=\"minimum-scale=1,width=device-width, initial-scale=1\">"),
+            viewports("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"))
+        for (content in listOf("width=1024", "width=device-width,initial-scale=0.5")) {
+            val own = "<meta name=\"viewport\" content=\"$content\">"
+            assertEquals(listOf(own), viewports(own))
+        }
+    }
+
     @Test fun cspComesBeforeContentInEveryDocumentShape() {
         listOf(
             "<!doctype html><html><head><title>t</title></head><body>MARK</body></html>",

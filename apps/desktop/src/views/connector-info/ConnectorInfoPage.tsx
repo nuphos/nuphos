@@ -6,6 +6,7 @@ import { LinearMark } from '../../components/LinearMark'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { CATALOG } from '../addIntegrationCatalog'
+import { CopyableValue } from '../bind-account/shared'
 
 import type { ConnectorInfo } from './types'
 import type { ConnectorInfoProvider } from '../../lib/appRoutes'
@@ -133,7 +134,7 @@ function ConnectionDetails({
                   : 'min-w-0 break-words text-[12.5px] leading-5 text-main'
               }
             >
-              {field.value}
+              {field.copy ? <CopyableValue value={field.value} wrap /> : field.value}
             </dd>
           </div>
         ))}

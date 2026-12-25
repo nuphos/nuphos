@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'bun:test'
-
+import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
+
+import { CurrentUserContext } from '../../hooks/useCurrentUser'
 
 mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
 
 const { ChannelMessage } = await import('./ChannelPost')
 
 import type { AgentPersistedMessage } from '../../api'
+import type { UserInfo } from '../../types'
 
 const botPost = {
   id: 'm1',
@@ -212,4 +215,100 @@ test('a post shows its reactions under the bubble, apart from any answer', () =>
   // A viewer who may not reply may not react either: the chip only shows.
   assert.doesNotMatch(markup, /Add reaction/)
   assert.match(markup, /disabled=""/)
+})
+
+test('Reply and Add reaction share one compact group on either side of a post', () => {
+  const container = new Window().document.createElement('div')
+
+  for (const mine of [false, true]) {
+    for (const text of [false, true]) {
+      const message = {
+        ...botPost,
+        parts: text
+          ? botPost.parts
+          : [{ type: 'transfer-upload', groupId: 'u1', files: [{ fileName: 'a.txt' }] }],
+        metadata: {
+          version: 1,
+          sender: { type: 'user', id: 'u1', displayName: 'Mei' },
+          source: 'nuphos',
+          sentAt: botPost.createdAt,
+        },
+      } as AgentPersistedMessage
+      const viewer = { id: mine ? 'u1' : 'viewer', name: 'Vita' } as UserInfo
+      const markup = renderToStaticMarkup(
+        <CurrentUserContext.Provider value={viewer}>
+          <ChannelMessage
+            message={message}
+            at={0}
+            first
+            fresh={false}
+            viewerId={viewer.id}
+            teamId="t"
+            links={{ channelId: 'c', renderLink: (_, children) => children }}
+            onReply={() => {}}
+          />
+        </CurrentUserContext.Provider>,
+      )
+
+      container.innerHTML = markup
+      const group = container.querySelector('button[aria-label="Reply"]')?.parentElement
+
+      assert.ok(group?.querySelector('button[aria-label="Add reaction"]'))
+      assert.ok(group.classList.contains('gap-1'))
+      assert.equal(group.classList.contains('flex-row-reverse'), mine)
+      assert.equal(group.classList.contains('absolute'), text)
+      if (text) assert.ok(group.classList.contains(mine ? 'right-full' : 'left-full'))
+    }
+  }
+})
+
+test("an agent's table leaves the bubble and a person's stays inside it", () => {
+  const text = 'Before.\n\n| Service | Owner |\n| --- | --- |\n| compress-api | Richard |\n\nAfter.'
+  const bubbles = '.user-message-bubble, .rounded-tl-md'
+  const render = (sender: { type: 'user' | 'agent'; id: string; displayName: string }) => {
+    const { document } = new Window()
+
+    document.body.innerHTML = renderToStaticMarkup(
+      <ChannelMessage
+        message={
+          {
+            ...botPost,
+            parts: [{ type: 'text', text }],
+            metadata: {
+              ...botPost.metadata,
+              sender,
+              // A Bot's source would read a person's post as an agent's.
+              source: sender.type === 'user' ? 'nuphos' : 'agent.thread',
+            },
+          } as AgentPersistedMessage
+        }
+        at={0}
+        first
+        fresh={false}
+        viewerId="viewer"
+        teamId="t"
+        links={{ channelId: 'c', renderLink: (_, children) => children }}
+        onOpenBot={() => {}}
+      />,
+    )
+
+    return document.body
+  }
+
+  const agent = render({ type: 'agent', id: 'bot-1', displayName: 'Scribe' })
+
+  assert.equal(agent.querySelectorAll('table').length, 1)
+  assert.equal(agent.querySelector('table')?.closest(bubbles), null)
+  // The prose on either side keeps a bubble of its own.
+  assert.deepEqual(
+    [...agent.querySelectorAll(bubbles)].map((bubble) => bubble.textContent.trim()),
+    ['Before.', 'After.'],
+  )
+
+  for (const id of ['viewer', 'someone-else']) {
+    const person = render({ type: 'user', id, displayName: 'Mei' })
+
+    assert.equal(person.querySelectorAll('table').length, 1, id)
+    assert.ok(person.querySelector('table')?.closest(bubbles), id)
+  }
 })

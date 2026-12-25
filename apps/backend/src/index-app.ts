@@ -21,6 +21,7 @@ import { agentTriggersRoutes } from '@/routes/agent-triggers'
 import { asanaAppRoutes } from '@/routes/asana-app'
 import { auth } from '@/routes/auth'
 import { avatarsRoutes } from '@/routes/avatars'
+import { botFacesRoutes } from '@/routes/bot-faces'
 import { claudeCodeRuntimeSkills } from '@/routes/claude-code-runtime-skills'
 import { cliRoutes } from '@/routes/cli'
 import { cliAuthRoutes } from '@/routes/cli-auth'
@@ -110,6 +111,7 @@ app.route('/internal/.well-known', internalWellKnownRoutes)
 app.route('/auth', cliAuthRoutes)
 app.route('/auth', auth)
 app.route('/avatars', avatarsRoutes)
+app.route('/bot-faces', botFacesRoutes)
 // Server-to-server abuse fence for nuphos.ai's public email handoff. The route
 // authenticates its caller and fails closed when shared Redis is unavailable.
 app.route('/internal/download-handoff-rate-limit', downloadHandoffRateLimitRoutes)

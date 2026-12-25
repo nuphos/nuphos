@@ -21,8 +21,7 @@ import {
 } from '@/routes/uptime-kuma-instances/shared'
 
 import type { UptimeKumaAuthHandle } from '@/lib/byos/uptime-kuma'
-import type { UptimeKumaInstanceVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { UptimeKumaInstanceRouter } from '@/routes/uptime-kuma-instances/router'
 
 const updateSchema = z
   .object({
@@ -37,15 +36,13 @@ const updateSchema = z
     message: 'Provide at least one Uptime Kuma instance setting to update',
   })
 
-export function registerUptimeKumaInstanceRoutes(
-  instanceScoped: Hono<{ Variables: UptimeKumaInstanceVariables }>,
-) {
-  instanceScoped.get('/', requireUptimeKumaMemberAccess(), (c) => {
+export function registerUptimeKumaInstanceRoutes(router: UptimeKumaInstanceRouter): void {
+  router.handle('teams.uptimeKumaInstances.get', requireUptimeKumaMemberAccess(), (c) => {
     return c.json(publicView(c.get('uptimeKumaBinding'), c))
   })
 
-  instanceScoped.patch(
-    '/',
+  router.handle(
+    'teams.uptimeKumaInstances.update',
     requireTeamRole('ADMINISTRATOR'),
     // An edit can send the stored password or token to a new base URL.
     requireUptimeKumaMemberAccess(),
@@ -141,8 +138,8 @@ export function registerUptimeKumaInstanceRoutes(
     },
   )
 
-  instanceScoped.delete(
-    '/',
+  router.handle(
+    'teams.uptimeKumaInstances.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('uptimeKumaAccess'),
     async (c) => {
@@ -158,8 +155,8 @@ export function registerUptimeKumaInstanceRoutes(
     },
   )
 
-  instanceScoped.get(
-    '/credentials',
+  router.handle(
+    'teams.uptimeKumaInstances.credentials.list',
     requireTeamRole('ADMINISTRATOR'),
     requireUptimeKumaMemberAccess(),
     (c) => {

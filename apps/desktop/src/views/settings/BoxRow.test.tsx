@@ -27,7 +27,11 @@ mock.module('./useComputerSettings', () => ({
 }))
 mock.module('./useComputerOwner', () => ({ useComputerOwner: () => null }))
 mock.module('./useComputerUpdate', () => ({
-  useComputerUpdate: () => ({ label: null, version: undefined, update: () => {} }),
+  useComputerUpdate: () => ({
+    label: null,
+    version: undefined,
+    software: { update: undefined, reload: async () => {} },
+  }),
 }))
 
 const { BoxRow } = await import('./BoxRow')

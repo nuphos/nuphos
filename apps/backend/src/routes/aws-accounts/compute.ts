@@ -21,8 +21,7 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { optionalRegionQuerySchema } from '@/routes/aws-accounts/schemas'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
 const ecsClusterScopeSchema = z.object({
   region: cloudRegionSchema,
@@ -48,18 +47,20 @@ const lambdaMetricsQuerySchema = lambdaFunctionQuerySchema.extend({
   rangeMinutes: z.coerce.number().int().min(5).max(1440).optional(),
 })
 
-export function registerAwsComputeRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.get('/ecs-clusters', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const clusters = await listEcsClusters(c.get('awsRoleArn'), region ? { region } : undefined)
+export function registerAwsComputeRoutes(router: AwsAccountRouter): void {
+  router.handle(
+    'teams.awsAccounts.ecsClusters.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const clusters = await listEcsClusters(c.get('awsRoleArn'), region ? { region } : undefined)
 
-    return c.json({ clusters })
-  })
+      return c.json({ clusters })
+    },
+  )
 
-  accountScoped.get(
-    '/ecs-clusters/:region/:cluster/services',
+  router.handle(
+    'teams.awsAccounts.ecsClusters.services.list',
     zv('param', ecsClusterScopeSchema),
     async (c) => {
       const { region, cluster } = c.req.valid('param')
@@ -69,8 +70,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get(
-    '/ecs-clusters/:region/:cluster/tasks',
+  router.handle(
+    'teams.awsAccounts.ecsClusters.tasks.list',
     zv('param', ecsClusterScopeSchema),
     zv('query', ecsTaskQuerySchema),
     async (c) => {
@@ -82,8 +83,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get(
-    '/ecs-clusters/:region/:cluster/container-instances',
+  router.handle(
+    'teams.awsAccounts.ecsClusters.containerInstances.list',
     zv('param', ecsClusterScopeSchema),
     async (c) => {
       const { region, cluster } = c.req.valid('param')
@@ -93,8 +94,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get(
-    '/ecs-clusters/:region/:cluster/metrics',
+  router.handle(
+    'teams.awsAccounts.ecsClusters.metrics.list',
     zv('param', ecsClusterScopeSchema),
     zv('query', ecsMetricsQuerySchema),
     async (c) => {
@@ -108,25 +109,33 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get('/cfn-stacks', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const stacks = await listCfnStacks(c.get('awsRoleArn'), region ? { region } : undefined)
+  router.handle(
+    'teams.awsAccounts.cfnStacks.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const stacks = await listCfnStacks(c.get('awsRoleArn'), region ? { region } : undefined)
 
-    return c.json({ stacks })
-  })
+      return c.json({ stacks })
+    },
+  )
 
-  accountScoped.get('/lambda-functions', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const functions = await listLambdaFunctions(
-      c.get('awsRoleArn'),
-      region ? { region } : undefined,
-    )
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const functions = await listLambdaFunctions(
+        c.get('awsRoleArn'),
+        region ? { region } : undefined,
+      )
 
-    return c.json({ functions })
-  })
+      return c.json({ functions })
+    },
+  )
 
-  accountScoped.get(
-    '/lambda-functions/function',
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.function.list',
     zv('query', lambdaFunctionQuerySchema),
     async (c) => {
       const { region, name } = c.req.valid('query')
@@ -136,8 +145,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get(
-    '/lambda-functions/function/metrics',
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.function.metrics.list',
     zv('query', lambdaMetricsQuerySchema),
     async (c) => {
       const { region, name, rangeMinutes } = c.req.valid('query')
@@ -149,8 +158,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.post(
-    '/lambda-functions/function/invoke',
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.function.invoke.create',
     requireTeamRole('ADMINISTRATOR'),
     zv(
       'json',
@@ -168,8 +177,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.patch(
-    '/lambda-functions/function/config',
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.function.config.update',
     requireTeamRole('ADMINISTRATOR'),
     zv(
       'json',
@@ -194,8 +203,8 @@ export function registerAwsComputeRoutes(
     },
   )
 
-  accountScoped.get(
-    '/lambda-functions/function/triggers',
+  router.handle(
+    'teams.awsAccounts.lambdaFunctions.function.triggers.list',
     zv('query', lambdaFunctionQuerySchema),
     async (c) => {
       const { region, name } = c.req.valid('query')

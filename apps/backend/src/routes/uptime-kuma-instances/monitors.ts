@@ -17,8 +17,7 @@ import {
   uptimeKumaError,
 } from '@/routes/uptime-kuma-instances/shared'
 
-import type { UptimeKumaInstanceVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { UptimeKumaInstanceRouter } from '@/routes/uptime-kuma-instances/router'
 
 const monitorCreateSchema = z
   .object({
@@ -43,21 +42,23 @@ const monitorPatchSchema = z
     message: 'Provide at least one monitor setting to update',
   })
 
-export function registerUptimeKumaMonitorRoutes(
-  instanceScoped: Hono<{ Variables: UptimeKumaInstanceVariables }>,
-) {
-  instanceScoped.get('/monitors', requireUptimeKumaMemberAccess(), async (c) => {
-    const monitors = await listUptimeKumaMonitors(
-      handleFromBinding(c.get('uptimeKumaBinding')),
-    ).catch((err: unknown) => {
-      throw uptimeKumaError(err, 'Could not list Uptime Kuma monitors')
-    })
+export function registerUptimeKumaMonitorRoutes(router: UptimeKumaInstanceRouter): void {
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.list',
+    requireUptimeKumaMemberAccess(),
+    async (c) => {
+      const monitors = await listUptimeKumaMonitors(
+        handleFromBinding(c.get('uptimeKumaBinding')),
+      ).catch((err: unknown) => {
+        throw uptimeKumaError(err, 'Could not list Uptime Kuma monitors')
+      })
 
-    return c.json({ monitors })
-  })
+      return c.json({ monitors })
+    },
+  )
 
-  instanceScoped.post(
-    '/monitors',
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.create',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireUptimeKumaMemberAccess(),
     zv('json', monitorCreateSchema),
@@ -73,19 +74,23 @@ export function registerUptimeKumaMonitorRoutes(
     },
   )
 
-  instanceScoped.get('/monitors/:monitorId', requireUptimeKumaMemberAccess(), async (c) => {
-    const monitor = await getUptimeKumaMonitor(
-      handleFromBinding(c.get('uptimeKumaBinding')),
-      monitorIdParam(c.req.param('monitorId')),
-    ).catch((err: unknown) => {
-      throw uptimeKumaError(err, 'Could not get Uptime Kuma monitor')
-    })
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.get',
+    requireUptimeKumaMemberAccess(),
+    async (c) => {
+      const monitor = await getUptimeKumaMonitor(
+        handleFromBinding(c.get('uptimeKumaBinding')),
+        monitorIdParam(c.req.param('monitorId')),
+      ).catch((err: unknown) => {
+        throw uptimeKumaError(err, 'Could not get Uptime Kuma monitor')
+      })
 
-    return c.json({ monitor })
-  })
+      return c.json({ monitor })
+    },
+  )
 
-  instanceScoped.patch(
-    '/monitors/:monitorId',
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.update',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireUptimeKumaMemberAccess(),
     zv('json', monitorPatchSchema),
@@ -102,8 +107,8 @@ export function registerUptimeKumaMonitorRoutes(
     },
   )
 
-  instanceScoped.post(
-    '/monitors/:monitorId/pause',
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.pause.create',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireUptimeKumaMemberAccess(),
     async (c) => {
@@ -118,8 +123,8 @@ export function registerUptimeKumaMonitorRoutes(
     },
   )
 
-  instanceScoped.post(
-    '/monitors/:monitorId/resume',
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.resume.create',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireUptimeKumaMemberAccess(),
     async (c) => {
@@ -134,8 +139,8 @@ export function registerUptimeKumaMonitorRoutes(
     },
   )
 
-  instanceScoped.delete(
-    '/monitors/:monitorId',
+  router.handle(
+    'teams.uptimeKumaInstances.monitors.delete',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireUptimeKumaMemberAccess(),
     async (c) => {

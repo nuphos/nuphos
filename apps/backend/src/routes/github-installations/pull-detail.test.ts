@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { errorHandler } from '@/lib/errors'
 import { useByosGithub } from '@/lib/test/doubles/byos-github'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerGithubPullDetailRoute } from './pull-detail'
 
@@ -66,11 +68,19 @@ function serveGithub(checkRuns: unknown[]) {
 
 const app = new Hono<{ Variables: GithubInstallationVariables }>()
 
+app.onError(errorHandler)
 app.use('*', async (c, next) => {
   c.set('githubInstallationId', 7)
   await next()
 })
-registerGithubPullDetailRoute(app)
+
+const router = createRouter(
+  '/teams/:teamId/github-installations/:installationId',
+  new Hono<{ Variables: GithubInstallationVariables }>(),
+)
+
+registerGithubPullDetailRoute(router)
+app.route('/', router.mount())
 
 afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
@@ -86,5 +96,25 @@ describe('GET /repositories/:owner/:repo/pulls/:pullNumber', () => {
 
     expect(res.status).toBe(200)
     expect(body.checks).toEqual([expect.objectContaining({ id: 200, conclusion: 'success' })])
+  })
+
+  test('a GitHub 503 answers github_unavailable', async () => {
+    spyOn(globalThis, 'fetch').mockImplementation((() =>
+      Promise.resolve(
+        Response.json({ message: 'No server is currently available' }, { status: 503 }),
+      )) as unknown as typeof fetch)
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+    const error = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      const res = await app.request('/repositories/acme/app/pulls/7')
+      const body = (await res.json()) as { error: { code: string } }
+
+      expect(res.status).toBe(503)
+      expect(body.error.code).toBe('github_unavailable')
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
   })
 })

@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">Menghubungkan…</string>
+    <string name="live_voice_reconnecting">Menghubungkan ulang…</string>
+    <string name="live_voice_muted">Dibisukan</string>
+    <string name="live_voice_speaking">Sedang berbicara</string>
+    <string name="live_voice_thinking">Berpikir…</string>
+    <string name="live_voice_listening">Mendengarkan</string>
+    <string name="live_voice_calling">Memanggil %1$s</string>
+    <string name="live_voice_still_open">Panggilan Anda masih terbuka</string>
+    <string name="live_voice_mic_off">Mikrofon mati · panggilan masih terbuka</string>
+    <string name="live_voice_speak_to_interrupt">Bicara untuk menyela</string>
+    <string name="live_voice_working_in_chat">%1$s sedang bekerja di obrolan</string>
+    <string name="live_voice_talking_with">Sedang berbicara dengan %1$s</string>
+    <string name="live_voice_minutes_used">Menit suara bulan ini sudah habis.</string>
+    <string name="live_voice_too_long">Panggilan ini telah mencapai durasi maksimum.</string>
+    <string name="live_voice_mic_denied">Izinkan akses mikrofon untuk Nuphos di Pengaturan untuk memulai panggilan suara.</string>
+    <string name="live_voice_bot_unavailable">Bot ini tidak dapat menjawab panggilan saat ini.</string>
+    <string name="live_voice_connect_failed">Panggilan suara tidak dapat dihubungkan. Coba lagi.</string>
+    <string name="live_voice_open_settings">Buka Pengaturan</string>
+    <string name="live_voice_unmute">Aktifkan mikrofon</string>
+    <string name="live_voice_mute">Bisukan mikrofon</string>
+    <string name="live_voice_end">Akhiri panggilan suara</string>
+    <string name="live_voice_dismiss">Tutup pemberitahuan suara</string>
+    <string name="live_voice_start">Mulai panggilan suara</string>
+    <string name="live_voice_bot_offline">%1$s sedang offline</string>
+    <string name="live_voice_transcript_held">Transkrip panggilan suara akan muncul setelah panggilan berakhir</string>
+    <string name="live_voice_route_interrupted">Panggilan berakhir karena jalur audio berubah atau terganggu.</string>
+    <string name="live_voice_connection_lost">Koneksi suara terputus.</string>
+    <string name="live_voice_mic_failed">Tidak dapat memulai mikrofon untuk panggilan ini.</string>
+</resources>

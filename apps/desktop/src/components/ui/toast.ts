@@ -1,7 +1,7 @@
 import { Toast } from '@base-ui/react/toast'
 
 import { decideErrorToast } from '../../api'
-import { isAccountGone, isNetworkError } from '../../api/errors'
+import { isAccountGone, isNetworkError, parseAtlasError } from '../../api/errors'
 import { trackError } from '../../lib/analytics'
 
 import type { ReactNode } from 'react'
@@ -102,7 +102,8 @@ export const toast = {
           source: 'toast',
           phase: 'api_error',
           message: asReportText(title) ?? 'unknown error',
-          description: decision.description,
+          // Without the refused fields: their reasons can quote what was typed.
+          description: parseAtlasError(err).message,
         },
         err,
       )

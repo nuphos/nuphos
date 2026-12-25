@@ -53,7 +53,7 @@ internal fun ChannelSession.showsWakeLine(postId: String): Boolean =
 /** Over the post waiting for its computer: a small spinner and "Starting computer…", or the failure and Retry, at the trailing edge. */
 @Composable
 internal fun WakeRow(session: ChannelSession, postId: String, scope: CoroutineScope) {
-    // Retry runs in [scope], the transcript's: this row leaves as soon as the wake succeeds, or when it scrolls
+    // Retry runs in [scope], the store's: this row leaves as soon as the wake succeeds, or when it scrolls
     // out of view, and the post that Retry sends must not leave with it.
     if (!session.showsWakeLine(postId)) return
     val failed = session.wakeFailed && session.waitingPostId == postId

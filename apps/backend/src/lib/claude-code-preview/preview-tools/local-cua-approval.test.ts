@@ -30,6 +30,8 @@ function harness(overrides: Partial<AppApprovalDeps>) {
       return Promise.resolve({ ...wait, waitId: wait.waitId ?? 'w', createdAt: 0 })
     },
     await: () => Promise.reject(new Error('unexpected wait')),
+    handOff: () => Promise.resolve(),
+    list: () => Promise.resolve(() => Promise.resolve()),
     timeoutMs: 1_000,
     ownerBotChat: () => Promise.resolve(false),
     ...overrides,
@@ -51,10 +53,19 @@ describe('approveAppForComputerUse', () => {
     expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
     const card = frames[0]?.toolCallId
 
+    // A runtime's own kind of prompt, so the Bot chat, Slack and Discord can answer it.
     expect(waits).toEqual([
-      { userId: 'u1', sessionId: 's1', waitId: card, kind: 'authorization-rule' },
+      {
+        userId: 'u1',
+        sessionId: 's1',
+        kind: 'agent-permission',
+        ref: card,
+        toolCall: { title: request.message, input: { app: 'finder' } },
+      },
     ])
 
+    // A card of Nuphos's own, which a new message does not cancel.
+    expect(card).toStartWith('nuphos-card-')
     expect(frames.map((frame) => frame.type)).toEqual([
       'tool-input-available',
       'tool-approval-request',
@@ -62,7 +73,68 @@ describe('approveAppForComputerUse', () => {
     ])
 
     expect(frames[0]).toMatchObject({ input: { title: request.message } })
-    expect(frames[1]).toMatchObject({ toolCallId: card, approvalId: card })
+    expect(frames[1]).toMatchObject({ toolCallId: card, approvalId: 'openab:w' })
+    expect(frames[1]?.options).toContainEqual(expect.objectContaining({ kind: 'allow_once' }))
+  })
+
+  test('returns the answer only once the turn is on the stream the answer opened', async () => {
+    const handedOff: [string | undefined, number][] = []
+    const { deps, frames } = harness({
+      await: () =>
+        Promise.resolve({
+          status: 'decided' as const,
+          decision: { payload: { decision: 'approved' }, streamId: 'st-2', resolvedAt: 0 },
+        }),
+      handOff: (_ctx, streamId) => {
+        handedOff.push([streamId, frames.length])
+
+        return Promise.resolve()
+      },
+    })
+
+    expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
+    // Before the card's result, so the result and the next call reach the answering client.
+    expect(handedOff).toEqual([['st-2', 2]])
+    expect(frames.at(-1)).toMatchObject({ type: 'tool-output-available' })
+  })
+
+  test('keeps the card listed for the turn until the turn is on the answering stream', async () => {
+    const events: string[] = []
+    const { deps } = harness({
+      await: decided('approved'),
+      list: (wait) => {
+        events.push(`list:${wait.waitId}`)
+
+        return Promise.resolve(() => {
+          events.push(`unlist:${wait.waitId}`)
+
+          return Promise.resolve()
+        })
+      },
+      handOff: () => {
+        events.push('hand-off')
+
+        return Promise.resolve()
+      },
+    })
+
+    expect(await approveAppForComputerUse(ctx, request, deps)).toBe(true)
+    expect(events).toEqual(['list:w', 'hand-off', 'unlist:w'])
+  })
+
+  test('takes the card off the list when the wait fails', async () => {
+    const events: string[] = []
+    const { deps } = harness({
+      list: () =>
+        Promise.resolve(() => {
+          events.push('unlist')
+
+          return Promise.resolve()
+        }),
+    })
+
+    await expect(approveAppForComputerUse(ctx, request, deps)).rejects.toThrow('unexpected wait')
+    expect(events).toEqual(['unlist'])
   })
 
   test('a rejection or an unanswered card is not an approval', async () => {
@@ -137,20 +209,29 @@ describe('approvedFirst', () => {
     return handlers[name]!({ command: 'ls' })
   }
 
-  test('asks on a card in Auto mode on a runtime that does not ask, and runs once approved', async () => {
-    const { deps, frames, waits } = harness({ await: decided('approved') })
-    const result = await call(deps, { agentRuntime: 'opencode' })
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
+    'asks on a card in Auto mode on %p, and runs once approved',
+    async (agentRuntime) => {
+      const { deps, frames, waits } = harness({ await: decided('approved') })
+      const result = await call(deps, { agentRuntime })
 
-    expect(result.isError).toBeUndefined()
-    expect(ran).toEqual(['local_exec ls'])
-    expect(waits).toHaveLength(1)
-    expect(frames.map((frame) => frame.type)).toEqual([
-      'tool-input-available',
-      'tool-approval-request',
-      'tool-output-available',
-    ])
-    expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
-  })
+      expect(result.isError).toBeUndefined()
+      expect(ran).toEqual(['local_exec ls'])
+      expect(waits).toEqual([
+        expect.objectContaining({
+          kind: 'agent-permission',
+          ref: frames[0]?.toolCallId,
+          toolCall: { title: 'local_exec', input: { command: 'ls' } },
+        }),
+      ])
+      expect(frames.map((frame) => frame.type)).toEqual([
+        'tool-input-available',
+        'tool-approval-request',
+        'tool-output-available',
+      ])
+      expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
+    },
+  )
 
   test('does not run what the person does not approve', async () => {
     const { deps } = harness({ await: decided('rejected') })
@@ -170,15 +251,18 @@ describe('approvedFirst', () => {
     expect([frames, waits]).toEqual([[], []])
   })
 
-  test('refuses an automatic turn, which nobody is there to approve', async () => {
-    const { deps, frames, waits } = harness({})
-    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
+    'refuses an automatic turn on %p, which nobody is there to approve',
+    async (agentRuntime) => {
+      const { deps, frames, waits } = harness({})
+      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
 
-    expect(result.isError).toBe(true)
-    expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
-    expect(ran).toEqual([])
-    expect([frames, waits]).toEqual([[], []])
-  })
+      expect(result.isError).toBe(true)
+      expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
+      expect(ran).toEqual([])
+      expect([frames, waits]).toEqual([[], []])
+    },
+  )
 
   test("still asks an automatic turn in the owner's own Bot chat", async () => {
     const { deps, waits } = harness({
@@ -204,18 +288,4 @@ describe('approvedFirst', () => {
     expect(ran).toEqual(['vault_list'])
     expect(frames).toEqual([])
   })
-
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
-    'adds nothing on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const { deps, frames, waits } = harness({
-        bypass: () => Promise.reject(new Error('unexpected Full Access lookup')),
-      })
-      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
-
-      expect(result.isError).toBeUndefined()
-      expect(ran).toEqual(['local_exec ls'])
-      expect([frames, waits]).toEqual([[], []])
-    },
-  )
 })

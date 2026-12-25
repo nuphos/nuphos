@@ -104,8 +104,8 @@ internal fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?)
 
 /** The Inbox page's body: all of it, 15 in the body colour with 18 above, as iOS sets it; no "Show more". */
 @Composable
-internal fun QuestionBodyFull(text: String, modifier: Modifier = Modifier) {
-    Box(modifier) { QuestionMarkdown(text, Modifier.testTag("bot-question-body"), bodyStyle = IosText.subheadline.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) }
+internal fun QuestionBodyFull(text: String, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) { QuestionMarkdown(text, Modifier.testTag("bot-question-body"), onLink = onLink, bodyStyle = IosText.subheadline.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) }
 }
 
 /**

@@ -46,6 +46,7 @@ import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.t
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { withOwnerGateway } from './owner-gateway.ts'
 import { poolDesktops } from './pool-desktops.ts'
 import { pixelPeers } from './rtc-host.ts'
 import { runtimeSockets } from './runtime-socket.ts'
@@ -209,7 +210,9 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   log,
 }
 // The operator's own model provider, from this process's environment (host-provider.ts).
-const controller = new LocalRuntimeController(withHostProvider(process.env, deps))
+const controller = new LocalRuntimeController(
+  withHostProvider(process.env, ownsMachine(deviceCredential) ? deps : withOwnerGateway(deps)),
+)
 
 /** Removed from Nuphos: it stops for good, and `nuphos agent` adds a signed-in one back. */
 function removed() {

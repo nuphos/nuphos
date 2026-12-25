@@ -129,6 +129,8 @@ export const connectorScenarios: Scenario[] = [
   {
     // #6697: custom MCP servers are added, edited and deleted in Connectors, not Team Settings.
     name: 'a custom MCP server is added, edited and deleted from Connectors',
+    // The refused URL above.
+    expected: /"error_code":"validation_error"/,
     run: async (page, stack) => {
       const servers = async () => {
         const response = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/mcp-servers`, {
@@ -144,9 +146,25 @@ export const connectorScenarios: Scenario[] = [
       await connectors.getByRole('button', { name: 'Add Custom MCP server', exact: true }).click()
       const created = page.getByRole('dialog', { name: 'New MCP server' })
 
-      await created.getByRole('textbox').first().fill('e2e-tools')
+      const name = created.getByRole('textbox').first()
+      const save = created.getByRole('button', { name: 'Save', exact: true })
+
+      // A name the backend refuses is flagged at its field before anything is sent.
+      await name.fill('MCP Portal')
+      assert.equal(await name.getAttribute('aria-invalid'), 'true')
+      assert.equal(await save.isDisabled(), true)
+      await page.screenshot({ path: `${artifacts}/custom-mcp-name.png` })
+      // What only the backend checks is named in its refusal.
+      await name.fill('e2e-tools')
+      await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e?key=1')
+      await save.click()
+      const toasts = page.getByRole('region', { name: 'Notifications' })
+
+      await toasts.getByText(/url: URL must not contain a query or fragment/).waitFor()
+      await page.screenshot({ path: `${artifacts}/custom-mcp-url-refused.png` })
+      await toasts.getByLabel('Dismiss', { exact: true }).click()
       await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e')
-      await created.getByRole('button', { name: 'Save', exact: true }).click()
+      await save.click()
       await created.waitFor({ state: 'detached' })
       await until('the MCP server to be saved', async () => (await servers()).length === 1)
 

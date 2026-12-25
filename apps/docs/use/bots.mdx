@@ -149,6 +149,9 @@ You’ll know it worked when the **Runtime** and **Model** rows show your new ch
 
 Only you, the Bot’s owner, can change these. Teammates may see the runtime but can’t change either.
 
+To change a Task’s model, or to see what a model change affects, read
+[Change the model](/use/change-model).
+
 <Frame caption="Switch which computer and runtime your Bot runs on from the Bot details panel.">
   <img className="block dark:hidden" src="/images/shots/bot-runtime-picker-light.avif" alt="The Bot details Runtime menu open, showing Studio server (Claude Code and Codex), a computer from Nuphos, and offline Ada's MacBook" />
   <img className="hidden dark:block" src="/images/shots/bot-runtime-picker-dark.avif" alt="The Bot details Runtime menu open, showing Studio server (Claude Code and Codex), a computer from Nuphos, and offline Ada's MacBook" />
@@ -168,6 +171,8 @@ Ask for anything you’d ask a teammate. For bigger jobs, the Bot starts a Task 
 When the Bot needs a decision from you, the question waits in your [Inbox](/use/inbox).
 
 ### Notifications
+
+When a Bot posts in a chat you watch, Nuphos Desktop shows a system notification while the app is running, unless that chat is already on screen. Several posts within 20 seconds show as one notification. Click it to open the chat.
 
 Replies to your messages and Inbox answers notify your phone as usual. Background turns that a Trigger, delegated Task report, scheduled task, or linked resource starts stay quiet when they finish normally — the Bot still notifies you on failures, approvals, plans, channel posts, or questions that haven’t already notified you in chat.
 
@@ -221,6 +226,28 @@ A Bot can wear a photo instead of a face and a background.
 </Steps>
 
 The photo takes effect right away, without **Save**.
+
+## Control which faces a team can pick
+
+Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls. They only work when `ATLAS_ADMIN_TEAM_ID` is set to your team's ID, and they read your login token from the `nuphos_token` cookie.
+
+```bash
+# Add or update a face. It is hidden from teams unless they are listed below.
+curl -X PUT "$API/admin/bot-faces/31-example" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
+
+# Set the extra faces one team can pick.
+curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"availableFaces": ["31-example"]}'
+```
+
+- A face with `defaultAvailableToAllTeams` set to `true` can be picked by every team.
+- Otherwise only teams whose `availableFaces` includes it can see and pick it.
+- A Bot that already wears a face keeps it, even if the team can no longer pick it.
+- Desktop loads every face from the backend. Against a backend that predates this feature, `/bot-faces` returns 404, so every Bot face is a broken image, and `/agent/bot-faces` returns 404, so the face picker is empty except for the face a Bot already wears. When you self-host, Desktop updates itself soon after a release, so upgrade the backend as soon as a new Desktop ships.
+- iOS and Android keep their faces bundled, but their pickers also list only the faces the team can pick. When the list cannot be read, for example offline, they show every bundled face. A face added as data is not bundled, so their pickers never list it, and a Bot wearing it shows its default face there and in [Google Meet](/connectors/google-meet) calls.
 
 ## Let teammates use your Bot
 

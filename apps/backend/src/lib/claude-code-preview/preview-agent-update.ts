@@ -18,6 +18,8 @@ export type PreviewAgentUpdate =
       title: string
       /** The raw `mcp__<server>__<tool>` id when the call is an MCP tool. */
       mcpToolId?: string
+      /** The tool is known by its name or the adapter's own wrapping, not by a title an agent can write. */
+      toolNamed?: true
       status: string
       rawInput?: unknown
       rawOutput?: unknown
@@ -156,6 +158,32 @@ function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, u
   return { ...payload, title: `mcp__${server}__${tool}`, rawInput: args ?? {} }
 }
 
+/** The name Antigravity sends for every MCP call: its wrapper's, whichever tool that runs. */
+const MCP_WRAPPER = 'call_mcp_tool'
+
+/** The real name of the tool, which a runtime sends beside a title the agent may have written. */
+function statedToolName(
+  payload: Record<string, unknown>,
+  meta: Record<string, unknown>,
+  unwrapped: boolean,
+): string | undefined {
+  const name = [meta.toolName, payload.name].find(
+    (value): value is string => typeof value === 'string' && value !== '',
+  )
+
+  if (name !== MCP_WRAPPER || name === meta.toolName) return name
+
+  // It still counts against a title that reads like some tool's id.
+  return unwrapped || !String(payload.title).startsWith('mcp__') ? undefined : name
+}
+
+/** Whether a call came in Antigravity's `{ ServerName, ToolName, Arguments }`, not Codex's form. */
+function inAntigravityForm(input: unknown): boolean {
+  return (
+    input !== null && typeof input === 'object' && 'Arguments' in input && !('arguments' in input)
+  )
+}
+
 /** Claude Code's own `_meta` namespace; other providers carry none. */
 function claudeCodeMeta(payload: Record<string, unknown>): Record<string, unknown> {
   const meta = payload._meta
@@ -179,12 +207,20 @@ export function parseToolUpdate(
     typeof meta.parentToolUseId === 'string' && meta.parentToolUseId
       ? meta.parentToolUseId
       : undefined
+  const wrapped = updatePayload.title !== codexOrClaudeUpdate.title
+  const stated = statedToolName(
+    updatePayload,
+    meta,
+    wrapped && inAntigravityForm(codexOrClaudeUpdate.rawInput),
+  )
+  const toolId = stated ?? rawTitle
 
   return {
     kind: 'tool',
     toolCallId,
     title: toolTitle(updatePayload),
-    ...(rawTitle.startsWith('mcp__') ? { mcpToolId: rawTitle } : {}),
+    ...(toolId.startsWith('mcp__') ? { mcpToolId: toolId } : {}),
+    ...(stated !== undefined || wrapped ? { toolNamed: true as const } : {}),
     status: typeof updatePayload.status === 'string' ? updatePayload.status : '',
     ...(updatePayload.rawInput === undefined ? {} : { rawInput: updatePayload.rawInput }),
     ...(updatePayload.rawOutput === undefined ? {} : { rawOutput: updatePayload.rawOutput }),

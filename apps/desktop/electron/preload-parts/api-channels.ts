@@ -67,11 +67,19 @@ export const channelsApi = {
     ipcRenderer.invoke('agent:removeChannelAgent', channelId, teamId, agentSessionId),
   agentNotifyMention: (args: {
     messageId: string
+    byBot?: boolean
     title: string
     body: string
     sessionId: string
     teamId?: string
   }) => ipcRenderer.invoke('agent:notifyMention', args),
+  agentNotifyBotPost: (args: {
+    activitySeq: number
+    title: string
+    body: string
+    sessionId: string
+    teamId?: string
+  }) => ipcRenderer.invoke('agent:notifyBotPost', args),
   agentPostChannelMessage: (
     channelId: string,
     teamId: string,

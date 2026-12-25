@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { closeDb, connectDb } from '@/lib/db'
+import { closeDb, connectDb, db } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity/auth'
+import { createUserSession } from '@/lib/identity/sessions'
 import { teams, users } from '@/lib/identity/shared'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
@@ -13,6 +13,7 @@ import { teamsRoutes } from './teams'
 const TEAM = new ObjectId()
 const EDITOR = new ObjectId()
 const app = new Hono()
+let session = ''
 
 app.route('/teams', teamsRoutes)
 app.onError(errorHandler)
@@ -25,7 +26,7 @@ function request(method: string, url: string, body: object) {
     method,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${signNuphosToken(EDITOR, 60)}`,
+      Authorization: `Bearer ${session}`,
     },
     body: JSON.stringify(body),
   })
@@ -57,12 +58,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Boards through the composed team
       createdAt: now,
       updatedAt: now,
     })
+    session = await createUserSession(EDITOR.toHexString())
   })
 
   afterAll(async () => {
     await boards().deleteMany({ teamId: TEAM.toHexString() })
     await teams().deleteMany({ _id: TEAM })
     await users().deleteMany({ _id: EDITOR })
+    await db().collection('user_sessions').deleteMany({ userId: EDITOR.toHexString() })
     await closeDb()
   })
 

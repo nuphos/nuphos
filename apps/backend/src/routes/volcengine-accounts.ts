@@ -11,18 +11,22 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { assertMayBindRole, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { volcengineAccountScoped } from '@/routes/volcengine-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
+import { volcengineAccountRouter } from '@/routes/volcengine-accounts-scoped'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { VolcengineAccountBinding } from '@/models'
 
-export const volcengineAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/volcengine-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as an IAM OIDC
 // identity provider and pin their role's trust policy: issuer URL, audience
 // (client id), and this team's subject claim. Team-scoped; safe to expose (all
 // values are meant to be shared with the customer).
-volcengineAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.volcengineAccounts.oidcInfo.list', (c) => {
   return c.json(volcengineOidcInfo(c.get('teamId')))
 })
 
@@ -45,7 +49,7 @@ export function volcengineAccountsView(
   }))
 }
 
-volcengineAccountsRoutes.get('/', async (c) => {
+router.handle('teams.volcengineAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -57,8 +61,8 @@ volcengineAccountsRoutes.get('/', async (c) => {
   })
 })
 
-volcengineAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.volcengineAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', volcengineConnectorSchema),
   async (c) => {
@@ -108,4 +112,6 @@ volcengineAccountsRoutes.post(
   },
 )
 
-volcengineAccountsRoutes.route('/:accountId', volcengineAccountScoped)
+router.include(volcengineAccountRouter)
+
+export const volcengineAccountsRoutes = router.mount()

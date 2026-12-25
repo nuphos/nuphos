@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
 import { artifacts, until } from '../processes.ts'
+import { openTeamList } from '../team-menu.ts'
 import { newTask, send } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
@@ -205,11 +206,7 @@ const scenario: Scenario = {
     // Another team starts from the default layout; returning restores this team's.
     const other = await api(stack, 'POST', '/teams', { name: 'Layout Second Team' })
     const switchTeam = async (name: string) => {
-      await page
-        .getByText(/^(?:E2E|Layout Second Team)$/)
-        .first()
-        .click()
-      await page.getByRole('menuitem', { name: 'Switch team' }).click()
+      await openTeamList(page)
       await page.getByRole('menuitem', { name: new RegExp(`${name}$`) }).click()
     }
 

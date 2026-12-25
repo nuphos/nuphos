@@ -153,6 +153,21 @@ test('shows a short list whole, without Show more', async () => {
   assert.ok(!container.textContent?.includes('Show'))
 })
 
+/** Opens Alice's chat in the read-only dialog and returns the document body it renders into. */
+async function openDialog() {
+  const container = await mount()
+  const row = [...container.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('Alice'),
+  )
+
+  assert.ok(row)
+  await act(async () => {
+    row.click()
+  })
+
+  return dom.document.body
+}
+
 test('renders the Markdown of a message in the read-only dialog', async () => {
   chats = [
     {
@@ -175,16 +190,7 @@ test('renders the Markdown of a message in the read-only dialog', async () => {
       sender: { id: 'bot', type: 'agent', name: 'Nova' },
     },
   ]
-  const container = await mount()
-  const row = [...container.querySelectorAll('button')].find((button) =>
-    button.textContent?.includes('Alice'),
-  )
-
-  assert.ok(row)
-  await act(async () => {
-    row.click()
-  })
-  const dialog = dom.document.body
+  const dialog = await openDialog()
 
   // The dialog renders its Markdown asynchronously.
   for (
@@ -200,4 +206,33 @@ test('renders the Markdown of a message in the read-only dialog', async () => {
   assert.equal(dialog.querySelector('[data-streamdown="strong"]')?.textContent, 'green')
   assert.equal(dialog.querySelector('[data-streamdown="inline-code"]')?.textContent, 'deploy.log')
   assert.ok(!dialog.textContent?.includes('**green**'))
+})
+
+test('keeps a long unbroken path inside its bubble in the read-only dialog', async () => {
+  const path = `/home/e2e/workspace/reports/${'very-long-folder-name/'.repeat(8)}report.md`
+
+  chats = [chatAt(0)]
+  messages = [
+    {
+      index: 0,
+      text: `Report saved to ${path}.`,
+      sentAt: '2026-01-01T00:00:00Z',
+      sender: { id: 'bot', type: 'agent', name: 'Nova' },
+    },
+  ]
+  const dialog = await openDialog()
+  const text = () =>
+    [...dialog.querySelectorAll('p')].find((node) => node.textContent?.includes('report.md'))
+
+  for (let attempt = 0; attempt < 100 && !text(); attempt++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    })
+  }
+  const bubble = text()?.closest('.rounded-2xl')
+
+  // The bubble may not grow past its column, and the column may shrink below the path's width,
+  // or the path pushes the bubble out of the dialog on the side it is aligned to.
+  assert.ok(bubble?.classList.contains('max-w-full'))
+  assert.ok(bubble?.parentElement?.classList.contains('min-w-0'))
 })

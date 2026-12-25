@@ -420,7 +420,7 @@ describe('OpenAbAcpClient', () => {
     await expect(prompting).resolves.toEqual({ stopReason: 'end_turn' })
   })
 
-  test('redacts backend tokens from agent output before it is handled', async () => {
+  test('redacts backend tokens from a tool update before it is handled', async () => {
     const h = harness()
     const client = await OpenAbAcpClient.connect({
       url: 'wss://openab.example/acp',
@@ -434,7 +434,12 @@ describe('OpenAbAcpClient', () => {
       apiOrigin: 'https://backend.test',
     })
     const seen: unknown[] = []
-    const prompting = client.prompt('sess-redact', 'hello', (update) => seen.push(update))
+    const prompting = client.prompt(
+      'sess-redact',
+      'hello',
+      () => undefined,
+      (update) => seen.push(update),
+    )
     const promptFrame = await nextSent(h.socket(), 0)
 
     h.socket().receive({
@@ -443,8 +448,10 @@ describe('OpenAbAcpClient', () => {
       params: {
         sessionId: 'sess-redact',
         update: {
-          sessionUpdate: 'agent_message_chunk',
-          content: { type: 'text', text: `token is ${token}` },
+          sessionUpdate: 'tool_call',
+          toolCallId: 'c1',
+          title: `token is ${token}`,
+          status: 'completed',
         },
       },
     })

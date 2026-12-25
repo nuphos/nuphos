@@ -1,0 +1,107 @@
+---
+title: "GitHub Copilot"
+description: "在 macOS 和 Linux 上安装、登录与运行预览中的 GitHub Copilot CLI 作为 Nuphos 运行环境。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **GitHub Copilot CLI**（`copilot`）作为运行环境。GitHub Copilot 目前处于**预览**状态。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## GitHub Copilot 在 Nuphos 中可以在哪里运行
+
+| 电脑 | Nuphos 支持状态 | `copilot` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持（Linux） | 添加 GitHub Copilot 时由 Nuphos 通过 npm 自动安装 |
+| **你的笔记本电脑或台式机** | 仅支持 macOS 和 Linux | 缺失时由 Nuphos 通过 npm 安装，或自行手动安装 |
+| **你自己的服务器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安装或手动安装（无独立 Docker 镜像） |
+
+<Note>
+  在 Nuphos 中，GitHub Copilot 本地运行环境目前仅支持 **macOS 和 Linux**。暂不支持在 Windows 上通过 Nuphos 运行，且 Nuphos 不提供独立的 GitHub Copilot Docker 镜像。
+</Note>
+
+## 系统要求与安装
+
+GitHub Copilot 需要**拥有 Copilot 订阅的 GitHub 账号**（Free、Pro、Pro+、Business 或 Enterprise）。如果是 Business 或 Enterprise 订阅，需要由组织管理员允许使用 Copilot CLI。
+
+在 macOS 或 Linux 上从**设置** → **电脑**添加 GitHub Copilot 时，Nuphos 会通过 npm 自动安装 `@github/copilot`。如需手动安装或更新：
+
+```bash
+npm install -g @github/copilot
+```
+
+如果 `copilot` 安装在 `PATH` 和标准本地文件夹之外，请在首次设置的**未安装**列表中选择 GitHub Copilot 旁的**查找…**。
+
+## 登录
+
+Nuphos 通过 GitHub 的设备验证流程登录 GitHub Copilot：Nuphos 会显示一个一次性验证码，你在 GitHub 上输入即可。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **GitHub Copilot**（或**登录 GitHub Copilot**），或选择灰色的 GitHub Copilot 图标并选择**登录**。
+  </Step>
+  <Step title="在 GitHub 输入验证码">
+    打开 `https://github.com/login/device`，输入 Nuphos 显示的验证码并授权 GitHub Copilot CLI，Nuphos 会自动检测完成状态。
+  </Step>
+</Steps>
+
+当电脑卡片上的 GitHub Copilot 显示为**在线**时，就说明已经成功。
+
+每个 GitHub Copilot 运行环境都把登录存放在自己主文件夹的文件中（`.copilot/config.json`），而不是系统钥匙串，因此同一台电脑上的多个运行环境可以使用不同的 GitHub 账号。Nuphos 不会沿用你终端中 `copilot` 的登录，在 Nuphos 退出登录也不会影响它。
+
+<Note>
+  Nuphos 暂不支持使用令牌（`COPILOT_GITHUB_TOKEN`）登录。GitHub Copilot 会优先使用环境中的 GitHub 令牌而不是自己的登录，因此 Nuphos 启动它时不会传入 `COPILOT_GITHUB_TOKEN`、`GH_TOKEN` 或 `GITHUB_TOKEN`。这也意味着 GitHub Copilot 运行的命令不会获得已连接 GitHub 账号的令牌。
+</Note>
+
+## 批准
+
+GitHub Copilot 在编辑文件或运行命令前会先询问，Nuphos 会像其他运行环境一样在对话中显示这个请求。开启**完全访问**时，Nuphos 会替你批准。
+
+GitHub Copilot 还有几种不经询问就批准所有操作的方式，Nuphos 会将它们关闭，让每次编辑和命令仍经过对话：
+
+- 不提供 **Autopilot** 模式，切换到该模式会被拒绝。
+- 不提供 **allow-all** 会话选项，开启它会被拒绝。
+- 不提供 `/allow-all`、`/yolo`、`/autopilot`、`/permissions` 和 `/escalate` 命令。以这些命令开头的消息会直接结束本轮，不会发送给 GitHub Copilot。
+- 会从 GitHub Copilot 的环境中清除 `COPILOT_ALLOW_ALL`。
+
+当你对某个工具选择**始终允许**时，GitHub Copilot 会把这条规则保存在运行环境的 `.copilot` 文件夹中，之后符合规则的请求不会再询问。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型；Bot 则在 **Bot 详情** → **运行环境**中设置。可用的模型取决于你的 Copilot 订阅。
+- **用量：** GitHub Copilot 目前暂不在 Nuphos 中报告用量窗口。高级请求会计入你的 Copilot 订阅额度。
+- **Nuphos 平台限制：** 暂不支持在 Windows 上作为 Nuphos 本地运行环境，也没有独立 Docker 镜像。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 GitHub Copilot 失败或离线时自动接管。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="Windows 电脑上没有显示 GitHub Copilot 选项">
+    Nuphos 目前仅在 macOS 和 Linux 上支持 GitHub Copilot 本地运行环境。请改用 macOS 或 Linux 电脑，或 Nuphos 提供的电脑。
+  </Accordion>
+  <Accordion title="已在 GitHub 完成授权，但 Nuphos 仍显示未登录">
+    请确认你的 GitHub 账号拥有 Copilot 订阅；如果是 Business 或 Enterprise 订阅，请确认组织已允许使用 Copilot CLI，然后重新登录。
+  </Accordion>
+  <Accordion title="Autopilot 或 /yolo 提示已在 Nuphos 中关闭">
+    这是预期行为。如果希望编辑和命令无需询问即被批准，请在对话中开启**完全访问**。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    设置备用运行环境以保持工作不中断。
+  </Card>
+  <Card title="Nuphos 提供的电脑" icon="cloud" href="/zh-Hans/runtimes/cloud-computer">
+    在 Nuphos 提供的全天候 Linux 电脑上运行 GitHub Copilot。
+  </Card>
+</CardGroup>

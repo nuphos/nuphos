@@ -1,0 +1,107 @@
+---
+title: "GitHub Copilot"
+description: "在 macOS 與 Linux 上安裝、登入與執行預覽中的 GitHub Copilot CLI 作為 Nuphos 執行環境。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **GitHub Copilot CLI**（`copilot`）作為執行環境。GitHub Copilot 目前為**預覽**狀態。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## GitHub Copilot 在 Nuphos 中可以在哪裡執行
+
+| 電腦 | Nuphos 支援狀態 | `copilot` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援（Linux） | 加入 GitHub Copilot 時由 Nuphos 透過 npm 自動安裝 |
+| **你的筆電或桌機** | 僅支援 macOS 與 Linux | 缺少時由 Nuphos 透過 npm 安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安裝或手動安裝（無獨立 Docker 映像檔） |
+
+<Note>
+  在 Nuphos 中，GitHub Copilot 本機執行環境目前僅支援 **macOS 與 Linux**。尚不支援在 Windows 上透過 Nuphos 執行，且 Nuphos 不提供獨立的 GitHub Copilot Docker 映像檔。
+</Note>
+
+## 系統需求與安裝
+
+GitHub Copilot 需要**有 Copilot 方案的 GitHub 帳號**（Free、Pro、Pro+、Business 或 Enterprise）。若是 Business 或 Enterprise 方案，需由組織管理員允許使用 Copilot CLI。
+
+在 macOS 或 Linux 上從**設定** → **電腦**新增 GitHub Copilot 時，Nuphos 會透過 npm 自動安裝 `@github/copilot`。若要手動安裝或更新：
+
+```bash
+npm install -g @github/copilot
+```
+
+若 `copilot` 安裝在 `PATH` 與標準本機資料夾之外，請在首次設定的**未安裝**清單中選擇 GitHub Copilot 旁的**尋找…**。
+
+## 登入
+
+Nuphos 透過 GitHub 的裝置驗證流程登入 GitHub Copilot：Nuphos 會顯示一組一次性代碼，你到 GitHub 輸入即可。
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="開始登入">
+    選擇 **+** → **GitHub Copilot**（或**登入 GitHub Copilot**），或選取呈現灰色的 GitHub Copilot 圖示並選擇**登入**。
+  </Step>
+  <Step title="在 GitHub 輸入代碼">
+    開啟 `https://github.com/login/device`，輸入 Nuphos 顯示的代碼並授權 GitHub Copilot CLI，Nuphos 會自動偵測完成狀態。
+  </Step>
+</Steps>
+
+當電腦卡片上的 GitHub Copilot 顯示為**線上**，就代表成功了。
+
+每個 GitHub Copilot 執行環境都把登入存放在自己主資料夾的檔案中（`.copilot/config.json`），而不是作業系統鑰匙圈，因此同一台電腦上的多個執行環境可以使用不同的 GitHub 帳號。Nuphos 不會沿用你終端機中 `copilot` 的登入，在 Nuphos 登出也不會影響它。
+
+<Note>
+  Nuphos 目前尚不支援以權杖（`COPILOT_GITHUB_TOKEN`）登入。GitHub Copilot 會優先使用環境中的 GitHub 權杖而非自己的登入，因此 Nuphos 啟動它時不會帶入 `COPILOT_GITHUB_TOKEN`、`GH_TOKEN` 或 `GITHUB_TOKEN`。這也代表 GitHub Copilot 執行的指令不會取得已連接 GitHub 帳號的權杖。
+</Note>
+
+## 核准
+
+GitHub Copilot 在編輯檔案或執行指令前會先詢問，Nuphos 會像其他執行環境一樣在對話中顯示這個請求。開啟**完整存取**時，Nuphos 會替你核准。
+
+GitHub Copilot 另有幾種不經詢問就核准所有操作的方式，Nuphos 會將它們關閉，讓每次編輯與指令仍經過對話：
+
+- 不提供 **Autopilot** 模式，切換到該模式會被拒絕。
+- 不提供 **allow-all** 工作階段選項，開啟它會被拒絕。
+- 不提供 `/allow-all`、`/yolo`、`/autopilot`、`/permissions` 與 `/escalate` 指令。以這些指令開頭的訊息會直接結束該輪，不會送給 GitHub Copilot。
+- 會從 GitHub Copilot 的環境中清除 `COPILOT_ALLOW_ALL`。
+
+當你對某個工具選擇**一律允許**時，GitHub Copilot 會把這條規則存在執行環境的 `.copilot` 資料夾中，之後符合規則的請求就不會再詢問。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。可用的模型取決於你的 Copilot 方案。
+- **用量：** GitHub Copilot 目前尚不會在 Nuphos 中回報用量時段。進階請求會計入你的 Copilot 方案額度。
+- **Nuphos 平台限制：** 尚不支援於 Windows 作為 Nuphos 本機執行環境，亦無獨立 Docker 映像檔。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，在 GitHub Copilot 失敗或離線時自動接手。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="Windows 電腦上沒有顯示 GitHub Copilot 選項">
+    Nuphos 目前僅在 macOS 與 Linux 上支援 GitHub Copilot 本機執行環境。請改用 macOS 或 Linux 電腦，或 Nuphos 提供的電腦。
+  </Accordion>
+  <Accordion title="已在 GitHub 完成授權，但 Nuphos 仍顯示未登入">
+    請確認你的 GitHub 帳號有 Copilot 方案；若是 Business 或 Enterprise 方案，請確認組織已允許使用 Copilot CLI，然後重新登入。
+  </Accordion>
+  <Accordion title="Autopilot 或 /yolo 顯示已在 Nuphos 中關閉">
+    這是預期行為。若希望編輯與指令不經詢問即核准，請在對話中開啟**完整存取**。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與可執行的位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    設定備援執行環境以維持服務不中斷。
+  </Card>
+  <Card title="Nuphos 提供的電腦" icon="cloud" href="/zh-Hant/runtimes/cloud-computer">
+    在 Nuphos 提供的 24/7 Linux 電腦上執行 GitHub Copilot。
+  </Card>
+</CardGroup>

@@ -19,3 +19,21 @@ if [ -n "${OPENAB_CREDENTIALS_DIR:-}" ]; then
   done
   unset nuphos_credential nuphos_credential_value
 fi
+
+# Git Bash on a Windows computer: `python3` is often only the Microsoft Store alias, which exits 49
+# without running anything, and Python prints in the ANSI code page unless told to use UTF-8.
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
+  export PYTHONUTF8=1
+  python3() {
+    local python
+    for python in python3 python 'py -3'; do
+      if command $python -c 'import sys; sys.exit(sys.version_info[0] != 3)' </dev/null >/dev/null 2>&1; then
+        command $python "$@"
+        return
+      fi
+    done
+    echo 'python3: no working Python 3 found. Install it from python.org and try again.' >&2
+    return 127
+  }
+  export -f python3
+fi

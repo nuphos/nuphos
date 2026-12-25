@@ -611,7 +611,7 @@ Chart 0.6.0 让 Redis 在每种设置下只有一个入口：内置的 Valkey，
 
   以同样方式用 `mongorestore --archive --gzip --drop` 恢复。使用你自己的 MongoDB 时，请使用它的备份机制。
 
-- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的连接器 Secret。没有 JWT secret，所有人都必须重新登录；没有加密密钥，每个连接器都必须重新连接。请在集群外的安全地方保留一份副本。
+- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的连接器 Secret。没有 JWT secret，MCP 客户端必须重新授权，尚未使用的邮箱登录代码也会失效（已登录的会话不受影响）；没有加密密钥，每个连接器都必须重新连接。请在集群外的安全地方保留一份副本。
 - **文件存储。** 用任何 S3 工具复制 bucket，或为 RustFS 卷创建快照。
 - **Valkey** 不需要为定时计划备份：后端启动时会重新创建它们。仍在其队列中等待的作业（例如尚未投递到任务的 GitHub 事件）会随之丢失。它的卷会在重启之间保留这些作业。
 

@@ -22,11 +22,11 @@ const events: ConversationTimelineEvent[] = [
 describe('session timeline events', () => {
   test('render the line both clients show', () => {
     expect(serializeTimelineEvents(events, people).map((event) => event.text)).toEqual([
-      'Alice invited Bob into this session',
-      'Alice removed Bob from this session',
-      'Bob left this session',
-      'Alice moved this session from Claude Code to Codex',
-      'Someone moved this session to Codex',
+      'Alice added Bob to this task',
+      'Alice removed Bob from this task',
+      'Bob left this task',
+      'Alice moved this task from Claude Code to Codex',
+      'Someone moved this task to Codex',
     ])
     expect(serializeTimelineEvents(events, people)[0]).toMatchObject({
       kind: 'participant_invited',
@@ -51,7 +51,7 @@ describe('session timeline events', () => {
     }
 
     expect(serializeTimelineEvents([moved], people)[0]).toMatchObject({
-      text: 'Alice moved this session from Claude Code to Codex. Retrying on Codex',
+      text: 'Alice moved this task from Claude Code to Codex. Retrying on Codex',
       retrying: true,
     })
   })

@@ -8,7 +8,13 @@ import { blockedUrlReason } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { sendWebhook } from '@/lib/webhooks/deliver'
-import { WEBHOOK_EVENTS, newEventId, teamWebhooks, webhookDeliveries } from '@/lib/webhooks/store'
+import {
+  LEGACY_WEBHOOK_EVENTS,
+  WEBHOOK_EVENTS,
+  newEventId,
+  teamWebhooks,
+  webhookDeliveries,
+} from '@/lib/webhooks/store'
 import { requireTeamRole } from '@/middleware/auth'
 
 import type { TeamWebhook } from '@/lib/webhooks/store'
@@ -102,7 +108,12 @@ teamWebhooksRoutes.get('/', async (c) => {
     .sort({ createdAt: 1 })
     .toArray()
 
-  return c.json({ webhooks: hooks.map(view), events: WEBHOOK_EVENTS })
+  // `events` stays the list old Desktop builds can label; new builds read `allEvents`.
+  return c.json({
+    webhooks: hooks.map(view),
+    events: LEGACY_WEBHOOK_EVENTS,
+    allEvents: WEBHOOK_EVENTS,
+  })
 })
 
 teamWebhooksRoutes.post('/', zv('json', createSchema), async (c) => {

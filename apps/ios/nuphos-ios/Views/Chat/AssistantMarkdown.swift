@@ -171,6 +171,16 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
+
+    /// The same, in white for the viewer's own colored bubble.
+    static var sentBubbleTheme: MarkdownTheme {
+        var theme = bubbleTheme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.onSentBubble)
+        theme.colors.code = UIColor(Theme.onSentBubble)
+        #endif
+        return theme
+    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line
@@ -179,17 +189,28 @@ struct AssistantMarkdown: View {
 struct PlainMessageText: View {
     let text: String
     var selectable = true
+    /// White text, for the viewer's own colored bubble.
+    var sent = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
+        MarkdownTextRepresentable(text: text, theme: sent ? Self.sentTheme : Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
     }
 
     /// Every line break is a paragraph end to the label, so no paragraph gap.
     static var theme: MarkdownTheme {
         var theme = AssistantMarkdown.theme
         theme.spacings.paragraph = 0
+        return theme
+    }
+
+    static var sentTheme: MarkdownTheme {
+        var theme = Self.theme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.onSentBubble)
+        theme.colors.code = UIColor(Theme.onSentBubble)
+        #endif
         return theme
     }
 }
@@ -387,9 +408,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             let content = if plain {
                 MarkdownContent(blocks: [.paragraph(content: [.text(text)])], rendered: [:], highlightMaps: [:])
             } else if keepsLineBreaks {
-                MarkdownContent(markdown: text, theme: theme).linkingURLs.keepingLineBreaks
+                MarkdownContent(markdown: SingleTilde.escaped(text), theme: theme).linkingURLs.keepingLineBreaks
             } else {
-                MarkdownContent(markdown: text, theme: theme).linkingURLs
+                MarkdownContent(markdown: SingleTilde.escaped(text), theme: theme).linkingURLs
             }
             fills = content.blocks.contains(where: \.isWide)
             view.setContentImmediately(content, theme: theme)
@@ -513,7 +534,7 @@ private struct MarkdownTextRepresentable: View {
     let selectable: Bool
     let onLink: ((URL) -> Void)?
     var body: some View {
-        if plain { Text(text) } else { MarkdownView(text, theme: theme) }
+        if plain { Text(text) } else { MarkdownView(SingleTilde.escaped(text), theme: theme) }
     }
 }
 #endif

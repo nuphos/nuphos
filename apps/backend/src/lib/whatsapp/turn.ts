@@ -2,7 +2,7 @@ import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { pausedTurnKind } from '@/lib/agent/round-continuation'
 import { turnRunner } from '@/lib/agent/turn-runner'
-import { getTeamMembership, signNuphosToken } from '@/lib/identity'
+import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { SlackAgentRunSink } from '@/lib/slack/stream-sink'
 import { teamCapabilities } from '@/lib/team-encryption'
@@ -90,7 +90,6 @@ async function runTurn(args: {
     const sink = new SlackAgentRunSink(say)
     const outcome = await runner.runAgentForTrigger({
       userId: agent.userId,
-      nuphosToken: signNuphosToken(agent.userId, 60 * 60 * 8),
       teamId: agent.teamId,
       sessionId: agent.sessionId,
       messages: await buildMessagesForLarkTurn({

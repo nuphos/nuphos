@@ -9,6 +9,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import type { AgentZeaburVars } from './shared'
+import type { VerifiedTeamId } from '@/middleware/auth'
 
 const teamId = new ObjectId().toHexString()
 const providerId = 'provider-1'
@@ -49,7 +50,7 @@ function request(sender = 'editor', owner = 'editor') {
 
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('userId', sender)
     c.set('agent', { userId: sender, conversationOwnerUserId: owner, sessionId: 'fixture' })
     await next()

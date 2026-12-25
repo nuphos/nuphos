@@ -121,6 +121,8 @@ Bot 会用你选的个性说话。在桌面版用 **新 Bot** 创建 Bot 时，�
 
 只有身为 Bot 所有者的你可以更改这些设置。队友也许能看到运行环境，但两者都无法更改。
 
+要更换任务的模型，或了解更换模型会影响什么，请看[更换模型](/zh-Hans/use/change-model)。
+
 <Frame caption="在 Bot 详情面板中，切换你的 Bot 运行所在的电脑和运行环境。">
   <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-runtime-picker-light.avif" alt="已展开的 Bot 详情“运行环境”菜单，显示 Studio server（Claude Code 和 Codex）、Nuphos 提供的电脑，以及离线的 Ada's MacBook" />
   <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-runtime-picker-dark.avif" alt="已展开的 Bot 详情“运行环境”菜单，显示 Studio server（Claude Code 和 Codex）、Nuphos 提供的电脑，以及离线的 Ada's MacBook" />
@@ -140,6 +142,8 @@ Bot 会用你选的个性说话。在桌面版用 **新 Bot** 创建 Bot 时，�
 当 Bot 需要你做决定时，问题会在你的[收件箱](/zh-Hans/use/inbox)等你。
 
 ### 通知
+
+Nuphos Desktop 运行时，若 Bot 在你关注的聊天室发言，而该聊天室不在屏幕上，就会显示系统通知。20 秒内的多条发言只会显示一条。点击通知即可打开聊天室。
 
 Bot 回复你的消息和收件箱作答时会照常推送到手机。由触发器、委派任务回报、定时任务或已关联资源在后台唤醒的回合，正常结束时不会发送完成推送；若发生错误、需要批准、提出计划、在聊天室发言，或发出尚未在聊天室通知你的问题卡，仍会推送提醒。
 
@@ -193,6 +197,28 @@ Bot 可以用照片当头像，取代脸孔和背景。
 </Steps>
 
 新照片会立即生效，无需选择 **保存**。
+
+## 控制团队可以选用的头像
+
+头像以数据形式存放在后端，新增头像不需要发版。如果你[部署自己的 Nuphos 服务器](/zh-Hans/developers/self-host)，管理员可以用两个 API 控制谁能选用哪个头像。这两个 API 只有在 `ATLAS_ADMIN_TEAM_ID` 设为你的团队 ID 时才能使用，并从 `nuphos_token` cookie 读取你的登录 token。
+
+```bash
+# 新增或更新头像。除非列在下方团队的列表中，否则团队看不到它。
+curl -X PUT "$API/admin/bot-faces/31-example" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
+
+# 设置某个团队额外可以选用的头像。
+curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"availableFaces": ["31-example"]}'
+```
+
+- `defaultAvailableToAllTeams` 为 `true` 的头像，所有团队都能选用。
+- 否则只有 `availableFaces` 包含它的团队才看得到、选得到。
+- 已经使用某个头像的 Bot 会保留它，即使团队之后不能再选用。
+- Desktop 的所有头像都从后端加载。如果后端早于这个功能，`/bot-faces` 会返回 404，所有 Bot 的头像都会破图；`/agent/bot-faces` 也会返回 404，头像选择器除了 Bot 当前使用的头像之外是空的。自行部署时，Desktop 会在发版后不久自动更新，所以新版 Desktop 一发布，请尽快升级后端。
+- iOS 和 Android 仍内置头像，但选择器同样只列出团队可选的头像。读不到列表时（例如离线），会列出所有内置头像。以数据新增的头像不是内置的，所以选择器不会列出它；使用它的 Bot 在 iOS、Android 和 [Google Meet](/zh-Hans/connectors/google-meet) 会议中会显示默认头像。
 
 ## 让队友使用你的 Bot
 

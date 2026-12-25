@@ -38,8 +38,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-status="$(curl -fsS -w '%{http_code}' -o "$tmp" \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+status="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -fsS -w '%{http_code}' -o "$tmp" \
+  -H @- \
   "$url" || true)"
 
 if [ "$status" != "200" ]; then

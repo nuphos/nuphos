@@ -88,7 +88,8 @@
                   "runtimes/pi",
                   "runtimes/cursor",
                   "runtimes/codebuddy",
-                  "runtimes/minimax"
+                  "runtimes/minimax",
+                  "runtimes/copilot"
                 ]
               },
               {
@@ -107,6 +108,7 @@
                 "pages": [
                   "use/desktop-tour",
                   "use/bots",
+                  "use/change-model",
                   "use/inbox",
                   "use/tasks",
                   "use/boards",
@@ -321,7 +323,8 @@
                   "zh-Hant/runtimes/pi",
                   "zh-Hant/runtimes/cursor",
                   "zh-Hant/runtimes/codebuddy",
-                  "zh-Hant/runtimes/minimax"
+                  "zh-Hant/runtimes/minimax",
+                  "zh-Hant/runtimes/copilot"
                 ]
               },
               {
@@ -340,6 +343,7 @@
                 "pages": [
                   "zh-Hant/use/desktop-tour",
                   "zh-Hant/use/bots",
+                  "zh-Hant/use/change-model",
                   "zh-Hant/use/inbox",
                   "zh-Hant/use/tasks",
                   "zh-Hant/use/boards",
@@ -558,7 +562,8 @@
                   "zh-Hans/runtimes/pi",
                   "zh-Hans/runtimes/cursor",
                   "zh-Hans/runtimes/codebuddy",
-                  "zh-Hans/runtimes/minimax"
+                  "zh-Hans/runtimes/minimax",
+                  "zh-Hans/runtimes/copilot"
                 ]
               },
               {
@@ -577,6 +582,7 @@
                 "pages": [
                   "zh-Hans/use/desktop-tour",
                   "zh-Hans/use/bots",
+                  "zh-Hans/use/change-model",
                   "zh-Hans/use/inbox",
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/boards",

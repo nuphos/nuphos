@@ -28,12 +28,23 @@ function stableSerialize(value: unknown, alg: 'jcs' | 'json'): string {
   return JSON.stringify(value) ?? String(value)
 }
 
-export function normalizeRangeTimestamp(label: string, value: string | undefined): string | null {
+function normalizeRangeTimestamp(label: string, value: string | undefined): string | null {
   try {
     return normalizeComplianceTimestamp(value ?? null)
   } catch {
     throw new AppError(400, 'invalid_request', `${label} must be an ISO-8601 timestamp`)
   }
+}
+
+export function normalizeJournalRange(fromQuery: string | undefined, toQuery: string | undefined) {
+  const from = normalizeRangeTimestamp('from', fromQuery)
+  const to = normalizeRangeTimestamp('to', toQuery)
+
+  if (from && to && from > to) {
+    throw new AppError(400, 'invalid_request', 'from must be before to')
+  }
+
+  return { from, to }
 }
 
 export function contentMatches(contentHot: unknown, payload: unknown): boolean | null {

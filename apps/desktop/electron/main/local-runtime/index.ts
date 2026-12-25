@@ -7,6 +7,7 @@ import { createDockTerminalStream } from '../../agent/dock-terminal.ts'
 import { logLocalTool } from '../../agent/local-exec.ts'
 import { apiUrl, deviceRegistrationAllowed } from '../../api-endpoint.ts'
 import { authSession } from '../../auth-session.ts'
+import { backendProxyEnv, keepBackendProxyIn } from '../../backend-socket.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
 import { keysFor } from '../../vault/conversation.ts'
@@ -42,6 +43,7 @@ import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { withOwnerGateway } from './owner-gateway.ts'
 import { providerKeys } from './provider-keys.ts'
 import { runtimeSockets } from './runtime-socket.ts'
 import * as sleep from './sleep-prevention-electron.ts'
@@ -75,7 +77,7 @@ const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
 const providers = localProviders(dataDir, providerKeys, () => controller)
 
 export async function userEnv(fresh?: boolean): Promise<NodeJS.ProcessEnv> {
-  return { ...process.env, ...((await resolveShellEnv(fresh)) ?? {}) }
+  return { ...process.env, ...((await resolveShellEnv(fresh)) ?? {}), ...backendProxyEnv() }
 }
 
 function broadcastState(): void {
@@ -154,7 +156,9 @@ const controllerDeps: LocalRuntimeControllerDeps = {
   },
   log: logLocalTool,
 }
-const controller: LocalRuntimeController = new LocalRuntimeController(controllerDeps)
+const controller: LocalRuntimeController = new LocalRuntimeController(
+  withOwnerGateway(controllerDeps),
+)
 
 // The tunnel status names the app's update: announce a change, not every progress tick.
 watchUpdater(
@@ -166,7 +170,7 @@ export const adoptLocalAgent = (provider: unknown) =>
 
 const logins = localLogins({
   changed: broadcastState,
-  refresh: (provider) => controller.refresh(true, [provider]),
+  refresh: (provider, restart) => controller.refresh(restart, [provider]),
   adopt: adoptLocalAgent,
   userId: () => controller.state().userId,
   userEnv,
@@ -189,6 +193,7 @@ export const locateAgent = (provider: LocalAgentProvider, file: string) =>
 
 /** The runtime follows the signed-in account: any change of session stops it first. */
 export function initLocalRuntime(): void {
+  keepBackendProxyIn(path.join(dataDir(), 'backend-proxy'))
   loadLocatedClis(dataDir())
   sleep.initSleepPrevention(broadcastState)
   // One pass on its own, well after launch: the size of the workspace is worth

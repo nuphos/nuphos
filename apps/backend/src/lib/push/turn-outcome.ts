@@ -139,15 +139,42 @@ export function classifyTurn(facts: TurnFacts): TurnOutcome | null {
 
 export function plainText(input: string): string {
   // A preview may end inside a code block or a link's URL; those go too.
-  return input
+  return dropTildeFences(input)
     .replaceAll(/```[\s\S]*?(?:```|$)/g, '(code)')
     .replaceAll(/\]\([^()\s]*(?:\)|$)/g, '')
-    .replaceAll(/[*~`[\]]+/g, '')
+    .replaceAll(STRIKE, '$1')
+    .replaceAll(/[*`[\]]+/g, '')
     .replaceAll(/_+/g, keepInWord)
     .replaceAll(/^[ \t]*(?:#{1,6}|>|[-+]|\d+\.)[ \t]/gm, '')
     .replaceAll(/\s+/g, ' ')
     .trim()
 }
+
+// A `~~~` fence opens only at a line start, as in CommonMark and the Slack splitter's openFenceAt(): `Done~~~` inside a
+// sentence is text. It closes on a line holding only a run at least as long, or at the end of a cut preview.
+function dropTildeFences(text: string): string {
+  const lines: string[] = []
+  let open = ''
+
+  for (const line of text.split('\n')) {
+    const run = /^ {0,3}(~{3,})/.exec(line)?.[1] ?? ''
+
+    if (open) {
+      if (run.length >= open.length && !line.trim().slice(run.length).trim()) open = ''
+    } else if (run) {
+      open = run
+      lines.push('(code)')
+    } else {
+      lines.push(line)
+    }
+  }
+
+  return lines.join('\n')
+}
+
+// Only `~~text~~` strikes, as in the apps (#7810, #7815): a lone `~` in `~/notes` or `~3 GB` stays.
+// A cut may leave the closing pair out.
+const STRIKE = /(?<!~)~~(?=[^\s~])([\s\S]*?)(?:(?<![\s~])~~(?!~)|$)/g
 
 const WORD = /[\p{L}\p{N}]/u
 

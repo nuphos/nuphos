@@ -1,3 +1,7 @@
-Feature: Team switching now lives in the Account sheet, and your avatar sits at the top left of the home screen.
+Fix: Links in a Markdown document, and in a question opened from a chat or a Task summary, now open. A link to a Nuphos page opens in the app.
 
-Fix: Two-factor sign-in shows a clear error for a wrong code and explains what to type for a recovery code.
+Fix: Updating an agent's command line tool on a computer shows its progress as soon as you confirm.
+
+Fix: A computer that goes offline during an update now says it is offline instead of still installing.
+
+Fix: The menu you get by holding a message in a chat now follows the app language. It used to stay in English.

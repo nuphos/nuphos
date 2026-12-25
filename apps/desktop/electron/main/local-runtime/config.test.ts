@@ -57,6 +57,18 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
   assert.match(openabConfigToml(launch), /^CLAUDE_CONFIG_DIR = "\/data\/users\/u1\/claude-home"$/mu)
 })
 
+test('the agent is told where the backend proxy is kept, never given it as its own', () => {
+  const file = '/data/backend-proxy'
+  const env = agentEnv({ ...launch, env: { ...launch.env, NUPHOS_BACKEND_PROXY_FILE: file } })
+
+  assert.equal(env.NUPHOS_BACKEND_PROXY_FILE, file)
+  assert.deepEqual(
+    Object.keys(env).filter((key) => /^(?:https?|all)_proxy$/iu.test(key)),
+    [],
+  )
+  assert.equal('NUPHOS_BACKEND_PROXY_FILE' in agentEnv(launch), false)
+})
+
 test('a custom terminal credential store does not load personal settings', () => {
   const env = agentEnv({
     ...launch,

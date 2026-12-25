@@ -18,7 +18,6 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.Words
 import ai.nuphos.android.model.BotFaces
 import ai.nuphos.android.model.botsList
 import ai.nuphos.android.model.ConversationScope
@@ -91,7 +90,7 @@ class AgentStore(
     fun taskState(row: AgentConversation, now: Double = RuntimeObservation.now()): TaskState {
         if (row.isWaiting) return TaskState.Waiting
         val observed = historyObservation(row)?.takeIf { it.runtime.fresh(now) }
-        val running = if (observed != null) observed.label(now) == Words(R.string.convtext_status_running)
+        val running = if (observed != null) observed.label(now) == HistoryStatus.Indicator.Running
             else row.activeRun != null && row.activeRun != JsonValue.Null
         return if (running) TaskState.Running else TaskState.Idle
     }
@@ -647,7 +646,7 @@ class AgentStore(
         val key = team.id to sessionId
         // The most recent chats, as for Tasks: re-inserted last, the front let go past the limit.
         channelSessions.remove(key)?.let { kept -> channelSessions[key] = kept; return kept }
-        if (channelSessions.size >= RETAINED_CHATS) channelSessions.remove(channelSessions.keys.first())
+        if (channelSessions.size >= RETAINED_CHATS) channelSessions.entries.firstOrNull { it.value.idle }?.let { channelSessions.remove(it.key) }
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
                 ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))
@@ -872,6 +871,12 @@ class AgentStore(
 
     /** A Bot by id: from the history, or from the Bots listing when its page isn't loaded yet. */
     fun botRow(botId: String) = conversations.firstOrNull { it.sessionId == botId } ?: bots.firstOrNull { it.sessionId == botId }
+
+    /** The faces this team can pick, or null when they can't be read, so the pickers then list every bundled face. */
+    suspend fun pickableFaces(): Set<String>? {
+        val team = selectedTeam?.id ?: return null
+        return ai.nuphos.android.data.BotActions.pickableFaces(token, team)
+    }
 
     /** Saves what changed in Edit Bot; sends only modified fields and updates local state. */
     suspend fun saveBot(

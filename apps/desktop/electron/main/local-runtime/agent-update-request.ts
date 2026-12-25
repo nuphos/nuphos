@@ -8,10 +8,11 @@
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
 import { execFile } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import { findAgentCli } from './agent-cli-find.ts'
+import { olderThan } from './agent-cli-version.ts'
 import { LOCAL_AGENT_NAMES } from './providers.ts'
 
 const UPDATE_TIMEOUT_MS = 10 * 60_000
@@ -68,6 +69,33 @@ export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): 
   })
 }
 
+/** The newest release of `pkg` in the npm registry, or null when it cannot be read. */
+async function npmLatest(pkg: string): Promise<string | null> {
+  try {
+    const response = await fetch(`https://registry.npmjs.org/${pkg}/latest`, {
+      signal: AbortSignal.timeout(10_000),
+    })
+    const body = response.ok ? ((await response.json()) as { version?: unknown }) : {}
+
+    return typeof body.version === 'string' ? body.version : null
+  } catch {
+    return null
+  }
+}
+
+/** Empty when the manifest cannot be read, which leaves npm's own word for the update. */
+function installedVersion(prefix: string, pkg: string): string {
+  const manifest = path.join(prefix, 'lib', 'node_modules', ...pkg.split('/'), 'package.json')
+
+  try {
+    const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }
+
+    return typeof version === 'string' ? version : ''
+  } catch {
+    return ''
+  }
+}
+
 export type AgentUpdateDeps = {
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
@@ -76,6 +104,8 @@ export type AgentUpdateDeps = {
   restart: (provider: UpdatableAgent) => Promise<unknown>
   /** The status changed. */
   changed: () => void
+  /** The newest release of a package, or null when it cannot be read. */
+  latest: (pkg: string) => Promise<string | null>
 }
 
 export function agentUpdate(deps: AgentUpdateDeps) {
@@ -92,8 +122,20 @@ export function agentUpdate(deps: AgentUpdateDeps) {
         throw new Error(
           `${LOCAL_AGENT_NAMES[provider]} here was not installed with npm. Update it where it was installed.`,
         )
+      const before = installedVersion(prefix, pkg)
+
       await deps.install(prefix, pkg)
       await deps.restart(provider)
+      // npm exits 0 when its settings or registry offer nothing newer than what is there. A CLI
+      // already on the newest release (updated from a terminal, say) is unchanged too.
+      if (before && installedVersion(prefix, pkg) === before) {
+        const latest = await deps.latest(pkg)
+
+        if (latest && olderThan(before, latest))
+          throw new Error(
+            `${LOCAL_AGENT_NAMES[provider]} is still ${before}: npm on this computer found nothing newer. Check its npm registry and release-age settings.`,
+          )
+      }
     } catch (error) {
       state.error = { provider, message: (error as Error).message.slice(0, 500) }
     } finally {
@@ -149,5 +191,6 @@ export function npmAgentUpdate(
     install: async (prefix, pkg) => npmUpdate(prefix, pkg, await userEnv()),
     restart: (provider) => agents().refresh(true, [provider]),
     changed,
+    latest: npmLatest,
   })
 }

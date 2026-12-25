@@ -59,6 +59,12 @@ export type PreviewDecision = {
 }
 
 type WaitAddress = Pick<PreviewWait, 'userId' | 'sessionId' | 'waitId'>
+
+/** Starts the ref of a card Nuphos shows itself, so it can be told from a runtime's own prompt. */
+const OWN_CARD_REF_PREFIX = 'nuphos-card-'
+
+/** The tool call id, and the wait's ref, of a card Nuphos shows itself. */
+export const ownCardRef = (): string => `${OWN_CARD_REF_PREFIX}${randomUUID()}`
 const localRoutes = new Map<string, WaitAddress>()
 const refKey = (kind: PreviewWaitKind, ref: string) => `openab:request-route:${kind}:${ref}`
 
@@ -180,11 +186,13 @@ export async function abandonPendingPreviewWaits(args: {
   userId: string
   sessionId: string
   kinds?: PreviewWaitKind[]
+  /** Waits of those kinds that stay pending. */
+  spare?: (wait: PreviewWait) => boolean
   reason: string
   supersededByUserId?: string
 }): Promise<number> {
   const waits = (await listPendingPreviewWaits(args.userId, args.sessionId)).filter(
-    (wait) => !args.kinds || args.kinds.includes(wait.kind),
+    (wait) => (!args.kinds || args.kinds.includes(wait.kind)) && !args.spare?.(wait),
   )
   let abandoned = 0
 
@@ -214,6 +222,8 @@ export async function supersedePendingAgentPermissions(args: {
   return abandonPendingPreviewWaits({
     ...args,
     kinds: ['agent-permission'],
+    // A card Nuphos shows itself, such as a host tool's, keeps waiting for its answer.
+    spare: (wait) => wait.ref?.startsWith(OWN_CARD_REF_PREFIX) ?? false,
     reason: 'superseded_by_user_message',
   })
 }

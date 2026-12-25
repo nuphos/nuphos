@@ -141,6 +141,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import ai.nuphos.android.R
+import ai.nuphos.android.livevoice.LiveVoiceSession
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.ui.components.NuphosMenuItem
@@ -303,6 +304,7 @@ fun ChannelScreen(
             allowed = { auth.aiAllowed && store.selectedTeam?.id == session.teamId },
             onOpen = { id -> close(); openTask(id) },
             onDismiss = close,
+            onLink = onLink,
             lead = {
                 BotDetailsCard(
                     faces = faces,
@@ -319,6 +321,7 @@ fun ChannelScreen(
             canManage = shown.canManage)
     }
     val editing = editingBot
+    val pickableFaces by produceState<Set<String>?>(null, editing?.sessionId) { if (editing != null) value = store.pickableFaces() }
     if (editing != null && auth.token != null) {
         val editingOwn = editing === bot
         val editingAgent = session.agents.firstOrNull { it.sessionId == editing.sessionId }
@@ -332,6 +335,7 @@ fun ChannelScreen(
             avatar = editingAvatar,
             background = editingBackground,
             instructions = editingRow?.instructions,
+            pickable = pickableFaces,
             onSave = { nextTitle, nextFace, nextInstructions ->
                 store.saveBot(editing.sessionId, nextTitle, nextFace, nextInstructions)
                 session.refresh(force = true)
@@ -377,7 +381,12 @@ fun ChannelScreen(
                 )
         } else null
     } else null
-    val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards, fallback = fallbackBot)
+    // A live voice call speaks the Bot's replies: its posts wait until the call ends, and the typing line is the call bar's.
+    val voice = rememberLiveVoiceCall(session)
+    val voiceActive = voice.active
+    val (shownPosts, held) = LiveVoiceSession.partitionPosts(session.posts, voice.call?.baselinePostIds.orEmpty(), voiceActive)
+    val items = ChannelPost.items(shownPosts, session.events, if (voiceActive) emptyList() else typing, session.questions, cards,
+        fallback = if (voiceActive) null else fallbackBot) + if (held > 0) listOf(ChannelItem.VoiceTranscriptHeld) else emptyList()
     val switching = switchingBot
     if (switching != null && auth.token != null && auth.aiAllowed) {
         val workspaceRevision = store.workspaceRevision
@@ -506,19 +515,28 @@ fun ChannelScreen(
             }
             if (writable) session.replying?.let { ReplyChip(it) { session.replying = null } }
             if (writable && onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
-                val scope = rememberCoroutineScope()
                 OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
                     val user = auth.user
                     val generation = auth.generation
                     val consent = AiAccess.revision
-                    session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed = {
+                    session.send(submission, user?.id, user?.name, user?.avatar, store.workScope, allowed = {
                         auth.generation == generation && AiAccess.revision == consent && store.selectedTeam?.id == session.teamId &&
                             auth.aiAllowed && !session.readOnly
                     })
                 }
             }
-            ChannelComposer(session, writable && session.wakingPostId == null && !session.wakeFailed,
-                waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) })
+            val liveCall = voice.call
+            if (liveCall != null && voiceActive) {
+                // The call bar takes the composer's place until the call ends.
+                LiveVoiceCallBar(liveCall, session.faces, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            } else {
+                voice.notice?.let { LiveVoiceNoticeBar(it, onDismiss = { voice.notice = null }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                val offline = pausedBox != null || botPresence == "offline"
+                ChannelComposer(session, writable && session.wakingPostId == null && !session.wakeFailed,
+                    waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) },
+                    onStartCall = if (voice.offered) voice::start else null,
+                    callDisabledReason = if (offline) stringResource(R.string.live_voice_bot_offline, session.title) else null)
+            }
         }
         }
         }
@@ -529,7 +547,7 @@ fun ChannelScreen(
         val bot = entity.sessionId
         if (entity.ref.kind == EntityRef.Kind.trigger && bot != null) {
             ConversationTriggersSheet(auth.token!!, session.teamId, bot, opening = entity.ref.id) { shownEntity = null }
-        } else EntitySheet(entity, auth.token!!, session.teamId, onOpenTask = ::openTask) { shownEntity = null }
+        } else EntitySheet(entity, auth.token!!, session.teamId, onOpenTask = ::openTask, onLink = onLink) { shownEntity = null }
     }
     if (inboxOpen && botFace != null) {
         val consent = AiAccess.revision
@@ -1033,17 +1051,18 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
                         // iOS stacks the wake line 6pt over the post it holds (ChannelView.swift:488-500).
                         is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            WakeRow(session, item.post.id, scope)
+                            WakeRow(session, item.post.id, LocalAgentStore.current.workScope)
                             PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
                                 flashed = flashed == item.post.id, onQuote = jump, viewer = viewer,
                                 meets = Meets(bubblesMeet(reversed.getOrNull(index + 1), item, around), bubblesMeet(item, newer, around)))
                         }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
+                        is ChannelItem.VoiceTranscriptHeld -> VoiceTranscriptHeldLine()
                         is ChannelItem.Record -> RecordLine(item.text)
                         is ChannelItem.AnsweredInInbox -> AnsweredInInboxLine(item.post.isMine(viewerId))
                         is ChannelItem.Typing -> Unit
-                        is ChannelItem.Card -> ai.nuphos.android.ui.chat.ToolCardView(item.card)
+                        is ChannelItem.Card -> ai.nuphos.android.ui.chat.ToolCardView(item.card, onLink)
                         // A Bot's chat: what the Bot and the agents under it wait on, where it was asked.
                         is ChannelItem.Question -> item.question.let { question ->
                             BotQuestionCard(question, onOpen = { onLink(question.link(session.teamId)) },
@@ -1333,13 +1352,24 @@ private fun SenderAvatar(post: ChannelPost) {
 }
 
 @Composable
-private fun PausedLine(text: String) {
+private fun PausedLine(text: String) = CapsuleLine(text, "channel-paused") {
+    Icon(Icons.Outlined.Pause, null, Modifier.size(9.dp), tint = MaterialTheme.colorScheme.tertiary)
+}
+
+/** A line from the chat itself while a live voice call holds the Bot's posts back. */
+@Composable
+private fun VoiceTranscriptHeldLine() = CapsuleLine(stringResource(R.string.live_voice_transcript_held), "live-voice-transcript-held") {
+    Icon(painterResource(R.drawable.live_voice_lucide_audio_lines), null, Modifier.size(11.dp), tint = MaterialTheme.colorScheme.tertiary)
+}
+
+@Composable
+private fun CapsuleLine(text: String, tag: String, icon: @Composable () -> Unit) {
     // A centered capsule with a hairline edge, as iOS (ChannelView.swift:793-806).
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp).testTag("channel-paused"), verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 6.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Outlined.Pause, null, Modifier.size(9.dp), tint = MaterialTheme.colorScheme.tertiary)
+            icon()
             Text(text, style = IosText.caption, color = MaterialTheme.colorScheme.secondary)
         }
     }
@@ -1524,11 +1554,11 @@ internal fun TypingDots(modifier: Modifier = Modifier, size: androidx.compose.ui
 
 /** The conversation composer, posting to the chat: photos, files, paste and dictation work as there. */
 @Composable
-private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: ChannelSession.BoxWake? = null) {
+private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: ChannelSession.BoxWake? = null,
+                            onStartCall: (() -> Unit)? = null, callDisabledReason: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
-    val scope = rememberCoroutineScope()
     val account = auth.user?.id
     // Drafts persist per chat, like a conversation's.
     val draft = remember(account, session.teamId, session.channelId, auth.generation, AiAccess.revision) {
@@ -1554,8 +1584,9 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
             }
             // A post in a Bot's 1:1 chat suggests that Bot in the system share sheet (#5751).
             val bot = session.botId?.let { id -> store.bots.firstOrNull { it.sessionId == id && it.isBot } }
-            session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed,
-                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } },
+            // The store's scope: leaving the chat must not cancel an upload or a wake already under way.
+            session.send(submission, user?.id, user?.name, user?.avatar, store.workScope, allowed,
+                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, store.workScope, allowed) } },
                 waking = waking)
         },
         canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
@@ -1579,6 +1610,8 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
         placeholder = stringResource(R.string.chats_message_placeholder, session.title),
         // Choosing to reply raises the keyboard.
         focusRequest = session.replyRequests,
+        onStartCall = onStartCall,
+        callDisabledReason = callDisabledReason,
     )
 }
 

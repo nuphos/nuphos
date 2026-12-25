@@ -1,12 +1,17 @@
 import { useAgentAvatarBackground, useAgentAvatarPick } from '../../lib/agentAvatarChoices'
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
-import { botAvatarBackground, botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import {
+  botAvatarBackground,
+  botAvatarBackgroundColor,
+  botAvatarScene,
+} from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile } from '../../lib/botAvatars'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 
 import { BotAvatarImage } from './BotAvatarImage'
 import { AgentProviderIcon } from './panel/icons'
+import { useBotAvatarScene } from './useBotAvatarScene'
 
 import type { AgentProvider } from '../../types/runtime'
 
@@ -50,6 +55,11 @@ export function AgentAvatar({
   const tint = botAvatarBackgroundColor(background)
   const running = runtimeTurnActive(useAgentRuntimeStates().get(agentId))
   const uploaded = trustedAvatarURL(picked)
+  const file = botAvatarFile(agentId, picked)
+  const { scene, onPointerEnter } = useBotAvatarScene(
+    uploaded ? undefined : botAvatarScene(background),
+    file,
+  )
   // A face takes the Bots list's 36px; a Runtime icon a Tasks row's 22px.
   const sidebarSize = face ? 36 : 22
   const box = sidebar ? sidebarSize : size
@@ -83,9 +93,12 @@ export function AgentAvatar({
                 data-avatar-background={botAvatarBackground(background)}
                 className="absolute left-0 top-0 rounded-full"
                 style={{ width: box, height: box, background: tint }}
-              />
+              >
+                {scene}
+              </span>
               <BotAvatarImage
-                file={botAvatarFile(agentId, picked)}
+                file={file}
+                onPointerEnter={onPointerEnter}
                 looping={looping || (animated && running)}
                 className="absolute left-0 top-0 object-contain"
                 style={{ width: box, height: box, scale: artworkScale }}

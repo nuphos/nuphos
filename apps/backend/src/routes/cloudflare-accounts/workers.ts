@@ -14,44 +14,41 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { accountHandleFor, parseNameParam } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const workerCronSchema = z
   .object({ crons: z.array(z.string().trim().min(1).max(256)).max(100) })
   .strict()
 
-export function registerCloudflareWorkerRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/workers/scripts', async (c) => {
+export function registerCloudflareWorkerRoutes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.workers.scripts.list', async (c) => {
     const scripts = await listWorkerScripts(await accountHandleFor(c))
 
     return c.json({ scripts })
   })
 
-  accountScoped.get('/workers/domains', async (c) => {
+  router.handle('teams.cloudflareAccounts.workers.domains.list', async (c) => {
     const domains = await listWorkerDomains(await accountHandleFor(c))
 
     return c.json({ domains })
   })
 
-  accountScoped.get('/workers/scripts/:scriptName/settings', async (c) => {
+  router.handle('teams.cloudflareAccounts.workers.scripts.settings.list', async (c) => {
     const scriptName = parseNameParam(c.req.param('scriptName'), 'scriptName')
     const settings = await getWorkerSettings(await accountHandleFor(c), scriptName)
 
     return c.json(settings)
   })
 
-  accountScoped.get('/workers/scripts/:scriptName/schedules', async (c) => {
+  router.handle('teams.cloudflareAccounts.workers.scripts.schedules.list', async (c) => {
     const scriptName = parseNameParam(c.req.param('scriptName'), 'scriptName')
     const schedules = await listWorkerCronTriggers(await accountHandleFor(c), scriptName)
 
     return c.json({ schedules })
   })
 
-  accountScoped.put(
-    '/workers/scripts/:scriptName/schedules',
+  router.handle(
+    'teams.cloudflareAccounts.workers.scripts.schedules.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', workerCronSchema),
     async (c) => {
@@ -66,22 +63,22 @@ export function registerCloudflareWorkerRoutes(
     },
   )
 
-  accountScoped.get('/workers/scripts/:scriptName/deployments', async (c) => {
+  router.handle('teams.cloudflareAccounts.workers.scripts.deployments.list', async (c) => {
     const scriptName = parseNameParam(c.req.param('scriptName'), 'scriptName')
     const deployments = await listWorkerDeployments(await accountHandleFor(c), scriptName)
 
     return c.json({ deployments })
   })
 
-  accountScoped.get('/workers/scripts/:scriptName/subdomain', async (c) => {
+  router.handle('teams.cloudflareAccounts.workers.scripts.subdomain.list', async (c) => {
     const scriptName = parseNameParam(c.req.param('scriptName'), 'scriptName')
     const enabled = await getWorkerSubdomainEnabled(await accountHandleFor(c), scriptName)
 
     return c.json({ enabled })
   })
 
-  accountScoped.delete(
-    '/workers/scripts/:scriptName',
+  router.handle(
+    'teams.cloudflareAccounts.workers.scripts.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const scriptName = parseNameParam(c.req.param('scriptName'), 'scriptName')

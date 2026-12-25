@@ -98,7 +98,6 @@ async function logsOfTurnEndingWith(id: string, error: Error) {
       run,
       chatCtx: {
         userId: 'user-1',
-        nuphosToken: 'tok',
         requestId: 'r',
         streamId: `stream-${id}`,
       } as InternalChatCtx,
@@ -156,7 +155,6 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
       run,
       chatCtx: {
         userId: 'teammate',
-        nuphosToken: 'tok',
         requestId: 'r',
         streamId: 'stream-1',
       } as InternalChatCtx,
@@ -208,7 +206,6 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
       run,
       chatCtx: {
         userId: 'user-1',
-        nuphosToken: 'tok',
         requestId: 'r-fail',
         streamId: 'stream-persist-fail',
       } as InternalChatCtx,
@@ -243,7 +240,6 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
       run,
       chatCtx: {
         userId: 'user-1',
-        nuphosToken: 'tok',
         requestId: 'r-stored',
         streamId: 'stream-stored',
       } as InternalChatCtx,
@@ -307,7 +303,6 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
       run,
       chatCtx: {
         userId: 'user-1',
-        nuphosToken: 'tok',
         requestId: 'r',
         streamId: 'stream-reply',
       } as InternalChatCtx,
@@ -354,7 +349,6 @@ describe('launchAcceptedChatTurn on the Claude Code runtime', () => {
       run,
       chatCtx: {
         userId: 'user-1',
-        nuphosToken: 'tok',
         requestId: 'r',
         streamId: 'stream-first',
         client: 'ios',

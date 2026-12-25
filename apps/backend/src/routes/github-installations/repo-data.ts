@@ -7,8 +7,7 @@ import { handleGithubError } from '@/routes/github-installations/shared'
 
 import { registerGithubPullDetailRoute } from './pull-detail'
 
-import type { GithubInstallationVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GithubInstallationRouter } from '@/routes/github-installations/router'
 
 const pullsQuerySchema = z.object({
   state: z.enum(['open', 'closed', 'all']).default('open'),
@@ -26,13 +25,11 @@ const runsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 })
 
-export function registerGithubRepoDataRoutes(
-  installationScoped: Hono<{ Variables: GithubInstallationVariables }>,
-) {
-  registerGithubPullDetailRoute(installationScoped)
+export function registerGithubRepoDataRoutes(router: GithubInstallationRouter): void {
+  registerGithubPullDetailRoute(router)
 
-  installationScoped.get(
-    '/repositories/:owner/:repo/pulls',
+  router.handle(
+    'teams.githubInstallations.repositories.pulls.list',
     zv('param', repoParamSchema),
     zv('query', pullsQuerySchema),
     async (c) => {
@@ -110,8 +107,8 @@ export function registerGithubRepoDataRoutes(
     },
   )
 
-  installationScoped.get(
-    '/repositories/:owner/:repo/actions/runs',
+  router.handle(
+    'teams.githubInstallations.repositories.actions.runs.list',
     zv('param', repoParamSchema),
     zv('query', runsQuerySchema),
     async (c) => {

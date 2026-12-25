@@ -149,7 +149,7 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
     ...createVaultTools(devices, turn),
   })
 
-  // What these run or read on a computer is approved first wherever the runtime does not ask.
+  // What these run or read on a computer is approved first, on every runtime.
   return approvedFirst(module, [
     'local_upload',
     'local_download',

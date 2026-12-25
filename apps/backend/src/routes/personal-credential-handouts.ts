@@ -52,7 +52,9 @@ async function ownerClaims(authorization: string, provider: PersonalCredentialPr
   if (claims.lim) {
     throw new AppError(403, 'forbidden', 'This token is limited to other credentials')
   }
-  if (claims.hum && claims.sub !== claims.own) {
+  // Only a turn the owner started acts as the owner: one acting for anyone else,
+  // such as a teammate's message or answer, gets none of the owner's grants.
+  if (claims.sub !== claims.own) {
     throw new AppError(
       403,
       'personal_credential_owner_only',
