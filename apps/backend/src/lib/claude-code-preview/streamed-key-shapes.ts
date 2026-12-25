@@ -38,8 +38,11 @@ export function streamedKeyShapes(emit: EmitText) {
     sent = ''
     early = false
   }
+  // A key without a digit is told from words by being complete.
+  const endsKey = (next: string) => !redactTokenShapesSync(sent + next).startsWith(sent)
   const flush = () => {
-    if (early) forget()
+    if (early && !endsKey(held)) forget()
+    early = false
     const raw = sent + held
     const all = redactTokenShapesSync(raw)
     const context = commonPrefix(sent, all)
@@ -67,7 +70,10 @@ export function streamedKeyShapes(emit: EmitText) {
     const run = RUN.exec(next)?.[0] ?? ''
 
     if (/\d/.test(run)) early = false
-    else if (run.length < next.length || run.length > UNDECIDED_CHARS) forget()
+    else if (run.length < next.length || run.length > UNDECIDED_CHARS) {
+      if (endsKey(next)) early = false
+      else forget()
+    }
 
     return early
   }

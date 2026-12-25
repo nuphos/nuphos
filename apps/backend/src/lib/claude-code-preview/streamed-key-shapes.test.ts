@@ -24,6 +24,12 @@ function stream(channel: Channel = 'text') {
 
       return shown
     },
+    tool() {
+      live.deliver({
+        kind: 'agent',
+        update: { kind: 'tool', toolCallId: 't', title: 'Read', status: 'completed' },
+      } as never)
+    },
     end() {
       live.flush()
 
@@ -288,6 +294,30 @@ test.each(KEYS)('%s: a key right after a tool call, or split by one, is replaced
     const rest = early ? shown.replace(`${start}|`, '') : unmarked(shown.replace('|', ''))
 
     expect(rest).toBe(`use [REDACTED:${kind}] done`)
+  }
+})
+
+test('a key without a digit is replaced when a tool call splits it', () => {
+  const letters = 'AbCdEf'.repeat(6)
+
+  for (const start of ['ghp_', 'gh', 'sk-', 'sk-proj-', 'nus_', 'phx_', 'sbp_', 'xoxb-']) {
+    const opening = start === 'gh' ? 'ghp_' : start
+    const rest = opening.slice(start.length) + letters
+
+    for (const after of ['', ' done', '.', '\n'])
+      for (const size of [1, 5, 99]) {
+        const live = stream()
+
+        live.push(`use ${start}`)
+        live.tool()
+        for (let at = 0; at < rest.length; at += size) live.push(rest.slice(at, at + size))
+        if (after) live.push(after)
+        const shown = live.end()
+
+        expect(shown).toMatch(/\[REDACTED:[a-z-]+\]/)
+        expect(shown).not.toContain('AbCd')
+        expect(shown.endsWith(`]${after}`)).toBe(true)
+      }
   }
 })
 
