@@ -27,3 +27,11 @@ export function opened(openings: string[], body: string, least = 2): string {
 
   return sources.join('|')
 }
+
+/** One or more tokens that may still be arriving, as `source`; what follows the opening is `body`. */
+export type ArrivingToken = { source: string; body: string }
+
+/** A token that begins with one of `openings` and goes on with characters of the class `body`. */
+export function arriving(openings: string[], body: string, repeat = '*'): ArrivingToken {
+  return { source: opened(openings, body + repeat), body }
+}

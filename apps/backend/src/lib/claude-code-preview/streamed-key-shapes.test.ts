@@ -325,3 +325,35 @@ test('words that begin like a key neither wait for the end of a tool call nor ch
         expect(shown).toBe(`${before}|${next}|`)
       }
 })
+
+test('sealed text goes out whole, whatever its last letters spell', () => {
+  const endings = ['-sk', '-gh', '-sk-', '-xoxb-1', '-AKIA', '-sbp_', 'sk', '-----']
+
+  for (const ending of endings) {
+    const first = `e2e1.1.${body(60)}${ending}`
+    const second = `e2e1.1.sk-${body(12)}-${body(50)}${ending}`
+    const seen: string[] = []
+    const live = redactStreamedUpdates((update) => {
+      if (update.kind === 'text') seen.push(update.text)
+    })
+
+    for (const text of [first, second, first]) live.deliver({ kind: 'text', text })
+    live.flush()
+    expect(seen).toEqual([first, second, first])
+  }
+})
+
+test('a long run that repeats how a key begins is read once', () => {
+  const openings = ['sk-', 'eyJ-', 'nus_-', 'xoxb-', 'IQoJb3JpZ2lu/', 'sessiontoken=', 'e2e1.']
+
+  for (const opening of openings) {
+    for (const end of ['.', '/', '!']) {
+      const text = opening.repeat(Math.ceil(60_000 / opening.length)) + end
+      const start = performance.now()
+
+      expect(streamed([text])).toBe(redactTokenShapesSync(text))
+      // Read again from each opening, it takes many seconds.
+      expect(performance.now() - start).toBeLessThan(2000)
+    }
+  }
+})

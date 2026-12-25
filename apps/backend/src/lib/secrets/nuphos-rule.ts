@@ -11,8 +11,9 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy'
-import { atTokenStart, opened } from './token-start'
+import { arriving, atTokenStart } from './token-start'
 
+import type { ArrivingToken } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -33,7 +34,7 @@ type Shape = {
 
 type TokenShape = Shape & {
   /** How one still arriving ends a text; null when `arriving.ts` looks for it itself. */
-  arriving: string | null
+  arriving: ArrivingToken | null
 }
 
 const messages = {
@@ -46,7 +47,7 @@ const messages = {
 const prefixedKey = (prefix: string) =>
   atTokenStart(new RegExp(String.raw`sk-(?:${prefix})-(?=[a-z_-]{0,64}[A-Z0-9])[\w-]{20,}`, 'dg'))
 
-const SK_ARRIVING = opened(['sk-'], String.raw`[\w-]*`)
+const SK_ARRIVING = arriving(['sk-'], String.raw`[\w-]`)
 
 // Unambiguous token shapes: safe to apply to any text without hiding prose,
 // ids or commit hashes the way the contextual rules and entropy sweep can.
@@ -62,7 +63,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   {
     kind: 'aws-access-key-id',
     pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg),
-    arriving: opened(['AKIA', 'ASIA'], '[0-9A-Z]{0,16}'),
+    arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
   },
   // The secret key and session token have no shape of their own, so they are
   // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
@@ -79,13 +80,13 @@ const TOKEN_SHAPES: TokenShape[] = [
   {
     kind: 'aws-secret',
     pattern: atTokenStart(/(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg),
-    arriving: opened(['IQoJb3JpZ2lu', 'FQoGZXIvYXdz', 'FwoGZXIvYXdz'], '[A-Za-z0-9/+=]*'),
+    arriving: arriving(['IQoJb3JpZ2lu', 'FQoGZXIvYXdz', 'FwoGZXIvYXdz'], '[A-Za-z0-9/+=]'),
   },
   // PostHog personal API keys and feature flag secure keys (phc_ is public).
   {
     kind: 'posthog-key',
     pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}\b/dg),
-    arriving: opened(['phs_', 'phx_'], '[A-Za-z0-9]*'),
+    arriving: arriving(['phs_', 'phx_'], '[A-Za-z0-9]'),
   },
   // An unbounded header starts only at the head of a token run: from every
   // `eyJ` inside one (as in `eyJ-eyJ-...`) the scan would re-read the run,
@@ -97,40 +98,40 @@ const TOKEN_SHAPES: TokenShape[] = [
       /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
       '(?<![A-Za-z0-9_-])',
     ),
-    arriving: opened(['eyJ'], String.raw`[\w.-]*`),
+    arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
   {
     kind: 'jwt',
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
-    arriving: opened(['eyJ'], String.raw`[\w.-]*`),
+    arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
   {
     kind: 'nuphos-token',
     pattern: atTokenStart(/nu[ps]_[A-Za-z0-9_-]{20,}/dg),
-    arriving: opened(['nup_', 'nus_'], String.raw`[\w-]*`),
+    arriving: arriving(['nup_', 'nus_'], String.raw`[\w-]`),
   },
   // Supabase access tokens, personal and OAuth, and secret API keys (sb_publishable_ is public).
   {
     kind: 'supabase-key',
     pattern: atTokenStart(/(?:sbp_(?:oauth_)?|sb_secret_)[A-Za-z0-9_-]{20,}/dg),
-    arriving: opened(['sbp_', 'sb_secret_'], String.raw`[\w-]*`),
+    arriving: arriving(['sbp_', 'sb_secret_'], String.raw`[\w-]`),
   },
   {
     kind: 'github-token',
     pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}\b/dg),
-    arriving: opened(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'], '[A-Za-z0-9]*'),
+    arriving: arriving(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'], '[A-Za-z0-9]'),
   },
   {
     kind: 'slack-token',
     pattern: atTokenStart(/xox[baprs]-[A-Za-z0-9-]{10,}\b/dg),
-    arriving: opened(['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-'], '[A-Za-z0-9-]*'),
+    arriving: arriving(['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-'], '[A-Za-z0-9-]'),
   },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
   {
     kind: 'instabox-api-key',
     pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}\b/dg),
-    arriving: opened(['ibk_'], '[A-Za-z0-9]{0,52}'),
+    arriving: arriving(['ibk_'], '[A-Za-z0-9]', '{0,52}'),
   },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.
   // Trailing -/_ segments belong to the key; stopping at the first one would
@@ -150,10 +151,8 @@ const TOKEN_SHAPES: TokenShape[] = [
   { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
 ]
 
-/** A run of text ending in what may be one of the token shapes, still arriving. */
-export const ARRIVING_TOKEN = atTokenStart(
-  new RegExp(`(?:${[...new Set(TOKEN_SHAPES.flatMap((s) => s.arriving ?? []))].join('|')})$`, 'u'),
-)
+/** How each token shape ends a text it is still arriving in. */
+export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ?? [])
 
 const PEM_HEADER: Shape = {
   kind: 'pem-private-key',

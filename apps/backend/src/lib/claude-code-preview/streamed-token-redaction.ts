@@ -1,4 +1,4 @@
-import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
+import { endsSealed } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 
 import { previewTextMetadata } from './preview-text-metadata'
@@ -33,8 +33,7 @@ function pendingTokenStart(text: string): number {
   // Sealed text is ciphertext: no token hides in it, whatever its letters spell, and held
   // back it would come out after the next tool call, an envelope split in two. A token glued
   // to it still begins at a word boundary, which inside sealed text is right after a `-`.
-  const last = tail.lastIndexOf('e2e1.')
-  const sealed = last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last)
+  const sealed = endsSealed(tail)
 
   for (let at = 0; at < tail.length - 1; at++) {
     const rest = tail.slice(at)

@@ -1,9 +1,9 @@
 // Token shapes in text that arrives in pieces: what may still become a key is found before it is
 // shown, so the pieces that did arrive can be scanned as whole text.
 
-import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
+import { endsSealed } from '@/lib/identity/encryption'
 
-import { ARRIVING_TOKEN } from './nuphos-rule'
+import { ARRIVING_TOKENS } from './nuphos-rule'
 import { redactTokenShapesSync } from './scan'
 import { scanView } from './scan-view'
 import { atTokenStart, opened } from './token-start'
@@ -13,8 +13,17 @@ const SHOWN_CHARS = 64
 // Far above a real key. A longer run is not waited for, so the cost of re-reading it is bounded.
 const MAX_TOKEN_CHARS = 8192
 const MAX_PEM_CHARS = 16_384
+// The longest fixed opening of a token shape.
+const OPENING_CHARS = 12
 
-const TOKEN_CHAR = /[\w.+/=-]/
+type Ending = {
+  /** What the token goes on with, up to the end of the text. */
+  char: RegExp
+  pattern: RegExp
+  /** How far in front of those characters the token may begin. */
+  back: number
+}
+
 const VALUE_NAMES = [
   'aws_secret_access_key',
   'secretaccesskey',
@@ -25,9 +34,17 @@ const VALUE_NAMES = [
 const NAMED_VALUE = atTokenStart(
   new RegExp(
     String.raw`(?:${VALUE_NAMES.join('|')})\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]*)$`,
-    'di',
+    'dgi',
   ),
 )
+const NAMED_ENDING: Ending = { char: /[a-z0-9/+=]/i, pattern: NAMED_VALUE, back: SHOWN_CHARS }
+// The shapes that go on with the same characters are looked for together.
+const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.body)), (body) => {
+  const sources = ARRIVING_TOKENS.filter((token) => token.body === body).map(({ source }) => source)
+  const pattern = new RegExp(`(?:${Array.from(new Set(sources)).join('|')})$`, 'gu')
+
+  return { char: new RegExp(body), pattern: atTokenStart(pattern), back: OPENING_CHARS }
+})
 // Such a name with what follows it so far, or as much of it as ends the text.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
@@ -71,21 +88,27 @@ function pemStart(text: string): number {
   return PEM_OPENING.exec(text)?.index ?? text.length
 }
 
-/** Where a key that is not complete may begin at the end of `text`; text.length when none. */
-function arrivingStart(text: string): number {
+/**
+ * The match of `ending` at the end of `text`. It is looked for only where nothing but its own
+ * characters follow, so a run that repeats an opening is not read again from each of them.
+ */
+function endingIn(text: string, { char, pattern, back }: Ending): RegExpExecArray | null {
   let run = text.length
 
-  while (run > 0 && TOKEN_CHAR.test(text[run - 1] ?? ' ')) run--
-  const from = Math.max(0, run - SHOWN_CHARS)
-  const tail = text.slice(from)
-  const token = ARRIVING_TOKEN.exec(tail)
-  // Ciphertext may spell a key's first letters; held back, an envelope would be split in two.
-  const sealed = token && tail[token.index - 1] === '.' && endsSealed(tail)
-  const starts = [
-    token && !sealed ? token.index : tail.length,
-    NAMED_VALUE.exec(tail)?.indices?.[1]?.[0] ?? tail.length,
-  ]
-  const start = from + Math.min(...starts)
+  while (run > 0 && char.test(text[run - 1] ?? ' ')) run--
+  pattern.lastIndex = Math.max(0, run - back)
+
+  return pattern.exec(text)
+}
+
+/** Where a key that is not complete may begin at the end of `text`; text.length when none. */
+function arrivingStart(text: string): number {
+  // Ciphertext may spell a key's first letters.
+  if (endsSealed(text)) return text.length
+  const start = Math.min(
+    ...TOKEN_ENDINGS.map((ending) => endingIn(text, ending)?.index ?? text.length),
+    endingIn(text, NAMED_ENDING)?.indices?.[1]?.[0] ?? text.length,
+  )
 
   return Math.min(text.length - start > MAX_TOKEN_CHARS ? text.length : start, pemStart(text))
 }
@@ -130,9 +153,6 @@ export function shapeGoesOn(before: string, text: string): boolean {
     pemGoesOn(before, text)
   )
 }
-
-const endsSealed = (text: string) =>
-  Array.from(text.matchAll(ENVELOPE_RUNS)).some((run) => run.index + run[0].length === text.length)
 
 /**
  * `text` with its complete token shapes replaced, where more of it may follow. From `pending` on
