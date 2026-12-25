@@ -17,7 +17,7 @@ enum CarPlayBots {
     static func sections(of snapshot: BotWidgetSnapshot?) -> Sections {
         let bots = snapshot?.ranked ?? []
         let asking = bots.filter { $0.state == .waiting || $0.state == .unread }.prefix(maxRows)
-        let rest = bots.filter { $0.state == .running || $0.state == .read }.sorted { $0.lastActiveAt > $1.lastActiveAt }
+        let rest = (snapshot?.recent ?? []).filter { $0.state == .running || $0.state == .read }
         return Sections(needsYou: Array(asking), recent: Array(rest.prefix(maxRows - asking.count)))
     }
 

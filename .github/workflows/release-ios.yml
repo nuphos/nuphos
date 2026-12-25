@@ -221,7 +221,7 @@ jobs:
 
       # codesign refuses an entitlement the profile does not grant, so a
       # profile issued before Push Notifications or CarPlay was enabled ships without it.
-      - name: Match push entitlement to the profile
+      - name: Match push and CarPlay entitlements to the profile
         working-directory: apps/ios
         run: |
           set -euo pipefail
