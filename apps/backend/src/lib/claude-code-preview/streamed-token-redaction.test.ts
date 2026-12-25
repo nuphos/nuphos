@@ -563,3 +563,47 @@ test('text after a replaced run, or in the next turn, stays as it is', () => {
   live.flush()
   expect(emitted()).toBe('[redacted], then text[redacted]|status|Next turn')
 })
+
+test('a token that begins a piece is caught however short that piece is', () => {
+  for (const kind of ['text', 'thought'] as const)
+    for (const next of [token, skills, delegated])
+      for (const before of ['Working', 'Working e', 'Working n', 'eyJ'])
+        for (let at = 1; at < next.length; at++)
+          for (const after of ['', ' done']) {
+            const { live, emitted } = collect()
+
+            for (const piece of [before, next.slice(0, at), next.slice(at), after])
+              live.deliver(say[kind](piece))
+            live.flush()
+            const shown = emitted().replaceAll(/[<>]/gu, '')
+
+            // The first letter may be sent before the rest arrives.
+            expect([
+              `${before}[redacted]${after}`,
+              `${before}${next[0]}[redacted]${after}`,
+            ]).toContain(shown)
+          }
+})
+
+test('a token in pieces of one or two characters is caught right after a word', () => {
+  for (const next of [token, skills, delegated])
+    for (const size of [1, 2]) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text('Working'))
+      for (let at = 0; at < next.length; at += size)
+        live.deliver(say.text(next.slice(at, at + size)))
+      live.deliver(say.text(' done'))
+      live.flush()
+      expect(emitted()).toMatch(/^Working[en]?\[redacted\] done$/u)
+    }
+})
+
+test('words sent one character at a time stay as they are', () => {
+  const words = 'nuphos-engineer-nneenn-eleven keyed eyelid nu ey nuphos-runtime-skills even'
+  const { live, emitted } = collect()
+
+  for (const letter of words) live.deliver(say.text(letter))
+  live.flush()
+  expect(emitted()).toBe(words)
+})

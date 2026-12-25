@@ -56,14 +56,15 @@ function runEnd(text: string): number {
 // A token that has begun, or the first letters of one at the end of the text.
 const BEGUN = atTokenStart(/(?:eyJ|nup)[\w.-]*|(?:(?:ey?|nu?)$)/gu)
 
+/** Whether `text` begins a token, or stops partway into a token's beginning. */
+const mayBegin = (text: string) =>
+  text.startsWith('eyJ') ||
+  TOKEN_STARTS.some((start) => text.startsWith(start) || start.startsWith(text))
+
 /** Whether a token may have begun in `last` and go on in `next`. */
 function goesOn(last: string, next: string): boolean {
   return [...(last + next).matchAll(BEGUN)].some(
-    ({ index, 0: run }) =>
-      index < last.length &&
-      index + run.length > last.length &&
-      (run.startsWith('eyJ') ||
-        TOKEN_STARTS.some((start) => run.startsWith(start) || start.startsWith(run))),
+    ({ index, 0: run }) => index < last.length && index + run.length > last.length && mayBegin(run),
   )
 }
 
@@ -109,7 +110,8 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let messageId: string | undefined
   // Something else came after the last text, so the next piece starts afresh.
   let interrupted = false
-  // Where in `held` a piece began that may be the start of a token, counted from its end.
+  // Where a piece began that may be the start of a token, counted from the end of `held`.
+  // Its first character may be sent already.
   let starts: number[] = []
   // The rest of a replaced run is dropped, up to its end.
   let dropping = false
@@ -186,14 +188,14 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       const startsAfresh = text.length > 0 && (interrupted || metadata?.messageId !== messageId)
 
       if (startsAfresh) {
-        const lasts = [sent + held, ...starts.map((left) => held.slice(-left))]
+        const lasts = [sent + held, ...starts.map((left) => (sent + held).slice(-left))]
 
         if (!lasts.some((last) => goesOn(last, text))) flush()
         messageId = metadata?.messageId
         interrupted = false
       }
       // Text that reads like a token's start may still be the middle of the held one.
-      const begins = startsAfresh || /^(?:eyJ|nup)/u.test(text)
+      const begins = text.length > 0 && mayBegin(text)
 
       if (begins && starts.length === MAX_STARTS) text = replaceRun(text)
       if (starts.length > 0) starts = starts.map((left) => left + text.length)
@@ -205,6 +207,8 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
         else owners.push({ length: text.length, metadata })
       }
       const raw = sent + held + text
+
+      if (starts.length > 0) starts = starts.filter((left) => mayBegin(raw.slice(-left)))
       const all = withoutTokens(raw, starts, true)
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
@@ -213,7 +217,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
 
       if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
-      if (starts.length > 0) starts = starts.filter((left) => left <= held.length)
+      if (starts.length > 0) starts = starts.filter((left) => left <= held.length + 1)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
