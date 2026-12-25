@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 const value = z.object({
   value: z.string().describe('The id the agent uses, e.g. `gpt-6.2-sol` or `low`.'),
@@ -75,11 +75,8 @@ export const conversationSettingsHistoryResponseSchema = z.object({
   changes: z.array(settingsChangeSchema).describe('Oldest first. Records are never removed.'),
 })
 
-export const conversationSettingsApiOperations = [
-  {
-    operationId: 'agent.conversationSettingsHistory.list',
-    method: 'get',
-    path: '/agent/conversations/{sessionId}/settings-history',
+export const conversationSettingsApiOperations = {
+  'agent.conversationSettingsHistory.list': {
     tags: ['Agent conversations'],
     summary: 'List a conversation’s settings changes',
     description:
@@ -91,4 +88,4 @@ export const conversationSettingsApiOperations = [
     querySchema: z.object({ teamId: z.string().optional() }),
     responseSchema: conversationSettingsHistoryResponseSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations
