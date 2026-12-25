@@ -164,7 +164,11 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
       options: [],
     },
   })
-  assert.equal(copilotMcpNames(ask()).params.toolCall.title, 'mcp__nuphos-tools__channel_post')
+  const asked = copilotMcpNames(ask()).params.toolCall
+
+  // Its real name goes beside the title, which is what Nuphos decides approvals by.
+  assert.equal(asked.title, 'mcp__nuphos-tools__channel_post')
+  assert.equal(asked.name, 'mcp__nuphos-tools__channel_post')
 
   // A finished call is forgotten; Copilot's own tools and unknown servers keep their titles.
   copilotMcpNames({
@@ -177,4 +181,24 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
   assert.equal(copilotMcpTitle('Create file'), undefined)
   assert.equal(copilotMcpTitle('other-server-tool'), undefined)
   assert.equal(copilotMcpTitle('a-b', ['a']), 'mcp__a__b')
+})
+
+test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {
+  copilotMcpServers({
+    method: 'session/new',
+    params: { cwd: '/w', mcpServers: [{ name: 'nuphos-tools' }] },
+  })
+  // Copilot titles a command with its own text, in the update and in the request.
+  const title = 'nuphos-tools-local_exec'
+
+  copilotMcpNames({
+    method: 'session/update',
+    params: { update: { sessionUpdate: 'tool_call', toolCallId: 'call_2', title } },
+  })
+  const { toolCall } = copilotMcpNames({
+    method: 'session/request_permission',
+    params: { sessionId: 's', toolCall: { toolCallId: 'call_2', title }, options: [] },
+  }).params
+
+  assert.deepEqual(toolCall, { toolCallId: 'call_2', title })
 })

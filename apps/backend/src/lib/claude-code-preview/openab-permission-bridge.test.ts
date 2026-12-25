@@ -6,7 +6,7 @@ import {
   handleOpenAbPermissionRequest,
 } from './openab-permission-bridge'
 
-import type { KnownTool } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
 
 type BridgeDeps = NonNullable<Parameters<typeof handleOpenAbPermissionRequest>[1]>
 
@@ -805,7 +805,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
 describe('host tools Nuphos asks about itself', () => {
   const hostRequest = (title: string, rawInput: unknown = { command: 'uname -a' }) => ({
     ...request,
-    toolCall: { toolCallId: 'tool-host', title, rawInput },
+    toolCall: { toolCallId: 'tool-host', title, name: title, rawInput },
   })
 
   async function decide(
@@ -869,9 +869,11 @@ describe('host tools Nuphos asks about itself', () => {
   })
 
   test('allows a Codex request that names the host tool only by its call', async () => {
-    const result = await decide(hostRequest('Approve tool call', null), {
-      mcpToolName: 'local_cua',
-    })
+    const unnamed = { toolCallId: 'tool-host', title: 'Approve tool call' }
+    const result = await decide(
+      { ...request, toolCall: unnamed },
+      { mcpToolName: 'local_cua', toolNamed: true },
+    )
 
     expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
     expect(result.waited).toBe(false)

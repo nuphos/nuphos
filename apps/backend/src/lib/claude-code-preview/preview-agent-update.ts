@@ -18,6 +18,8 @@ export type PreviewAgentUpdate =
       title: string
       /** The raw `mcp__<server>__<tool>` id when the call is an MCP tool. */
       mcpToolId?: string
+      /** The tool is known by its name or the adapter's own wrapping, not by a title an agent can write. */
+      toolNamed?: true
       status: string
       rawInput?: unknown
       rawOutput?: unknown
@@ -156,6 +158,16 @@ function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, u
   return { ...payload, title: `mcp__${server}__${tool}`, rawInput: args ?? {} }
 }
 
+/** The real name of the tool, which a runtime sends beside a title the agent may have written. */
+function statedToolName(
+  payload: Record<string, unknown>,
+  meta: Record<string, unknown>,
+): string | undefined {
+  return [meta.toolName, payload.name].find(
+    (name): name is string => typeof name === 'string' && name !== '',
+  )
+}
+
 /** Claude Code's own `_meta` namespace; other providers carry none. */
 function claudeCodeMeta(payload: Record<string, unknown>): Record<string, unknown> {
   const meta = payload._meta
@@ -179,12 +191,16 @@ export function parseToolUpdate(
     typeof meta.parentToolUseId === 'string' && meta.parentToolUseId
       ? meta.parentToolUseId
       : undefined
+  const stated = statedToolName(updatePayload, meta)
+  const toolId = stated ?? rawTitle
+  const wrapped = updatePayload.title !== codexOrClaudeUpdate.title
 
   return {
     kind: 'tool',
     toolCallId,
     title: toolTitle(updatePayload),
-    ...(rawTitle.startsWith('mcp__') ? { mcpToolId: rawTitle } : {}),
+    ...(toolId.startsWith('mcp__') ? { mcpToolId: toolId } : {}),
+    ...(stated !== undefined || wrapped ? { toolNamed: true as const } : {}),
     status: typeof updatePayload.status === 'string' ? updatePayload.status : '',
     ...(updatePayload.rawInput === undefined ? {} : { rawInput: updatePayload.rawInput }),
     ...(updatePayload.rawOutput === undefined ? {} : { rawOutput: updatePayload.rawOutput }),

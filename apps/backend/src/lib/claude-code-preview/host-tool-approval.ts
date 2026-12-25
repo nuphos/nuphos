@@ -1,8 +1,8 @@
 // The `nuphos-tools` calls Nuphos asks about itself before they run, on every runtime.
-import { nuphosToolName, parseToolUpdate } from './preview-agent-update'
+import { requestedNuphosTool } from './requested-nuphos-tool'
 
 import type { OpenAbPermissionRequest } from './openab-acp-session'
-import type { KnownTool } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
 
 /** The `nuphos-tools` calls that act on a computer or read a Vault item. */
 export const HOST_TOOLS: readonly string[] = [
@@ -21,15 +21,14 @@ export function isHostTool(name: string | null | undefined): boolean {
 
 /**
  * Whether this request is about a host tool, which Nuphos asks about before it runs, so
- * asking here would ask twice. Only our own `nuphos-tools` server counts.
+ * asking here would ask twice. Only our own `nuphos-tools` server counts, and only by the tool's
+ * real name: a title can be text the agent wrote, so a call known by its title alone is asked about.
  */
 export function asksAboutHostTool(
   request: OpenAbPermissionRequest,
   knownTool: KnownTool | undefined,
 ): boolean {
-  const update = parseToolUpdate(request.toolCall.toolCallId, { ...request.toolCall })
+  const { tool, named } = requestedNuphosTool(request.toolCall, knownTool)
 
-  return (
-    update.kind === 'tool' && isHostTool(nuphosToolName(update.mcpToolId) ?? knownTool?.mcpToolName)
-  )
+  return named && isHostTool(tool)
 }
