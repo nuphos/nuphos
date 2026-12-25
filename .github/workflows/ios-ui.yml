@@ -191,8 +191,9 @@ jobs:
           name: ios-ui-results${{ (inputs.tests != '' || github.event_name == 'pull_request_review') && '-partial' || '' }}
           path: ${{ runner.temp }}/tests.json
           retention-days: 7
-      # The full result bundle, with screen recordings, xcodebuild's and the app's logs, only when
-      # something failed or the run timed out, so a slow run shows where the time went.
+      # The full result bundle, with screen recordings, xcodebuild's and the app's logs, when
+      # something failed or the run timed out, so a slow run shows where the time went, and after
+      # every run of hand-picked tests, for their screenshots.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure() || cancelled() || inputs.tests != ''
         with:
