@@ -1,0 +1,71 @@
+---
+title: "Change the model"
+description: "Find where to change the model for a Bot or a Task, who can change it, and how that differs from using another Bot."
+---
+
+This page shows you where to change the model, which is the AI that writes the replies.
+
+A **model** is not a **Bot**. A Bot is a teammate with its own name, chat, instructions, runtime, and model. Opening another Bot takes you to another teammate. It doesn't change anyone's model. A **Task** is one piece of work with its own chat, and a **runtime** is the AI coding agent, such as Claude Code or Codex, that does the work. See [Concepts](/concepts) for more.
+
+## Change a Bot's model
+
+On the desktop app, the message box in a Bot's chat has no model menu. Change the model in **Bot details**.
+
+<Steps>
+  <Step title="Open the Bot's details">
+    Open the Bot's chat and select the Bot's name at the top. You'll know it worked when **Bot details** opens.
+  </Step>
+  <Step title="Pick the model">
+    In the **Runtime** section, select the **Model** row and pick a model. You'll know it worked when the row shows the model you picked.
+  </Step>
+</Steps>
+
+On a phone, tap the Bot's name at the top of the chat, then use the **Model** row under **Runtime**.
+
+## Change a Task's model
+
+<Steps>
+  <Step title="Open the model menu">
+    Open the Task. In the desktop app, open the model menu in the message box, which shows the current model. On a phone, tap the runtime and model button in the message box, then **Model**. You'll know it worked when you see a list of models.
+  </Step>
+  <Step title="Pick the model">
+    Select a model. You'll know it worked when the message box shows its name.
+  </Step>
+</Steps>
+
+## What the change affects
+
+| You change the model of | It applies to |
+| --- | --- |
+| A Task | That Task. |
+| A Bot | That Bot wherever it replies: its direct chat, group chats, and connected apps, including for teammates who use it. |
+
+Changing one Bot's model doesn't change your other Bots, your teammates' Tasks, or a setting for the whole team. A Task that the Bot starts afterwards on the same runtime uses the Bot's model, unless another model is picked for that Task.
+
+In the desktop app, your next new Task starts with the runtime and model of the chat you last sent a message in.
+
+## If you can't change the model
+
+<Note>
+  Only the owner of a Bot or Task can change its model.
+</Note>
+
+- **This runtime is offline.** Wait for it to reconnect, then try again.
+- **The runtime is signed out.** Sign in on the computer it runs on.
+- **This runtime picks its model itself,** or there is no model menu. The runtime doesn't offer a choice.
+- **The Bot or Task is replying.** Your change takes effect after that reply.
+
+## Which models you see
+
+The list comes from the runtime and the account it's signed in with. If the model you want isn't there, change to a runtime that offers it. When you change to a different kind of runtime, you pick the model again.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Bots" href="/use/bots">
+    Set up a teammate that remembers your work.
+  </Card>
+  <Card title="Runtimes" href="/runtimes/overview">
+    See which AI coding agents you can use.
+  </Card>
+</CardGroup>
