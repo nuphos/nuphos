@@ -115,12 +115,10 @@ describe('huawei skill guidance', () => {
   })
 
   test('the credentials API describes the tools that actually consume it', () => {
-    const operation = infraCredentialOperations.find(
-      (op) => op.operationId === 'teams.huaweiCredentials.get',
-    )
+    const operation = infraCredentialOperations['teams.huaweiCredentials.get']
 
-    expect(operation?.description).toContain("huawei skill's hw-api.py")
-    expect(operation?.description).not.toContain('hcloud')
+    expect(operation.description).toContain("huawei skill's hw-api.py")
+    expect(operation.description).not.toContain('hcloud')
   })
 
   test('answers "can you see my binding" without a live call', () => {

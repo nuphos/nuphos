@@ -216,9 +216,13 @@ async function googleLogin({ executable, env, home, emit, signal, hooks }) {
     env: {
       ...networkEnv(env),
       ...Object.fromEntries(
-        ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
-          env[key] ? [[key, env[key]]] : [],
-        ),
+        [
+          'PATH',
+          'SystemRoot',
+          'AGY_CLI_FORCE_FILE_TOKEN_STORAGE',
+          'APPDATA',
+          'LOCALAPPDATA',
+        ].flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
       ),
       HOME: home,
       USERPROFILE: home,

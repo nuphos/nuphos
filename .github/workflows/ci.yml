@@ -291,6 +291,11 @@ jobs:
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
+              - 'apps/runtime/image/antigravity-login.mjs'
+              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/desktop/electron/main/local-runtime/config.ts'
+              - 'apps/desktop/electron/main/local-runtime/providers.ts'
+              - 'apps/desktop/electron/main/local-runtime/antigravity-login-env.test.ts'
               - '.github/workflows/ci.yml'
             # Not ci.yml: this check compares the branch with main, so it only means something
             # for a change to the login link itself.
@@ -1992,6 +1997,12 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # The sign-in and the host's check must look for the Antigravity token in the same place.
+      - name: Antigravity sign-in and its check share one environment
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'

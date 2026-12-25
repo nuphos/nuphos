@@ -54,6 +54,12 @@ export function McpServerEditorDialog({
   const signInServer = signingIn ? saved : null
   const signIn = useMcpSignIn(teamId, signInServer, target !== null, onClose)
 
+  /** Back to the form of the server just saved, where a later save updates it. */
+  function editSaved() {
+    setSigningIn(false)
+    setAdvancedOpen(true)
+  }
+
   async function save() {
     const input = inputOf(draft, originalUrl)
 
@@ -123,6 +129,7 @@ export function McpServerEditorDialog({
             state={signIn.state}
             onClose={onClose}
             onStart={() => void signIn.start()}
+            onEdit={editSaved}
           />
         ) : (
           <div className="flex items-center justify-end gap-2 px-5 py-3">
@@ -143,14 +150,7 @@ export function McpServerEditorDialog({
       }
     >
       {signInServer ? (
-        <McpSignInBody
-          teamId={teamId}
-          state={signIn.state}
-          onEnterClientId={() => {
-            setSigningIn(false)
-            setAdvancedOpen(true)
-          }}
-        />
+        <McpSignInBody teamId={teamId} state={signIn.state} onEnterClientId={editSaved} />
       ) : (
         <McpServerForm
           teamId={teamId}

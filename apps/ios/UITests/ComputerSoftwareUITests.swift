@@ -168,6 +168,28 @@ final class ComputerSoftwareUITests: XCTestCase {
         XCTAssertTrue(chip.waitForNonExistence(timeout: 10), "An offline computer's header still offers Update")
     }
 
+    func testAPressedUpdateShowsBeforeTheServerAnswers() throws {
+        computer(access: "manage")
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0")
+        // A slow connection: the request to update is still on its way.
+        responses["POST /teams/\(team)/agent-runtimes/\(runtime)/update"] = ["status": 202, "body": [:] as [String: Any], "delayMs": 20000]
+        try write()
+        let app = launch()
+
+        let chip = app.buttons["software-device:pc-1"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "A computer has no Update chip")
+        chip.tap()
+        app.buttons["update-codex"].tap()
+        let confirm = app.alerts["Update Codex?"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "No confirmation before Codex restarts")
+        confirm.buttons["Update and restart"].tap()
+
+        XCTAssertTrue(text(app, "Installing 0.177.3").waitForExistence(timeout: 5), "A pressed Update shows no progress")
+        XCTAssertTrue(text(app, "Restarting Codex…").exists, "A pressed Update says nothing about what is happening")
+        XCTAssertFalse(app.buttons["update-claude-code"].isEnabled, "A second update can start while one is sent")
+        attach(app, "Sent, not answered")
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]

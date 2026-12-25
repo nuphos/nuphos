@@ -213,6 +213,35 @@ test('a captured exception leaves the app with its message and stack redacted', 
   assert.ok(error.message.includes(fakeKey))
 })
 
+test('a captured exception leaves the app without identifiers or local paths', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  const detail =
+    'role arn:aws:iam::123456789012:role/demo in 123456789012, ' +
+    'open /Users/jane/secret/config.json from file:///Users/jane/app/main.js'
+
+  analytics.captureRendererException(new Error(detail, { cause: new Error(detail) }))
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const list = exceptions[0].properties?.$exception_list as { value: string }[]
+  const redacted = 'role [redacted_arn] in [redacted_id], open [redacted_path] from [redacted_path]'
+
+  assert.deepEqual(
+    list.map(({ value }) => value),
+    [redacted, redacted],
+  )
+})
+
 test('the component stack sent with an exception is redacted', async () => {
   const analytics = await import('./analytics')
   const posthog = (await import('posthog-js')).default as PostHog

@@ -19,6 +19,7 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
+import { hostRelease } from './host-release'
 import { localAgentSignIn, requireLocalAgentAccess } from './local-agent-access'
 import { runtimeLabel } from './runtime-provider'
 import { localRuntimeKind, runtimeGone } from './runtime-refusal'
@@ -253,12 +254,15 @@ export async function resolveLocalRuntimeEndpoint(
       `Sign in to ${runtimeLabel(ref.provider)} from the Runtimes page before it can run conversations.`,
     )
 
+  const host = hostRelease(presence)
+
   return {
     url: localRuntimeUrl(ref, teamId, userId),
     authKey: purpose === 'transport' ? 'transport' : 'control',
     runtimeId,
     external: true,
     local: { userId: ref.userId, deviceId: ref.deviceId },
+    ...(host ? { host } : {}),
     ...(ref.provider === 'claude-code' ? {} : { provider: ref.provider }),
     ...(presence.status?.backendUrl ? { backendUrl: presence.status.backendUrl } : {}),
   }

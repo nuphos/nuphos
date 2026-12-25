@@ -25,6 +25,7 @@ let moves: { to: string; reason?: string; claimed?: boolean }[]
 let updates: Record<string, unknown>[]
 let instances: RuntimeInstance[]
 let listedFor: (string | undefined)[]
+let quotaOf: Record<string, RuntimeQuota>
 let continued: { actor?: string; sender?: string; source: string }[]
 
 const instance = (id: string, extra: Partial<RuntimeInstance> = {}): RuntimeInstance => ({
@@ -77,7 +78,7 @@ useRuntimeCatalog({
     return instances
   },
   listRuntimeQuotas: async (instances: RuntimeInstance[]) =>
-    instances.map((entry) => quota(entry.id, usedPercent[entry.id] ?? 0)),
+    instances.map((entry) => quotaOf[entry.id] ?? quota(entry.id, usedPercent[entry.id] ?? 0)),
 })
 useConversationChatRoute({
   resolveConversationChatRuntime: async () => {
@@ -113,6 +114,7 @@ beforeEach(() => {
   instances = ['a', 'b', 'c'].map((id) => instance(id))
   refusals = {}
   listedFor = []
+  quotaOf = {}
   moves = []
   updates = []
   continued = []
@@ -174,6 +176,56 @@ test('an agent low on usage moves to the first listed agent that is not', async 
   expect(moved?.runtimeId).toBe('c')
   expect(moves).toEqual([{ to: 'c', reason: 'quota', claimed: true }])
   expect(stops()).toEqual([])
+})
+
+// Antigravity agents `a` and `b`, `spent` with no Claude & GPT usage left but Gemini to spare.
+const antigravity = (model: string, spent: string) => {
+  instances = ['a', 'b'].map((id) => instance(id, { provider: 'antigravity' }))
+  list = ['b']
+  quotaOf = {
+    [spent]: {
+      ...quota(spent, 0),
+      provider: 'antigravity',
+      windows: [
+        { id: 'gemini-weekly', label: '', usedPercent: 20, resetsAt: null },
+        { id: '3p-weekly', label: '', usedPercent: 100, resetsAt: null },
+      ],
+    },
+  }
+  conversation = {
+    ...conversation,
+    agentRuntime: 'antigravity',
+    initialSessionConfig: { model },
+  }
+}
+
+test('a Gemini conversation stays when only the Claude & GPT quota is used up', async () => {
+  antigravity('gemini-3-pro', 'a')
+
+  expect(await fallBackBeforeTurn(conversation, 'owner')).toBe(conversation)
+  expect(moves).toEqual([])
+})
+
+test('a Claude conversation moves when the Claude & GPT quota is used up', async () => {
+  antigravity('claude-sonnet-4-6', 'a')
+
+  expect((await fallBackBeforeTurn(conversation, 'owner'))?.runtimeId).toBe('b')
+})
+
+test('a Gemini conversation can fall back to an agent with only Gemini usage left', async () => {
+  antigravity('gemini-3-pro', 'b')
+  offline = true
+
+  expect((await fallBackBeforeTurn(conversation, 'owner'))?.runtimeId).toBe('b')
+})
+
+test('another provider’s model says nothing about which Antigravity windows will be used', async () => {
+  antigravity('claude-sonnet-4-6', 'b')
+  instances = [instance('a'), instance('b', { provider: 'antigravity' })]
+  conversation = { ...conversation, agentRuntime: 'claude-code' }
+  offline = true
+
+  expect(await fallBackBeforeTurn(conversation, 'owner')).toBe(conversation)
 })
 
 test('an unreachable agent moves, passing over agents the move refuses', async () => {
