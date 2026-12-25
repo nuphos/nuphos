@@ -4,12 +4,15 @@ import { AppError } from '@/lib/errors'
 import { authenticateSession, getTeamMembership } from '@/lib/identity'
 
 import type { NuphosUser } from '@/lib/identity'
+import type { Router } from '@/routes/registry/router'
 import type { MiddlewareHandler } from 'hono'
 
 export type AdminVars = {
   adminAuthSource: 'nuphos-token'
   adminUserId?: string
 }
+
+export type AdminRouter = Router<'/admin', { Variables: AdminVars }>
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
