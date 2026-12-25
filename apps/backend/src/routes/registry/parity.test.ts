@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
-import { atlasApiOperations } from '@/lib/api'
+import openApiDocument from '@/generated/api/openapi.json'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import declared from '@/routes/route-access.json'
@@ -117,7 +117,11 @@ const behind = new Map(
 )
 const behindRequireAuth = (route: { method: string; path: string }) =>
   behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
-const built = buildRegistry(served, declared as Record<string, RouteAccess>, atlasApiOperations)
+/* The committed document is what clients see, so its operation ids decide those route ids. */
+const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
+  Object.entries(methods).map(([method, { operationId }]) => ({ method, path, operationId })),
+)
+const built = buildRegistry(served, declared as Record<string, RouteAccess>, published)
 const files = renderRegistry(built)
 const dir = new URL('../../generated/route-registry/', import.meta.url)
 
@@ -300,6 +304,8 @@ describe('generated route registry', () => {
     }).toEqual({
       misplaced: [],
       ids: [
+        'plans.get',
+        'plans.list',
         'teams.instructions.create',
         'teams.instructions.delete',
         'teams.instructions.list',
@@ -309,11 +315,13 @@ describe('generated route registry', () => {
   })
 
   test('published OpenAPI operations keep their operation id', () => {
-    const missing = atlasApiOperations
+    const missing = published
       .filter((op) => {
         const route = routeMap[op.operationId]
 
-        return route?.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+        return (
+          route?.method !== op.method || route.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+        )
       })
       .map((op) => op.operationId)
 
