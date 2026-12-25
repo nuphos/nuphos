@@ -17,7 +17,7 @@ import type { TeamAuthVariables } from '@/middleware/auth/types'
 import type { BindingAccess, TeamByosBindings } from '@/models'
 import type { Router, RouteIdUnder } from '@/routes/registry/router'
 import type { RoutePath } from '@/routes/registry/types'
-import type { Context, Hono } from 'hono'
+import type { Context } from 'hono'
 import type { z } from 'zod'
 
 /** The team document arrays whose bindings carry an `id` and a member list. */
@@ -131,15 +131,4 @@ export function handleBindingAccess<P extends RoutePath, V extends TeamAuthVaria
 ): void {
   router.handle(ids.get, showAccess(bindingOf))
   router.handle(ids.put, zv('json', bindingAccessUpdateSchema), saveAccess(collection, bindingOf))
-}
-
-/** `handleBindingAccess` for the areas that still register on a Hono app. */
-export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
-  scoped: Hono<{ Variables: V }>,
-  collection: BindingCollection,
-  bindingOf: BindingOf<V>,
-  path = '/access',
-): void {
-  scoped.get(path, showAccess(bindingOf))
-  scoped.put(path, zv('json', bindingAccessUpdateSchema), saveAccess(collection, bindingOf))
 }

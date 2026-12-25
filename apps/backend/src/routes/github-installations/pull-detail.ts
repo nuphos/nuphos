@@ -6,8 +6,7 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { handleGithubError } from '@/routes/github-installations/shared'
 
-import type { GithubInstallationVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GithubInstallationRouter } from '@/routes/github-installations/router'
 
 const pullParamSchema = z.object({
   owner: z.string().min(1),
@@ -123,11 +122,9 @@ function githubJsonFor(token: string, base: string) {
   }
 }
 
-export function registerGithubPullDetailRoute(
-  installationScoped: Hono<{ Variables: GithubInstallationVariables }>,
-) {
-  installationScoped.get(
-    '/repositories/:owner/:repo/pulls/:pullNumber',
+export function registerGithubPullDetailRoute(router: GithubInstallationRouter): void {
+  router.handle(
+    'teams.githubInstallations.repositories.pulls.get',
     zv('param', pullParamSchema),
     async (c) => {
       const installationId = c.get('githubInstallationId')

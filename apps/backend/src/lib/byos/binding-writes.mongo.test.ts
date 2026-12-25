@@ -9,8 +9,9 @@ import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { allowDisconnect, disconnectBinding } from '@/middleware/auth/binding-disconnect'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
-import { registerBindingAccessRoutes } from './access-routes'
+import { handleBindingAccess } from './access-routes'
 import { disconnectDepartedMemberBindings } from './departing-member'
 import { appendCheckedBinding } from './environment-bindings'
 
@@ -110,7 +111,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
       await next()
     })
     // The owner's edit was allowed against the shared list it read first.
-    registerBindingAccessRoutes(app, 'awsRoles', () => binding)
+    const router = createRouter(
+      '/teams/:teamId/aws-accounts/:accountId',
+      new Hono<{ Variables: TeamAuthVariables }>(),
+    )
+
+    handleBindingAccess(
+      router,
+      { get: 'teams.awsAccounts.access.list', put: 'teams.awsAccounts.access.put' },
+      'awsRoles',
+      () => binding,
+    )
+    app.route('/', router.mount())
     app.onError(errorHandler)
     await teamByosBindings().updateOne(
       { _id: team, 'awsRoles.id': binding.id },
