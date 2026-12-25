@@ -1,6 +1,6 @@
 ---
-title: "使用你自己的伺服器"
-description: "把你維運的伺服器新增為全天候在線的電腦，可透過 SSH、一行指令或 Docker。"
+title: '使用你自己的伺服器'
+description: '把你維運的伺服器新增為全天候在線的電腦，可透過 SSH、一行指令或 Docker。'
 ---
 
 這一頁幫助你把已有的伺服器（例如雲端虛擬機或辦公室裡的機器）新增為團隊的一台[電腦](/zh-Hant/concepts)。和筆電不同，伺服器在你闔上筆電後仍會保持在線，所以 Bot 與長時間任務可以持續工作。你不需要向 Nuphos 租一台電腦，也不需要管理員來做這件事。
@@ -14,11 +14,11 @@ description: "把你維運的伺服器新增為全天候在線的電腦，可透
 
 請選擇一種方式新增伺服器：
 
-| 方式 | 適用時機 |
-| --- | --- |
-| [透過 SSH 連線](#透過-ssh-連線) | 你已經能從筆電用 `ssh` 連到該伺服器 |
-| [執行一行指令](#在伺服器上執行一行指令) | 你在伺服器上有終端機可用 |
-| [在 Docker 中執行](#在-docker-中執行) | 你想讓執行環境放在會自動重新啟動的容器裡 |
+| 方式                                    | 適用時機                                 |
+| --------------------------------------- | ---------------------------------------- |
+| [透過 SSH 連線](#透過-ssh-連線)         | 你已經能從筆電用 `ssh` 連到該伺服器      |
+| [執行一行指令](#在伺服器上執行一行指令) | 你在伺服器上有終端機可用                 |
+| [在 Docker 中執行](#在-docker-中執行)   | 你想讓執行環境放在會自動重新啟動的容器裡 |
 
 前兩種會安裝 Nuphos CLI 並啟動 `nuphos agent`，它會自行設定成持續執行。請見 [Nuphos 如何保持執行](#nuphos-如何保持執行)。
 
@@ -68,11 +68,11 @@ description: "把你維運的伺服器新增為全天候在線的電腦，可透
 
 當你透過 SSH 連線或執行這行指令時，`nuphos agent` 會檢查伺服器具備什麼，並據此自行設定：
 
-| 伺服器 | `nuphos agent` 做什麼 | 記錄 | 停止方式 |
-| --- | --- | --- | --- |
-| 有 systemd 的 Linux | 安裝並啟動使用者服務 `nuphos-agent`，它在當機或重新開機後會重新啟動 | `journalctl --user -u nuphos-agent -f` | `systemctl --user disable --now nuphos-agent` |
-| macOS | 安裝 LaunchAgent `ai.nuphos.agent`，在你登入這台 Mac 時重新啟動 | `~/Library/Logs/nuphos-agent.log` | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
-| 沒有 systemd 的 Linux | 在前景執行。透過 SSH 時，`ssh` 結束後會繼續在背景執行 | 透過 SSH 啟動時為 `~/.nuphos-agent.log` | 停止該程序 |
+| 伺服器                | `nuphos agent` 做什麼                                               | 記錄                                    | 停止方式                                         |
+| --------------------- | ------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
+| 有 systemd 的 Linux   | 安裝並啟動使用者服務 `nuphos-agent`，它在當機或重新開機後會重新啟動 | `journalctl --user -u nuphos-agent -f`  | `systemctl --user disable --now nuphos-agent`    |
+| macOS                 | 安裝 LaunchAgent `ai.nuphos.agent`，在你登入這台 Mac 時重新啟動     | `~/Library/Logs/nuphos-agent.log`       | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
+| 沒有 systemd 的 Linux | 在前景執行。透過 SSH 時，`ssh` 結束後會繼續在背景執行               | 透過 SSH 啟動時為 `~/.nuphos-agent.log` | 停止該程序                                       |
 
 你不需要自己撰寫服務檔。如果你已經寫了一個，請移除它，以免兩個同時執行。
 
@@ -89,7 +89,7 @@ sudo loginctl enable-linger "$USER"
 ## 自動更新
 
 當 `nuphos agent` 以服務執行時，它會在沒有任何 Task 執行時讓伺服器保持最新：
-包括 Nuphos 本身，以及以 npm 安裝的 Claude Code、Codex、OpenCode 和 Pi CLI。
+包括 Nuphos 本身，以及執行環境所使用、且以 npm 安裝的 Claude Code、Codex、OpenCode 和 Pi CLI。
 用其他方式安裝的 CLI 仍由原本的安裝方式更新。
 
 更新某個 CLI 只會重新啟動該執行環境，以及在它旁邊新增的執行環境。如果安裝新版本
@@ -138,7 +138,8 @@ Nuphos 更新自己。
 新的伺服器只有你自己能使用。想讓隊友在上面執行他們的 Bot 和任務，請開啟它卡片的 **⋯** 選單並選擇**管理存取權…**。請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
 
 <Warning>
-  任何擁有**使用**權限的人，都會以伺服器的使用者帳號身分行動。他們可以存取它的檔案與上面的每一個登入。請在伺服器上為 Nuphos 準備獨立的使用者帳號，並只給它所需的存取權。
+  任何擁有**使用**權限的人，都會以伺服器的使用者帳號身分行動。他們可以存取它的檔案與上面的每一個登入。請在伺服器上為
+  Nuphos 準備獨立的使用者帳號，並只給它所需的存取權。
 </Warning>
 
 ## 目前還做不到的事

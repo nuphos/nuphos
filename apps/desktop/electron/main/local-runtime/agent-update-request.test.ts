@@ -217,6 +217,8 @@ function outdated(release: string, install: () => Promise<void> = async () => {}
     idleRetryMs: 1,
   })
 
+  updates.wrap(() => ({ agents: { codex: {} } }))
+
   return { updates, calls, root }
 }
 
@@ -319,7 +321,10 @@ test('a CLI already on the newest release is not a failed update', async () => {
 })
 
 /** A host with Claude Code and Codex from npm, both outdated; installing one in `failing` fails. */
-function twoOutdated(failing: Set<string>) {
+function twoOutdated(
+  failing: Set<string>,
+  listed: object = { agents: { 'claude-code': {}, codex: {} } },
+) {
   const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-two-'))
   const roots = {
     'claude-code': path.join(prefix, 'lib', 'node_modules', '@anthropic-ai', 'claude-code'),
@@ -344,7 +349,7 @@ function twoOutdated(failing: Set<string>) {
     restart: async () => {},
     changed: () => {},
   })
-  const [status, handle] = updates.wrap(() => ({}))
+  const [status, handle] = updates.wrap(() => listed)
 
   return { updates, handle, error: () => status().agentUpdate.error }
 }
@@ -381,4 +386,36 @@ test('two failed updates are both reported, until each CLI is updated again', as
   await handle({ method: 'agentUpdate', provider: 'claude-code' })
   await settled()
   assert.equal(error(), undefined)
+})
+
+test('an automatic update leaves a CLI this computer does not list alone', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const { updates, error } = twoOutdated(failing, { agents: { 'claude-code': {} } })
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+})
+
+test('a CLI only an added agent runs is listed too', async () => {
+  const listed = { agents: {}, instances: [{ provider: 'codex' }] }
+  const { updates, error } = twoOutdated(new Set(['@openai/codex']), listed)
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), { provider: 'codex', message: 'EACCES @openai/codex' })
+})
+
+test('the error names a CLI the computer still lists, to show on its card', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const agents: Record<string, object> = { 'claude-code': {}, codex: {} }
+  const { updates, error } = twoOutdated(failing, { agents })
+
+  await updates.updateOutdated(async () => false)
+  delete agents.codex
+
+  assert.equal(error()?.provider, 'claude-code')
 })

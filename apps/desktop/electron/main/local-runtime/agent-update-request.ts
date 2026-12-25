@@ -4,7 +4,7 @@
 // restarts this computer into a new Nuphos (app-update-request.ts). The status says the host takes
 // it (`agentUpdate`), which CLI is updating, and why updates failed. A CLI npm did not
 // install is left to whatever installed it. With automatic updates on, a CLI host does the same
-// for every outdated one between Tasks.
+// for every outdated one its status lists, between Tasks.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -120,12 +120,20 @@ export function agentUpdate(deps: AgentUpdateDeps) {
   /** Why each CLI's last update failed, latest last. Only an update of that CLI clears it. */
   const failed = new Map<UpdatableAgent, string>()
 
-  /** The status has room for one error: it names the latest failed CLI and says the others too. */
+  /** The CLIs the computer's status lists, an added agent's too: where a card can show an update. */
+  let listed = (): string[] => []
+
+  /**
+   * The status has room for one error: it names the latest failed CLI it lists (the backend drops
+   * one for any other) and says the others too.
+   */
   function failure(): Pick<AgentUpdateStatus, 'error'> {
     const all = [...failed].reverse()
 
     if (!all[0]) return {}
-    const [provider, only] = all[0]
+    const only = all[0][1]
+    const cards = listed()
+    const [provider] = all.find(([cli]) => cards.includes(cli)) ?? all[0]
     const each = Math.floor(500 / all.length) - 1
     const message =
       all.length === 1
@@ -196,7 +204,7 @@ export function agentUpdate(deps: AgentUpdateDeps) {
       const latest = prefix ? await deps.latest(pkg) : null
       const release = `${pkg}@${latest}`
 
-      if (!prefix || !latest || tried.has(release)) continue
+      if (!prefix || !latest || tried.has(release) || !listed().includes(provider)) continue
       if (!newerRelease(latest, installedVersion(prefix, pkg))) continue
       // Asked last, so a task or a manual update that began meanwhile goes first.
       if ((await busy()) || state.updating) return
@@ -210,9 +218,16 @@ export function agentUpdate(deps: AgentUpdateDeps) {
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
-    ): [() => S & { agentUpdate: AgentUpdateStatus }, (request: unknown) => Promise<unknown>] => [
-      () => ({ ...status(), agentUpdate: { ...state, ...failure() } }),
-      (request) => {
+    ): [() => S & { agentUpdate: AgentUpdateStatus }, (request: unknown) => Promise<unknown>] => {
+      listed = () => {
+        const { agents, instances: added } = status() as {
+          agents?: object
+          instances?: { provider: string }[]
+        }
+
+        return [...Object.keys(agents ?? {}), ...(added ?? []).map((agent) => agent.provider)]
+      }
+      const handle = (request: unknown): Promise<unknown> => {
         const { method, provider } = (request ?? {}) as { method?: unknown; provider?: unknown }
 
         if (method !== 'agentUpdate')
@@ -230,8 +245,10 @@ export function agentUpdate(deps: AgentUpdateDeps) {
         void start(provider as UpdatableAgent)
 
         return Promise.resolve({})
-      },
-    ],
+      }
+
+      return [() => ({ ...status(), agentUpdate: { ...state, ...failure() } }), handle]
+    },
   }
 }
 
