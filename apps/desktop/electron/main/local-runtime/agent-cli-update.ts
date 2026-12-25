@@ -35,7 +35,7 @@ export function updateAgentCli(
   let prefix: string | undefined
 
   if (process.platform !== 'win32') prefix = dir === path.join(local, 'bin') ? local : undefined
-  else if (existsSync(path.join(dir, 'node_modules', NPM_PACKAGE[provider]!))) prefix = dir
+  else if (existsSync(path.join(dir, 'node_modules', String(NPM_PACKAGE[provider])))) prefix = dir
   const updateEnv = prefix ? { ...env, npm_config_prefix: prefix } : env
 
   return new Promise((resolve, reject) => {
