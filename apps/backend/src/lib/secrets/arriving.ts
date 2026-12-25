@@ -162,7 +162,10 @@ export function redactArrivingShapes(text: string): { text: string; pending: num
   const view = scanView(text)
   const start = arrivingStart(view?.text ?? text)
   // An empty range at the end of the view maps to the end of the text.
-  const cut = view ? view.toOriginal([start, start])[0] : start
+  const from = view ? view.toOriginal([start, start])[0] : start
+  // Invisible characters are not in the view, but they are held like any other.
+  const limit = view?.text.startsWith(PEM_BEGIN, start) ? MAX_PEM_CHARS : MAX_TOKEN_CHARS
+  const cut = view && text.length - from > limit ? text.length : from
   const shown = redactTokenShapesSync(text.slice(0, cut))
 
   return { text: shown + text.slice(cut), pending: shown.length }

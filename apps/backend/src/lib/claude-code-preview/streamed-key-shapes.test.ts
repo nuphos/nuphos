@@ -191,6 +191,28 @@ test('a run far longer than any key is not waited for', () => {
   expect(live.push('aB3d'.repeat(100))).toBe('[REDACTED:api-key]')
 })
 
+test('invisible characters count towards how much text is waited for', () => {
+  const hidden = '\u200B'.repeat(500)
+
+  for (const [opening, most] of [
+    ['sk-', 8192],
+    ['-----BEGIN PRIVATE KEY-----', 16_384],
+  ] as const) {
+    const live = stream()
+    let sent = opening
+    let waiting = 0
+
+    live.push(opening)
+    for (let i = 0; i < 100; i++) {
+      sent += hidden
+      waiting = Math.max(waiting, sent.length - live.push(hidden).length)
+    }
+    expect(waiting).toBeLessThanOrEqual(most)
+    expect(waiting).toBeGreaterThan(most - 1000)
+    expect(live.end()).toBe(sent)
+  }
+})
+
 test('random splits of keys among text show what a whole scan shows', () => {
   let seed = 7
   const random = (below: number) => {
