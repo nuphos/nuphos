@@ -20,13 +20,19 @@ const token = await mintPreviewMcpToken({
   apiOrigin: 'https://backend.test',
 })
 // Its payload holds a nested object, which reads like the start of another token.
-const delegated = await mintPreviewMcpToken({
-  userId: 'u1',
-  sessionId: 'conv-1',
-  teamId: 't1',
-  apiOrigin: 'https://backend.test',
-  actor: 'session:parent',
-})
+const delegations = await Promise.all(
+  ['conv-1', 'conv-12', 'conv-123'].map((sessionId) =>
+    mintPreviewMcpToken({
+      userId: 'u1',
+      sessionId,
+      teamId: 't1',
+      apiOrigin: 'https://backend.test',
+      actor: 'session:parent',
+    }),
+  ),
+)
+// Whether it does depends on the length of what stands before it, also of the issuer.
+const delegated = delegations.find((each) => each.split('eyJ').length > 3)!
 const cut = Math.floor(token.length / 2)
 
 function collect() {
@@ -616,6 +622,9 @@ test('a token after many pieces that read like token starts is caught', () => {
         }
 })
 
+// A whole token that another issuer signed.
+const foreignHs256 = `${token.slice(0, token.lastIndexOf('.'))}.${'Ab3_'.repeat(11).slice(0, 43)}`
+
 const breaks: Record<string, OpenAbSessionUpdate[]> = {
   nothing: [],
   'a tool call': [between['a tool call']!],
@@ -721,6 +730,92 @@ test('text after a replaced run, or in the next turn, stays as it is', () => {
   live.deliver(say.text('Next turn'))
   live.flush()
   expect(emitted()).toBe('[redacted], then text[redacted]|status|Next turn')
+})
+
+test('text that ends a turn neither delays nor changes the next turn', () => {
+  const ends = [
+    'PR https://github.com/nuphos/nuphos/pull/8133',
+    'see github.com/nuphos/nuphos',
+    'nuphos',
+    'it starts with eyJ',
+    'it starts with eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+    'see eyJhbGciOiJub25lIn0.eyJhIjoxfQ.c2ln',
+    'its format is nuphos-runtime-skills-v1.',
+    'its format is nuphos-runtime-skills-v1',
+    `see ${foreignHs256}`,
+    `see ${skills}`,
+    `see ${token}`,
+  ]
+
+  for (const kind of ['text', 'thought'] as const)
+    for (const end of ends)
+      for (const next of ['檢查中。', 'Next', 'OK', 'Done.', '1'])
+        for (const pieces of [[next], Array.from(next), [next.slice(0, 1), next.slice(1)]]) {
+          const { live, emitted } = collect()
+
+          live.deliver(say[kind](end))
+          live.deliver({ kind: 'status', status: 'idle' })
+          for (const piece of pieces) live.deliver(say[kind](piece))
+          live.deliver(between['a tool call']!)
+          live.deliver(say[kind]('完成。'))
+          live.flush()
+          expect(emitted().replaceAll(/[<>]/gu, '')).toBe(
+            `${end.replace(skills, '[redacted]').replace(token, '[redacted]')}|status|${next}|agent|完成。`,
+          )
+        }
+})
+
+test('the first word after a token that the end of a turn cut off stays', () => {
+  for (const next of [token, skills, delegated])
+    // Any closer to its end, the word would complete the signature.
+    for (let at = 40; at < next.length - 'Next'.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text(`see ${next.slice(0, at)}`))
+      live.deliver({ kind: 'status', status: 'idle' })
+      live.deliver(say.text('Next turn'))
+      live.flush()
+      expect(emitted()).toBe('see [redacted]|status|Next turn')
+    }
+})
+
+test('the first word after a tool call stays when the text before it names the token format', () => {
+  const { live, emitted } = collect()
+
+  live.deliver(say.text('it reads nuphos-runtime-skills-v1.token'))
+  live.deliver(between['a tool call']!)
+  live.deliver(say.text('Next'))
+  live.deliver(between['a tool call']!)
+  live.flush()
+  expect(emitted()).toBe('it reads [redacted]|agent|Next|agent|')
+})
+
+test('a token that the end of a turn splits is caught wherever it is split', () => {
+  for (const next of [token, skills, delegated])
+    for (let at = 1; at < next.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text(`see github.com/nuphos/${next.slice(0, at)}`))
+      live.deliver({ kind: 'status', status: 'idle' })
+      live.deliver(say.text(`${next.slice(at)} done`))
+      live.flush()
+      expect(emitted()).toEndWith('[redacted] done')
+      expect(emitted()).not.toContain(next.slice(-12))
+    }
+})
+
+test('a token cut off by the end of a turn is caught when small pieces go on with it', () => {
+  for (const next of [token, skills, delegated])
+    for (let at = 1; at < 60; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text(`see ${next.slice(0, at)}`))
+      live.deliver({ kind: 'status', status: 'idle' })
+      for (const piece of next.slice(at)) live.deliver(say.text(piece))
+      live.deliver(say.text(' done'))
+      live.flush()
+      expect(emitted()).toMatch(/\|status\|.{0,2}\[redacted\] done$/u)
+    }
 })
 
 test('a token that begins a piece is caught however short that piece is', () => {

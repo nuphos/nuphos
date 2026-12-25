@@ -83,3 +83,76 @@ export function redactLastTokens(original: string): string {
 
   return CUT_OFF.some((cut) => cut.test(last)) ? `${text.slice(0, start)}[redacted]` : text
 }
+
+const encoded = (part: string) => /^[\w-]*$/u.test(part)
+// What a skills token names: a team's id, and a member's.
+const encodedIds = (part: string) =>
+  encoded(part) && /^[\w:-]*$/u.test(Buffer.from(part, 'base64url').toString('latin1'))
+
+type TokenKind = {
+  start: string
+  /** The parts between the start and the signature. Each may also be cut off. */
+  parts: ((part: string) => boolean)[]
+  signatureLength: number
+}
+
+const TOKEN_KINDS: TokenKind[] = [
+  { start: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ', parts: [encoded], signatureLength: 43 },
+  {
+    start: 'eyJhbGciOiJFUzI1Ni',
+    parts: [encoded, (part) => encoded(part) && part.slice(0, 3) === 'eyJ'.slice(0, part.length)],
+    signatureLength: 86,
+  },
+  {
+    start: 'nuphos-runtime-skills-v1.',
+    parts: [encodedIds, (part) => /^\d*$/u.test(part)],
+    signatureLength: 43,
+  },
+]
+
+/** Whether `text` begins with a token of this kind, or is the first part of one. */
+function beginsKind(text: string, kind: TokenKind): 'whole' | 'part' | undefined {
+  if (kind.start.startsWith(text)) return 'part'
+  if (!text.startsWith(kind.start)) return undefined
+  const count = kind.parts.length
+  const found = text.slice(kind.start.length).split('.', count + 2)
+  const last = found.length - 1
+
+  if (!found.slice(0, count).every((part, i) => kind.parts[i]!(part) && (part || i === last)))
+    return undefined
+  const signature = found[count] ?? ''
+  const length = /^[\w-]*/u.exec(signature)![0].length
+
+  if (length >= kind.signatureLength) return 'whole'
+
+  return length === signature.length && last <= count ? 'part' : undefined
+}
+
+/** Whether `text` begins with a token this backend may have signed, or is the first part of one. */
+function beginsToken(text: string): 'whole' | 'part' | undefined {
+  for (const kind of TOKEN_KINDS) {
+    const found = beginsKind(text, kind)
+
+    if (found) return found
+  }
+
+  return undefined
+}
+
+/** The token that the end of `text` cuts off, as far as it came; empty when there is none. */
+export function cutOffToken(text: string): string {
+  for (let at = 0; at < text.length; at++)
+    if ((text[at] === 'e' || text[at] === 'n') && beginsToken(text.slice(at)) === 'part')
+      return text.slice(at)
+
+  return ''
+}
+
+/** The part of a cut-off token that `text` goes on with; empty when `text` is something else. */
+export function goesOnIn(cutOff: string, text: string): string {
+  for (let at = 0; at < cutOff.length; at++)
+    if ((cutOff[at] === 'e' || cutOff[at] === 'n') && beginsToken(cutOff.slice(at) + text))
+      return cutOff.slice(at)
+
+  return ''
+}

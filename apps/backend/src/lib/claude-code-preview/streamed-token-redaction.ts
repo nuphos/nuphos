@@ -2,7 +2,13 @@ import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 
 import { previewTextMetadata } from './preview-text-metadata'
-import { afterLastToken, redactLastTokens, redactSignedTokens } from './signed-token-redaction'
+import {
+  afterLastToken,
+  cutOffToken,
+  goesOnIn,
+  redactLastTokens,
+  redactSignedTokens,
+} from './signed-token-redaction'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
@@ -39,18 +45,13 @@ function pendingTokenStart(text: string): number {
   return text.length
 }
 
-// A token's first letter is sent when a chunk ends right there, and more of it when a turn does.
+// A token's first letter is sent when a chunk ends right there.
 const SENT_CHARS = 7
+// What follows a cut-off token is sent up to here: too short to tell the token from a word.
+const SHORT_CHARS = 2
 const MARKER = '[redacted]'
 // Enough of a replaced run to find the token it ends in.
 const RUN_CHARS = 4096
-
-/** The end of a replaced run where another token may have begun. */
-function unfinishedEnd(run: string): string {
-  const rest = afterLastToken(run)
-
-  return rest.slice(Math.min(pendingTokenStart(rest), Math.max(0, rest.length - 1)))
-}
 
 /** Whether another token may have begun in a replaced run, so what follows belongs to it. */
 function mayGoOn(run: string): boolean {
@@ -76,6 +77,10 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let held = ''
   // A replaced run that reached the end of its piece. What goes on with it is dropped too.
   let run = ''
+  // Whether `sent` is a token that a finished turn or a replaced run cut off, and nothing else.
+  let cutOff = false
+  // How much was sent since the cut.
+  let sentAfter = 0
   let messageId: string | undefined
   let sentOwner: PreviewTextMetadata | undefined
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
@@ -105,9 +110,14 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     owners = length ? [{ length, metadata: same ? first : undefined }] : []
   }
 
+  const carry = (text: string) => {
+    sent = cutOffToken(text)
+    cutOff = sent !== ''
+    sentAfter = 0
+  }
   // Another update or message came: a run ends there, and only a token cut off in it goes on.
   const boundary = () => {
-    if (run) sent = unfinishedEnd(run)
+    if (run) carry(afterLastToken(run))
     run = ''
   }
   /** What follows the replaced run in `piece`. */
@@ -129,9 +139,20 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       const text = run ? afterRun(piece) : piece
       const previous = owners.at(-1)
 
-      if (text.length) {
-        if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
-        else owners.push({ length: text.length, metadata })
+      if (!text) return
+      if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
+      else owners.push({ length: text.length, metadata })
+      // Other text is neither held nor replaced because of what came before it.
+      if (cutOff) {
+        sent = goesOnIn(sent, held + text)
+        cutOff = sent !== ''
+        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+          consume(text)
+          sent += text
+          sentAfter += text.length
+
+          return
+        }
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
@@ -150,6 +171,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
+        cutOff = false
       }
     },
     flush() {
@@ -161,7 +183,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       if (all !== raw) replaceOwners(safe.length, context !== sent)
       if (safe) consume(safe, false)
       if (safe.endsWith(MARKER) && !raw.endsWith(MARKER)) run = raw
-      else sent = raw.slice(Math.min(pendingTokenStart(raw), Math.max(0, raw.length - SENT_CHARS)))
+      else carry(raw)
       held = ''
       boundary()
     },
