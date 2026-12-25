@@ -71,18 +71,28 @@ export async function sendWebhook(
   }
 }
 
-/** The payload for this delivery, or why it is not sent. */
-async function prepare(
+type SessionState = NonNullable<Awaited<ReturnType<typeof sessionNotification>>>
+
+/** The session as the endpoint creator sees it now, or why they may not receive it. */
+async function creatorView(
   hook: TeamWebhook,
   delivery: WebhookDelivery,
-): Promise<{ type: WebhookEvent; stateHash: string; body: string } | string> {
+): Promise<{ state: SessionState } | { refused: string }> {
   const membership = await getTeamMembership(hook.createdBy, hook.teamId)
 
   if (membership?.role !== 'ADMINISTRATOR')
-    return 'The endpoint creator is no longer a team administrator.'
+    return { refused: 'The endpoint creator is no longer a team administrator.' }
   const state = await sessionNotification(delivery.sessionId, hook.createdBy)
 
-  if (!state) return 'The endpoint creator cannot read this session.'
+  return state ? { state } : { refused: 'The endpoint creator cannot read this session.' }
+}
+
+/** The payload for this delivery, or why it is not sent. */
+function prepare(
+  hook: TeamWebhook,
+  delivery: WebhookDelivery,
+  state: SessionState,
+): { type: WebhookEvent; stateHash: string; body: string } | string {
   const { params } = state.notification
   const type = delivery.hint ?? STATUS_EVENTS[String(params.status)]
 
@@ -127,13 +137,23 @@ async function settle(
   )
 }
 
-/** The payload frozen on the first attempt; null when the delivery is skipped instead. */
+/**
+ * The payload frozen on the first attempt; null when the delivery is skipped instead. Every
+ * attempt checks the creator again, since retries go on for a day.
+ */
 async function payloadOf(
   hook: TeamWebhook,
   delivery: WebhookDelivery,
 ): Promise<{ type: WebhookEvent; body: string } | null> {
+  const view = await creatorView(hook, delivery)
+
+  if ('refused' in view) {
+    await settle(delivery, 'skipped', view.refused)
+
+    return null
+  }
   if (delivery.type && delivery.body) return { type: delivery.type, body: delivery.body }
-  const prepared = await prepare(hook, delivery)
+  const prepared = prepare(hook, delivery, view.state)
 
   if (typeof prepared === 'string') {
     await settle(delivery, 'skipped', prepared)
