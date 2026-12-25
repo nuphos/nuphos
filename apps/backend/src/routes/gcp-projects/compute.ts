@@ -14,8 +14,7 @@ import { requireTeamRole } from '@/middleware/auth'
 
 import { handleFor } from './handle'
 
-import type { GcpProjectVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GcpProjectRouter } from './router'
 
 const firewallPatchSchema = z.object({
   priority: z.number().int().min(0).max(65535).optional(),
@@ -33,16 +32,14 @@ const firewallPatchSchema = z.object({
   description: z.string().optional(),
 })
 
-export function registerGcpComputeRoutes(
-  projectScoped: Hono<{ Variables: GcpProjectVariables }>,
-): void {
-  projectScoped.get('/vpcs', async (c) => {
+export function registerGcpComputeRoutes(router: GcpProjectRouter): void {
+  router.handle('teams.gcpProjects.vpcs.list', async (c) => {
     const vpcs = await listGcpVpcs(handleFor(c))
 
     return c.json({ vpcs })
   })
 
-  projectScoped.get('/vpcs/:name', async (c) => {
+  router.handle('teams.gcpProjects.vpcs.get', async (c) => {
     const name = c.req.param('name')
     const vpc = await getGcpVpc(handleFor(c), name)
 
@@ -51,13 +48,13 @@ export function registerGcpComputeRoutes(
     return c.json(vpc)
   })
 
-  projectScoped.get('/firewalls', async (c) => {
+  router.handle('teams.gcpProjects.firewalls.list', async (c) => {
     const firewalls = await listGcpFirewalls(handleFor(c))
 
     return c.json({ firewalls })
   })
 
-  projectScoped.get('/firewalls/:name', async (c) => {
+  router.handle('teams.gcpProjects.firewalls.get', async (c) => {
     const name = c.req.param('name')
     const fw = await getGcpFirewall(handleFor(c), name)
 
@@ -66,8 +63,8 @@ export function registerGcpComputeRoutes(
     return c.json(fw)
   })
 
-  projectScoped.patch(
-    '/firewalls/:name',
+  router.handle(
+    'teams.gcpProjects.firewalls.update',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', firewallPatchSchema),
     async (c) => {
@@ -79,7 +76,7 @@ export function registerGcpComputeRoutes(
     },
   )
 
-  projectScoped.get('/gce-instances', async (c) => {
+  router.handle('teams.gcpProjects.gceInstances.list', async (c) => {
     const instances = await listGceInstances(handleFor(c))
 
     return c.json({ instances })

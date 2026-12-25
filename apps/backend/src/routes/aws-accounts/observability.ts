@@ -18,8 +18,7 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { optionalRegionQuerySchema } from '@/routes/aws-accounts/schemas'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
 const logSearchQuerySchema = z.object({
   region: cloudRegionSchema,
@@ -95,38 +94,51 @@ const logGroupEventsQuerySchema = z.object({
   name: z.string().trim().min(1),
 })
 
-export function registerAwsObservabilityRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.get('/cloudwatch-alarms', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const alarms = await listCloudWatchAlarms(c.get('awsRoleArn'), region ? { region } : undefined)
+export function registerAwsObservabilityRoutes(router: AwsAccountRouter): void {
+  router.handle(
+    'teams.awsAccounts.cloudwatchAlarms.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const alarms = await listCloudWatchAlarms(
+        c.get('awsRoleArn'),
+        region ? { region } : undefined,
+      )
 
-    return c.json({ alarms })
-  })
+      return c.json({ alarms })
+    },
+  )
 
-  accountScoped.get('/log-groups/search', zv('query', logSearchQuerySchema), async (c) => {
-    const { region, name, pattern, startTime, endTime, stream, nextToken } = c.req.valid('query')
-    const result = await searchLogGroupEvents(c.get('awsRoleArn'), region, name, {
-      pattern,
-      startTimeMs: startTime,
-      endTimeMs: endTime,
-      logStreamName: stream,
-      nextToken,
-    })
+  router.handle(
+    'teams.awsAccounts.logGroups.search.list',
+    zv('query', logSearchQuerySchema),
+    async (c) => {
+      const { region, name, pattern, startTime, endTime, stream, nextToken } = c.req.valid('query')
+      const result = await searchLogGroupEvents(c.get('awsRoleArn'), region, name, {
+        pattern,
+        startTimeMs: startTime,
+        endTimeMs: endTime,
+        logStreamName: stream,
+        nextToken,
+      })
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 
-  accountScoped.get('/log-groups/streams', zv('query', logStreamsQuerySchema), async (c) => {
-    const { region, name, nextToken } = c.req.valid('query')
-    const result = await listLogStreams(c.get('awsRoleArn'), region, name, { nextToken })
+  router.handle(
+    'teams.awsAccounts.logGroups.streams.list',
+    zv('query', logStreamsQuerySchema),
+    async (c) => {
+      const { region, name, nextToken } = c.req.valid('query')
+      const result = await listLogStreams(c.get('awsRoleArn'), region, name, { nextToken })
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 
-  accountScoped.put(
-    '/log-groups/retention',
+  router.handle(
+    'teams.awsAccounts.logGroups.retention.put',
     requireTeamRole('ADMINISTRATOR'),
     zv(
       'json',
@@ -154,31 +166,39 @@ export function registerAwsObservabilityRoutes(
     },
   )
 
-  accountScoped.get('/cloudwatch-metrics', zv('query', metricListQuerySchema), async (c) => {
-    const { region, namespace, metricName } = c.req.valid('query')
-    const result = await listCloudWatchMetrics(c.get('awsRoleArn'), region, {
-      namespace,
-      metricName,
-    })
+  router.handle(
+    'teams.awsAccounts.cloudwatchMetrics.list',
+    zv('query', metricListQuerySchema),
+    async (c) => {
+      const { region, namespace, metricName } = c.req.valid('query')
+      const result = await listCloudWatchMetrics(c.get('awsRoleArn'), region, {
+        namespace,
+        metricName,
+      })
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 
-  accountScoped.get('/cloudwatch-metric-data', zv('query', metricDataQuerySchema), async (c) => {
-    const { region, namespace, metricName, dimensions, stat, rangeMinutes } = c.req.valid('query')
-    const data = await getCloudWatchMetricData(c.get('awsRoleArn'), region, {
-      namespace,
-      metricName,
-      dimensions,
-      stat,
-      rangeMinutes,
-    })
+  router.handle(
+    'teams.awsAccounts.cloudwatchMetricData.list',
+    zv('query', metricDataQuerySchema),
+    async (c) => {
+      const { region, namespace, metricName, dimensions, stat, rangeMinutes } = c.req.valid('query')
+      const data = await getCloudWatchMetricData(c.get('awsRoleArn'), region, {
+        namespace,
+        metricName,
+        dimensions,
+        stat,
+        rangeMinutes,
+      })
 
-    return c.json(data)
-  })
+      return c.json(data)
+    },
+  )
 
-  accountScoped.get(
-    '/cloudwatch-alarms/history',
+  router.handle(
+    'teams.awsAccounts.cloudwatchAlarms.history.list',
     zv('query', alarmHistoryQuerySchema),
     async (c) => {
       const { region, name } = c.req.valid('query')
@@ -188,17 +208,25 @@ export function registerAwsObservabilityRoutes(
     },
   )
 
-  accountScoped.get('/log-groups', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const logGroups = await listLogGroups(c.get('awsRoleArn'), region ? { region } : undefined)
+  router.handle(
+    'teams.awsAccounts.logGroups.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const logGroups = await listLogGroups(c.get('awsRoleArn'), region ? { region } : undefined)
 
-    return c.json({ logGroups })
-  })
+      return c.json({ logGroups })
+    },
+  )
 
-  accountScoped.get('/log-groups/events', zv('query', logGroupEventsQuerySchema), async (c) => {
-    const { region, name } = c.req.valid('query')
-    const result = await getLogGroupEvents(c.get('awsRoleArn'), region, name)
+  router.handle(
+    'teams.awsAccounts.logGroups.events.list',
+    zv('query', logGroupEventsQuerySchema),
+    async (c) => {
+      const { region, name } = c.req.valid('query')
+      const result = await getLogGroupEvents(c.get('awsRoleArn'), region, name)
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 }

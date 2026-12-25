@@ -16,8 +16,7 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { optionalRegionQuerySchema } from '@/routes/aws-accounts/schemas'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
 const naclEntrySchema = z.object({
   ruleNumber: z.number().int().min(1).max(32766),
@@ -41,10 +40,8 @@ const ec2SshAccessSchema = z.object({
   username: z.string().trim().min(1).max(64).optional(),
 })
 
-export function registerAwsEc2Routes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.get('/', async (c) => {
+export function registerAwsEc2Routes(router: AwsAccountRouter): void {
+  router.handle('teams.awsAccounts.get', async (c) => {
     const roleArn = c.get('awsRoleArn')
     const alias = await getAwsAccountAlias(roleArn).catch(() => null)
 
@@ -56,14 +53,14 @@ export function registerAwsEc2Routes(
     })
   })
 
-  accountScoped.get('/vpcs', async (c) => {
+  router.handle('teams.awsAccounts.vpcs.list', async (c) => {
     const region = c.req.query('region') || undefined
     const vpcs = await listVpcs(c.get('awsRoleArn'), region ? { region } : undefined)
 
     return c.json({ vpcs })
   })
 
-  accountScoped.get('/vpcs/:id', async (c) => {
+  router.handle('teams.awsAccounts.vpcs.get', async (c) => {
     const id = c.req.param('id')
     const vpc = await getVpc(c.get('awsRoleArn'), id)
 
@@ -72,7 +69,7 @@ export function registerAwsEc2Routes(
     return c.json(vpc)
   })
 
-  accountScoped.get('/nacls', async (c) => {
+  router.handle('teams.awsAccounts.nacls.list', async (c) => {
     const region = c.req.query('region') || undefined
     const vpcId = c.req.query('vpcId') || undefined
     const nacls = await listNacls(c.get('awsRoleArn'), { region, vpcId })
@@ -80,7 +77,7 @@ export function registerAwsEc2Routes(
     return c.json({ nacls })
   })
 
-  accountScoped.get('/nacls/:id', async (c) => {
+  router.handle('teams.awsAccounts.nacls.get', async (c) => {
     const id = c.req.param('id')
     const nacl = await getNacl(c.get('awsRoleArn'), id)
 
@@ -89,8 +86,8 @@ export function registerAwsEc2Routes(
     return c.json(nacl)
   })
 
-  accountScoped.patch(
-    '/nacls/:id/entries',
+  router.handle(
+    'teams.awsAccounts.nacls.entries.update',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', replaceEntriesSchema),
     async (c) => {
@@ -102,15 +99,19 @@ export function registerAwsEc2Routes(
     },
   )
 
-  accountScoped.get('/ec2-instances', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const instances = await listEc2Instances(c.get('awsRoleArn'), region ? { region } : undefined)
+  router.handle(
+    'teams.awsAccounts.ec2Instances.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const instances = await listEc2Instances(c.get('awsRoleArn'), region ? { region } : undefined)
 
-    return c.json({ instances })
-  })
+      return c.json({ instances })
+    },
+  )
 
-  accountScoped.post(
-    '/ec2-instances/:instanceId/ssh-access',
+  router.handle(
+    'teams.awsAccounts.ec2Instances.sshAccess.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', ec2SshAccessSchema),
     async (c) => {

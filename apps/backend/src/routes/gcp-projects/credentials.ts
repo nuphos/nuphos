@@ -10,18 +10,15 @@ import { requireTeamRole } from '@/middleware/auth'
 
 import { handleFor } from './handle'
 
-import type { GcpProjectVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GcpProjectRouter } from './router'
 
 const gceSshAccessSchema = z.object({
   zone: z.string().trim().min(1),
 })
 
-export function registerGcpCredentialRoutes(
-  projectScoped: Hono<{ Variables: GcpProjectVariables }>,
-): void {
-  projectScoped.post(
-    '/gce-instances/:name/ssh-access',
+export function registerGcpCredentialRoutes(router: GcpProjectRouter): void {
+  router.handle(
+    'teams.gcpProjects.gceInstances.sshAccess.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', gceSshAccessSchema),
     async (c) => {
@@ -33,8 +30,8 @@ export function registerGcpCredentialRoutes(
     },
   )
 
-  projectScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  projectScoped.get('/credentials', async (c) => {
+  router.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.gcpCredentials.get', async (c) => {
     // Permission-admin SAs hold project IAM-write (escalation) power, so their
     // token must NEVER be exported here — not even to administrators. Admins edit
     // IAM only through the scoped grant/revoke endpoints below, which impersonate
@@ -67,24 +64,22 @@ export function registerGcpCredentialRoutes(
     })
   })
 
-  projectScoped.get('/clusters', async (c) => {
+  router.handle('teams.gcpProjects.clusters.list', async (c) => {
     const result = await listGkeClusters(handleFor(c))
 
     return c.json(result)
   })
 
-  projectScoped.get('/iam-permissions', async (c) => {
+  router.handle('teams.gcpProjects.iamPermissions.list', async (c) => {
     const result = await getGcpIamPermissions(handleFor(c))
 
     return c.json({ ...result, bindingWarnings: [] })
   })
 }
 
-export function registerGkeKubeconfigRoute(
-  projectScoped: Hono<{ Variables: GcpProjectVariables }>,
-): void {
-  projectScoped.use('/clusters/:name/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  projectScoped.get('/clusters/:name/kubeconfig', async (c) => {
+export function registerGkeKubeconfigRoute(router: GcpProjectRouter): void {
+  router.use('/clusters/:name/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.gcpProjects.clusters.kubeconfig.list', async (c) => {
     const name = c.req.param('name')
     const handle = handleFor(c)
     let location = c.req.query('location') || c.req.query('region') || undefined
