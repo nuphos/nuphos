@@ -30,7 +30,14 @@ struct ComputerSoftwareSheet: View {
     private var online: Bool { device?.running == true }
     /// Nuphos on the computer restarts for the runtime's Update.
     private var restarting: Bool { restart != nil || requesting == ComputerUpdate.runtime }
-    private var rows: [ComputerUpdate.Row] { update.map { ComputerUpdate.rows($0) } ?? [] }
+    private var rows: [ComputerUpdate.Row] {
+        (update.map { ComputerUpdate.rows($0) } ?? []).map { row in
+            var row = row
+            // A CLI's Update sent and not answered yet shows as underway.
+            if row.id == requesting, row.id != ComputerUpdate.runtime { row.updating = true }
+            return row
+        }
+    }
     private var running: ComputerUpdate.Row? { ComputerUpdate.updating(update) }
     private var busy: Bool { requesting != nil || restarting || running != nil }
     private var mayUpdate: Bool { device != nil }
@@ -168,8 +175,8 @@ struct ComputerSoftwareSheet: View {
             return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "\(label) is offline"),
                                      text: String(localized: "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again.")))
         }
-        if let running {
-            let cli = name(running.id)
+        if let sent = rows.first(where: \.updating) {
+            let cli = name(sent.id)
             return AnyView(StateLine(icon: .spinner, title: String(localized: "Restarting \(cli)…"),
                                      text: String(localized: "\(cli) Tasks on \(label) wait until it is back. Other Tasks are not interrupted.")))
         }
