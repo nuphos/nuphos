@@ -24,7 +24,15 @@ const MAX_TOOL_LIST_PAGES = 20
 const ENDLESS = 'its tools/list pages did not end'
 
 /** A failed tool list. `message` says only what went wrong, never a header or body. */
-export class McpListError extends Error {}
+export class McpListError extends Error {
+  constructor(
+    message: string,
+    /** The HTTP status, when the server refused the request with one. */
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
 function statusReason(status: number): string {
   if (status === 405) {
@@ -40,19 +48,18 @@ function statusReason(status: number): string {
   return `the server answered HTTP ${String(status)}`
 }
 
+/** An aborted request wraps the timeout as its cause. */
+export function isMcpTimeout(err: unknown): boolean {
+  const { name, cause } = (err ?? {}) as { name?: unknown; cause?: { name?: unknown } }
+
+  return name === 'TimeoutError' || cause?.name === 'TimeoutError'
+}
+
 /** Why a tool list could not be read, safe to show and log. */
 export function mcpListFailure(err: unknown): string {
   if (err instanceof McpListError) return err.message
-  const { name, cause, code } = (err ?? {}) as {
-    name?: unknown
-    cause?: { name?: unknown }
-    code?: unknown
-  }
-
-  // An aborted request wraps the timeout as its cause.
-  if (name === 'TimeoutError' || cause?.name === 'TimeoutError') {
-    return 'the server did not answer within 8 seconds'
-  }
+  if (isMcpTimeout(err)) return 'the server did not answer within 8 seconds'
+  const { code } = (err ?? {}) as { code?: unknown }
 
   return typeof code === 'string' && /^[A-Z_]+$/.test(code)
     ? `the connection failed (${code})`
@@ -139,7 +146,7 @@ function nextCursorOf(message: unknown): string | undefined {
 
 function readMessage(response: McpHttpResponse, expectedId?: number | string): unknown {
   if (response.status < 200 || response.status >= 300) {
-    throw new McpListError(statusReason(response.status))
+    throw new McpListError(statusReason(response.status), response.status)
   }
   let message: unknown
 

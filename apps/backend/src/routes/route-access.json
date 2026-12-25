@@ -964,6 +964,7 @@
   "POST /teams/:teamId/linode-accounts": "admin",
   "POST /teams/:teamId/mcp-servers": "admin",
   "POST /teams/:teamId/mcp-servers/:id/oauth/start": "member",
+  "POST /teams/:teamId/mcp-servers/:id/test": "admin",
   "POST /teams/:teamId/migration/export": "admin",
   "POST /teams/:teamId/monid-integrations": "admin",
   "POST /teams/:teamId/monid/proxy/*": "member",

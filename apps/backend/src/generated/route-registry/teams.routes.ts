@@ -490,6 +490,7 @@ export const teamsRoutes = {
   'teams.mcpServers.update': { method: 'patch', path: "/teams/:teamId/mcp-servers/:id" },
   'teams.mcpServers.oauth.delete': { method: 'delete', path: "/teams/:teamId/mcp-servers/:id/oauth" },
   'teams.mcpServers.oauth.start.create': { method: 'post', path: "/teams/:teamId/mcp-servers/:id/oauth/start" },
+  'teams.mcpServers.test.create': { method: 'post', path: "/teams/:teamId/mcp-servers/:id/test" },
   'teams.mcpServers.oauthCallback.list': { method: 'get', path: "/teams/:teamId/mcp-servers/oauth-callback" },
   'teams.meetings.autoJoin.list': { method: 'get', path: "/teams/:teamId/meetings/auto-join" },
   'teams.meetings.autoJoin.put': { method: 'put', path: "/teams/:teamId/meetings/auto-join" },

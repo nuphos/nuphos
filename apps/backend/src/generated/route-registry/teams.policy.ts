@@ -491,6 +491,7 @@ export const teamsPolicies = {
   'teams.mcpServers.update': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.mcpServers.oauth.delete': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.mcpServers.oauth.start.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.mcpServers.test.create': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.mcpServers.oauthCallback.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' } },
   'teams.meetings.autoJoin.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.meetings.autoJoin.put': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
