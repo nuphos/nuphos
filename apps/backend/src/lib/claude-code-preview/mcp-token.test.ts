@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { parseRuntimeFrame } from './runtime-frame'
 import { mintRuntimeSkillsToken } from './runtime-skills-token'
 import {
   mintPreviewMcpToken,
@@ -201,7 +202,7 @@ describe('redactSignedTokens', () => {
     expect(redactSignedTokens(`?next=%3D${token}%26c`)).toBe('?next=%3D[redacted]%26c')
   })
 
-  test('replaces tokens with nothing between them', async () => {
+  test('replaces a run of tokens whatever is mixed into it', async () => {
     const token = await mintPreviewMcpToken({
       userId: 'user-1',
       sessionId: 'conv-1',
@@ -209,40 +210,31 @@ describe('redactSignedTokens', () => {
       apiOrigin: 'https://backend.test',
     })
     const skills = mintRuntimeSkillsToken('team-1', 'user-1')
-
-    for (const arriving of [false, true]) {
-      expect(redactSignedTokens(`a ${skills}${skills}${skills} b`, { arriving })).toBe(
-        'a [redacted][redacted][redacted] b',
-      )
-      expect(redactSignedTokens(`a ${skills}${token} b`, { arriving })).toBe(
-        'a [redacted][redacted] b',
-      )
-    }
-  })
-
-  test('replaces three tokens of any kind with nothing between them', async () => {
-    const token = await mintPreviewMcpToken({
-      userId: 'user-1',
-      sessionId: 'conv-1',
-      teamId: 'team-1',
-      apiOrigin: 'https://backend.test',
-    })
-    const kinds = [token, mintRuntimeSkillsToken('team-1', 'user-1')]
-
-    for (const arriving of [false, true])
-      for (const one of kinds)
-        for (const two of kinds)
-          for (const three of kinds)
-            expect(redactSignedTokens(`a ${one}${two}${three} b`, { arriving })).toBe(
-              'a [redacted][redacted][redacted] b',
-            )
-  })
-
-  test('keeps a JWT it did not sign right after a token', () => {
     const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
-    const skills = mintRuntimeSkillsToken('team-1', 'user-1')
+    const runs = [
+      [skills + skills + skills, '[redacted]'],
+      [skills + token + skills, '[redacted]'],
+      [token + skills + token, '[redacted]'],
+      [`${foreign}-${skills}`, `${foreign}-[redacted]`],
+      [`eyJa.b.${skills}`, 'eyJa.b.[redacted]'],
+      [`eyJa.b.${token}`, 'eyJa.b.[redacted]'],
+      [`${skills}x${token}`, '[redacted]'],
+      [`${skills}eyJa${token}`, '[redacted]'],
+      [`${skills}nuphos-${token}_1`, '[redacted]'],
+      [`${skills},x${token}, b`, '[redacted], b'],
+      [`${skills}/x${skills}，完成`, '[redacted]，完成'],
+      [`nuphos-runtime-skills-v1.:x${token}`, '[redacted]'],
+      [skills + foreign, '[redacted]'],
+      [`${token}.`, '[redacted].'],
+    ] as const
 
-    expect(redactSignedTokens(`a ${skills}${foreign} b`)).toBe(`a [redacted]${foreign} b`)
+    for (const [run, expected] of runs) {
+      const safe = redactSignedTokens(`a ${run} b`)
+
+      // A signature may end in `-`, where the next token gets a marker of its own.
+      expect(safe.replaceAll(/(?:\[redacted\])+/gu, '[redacted]')).toBe(`a ${expected} b`)
+      expect(parseRuntimeFrame(JSON.stringify({ title: `a ${run} b` }))).toEqual({ title: safe })
+    }
   })
 
   test('keeps JWTs it did not sign and plain text', async () => {

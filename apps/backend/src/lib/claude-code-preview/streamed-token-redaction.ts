@@ -4,6 +4,7 @@ import { ESCAPE_CHARS, atTokenStart } from '@/lib/secrets/token-start'
 
 import { redactSignedTokens } from './mcp-token'
 import { previewTextMetadata } from './preview-text-metadata'
+import { MARKER, replacedRun } from './replaced-run'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
@@ -45,16 +46,9 @@ const SENT_CHARS = ESCAPE_CHARS + 1
 // Each remembered start is scanned again for every piece. Past this many in one run, the
 // whole run is replaced.
 const MAX_STARTS = 8
-const MARKER = '[redacted]'
 
-/** Where the token characters `text` opens with end. */
-function runEnd(text: string): number {
-  const end = text.search(/[^\w.-]/u)
-
-  return end < 0 ? text.length : end
-}
-// A token that has begun, or the first letters of one at the end of the text.
-const BEGUN = atTokenStart(/(?:eyJ|nup)[\w.-]*|(?:(?:ey?|nu?)$)/gu)
+// Where a token has begun, or its first letters at the end of the text.
+const BEGUN = atTokenStart(/eyJ|nup|(?:(?:ey?|nu?)$)/gu)
 
 /** Whether `text` begins a token, or stops partway into a token's beginning. */
 const mayBegin = (text: string) =>
@@ -63,8 +57,14 @@ const mayBegin = (text: string) =>
 
 /** Whether a token may have begun in `last` and go on in `next`. */
 function goesOn(last: string, next: string): boolean {
-  return [...(last + next).matchAll(BEGUN)].some(
-    ({ index, 0: run }) => index < last.length && index + run.length > last.length && mayBegin(run),
+  const all = last + next
+  const start = last.length - last.split(/[^\w.-]/u).at(-1)!.length
+  const end = last.length + /^[\w.-]*/u.exec(next)![0].length
+
+  if (end === last.length) return false
+
+  return [...all.matchAll(BEGUN)].some(
+    ({ index }) => index >= start && index < last.length && mayBegin(all.slice(index, end)),
   )
 }
 
@@ -80,8 +80,8 @@ function commonPrefix(a: string, b: string): string {
  * `text` without its tokens. A token may also begin where a piece did, `left` characters
  * from the end, though the text before it runs into it. `starts` has the earliest first.
  */
-function withoutTokens(text: string, starts: readonly number[], arriving = false): string {
-  const whole = redactSignedTokens(text, { arriving })
+function withoutTokens(text: string, starts: readonly number[]): string {
+  const whole = redactSignedTokens(text)
 
   if (starts.length === 0) return whole
 
@@ -90,7 +90,7 @@ function withoutTokens(text: string, starts: readonly number[], arriving = false
   for (const left of starts) {
     const at = text.length - left
     const rest = text.slice(at)
-    const clean = redactSignedTokens(rest, { arriving })
+    const clean = redactSignedTokens(rest)
 
     // A token found earlier may be the one that goes on here.
     if (at <= same && clean !== rest) return redactSignedTokens(text.slice(0, at)) + clean
@@ -113,8 +113,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   // Where a piece began that may be the start of a token, counted from the end of `held`.
   // Its first character may be sent already.
   let starts: number[] = []
-  // The rest of a replaced run is dropped, up to its end.
-  let dropping = false
+  const replaced = replacedRun()
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
   const consume = (value: string, remember = true) => {
     let from = 0
@@ -155,24 +154,18 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     // Within a turn, an escape may go on in the next text and end right before a token.
     sent = between ? (context + safe).slice(-SENT_CHARS) : ''
     starts = []
-    dropping = false
-  }
-  const withoutRun = (text: string): string => {
-    const end = runEnd(text)
-
-    dropping = end === text.length
-
-    return text.slice(end)
+    if (!between) replaced.clear()
   }
   /** Sends a marker for the held run, which goes on in `text`, and returns what follows it. */
   const replaceRun = (text: string): string => {
+    replaced.begin(held)
     held = ''
     starts = []
     replaceOwners(MARKER.length)
     consume(MARKER)
     sent = ''
 
-    return withoutRun(text)
+    return replaced.after(text)
   }
 
   return {
@@ -181,12 +174,14 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       interrupted = true
     },
     push(piece: string, metadata?: PreviewTextMetadata) {
+      const startsAfresh = piece.length > 0 && (interrupted || metadata?.messageId !== messageId)
+
+      if (startsAfresh) replaced.boundary()
+      const rest = replaced.after(piece)
       // A whole token is replaced even when the previous piece ends in a letter.
-      let text = redactSignedTokens(piece, { arriving: true })
+      let text = redactSignedTokens(rest)
 
-      if (dropping) text = withoutRun(text)
-      const startsAfresh = text.length > 0 && (interrupted || metadata?.messageId !== messageId)
-
+      replaced.note(rest, text)
       if (startsAfresh) {
         const lasts = [sent + held, ...starts.map((left) => (sent + held).slice(-left))]
 
@@ -209,7 +204,9 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       const raw = sent + held + text
 
       if (starts.length > 0) starts = starts.filter((left) => mayBegin(raw.slice(-left)))
-      const all = withoutTokens(raw, starts, true)
+      const all = withoutTokens(raw, starts)
+
+      replaced.note(raw, all)
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)

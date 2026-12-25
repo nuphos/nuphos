@@ -545,8 +545,27 @@ test('a token split around a tool call is caught wherever it is split', () => {
         live.deliver(between['a tool call']!)
         live.deliver(say[kind](`${next.slice(at)} done`))
         live.flush()
-        expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(/^see [en]?\|agent\|\[redacted\] done$/u)
+        expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(
+          /^see (?:[en]?\|agent\|\[redacted\]|[en]?\[redacted\]\|agent\|) done$/u,
+        )
       }
+})
+
+test('a token right after another is caught when a tool call splits it at any point', () => {
+  for (const kind of ['text', 'thought'] as const)
+    for (const first of [token, skills])
+      for (const next of [token, skills, delegated])
+        for (let at = 1; at < next.length; at++)
+          for (const pieces of [[first, next.slice(0, at)], [first + next.slice(0, at)]]) {
+            const { live, emitted } = collect()
+
+            for (const piece of ['see ', ...pieces]) live.deliver(say[kind](piece))
+            live.deliver(between['a tool call']!)
+            live.deliver(say[kind](`${next.slice(at)} done`))
+            live.flush()
+            expect(emitted()).not.toContain(next.slice(-12))
+            expect(emitted().replaceAll(/[<>]/gu, '')).toEndWith(' done')
+          }
 })
 
 test('a runtime snapshot that ends the turn releases held text first', () => {
@@ -681,4 +700,59 @@ test('a token that begins right after a letter inside a piece is caught', () => 
 
           expect([`x[redacted]${after}`, `x${next[0]}[redacted]${after}`]).toContain(shown)
         }
+})
+
+test('a run that mixes tokens with other text is caught, split at every point', () => {
+  const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+  const runs = [
+    `eyJa.b.c-${skills}`,
+    `${foreign}.${skills}`,
+    `eyJa.b.${token}`,
+    `${skills}x${token}`,
+    `${skills}eyJa${token}`,
+    `${token}nuphos-${skills}_1`,
+    `${skills}.${delegated}-${foreign}`,
+  ]
+
+  for (const kind of ['agent_message_chunk', 'agent_thought_chunk'])
+    for (const run of runs)
+      for (let at = 0; at <= run.length; at++) {
+        const shown = streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`], kind)
+
+        expect(shown.replaceAll(/[<>]/gu, '')).toEndWith(' done')
+        for (const each of [token, skills, delegated])
+          expect(shown.replaceAll(/[<>]/gu, '')).not.toContain(each.slice(-12))
+      }
+})
+
+test('text that goes on with a replaced run is dropped, and the next message is not', () => {
+  for (const next of [token, skills, delegated]) {
+    const { live, emitted } = collect()
+
+    for (const text of [`see ${next}`, 'abc', '_1', ', then'])
+      live.deliver({ kind: 'text', text, messageId: 'm1' })
+    live.deliver({ kind: 'text', text: ` ${next}`, messageId: 'm1' })
+    live.deliver({ kind: 'text', text: 'Next message', messageId: 'm2' })
+    live.deliver({ kind: 'text', text: ` ${next}`, messageId: 'm2' })
+    live.deliver(between['a tool call']!)
+    live.deliver({ kind: 'text', text: 'After the call', messageId: 'm2' })
+    live.flush()
+    expect(emitted()).toBe(
+      'see [redacted], then [redacted]Next message [redacted]|agent|After the call',
+    )
+  }
+})
+
+test('a sentence that ends right after a token keeps its period', () => {
+  for (const next of [token, skills, delegated])
+    expect(streamFrames([`see ${next}`, '.', ' Done.'])).toBe('see [redacted]. Done.')
+})
+
+test('a run that goes on for a long time stays quick', () => {
+  const { live, emitted } = collect()
+
+  live.deliver({ kind: 'text', text: skills })
+  for (let i = 0; i < 20_000; i++) live.deliver({ kind: 'text', text: 'eyJ.' })
+  live.flush()
+  expect(emitted()).toBe('[redacted]')
 })
