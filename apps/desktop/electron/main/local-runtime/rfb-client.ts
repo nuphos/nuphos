@@ -6,8 +6,9 @@ export type RfbScreen = {
   /** RGBA pixels of one changed area; the screen is asked for more once what this returns is settled. */
   rect?: (x: number, y: number, width: number, height: number, rgba: Buffer) => Promise<void> | void
   /**
-   * Where set, the screen is asked for H.264 instead of pixels (Open H.264, which a Mac's screen
-   * host sends): one access unit in Annex B, and the next is asked for once what this returns is settled.
+   * Where set, the screen is asked for H.264 (Open H.264, which a Mac's screen host sends): one
+   * access unit in Annex B, and the next is asked for once what this returns is settled. A screen
+   * that has no H.264, such as Xvnc, sends Raw pixels to `rect` all the same.
    */
   h264?: (unit: Buffer) => Promise<void> | void
 }

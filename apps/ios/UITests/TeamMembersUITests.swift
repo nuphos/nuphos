@@ -78,7 +78,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons["leave-team"].tap()
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         let bar = app.navigationBars["Team members"]
-        let close = bar.buttons["Done"]
+        let close = bar.buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout: 2))
         XCTAssertFalse(close.isEnabled, "Closing early would reload teams before the leave request finishes")
         bar.swipeDown()
@@ -95,7 +95,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(app.staticTexts["You're the only administrator. Make someone else an administrator first."].waitForExistence(timeout: 5))
         let bar = app.navigationBars["Team members"]
-        bar.buttons["Done"].tap()
+        bar.buttons["Close"].tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 3))
     }
 

@@ -48,7 +48,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'messaging',
     label: t('Communication'),
-    catalog: ['slack', 'discord', 'lark', 'whatsapp', 'resend'],
+    catalog: ['slack', 'discord', 'lark', 'whatsapp', 'google-meet', 'resend'],
   },
   {
     id: 'project-management',

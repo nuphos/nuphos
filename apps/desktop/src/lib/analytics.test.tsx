@@ -144,6 +144,24 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.ok(names().includes('renderer_error'))
   assert.ok(!names().includes('$exception'), JSON.stringify(names()))
 
+  // An unbound cloud account page: the identifiers in the backend's error text
+  // stay out of the event.
+  analytics.trackError({
+    source: 'toast',
+    phase: 'api_error',
+    message: 'Cloud account unavailable',
+    description: 'account 123456789012 is not bound; arn:aws:iam::123456789012:role/Example',
+  })
+  await settle()
+  const rendererErrors = events.filter((event) => event.event === 'renderer_error')
+
+  assert.equal(rendererErrors.length, 2)
+  assert.ok(
+    !JSON.stringify(rendererErrors).includes('123456789012'),
+    JSON.stringify(rendererErrors),
+  )
+  assert.match(JSON.stringify(rendererErrors.at(-1)), /account \[redacted_id\] is not bound/)
+
   // Debugging telemetry skips person processing; product events keep it.
   analytics.track('agent_end_effects_deferred', { stream_id: 'st1' })
   await settle()
@@ -165,4 +183,134 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   await settle()
   assert.deepEqual(events, [])
   assert.deepEqual(requests, [])
+})
+
+test('a captured exception leaves the app with its message and stack redacted', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+  // A fake key built at runtime, so no key-shaped literal sits in the source.
+  const fakeKey = `sk-${'fake0123'.repeat(6)}`
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  const error = new Error(`Missing environment variable: \`${fakeKey}\``)
+
+  analytics.captureRendererException(error, { kind: 'window_error' })
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const exceptionList = JSON.stringify(exceptions[0].properties?.$exception_list)
+
+  assert.ok(exceptionList.includes('[redacted_key]'), exceptionList)
+  assert.ok(!JSON.stringify(exceptions).includes(fakeKey), exceptionList)
+  // The caller's error is left as it was.
+  assert.ok(error.message.includes(fakeKey))
+})
+
+test('a captured exception leaves the app without identifiers or local paths', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  const detail =
+    'role arn:aws:iam::123456789012:role/demo in 123456789012, ' +
+    'open /Users/jane/secret/config.json from file:///Users/jane/app/main.js'
+
+  analytics.captureRendererException(new Error(detail, { cause: new Error(detail) }))
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const list = exceptions[0].properties?.$exception_list as { value: string }[]
+  const redacted = 'role [redacted_arn] in [redacted_id], open [redacted_path] from [redacted_path]'
+
+  assert.deepEqual(
+    list.map(({ value }) => value),
+    [redacted, redacted],
+  )
+})
+
+test('the component stack sent with an exception is redacted', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+  // A fake key built at runtime, so no key-shaped literal sits in the source.
+  const fakeKey = `sk-${'fake0123'.repeat(6)}`
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  analytics.captureRendererException(new Error('render failed'), {
+    kind: 'react_render_error',
+    componentStack: `\n    at Panel (http://localhost:5173/src/Panel.tsx?t=${fakeKey}:1:1)`,
+  })
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const componentStack = String(exceptions[0].properties?.componentStack)
+
+  assert.ok(!componentStack.includes(fakeKey), componentStack)
+  assert.ok(componentStack.includes('at Panel ('), componentStack)
+})
+
+test('a pageview of a route template leaves the app without ids, paths or a visited address', async () => {
+  const analytics = await import('./analytics')
+  const { emptyNavigation, pageLocationForNavigation, routeTemplate } = await import('./appRoutes')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const pageviews: { properties?: Record<string, unknown> }[] = []
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$pageview') pageviews.push(event)
+  })
+
+  const team = { kind: 'team', teamId: 'team1' } as const
+  const aws = { kind: 'aws-account', teamId: 'team1', accountId: '682033483399' } as const
+  const pages = [
+    emptyNavigation(team, 'team.files', { filter: '/workspace/payroll.md' }),
+    emptyNavigation(team, 'team.browser', { browserUrl: 'https://example.com/?q=private' }),
+    emptyNavigation(aws, 'aws.s3', {
+      s3Detail: { bucket: 'payroll-bucket', region: '', prefix: 'exports/2026/' },
+    }),
+  ]
+
+  for (const nav of pages) {
+    analytics.trackPageview(routeTemplate(() => pageLocationForNavigation(nav)))
+  }
+  await settle()
+
+  assert.deepEqual(
+    pageviews.map((event) => [event.properties?.$current_url, event.properties?.pathname]),
+    [
+      ['/teams/:param/files', '/teams/:param/files'],
+      ['/teams/:param/browser', '/teams/:param/browser'],
+      [
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+      ],
+    ],
+  )
+  const reported = JSON.stringify(pageviews)
+
+  for (const part of ['team1', '682033483399', 'payroll', 'exports', 'example.com', 'private']) {
+    assert.ok(!reported.includes(part), reported)
+  }
 })

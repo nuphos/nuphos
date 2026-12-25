@@ -17,6 +17,8 @@ description: "跨 AWS、GCP 等平台的虛擬機器、無伺服器服務與直�
 
 直接在 Nuphos 內開啟連到 VM（EC2、Lightsail、GCE 或 Zeabur 伺服器）的 shell，不需要自己管理金鑰。
 
+這個 shell 由你自己在 App 中開啟。[Agent 權杖](/zh-Hant/developers/cli)無法開啟它；代理要在執行個體上工作時，會使用已連接雲端本身的工具，例如 AWS Systems Manager 或 `gcloud compute ssh`。
+
 ## 連接埠轉送
 
 把本機連接埠轉送到遠端服務（例如私有網路中的資料庫），就能從你的電腦連線到它。使用中的轉送會顯示在底部狀態列，讓你隨時知道開著哪些連線。

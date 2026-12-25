@@ -44,6 +44,8 @@ mock.module('./BotPersonaField', () => ({
 }))
 
 const dom = new Window()
+
+Object.assign(dom, { api: { apiUrlSync: () => 'https://api.example.test/v1' } })
 const browser: Record<string, unknown> = {
   window: dom,
   navigator: dom.navigator,
@@ -169,6 +171,9 @@ test('the picker shows the photo a Bot wears, or its character', async () => {
   await photo.unmount()
   const character = await render({ avatar: '07-ada.svg' })
 
-  assert.equal(picker(character.container)?.getAttribute('data-src'), '/bot-avatars/07-ada.svg')
+  assert.equal(
+    picker(character.container)?.getAttribute('data-src'),
+    'https://api.example.test/bot-faces/07-ada.svg',
+  )
   await character.unmount()
 })

@@ -11,6 +11,7 @@ on:
       - Release iOS
       - Release CLI
       - Android release artifacts
+      - Android auto release
       - Release runtime
       - Build runtime image
     types: [completed]

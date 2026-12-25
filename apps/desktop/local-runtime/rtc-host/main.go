@@ -5,12 +5,17 @@
 //	in  'c'  the viewer's ICE servers as JSON: starts the peer connection, whose offer comes out
 //	in  's'  a signal from the viewer as JSON: its answer or a candidate
 //	in  'v'  one H.264 access unit in Annex B, as the screen host encoded it
+//	in  'z'  the screen's new size: a 16-bit width and height
+//	in  'r'  a changed rectangle: 16-bit x, y, width and height, then its RGBX pixels
+//	in  'e'  the end of a screen update: its picture is encoded and sent as one 'v' would be
 //	out 't'  a text for the viewer's stream: {"rtc":…} to signal, {"input":…} for an input event
 //	out 'w'  the screen may send its next frame: one for each 'v', once the link has room for it
 //	out 'k'  the next frame must be a keyframe
 //	out 'q'  the RFB quality level, one byte 0-9, whose bitrate the link has room for
 //
-// The units go into RTP as they are (RFC 6184): the screen is encoded once, by the screen host.
+// The units go into RTP as they are (RFC 6184): the screen is encoded once, by the screen host,
+// or where it sends pixels ('z', 'r', 'e'), by OpenH264 here (openh264.go). That takes the
+// library's path as the one argument; `rtc-host openh264 <dir>` fetches it there and prints it.
 // Lost packets are sent again (NACK, RTX) or the picture restarts on a keyframe (PLI, FIR), and
 // the bitrate follows the send-side estimate made from transport-wide feedback (TWCC, GCC).
 package main
@@ -179,6 +184,21 @@ func (p *pacer) want() {
 	}
 	p.owed = false
 	p.out.send('w', nil)
+}
+
+// skip is an update that changed nothing worth sending: the screen may send its next.
+func (p *pacer) skip() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.owed = true
+	p.want()
+}
+
+// target is the bitrate to encode at and whether the next frame must be a keyframe.
+func (p *pacer) target() (int, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return levels[p.level], p.needKey
 }
 
 // lost asks for a keyframe for a viewer whose picture broke, unless one is asked for and not come,
@@ -431,15 +451,49 @@ func (p *peer) signal(data []byte) error {
 	return nil
 }
 
-// run serves one viewer until Nuphos Desktop closes stdin.
-func run(in io.Reader, w io.Writer, quit func()) error {
+// encode sends the screen's picture as it is now.
+func (p *peer) encode(e *encoder, picture *picture) error {
+	if picture.width == 0 {
+		return errors.New("pixels before a size")
+	}
+	picture.convert()
+	bitrate, key := p.pacer.target()
+	if err := e.start(picture.width, picture.height, bitrate); err != nil {
+		return err
+	}
+	unit, err := e.encode(picture, key)
+	if err != nil {
+		return err
+	}
+	if unit == nil {
+		p.pacer.skip()
+	} else {
+		p.pacer.frame(unit)
+	}
+	return nil
+}
+
+// run serves one viewer until Nuphos Desktop closes stdin; a screen that sends pixels needs the
+// OpenH264 at library.
+func run(in io.Reader, w io.Writer, quit func(), library string) error {
 	o := &out{w: w, quit: quit}
 	p := &peer{out: o, pacer: &pacer{out: o, bitrate: startBitrate, level: level(startBitrate)}}
+	var e *encoder
+	picture := &picture{}
 	defer func() {
 		if p.pc != nil {
 			_ = p.pc.Close()
 		}
+		if e != nil {
+			e.close()
+		}
 	}()
+	if library != "" {
+		var err error
+		if e, err = newEncoder(library); err != nil {
+			return err
+		}
+	}
 	head := make([]byte, 5)
 	for {
 		if _, err := io.ReadFull(in, head); err != nil {
@@ -468,6 +522,27 @@ func run(in io.Reader, w io.Writer, quit func()) error {
 			if p.pc != nil && len(payload) > 0 {
 				p.pacer.frame(payload)
 			}
+		case 'z':
+			if len(payload) != 4 {
+				return errors.New("a size of a wrong length")
+			}
+			// A screen that sends H.264 has no picture here to size.
+			if e != nil {
+				picture.resize(int(binary.BigEndian.Uint16(payload)), int(binary.BigEndian.Uint16(payload[2:])))
+			}
+		case 'r':
+			if len(payload) < 8 {
+				return errors.New("a rectangle of a wrong length")
+			}
+			at := func(i int) int { return int(binary.BigEndian.Uint16(payload[i:])) }
+			err = picture.paint(at(0), at(2), at(4), at(6), payload[8:])
+		case 'e':
+			if e == nil {
+				return errors.New("pixels with no OpenH264")
+			}
+			if p.pc != nil {
+				err = p.encode(e, picture)
+			}
 		default:
 			err = fmt.Errorf("an unknown frame %q", head[4])
 		}
@@ -478,7 +553,20 @@ func run(in io.Reader, w io.Writer, quit func()) error {
 }
 
 func main() {
-	if err := run(os.Stdin, os.Stdout, func() { os.Exit(0) }); err != nil {
+	if len(os.Args) == 3 && os.Args[1] == "openh264" {
+		path, err := fetchOpenH264(os.Args[2], openh264Site)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rtc-host:", err)
+			os.Exit(1)
+		}
+		fmt.Println(path)
+		return
+	}
+	library := ""
+	if len(os.Args) == 2 {
+		library = os.Args[1]
+	}
+	if err := run(os.Stdin, os.Stdout, func() { os.Exit(0) }, library); err != nil {
 		fmt.Fprintln(os.Stderr, "rtc-host:", err)
 		os.Exit(1)
 	}

@@ -76,10 +76,14 @@ class FakeUpdater extends EventEmitter {
   }
 
   quitAndInstall() {
-    this.log.push('quit')
+    // What the relaunched copy inherits.
+    this.log.push(
+      process.env.NUPHOS_UPDATE_RELAUNCH === '1' ? 'quit' : 'quit without the relaunch mark',
+    )
   }
 }
 
+const markAppQuitting = mock.fn()
 let fake: FakeUpdater
 let updater: typeof UpdaterModule
 let loads = 0
@@ -115,7 +119,7 @@ before(() => {
   mock.module('../analytics.ts', {
     namedExports: { captureMain: mock.fn(), captureMainException: mock.fn() },
   })
-  mock.module('./window-session.ts', { namedExports: { markAppQuitting: mock.fn() } })
+  mock.module('./window-session.ts', { namedExports: { markAppQuitting } })
   // The idle restart polls powerMonitor once a minute; these tests restart by hand.
   mock.module('./auto-update-electron.ts', { namedExports: { startAutoInstall: mock.fn() } })
 })
@@ -124,6 +128,7 @@ beforeEach(() => {
   cloud = true
   running = '0.113.0'
   rmSync(restartFile, { force: true })
+  markAppQuitting.mock.resetCalls()
 })
 
 /** A fresh app launch: a new updater module, its events wired, one poll run. */
@@ -171,6 +176,29 @@ test('restart with no check, download or Squirrel staging in flight', async () =
 
   assert.deepEqual(fake.log, ['quit'])
   assert.equal(recordedRestart(), '0.113.1')
+})
+
+test('a restart that does not quit leaves no relaunch mark behind (#7907)', async () => {
+  await launchWithReadyUpdate()
+  updater.installUpdate()
+
+  assert.equal(process.env.NUPHOS_UPDATE_RELAUNCH, undefined)
+})
+
+test('the restart marks the app as quitting ahead of the quit only where windows close first (#7907)', async () => {
+  await launchWithReadyUpdate()
+  updater.installUpdate()
+  assert.equal(markAppQuitting.mock.callCount(), 1, 'macOS: Squirrel closes the windows first')
+
+  markAppQuitting.mock.resetCalls()
+  Object.defineProperty(process, 'platform', { value: 'linux' })
+  try {
+    await launchWithReadyUpdate()
+    updater.installUpdate()
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+  }
+  assert.equal(markAppQuitting.mock.callCount(), 0, 'before-quit marks it, and only if it quits')
 })
 
 test('a check while an update is ready, with nothing newer, leaves it on offer', async () => {

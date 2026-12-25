@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 const configSchema = z
   .object({
@@ -54,11 +54,8 @@ export const triggerHistoryResponseSchema = z.object({
   changes: z.array(triggerChangeSchema).describe('Newest first, at most 200. Never removed.'),
 })
 
-export const triggerHistoryApiOperations = [
-  {
-    operationId: 'agent.triggerHistory.list',
-    method: 'get',
-    path: '/agent/triggers/history',
+export const triggerHistoryApiOperations = {
+  'agent.triggerHistory.list': {
     tags: ['Triggers'],
     summary: 'List who created, changed or deleted Triggers',
     description:
@@ -72,4 +69,4 @@ export const triggerHistoryApiOperations = [
     }),
     responseSchema: triggerHistoryResponseSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

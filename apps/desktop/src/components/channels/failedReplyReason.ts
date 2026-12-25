@@ -13,6 +13,7 @@ export type FailedReplyCause =
   | 'provider_unreachable'
   | 'usage_limit'
   | 'auth'
+  | 'plan_lapsed'
   | 'other'
 
 // A notice may follow the adapter's `Internal error: ` or a `> ` line, not only start the text.
@@ -24,7 +25,7 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   ],
   [
     'model_unavailable',
-    /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist/iu,
+    /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu,
   ],
   [
     'agent_cli_unstartable',
@@ -43,9 +44,15 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   [
     'auth',
     new RegExp(
-      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b)`,
+      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)`,
       'u',
     ),
+  ],
+  // Claude Code signed in with a Claude subscription it can no longer use: signing in again does
+  // not renew it.
+  [
+    'plan_lapsed',
+    new RegExp(String.raw`${LEAD}Claude Code can['’]t use your Claude subscription\b`, 'u'),
   ],
 ]
 
@@ -67,6 +74,8 @@ export function failedReplyReason(cause: FailedReplyCause): string {
       return t('Usage limit reached')
     case 'auth':
       return t('The API key or sign-in was rejected')
+    case 'plan_lapsed':
+      return t('The Claude plan has ended or has a payment past due')
     case 'other':
       return t('Something went wrong')
   }

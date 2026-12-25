@@ -10,6 +10,8 @@
 // a part that can restart at each position of a long run (a key-name suffix,
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
+import { atTokenStart } from './token-start'
+
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -34,6 +36,10 @@ const messages = {
   },
 }
 
+// A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
+const prefixedKey = (prefix: string) =>
+  atTokenStart(new RegExp(String.raw`sk-(?:${prefix})-(?=[a-z_-]{0,64}[A-Z0-9])[\w-]{20,}`, 'dg'))
+
 // Unambiguous token shapes: safe to apply to any text without hiding prose,
 // ids or commit hashes the way the contextual rules and entropy sweep can.
 const TOKEN_SHAPES: Shape[] = [
@@ -44,42 +50,58 @@ const TOKEN_SHAPES: Shape[] = [
     pattern:
       /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY-----/dg,
   },
-  { kind: 'aws-access-key-id', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg },
+  { kind: 'aws-access-key-id', pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg) },
   // The secret key and session token have no shape of their own, so they are
   // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
   // backslash may precede a quote: callers also scan JSON-encoded text.
   {
     kind: 'aws-secret',
-    pattern:
-      /\b(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+    pattern: atTokenStart(
+      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+    ),
     group: 1,
   },
   // A session token printed on its own: STS tokens begin with a fixed prefix.
-  { kind: 'aws-secret', pattern: /\b(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg },
+  {
+    kind: 'aws-secret',
+    pattern: atTokenStart(/(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg),
+  },
   // PostHog personal API keys and feature flag secure keys (phc_ is public).
-  { kind: 'posthog-key', pattern: /\bph[sx]_[A-Za-z0-9]{30,}\b/dg },
+  { kind: 'posthog-key', pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}\b/dg) },
   // An unbounded header starts only at the head of a token run: from every
   // `eyJ` inside one (as in `eyJ-eyJ-...`) the scan would re-read the run,
   // which is quadratic. After a hyphen (`session-<jwt>`) the header is capped
   // instead, well above a real one, so each restart reads a bounded span.
   {
     kind: 'jwt',
-    pattern: /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+    pattern: atTokenStart(
+      /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+      '(?<![A-Za-z0-9_-])',
+    ),
   },
   {
     kind: 'jwt',
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
-  { kind: 'nuphos-token', pattern: /\bnu[ps]_[A-Za-z0-9_-]{20,}/dg },
-  { kind: 'github-token', pattern: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/dg },
-  { kind: 'slack-token', pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/dg },
+  { kind: 'nuphos-token', pattern: atTokenStart(/nu[ps]_[A-Za-z0-9_-]{20,}/dg) },
+  // Supabase access tokens, personal and OAuth, and secret API keys (sb_publishable_ is public).
+  {
+    kind: 'supabase-key',
+    pattern: atTokenStart(/(?:sbp_(?:oauth_)?|sb_secret_)[A-Za-z0-9_-]{20,}/dg),
+  },
+  { kind: 'github-token', pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}\b/dg) },
+  { kind: 'slack-token', pattern: atTokenStart(/xox[baprs]-[A-Za-z0-9-]{10,}\b/dg) },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
-  { kind: 'instabox-api-key', pattern: /\bibk_[A-Za-z0-9]{52}\b/dg },
+  { kind: 'instabox-api-key', pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}\b/dg) },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.
   // Trailing -/_ segments belong to the key; stopping at the first one would
   // leave a suffix too short for the entropy sweep to catch.
-  { kind: 'api-key', pattern: /\bsk-[A-Za-z0-9]{20,}(?:[-_][A-Za-z0-9]+)*/dg },
+  { kind: 'api-key', pattern: atTokenStart(/sk-[A-Za-z0-9]{20,}(?:[-_][A-Za-z0-9]+)*/dg) },
+  // The prefixes OpenAI, Anthropic and OpenRouter issue keys under, named as the preset names them.
+  { kind: 'openai', pattern: prefixedKey('proj|svcacct|admin') },
+  { kind: 'anthropic', pattern: prefixedKey(String.raw`ant-[a-z]{2,12}\d{0,4}`) },
+  { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`) },
 ]
 
 const PEM_HEADER: Shape = {

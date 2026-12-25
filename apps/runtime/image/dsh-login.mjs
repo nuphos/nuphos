@@ -9,7 +9,7 @@
 // OAuth callback, and dsh-sign-in.mjs, which asks DSH's own services to sign in. DSH
 // writes the credential to `$DSH_HOME/.credentials.yaml`; no frame carries it.
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -17,6 +17,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { cmdShell } from './cmd-shell.mjs'
+import { setDefaultProvider } from './dsh-auth.mjs'
 import { pastedAddress } from './opencode-login.mjs'
 import { networkEnv } from './network-env.mjs'
 
@@ -31,28 +32,6 @@ const METHODS = [
   { value: 'api-key', label: 'DeepSeek API key' },
   { value: 'opencode-go', label: 'OpenCode Go API key' },
 ]
-// The `acp` profile starts every session on the DeepSeek API-key route; the other
-// sign-ins need their own. pi-ai's OpenCode Go route is dormant until a patch declares it.
-const PROFILE_PATCHES = {
-  'api-key': '[]\n',
-  account: `# Written by Nuphos after a DeepSeek account sign-in.
-- id: acp
-  config:
-    provider: deepseek-account
-    model: deepseek-v4-pro
-`,
-  'opencode-go': `# Written by Nuphos after an OpenCode Go sign-in.
-- id: llm-pi-ai
-  config:
-    providers:
-      opencode-go:
-        apiKeyEnv: OPENCODE_API_KEY
-- id: acp
-  config:
-    provider: opencode-go
-    model: kimi-k3
-`,
-}
 const KEY_PROMPTS = {
   'api-key': { message: 'DeepSeek API key', placeholder: 'sk-…' },
   'opencode-go': { message: 'OpenCode Go API key' },
@@ -76,13 +55,6 @@ export function signInPatch({ plugin, port }) {
 ${server}    - id: nuphos-sign-in
       name: ${JSON.stringify(plugin)}
 `
-}
-
-/** Points the `acp` profile at the route of the sign-in `method`. */
-export async function setDefaultProvider(dshHome, method) {
-  const file = join(dshHome, 'profiles', 'acp', 'cordis.patch.yml')
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-  await writeFile(file, PROFILE_PATCHES[method], { mode: 0o600 })
 }
 
 function freePort() {
@@ -202,7 +174,7 @@ export async function runDshLogin({
   } finally {
     dsh.stop()
   }
-  await setDefaultProvider(dshHome, method)
+  setDefaultProvider(dshHome, method)
   emit({ type: 'authenticated' })
 }
 

@@ -75,6 +75,7 @@ struct AgentDetailView: View {
                     get: { current.status == .active },
                     set: { update(["status": .string($0 ? "active" : "disabled")]) }
                 ))
+                .tint(Theme.toggleOn)
             }
             Section {
                 Button("Remove Runtime", role: .destructive) { confirmRemoval = true }
@@ -89,9 +90,7 @@ struct AgentDetailView: View {
         .confirmationDialog("Remove \(current.label)?", isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button("Remove Runtime", role: .destructive) { remove() }
         } message: {
-            Text(current.kind == "managed"
-                ? "This stops the runtime and permanently deletes its files and sign-in. Your tasks' history stays in Nuphos."
-                : "This disconnects the runtime. Your tasks stay in Nuphos.")
+            Text("This disconnects the runtime. Your tasks stay in Nuphos.")
         }
     }
 

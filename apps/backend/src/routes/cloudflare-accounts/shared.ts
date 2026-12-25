@@ -8,6 +8,12 @@ import { parseObjectId } from '@/lib/objectid'
 import type { CloudflareAccountHandle } from '@/lib/byos/cloudflare'
 import type { R2S3Handle } from '@/lib/byos/cloudflare-r2'
 import type { CloudflareAccountVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
+
+export type CloudflareAccountRouter = Router<
+  '/teams/:teamId/cloudflare-accounts/:accountId',
+  { Variables: CloudflareAccountVariables }
+>
 
 export const cloudflareIdSchema = z
   .string()

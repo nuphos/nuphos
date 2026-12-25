@@ -11,8 +11,7 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { parseNameParam, r2S3HandleFor, requireQueryKey } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const r2PutObjectSchema = z
   .object({
@@ -22,10 +21,8 @@ const r2PutObjectSchema = z
   })
   .strict()
 
-export function registerCloudflareR2ObjectRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/r2/buckets/:bucketName/objects', async (c) => {
+export function registerCloudflareR2ObjectRoutes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.r2.buckets.objects.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const prefix = c.req.query('prefix') ?? ''
     const cursor = c.req.query('cursor') ?? null
@@ -34,7 +31,7 @@ export function registerCloudflareR2ObjectRoutes(
     return c.json(listing)
   })
 
-  accountScoped.get('/r2/buckets/:bucketName/objects/download', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.objects.download.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const key = requireQueryKey(c)
     const url = await getR2ObjectDownloadUrl(r2S3HandleFor(c), bucketName, key)
@@ -42,7 +39,7 @@ export function registerCloudflareR2ObjectRoutes(
     return c.json({ url })
   })
 
-  accountScoped.get('/r2/buckets/:bucketName/objects/preview', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.objects.preview.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const key = requireQueryKey(c)
     const preview = await getR2ObjectTextPreview(r2S3HandleFor(c), bucketName, key)
@@ -50,8 +47,8 @@ export function registerCloudflareR2ObjectRoutes(
     return c.json(preview)
   })
 
-  accountScoped.post(
-    '/r2/buckets/:bucketName/objects',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.objects.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', r2PutObjectSchema),
     async (c) => {
@@ -65,8 +62,8 @@ export function registerCloudflareR2ObjectRoutes(
     },
   )
 
-  accountScoped.delete(
-    '/r2/buckets/:bucketName/objects',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.objects.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')

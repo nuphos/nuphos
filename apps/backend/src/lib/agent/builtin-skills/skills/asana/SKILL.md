@@ -29,7 +29,7 @@ set -o pipefail   # so a failed curl piped into python3 fails the step, not sile
 # 1. Discover the Asana accounts the team has bound. --fail-with-body makes a
 # 401/403/5xx exit non-zero (still printing the error body) so a bad listing
 # doesn't look successful.
-ac() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/asana-accounts | python3 -m json.tool
 # → { "accounts": [ { "id": "<bindingId>", "accountName": "Jane Doe",
 #       "accountEmail": "jane@acme.com", "accountGid": "<gid>", ... } ] }
@@ -44,15 +44,17 @@ bash skills/asana/scripts/setup-credentials.sh "$TEAM" "$BINDING" && source ~/.a
 # --fail-with-body makes curl exit non-zero on 4xx/5xx while still printing
 # Asana's JSON error body, so a failed mutation surfaces an error instead of
 # looking successful. Run `set -o pipefail` first if you pipe the output.
-asana() {
+asana() (
   # usage: asana <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
+  printf 'Authorization: Bearer %s\n' "$ASANA_ACCESS_TOKEN" >"$h"
   curl -sS --fail-with-body -X "$method" \
     "${ASANA_API_BASE_URL:-https://app.asana.com/api/1.0}$path" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$ASANA_ACCESS_TOKEN") \
+    -H "@$h" \
     -H "Accept: application/json" \
     -H "Content-Type: application/json" "$@"
-}
+)
 
 # 4. Pick a workspace — most operations are scoped to one.
 asana GET "/workspaces" | python3 -m json.tool   # → data[].gid, data[].name
@@ -64,8 +66,8 @@ admin needs to connect Asana first (Cloud → Integrations → Add → Asana). Y
 cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot), or enable a different account. **404** means the binding was deleted — re-list accounts. The
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different account. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the binding was deleted — re-list accounts. The
 access token is short-lived; re-run `setup-credentials.sh` if a call later
 returns 401 (the backend mints a fresh one).
 
@@ -180,7 +182,7 @@ asana GET "/workspaces/$WORKSPACE/typeahead?resource_type=task&query=$(python3 -
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors.
 - `404` from `setup-credentials.sh` — account binding was removed; re-list.
 - `401` from an Asana call — the access token lapsed mid-session; re-run
   `setup-credentials.sh` (the backend refreshes it) and `source` the env again.

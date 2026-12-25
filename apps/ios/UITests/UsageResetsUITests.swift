@@ -17,7 +17,7 @@ final class UsageResetsUITests: XCTestCase {
         var listed = responses[runtimes] as! [String: Any], body = listed["body"] as! [String: Any]
         body["runtimes"] = (body["runtimes"] as! [Any]) + [[
             "id": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
-            "label": "Cloud Claude Code", "status": "active", "kind": "managed",
+            "label": "Cloud Claude Code", "status": "active", "kind": "development",
         ]]
         listed["body"] = body
         responses[runtimes] = listed
@@ -43,9 +43,9 @@ final class UsageResetsUITests: XCTestCase {
         XCTAssertTrue(computers.waitForExistence(timeout: 10), "No Computers & runtimes on the toolbar")
         computers.tap()
 
-        // The 5-hour window is the tightest, so the row names its reset, in hours.
+        // The 5-hour window is the tightest, so the compact row names its reset, in hours (#7882 dropped "left" and "resets in").
         let row = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "62% left · resets in 3h ")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@", "62% · 3h ")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "The Runtimes row does not say when its usage resets")
         attach(app, "usage-resets-runtimes")
 

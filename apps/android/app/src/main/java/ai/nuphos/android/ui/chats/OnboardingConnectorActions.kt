@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -10,12 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -263,28 +263,28 @@ internal fun OnboardingConnectorActions(
     }
 
     choosing?.let { connector ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { choosing = null },
             title = { Text(stringResource(R.string.onboarding_connector_choose)) },
             text = {
-                androidx.compose.foundation.layout.Column {
-                    for (item in choices) TextButton(onClick = {
+                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    for (item in choices) NuphosDialogButton(onClick = {
                         choosing = null
                         if (active == null) { active = connector.key; scope.launch { grant(item, connector) } }
                     }) { Text(item.label) }
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosing = null }) { Text(stringResource(R.string.onboarding_connector_cancel)) } },
+            // The choices are the actions, so Cancel is the only button at the foot.
+            confirmButton = { NuphosDialogButton(onClick = { choosing = null }) { Text(stringResource(R.string.onboarding_connector_cancel)) } },
         )
     }
 
     failure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.onboarding_connector_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(R.string.onboarding_connector_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { failure = null }) { Text(stringResource(R.string.onboarding_connector_ok)) } },
         )
     }
 }

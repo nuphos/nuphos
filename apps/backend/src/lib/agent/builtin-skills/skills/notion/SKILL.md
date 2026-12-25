@@ -34,14 +34,16 @@ bash skills/notion/scripts/setup-credentials.sh <teamId> <integrationId>
 source ~/.notion/nuphos.env
 
 # 2. Helper for Notion REST calls. Notion requires the Notion-Version header.
-notion() {
+notion() (
   # usage: notion <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
+  printf 'Authorization: Bearer %s\n' "$NOTION_TOKEN" >"$h"
   curl -sS -X "$method" "https://api.notion.com/v1${path}" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$NOTION_TOKEN") \
+    -H "@$h" \
     -H "Notion-Version: ${NOTION_VERSION:-2026-03-11}" \
     -H "Content-Type: application/json" "$@"
-}
+)
 
 # Sanity check — who is the integration (the bot) and what can it see?
 notion GET /users/me | python3 -m json.tool
@@ -53,8 +55,8 @@ and **share the pages/databases** with the integration. You cannot bind it for
 them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot). **404** means the
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot). If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the
 binding was deleted — re-list integrations (see the fallback below).
 
 ### Fallback: discover integrations yourself
@@ -63,7 +65,7 @@ Only if the credential section is missing or looks stale. `$TEAM` is exported in
 environment.
 
 ```bash
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/notion-integrations | python3 -m json.tool
 # → { "integrations": [ { "id": "<integrationId>", "label": "Acme",
 #       "workspaceName": "Acme", ... } ] }
@@ -292,7 +294,7 @@ notion GET /users/<userId> | python3 -m json.tool
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors.
 - `404` from `setup-credentials.sh` — binding was removed; re-list integrations.
 - Notion `401 unauthorized` — the stored token was revoked; tell the user a team
   admin needs to re-connect Notion.

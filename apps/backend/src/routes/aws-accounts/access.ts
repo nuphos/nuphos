@@ -1,18 +1,20 @@
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { parseObjectId } from '@/lib/objectid'
 import { disconnectBinding, requireCanDisconnect, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
-export function registerAwsAccessRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  registerBindingAccessRoutes(accountScoped, 'awsRoles', (c) => c.get('awsBinding'))
+export function registerAwsAccessRoutes(router: AwsAccountRouter): void {
+  handleBindingAccess(
+    router,
+    { get: 'teams.awsAccounts.access.list', put: 'teams.awsAccounts.access.put' },
+    'awsRoles',
+    (c) => c.get('awsBinding'),
+  )
 
-  accountScoped.delete(
-    '/',
+  router.handle(
+    'teams.awsAccounts.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('awsBinding'),
     async (c) => {

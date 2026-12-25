@@ -3,9 +3,10 @@ import Foundation
 /// Reasoning summaries arrive as Markdown; Codex opens each one with a bold
 /// title line.
 enum ReasoningText {
+    /// A lone `~` stays a tilde, as in replies (`SingleTilde`).
     static func attributed(_ markdown: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
+        return (try? AttributedString(markdown: SingleTilde.escaped(markdown), options: options)) ?? AttributedString(markdown)
     }
 
     /// The first line as plain text, for the collapsed row.

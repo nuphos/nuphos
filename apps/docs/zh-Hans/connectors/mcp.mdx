@@ -87,7 +87,7 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的团队与它们的 `team_id`。请先调用这个工具。 |
 | `nuphos_list_runtimes` | 列出你在某个团队中可以用来启动任务的[运行环境](/zh-Hans/runtimes/overview)，以及每个运行环境目前是否可用。 |
-| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
+| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
 | `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。`from_index` 会返回部分历史记录。 |
 | `nuphos_events` | 以流式返回目前运行中的回合：在某个 `cursor` 之后的文字、推理与工具调用。 |
 | `nuphos_files` | 列出任务发布的文件，例如截图、录屏与日志，并附上短期有效的下载链接。 |
@@ -130,6 +130,13 @@ Authorization: Bearer <your Nuphos token>
 
     - **静态请求头** —— 点击 **添加标头**，输入每个请求头的名称与值（例如 `Authorization` / `Bearer …`）。
     - **浏览器登录** —— 自动使用 OAuth 2.1 发现、PKCE `S256` 与动态客户端注册；仅当服务器需要手动配置时，才展开 **高级** 填写 **Client ID**、**Client secret** 或 **权限范围**。
+      向签发 Client ID 的服务商注册时，重定向 URI 请填
+      `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`。
+
+    选择 **浏览器登录** 后会显示这个 **重定向 URL** 和复制按钮，任何成员也都能从连接器的详细信息中复制它。有些服务器只接受列表中的重定向 URL 登录；如果你的服务器如此，请将它添加到允许列表。
+
+    有些服务商只接受自己批准过的登录客户端。这时登录会报告服务器未将 Nuphos
+    注册为登录客户端：请让服务器管理员允许上述 **重定向 URL**、改用服务商提供的 Client ID，或使用 **静态请求头** 搭配 API token。
   </Step>
   <Step title="保存">
     点击 **保存**。
@@ -144,7 +151,7 @@ Authorization: Bearer <your Nuphos token>
 - **浏览器登录（OAuth 2.1，个人授权）。** 由管理员注册 server URL（支持 RFC 9728／RFC 8414 自动发现、PKCE `S256` 与动态客户端注册，并可在 **高级** 中选填 Client ID、Client secret 与权限范围）。任何团队成员都可在 **连接器 > 自定义 MCP server** 查看自己的个人状态（**未登录**、**已连接 · 仅自己** 或 **登录已过期**），并执行 **登录**、**重新登录** 或 **断开连接**；只有管理员可以 **添加**、**编辑** 或 **移除服务器**。OAuth 令牌按成员加密存储、不跨队友共享，并在该成员自己的回合由后端注入。
 - **聊天内登录卡片与凭据选择器。** 在对话的 **凭据** 选择器中选择 **全部** 时，仅会包含你已登录的浏览器登录 server，未登录或已过期的 server 不会自动选中。当任务需要你尚未登录（或登录已过期）的浏览器登录 server 时，聊天中会显示 **登录 \<服务器\>** 卡片，通过浏览器完成登录后任务会自动继续。
 
-旧版 HTTP+SSE 端点（通常以 `/sse` 结尾）无法使用：请改用 server 的 Streamable HTTP 端点，通常以 `/mcp` 结尾。公开 URL 必须使用 `https://` 且不能带查询字符串；server 名称必须以字母或数字开头，且只能包含字母、数字、连字符与下划线（最多 64 个字符）。
+旧版 HTTP+SSE 端点（通常以 `/sse` 结尾）无法使用：请改用 server 的 Streamable HTTP 端点，通常以 `/mcp` 结尾。公开 URL 必须使用 `https://` 且不能带查询字符串；server 名称必须以字母或数字开头，且只能包含字母、数字、连字符与下划线（最多 64 个字符），因此不能有空格。`nuphos-tools` 与 `nuphos-credentials` 是保留名称。Desktop 会在**名称**字段下方提示。
 
 ## 自行部署 Nuphos
 

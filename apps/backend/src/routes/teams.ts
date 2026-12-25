@@ -65,6 +65,7 @@ import { slackInstallationsRoutes } from '@/routes/slack-installations'
 import { sonarqubeIntegrationsRoutes } from '@/routes/sonarqube-integrations'
 import { tailscaleClientsRoutes } from '@/routes/tailscale-clients'
 import { teamConnectorsRoutes } from '@/routes/team-connectors'
+import { teamMeetingsRoutes } from '@/routes/team-meetings'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
@@ -253,6 +254,7 @@ teamScoped.route('/agent-triggers', agentTriggersRoutes)
 teamScoped.route('/agent-reminders', agentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
 teamScoped.route('/monid', monidRoutes)
+teamScoped.route('/meetings', teamMeetingsRoutes)
 teamScoped.route('/github-installations', githubInstallationsRoutes)
 teamScoped.route('/gitlab-bindings', gitlabBindingsRoutes)
 teamScoped.route('/cloudflare-accounts', cloudflareAccountsRoutes)

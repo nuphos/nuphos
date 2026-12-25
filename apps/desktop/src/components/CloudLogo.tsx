@@ -40,6 +40,7 @@ const SRC = {
   gmail: '/gmail.svg',
   'google-drive': '/google-drive.svg',
   'google-calendar': '/google-calendar.svg',
+  'google-meet': '/google-meet.svg',
   'google-sheets': '/google-sheets.svg',
   'google-docs': '/google-docs.svg',
   'google-slides': '/google-slides.svg',

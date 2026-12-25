@@ -144,6 +144,50 @@ test('the MCP bridge turns transport and HTTP failures into JSON-RPC errors', as
   ])
 })
 
+test('a failed MCP bridge request names where it failed', async () => {
+  // A port nothing listens on refuses the dial; this socket accepts it, then resets it.
+  const closed = createServer()
+  await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
+  const refusedPort = closed.address().port
+  await new Promise((resolve) => closed.close(resolve))
+  const reset = createNetServer((socket) => socket.once('data', () => socket.resetAndDestroy()))
+  await new Promise((resolve) => reset.listen(0, '127.0.0.1', resolve))
+  const written = []
+  const send = (id, url, post) =>
+    relay(`{"jsonrpc":"2.0","id":${String(id)},"method":"tools/list"}`, {
+      url: new URL(url),
+      env: {},
+      write: (m) => written.push(m.error.message),
+      ...(post ? { post } : {}),
+    })
+
+  try {
+    await send(1, `http://127.0.0.1:${String(refusedPort)}/mcp`)
+    await send(2, `http://127.0.0.1:${String(reset.address().port)}/mcp`)
+  } finally {
+    reset.close()
+  }
+  // A host with several addresses is dialed at each in turn, and fails with one error for each.
+  await send(3, 'http://backend/mcp', async () => {
+    const dial = (address) =>
+      Object.assign(new Error(`connect ECONNREFUSED ${address}:443`), {
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address,
+        port: 443,
+      })
+    throw Object.assign(new AggregateError([dial('2001:db8::1'), dial('192.0.2.1')]), {
+      code: 'ECONNREFUSED',
+    })
+  })
+
+  assert.deepEqual(written, [
+    `Nuphos MCP request failed: ECONNREFUSED (connect 127.0.0.1:${String(refusedPort)})`,
+    'Nuphos MCP request failed: ECONNRESET (read)',
+    'Nuphos MCP request failed: ECONNREFUSED (connect [2001:db8::1]:443, connect 192.0.2.1:443)',
+  ])
+})
+
 test('the MCP bridge answers a call whose keepalive stream ends without JSON', async () => {
   // The backend answers a slow call 200 and sends spaces until its JSON; this one ends first.
   const server = createServer((request, response) => {
@@ -344,6 +388,43 @@ test('the MCP bridge takes ALL_PROXY for a scheme with no proxy of its own', () 
     { name: 'HTTP_PROXY', value: 'http://all.example:7890' },
   ])
   assert.deepEqual(bridgeEnv({ ALL_PROXY: 'socks5://127.0.0.1:7890' }), [])
+})
+
+test('the MCP bridge takes the desktop proxy only when the environment has none', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'nuphos-backend-proxy-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'backend-proxy')
+  const bridgeEnv = (env) =>
+    nuphosBridgeMcpServers(
+      [http('nuphos-tools', 'Bearer spawn')],
+      { OPENAB_CREDENTIALS_DIR: '/c', NUPHOS_BACKEND_PROXY_FILE: file, ...env },
+      '/node',
+    )[0].env.slice(2)
+
+  assert.deepEqual(bridgeEnv({}), [], 'no file yet')
+
+  writeFileSync(file, 'http://127.0.0.1:7890')
+  const system = [
+    { name: 'HTTPS_PROXY', value: 'http://127.0.0.1:7890' },
+    { name: 'HTTP_PROXY', value: 'http://127.0.0.1:7890' },
+  ]
+  assert.deepEqual(bridgeEnv({}), system)
+  assert.deepEqual(bridgeEnv({ NO_PROXY: 'localhost' }), [
+    { name: 'NO_PROXY', value: 'localhost' },
+    ...system,
+  ])
+
+  for (const name of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'])
+    assert.deepEqual(bridgeEnv({ [name]: 'http://mine.example:8080' }), [
+      { name, value: 'http://mine.example:8080' },
+    ])
+  // Set by the person, even if Node cannot use it: not ours to replace.
+  assert.deepEqual(bridgeEnv({ HTTPS_PROXY: 'mine.example:3128' }), [])
+  assert.deepEqual(bridgeEnv({ all_proxy: 'socks5://127.0.0.1:1080' }), [])
+
+  // Read again for each session: the app empties it once the backend is reached without one.
+  writeFileSync(file, '')
+  assert.deepEqual(bridgeEnv({}), [])
 })
 
 test('the MCP bridge reaches the backend through the proxy it is given', async (t) => {

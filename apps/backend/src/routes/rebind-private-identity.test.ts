@@ -11,7 +11,7 @@ import { azureAccountsRoutes } from './azure-accounts'
 import { gcpProjectsRoutes } from './gcp-projects'
 import { tencentAccountsRoutes } from './tencent-accounts'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const access = {
   memberAllowList: ['owner'],
@@ -56,7 +56,7 @@ function post(routes: Hono<{ Variables: TeamAuthVariables }>, body: unknown) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'admin')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

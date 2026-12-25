@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">Choisissez un environnement d’exécution disponible</string>
     <string name="agent_choose_runtime">Choisir le runtime</string>
-    <string name="agent_runtime_for_new_tasks">Environnement d’exécution des nouvelles tâches : %1$s</string>
-    <string name="agent_runtime_for_this_task">Environnement d’exécution de cette tâche : %1$s</string>
     <string name="agent_close_runtime_picker">Fermer le sélecteur d’environnement d’exécution</string>
     <string name="agent_action_failed">Échec de l’action</string>
     <string name="agent_refresh">Actualiser</string>
@@ -73,7 +71,6 @@
     <string name="agent_first_runtime_body">Ouvrez Nuphos sur votre ordinateur pour louer un ordinateur à Nuphos ou connecter le vôtre, ou demandez à un administrateur de l’équipe d’en connecter un.</string>
     <string name="agent_first_runtime_starting_title">%1$s est en cours de préparation</string>
     <string name="agent_first_runtime_starting_body">Il apparaîtra ici dès qu’il sera en ligne. Cela peut prendre une ou deux minutes.</string>
-    <string name="agent_cloud">Cloud</string>
     <plurals name="agent_runtime_count">
         <item quantity="one">%1$d environnement d’exécution</item>
         <item quantity="many">%1$d environnements d’exécution</item>
@@ -142,7 +139,6 @@
     <string name="agent_unreconciled">Une requête a peut-être atteint le serveur. Actualisez l’état enregistré avant toute autre modification.</string>
     <string name="agent_refresh_runtime">Actualiser l’environnement d’exécution</string>
     <string name="agent_remove_named">Retirer %1$s ?</string>
-    <string name="agent_remove_managed_body">Cette action arrête l’environnement d’exécution et supprime définitivement ses fichiers et sa connexion. Votre historique de tâches reste dans Nuphos.</string>
     <string name="agent_remove_body">Cette action déconnecte l’environnement d’exécution. Vos tâches restent dans Nuphos.</string>
     <string name="agent_remove_failed">Impossible de retirer l’environnement d’exécution</string>
     <string name="agent_remove_local_linked_body">Cela supprime %1$s et ses paramètres de %2$s. La connexion de la CLI sur %3$s vous appartient et reste en place.</string>

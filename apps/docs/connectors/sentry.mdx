@@ -36,9 +36,9 @@ Important boundaries:
   sandbox, and agents call `sentry.io/api/0` directly. Any endpoint within the
   granted scopes and the connecting user's Sentry role is reachable; confirmation
   rules in the skill are guidance to the model, not a server-enforced gate.
-- **Shared across the binding allow-list:** Optional write scopes apply to every
-  team member allowed to use the binding, not only the Administrator who
-  connected it.
+- **Shared with everyone who can use the binding:** Optional write scopes apply
+  to every team member who can use the binding (the whole team once it is a
+  shared connector), not only the Administrator who connected it.
 
 Verify access with a bounded read of the expected organization and project.
 Event payloads can contain private application data; restrict the query to the

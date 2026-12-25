@@ -24,6 +24,7 @@ export function BotIdentityFields({
   onAvatarChange,
   background,
   onBackgroundChange,
+  faces,
   busy,
   disabled = false,
   submitLabel,
@@ -37,6 +38,8 @@ export function BotIdentityFields({
   /** The tint the character sits on. */
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
+  /** Faces and backgrounds this team cannot pick. */
+  faces: readonly string[]
   busy: boolean
   disabled?: boolean
   submitLabel: string
@@ -48,8 +51,10 @@ export function BotIdentityFields({
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [picking, setPicking] = useState(false)
   const shown = preview ?? avatar
+  // Flex so the span takes its size inside the avatar button, where it would otherwise stay
+  // inline and leave the tint disc squeezed off to one side.
   const face = (size: string) => (
-    <span className={`relative ${size} shrink-0`}>
+    <span className={`relative flex ${size} shrink-0`}>
       <span
         className="absolute inset-0 rounded-full"
         style={{ background: botAvatarBackgroundColor(background) }}
@@ -115,7 +120,12 @@ export function BotIdentityFields({
         >
           <div className="titlebar-no-drag flex flex-col gap-3 px-5 pt-1 pb-5">
             <div className="flex justify-center py-1">{face('size-16')}</div>
-            <AgentAvatarGrid value={avatar} onChange={onAvatarChange} onPreview={setPreview} />
+            <AgentAvatarGrid
+              value={avatar}
+              onChange={onAvatarChange}
+              onPreview={setPreview}
+              faces={faces}
+            />
             <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} />
             <div className="flex justify-end">
               <Button type="button" variant="neutral" size="sm" onClick={() => setPicking(false)}>

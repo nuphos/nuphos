@@ -13,6 +13,15 @@ export const mcpServersQuery = (teamId: string) =>
     staleTime: 0,
   })
 
+/** The redirect URL to allow at a sign-in provider, or null without browser sign-in here. A backend
+ *  that predates the route answers 404, which asking again does not change. */
+export const mcpOAuthCallbackQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.mcpOAuthCallback(teamId),
+    queryFn: () => api.atlasGetMcpOAuthCallback(teamId),
+    retry: false,
+  })
+
 /** Through the cache, so a page that loaded the list and its Edit action read the same servers. */
 export const fetchMcpServers = (teamId: string) => queryClient.fetchQuery(mcpServersQuery(teamId))
 

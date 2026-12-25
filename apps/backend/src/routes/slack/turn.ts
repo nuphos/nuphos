@@ -29,7 +29,6 @@ type SlackAgentTurnArgs = {
   teamId: string
   channel: string
   threadTs: string
-  nuphosToken: string
   messages: UIMessage[]
   firstMessage: string
   // Who sent the message that started the turn. Rendered transcripts carry
@@ -175,7 +174,6 @@ export async function executeSlackAgentTurn(args: SlackAgentTurnArgs): Promise<v
     const outcome = await turnRunner.runAgentForTrigger({
       userId: args.actorUserId ?? args.agentUserId,
       conversationOwnerUserId: args.agentUserId,
-      nuphosToken: args.nuphosToken,
       teamId: args.teamId,
       sessionId: args.sessionId,
       messages: args.messages,

@@ -52,7 +52,7 @@ export default defineRailway(() => {
     },
   })
   const backend = service('backend', {
-    source: image('ghcr.io/nuphos/backend:v0.198.0'),
+    source: image('ghcr.io/nuphos/backend:v0.200.2'),
     replicas: { 'us-west2': 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     healthcheck: '/health/ready',
@@ -77,13 +77,26 @@ export default defineRailway(() => {
         RESEND_API_KEY: required('RESEND_API_KEY'),
         NUPHOS_EMAIL_FROM: required('NUPHOS_EMAIL_FROM'),
       }),
-      // Optional: without a key, live voice calls in Desktop are off.
+      // Optional: the team `nuphos-admin bootstrap` prints; it unlocks the self-host admin APIs.
+      ...(optional('ATLAS_ADMIN_TEAM_ID') && {
+        ATLAS_ADMIN_TEAM_ID: required('ATLAS_ADMIN_TEAM_ID'),
+      }),
+      // Optional: without a key, live voice calls in Desktop, iOS and Android are off.
       ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
         VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
       }),
       // Optional: without a key, voice input in the mobile apps is off.
       ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
+      // Optional: without any of these, remote desktops use the WebSocket stream only.
+      ...(optional('WEBRTC_STUN_URLS') && { WEBRTC_STUN_URLS: required('WEBRTC_STUN_URLS') }),
+      ...(optional('WEBRTC_TURN_URLS') && { WEBRTC_TURN_URLS: required('WEBRTC_TURN_URLS') }),
+      ...(optional('WEBRTC_TURN_SECRET') && {
+        WEBRTC_TURN_SECRET: required('WEBRTC_TURN_SECRET'),
+      }),
+      ...(optional('WEBRTC_TURN_TTL_SECONDS') && {
+        WEBRTC_TURN_TTL_SECONDS: required('WEBRTC_TURN_TTL_SECONDS'),
+      }),
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',
       NUPHOS_FILE_TRANSFER_S3_REGION: 'us-east-1',
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: `https://${storageDomain}`,

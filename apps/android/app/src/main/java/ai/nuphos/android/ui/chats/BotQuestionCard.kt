@@ -13,8 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import ai.nuphos.android.session.DISMISS_REASON_LIMIT
 import ai.nuphos.android.session.SnoozePreset
 import ai.nuphos.android.session.snoozeTimes
@@ -41,7 +41,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -405,13 +404,13 @@ internal fun SetAside(onDismiss: ((String?) -> Unit)?, asksReason: Boolean, onSn
     if (onSnooze != null) Box {
         var menu by remember { mutableStateOf(false) }
         QuestionPill(stringResource(R.string.chats_question_snooze), checked = null, Modifier.testTag("bot-question-snooze")) { menu = true }
-        DropdownMenu(menu, { menu = false }) {
+        NuphosMenu(menu, { menu = false }) {
             snoozeTimes().forEach { (preset, until) ->
-                DropdownMenuItem(text = { Text(stringResource(when (preset) {
+                NuphosMenuItem(text = stringResource(when (preset) {
                     SnoozePreset.Hour -> R.string.chats_question_snooze_hour
                     SnoozePreset.Tomorrow -> R.string.chats_question_snooze_tomorrow
                     SnoozePreset.NextMonday -> R.string.chats_question_snooze_monday
-                })) }, onClick = { menu = false; onSnooze(until) }, modifier = Modifier.testTag("bot-question-snooze-time"))
+                }), onClick = { menu = false; onSnooze(until) }, modifier = Modifier.testTag("bot-question-snooze-time"))
             }
         }
     }

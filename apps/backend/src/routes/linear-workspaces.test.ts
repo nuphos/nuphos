@@ -7,7 +7,7 @@ import { errorHandler } from '@/lib/errors'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 useByosSecrets({
   decryptLinearSecret: () => 'test-access-token',
@@ -48,7 +48,7 @@ const { linearWorkspacesRoutes } = await import('@/routes/linear-workspaces')
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', 'admin-user')
   c.set('teamRole', 'ADMINISTRATOR')
   await next()

@@ -696,6 +696,12 @@ final class AgentStore {
         return "Model"
     }
 
+    /// The faces this team can pick, or nil when they can't be read, so the pickers then list every bundled face.
+    func pickableFaces() async -> Set<String>? {
+        guard let team = selectedTeam?.id else { return nil }
+        return try? await AgentChatAPI.botFaces(token: token, teamId: team)
+    }
+
     /// Saves what changed in Edit Bot; the error says which part the server refused.
     func saveBot(_ botId: String, title: String?, face: (avatar: String, background: String)?, instructions: String?) async throws {
         guard let team = selectedTeam?.id else { return }

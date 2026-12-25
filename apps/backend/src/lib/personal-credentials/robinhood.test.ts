@@ -267,6 +267,18 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     await revokeQuietly(stored!)
   })
 
+  test('a Robinhood server that publishes no OAuth metadata is not reported as a custom connector to switch to Static headers', async () => {
+    const notFound = (() =>
+      Promise.resolve(new Response('not found', { status: 404 }))) as unknown as OAuth21Fetch
+    const error = await startRobinhoodOAuth('user-1', { fetch: notFound }).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toMatchObject({ status: 502, code: 'oauth_discovery_failed' })
+    expect((error as Error).message).toContain('Robinhood Trading MCP')
+    expect((error as Error).message).not.toContain('Static headers')
+  })
+
   test('feature flag acts as an explicit opt-in kill switch even off-cluster when a grant exists', async () => {
     const teamId = new ObjectId().toHexString()
 

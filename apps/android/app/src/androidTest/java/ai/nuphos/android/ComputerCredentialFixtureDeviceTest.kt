@@ -35,10 +35,8 @@ class ComputerCredentialFixtureDeviceTest {
         val session = ChatSession("synthetic-no-credentials", "synthetic-team", "synthetic-chat", aiAllowed = { false })
         session.credentialAccess = CredentialSelection(JsonValue.parse("""{"deviceIds":["mac"],"awsRoleIds":["aws"]}""")!!)
         // No workspace is selected, so the sheet cannot load a live catalog.
-        @Suppress("UNCHECKED_CAST")
-        val cached = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<ai.nuphos.android.model.CredentialDraft>
         try {
-            compose.runOnIdle { cached.value = ai.nuphos.android.model.CredentialDraft(catalog = catalog) }
+            compose.runOnIdle { store.seedCredentialCatalog(catalog) }
             compose.setContent {
                 NuphosTheme {
                     CompositionLocalProvider(LocalAgentStore provides store) {
@@ -79,10 +77,8 @@ class ComputerCredentialFixtureDeviceTest {
         val store = AgentStore("synthetic-no-credentials", context)
         // Stored without GitHub: every installation. Ticking one makes it an explicit list.
         var selection by mutableStateOf(CredentialSelection(JsonValue.parse("""{"awsRoleIds":["aws"]}""")!!))
-        @Suppress("UNCHECKED_CAST")
-        val cached = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<ai.nuphos.android.model.CredentialDraft>
         try {
-            compose.runOnIdle { cached.value = ai.nuphos.android.model.CredentialDraft(catalog = catalog) }
+            compose.runOnIdle { store.seedCredentialCatalog(catalog) }
             compose.setContent {
                 NuphosTheme {
                     CompositionLocalProvider(LocalAgentStore provides store) {

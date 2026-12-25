@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
@@ -22,8 +24,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 
 import android.Manifest
 import androidx.lifecycle.Lifecycle
@@ -51,7 +51,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,7 +94,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +114,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -133,6 +132,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -148,7 +148,11 @@ import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
-import ai.nuphos.android.ui.agent.AgentChip
+import ai.nuphos.android.ui.agent.ComposerSettingsChip
+import ai.nuphos.android.ui.agent.agentRuntimeLabel
+import ai.nuphos.android.ui.components.NuphosPopover
+import ai.nuphos.android.ui.components.NuphosPopoverPickerRow
+import ai.nuphos.android.ui.components.NuphosPopoverRow
 import java.io.ByteArrayOutputStream
 import ai.nuphos.android.ui.chats.VideoFrames
 import kotlinx.coroutines.Dispatchers
@@ -236,6 +240,10 @@ fun ChatComposer(
      * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
      */
     sendRequest: SendRequest? = null,
+    /** Starts a live voice call in this 1:1 Bot chat; with nothing typed, the send button becomes the call button (iOS `onStartCall`). */
+    onStartCall: (() -> Unit)? = null,
+    /** Why the call button is off (the Bot is offline), read as its hint; null when a call can start. */
+    callDisabledReason: String? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -258,6 +266,7 @@ fun ChatComposer(
     val latestOnSend by rememberUpdatedState(onSend)
     var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
     var showModel by remember(modelSettings) { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var picking by remember(draft) { mutableStateOf(false) }
     var pickerError by remember(draft) { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -345,7 +354,6 @@ fun ChatComposer(
     var menu by remember { mutableStateOf(false) }
     var showAgentUsage by remember { mutableStateOf(false) }
     var showIam by remember { mutableStateOf(false) }
-    var showMode by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -437,16 +445,16 @@ fun ChatComposer(
     LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) voice.cancel() }
     BackHandler(enabled = voice.active) { voice.cancel() }
     voice.error?.let { message ->
-        AlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
+        NuphosAlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
             text = { Column {
                 Text(message)
                 voice.pendingText?.let { words -> androidx.compose.foundation.text.selection.SelectionContainer { Text(words) } }
             } },
             confirmButton = {
-                if (voice.pendingText != null) TextButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
-                else TextButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
+                if (voice.pendingText != null) NuphosDialogButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
+                else NuphosDialogButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
             },
-            dismissButton = { if (voice.pendingText != null) TextButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } })
+            dismissButton = if (voice.pendingText != null) ({ NuphosDialogButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } }) else null)
     }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
@@ -695,7 +703,6 @@ fun ChatComposer(
         canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
     val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
     val muted = LocalMuted.current
-    val dark = LocalDarkTheme.current
     val showExpandedChrome = expanded && (!taskComposer || !voice.active)
     Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 8.dp)) {
@@ -736,25 +743,25 @@ fun ChatComposer(
             }
         }
     }
-    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-162, Theme.swift:16, 42): 24pt continuous card on raised surface with hairline ring.
+    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-168): one 24pt glass card floating over the transcript, in every
+    // composer. Drawn as the bar's title capsule is: the raised surface, a 1dp ring of the label colour at 8% and a soft
+    // drop shadow, with no tonal tint, so it reads as a single capsule rather than a grey band around a field.
+    val composerShape = RoundedCornerShape(24.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
+            .shadow(8.dp, composerShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.12f))
             // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
             .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
-        shape = RoundedCornerShape(24.dp),
-        color = when {
-            !taskComposer -> colors.surfaceContainerHigh
-            dark -> colors.surfaceContainer
-            else -> colors.surfaceContainerLowest
-        },
-        border = if (taskComposer) BorderStroke(Dp.Hairline, IosColor.separator) else null,
-        tonalElevation = if (taskComposer) 0.dp else 3.dp,
-        shadowElevation = 2.dp,
+        shape = composerShape,
+        color = IosColor.raised,
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.08f)),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = if (taskComposer && showExpandedChrome) 12.dp else 0.dp),
+                // iOS `.padding(.top, expanded ? 12 : 0)` in every composer (ChatComposerBar.swift:161): with the field's
+                // 4dp that puts the text 16dp below the card's top, as far as it sits from the leading edge.
+                .padding(top = if (showExpandedChrome) 12.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (showExpandedChrome || !taskComposer) 8.dp else 0.dp),
         ) {
             if (showControls) {
@@ -763,80 +770,100 @@ fun ChatComposer(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    // iOS `ComposerControls` (CredentialPickerSheet.swift:135-246): Runtime and Model first,
-                    // followed by Credentials, Computers and Permission Mode when not under a Bot.
+                    // iOS `ComposerControls` (#7494): one chip for runtime and model; its popover holds Runtime,
+                    // Model with Effort and Fast, then Permissions, Credentials and Computers when not under a Bot.
                     Row(
                         Modifier
-                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 12.dp)
                             .testTag("composer-controls-row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (onChooseAgent != null || agentLabel != null) {
-                            AgentChip(
-                                selection = agent,
-                                enabled = agentEnabled,
-                                onClick = onChooseAgent ?: { showAgentUsage = true },
-                                labelOverride = agentLabel,
-                                provider = agentProvider,
-                                contentDescriptionOverride = agentDescription,
-                            )
-                        }
-                        if (modelSettings != null && modelSettings.config?.status != "unsupported") {
-                            val fast = modelSettings.config?.isFast == true
-                            ComposerChip(
-                                title = modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model),
-                                onClick = { showModel = true },
-                                modifier = Modifier.testTag("composer-chip-model"),
-                                leadingIcon = if (!modelSettings.isPreview) ({
-                                    Icon(
-                                        painterResource(if (fast) R.drawable.composer_lucide_zap else R.drawable.bot_runtime_cpu),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }) else null,
-                            )
-                        }
-                        if (!followsBot) {
-                            val credentialCount = resolvedSelection.count(devices = false)
-                            val computerCount = resolvedSelection.count(devices = true)
-                            ComposerChip(
-                                title = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
-                                    else if (credentialCount == 0) stringResource(R.string.composer_credentials)
-                                    else stringResource(R.string.composer_credentials_count, credentialCount),
-                                onClick = { showIam = true },
-                                isActive = credentialCount > 0,
-                                modifier = Modifier.testTag("composer-chip-credentials"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.composer_lucide_key_round),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
-                                    else if (computerCount == 0) stringResource(R.string.composer_computers)
-                                    else stringResource(R.string.composer_computers_count, computerCount),
-                                onClick = { showComputers = true },
-                                isActive = computerCount > 0,
-                                modifier = Modifier.testTag("composer-chip-computers"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.bot_access_laptop),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = resolvedMode.title,
-                                onClick = { showMode = true },
-                                isActive = resolvedMode == PermissionMode.Bypass,
-                                modifier = Modifier.testTag("composer-chip-mode"),
-                            )
+                        val hasRuntime = onChooseAgent != null || agentLabel != null
+                        val hasModel = modelSettings != null && modelSettings.config?.status != "unsupported"
+                        if (hasRuntime || hasModel || !followsBot) {
+                            val runtimeTitle = agentRuntimeLabel(agent, agentLabel)
+                            val modelTitle = modelSettings?.config?.modelTitle ?: stringResource(R.string.composer_model)
+                            // iOS `ComposerControls.summary`: the runtime, and the model once there is one.
+                            val summary = when {
+                                hasRuntime && hasModel -> "$runtimeTitle · $modelTitle"
+                                hasRuntime -> runtimeTitle
+                                hasModel -> modelTitle
+                                else -> stringResource(R.string.composer_settings)
+                            }
+                            // The popover closes before the sheet of a row opens.
+                            fun open(action: () -> Unit) { showSettings = false; action() }
+                            Box {
+                                ComposerSettingsChip(
+                                    selection = agent,
+                                    summary = summary,
+                                    onClick = { showSettings = true },
+                                    provider = agentProvider,
+                                )
+                                if (showSettings) NuphosPopover(onDismissRequest = { showSettings = false }) {
+                                    if (hasRuntime) {
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.agent_runtime),
+                                            value = runtimeTitle,
+                                            onClick = { open(onChooseAgent ?: { showAgentUsage = true }) },
+                                            enabled = agentEnabled,
+                                            contentDescription = agentDescription,
+                                            modifier = Modifier.testTag("composer-setting-runtime"),
+                                        )
+                                    }
+                                    if (hasModel) {
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_model),
+                                            value = modelTitle,
+                                            onClick = { open { showModel = true } },
+                                            modifier = Modifier.testTag("composer-setting-model"),
+                                            // An in-place change that failed or waits shows here; the sheet retries or cancels it.
+                                            detail = pendingModelSettingsNotice(modelSettings) ?: modelSettings.error,
+                                            detailColor = if (modelSettings.error != null) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                        )
+                                        // Effort and fast: the choices the runtime reports, set in place.
+                                        modelSettings.config?.options.orEmpty().filter { it.kind != "model" }.forEach { option ->
+                                            NuphosPopoverPickerRow(
+                                                title = option.name,
+                                                choices = option.visibleChoices.map { it.value to it.name },
+                                                selected = modelSettings.pending[option.id] ?: option.currentValue,
+                                                onSelect = { value -> scope.launch { modelSettings.select(option.id, value) } },
+                                                enabled = modelSettings.canEdit,
+                                                modifier = Modifier.testTag("composer-setting-${option.kind}"),
+                                            )
+                                        }
+                                    }
+                                    if (!followsBot) {
+                                        val credentialCount = resolvedSelection.count(devices = false)
+                                        val computerCount = resolvedSelection.count(devices = true)
+                                        NuphosPopoverPickerRow(
+                                            title = stringResource(R.string.composer_permissions),
+                                            choices = PermissionMode.entries.map { it.raw to it.title },
+                                            selected = resolvedMode.raw,
+                                            onSelect = { raw ->
+                                                val picked = PermissionMode.entries.first { it.raw == raw }
+                                                onModeChange?.invoke(picked) ?: store.updatePermissionMode(picked)
+                                            },
+                                            modifier = Modifier.testTag("composer-setting-permissions"),
+                                        )
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_credentials),
+                                            value = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
+                                                else if (credentialCount == 0) stringResource(R.string.composer_none)
+                                                else credentialCount.toString(),
+                                            onClick = { open { showIam = true } },
+                                            modifier = Modifier.testTag("composer-setting-credentials"),
+                                        )
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_computers),
+                                            value = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
+                                                else if (computerCount == 0) stringResource(R.string.composer_none)
+                                                else computerCount.toString(),
+                                            onClick = { open { showComputers = true } },
+                                            modifier = Modifier.testTag("composer-setting-computers"),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -899,7 +926,8 @@ fun ChatComposer(
                     top = if (showExpandedChrome) 0.dp else 4.dp,
                     bottom = if (showExpandedChrome) 0.dp else 4.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 8.dp else 0.dp),
+                // iOS `HStack(spacing: 8)` between the field, the microphone and send (ChatComposerBar.swift:118).
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (voice.active) VoiceRecordingBar(voice, taskComposer = taskComposer, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
@@ -977,7 +1005,8 @@ fun ChatComposer(
                 if (!expanded && !voice.active) {
                     VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     TrailingButton(taskComposer = taskComposer, isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = onStop, onSend = ::send, action = sendAction)
+                        onStop = onStop, onSend = ::send, action = sendAction,
+                        onStartCall = onStartCall, callDisabledReason = callDisabledReason)
                 }
             }
 
@@ -1055,6 +1084,9 @@ fun ChatComposer(
                             onStop = if (hasPayload) null else onStop,
                             onSend = ::send,
                             action = sendAction,
+                            // Typed text that cannot be sent keeps the (disabled) send button, as iOS `primaryButton` (`!hasPayload`).
+                            onStartCall = if (hasPayload) null else onStartCall,
+                            callDisabledReason = callDisabledReason,
                         )
                     }
                 }
@@ -1062,10 +1094,10 @@ fun ChatComposer(
         }
     }
     if (showAgentUsage) {
-        AlertDialog(onDismissRequest = { showAgentUsage = false },
+        NuphosAlertDialog(onDismissRequest = { showAgentUsage = false },
             title = { Text(agentLabel ?: stringResource(R.string.composer_runtime_usage)) },
             text = { ai.nuphos.android.ui.agent.RuntimeUsage(agentQuota) },
-            confirmButton = { TextButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
+            confirmButton = { NuphosDialogButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
     }
     if (showModel && modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showModel = false })
     if (showComputers && store != null) {
@@ -1090,16 +1122,6 @@ fun ChatComposer(
                 onSelectionChange?.invoke(it) ?: store.updateCredentialSelection(it)
             },
             onDismiss = { showIam = false },
-        )
-    }
-    if (showMode) {
-        PermissionModeSheet(
-            mode = resolvedMode,
-            onSelect = {
-                onModeChange?.invoke(it) ?: store.updatePermissionMode(it)
-                showMode = false
-            },
-            onDismiss = { showMode = false },
         )
     }
     }
@@ -1157,7 +1179,6 @@ private fun SlashRow(command: AgentCommand, onClick: () -> Unit) {
 internal fun ComposerChip(
     title: String,
     onClick: () -> Unit,
-    isActive: Boolean = false,
     enabled: Boolean = true,
     showsChevron: Boolean = true,
     modifier: Modifier = Modifier,
@@ -1165,9 +1186,9 @@ internal fun ComposerChip(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val fill = colors.surfaceContainerHigh.copy(alpha = if (isActive) 1f else 0.7f)
+    val fill = colors.surfaceContainerHigh
     val contentAlpha = if (enabled) 1f else 0.38f
-    val fg = (if (isActive) colors.onSurface else colors.secondary).copy(alpha = contentAlpha)
+    val fg = colors.onSurface.copy(alpha = contentAlpha)
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides fg,
     ) {
@@ -1254,11 +1275,32 @@ private fun TrailingButton(
     onSend: () -> Unit,
     action: ComposerAction = ComposerAction.Send,
     secondary: Boolean = false,
+    onStartCall: (() -> Unit)? = null,
+    callDisabledReason: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
     val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
     val stop = isStreaming && onStop != null
+    // With nothing typed and no turn to stop, the primary button starts a call (iOS `primaryButton`).
+    if (!stop && !hasPayload && !secondary && onStartCall != null) {
+        val off = callDisabledReason != null
+        val container = if (off) muted.copy(alpha = 0.45f) else colors.onSurface
+        FilledIconButton(
+            onClick = onStartCall,
+            enabled = !off,
+            modifier = Modifier.size(34.dp).testTag("live-voice-call"),
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = container, contentColor = chatCanvas,
+                disabledContainerColor = container, disabledContentColor = chatCanvas,
+            ),
+        ) {
+            Icon(painterResource(R.drawable.live_voice_lucide_audio_lines), contentDescription = stringResource(R.string.live_voice_start),
+                modifier = Modifier.size(16.dp).semantics { callDisabledReason?.let { stateDescription = it } })
+        }
+        return
+    }
     val filled = stop || hasPayload
     val container = when {
         secondary -> muted.copy(alpha = 0.18f)
@@ -1304,7 +1346,7 @@ private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean
                 .size(RemoveBadgeHitSize)
                 .clickable(
                     interactionSource = null,
-                    indication = ripple(bounded = false, radius = RemoveBadgeHitSize / 2),
+                    indication = null,
                     role = Role.Button,
                     onClick = onRemove,
                 ),

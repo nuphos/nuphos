@@ -79,7 +79,10 @@ export function UpdatesSection() {
     <div>
       <SectionHeader
         title={t('Updates')}
-        description={t('Nuphos downloads updates in the background.')}
+        // Nothing downloads or installs from a read-only volume; the status says what to do.
+        description={
+          state.kind === 'read-only' ? '' : t('Nuphos downloads updates in the background.')
+        }
       />
       <div className="rounded-lg border border-line-control bg-surface p-4">
         <div className="flex items-center justify-between gap-4">
@@ -131,7 +134,8 @@ export function UpdatesSection() {
           </div>
         )}
       </div>
-      {autoInstall !== null && (
+      {/* Hidden while read-only; the saved preference applies again once it runs from Applications. */}
+      {autoInstall !== null && state.kind !== 'read-only' && (
         <label className="mt-3 flex items-start justify-between gap-3 rounded-lg border border-line-control bg-surface p-4">
           <div>
             <div className="text-[13px] font-medium text-main">

@@ -9,7 +9,7 @@ import { errorHandler } from '@/lib/errors'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const TEAM_ID = new ObjectId()
 const accountId = new ObjectId()
@@ -47,7 +47,7 @@ function app() {
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('teamRole', 'ADMINISTRATOR')
     await next()
   })

@@ -7,7 +7,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { registerBindingAccessRoutes } from './access-routes'
 
-import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 
 const teamId = new ObjectId().toHexString()
 const bindingId = new ObjectId()
@@ -41,7 +41,7 @@ function app(role: 'ADMINISTRATOR' | 'EDITOR', userId = 'admin') {
   const scoped = new Hono<{ Variables: TeamAuthVariables }>()
 
   scoped.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('teamRole', role)
     c.set('userId', userId)
     await next()
@@ -62,7 +62,8 @@ const put = (role: 'ADMINISTRATOR' | 'EDITOR', memberAllowList: string[], userId
   })
 
 describe('registerBindingAccessRoutes', () => {
-  test('shows everyone a shared binding, reading an older list as shared', async () => {
+  test('shows everyone a shared binding', async () => {
+    memberAllowList = ['*']
     for (const [role, userId] of [
       ['ADMINISTRATOR', 'admin'],
       ['EDITOR', 'u3'],
@@ -71,6 +72,19 @@ describe('registerBindingAccessRoutes', () => {
 
       expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({ memberAllowList: ['*'], ownerUserId: 'u1' })
+    }
+  })
+
+  test('shows an older list naming others as the owner alone, to everyone, so an admin can find it', async () => {
+    const own = await app('EDITOR', 'u1').request('/access')
+
+    expect(own.status).toBe(200)
+    expect(await own.json()).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
+    for (const [role, userId] of [
+      ['ADMINISTRATOR', 'admin'],
+      ['EDITOR', 'u2'],
+    ] as const) {
+      expect((await app(role, userId).request('/access')).status).toBe(200)
     }
   })
 

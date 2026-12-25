@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="members_title">チームメンバー</string>
-    <string name="members_entry">メンバー</string>
     <string name="members_section_members">メンバー</string>
     <string name="members_section_invitations">承諾待ちの招待</string>
     <string name="members_invite_title">メールで招待</string>

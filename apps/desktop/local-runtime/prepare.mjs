@@ -70,6 +70,7 @@ export const ADAPTERS = {
   cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
   codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
   minimax: { shim: true, entry: 'index.mjs', version: 'minimax@acp-shim' },
+  copilot: { shim: true, entry: 'index.mjs', version: 'copilot@acp-shim' },
   custom: { shim: true, entry: 'index.mjs', version: 'custom@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
@@ -78,6 +79,7 @@ export const SHIM_SOURCES = [
   'acp-shim.mjs',
   'agent-adopt.mjs',
   'cmd-shell.mjs',
+  'copilot-session.mjs',
   'hermes-session.mjs',
   'opencode-session.mjs',
   'pi-session.mjs',
@@ -283,20 +285,26 @@ function stageCuaDriverNotices(dir, out) {
 }
 
 /**
- * The Mac screen's WebRTC peer (rtc-host.ts), a static Go program with no C in it. Without Go the
- * build has none, and viewers get the screen over the tunnel as before.
+ * The screen's WebRTC peer (rtc-host.ts) for a Mac or a Linux desktop pool, a static Go program
+ * with no C in it. Without Go the build has none, and viewers get the screen over the tunnel as before.
  */
-function buildRtcHost(out, arch) {
+function buildRtcHost(out, target) {
   try {
     execFileSync('go', ['version'], { stdio: 'ignore' })
   } catch {
-    console.warn('[local-runtime] no Go toolchain: this build offers the Mac screen without WebRTC')
+    console.warn('[local-runtime] no Go toolchain: this build offers screens without WebRTC')
 
     return
   }
+  const [os, arch] = target.split('-')
   const go = {
     cwd: join(desktopDir, 'local-runtime', 'rtc-host'),
-    env: { ...process.env, GOOS: 'darwin', GOARCH: arch, CGO_ENABLED: '0' },
+    env: {
+      ...process.env,
+      GOOS: os,
+      GOARCH: arch === 'arm64' ? 'arm64' : 'amd64',
+      CGO_ENABLED: '0',
+    },
   }
 
   execFileSync('go', ['build', '-trimpath', '-ldflags=-s -w', '-o', join(out, 'rtc-host'), '.'], {
@@ -328,6 +336,9 @@ function buildRtcHost(out, arch) {
   })
   const goroot = execFileSync('go', ['env', 'GOROOT'], go).toString().trim()
   notices.push(`Go standard library\n\n${readFileSync(join(goroot, 'LICENSE'), 'utf8')}`)
+  // Not built in: the OpenH264 a Linux computer downloads from Cisco, whose terms ask for this.
+  if (os === 'linux')
+    notices.push(readFileSync(join(go.cwd, 'OPENH264-BINARY-LICENSE.txt'), 'utf8'))
 
   writeFileSync(join(out, 'rtc-host-LICENSES.txt'), notices.join(`\n${'-'.repeat(72)}\n\n`))
 }
@@ -408,6 +419,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'opencode-login.mjs'), join(out, 'opencode-login.mjs'))
     // Every bash an agent runs sources it to read the current conversation token.
     cpSync(join(RUNTIME_DIR, 'runtime-guard.sh'), join(out, 'runtime-guard.sh'))
+    cpSync(join(RUNTIME_DIR, 'dsh-auth.mjs'), join(out, 'dsh-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-login.mjs'), join(out, 'dsh-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-sign-in.mjs'), join(out, 'dsh-sign-in.mjs'))
     cpSync(join(RUNTIME_DIR, 'hermes-login.mjs'), join(out, 'hermes-login.mjs'))
@@ -421,6 +433,8 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-auth.mjs'), join(out, 'minimax-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'minimax-login.mjs'), join(out, 'minimax-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'copilot-auth.mjs'), join(out, 'copilot-auth.mjs'))
+    cpSync(join(RUNTIME_DIR, 'copilot-login.mjs'), join(out, 'copilot-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
     // A Linux Box's one desktop, shared by every session: the MCP wrapper Claude runs there.
@@ -472,9 +486,10 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
-      buildRtcHost(out, target.endsWith('arm64') ? 'arm64' : 'amd64')
+      buildRtcHost(out, target)
       stageCuaDriver(out, target)
     }
+    if (target.startsWith('linux')) buildRtcHost(out, target)
     if (target.startsWith('win32')) stageCuaDriver(out, target)
     const binary = skipOpenab ? null : (openab ?? buildOpenab(target, revision))
 

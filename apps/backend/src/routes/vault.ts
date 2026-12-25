@@ -23,6 +23,7 @@ import {
 } from '@/lib/vault-computer'
 import { requireAuth } from '@/middleware/auth'
 import { liveDevice } from '@/routes/agent/router'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
@@ -31,7 +32,7 @@ import type { Context } from 'hono'
 // item keys and device public keys, so it can never decrypt an item. Whatever reaches
 // these routes gets only that. A signed-in session reaches them, except the computer
 // read below.
-export const vaultRoutes = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/vault', new Hono<{ Variables: AuthVariables }>())
 
 // A computer reaches four routes with its own device credential, registered before
 // requireAuth, which refuses one. When it joins, it offers its own key to its
@@ -39,10 +40,10 @@ export const vaultRoutes = new Hono<{ Variables: AuthVariables }>()
 // device's key only. It also lists what is shared with it, to offer the Claude Code
 // tokens among them when a runtime is added, and reads the team key it was approved
 // for, to open and seal an encrypted team's turns.
-vaultRoutes.post('/computer/devices', (c) => offerKeyFromComputer(c))
-vaultRoutes.get('/computer/items', (c) => listComputerItems(c))
-vaultRoutes.get('/computer/items/:name', (c) => readComputerItem(c))
-vaultRoutes.get('/computer/team-key', (c) => readComputerTeamKey(c))
+router.handle('vault.computer.devices.create', (c) => offerKeyFromComputer(c))
+router.handle('vault.computer.items.list', (c) => listComputerItems(c))
+router.handle('vault.computer.items.get', (c) => readComputerItem(c))
+router.handle('vault.computer.teamKey.list', (c) => readComputerTeamKey(c))
 
 async function computerOf(c: Context, live: typeof liveDevice) {
   const found = await live(c.req.header('Authorization'))
@@ -112,7 +113,7 @@ export async function readComputerTeamKey(
   return c.json(await deps.teamKey(c.req.query('team') ?? '', { userId, deviceId }))
 }
 
-vaultRoutes.use('*', requireAuth)
+router.use(requireAuth)
 
 const base64 = (max: number) =>
   z
@@ -134,12 +135,12 @@ function nameParam(value: string): string {
   return value
 }
 
-vaultRoutes.get('/devices', async (c) =>
+router.handle('vault.devices.list', async (c) =>
   c.json({ devices: await listVaultDevices(c.get('userId')) }),
 )
 
-vaultRoutes.post(
-  '/devices',
+router.handle(
+  'vault.devices.create',
   zv('json', z.object({ name: z.string().trim().min(1).max(64), publicKey: x25519Key })),
   async (c) => {
     const { name, publicKey } = c.req.valid('json')
@@ -148,8 +149,8 @@ vaultRoutes.post(
   },
 )
 
-vaultRoutes.post(
-  '/devices/:id/approve',
+router.handle(
+  'vault.devices.approve.create',
   // Approval wraps nothing; an older client's `keys` are dropped unread.
   async (c) => {
     const device = await approveVaultDevice(c.get('userId'), c.req.param('id'))
@@ -160,8 +161,8 @@ vaultRoutes.post(
 
 const computerId = z.string().regex(/^[\w-]{1,128}$/)
 
-vaultRoutes.put(
-  '/devices/:id/computer',
+router.handle(
+  'vault.devices.computer.put',
   zv('json', z.object({ deviceId: computerId })),
   async (c) => {
     await linkVaultDevice(c.get('userId'), c.req.param('id'), c.req.valid('json').deviceId)
@@ -184,29 +185,34 @@ export function ownComputerRoutes(
     return { userId: c.get('userId'), deviceId }
   }
 
-  return new Hono<{ Variables: AuthVariables }>()
-    .get('/computers/:deviceId/items', async (c) => c.json(await deps.shared(own(c))))
-    .get('/computers/:deviceId/items/:name', async (c) =>
-      c.json(await deps.getItem(c.req.query('user') ?? '', own(c), nameParam(c.req.param('name')))),
-    )
+  const computers = createRouter('/vault', new Hono<{ Variables: AuthVariables }>())
+
+  computers.handle('vault.computers.items.list', async (c) => c.json(await deps.shared(own(c))))
+  computers.handle('vault.computers.items.get', async (c) =>
+    c.json(await deps.getItem(c.req.query('user') ?? '', own(c), nameParam(c.req.param('name')))),
+  )
+
+  return computers
 }
 
-vaultRoutes.route('/', ownComputerRoutes())
+router.include(ownComputerRoutes())
 
-vaultRoutes.delete('/devices/:id', async (c) => {
+router.handle('vault.devices.delete', async (c) => {
   await removeVaultDevice(c.get('userId'), c.req.param('id'))
 
   return c.body(null, 204)
 })
 
-vaultRoutes.get('/items', async (c) => c.json({ items: await listVaultItems(c.get('userId')) }))
+router.handle('vault.items.list', async (c) =>
+  c.json({ items: await listVaultItems(c.get('userId')) }),
+)
 
-vaultRoutes.get('/items/:name', async (c) =>
+router.handle('vault.items.get', async (c) =>
   c.json({ item: await getVaultItem(c.get('userId'), nameParam(c.req.param('name'))) }),
 )
 
-vaultRoutes.put(
-  '/items/:name',
+router.handle(
+  'vault.items.put',
   zv(
     'json',
     z.object({
@@ -234,8 +240,10 @@ vaultRoutes.put(
   },
 )
 
-vaultRoutes.delete('/items/:name', async (c) => {
+router.handle('vault.items.delete', async (c) => {
   await deleteVaultItem(c.get('userId'), nameParam(c.req.param('name')))
 
   return c.body(null, 204)
 })
+
+export const vaultRoutes = router.mount()

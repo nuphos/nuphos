@@ -21,7 +21,9 @@ and optionally a Resend API key with a verified sender. Without one, email
 sign-in is off: create the first user and team with
 `railway ssh --service backend -- nuphos-admin bootstrap --email <email> --team <name>`,
 which also prints their sign-in code (see the
-[Helm README](../helm/README.md#first-user-and-team) for the other commands). The default data volumes are
+[Helm README](../helm/README.md#first-user-and-team) for the other commands). To make
+that team the admin team, put the `ATLAS_ADMIN_TEAM_ID` it prints in `.env` and plan and
+apply again, so the template declares it. The default data volumes are
 10 GiB each in `us-west2`; services are explicitly placed in the same region.
 Keep service and volume regions aligned when customizing; changing an existing
 volume region can require a destructive replacement. Review capacity and pricing before applying.
@@ -40,10 +42,21 @@ password in the environment does not rotate the password in an existing database
 The backend JWT secret must also remain stable.
 
 Voice is optional and off by default. `GEMINI_API_KEY` turns on live voice calls
-in Desktop (Google bills the key's project), with `VOICE_CALL_MONTHLY_MINUTES`
-capping each team's minutes a month (unset is unlimited). `OPENAI_API_KEY` turns
-on voice input in the mobile apps (OpenAI bills the key's account). Uncomment
-the ones you want in `.env` before planning.
+in Desktop, the iOS app and the Android app (Google bills the key's project),
+with `VOICE_CALL_MONTHLY_MINUTES` capping each team's minutes a month (unset is
+unlimited). `OPENAI_API_KEY` turns on voice input in the mobile apps (OpenAI
+bills the key's account). Uncomment the ones you want in `.env` before planning.
+
+Remote desktops over WebRTC are optional too. A computer's desktop reaches its
+viewers over the backend's WebSocket stream; with STUN or TURN servers set, a
+viewer and a computer that both support it connect peer to peer instead, through
+a TURN relay when a firewall blocks a direct path. This template does not run a
+relay: run one on any host your viewers and computers can reach (the
+[Docker Compose README](../compose/README.md#remote-desktops-over-webrtc-optional)
+sets up coturn), then uncomment `WEBRTC_STUN_URLS`, `WEBRTC_TURN_URLS` and
+`WEBRTC_TURN_SECRET` (the relay's `static-auth-secret`) in `.env`. Each stream's
+TURN credential expires after 10 minutes (`WEBRTC_TURN_TTL_SECONDS`). Without any
+of these variables desktops use the WebSocket stream only.
 
 In this shell, load the data inputs, authenticate, and link an **empty data project**:
 

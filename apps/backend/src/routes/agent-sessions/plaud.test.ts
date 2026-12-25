@@ -126,12 +126,12 @@ describe('GET plaud-accounts/:id/credentials (session)', () => {
     })
   })
 
-  test('refuses a member outside the binding allow-list even when selected', async () => {
-    allowList = [new ObjectId().toHexString(), new ObjectId().toHexString()]
+  test("hides another member's private binding even when selected", async () => {
+    allowList = [new ObjectId().toHexString()]
     const res = await fetchCredentials()
 
-    expect(res.status).toBe(403)
-    expect(await res.json()).toMatchObject({ error: { code: 'plaud_account_access_denied' } })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: { code: 'plaud_account_not_bound' } })
   })
 
   test('refreshes an expiring token and caches it', async () => {

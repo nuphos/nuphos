@@ -20,8 +20,6 @@
     <string name="software_cli_updated">%1$s updated</string>
     <string name="software_cli_updated_body">Send a message to continue a %1$s Task that stopped. New Tasks use %2$s.</string>
     <string name="software_up_to_date_body">Nuphos and its CLIs are on the latest version.</string>
-    <string name="software_available">Updates available</string>
-    <string name="software_ask_manager">Ask whoever manages this computer to update it.</string>
     <string name="software_restarts_only">Restarts only %1$s.</string>
     <string name="software_restarts_only_others">Restarts only %1$s. %2$s and their Tasks keep running.</string>
     <string name="software_footnote">Updating one CLI restarts only that CLI: only its running Tasks stop. Nuphos runtime restarts Nuphos and stops every running Task on %1$s.</string>

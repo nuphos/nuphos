@@ -228,7 +228,7 @@ describe('Desktop reading as a computer of the person signed in', () => {
 
           return { deviceId: 'alice-device', item: { name } } as never
         },
-      }),
+      }).mount(),
     )
     root.onError(errorHandler)
 

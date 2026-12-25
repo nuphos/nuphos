@@ -31,8 +31,9 @@ source the env file in each call that uses it.
 If no Plaud account is listed, ask the user to enable one for this session, or
 to have an administrator connect Plaud under Integrations.
 
-A 403 from the setup script means the account is not selected for this session
-or the user is not on its access list; a 404 means it was disconnected.
+A 403 from the setup script means the binding is another member's personal
+connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors; a 404 means it was
+disconnected. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 ## API
 
@@ -41,7 +42,7 @@ All calls are `GET` with `Authorization: Bearer $PLAUD_ACCESS_TOKEN` against
 
 ```bash
 source ~/.plaud/nuphos.env
-plaud() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$PLAUD_ACCESS_TOKEN") -H 'Accept: application/json' "$PLAUD_API_BASE_URL$1"; }
+plaud() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$PLAUD_ACCESS_TOKEN" >"$h" && curl -sS --fail-with-body -H "@$h" -H 'Accept: application/json' "$PLAUD_API_BASE_URL$1")
 
 plaud /open/third-party/users/current                  # the connected account
 plaud '/open/third-party/files/?page=1&page_size=20'   # newest recordings first

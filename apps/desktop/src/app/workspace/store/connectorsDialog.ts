@@ -6,7 +6,7 @@ import { MAIN_PAGE_BUCKET_KEY } from './workspaceState.ts'
 import type { TabBucket, WorkspaceState } from './workspaceState'
 import type { ConnectorDetailRef, ConnectorInfoProvider } from '../../../lib/app-routes/types.ts'
 import type { ConnectorParentKind } from '../../../lib/connectorScopeCrumb.ts'
-import type { Scope } from '../../../types'
+import type { PersonalCredentialProvider, Scope } from '../../../types'
 import type { WorkspaceTabState } from '../../workspaceTabState'
 
 /** The Connectors dialog over whatever the pane shows: the list, or one
@@ -14,6 +14,7 @@ import type { WorkspaceTabState } from '../../workspaceTabState'
 export type ConnectorsDialogState = {
   detail: ConnectorDetailRef | null
   addIntegrationOpen: boolean
+  personalProvider?: PersonalCredentialProvider | null
 }
 
 export function connectorsDialogFor(

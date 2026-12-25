@@ -57,6 +57,18 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
   assert.match(openabConfigToml(launch), /^CLAUDE_CONFIG_DIR = "\/data\/users\/u1\/claude-home"$/mu)
 })
 
+test('the agent is told where the backend proxy is kept, never given it as its own', () => {
+  const file = '/data/backend-proxy'
+  const env = agentEnv({ ...launch, env: { ...launch.env, NUPHOS_BACKEND_PROXY_FILE: file } })
+
+  assert.equal(env.NUPHOS_BACKEND_PROXY_FILE, file)
+  assert.deepEqual(
+    Object.keys(env).filter((key) => /^(?:https?|all)_proxy$/iu.test(key)),
+    [],
+  )
+  assert.equal('NUPHOS_BACKEND_PROXY_FILE' in agentEnv(launch), false)
+})
+
 test('a custom terminal credential store does not load personal settings', () => {
   const env = agentEnv({
     ...launch,
@@ -304,12 +316,27 @@ test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {
 })
 
 test('only Codex on Android starts in full-access mode, because a phone cannot sandbox it', () => {
-  assert.deepEqual(codexModeEnv('codex', 'android'), { INITIAL_AGENT_MODE: 'agent-full-access' })
+  assert.deepEqual(codexModeEnv('codex', 'android', {}), {
+    INITIAL_AGENT_MODE: 'agent-full-access',
+  })
   for (const platform of ['darwin', 'linux', 'win32'] as const)
-    assert.deepEqual(codexModeEnv('codex', platform), {})
-  assert.deepEqual(codexModeEnv('claude-code', 'android'), {})
+    assert.deepEqual(codexModeEnv('codex', platform, {}), {})
+  assert.deepEqual(codexModeEnv('claude-code', 'android', {}), {})
   if (process.platform !== 'android')
     assert.equal(agentEnv({ ...launch, provider: 'codex' }).INITIAL_AGENT_MODE, undefined)
+})
+
+test('elsewhere Codex starts in full-access mode only where the computer opts in', () => {
+  const optIn = (value: string) => ({ ...launch.env, NUPHOS_CODEX_FULL_ACCESS: value })
+  const mode = (provider: LocalRuntimeLaunch['provider'], env: NodeJS.ProcessEnv) =>
+    agentEnv({ ...launch, provider, env }).INITIAL_AGENT_MODE
+
+  for (const value of ['1', 'true', 'TRUE', ' 1 '])
+    assert.equal(mode('codex', optIn(value)), 'agent-full-access', value)
+  for (const value of ['', '0', 'false', 'yes', 'on'])
+    assert.equal(mode('codex', optIn(value)), undefined, value)
+  for (const provider of ['claude-code', 'grok', 'opencode'] as const)
+    assert.equal(mode(provider, optIn('1')), undefined, provider)
 })
 
 test('an explicit default Keychain override wins over a custom terminal config', () => {

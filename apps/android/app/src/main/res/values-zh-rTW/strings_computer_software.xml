@@ -19,8 +19,6 @@
     <string name="software_cli_updated">%1$s 已更新</string>
     <string name="software_cli_updated_body">傳送訊息即可繼續已停止的 %1$s 任務。新任務使用 %2$s。</string>
     <string name="software_up_to_date_body">Nuphos 和它的 CLI 都是最新版本。</string>
-    <string name="software_available">有可用的更新</string>
-    <string name="software_ask_manager">請管理這台電腦的人更新它。</string>
     <string name="software_restarts_only">只會重新啟動 %1$s。</string>
     <string name="software_restarts_only_others">只會重新啟動 %1$s。%2$s 和它們的任務會繼續執行。</string>
     <string name="software_footnote">更新一個 CLI 只會重新啟動該 CLI，只有它執行中的任務會停止。Nuphos 執行環境會重新啟動 Nuphos，並停止 %1$s 上所有執行中的任務。</string>

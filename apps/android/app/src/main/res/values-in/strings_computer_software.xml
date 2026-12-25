@@ -19,8 +19,6 @@
     <string name="software_cli_updated">%1$s diperbarui</string>
     <string name="software_cli_updated_body">Kirim pesan untuk melanjutkan Task %1$s yang berhenti. Task baru memakai %2$s.</string>
     <string name="software_up_to_date_body">Nuphos dan CLI-nya sudah versi terbaru.</string>
-    <string name="software_available">Pembaruan tersedia</string>
-    <string name="software_ask_manager">Minta orang yang mengelola komputer ini untuk memperbaruinya.</string>
     <string name="software_restarts_only">Hanya memulai ulang %1$s.</string>
     <string name="software_restarts_only_others">Hanya memulai ulang %1$s. %2$s dan Task-nya tetap berjalan.</string>
     <string name="software_footnote">Memperbarui satu CLI hanya memulai ulang CLI itu: hanya Task-nya yang berjalan yang berhenti. Runtime Nuphos memulai ulang Nuphos dan menghentikan setiap Task yang berjalan di %1$s.</string>

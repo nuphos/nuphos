@@ -44,12 +44,21 @@ final class PanelTests: XCTestCase {
         }
     }
 
+    /// Moves a Bots page by one portrait. A portrait page is shorter than the panel, because the system title
+    /// takes the top of it, and `swipeUp` covers most of the panel's height, so it passes two portraits. A
+    /// drag of a bit under one page turns exactly one, like a short flick of a finger.
+    @MainActor private func dragOnePortrait(_ box: XCUIElement) {
+        let start = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+
     @MainActor func testPagingPortrait() {
         let app = XCUIApplication()
         let box = picker(app)
         XCTAssertTrue(app.buttons["畫家"].isHittable)
         capture(box, "01-First")
-        box.swipeUp(velocity: .slow)
+        dragOnePortrait(box)
         let next = app.buttons["音樂家"]
         XCTAssertTrue(next.waitForExistence(timeout: 3))
         XCTAssertTrue(next.isHittable)
@@ -711,6 +720,22 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(app.buttons["inbox-option-1"].value as? String, "已勾選")
         app.buttons["sendMessage"].tap()
         XCTAssertTrue(app.staticTexts["inbox-form-p1|p0,1-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailFormShowsItsQuestionOnFirstScreen() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailFormLong")
+        capture(box, "33-DetailFormLong")
+        // Nothing is scrolled: the first screen holds the whole question, not the description above it.
+        XCTAssertTrue(app.staticTexts["inbox-step"].isHittable)
+        XCTAssertTrue(app.staticTexts["主色要用哪一個比較合適？"].isHittable)
+        // The long description follows the options.
+        let body = app.staticTexts["inbox-body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(body.frame.minY, app.buttons["inbox-option-1"].frame.maxY)
+        app.buttons["inbox-option-1"].tap()
+        app.buttons["inbox-next"].tap()
+        XCTAssertFalse(app.staticTexts["inbox-body"].exists)
     }
 
     @MainActor func testDetailMultiSelectSendsEveryPick() {

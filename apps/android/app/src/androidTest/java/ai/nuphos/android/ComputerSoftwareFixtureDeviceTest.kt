@@ -16,6 +16,7 @@ import ai.nuphos.android.data.ComputerUpdate.Update
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.agent.RuntimeInventory
 import ai.nuphos.android.ui.agent.computerSoftware
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -38,7 +39,7 @@ class ComputerSoftwareFixtureDeviceTest {
         Agent("grok", "0.1.0", "0.2.0")), listOf("all", "runtime", "claude-code", "codex"))
     @Volatile private var refusal: Exception? = null
     /** What the host does once an Update is asked, before the next read. */
-    private var onUpdate: (String) -> Unit = {}
+    private var onUpdate: suspend (String) -> Unit = {}
     private val asked = mutableListOf<Pair<String, String>>()
     private val runtime = AgentRuntime("rt-mac", "claude-code", "Synthetic Claude", "active", "local", local = RuntimeHost("mac", "Synthetic Mac", true))
     private var devices: List<RuntimeDevice>? = null
@@ -122,6 +123,22 @@ class ComputerSoftwareFixtureDeviceTest {
         shot("software-cli-updated.png")
     }
 
+    @Test fun aPressedUpdateShowsBeforeTheServerAnswers() {
+        // A slow connection: the request to update is still on its way.
+        val answer = CompletableDeferred<Unit>()
+        onUpdate = { answer.await() }
+        render()
+        open()
+        compose.onNodeWithTag("update-claude-code").performClick()
+        compose.onNodeWithTag("software-confirm").performClick()
+        compose.waitUntil(5_000) { asked == listOf("rt-mac" to "claude-code") }
+        shot("software-cli-sent.png")
+        compose.onNodeWithText("Installing 2.0.3…").assertIsDisplayed()
+        state("Restarting Claude Code…")
+        compose.onNodeWithTag("update-runtime").assertIsNotEnabled()
+        answer.complete(Unit)
+    }
+
     @Test fun anUpdateAskedHereIsFollowedAfterTheSheetCloses() {
         onUpdate = { update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(updating = true) else it }) }
         render()
@@ -153,14 +170,14 @@ class ComputerSoftwareFixtureDeviceTest {
         compose.onNodeWithTag("update-claude-code").assertIsEnabled()
     }
 
-    @Test fun aMemberAsksWhoeverManagesIt() {
+    /** Whoever the computer is shared with updates it (#7535). */
+    @Test fun aMemberItIsSharedWithUpdatesIt() {
         access = "use"
         render()
         open()
-        compose.onNodeWithTag("update-runtime").assertDoesNotExist()
-        compose.onNodeWithTag("update-claude-code").assertDoesNotExist()
-        state("Updates available")
-        compose.onNodeWithText("Ask whoever manages this computer to update it.").assertIsDisplayed()
+        compose.onNodeWithTag("update-runtime").assertExists()
+        compose.onNodeWithTag("update-claude-code").assertIsEnabled()
+        compose.onNodeWithText("Ask whoever manages this computer to update it.").assertDoesNotExist()
         shot("software-member.png")
     }
 
@@ -271,6 +288,30 @@ class ComputerSoftwareFixtureDeviceTest {
         update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(currentVersion = "2.0.3", updating = false) else it })
         compose.waitUntil(8_000) { ComputerUpdate.updating(software.updates["mac"]) == null }
         reads("rt-mac", "Signed out")
+    }
+
+    /** A computer that drops mid-update reports nothing, so its last read still says installing (#8080). */
+    @Test fun aComputerThatDropsMidUpdateSaysOffline() {
+        onUpdate = { update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(updating = true) else it }) }
+        rowStates()
+        render()
+        updateHere("claude-code")
+        goesOffline()
+        list().performScrollToIndex(0)
+        open()
+        shot("software-offline-mid-update.png")
+        state("Computer offline")
+        compose.onNodeWithText("Installing 2.0.3…").assertDoesNotExist()
+        compose.onNodeWithTag("update-claude-code").assertIsNotEnabled()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("software-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNode(hasText("Updating…") and hasTestTag("software-device:mac")).assertDoesNotExist()
+        reads("rt-mac", "Offline")
+        // Back while the CLI is still installing, it says so again.
+        online(true)
+        compose.runOnIdle { runtimes.refresh() }
+        compose.waitUntil(5_000) { runtimes.devices.all { it.online } }
+        reads("rt-mac", "Updating…")
     }
 
     @Test fun aRestartShowsOnThatComputersRowsInsteadOfOffline() {

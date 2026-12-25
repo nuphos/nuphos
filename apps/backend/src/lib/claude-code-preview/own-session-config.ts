@@ -6,7 +6,7 @@ import { logError } from '@/lib/observability'
 
 import { controlSessionConfig, runtimeCatalog } from './session-config'
 import { catalogState } from './session-config-catalog'
-import { choiceList, storedPick } from './session-config-options'
+import { storedPick, unofferedChoiceMessage } from './session-config-options'
 import { clearPendingSessionConfig, storeSessionConfig } from './session-config-record'
 import { turnDefaults } from './session-context'
 
@@ -48,11 +48,7 @@ export async function ownSessionConfigUpdate(
     if (option?.currentValue === value) continue
     const choices = option?.options ?? []
 
-    throw new Error(
-      `${configId} "${value}" is not offered by this conversation's agent. Choose one of: ${
-        choiceList(choices) || 'none'
-      }.`,
-    )
+    throw new Error(unofferedChoiceMessage("this conversation's agent", configId, value, choices))
   }
 
   return attachment ? { pendingSessionConfig: pick } : { initialSessionConfig: kept }
@@ -123,6 +119,9 @@ export async function pendingTurnDefaults(
   )
 }
 
+/** Answers meaning a queued pick cannot apply as it stands (session-config.ts). */
+const DROPPED_PICK_CODES = new Set(['invalid_runtime_config', 'runtime_config_rejected'])
+
 /** Confirm queued settings before a prompt: model first, then that model's effort. */
 export async function applyPendingSessionConfig(
   client: Pick<OpenAbAcpClient, 'getSessionConfigOptions' | 'setSessionConfigOption'>,
@@ -145,9 +144,9 @@ export async function applyPendingSessionConfig(
         value,
       }))
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== 'invalid_runtime_config') throw error
-      // The agent no longer offers this pick. Drop it so later prompts run on the
-      // last confirmed settings instead of failing every turn. Logged, not retried.
+      if (!(error instanceof AppError) || !DROPPED_PICK_CODES.has(error.code)) throw error
+      // The agent no longer offers this pick, or turned it down. Drop it so later prompts
+      // run on the last confirmed settings instead of failing every turn. Logged, not retried.
       logError('agent.session.pending_config_rejected', error, {
         session_id: conversationId,
         config_id: configId,

@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosScaffold
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
@@ -25,7 +29,6 @@ import ai.nuphos.android.readaloud.ReadAloudSource
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.Fold
-import ai.nuphos.android.ui.theme.MenuMotion
 import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.chevronSpec
 import ai.nuphos.android.ui.theme.foldSize
@@ -53,8 +56,8 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material.icons.outlined.AddReaction
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,10 +87,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import ai.nuphos.android.ui.components.NuphosFadeEdge
+import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
+import ai.nuphos.android.ui.components.nuphosBackdropSource
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
@@ -296,6 +301,7 @@ fun ConversationScreen(
                 nav.navigate("conversation/${android.net.Uri.encode(child)}")
             },
             onDismiss = { showSummary = false },
+            onLink = openLink,
             // As the Task menu's Archive: once it is archived, the summary closes and the Task is left.
             onArchive = {
                 store.archive(session, true)
@@ -307,60 +313,61 @@ fun ConversationScreen(
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
     var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
-    Scaffold(
+    // The transcript runs under the translucent bar, as it does under iOS's navigation bar.
+    val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
+    NuphosScaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                title = {
-                    // iOS `titleBar`: the avatar and both lines are one button that opens the Task's Triggers.
-                    val showTriggersLabel = stringResource(R.string.chat_show_task_triggers)
-                    Row(Modifier.clickable(enabled = !session.isNew, onClickLabel = showTriggersLabel) { showTriggers = true }
-                        .testTag("conversation-trigger-entry"),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ai.nuphos.android.ui.components.AgentAvatar(session.sessionId, session.agentRuntime, 24.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(session.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = ai.nuphos.android.ui.theme.IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface)
-                            val label = session.runtimeDeviceLabel
-                            val subtitle = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
-                            if (session.loaded || label != null) {
-                                val detail = ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label)
-                                val runtimeLabel = stringResource(R.string.chat_runtime_description, detail)
-                                // The avatar carries the runtime mark, so the line under the title is text only, as on iOS.
-                                Text(detail, style = subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.semantics { contentDescription = runtimeLabel })
-                            } else {
-                                // Hold the bar's height while the Task loads, so the title does not jump.
-                                Text(" ", style = subtitle, modifier = Modifier.clearAndSetSemantics { })
-                            }
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
+            ai.nuphos.android.ui.components.NuphosTopBar(
+                background = chatCanvas,
+                backdrop = backdrop,
+                // The title is the Task's own identity, so it keeps the room the back button and the two actions leave rather than centring.
+                centerTitle = false,
+                navigation = {
+                    ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chat_back))
                 },
                 actions = {
                     // iOS shows the summary only once the Task has loaded.
                     if (summaryAllowed && session.loaded) {
-                        IconButton(onClick = { showSummary = true }) {
-                            Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
-                        }
+                        ai.nuphos.android.ui.components.NuphosHeaderButton(R.drawable.ic_task_summary, onClick = { showSummary = true },
+                            contentDescription = stringResource(R.string.chat_summary_open))
                     }
                     ConversationMenu(session, store, onBack, onOpenDesktop = { desktop = true }, onOpenConversation = rememberLinkHandler(nav),
                         onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } }, onChooseRuntime = { showAgent = true })
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = chatCanvas),
-            )
+            ) {
+                // iOS `titleBar`: the avatar and both lines are one button that opens the Task's Triggers.
+                val showTriggersLabel = stringResource(R.string.chat_show_task_triggers)
+                Row(Modifier.clickable(enabled = !session.isNew, onClickLabel = showTriggersLabel) { showTriggers = true }
+                    .testTag("conversation-trigger-entry"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ai.nuphos.android.ui.components.AgentAvatar(session.sessionId, session.agentRuntime, 24.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(session.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = ai.nuphos.android.ui.theme.IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface)
+                        val label = session.runtimeDeviceLabel
+                        val subtitle = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
+                        if (session.loaded || label != null) {
+                            val detail = ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label)
+                            val runtimeLabel = stringResource(R.string.chat_runtime_description, detail)
+                            // The avatar carries the runtime mark, so the line under the title is text only, as on iOS.
+                            Text(detail, style = subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { contentDescription = runtimeLabel })
+                        } else {
+                            // Hold the bar's height while the Task loads, so the title does not jump.
+                            Text(" ", style = subtitle, modifier = Modifier.clearAndSetSemantics { })
+                        }
+                    }
+                }
+            }
         },
     ) { padding ->
-        Column(
+        ai.nuphos.android.ui.components.NuphosScrollUnderColumn(
+            padding,
             Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 720.dp),
         ) {
@@ -371,7 +378,8 @@ fun ConversationScreen(
             // It takes its own room, so it never covers a reply.
             ReadAloudStatus(session.sessionId)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
+                // Only the transcript is recorded for the bars to blur: the composer laid over it must not blur itself.
+                Box(Modifier.fillMaxSize().nuphosBackdropSource(backdrop)) { when {
                     // iOS `ProgressView().tint(Theme.muted)` (ConversationView.swift:155).
                     !session.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.testTag("task-loading"), color = LocalMuted.current)
@@ -401,15 +409,20 @@ fun ConversationScreen(
                             )
                         }
                     } }
-                }
-                val behindComposer = chatCanvas
+                } }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    // Rows show past the card's top and sides, but not as a cut-off line under it.
-                    .drawBehind {
-                        val fill = COMPOSER_BOTTOM_FILL.toPx().coerceAtMost(size.height)
-                        drawRect(behindComposer, topLeft = Offset(0f, size.height - fill), size = Size(size.width, fill))
-                    }
-                    .onSizeChanged { bottomInset = with(density) { (it.height.toDp() - COMPOSER_TOP_MARGIN).coerceAtLeast(0.dp) } }) {
+                    // The card floats over the transcript, which fades out into the canvas above it, as iOS's bottom
+                    // scroll edge effect does under a `safeAreaInset` composer. One smooth wash, no blur: a blur here
+                    // smeared the bubbles into a grey band with a hard lower edge.
+                    .onSizeChanged {
+                        // The fade band lies over the transcript and takes no room: leave it out of the inset.
+                        bottomInset = with(density) {
+                            (it.height.toDp() - ai.nuphos.android.ui.components.NuphosEdgeFadeDefaults.ComposerFadeBand -
+                                COMPOSER_TOP_MARGIN).coerceAtLeast(0.dp)
+                        }
+                    }) {
+                    // A band over the card: the transcript fades out into it rather than meeting the card's top edge.
+                    ai.nuphos.android.ui.components.NuphosComposerFadeBand(chatCanvas)
                     Column(Modifier.fillMaxWidth().background(chatCanvas)) {
                         if (session.runtimeRecoveryRequired) {
                             Text(stringResource(R.string.chat_delivery_check_needed), modifier = Modifier.padding(horizontal = 16.dp))
@@ -688,7 +701,7 @@ private fun ChatRowView(
             val card = remember(row.part) { ai.nuphos.android.model.ToolCard.from(row.part) }
             if (row.part.secretRequest != null) SecretCard(row.part, session.reply(after = row.messageId), session)
             else if (row.part.isIntegrationRequest && !isAnswered(session.messages, row.part)) IntegrationCard(row.part, session, onOpenConnectors)
-            else if (card != null) ToolCardView(card)
+            else if (card != null) ToolCardView(card, onLink)
             else if (reference == null) ToolCallRow(row.part, row.canDecide, session, onOpenTool)
             else {
                 val target = LocalAgentStore.current.conversations.firstOrNull { it.sessionId == reference.id }
@@ -854,21 +867,19 @@ private fun MessageActions(
         }
         .testTag("message-actions:$messageId")) {
         content(selecting)
-        MenuMotion(menu) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (canReact) DropdownMenuItem(text = { Text(add) },
-                    leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
-                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
-                readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
-                if (copyText != null) DropdownMenuItem(
-                    text = { Text(copy) },
-                    leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
-                    onClick = { menu = false; copyToClipboard() },
-                    modifier = Modifier.testTag("message-copy-text"),
-                )
-                if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
-                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
-            }
+        NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (canReact) NuphosMenuItem(text = add,
+                leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
+                onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+            readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
+            if (copyText != null) NuphosMenuItem(
+                text = copy,
+                leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp), tint = it) },
+                onClick = { menu = false; copyToClipboard() },
+                modifier = Modifier.testTag("message-copy-text"),
+            )
+            if (selectable) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
+                onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
         }
     }
     if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
@@ -969,7 +980,6 @@ private val IosOrange @Composable get() = androidx.compose.ui.graphics.Color(if 
 
 /** The empty space above the composer's rounded card: the transcript can show through it. */
 private val COMPOSER_TOP_MARGIN = 8.dp
-private val COMPOSER_BOTTOM_FILL = 32.dp
 
 /** Sender, attachments and text, the same 6 dp apart as iOS. A part that isn't there takes no space. */
 @Composable
@@ -1395,10 +1405,7 @@ private fun ToolDetailDialog(part: ChatPart.Tool, onDismiss: () -> Unit) {
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(part.displayLabel, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
-            }
+            NuphosSheetHeader(part.displayLabel, actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             Text(when (part.state) {
                 ChatPart.Tool.State.OutputAvailable -> stringResource(R.string.chat_tool_state_completed)
                 ChatPart.Tool.State.OutputError -> stringResource(R.string.chat_tool_state_failed)

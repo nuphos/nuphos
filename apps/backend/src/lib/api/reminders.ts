@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 export const reminderSchema = z.object({
   id: z
@@ -31,11 +31,8 @@ export const reminderSchema = z.object({
 
 const idSchema = z.object({ reminderId: z.string() })
 
-export const reminderApiOperations = [
-  {
-    operationId: 'agent.reminders.create',
-    method: 'post',
-    path: '/agent/reminders',
+export const reminderApiOperations = {
+  'agent.reminders.create': {
     tags: ['Reminders'],
     summary: 'Schedule a one-time reminder',
     description:
@@ -44,7 +41,8 @@ export const reminderApiOperations = [
       'Delivery needs no Bot turn and no model. It is retried a bounded number of times, still ' +
       'happens after a backend restart, and writes the same message however often it is attempted. ' +
       'If it cannot be delivered you are notified once and the reminder stays `failed`. ' +
-      '`dedupeKey` makes a retried create return the existing reminder. An agent conversation can only ' +
+      '`dedupeKey` makes a retried create in the same conversation return the existing reminder; a ' +
+      'key another reminder already uses answers 409. An agent conversation can only ' +
       'create, read and cancel reminders of itself.',
     auth: 'bearer',
     requestSchema: z.object({
@@ -67,10 +65,7 @@ export const reminderApiOperations = [
     }),
     responseSchema: reminderSchema,
   },
-  {
-    operationId: 'agent.reminders.list',
-    method: 'get',
-    path: '/agent/reminders',
+  'agent.reminders.list': {
     tags: ['Reminders'],
     summary: 'List your reminders',
     description: 'Your own reminders, newest due time first, at most 200.',
@@ -82,10 +77,7 @@ export const reminderApiOperations = [
     }),
     responseSchema: z.object({ reminders: z.array(reminderSchema) }),
   },
-  {
-    operationId: 'agent.reminders.get',
-    method: 'get',
-    path: '/agent/reminders/{reminderId}',
+  'agent.reminders.get': {
     tags: ['Reminders'],
     summary: 'Get a reminder and whether it was delivered',
     description: 'The result of a reminder stays readable after it is delivered or fails.',
@@ -93,10 +85,7 @@ export const reminderApiOperations = [
     pathSchema: idSchema,
     responseSchema: reminderSchema,
   },
-  {
-    operationId: 'agent.reminders.ack',
-    method: 'post',
-    path: '/agent/reminders/{reminderId}/ack',
+  'agent.reminders.ack': {
     tags: ['Reminders'],
     summary: 'Confirm scheduled work from the conversation it was given to',
     description:
@@ -110,10 +99,7 @@ export const reminderApiOperations = [
     requestSchema: z.object({ outcome: z.enum(['done', 'failed']), reason: z.string().optional() }),
     responseSchema: reminderSchema,
   },
-  {
-    operationId: 'agent.reminders.cancel',
-    method: 'delete',
-    path: '/agent/reminders/{reminderId}',
+  'agent.reminders.cancel': {
     tags: ['Reminders'],
     summary: 'Cancel a pending reminder',
     description:
@@ -122,4 +108,4 @@ export const reminderApiOperations = [
     pathSchema: idSchema,
     responseSchema: reminderSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

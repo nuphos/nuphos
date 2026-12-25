@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 
+import { AppError } from '@/lib/errors'
 import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 
 import {
@@ -184,6 +185,119 @@ describe('oauth21 discovery & SSRF hardening', () => {
     await expect(discoverOAuth21Metadata('https://mcp.example.com/mcp', fakeFetch)).rejects.toThrow(
       'PKCE S256',
     )
+  })
+  test('answers 400 oauth_metadata_not_found only when every metadata URL is 404', async () => {
+    const fakeFetch: OAuth21Fetch = async () => new Response('not found', { status: 404 })
+
+    const error = await discoverOAuth21Metadata('https://mcp.example.com/mcp', fakeFetch).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({
+      status: 400,
+      code: 'oauth_metadata_not_found',
+      details: {
+        attempts: [
+          {
+            url: 'https://mcp.example.com/.well-known/oauth-protected-resource/mcp',
+            outcome: 'HTTP 404',
+          },
+          {
+            url: 'https://mcp.example.com/.well-known/oauth-protected-resource',
+            outcome: 'HTTP 404',
+          },
+          {
+            url: 'https://mcp.example.com/.well-known/oauth-authorization-server',
+            outcome: 'HTTP 404',
+          },
+          { url: 'https://mcp.example.com/.well-known/openid-configuration', outcome: 'HTTP 404' },
+        ],
+      },
+    })
+    expect((error as AppError).message).toContain('Static headers')
+  })
+
+  test('keeps 502 oauth_discovery_failed and names each failure when metadata is not just missing', async () => {
+    const fakeFetch: OAuth21Fetch = async (url) => {
+      if (url === 'https://mcp.example.com/.well-known/oauth-protected-resource/ads') {
+        return jsonResponse({
+          resource: 'https://mcp.example.com/ads',
+          authorization_servers: ['https://auth.example.com/ads'],
+        })
+      }
+      if (url === 'https://auth.example.com/.well-known/oauth-authorization-server/ads') {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://login.example.com/login?next=secret-token' },
+        })
+      }
+      if (url === 'https://auth.example.com/.well-known/openid-configuration/ads') {
+        throw new Error('socket hang up')
+      }
+      if (url === 'https://auth.example.com/.well-known/oauth-authorization-server') {
+        return new Response('<html></html>', { status: 200 })
+      }
+      if (url === 'https://auth.example.com/.well-known/openid-configuration') {
+        return jsonResponse({ issuer: 'https://auth.example.com/ads' })
+      }
+
+      return new Response('not found', { status: 404 })
+    }
+
+    const error = await discoverOAuth21Metadata('https://mcp.example.com/ads', fakeFetch).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({
+      status: 502,
+      code: 'oauth_discovery_failed',
+      details: {
+        attempts: [
+          {
+            url: 'https://mcp.example.com/.well-known/oauth-protected-resource/ads',
+            outcome: 'ok',
+          },
+          {
+            url: 'https://auth.example.com/.well-known/oauth-authorization-server/ads',
+            outcome: 'redirect HTTP 302 to https://login.example.com/login',
+          },
+          {
+            url: 'https://auth.example.com/.well-known/openid-configuration/ads',
+            outcome: 'network error',
+          },
+          {
+            url: 'https://auth.example.com/.well-known/oauth-authorization-server',
+            outcome: 'not JSON',
+          },
+          {
+            url: 'https://auth.example.com/.well-known/openid-configuration',
+            outcome: 'missing authorization_endpoint or token_endpoint',
+          },
+        ],
+      },
+    })
+    const message = (error as AppError).message
+
+    expect(message).toContain(
+      'https://auth.example.com/.well-known/oauth-authorization-server/ads (redirect HTTP 302 to https://login.example.com/login)',
+    )
+    expect(message).not.toContain('secret-token')
+  })
+
+  test('keeps 502 when some metadata URLs are 404 and another fails differently', async () => {
+    const fakeFetch: OAuth21Fetch = async (url) => {
+      if (url === 'https://mcp.example.com/.well-known/oauth-authorization-server') {
+        return new Response('unavailable', { status: 503 })
+      }
+
+      return new Response('not found', { status: 404 })
+    }
+
+    await expect(
+      discoverOAuth21Metadata('https://mcp.example.com/mcp', fakeFetch),
+    ).rejects.toMatchObject({ status: 502, code: 'oauth_discovery_failed' })
   })
 })
 

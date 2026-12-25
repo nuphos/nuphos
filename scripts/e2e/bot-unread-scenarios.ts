@@ -128,7 +128,8 @@ export const botUnreadScenarios: Scenario[] = [
       const bots = page.getByRole('tabpanel', { name: 'Bots' })
       const pins = page.locator('[data-bot-pin-zone]')
       const face = pins.getByRole('button', { name: 'E2E Bot', exact: true })
-      const bubble = pins.getByText('POSTED E2E_DELIVERY:pin-bubble')
+      // The bubble is portaled to the body, outside the pin zone.
+      const bubble = page.locator('[data-pin-bubble]').getByText('POSTED E2E_DELIVERY:pin-bubble')
 
       if (!channelId) throw new Error('The Bot has not answered in its chat yet')
       await page.getByRole('tab', { name: 'Bots' }).click()
@@ -171,6 +172,7 @@ export const botUnreadScenarios: Scenario[] = [
       const bots = page.getByRole('tabpanel', { name: 'Bots' })
       const pins = page.locator('[data-bot-pin-zone]')
       const face = pins.getByRole('button', { name: 'E2E Bot', exact: true })
+      const bubbles = page.locator('[data-pin-bubble]')
       const own = 'My own words E2E_DELIVERY:hold-pin-own'
       const release = join(dirname(stack.acpLog), 'release')
       const count = (event: string) => agentEvents(stack).filter((entry) => entry === event).length
@@ -197,9 +199,9 @@ export const botUnreadScenarios: Scenario[] = [
       await transcriptPost(page, own).waitFor()
       await bots.getByText('E2E side chat').first().click()
       // The Bot is still on it, so its bubble shows the typing dots; the face wears no dot.
-      await pins.locator('[role=status][aria-label="Thinking…"]').waitFor()
+      await bubbles.locator('[role=status][aria-label="Thinking…"]').waitFor()
       await page.waitForTimeout(2_000)
-      if ((await pins.getByText(own).count()) !== 0)
+      if ((await bubbles.getByText(own).count()) !== 0)
         throw new Error("The pinned face says the person's own message")
       if ((await pins.locator('[aria-label="Needs your input"]').count()) !== 0)
         throw new Error('The pinned face shows a dot')
@@ -210,14 +212,14 @@ export const botUnreadScenarios: Scenario[] = [
         agentEvents(stack).includes('finish E2E_DELIVERY:hold-pin-own'),
       )
       rmSync(release, { force: true })
-      await pins.getByText('POSTED E2E_DELIVERY:hold-pin-own').waitFor()
+      await bubbles.getByText('POSTED E2E_DELIVERY:hold-pin-own').waitFor()
       await shot(page, 'pin-waiting-bot-reply-light')
       // Read, with its question still open: the bubble goes, as for any read chat.
       await face.click()
       await transcriptPost(page, 'POSTED E2E_DELIVERY:hold-pin-own').waitFor()
       await until(
         'the bubble to clear once read, its question still open',
-        async () => (await pins.getByText('POSTED E2E_DELIVERY:hold-pin-own').count()) === 0,
+        async () => (await bubbles.getByText('POSTED E2E_DELIVERY:hold-pin-own').count()) === 0,
       )
       await shot(page, 'pin-waiting-read-light')
       // Answered, unpinned, and back in the Bot's chat for the scenarios after this one.

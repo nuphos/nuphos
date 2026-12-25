@@ -22,7 +22,7 @@ progress → transition it to Done when the fix is verified.
 
 ```bash
 # 1. Discover the Jira sites the team has bound.
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/jira-sites | python3 -m json.tool
 # → { "sites": [ { "id": "<bindingId>", "siteName": "Acme",
 #       "siteUrl": "https://acme.atlassian.net", "cloudId": "<uuid>", ... } ] }
@@ -34,15 +34,17 @@ BINDING=<id from step 1>
 bash skills/jira/scripts/setup-credentials.sh "$TEAM" "$BINDING" && source ~/.jira/nuphos.env
 
 # 3. Helper for Jira REST v3 calls (all scoped to the bound site's cloudId).
-jira() {
+jira() (
   # usage: jira <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
+  printf 'Authorization: Bearer %s\n' "$JIRA_ACCESS_TOKEN" >"$h"
   curl -sS -X "$method" \
     "https://api.atlassian.com/ex/jira/$JIRA_CLOUD_ID/rest/api/3$path" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$JIRA_ACCESS_TOKEN") \
+    -H "@$h" \
     -H "Accept: application/json" \
     -H "Content-Type: application/json" "$@"
-}
+)
 ```
 
 If `ac /teams/$TEAM/jira-sites` returns an empty list, tell the user a team
@@ -50,8 +52,8 @@ admin needs to connect Jira first (Cloud → Integrations → Add → Jira). You
 cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot), or enable a different site. **404** means the binding was deleted — re-list sites. The
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different site. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the binding was deleted — re-list sites. The
 access token is short-lived; re-run `setup-credentials.sh` if a call later
 returns 401 (the backend mints a fresh one).
 
@@ -137,7 +139,7 @@ jira GET "/issue/ACME-123?fields=summary,status,assignee" | python3 -m json.tool
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors.
 - `404` from `setup-credentials.sh` — site binding was removed; re-list.
 - `401` from a Jira REST call — the access token lapsed mid-session; re-run
   `setup-credentials.sh` (the backend refreshes it) and `source` the env again.

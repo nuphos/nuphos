@@ -12,8 +12,7 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { accountHandleFor, parseD1IdParam } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const d1CreateSchema = z
   .object({
@@ -29,17 +28,15 @@ const d1QuerySchema = z
   })
   .strict()
 
-export function registerCloudflareD1Routes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/d1/databases', async (c) => {
+export function registerCloudflareD1Routes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.d1.databases.list', async (c) => {
     const databases = await listD1Databases(await accountHandleFor(c))
 
     return c.json({ databases })
   })
 
-  accountScoped.post(
-    '/d1/databases',
+  router.handle(
+    'teams.cloudflareAccounts.d1.databases.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', d1CreateSchema),
     async (c) => {
@@ -49,30 +46,34 @@ export function registerCloudflareD1Routes(
     },
   )
 
-  accountScoped.get('/d1/databases/:databaseId', async (c) => {
+  router.handle('teams.cloudflareAccounts.d1.databases.get', async (c) => {
     const databaseId = parseD1IdParam(c.req.param('databaseId'))
     const database = await getD1Database(await accountHandleFor(c), databaseId)
 
     return c.json(database)
   })
 
-  accountScoped.delete('/d1/databases/:databaseId', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const databaseId = parseD1IdParam(c.req.param('databaseId'))
+  router.handle(
+    'teams.cloudflareAccounts.d1.databases.delete',
+    requireTeamRole('ADMINISTRATOR'),
+    async (c) => {
+      const databaseId = parseD1IdParam(c.req.param('databaseId'))
 
-    await deleteD1Database(await accountHandleFor(c), databaseId)
+      await deleteD1Database(await accountHandleFor(c), databaseId)
 
-    return c.body(null, 204)
-  })
+      return c.body(null, 204)
+    },
+  )
 
-  accountScoped.get('/d1/databases/:databaseId/tables', async (c) => {
+  router.handle('teams.cloudflareAccounts.d1.databases.tables.list', async (c) => {
     const databaseId = parseD1IdParam(c.req.param('databaseId'))
     const tables = await listD1Tables(await accountHandleFor(c), databaseId)
 
     return c.json({ tables })
   })
 
-  accountScoped.post(
-    '/d1/databases/:databaseId/query',
+  router.handle(
+    'teams.cloudflareAccounts.d1.databases.query.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', d1QuerySchema),
     async (c) => {

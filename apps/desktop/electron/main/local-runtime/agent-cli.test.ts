@@ -186,10 +186,79 @@ test(
       mkdirSync(path.dirname(files[provider]), { recursive: true })
       writeFileSync(files[provider], '{}')
       assert.equal(await loggedIn(home), false, 'an empty login is not a sign-in')
-      writeFileSync(files[provider], '{"xai":{"type":"oauth"}}')
+      writeFileSync(files[provider], SIGNED_IN[provider])
       assert.equal(await loggedIn(home), true)
       assert.equal(await loggedIn(undefined), null)
     }
+  },
+)
+
+const SIGNED_IN = {
+  grok: '{"xai":{"type":"oauth"}}',
+  dsh: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-test\n',
+}
+
+// What `dsh-login.mjs` writes for each route, and the `.credentials.yaml` each sign-in leaves.
+const DSH_OPENCODE_PATCH = `# Written by Nuphos after an OpenCode Go sign-in.
+- id: llm-pi-ai
+  config:
+    providers:
+      opencode-go:
+        apiKeyEnv: OPENCODE_API_KEY
+- id: acp
+  config:
+    provider: opencode-go
+    model: kimi-k3
+`
+const DSH_ACCOUNT_PATCH = `# Written by Nuphos after a DeepSeek account sign-in.
+- id: acp
+  config:
+    provider: deepseek-account
+    model: deepseek-v4-pro
+`
+const DSH_LOGINS = {
+  apiKey: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-test\n',
+  openCode: 'version: 1\nrefs:\n  OPENCODE_API_KEY: "oc-test"\n',
+  account:
+    'version: 1\nrecords:\n  deepseek-account-platform/default:\n    kind: grant\n    payload:\n      version: 1\n      token: at-test\n      issuer: https://platform.deepseek.com\n',
+}
+
+test(
+  'DSH is signed in only when its login is for the route its profile takes',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-cli-dsh-route-'))
+    const home = path.join(dir, 'home')
+    const login = path.join(home, '.dsh', '.credentials.yaml')
+    const patch = path.join(home, '.dsh', 'profiles', 'acp', 'cordis.patch.yml')
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    writeFileSync(path.join(dir, 'dsh'), '#!/bin/sh\necho 1.0.46\n', { mode: 0o700 })
+    mkdirSync(path.dirname(patch), { recursive: true })
+    const loggedIn = async (credentials: string, profile?: string) => {
+      writeFileSync(login, credentials)
+      rmSync(patch, { force: true })
+      if (profile !== undefined) writeFileSync(patch, profile)
+      const cli = await probeAgentCli('dsh', { PATH: dir, HOME: dir }, home)
+
+      return cli.installed ? cli.loggedIn : undefined
+    }
+
+    // The shipped profile runs the DeepSeek API-key route, so only an API key serves it.
+    assert.equal(await loggedIn(DSH_LOGINS.apiKey), true)
+    assert.equal(await loggedIn(DSH_LOGINS.apiKey, '[]\n'), true)
+    assert.equal(
+      await loggedIn(DSH_LOGINS.openCode),
+      false,
+      'an OpenCode Go key on the API-key route',
+    )
+    assert.equal(await loggedIn(DSH_LOGINS.account), false, 'an account on the API-key route')
+    assert.equal(await loggedIn(DSH_LOGINS.openCode, DSH_OPENCODE_PATCH), true)
+    assert.equal(await loggedIn(DSH_LOGINS.account, DSH_ACCOUNT_PATCH), true)
+    assert.equal(await loggedIn(DSH_LOGINS.apiKey, DSH_OPENCODE_PATCH), false)
+    // A profile Nuphos did not write may take any route: any login counts, none does not.
+    assert.equal(await loggedIn(DSH_LOGINS.openCode, '- id: acp\n  config:\n    model: x\n'), true)
+    assert.equal(await loggedIn('version: 1\n', '- id: acp\n  config:\n    model: x\n'), false)
   },
 )
 

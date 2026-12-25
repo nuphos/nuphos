@@ -19,6 +19,7 @@ import {
   verifiedInternalPayload,
 } from '@/lib/internal-token'
 import { logEvent } from '@/lib/observability'
+import { atTokenStart } from '@/lib/secrets/token-start'
 
 const AUDIENCE = 'nuphos-preview-mcp'
 const DEFAULT_TTL_SEC = 24 * 60 * 60
@@ -192,8 +193,8 @@ export function scopedPathAllowed(
   return !claims.lim || limitedTokenPathAllowed(path)
 }
 
-const SIGNED_TOKEN = /\beyJ[\w-]*\.[\w-]+\.[\w-]+/gu
-const SKILLS_TOKEN = /\bnuphos-runtime-skills-v1\.[^\s"'\\]+/gu
+const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
+const SKILLS_TOKEN = atTokenStart(/nuphos-runtime-skills-v1\.[^\s"'\\]+/gu)
 
 /**
  * Replaces every token this backend signed (conversation, plan, skills) in
@@ -243,7 +244,8 @@ function validLimit(limit: unknown): limit is CredentialLimit {
 /**
  * The member whose Personal Credentials a conversation-token request uses: the
  * sender of a member's own turn, and the session owner for automated turns
- * (triggers, agent threads, resource events). Null for every other token, or
+ * (triggers, agent threads, resource events) that act as that owner. Null for
+ * a turn that acts for anyone else without being their own, for every other token, or
  * when the agent asks for the team identity (`identity=team`).
  */
 export function personalCredentialSubject(
@@ -258,6 +260,8 @@ export function personalCredentialSubject(
   // so an exchanged token never uses it: it gets the team identity, which is
   // scoped to the one binding its limit was checked against.
   if (!claims || claims.lim) return null
+  if (claims.hum) return claims.sub
 
-  return claims.hum ? claims.sub : claims.own
+  // Only a turn acting as the owner uses the owner's grants.
+  return claims.sub === claims.own ? claims.own : null
 }

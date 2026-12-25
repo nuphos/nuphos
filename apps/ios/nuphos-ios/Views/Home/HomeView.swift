@@ -18,7 +18,6 @@ private extension EnvironmentValues {
     var homeHasVerticalBar: Bool { self[HomeVerticalBarKey.self] }
 }
 
-
 /// The signed-in shell shares its stores across three native home tabs.
 /// The split view keeps conversation navigation and its keyboard behavior intact.
 struct HomeView: View {
@@ -27,7 +26,6 @@ struct HomeView: View {
     var firstBotChat: PushTarget? = nil
 
     @State private var page: HomePage = Self.initialPage
-    @State private var sideTabBar = false
     @State private var showProfile = false
     @State private var resumeTwoFactor = false
     @State private var showNewBot = false
@@ -55,20 +53,24 @@ struct HomeView: View {
     @State private var showBotTask = false
     /// A desktop shows beside the open conversation, with the list put away meanwhile.
     @State private var desktopOpen = false
-    @State private var portraitWindow = false
+    @State private var windowWidth: CGFloat = 0
     @State private var visibleColumns: NavigationSplitViewVisibility = .all
     private var sidebarLayout: HomeSidebarLayout {
         HomeSidebarLayout(isPhone: UIDevice.current.userInterfaceIdiom == .phone,
                           isRegularWidth: sizeClass == .regular,
-                          isPortrait: portraitWindow,
-                          hasVerticalBar: hasVerticalBar)
+                          width: windowWidth)
     }
-    private var isDuoLandscapeWithoutDesktop: Bool { sidebarLayout == .duoLandscape && !desktopOpen }
+    private var hasSideBySideLayout: Bool { sidebarLayout == .sideBySide && !desktopOpen }
     private var usesConversationDrawer: Bool {
         sidebarLayout.usesDrawer(hasConversation: openChat != nil, desktopOpen: desktopOpen)
     }
     private var canToggleSidebar: Bool {
-        usesConversationDrawer || (isDuoLandscapeWithoutDesktop && openChat != nil)
+        usesConversationDrawer || (hasSideBySideLayout && openChat != nil)
+    }
+    // A drawer dismisses on selection or a tap outside. Keep the native
+    // reveal button in the detail when the drawer is closed.
+    private var showsSidebarToggle: Bool {
+        canToggleSidebar && (!usesConversationDrawer || visibleColumns == .detailOnly)
     }
     private var columns: Binding<NavigationSplitViewVisibility> {
         NavigationSplitViewVisibility.homeSidebar($visibleColumns, allowsToggle: canToggleSidebar)
@@ -89,13 +91,17 @@ struct HomeView: View {
     }
     /// The window's, not a column's: a split view's columns report compact.
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.homeHasVerticalBar) private var hasVerticalBar
     @Environment(\.scenePhase) private var scenePhase
     /// Read the open chat and agent conversation. Here, not on their views:
     /// collapsed, SwiftUI ends a view's appearance while it stays on screen (#1440).
     @State private var chatReader = UUID()
     @State private var conversationReader = UUID()
+
+    private var canOfferUpdate: Bool {
+        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil
+            && !showProfile && !showNewBot && !showNewTask && !showNewGroupChat && workspacePage == nil
+    }
 
     var body: some View {
         // Collapses to a single stack when compact; side by side when wide,
@@ -119,33 +125,48 @@ struct HomeView: View {
                     Theme.canvas
                 }
             }
-            .navigationSplitViewColumnWidth(min: 380, ideal: 400, max: 500)
+            .navigationSplitViewColumnWidth(min: 380, ideal: HomeSidebarLayout.columnWidth, max: 500)
             // The title and workspace actions stay above the native home tabs.
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             // No title: the team is shown and switched in Account.
-            .toolbar(removing: canToggleSidebar ? nil : .sidebarToggle)
+            .toolbar(removing: showsSidebarToggle ? nil : .sidebarToggle)
             .toolbar {
-                if !coverHeader, sizeClass != .regular || openChat != nil || isDuoLandscapeWithoutDesktop {
-                    // On iPhone the account sits at the leading edge; the actions stay trailing.
-                    if accountLeading {
-                        ToolbarItem(placement: .topBarLeading) { accountButton.buttonStyle(.plain) }
-                    }
-                    if isDuoLandscapeWithoutDesktop || usesConversationDrawer {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            HStack(spacing: 0) { homeActions(includeAccount: !accountLeading) }.buttonStyle(.plain)
-                                .glass(interactive: true, in: Capsule())
+                if #available(iOS 27.1, *), usesCoverToolbar {
+                    // Give the system one item per slot in the Duo cover's vertical bar.
+                    ToolbarItem(placement: .topBarTrailing) { accountButton.buttonStyle(.plain) }
+                        .axisBehavior(.verticalPreferred)
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                        .axisBehavior(.verticalPreferred)
+                    ToolbarItem(placement: .topBarTrailing) { createAction }
+                        .axisBehavior(.verticalPreferred)
+                    ToolbarItem(placement: .topBarTrailing) { computersAction }
+                        .axisBehavior(.verticalPreferred)
+                } else if sizeClass != .regular || openChat != nil || hasSideBySideLayout {
+                    // The account sits at the leading edge, on iPhone and in a wide layout alike;
+                    // the actions stay trailing.
+                    if sizeClass == .regular {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { showProfile = true } label: {
+                                AvatarView(user: user, size: 36).frame(width: 40, height: 40)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Account")
                         }
-                        .sharedBackgroundHidden()
-                    } else {
                         ToolbarItem(placement: .topBarTrailing) {
-                            HStack(spacing: 0) { homeActions(includeAccount: !accountLeading) }.buttonStyle(.plain)
+                            HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain)
+                        }
+                        // Keep the system sidebar toggle separate from the action group.
+                        if showsSidebarToggle { GlassGroupSpacer() }
+                    } else {
+                        ToolbarItem(placement: .topBarLeading) { accountButton.buttonStyle(.plain) }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain)
                         }
                     }
                 }
             }
-            .toolbar(coverHeader ? .hidden : .automatic, for: .navigationBar)
             #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-app-icons") { showProfile = true } }
             #endif
@@ -174,7 +195,7 @@ struct HomeView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { showNewTask = false }
+                            CancelToolbarButton { showNewTask = false }
                         }
                     }
                 }
@@ -239,12 +260,9 @@ struct HomeView: View {
                         }
                     )
                         .id(channel.channelId)
-                        .toolbar { newAgentItem }
                 } else if let openChat, let chatSession = openChat.session {
                     ConversationView(session: chatSession, initialPrompt: openChat.prompt, onArchived: { self.openChat = nil })
                         .id(openChat.id)
-                        // Wide layouts expose the same task-creation sheet.
-                        .toolbar { newAgentItem }
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
                     InboxQuestionView(inbox: inbox, question: question)
                         .id(question.id)
@@ -256,7 +274,7 @@ struct HomeView: View {
                 }
             }
             .toolbar {
-                if sizeClass == .regular, openChat == nil, !isDuoLandscapeWithoutDesktop {
+                if sizeClass == .regular, openChat == nil, !hasSideBySideLayout {
                     ToolbarItemGroup(placement: .topBarTrailing) { homeActions(includeAccount: true) }
                 }
             }
@@ -269,16 +287,18 @@ struct HomeView: View {
             }
             }
         }
-        // Wide, the list stays beside the detail. The automatic style overlays
-        // it on a portrait-shaped window, where picking a chat put it away.
-        .navigationSplitViewStyle(.automatic)
-        .onGeometryChange(for: Bool.self) { proxy in
-            proxy.size.height > proxy.size.width
-        } action: { isPortrait in
-            portraitWindow = isPortrait
-        }
+        // Keep the conversation full-width when the list cannot fit beside it.
+        .navigationSplitViewStyle(HomeSplitStyle(drawer: usesConversationDrawer))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         .onChange(of: sidebarLayout, initial: true) { _, _ in resetSidebarVisibility() }
         .onChange(of: desktopOpen) { _, _ in resetSidebarVisibility() }
+        #if !NUPHOS_SHARE_EXTENSION
+        .onChange(of: visibleColumns) { previous, current in
+            // Only an overlay obscures the composer. Keep typing in a side-by-side layout.
+            guard usesConversationDrawer, previous == .detailOnly, current != .detailOnly else { return }
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+        #endif
         // On the split view itself, so the detail column and pushed
         // destinations see the store too — not only pageContent.
         .environment(store)
@@ -287,6 +307,7 @@ struct HomeView: View {
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
         #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
         .modifier(WatchSessionBinding(store: store))
+        .modifier(AppUpdatePrompt(atHome: canOfferUpdate))
         #endif
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
@@ -408,43 +429,8 @@ struct HomeView: View {
         visibleColumns = sidebarLayout.initialVisibility(hasConversation: openChat != nil, desktopOpen: desktopOpen)
     }
 
-    /// Create another task without replacing the current conversation first.
-    @ToolbarContentBuilder
-    private var newAgentItem: some ToolbarContent {
-        if sizeClass == .regular {
-            ToolbarItem(placement: usesConversationDrawer ? .topBarTrailing : .topBarLeading) {
-                DesignButton("New task", image: "lucide-square-pen") { showNewTask = true }
-            }
-        }
-    }
-
-    /// iOS 27 puts the tab bar beside the content on iPhone Duo's folded cover screen (each
-    /// tab measured an 84 pt trailing safe-area inset there, none on an iPhone in portrait) and
-    /// moves the navigation bar's trailing items into a column next to it, where Account hung
-    /// past the screen's edge (#3433). There the header sits on top of the content instead. An
-    /// iPhone in landscape insets the sides too, but its height is compact.
-    private var coverHeader: Bool { sizeClass != .regular && verticalSizeClass == .regular && sideTabBar }
-
-    /// The header the navigation bar holds everywhere else.
-    @ViewBuilder
-    private func withCoverHeader(_ content: some View) -> some View {
-        let measured = content.onGeometryChange(for: Bool.self) {
-            $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing > 0
-        } action: { sideTabBar = $0 }
-        if coverHeader {
-            measured.safeAreaInset(edge: .top) {
-                HStack(spacing: 8) {
-                    accountButton.buttonStyle(.plain)
-                        .glass(interactive: true, in: Circle())
-                    Spacer()
-                    HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain).padding(.horizontal, 4)
-                        .glass(interactive: true, in: Capsule())
-                }
-                .padding([.horizontal, .top], 16)
-            }
-        } else {
-            measured
-        }
+    private var usesCoverToolbar: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && sizeClass == .compact && hasVerticalBar
     }
 
     /// DEBUG: allow UI checks to open a specific tab.
@@ -459,55 +445,79 @@ struct HomeView: View {
         return .chats
     }
 
-    /// iPhone puts Account at the leading edge; a wider layout keeps it with the actions.
-    private var accountLeading: Bool { sizeClass != .regular }
-
     private var accountButton: some View {
         Button { showProfile = true } label: {
-            AvatarView(user: user, size: 24).frame(width: 36, height: 44)
+            // Keep the portrait as large as the cover icon. The horizontal
+            // toolbar adds its own inset on both sides of the 30 pt slot.
+            AvatarView(user: user, size: 38)
+                .frame(width: usesCoverToolbar ? 38 : 30, height: usesCoverToolbar ? 38 : 44)
         }
         .accessibilityLabel("Account")
     }
 
+    private func homeActionIcon(_ name: String, size: CGFloat) -> some View {
+        // The monitor's ink is about 5 pt wider than the plus. Shift both glyphs
+        // 1.25 pt toward the plus without moving their tap targets.
+        LucideIcon(name, size: size)
+            .padding(.trailing, usesCoverToolbar ? 0 : 2.5)
+            .frame(width: 40, height: 44)
+    }
+
     @ViewBuilder
     private func homeActions(includeAccount: Bool) -> some View {
-            // "+" makes what its tab lists: on Tasks a Task at once, on Bots a Bot or a group
-            // chat, and on Inbox, which lists neither, any of them.
-            if page == .agent {
-                Button { showNewTask = true } label: {
-                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
-                }
-                .accessibilityLabel("New Task")
-                .disabled(store?.canStartTask != true)
-            } else {
-                Menu {
-                    // The sheet lives on the Bots page, where the new Bot is listed (#3947).
-                    Button { show(.chats); showNewBot = true } label: {
-                        Label("New Bot", image: "home-tab-bots")
-                    }
-                    // As on Desktop, a team with no Bot yet starts with one.
-                    if store?.botsList.isEmpty == false {
-                        Button { showNewGroupChat = true } label: {
-                            Label("New Group Chat", image: "lucide-users")
-                        }
-                    }
-                    if page == .inbox || page == .boards {
-                        Button { showNewTask = true } label: {
-                            Label("New Task", image: "home-tab-tasks")
-                        }
-                    }
-                } label: {
-                    LucideIcon("plus", size: 16).frame(width: 36, height: 44)
-                }
-                .accessibilityLabel("Create")
-                .disabled(store?.canStartTask != true)
+        createAction
+        computersAction
+        if includeAccount { accountButton }
+    }
+
+    @ViewBuilder
+    private var createAction: some View {
+        // "+" makes what its tab lists: on Tasks a Task at once, on Bots a Bot or a group
+        // chat, and on Inbox, which lists neither, any of them.
+        if page == .agent {
+            // A Menu with only a primary action, so it is laid out as the other tabs' "+" is.
+            Menu {
+            } label: {
+                homeActionIcon("plus", size: 24)
+            } primaryAction: {
+                showNewTask = true
             }
-            Button { workspacePage = .runtimes } label: {
-                LucideIcon("monitor", size: 16).frame(width: 36, height: 44)
+            .frame(width: 40, height: 44)
+            .accessibilityLabel("New Task")
+            .disabled(store?.canStartTask != true)
+        } else {
+            Menu {
+                // The sheet lives on the Bots page, where the new Bot is listed (#3947).
+                Button { show(.chats); showNewBot = true } label: {
+                    Label("New Bot", image: "home-tab-bots")
+                }
+                // As on Desktop, a team with no Bot yet starts with one.
+                if store?.botsList.isEmpty == false {
+                    Button { showNewGroupChat = true } label: {
+                        Label("New Group Chat", image: "lucide-users")
+                    }
+                }
+                if page == .inbox || page == .boards {
+                    Button { showNewTask = true } label: {
+                        Label("New Task", image: "home-tab-tasks")
+                    }
+                }
+            } label: {
+                homeActionIcon("plus", size: 24)
             }
-            .accessibilityLabel("Computers & runtimes")
-            .disabled(store == nil)
-            if includeAccount { accountButton }
+            .frame(width: 40, height: 44)
+            .accessibilityLabel("Create")
+            .disabled(store?.canStartTask != true)
+        }
+    }
+
+    private var computersAction: some View {
+        Button { workspacePage = .runtimes } label: {
+            homeActionIcon("monitor", size: 23)
+        }
+        .frame(width: 40, height: 44)
+        .accessibilityLabel("Computers & runtimes")
+        .disabled(store == nil)
     }
 
     /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
@@ -520,18 +530,18 @@ struct HomeView: View {
     private var pageContent: some View {
         TabView(selection: Binding(get: { page }, set: show)) {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
-                withCoverHeader(homeList(.chats))
+                homeList(.chats)
             }
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
-                withCoverHeader(homeList(.agent))
+                homeList(.agent)
             }
             .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
-                withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
+                InboxPage(inbox: inbox, wide: sizeClass == .regular)
             }
             .badge(inbox?.waiting.count ?? 0)
             Tab("Boards", image: "home-tab-boards", value: HomePage.boards) {
-                withCoverHeader(TeamBoardsPage(boards: boards, canEdit: store?.selectedTeam?.canEdit == true, wide: sizeClass == .regular))
+                TeamBoardsPage(boards: boards, canEdit: store?.selectedTeam?.canEdit == true, wide: sizeClass == .regular)
             }
         }
     }
@@ -539,7 +549,8 @@ struct HomeView: View {
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
                   openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
-                  insetSelection: isDuoLandscapeWithoutDesktop)
+                  insetSelection: hasSideBySideLayout,
+                  dismissDrawer: usesConversationDrawer ? { visibleColumns = .detailOnly } : nil)
 
     }
 
@@ -620,3 +631,15 @@ private struct LogoPreviewGrid: View {
     }
 }
 #endif
+
+private struct HomeSplitStyle: NavigationSplitViewStyle {
+    let drawer: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if drawer {
+            ProminentDetailNavigationSplitViewStyle().makeBody(configuration: configuration)
+        } else {
+            AutomaticNavigationSplitViewStyle().makeBody(configuration: configuration)
+        }
+    }
+}

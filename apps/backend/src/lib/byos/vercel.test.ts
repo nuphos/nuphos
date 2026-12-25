@@ -148,7 +148,12 @@ describe('Vercel tool allow-list', () => {
     for (const binding of [BINDING({}), BINDING({ writeEnabled: false })])
       await expect(
         executeVercelBindingTool(binding, 'VERCEL_CREATE_PROJECT2', { name: 'demo' }),
-      ).rejects.toMatchObject({ status: 403, code: 'vercel_write_not_enabled' })
+      ).rejects.toMatchObject({
+        status: 403,
+        code: 'vercel_write_not_enabled',
+        message:
+          'This Vercel connection is read-only. Reconnect Vercel from the Desktop app to authorize write access.',
+      })
   })
 
   test('asks a binding without an installation to reconnect', async () => {

@@ -80,11 +80,8 @@ export function useRuntimeFiles(
         const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
 
         if (cancelled) return
+        // The pane's empty state says to select a runtime; a toast would repeat it on every load.
         if (!conversation.runtimeId) {
-          toast.error(
-            t('No runtime selected'),
-            t('Select a runtime for this task, then refresh Files.'),
-          )
           setResult({ source: null, directory: null, preview: null, loading: false })
 
           return

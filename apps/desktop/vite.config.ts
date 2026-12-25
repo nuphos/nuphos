@@ -51,6 +51,12 @@ export default defineConfig({
         onstart: ({ startup }) =>
           startup(process.platform === 'linux' ? ['.', '--no-sandbox'] : ['.']),
         vite: {
+          // Only a package built for the e2e suite accepts DevTools switches (main/launch-guard.ts).
+          define: {
+            __NUPHOS_DEBUGGABLE_BUILD__: JSON.stringify(
+              process.env.NUPHOS_DEBUGGABLE_BUILD === '1',
+            ),
+          },
           build: {
             outDir: 'dist-electron',
             rollupOptions: {

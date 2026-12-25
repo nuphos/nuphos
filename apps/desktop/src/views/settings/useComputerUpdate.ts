@@ -7,7 +7,8 @@ import {
   boxUpdateLabel,
 } from './boxRestartPresentation'
 import { restartsIntoUpdate } from './computerOutdated'
-import { useBoxHostUpdate } from './useBoxHostUpdate'
+import { hostUpdateVersion } from './runtimeUpdatePresentation'
+import { useBoxSoftware } from './useBoxSoftware'
 
 import type { AgentDevice } from '../../api'
 
@@ -20,7 +21,8 @@ export function useComputerUpdate(
   device: AgentDevice | undefined,
   host: { cloud: boolean; thisComputer: boolean; running: boolean; hostAgent?: string },
 ) {
-  const boxUpdate = useBoxHostUpdate(teamId, host.hostAgent)
+  const software = useBoxSoftware(teamId, host.hostAgent)
+  const boxUpdate = hostUpdateVersion(software.update)
   const app =
     !host.cloud &&
     !host.thisComputer &&
@@ -33,6 +35,8 @@ export function useComputerUpdate(
   const boxLabel = boxUpdate === undefined ? undefined : boxUpdateLabel(boxUpdate)
 
   return {
+    /** What a Box runs, installed and latest; `update` is undefined until its host reports. */
+    software,
     /** The menu item, offered only when `version` is set; none when there is nothing to say. */
     label: host.cloud ? boxLabel : app && appUpdateLabel(app),
     version: host.cloud ? boxUpdate : appUpdate,

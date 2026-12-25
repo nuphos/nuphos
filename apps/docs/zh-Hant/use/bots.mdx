@@ -97,7 +97,7 @@ Bot 會用你選的個性說話。在桌面版用 **新 Bot** 建立 Bot 時，�
 - **教練**：給予鼓勵，帶你一步步完成下一件事。
 - **嘴砲**：愛開玩笑、愛吐槽，但事實一定講對。
 
-之後要更改時，開啟 Bot 的詳細資料並選取 **編輯 Bot**，在 **一般** 頁的 **個性** 選一種風格。Bot 指令中的個性段落會立刻改寫，你可以在 **進階** 看到。選取 **儲存** 後，Bot 從下一輪開始照新的個性說話。其餘指令維持不變。
+之後要更改時，開啟 Bot 的詳細資料並選取 **編輯 Bot**，在 **一般** 頁的 **個性** 選一種風格。Bot 指令中的個性段落會立刻改寫，你可以在 **進階** 看到。選取 **儲存** 後，Bot 從下一輪開始照新的個性說話。其餘指令維持不變。Bot 的指令上限為 8,000 個字元，因此放不下的風格會呈灰色，並顯示超出多少個字元。在 **進階** 縮短指令後，就可以選取它。
 
 如果你在 **進階** 手動編輯過個性段落，**個性** 會顯示 **自訂**。這時選一種風格，會把從該段落標題到指令結尾的內容整段取代，所以請把你自己的規則放在它上面。沒有個性段落的 Bot 會在指令結尾加上一段。你也可以直接在聊天中請 Bot 換語氣。
 
@@ -121,6 +121,8 @@ Bot 會用你選的個性說話。在桌面版用 **新 Bot** 建立 Bot 時，�
 
 只有身為 Bot 擁有者的你可以更改這些設定。隊友也許能看到執行環境，但兩者都無法更改。
 
+要更換任務的模型，或了解更換模型會影響什麼，請看[更換模型](/zh-Hant/use/change-model)。
+
 <Frame caption="在 Bot 詳細資料面板中，切換你的 Bot 執行所在的電腦與執行環境。">
   <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-runtime-picker-light.avif" alt="已展開的 Bot 詳細資料「執行環境」選單，顯示 Studio server（Claude Code 與 Codex）、Nuphos 提供的電腦，以及離線的 Ada's MacBook" />
   <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-runtime-picker-dark.avif" alt="已展開的 Bot 詳細資料「執行環境」選單，顯示 Studio server（Claude Code 與 Codex）、Nuphos 提供的電腦，以及離線的 Ada's MacBook" />
@@ -140,6 +142,8 @@ Bot 會用你選的個性說話。在桌面版用 **新 Bot** 建立 Bot 時，�
 當 Bot 需要你做決定時，問題會在你的[收件匣](/zh-Hant/use/inbox)等你。
 
 ### 通知
+
+Nuphos Desktop 執行時，若 Bot 在你關注的聊天室發言，而該聊天室不在畫面上，就會顯示系統通知。20 秒內的多則發言只會顯示一則。點按通知即可開啟聊天室。
 
 Bot 回覆你的訊息與收件匣作答時會照常推播到手機。由觸發器、委派任務回報、排程工作或已連結資源在背景喚醒的回合，正常結束時不會發送完成推播；若發生錯誤、需要核准、提出計畫、在聊天室發言，或開出尚未在聊天室通知你的問題卡，仍會推播提醒。
 
@@ -194,6 +198,28 @@ Bot 可以用相片當頭像，取代臉孔與背景。
 
 新相片會立即生效，不需選取 **儲存**。
 
+## 控制團隊可以選用的頭像
+
+頭像以資料形式存放在後端，新增頭像不需要發版。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，管理員可以用兩個 API 控制誰能選用哪個頭像。這兩個 API 只有在 `ATLAS_ADMIN_TEAM_ID` 設為你的團隊 ID 時才能使用，並從 `nuphos_token` cookie 讀取你的登入 token。
+
+```bash
+# 新增或更新頭像。除非列在下方團隊的清單中，否則團隊看不到它。
+curl -X PUT "$API/admin/bot-faces/31-example" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
+
+# 設定某個團隊額外可以選用的頭像。
+curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
+  -d '{"availableFaces": ["31-example"]}'
+```
+
+- `defaultAvailableToAllTeams` 為 `true` 的頭像，所有團隊都能選用。
+- 否則只有 `availableFaces` 包含它的團隊才看得到、選得到。
+- 已經使用某個頭像的 Bot 會保留它，即使團隊之後不能再選用。
+- Desktop 的所有頭像都從後端載入。如果後端早於這個功能，`/bot-faces` 會回 404，所有 Bot 的頭像都會破圖；`/agent/bot-faces` 也會回 404，頭像選擇器除了 Bot 目前戴的頭像之外是空的。自行架設時，Desktop 會在發版後不久自動更新，所以新版 Desktop 一發布，請盡快升級後端。
+- iOS 與 Android 仍內建頭像，但選擇器同樣只列出團隊可選的頭像。讀不到清單時（例如離線），會列出所有內建頭像。以資料新增的頭像不是內建的，所以選擇器不會列出它；使用它的 Bot 在 iOS、Android 與 [Google Meet](/zh-Hant/connectors/google-meet) 會議中會顯示預設頭像。
+
 ## 讓隊友使用你的 Bot
 
 新的 Bot 預設是私人的：只有你能和它對話。開啟 **公開** 後，隊友就能找到它，並把它加進他們的群組聊天。**群組聊天**是多位隊友與 Bot 一起交談的聊天。
@@ -219,8 +245,8 @@ Bot 可以用相片當頭像，取代臉孔與背景。
 
 <Warning>
   公開的 Bot 是用**你的**權限在運作。當隊友在群組聊天或直接聊天中請它做事時，
-  它會以你的身分在你的電腦上執行，並且可以使用為它選取、且你本人有權使用的連線
-  （沒有管理員例外），即使是只有你能使用的個人連接器也一樣。
+  它會以你的身分在你的電腦上執行，並且可以使用為它選取、且你本人有權使用的連線，
+  即使是只有你能使用的個人連接器也一樣。
   只有在你願意讓隊友使用這些權限時才把 Bot 設為公開，或是縮小為它選取的連線範圍。
   請見[存取控制](/zh-Hant/security/access-control)。
 </Warning>

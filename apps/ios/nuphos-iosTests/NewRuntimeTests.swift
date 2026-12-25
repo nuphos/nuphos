@@ -3,14 +3,14 @@ import Testing
 @testable import nuphos_ios
 
 /// Adding a runtime to a computer follows Desktop's rules, not a second set:
-/// who may add (`canAddAgent`), which providers in which order
+/// who may add (`canAdd`, a running computer), which providers in which order
 /// (`LOCAL_AGENT_PROVIDERS`), what a provider does (`newAgentAction`) and the name a
 /// new runtime starts with (`defaultAgentName`).
 enum NewRuntimeTests {
     @Test static func run() {
         offersTheSameProvidersInTheSameOrder()
         listsANewBoxsRuntimesInAFixedOrder()
-        onlyManagersOfARunningComputerMayAdd()
+        anyoneItIsListedForMayAddToARunningComputer()
         signsInASignedOutRuntimeInsteadOfAddingASecond()
         namesANewRuntimePastTheOnesAlreadyThere()
         aBoxThatBringsItsRuntimeIsStarting()
@@ -19,7 +19,7 @@ enum NewRuntimeTests {
 
     private static func offersTheSameProvidersInTheSameOrder() {
         #expect(NewRuntime.providers.map(\.rawValue) == [
-            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax",
+            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot",
         ], "The New runtime menu must offer Desktop's LOCAL_AGENT_PROVIDERS in Desktop's order")
         // Every one of them has a name and a mark, so no menu item reads "Unknown runtime".
         for provider in NewRuntime.providers {
@@ -27,16 +27,15 @@ enum NewRuntimeTests {
             #expect(name != "Unknown runtime" && name != "Runtime", "\(provider.rawValue) has no name")
             #expect(RuntimeInstance.Provider.logo(provider.rawValue) != nil, "\(provider.rawValue) has no mark")
         }
-        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax])
+        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax, .copilot])
     }
 
-    private static func onlyManagersOfARunningComputerMayAdd() {
+    private static func anyoneItIsListedForMayAddToARunningComputer() {
         // A computer of one's own: its host being connected is the whole of "running".
         #expect(device(access: "owner", online: true).canAddRuntime)
         #expect(device(access: "manage", online: true).canAddRuntime)
-        #expect(!device(access: "use", online: true).canAddRuntime, "Use access must not add runtimes")
         #expect(!device(access: "owner", online: false).canAddRuntime, "An offline computer takes no runtime")
-        // An older backend names no access level; Desktop reads that as manageable.
+        // An older backend names no access level; a listed computer is enough, as on Desktop.
         #expect(device(access: nil, online: true).canAddRuntime)
         #expect(!device(access: nil, online: nil).canAddRuntime)
         // A Box: running and connected, and nothing else.
