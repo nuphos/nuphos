@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { logError, logEvent } from '@/lib/observability'
 import { ownPersonalCredentialOptions } from '@/lib/personal-credentials'
 import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
+import { resolveMcpServerOptions } from '@/routes/agent/credential-options-extra'
 
 import { credentialHeirs, getConversationBySessionId } from './db'
 import { credentialSourceOf } from './db/credential-source'
@@ -99,9 +100,28 @@ async function usableOwnProviders(conversation: AgentConversation): Promise<Set<
   )
 }
 
+/** The custom MCP servers `conversation` selects that need no sign-in from its owner now. */
+async function usableMcpServers(conversation: AgentConversation): Promise<Set<string>> {
+  const selected: string[] =
+    (await effectiveCredentialAccess(conversation))?.mcpServerIds?.map((id) => id.toLowerCase()) ??
+    []
+
+  if (!selected.length) return new Set()
+  const servers = await resolveMcpServerOptions(conversation.teamId, conversation.userId)
+
+  return new Set(
+    servers
+      .filter(
+        ({ id, authType, oauthStatus }) =>
+          selected.includes(id) && (authType !== 'oauth' || oauthStatus === 'connected'),
+      )
+      .map(({ id }) => id),
+  )
+}
+
 /**
- * Whether everything `refs` asks for is the member's own, already selected and connected: no
- * selection save or sign-in would change anything, so a question for it could never be answered.
+ * Whether everything `refs` asks for is already selected and usable: no selection save or
+ * sign-in would change anything, so a question for it could never be answered.
  */
 export async function ownCredentialsUsable(
   sessionId: string,
@@ -110,9 +130,14 @@ export async function ownCredentialsUsable(
   const conversation = await getConversationBySessionId(sessionId)
 
   if (!conversation) return false
-  const usable = await usableOwnProviders(conversation)
+  const providers = await usableOwnProviders(conversation)
+  const servers = refs.some((ref) => ref.provider === 'mcp')
+    ? await usableMcpServers(conversation)
+    : new Set<string>()
 
-  return refs.every((ref) => ref.provider === 'personal' && usable.has(ref.id))
+  return refs.every((ref) =>
+    ref.provider === 'personal' ? providers.has(ref.id) : servers.has(ref.id.toLowerCase()),
+  )
 }
 
 /**
