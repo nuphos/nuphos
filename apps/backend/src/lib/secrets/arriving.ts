@@ -146,10 +146,19 @@ function arrivingStart(text: string): number {
   return Math.min(text.length - start > MAX_TOKEN_CHARS ? text.length : start, pemStart(text))
 }
 
+/** The value name, or as much of it as arrived, that ends `text`. */
+function nameEnding(text: string): string {
+  const name = endingIn(text, NAME_ENDING)?.[0] ?? ''
+  // An invisible character may stand inside the name, or be what parts it from a word.
+  const seen = endingIn(withoutHidden(text), NAME_ENDING)?.[0] ?? ''
+
+  return seen.length > name.length ? seen : name
+}
+
 /** What later scans need of the text that was shown, and of what it was before keys were replaced. */
 export function shownContext(shown: string, scanned = shown): string {
   // A key in front of a value's name may have been replaced together with it.
-  const name = scanned === shown ? undefined : endingIn(scanned, NAME_ENDING)?.[0]
+  const name = scanned === shown ? '' : nameEnding(scanned)
 
   if (name && !shown.endsWith(name)) return shortenBlanks(name)
   if (shown.length <= SHOWN_CHARS) return shown

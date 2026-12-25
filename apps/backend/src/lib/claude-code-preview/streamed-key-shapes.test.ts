@@ -566,9 +566,17 @@ test('a value is replaced when a key in front of its name was replaced with the 
     `secretaccesskey=${'A1'.repeat(20)}/`,
   ]
 
-  for (const key of keys) {
+  const name = 'aws_secret_access_key'
+  const starts = [
+    ...keys.map((key) => key + name),
+    // Such a character may also stand in the name.
+    `${keys[1]}aws_secret_ac\u200Bcess_key`,
+    `${keys[3]}aws_\u200Bsecret_access_key`,
+  ]
+
+  for (const start of starts) {
     for (const between of [' = ', '=', '": "', `${' '.repeat(70)}= `]) {
-      const text = `${key}aws_secret_access_key${between}`
+      const text = `${start}${between}`
 
       for (const pieces of [[text], [text.slice(0, 60), text.slice(60)], text.split('')]) {
         for (const tool of [false, true]) {
