@@ -4,17 +4,11 @@ import { getConversationBySessionId } from '@/lib/agent/db'
 import { conversationTurnInFlight } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { AppError } from '@/lib/errors'
-import {
-  createInstructionSchema,
-  instructionScopeSchema,
-  scopeSwitchSchema,
-  updateInstructionSchema,
-} from '@/lib/instructions/schema'
+import { createInstructionSchema, updateInstructionSchema } from '@/lib/instructions/schema'
 import {
   createInstruction,
   deleteInstruction,
   listInstructions,
-  setScopeEnabled,
   updateInstruction,
 } from '@/lib/instructions/service'
 import { zv } from '@/lib/validate'
@@ -83,16 +77,4 @@ instructionsRoutes.delete('/:instructionId', refuseIdleConversationWrites, async
   await deleteInstruction(actorOf(c), c.req.param('instructionId'))
 
   return c.body(null, 204)
-})
-
-// Turning a scope off is a person's choice, never an agent's.
-instructionsRoutes.put('/scopes/:scope', zv('json', scopeSwitchSchema), async (c) => {
-  if (c.get('conversationAgent')) {
-    throw new AppError(403, 'forbidden', 'Agents cannot turn instructions on or off')
-  }
-  const scope = instructionScopeSchema.parse(c.req.param('scope'))
-
-  await setScopeEnabled(actorOf(c), scope, c.req.valid('json').enabled)
-
-  return c.json(await listInstructions(actorOf(c)))
 })
