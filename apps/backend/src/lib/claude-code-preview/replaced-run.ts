@@ -1,11 +1,21 @@
 export const MARKER = '[redacted]'
 
+// A complete token (skills, HS256, ES256). Its signature may spell the start of another token.
+const COMPLETE = new RegExp(
+  [
+    String.raw`nuphos-runtime-skills-v1\.[\w-]+\.\d+\.[\w-]{43}`,
+    String.raw`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.[\w-]{43}`,
+    String.raw`eyJ(?!hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.)[\w-]*\.eyJ[\w-]*\.[\w-]{86}`,
+  ].join('|'),
+  'gu',
+)
+
 // How a run ends when a token in it is cut off: that token may go on after another update.
 const CUT_OFF = [
   // The first letters of a token: `nu…` of a skills one, `ey` of a signed one.
   /(?:nu(?:p[a-z\d-]*)?|ey)$/u,
-  // Its first letter right after a dot, or after the signature (HS256, ES256) of another token.
-  /\.(?:[\w-]{43}|[\w-]{86})?[_-]?[en]$/u,
+  // Its first letter right after a dot or a complete token.
+  /\.[_-]?[en]$/u,
   // A skills token before the end of its 43-character signature.
   /nuphos-runtime-skills-v1\.(?![\w-]+\.\d+\.[\w-]{43})[\w.-]*$/u,
   // A signed token in its header, its payload, or an HS256 signature shorter than 43.
@@ -15,7 +25,13 @@ const CUT_OFF = [
   // An ES256 token in the second half of its 86-character signature. An HS256 header is fixed.
   /eyJ(?!hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.)[\w-]*\.eyJ[\w-]*\.[\w-]{43,85}$/u,
 ]
-const isCutOff = (run: string) => CUT_OFF.some((end) => end.test(run))
+
+function isCutOff(run: string): boolean {
+  const rest = run.replaceAll(COMPLETE, '/.')
+
+  return CUT_OFF.some((end) => end.test(rest))
+}
+
 const SKILLS_START = 'nuphos-runtime-skills-v1.'
 const SEPARATOR = /[\s"'\\]/u
 // Any token after a skills token, up to the next separator, whatever stands before it.
@@ -51,7 +67,9 @@ export function replacedRun() {
     },
     /** Another update or message came: only a token cut off there goes on after it. */
     boundary: () => {
-      if (!isCutOff(run)) run = ''
+      if (isCutOff(run)) return
+      run = ''
+      nextAfterSkills = false
     },
     clear: () => {
       run = ''

@@ -779,6 +779,40 @@ test('text that goes on with a replaced run is dropped, and the next message is 
   }
 })
 
+test('the next message stays whole after a token whose signature spells the start of one', async () => {
+  const has = (each: string) => each.split('.').at(-1)!.includes('eyJ')
+  const claims = { userId: 'u1', sessionId: 'conv-1', teamId: 't1', apiOrigin: 'https://b.test' }
+  let signed = token
+  let named = skills
+  let now = Date.now()
+
+  while (!has(signed)) signed = await mintPreviewMcpToken(claims)
+  while (!has(named)) named = mintRuntimeSkillsToken('t1', 'u1', now++)
+  for (const next of [signed, named, `${signed}.${named}`, `${named}${signed}`]) {
+    for (const call of [true, false]) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: `see ${next}`, messageId: 'm1' })
+      if (call) live.deliver(between['a tool call']!)
+      live.deliver({ kind: 'text', text: 'Important result', messageId: 'm2' })
+      live.flush()
+      expect(emitted().replace('|agent|', '')).toEndWith('[redacted]Important result')
+    }
+    expect(streamFrames([`see ${next}`, '.', ' Done.'])).toEndWith('[redacted]. Done.')
+  }
+})
+
+test('the next message stays whole after a skills token, also when it begins like a token', () => {
+  for (const text of [skills, `${skills}/`, `${skills}, then/`]) {
+    const { live, emitted } = collect()
+
+    live.deliver({ kind: 'text', text, messageId: 'm1' })
+    live.deliver({ kind: 'text', text: 'eyJust a word', messageId: 'm2' })
+    live.flush()
+    expect(emitted()).toEndWith('eyJust a word')
+  }
+})
+
 test('a sentence that ends right after a token keeps its period', () => {
   for (const next of [token, skills, delegated])
     expect(streamFrames([`see ${next}`, '.', ' Done.'])).toBe('see [redacted]. Done.')
