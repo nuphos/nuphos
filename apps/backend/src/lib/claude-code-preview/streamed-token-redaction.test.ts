@@ -607,3 +607,27 @@ test('words sent one character at a time stay as they are', () => {
   live.flush()
   expect(emitted()).toBe(words)
 })
+
+test('a token is caught after an escape split around another update or message', () => {
+  const toolCall = between['a tool call']!
+
+  for (const kind of ['text', 'thought'] as const)
+    for (const next of [token, skills, delegated])
+      for (const escape of ['%3D', '%253D', String.raw`\n`, String.raw`\u003d`])
+        for (let split = 1; split < escape.length; split++)
+          for (const at of [1, 2, 40, next.length - 1]) {
+            const { live, emitted } = collect()
+
+            live.deliver(say[kind](`see ${escape.slice(0, split)}`))
+            live.deliver(toolCall)
+            live.deliver(say[kind](escape.slice(split) + next.slice(0, at)))
+            live.deliver(say[kind](`${next.slice(at)} done`))
+            live.flush()
+            const shown = emitted().replaceAll(/[<>]|\|agent\|/gu, '')
+
+            expect([
+              `see ${escape}[redacted] done`,
+              `see ${escape}${next[0]}[redacted] done`,
+            ]).toContain(shown)
+          }
+})

@@ -142,18 +142,18 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     owners = length ? [{ length, metadata: same ? first : undefined }] : []
   }
 
-  const flush = () => {
+  const flush = (between = false) => {
     // The first character of a held token may be sent already.
     const raw = sent + held
     const all = withoutTokens(raw, starts)
     const context = commonPrefix(sent, all)
-    const safe = held && all.slice(context.length)
+    const safe = held ? all.slice(context.length) : ''
 
     held = ''
     if (all !== raw) replaceOwners(safe.length, context !== sent)
-    if (safe) consume(safe, false)
-    // What comes next starts afresh, whatever this text ended in.
-    sent = ''
+    if (safe) consume(safe, between)
+    // Within a turn, an escape may go on in the next text and end right before a token.
+    sent = between ? (context + safe).slice(-SENT_CHARS) : ''
     starts = []
     dropping = false
   }
@@ -190,7 +190,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       if (startsAfresh) {
         const lasts = [sent + held, ...starts.map((left) => (sent + held).slice(-left))]
 
-        if (!lasts.some((last) => goesOn(last, text))) flush()
+        if (!lasts.some((last) => goesOn(last, text))) flush(true)
         messageId = metadata?.messageId
         interrupted = false
       }
