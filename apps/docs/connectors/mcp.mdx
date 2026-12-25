@@ -170,9 +170,15 @@ call its tools.
       Register `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`
       as the redirect URI with the provider that issues the Client ID.
 
+    Choosing **Browser sign-in** shows this **Redirect URL** with a copy button,
+    and every member can copy it from the connector's details. Some servers only
+    accept sign-in from listed redirect URLs. If yours does, add it to the
+    server's allowed list.
+
     Some providers only accept sign-in clients they have approved. Sign-in then
-    reports that the server did not register Nuphos: use a Client ID from the
-    provider, or **Static headers** with an API token.
+    reports that the server did not register Nuphos: ask its admin to allow the
+    **Redirect URL**, use a Client ID from the provider, or use **Static
+    headers** with an API token.
   </Step>
   <Step title="Save">
     Click **Save**.

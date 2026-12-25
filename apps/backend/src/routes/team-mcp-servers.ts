@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors'
 import { mcpServerAuthType, teamMcpServers } from '@/lib/mcp/team-servers'
 import { parseObjectId } from '@/lib/objectid'
 import {
+  customMcpOAuthCallbackUrl,
   customMcpOAuthStatuses,
   disconnectCustomMcpOAuth,
   revokeAllGrantsForCustomMcpServer,
@@ -120,6 +121,11 @@ function buildServerPatch(
     },
   }
 }
+
+// The redirect URL a server with an allow list has to accept. Null without a public HTTPS backend URL.
+teamMcpServersRoutes.get('/oauth-callback', (c) =>
+  c.json({ redirectUri: customMcpOAuthCallbackUrl() }),
+)
 
 // Administrators see every server; members see only browser sign-in (OAuth) servers.
 teamMcpServersRoutes.get('/', async (c) => {
