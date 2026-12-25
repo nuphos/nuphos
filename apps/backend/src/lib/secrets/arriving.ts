@@ -4,8 +4,9 @@
 import { endsSealed } from '@/lib/identity/encryption'
 
 import { ARRIVING_TOKENS } from './nuphos-rule'
-import { redactTokenShapesSync } from './scan'
-import { scanView, shortenHidden } from './scan-view'
+import { findTokenShapesSync, replaceFindings } from './scan'
+import { mergeFindings } from './scan-merge'
+import { scanView, shortenBlanks, withoutHidden } from './scan-view'
 import { atTokenStart, opened } from './token-start'
 
 import type { ScanView } from './scan-view'
@@ -24,6 +25,8 @@ type Ending = {
   pattern: RegExp
   /** How far in front of those characters the token may begin. */
   back: number
+  /** What may stand between the token and what it is known by, however long. */
+  gap?: RegExp
 }
 
 const VALUE_NAMES = [
@@ -39,7 +42,12 @@ const NAMED_VALUE = atTokenStart(
     'dgi',
   ),
 )
-const NAMED_ENDING: Ending = { char: /[a-z0-9/+=]/i, pattern: NAMED_VALUE, back: SHOWN_CHARS }
+const NAMED_ENDING: Ending = {
+  char: /[a-z0-9/+=]/i,
+  gap: /[\s=:"'\\]/,
+  pattern: NAMED_VALUE,
+  back: SHOWN_CHARS,
+}
 // The shapes that go on with the same characters are looked for together.
 const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.body)), (body) => {
   const sources = ARRIVING_TOKENS.filter((token) => token.body === body).map(({ source }) => source)
@@ -97,10 +105,11 @@ function pemStart(text: string): number {
  * The match of `ending` at the end of `text`. It is looked for only where nothing but its own
  * characters follow, so a run that repeats an opening is not read again from each of them.
  */
-function endingIn(text: string, { char, pattern, back }: Ending): RegExpExecArray | null {
+function endingIn(text: string, { char, pattern, back, gap }: Ending): RegExpExecArray | null {
   let run = text.length
 
-  while (run > 0 && char.test(text[run - 1] ?? ' ')) run--
+  while (run > 0 && char.test(text[run - 1] ?? '')) run--
+  while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
   pattern.lastIndex = Math.max(0, run - back)
 
   return pattern.exec(text)
@@ -121,7 +130,7 @@ function arrivingStart(text: string): number {
 /** What later scans need of the text that was shown. */
 export function shownContext(shown: string): string {
   if (shown.length <= SHOWN_CHARS) return shown
-  const text = shortenHidden(shown)
+  const text = shortenBlanks(shown)
   // At worst every other character is invisible.
   const chars = scanView(text) ? 2 * SHOWN_CHARS : SHOWN_CHARS
 
@@ -130,8 +139,9 @@ export function shownContext(shown: string): string {
 }
 
 function nameGoesOn(before: string, text: string): boolean {
-  const end = Math.min(before.length, SHOWN_CHARS)
-  const names = Array.from((before.slice(-SHOWN_CHARS) + text).matchAll(NAME_SO_FAR))
+  const shown = shownContext(before)
+  const end = shown.length
+  const names = Array.from((shown + text).matchAll(NAME_SO_FAR))
 
   return names.some((name) => name.index < end && name.index + name[0].length > end)
 }
@@ -153,12 +163,15 @@ function pemGoesOn(before: string, text: string): boolean {
 export function shapeGoesOn(before: string, text: string): boolean {
   const all = before + text
   const { text: shown, pending } = redactArrivingShapes(all)
+  const seen = [withoutHidden(before), withoutHidden(text)] as const
 
   return (
     pending <= before.length ||
     !shown.startsWith(before) ||
     nameGoesOn(before, text) ||
-    pemGoesOn(before, text)
+    pemGoesOn(before, text) ||
+    nameGoesOn(...seen) ||
+    pemGoesOn(...seen)
   )
 }
 
@@ -180,26 +193,22 @@ function arrivingInView(text: string, view: ScanView): number {
 export function redactArrivingShapes(text: string): { text: string; pending: number } {
   const view = scanView(text)
   const start = arrivingStart(text)
-  const upTo = (cut: number) => {
-    const shown = redactTokenShapesSync(text.slice(0, cut))
-
-    return { text: shown + text.slice(cut), pending: shown.length }
-  }
-
-  if (!view) return upTo(start)
   // An invisible character may stand inside a key, or be all that parts it from a word.
-  const inView = arrivingInView(text, view)
-  const first = upTo(Math.min(start, inView))
-  const whole = redactTokenShapesSync(text)
-  const sent = first.text.slice(0, first.pending)
+  let cut = Math.min(start, view ? arrivingInView(text, view) : start)
+  const keys = findTokenShapesSync(text)
+  const covering = keys.find(({ range: [from, to] }) => from < cut && cut < to)
 
-  if (whole.startsWith(sent)) return first
-  // The cut is inside a complete key, and another may begin there: both wait, from the first on.
-  let from = 0
+  if (covering) {
+    // Another key may begin inside this complete one: both wait, from the first on.
+    const [from, to] = covering.range
 
-  while (sent[from] === whole[from]) from++
+    cut = text.length - from > MAX_TOKEN_CHARS ? to : from
+  }
+  const before = text.slice(0, cut)
+  // What follows can decide where a key ends, and can also hide that one does.
+  const complete = keys.filter(({ range: [, to] }) => to <= cut)
+  const alone = cut < text.length ? findTokenShapesSync(before) : []
+  const shown = replaceFindings(before, mergeFindings([...complete, ...alone], []))
 
-  return first.text.length - from > MAX_TOKEN_CHARS
-    ? upTo(Math.max(start, inView))
-    : { text: first.text, pending: from }
+  return { text: shown + text.slice(cut), pending: shown.length }
 }

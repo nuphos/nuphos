@@ -274,6 +274,65 @@ test('two whole keys with an invisible character between them are both replaced'
   }
 })
 
+test('a key whose end looks like the start of another is replaced whole at the end of a turn', () => {
+  const key = `sk-${'A1'.repeat(12)}-IQoJb3JpZ2luTAIL+`
+
+  // A first letter alone is shown.
+  for (let at = 2; at <= key.length; at++)
+    expect(streamed([key.slice(0, at), key.slice(at)])).toBe('[REDACTED:api-key]+')
+})
+
+test('a key whose end only the next characters show is replaced in front of another', () => {
+  const text = 'x xoxb--m6e9uYGd-sb_secret_tUBIukK06nkcNjIGAu2deRUN'
+
+  expect(streamed(text.match(/.{1,5}/g) ?? [])).toBe(
+    'x [REDACTED:slack-token][REDACTED:supabase-key]',
+  )
+})
+
+test('a name or a private key block split by an invisible character and a tool call goes on', () => {
+  const [, block = ''] = KEYS.find(([kind]) => kind === 'pem-private-key') ?? []
+  const secret = 'wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab'
+
+  for (const [opening, text] of [
+    [21, `aws_secret_access_key = ${secret}`],
+    [11, block],
+  ] as const)
+    for (let hidden = 1; hidden < opening; hidden++)
+      for (let at = 1; at < opening; at++) {
+        const live = stream()
+        const pieces = Array.from(text.slice(0, opening), (char, index) =>
+          index === hidden ? `\u200B${char}` : char,
+        )
+
+        live.push(pieces.slice(0, at).join(''))
+        live.tool()
+        live.push(pieces.slice(at).join('') + text.slice(opening))
+        live.push(' done')
+        expect(live.end()).not.toContain(text.slice(opening + 5, opening + 30))
+      }
+})
+
+test('a named value is replaced however many spaces stand in front of it', () => {
+  const secret = 'wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab'
+
+  for (const name of ['aws_secret_access_key', '"SecretAccessKey"'])
+    for (const [before, after] of [
+      [0, 70],
+      [70, 1],
+      [300, 300],
+    ] as const) {
+      const start = `${name}${' '.repeat(before)}=${' '.repeat(after)}`
+
+      for (const pieces of [
+        [start, secret],
+        [start + secret.slice(0, 5), secret.slice(5)],
+        [...((start + secret).match(/[^]{1,7}/g) ?? [])],
+      ])
+        expect(streamed([...pieces, ' done'])).toBe(`${start}[REDACTED:aws-secret] done`)
+    }
+})
+
 test('random splits of keys among text show what a whole scan shows', () => {
   let seed = 7
   const random = (below: number) => {

@@ -172,7 +172,8 @@ function placeholder(kind: string): string {
   return `[REDACTED:${kind}]`
 }
 
-function replaceFindings(text: string, findings: SecretFinding[]): string {
+/** `text` with each of `findings` replaced by a marker that names its kind. */
+export function replaceFindings(text: string, findings: SecretFinding[]): string {
   let out = ''
   let copiedUntil = 0
 
@@ -212,7 +213,12 @@ export function redactSecretsSync(text: string): string {
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, findSecretsSync(text, 'tokenShapes'))
+  return replaceFindings(text, findTokenShapesSync(text))
+}
+
+/** What `redactTokenShapesSync` replaces. */
+export function findTokenShapesSync(text: string): SecretFinding[] {
+  return findSecretsSync(text, 'tokenShapes')
 }
 
 // The synchronous scan reads the original and the invisible-character-free view, like findSecrets.
