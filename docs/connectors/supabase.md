@@ -104,11 +104,14 @@ best-effort basis. Deleting a Composio connection is distinct from revoking the
 app in Supabase's account settings; revoke it there if that is also required.
 
 Missing configuration, declined or expired authorization, inactive accounts,
-access-list denial and missing session selection fail closed. When Composio
-reports an unsuccessful tool result, Nuphos returns `502 supabase_tool_failed`
-with a generic message and the Composio log id when available. A tool result
-carrying HTTP 401 instead returns `403 supabase_reconnect_required`. Some
-Composio HTTP 4xx responses can include Composio's error message.
+access-list denial and missing session selection fail closed. A tool result
+carrying HTTP 401 returns `403 supabase_reconnect_required`. When Supabase
+refuses a read tool with another 4xx, Nuphos returns that status as
+`supabase_tool_failed` with the reason, after removing URLs, connection strings
+and detected secrets (429 carries no reason). Other unsuccessful tool results,
+including every failed write tool, return `502 supabase_tool_failed` with a
+generic message and the Composio log id when available (sent as 503 on the
+wire). Some Composio HTTP 4xx responses can include Composio's error message.
 
 ## References
 
