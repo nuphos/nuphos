@@ -202,3 +202,18 @@ test('reported text is capped', () => {
 
   assert.equal(out?.length, MAX_REPORT_TEXT_LENGTH)
 })
+
+test('local file URLs are redacted, web URLs are kept', () => {
+  assert.equal(
+    sanitizeReportText('open failed from file:///Users/Jane Doe/app/main.js:1:2'),
+    'open failed from [redacted_path]',
+  )
+  assert.equal(
+    sanitizeReportText('load file:///C:/Users/Jane/app/main.js failed'),
+    'load [redacted_path] failed',
+  )
+  assert.equal(
+    sanitizeReportText('GET https://app.example.test/home failed'),
+    'GET https://app.example.test/home failed',
+  )
+})
