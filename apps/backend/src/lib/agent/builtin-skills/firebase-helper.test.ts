@@ -1,14 +1,30 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 
 import { describe, expect, test } from 'bun:test'
 
 import { getBuiltinSkillsDirectory } from '@/lib/agent/skill-store/inject'
 
 const firebaseDir = join(getBuiltinSkillsDirectory(), 'firebase')
-const helper = join(firebaseDir, 'scripts/inspect.py')
+const helper = join(firebaseDir, 'scripts/firebase-inspect.py')
 const apiHelper = join(firebaseDir, 'scripts/firebase-api.py')
 const skillDoc = join(firebaseDir, 'SKILL.md')
+
+function collectPythonScripts(dir: string): string[] {
+  const scripts: string[] = []
+
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name)
+
+    if (entry.isDirectory()) {
+      scripts.push(...collectPythonScripts(fullPath))
+    } else if (entry.name.endsWith('.py')) {
+      scripts.push(fullPath)
+    }
+  }
+
+  return scripts
+}
 
 test('Firebase helper uses selected credentials per invocation and outputs metadata only', () => {
   const result = Bun.spawnSync(['python3', '-c', `
@@ -23,7 +39,7 @@ def get(url, token):
     if len(calls) == 1:
         return {'projectId':'bound-project', 'accessToken':'secret-access-token'}
     return {'apps':[{'appId':'web-app', 'platform':'WEB', 'apiKeyId':'hidden'}], 'nextPageToken':'next'}
-with patch.dict(os.environ, {'NUPHOS_TOKEN':'secret-session-token', 'NUPHOS_BACKEND_URL':'https://backend.invalid', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m, 'get_json', get), patch.object(sys, 'argv', ['inspect.py','team','bound-project','binding','apps']):
+with patch.dict(os.environ, {'NUPHOS_TOKEN':'secret-session-token', 'NUPHOS_BACKEND_URL':'https://backend.invalid', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m, 'get_json', get), patch.object(sys, 'argv', ['firebase-inspect.py','team','bound-project','binding','apps']):
     output = io.StringIO()
     with contextlib.redirect_stdout(output): m.main()
 assert calls == [('https://backend.invalid/teams/team/gcp-projects/bound-project/credentials?serviceAccountId=binding','secret-session-token'), ('https://firebase.googleapis.com/v1beta1/projects/bound-project:searchApps?pageSize=100','secret-access-token')]
@@ -48,7 +64,7 @@ calls = []
 def denied(url, token):
     calls.append(url)
     raise HTTPError(url,403,'denied',{},None)
-with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'NUPHOS_BACKEND_URL':'https://backend.invalid', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',denied), patch.object(sys,'argv',['inspect.py','team','bound-project','binding','project']):
+with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'NUPHOS_BACKEND_URL':'https://backend.invalid', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',denied), patch.object(sys,'argv',['firebase-inspect.py','team','bound-project','binding','project']):
     try: m.main()
     except HTTPError as e: assert e.code == 403
     else: raise AssertionError('expected denial')
@@ -69,7 +85,7 @@ spec.loader.exec_module(m)
 def called(url, token):
     raise AssertionError('called ' + url)
 os.environ.pop('NUPHOS_BACKEND_URL', None)
-with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',called), patch.object(sys,'argv',['inspect.py','team','bound-project','binding','project']):
+with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',called), patch.object(sys,'argv',['firebase-inspect.py','team','bound-project','binding','project']):
     try: m.main()
     except ValueError as e: assert 'NUPHOS_BACKEND_URL is not set' in str(e)
     else: raise AssertionError('expected a missing backend URL to stop the helper')
@@ -240,9 +256,35 @@ with patch.dict(os.environ, env), patch.object(m, 'send_request', fake_send):
     expect(redacted.exitCode).toBe(0)
   })
 
+  test('firebase-inspect.py parses arguments when executed directly', () => {
+    const proc = Bun.spawnSync(['python3', helper, '--help'])
+
+    expect(proc.exitCode).toBe(0)
+    expect(proc.stdout.toString()).toContain('firebase-inspect.py')
+  })
+
+  test('built-in skill Python scripts do not shadow standard library modules', () => {
+    const stdlib = Bun.spawnSync([
+      'python3',
+      '-c',
+      'import json, sys; print(json.dumps(sorted(sys.stdlib_module_names)))',
+    ])
+
+    expect(stdlib.exitCode).toBe(0)
+    const stdlibModules = new Set(JSON.parse(stdlib.stdout.toString()) as string[])
+    const shadowed = collectPythonScripts(getBuiltinSkillsDirectory())
+      .map((scriptPath) => ({ scriptPath, moduleName: basename(scriptPath, '.py') }))
+      .filter(({ moduleName }) => stdlibModules.has(moduleName))
+      .map(({ scriptPath, moduleName }) => `${scriptPath} (${moduleName})`)
+
+    expect(shadowed).toEqual([])
+  })
+
   test('SKILL.md documents Firebase services and hard guardrails', () => {
     const content = readFileSync(skillDoc, 'utf8')
 
+    expect(content).toContain('firebase-inspect.py')
+    expect(content).not.toContain('scripts/inspect.py')
     expect(content).toContain('firebase-api.py')
     expect(content).toContain('firebasehosting.googleapis.com')
     expect(content).toContain('firestore.googleapis.com')

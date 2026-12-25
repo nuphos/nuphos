@@ -133,8 +133,10 @@ Authorization: Bearer <your Nuphos token>
       向签发 Client ID 的服务商注册时，重定向 URI 请填
       `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`。
 
+    选择 **浏览器登录** 后会显示这个 **重定向 URL** 和复制按钮，任何成员也都能从连接器的详细信息中复制它。有些服务器只接受列表中的重定向 URL 登录；如果你的服务器如此，请将它添加到允许列表。
+
     有些服务商只接受自己批准过的登录客户端。这时登录会报告服务器未将 Nuphos
-    注册为登录客户端：请改用服务商提供的 Client ID，或使用 **静态请求头** 搭配 API token。
+    注册为登录客户端：请让服务器管理员允许上述 **重定向 URL**、改用服务商提供的 Client ID，或使用 **静态请求头** 搭配 API token。
   </Step>
   <Step title="保存">
     点击 **保存**。

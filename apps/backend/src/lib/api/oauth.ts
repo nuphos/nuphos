@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 const tokenExchangeRequestSchema = z.object({
   grant_type: z.literal('urn:ietf:params:oauth:grant-type:token-exchange'),
@@ -44,11 +44,8 @@ const tokenExchangeResponseSchema = z.object({
   expires_in: z.number().int().describe('Lifetime of the issued token in seconds.'),
 })
 
-export const oauthApiOperations = [
-  {
-    operationId: 'oauth.tokenExchange',
-    method: 'post',
-    path: '/oauth/token',
+export const oauthApiOperations = {
+  'oauth.tokenExchange': {
     tags: ['OAuth'],
     summary: 'Exchange a conversation token for a narrower one (RFC 8693)',
     description:
@@ -65,10 +62,7 @@ export const oauthApiOperations = [
     requestSchema: tokenExchangeRequestSchema,
     responseSchema: tokenExchangeResponseSchema,
   },
-  {
-    operationId: 'oauth.revoke',
-    method: 'post',
-    path: '/oauth/revoke',
+  'oauth.revoke': {
     tags: ['OAuth'],
     summary: 'Revoke a conversation token (RFC 7009)',
     description:
@@ -84,4 +78,4 @@ export const oauthApiOperations = [
     }),
     responseSchema: z.object({}).describe('Empty body.'),
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

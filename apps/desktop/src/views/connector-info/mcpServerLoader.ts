@@ -1,5 +1,6 @@
 import { t } from '../../i18n/index.ts'
-import { fetchMcpServers } from '../../lib/query/mcp-servers.ts'
+import { queryClient } from '../../lib/query/client.ts'
+import { fetchMcpServers, mcpOAuthCallbackQuery } from '../../lib/query/mcp-servers.ts'
 
 import { mcpServerAuthType, mcpServerRowStatus } from './mcpServerStatus.ts'
 
@@ -8,6 +9,10 @@ export async function loadMcpServerInfo(teamId: string, connectorId: string) {
 
   if (!item) return null
   const isOAuth = mcpServerAuthType(item) === 'oauth'
+  // The row is left out rather than failing the page: an older backend does not have the route.
+  const redirectUri = isOAuth
+    ? await queryClient.fetchQuery(mcpOAuthCallbackQuery(teamId)).catch(() => null)
+    : null
 
   return {
     name: item.name,
@@ -18,6 +23,7 @@ export async function loadMcpServerInfo(teamId: string, connectorId: string) {
         value: isOAuth ? t('Browser sign-in') : t('Static headers'),
       },
       { label: t('Status'), value: mcpServerRowStatus(item) },
+      ...(redirectUri ? [{ label: t('Redirect URL'), value: redirectUri, copy: true }] : []),
       ...(isOAuth
         ? [
             ...(item.oauth?.clientId

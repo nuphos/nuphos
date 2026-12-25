@@ -22,12 +22,12 @@ useModels({
   teamByosBindings: () =>
     ({
       findOne: () => Promise.resolve(doc),
-      findOneAndUpdate: (_filter: unknown, update: { $set: Record<string, unknown> }) => {
-        const before = doc
+      updateOne: (_filter: unknown, update: { $set: Record<string, unknown> }) => {
+        const matchedCount = doc ? 1 : 0
 
         doc = { ...doc, ...update.$set }
 
-        return Promise.resolve(before)
+        return Promise.resolve({ matchedCount, upsertedCount: 1 - matchedCount })
       },
     }) as never,
 })

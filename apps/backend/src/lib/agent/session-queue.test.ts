@@ -1407,7 +1407,7 @@ test('a queued turn whose agent is out of usage waits for its reset, at most an 
 
     // One try, then the head waits for the reset the runtime reports: no quick retries.
     expect((await listPendingUserMessages(OWNER, session))[0]?.retryAfter).toBe(resetsAt)
-    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1')
+    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1', undefined)
     // Neither the quick retries, the refusal's own releases nor the backstop try again.
     await startQueuedTurn(OWNER, session)
     await new Promise((resolve) => setTimeout(resolve, 5_100))

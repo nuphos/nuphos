@@ -316,6 +316,7 @@ struct EntitySheet: View {
 
     @State private var questions: OpenQuestions
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     init(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: @escaping (String) -> Void) {
         self.entity = entity
@@ -342,7 +343,8 @@ struct EntitySheet: View {
                             onDismiss: {
                                 Task { await questions.dismiss(question) }
                                 dismiss()
-                            })
+                            },
+                            onLink: open(link:))
                     } else {
                         EntityRow(entity: entity).raisedCard(cornerRadius: Theme.Radius.card)
                     }
@@ -368,5 +370,11 @@ struct EntitySheet: View {
         guard let session else { return }
         dismiss()
         onOpenTask(session)
+    }
+
+    /// Nuphos pages open in the app, as a conversation's links do, with the sheet closed over them;
+    /// anything else leaves.
+    private func open(link url: URL) {
+        if PushNotifications.shared.open(url) { dismiss() } else { openURL(url) }
     }
 }

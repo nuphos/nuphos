@@ -44,7 +44,12 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
 export const FILE_LOGIN_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
 
 export function shimEnv(cliPath: string, home: string): Record<string, string> {
-  return { HOME: home, NUPHOS_AGENT_EXECUTABLE: cliPath, NUPHOS_AGENT_HOME: home }
+  return {
+    HOME: home,
+    USERPROFILE: home,
+    NUPHOS_AGENT_EXECUTABLE: cliPath,
+    NUPHOS_AGENT_HOME: home,
+  }
 }
 
 /**

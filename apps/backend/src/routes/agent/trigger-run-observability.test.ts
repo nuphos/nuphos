@@ -7,10 +7,12 @@ import { AppError } from '@/lib/errors'
 import { usePosthog } from '@/lib/test/doubles/posthog'
 
 const captured: unknown[] = []
+const capturedProperties: unknown[] = []
 
 usePosthog({
-  captureException: (error) => {
+  captureException: (error, options) => {
     captured.push(error)
+    capturedProperties.push(options.properties)
   },
 })
 
@@ -35,6 +37,18 @@ const offline = () =>
 
 beforeEach(() => {
   captured.length = 0
+  capturedProperties.length = 0
+})
+
+test('a reported failure names the host release, and omits it when unknown', () => {
+  recordTriggerRunFailure(new Error('read ECONNRESET'), trace, 'agent.resource', {
+    host: { app: 'cli', version: '0.41.7' },
+  })
+  recordTriggerRunFailure(new Error('read ECONNRESET'), trace, 'agent.resource')
+
+  expect(capturedProperties[0]).toMatchObject({ host_app: 'cli', host_version: '0.41.7' })
+  expect(capturedProperties[1]).not.toHaveProperty('host_app')
+  expect(capturedProperties[1]).not.toHaveProperty('host_version')
 })
 
 test('an offline computer is not reported, directly or behind the state probe', async () => {

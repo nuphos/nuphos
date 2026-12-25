@@ -7,8 +7,8 @@ import {
 import { AppError } from '@/lib/errors'
 
 import type { FinopsRange } from '@/lib/agent/finops-range'
-import type { AdminVars } from '@/routes/admin/auth'
-import type { Context, Hono } from 'hono'
+import type { AdminRouter } from '@/routes/admin/auth'
+import type { Context } from 'hono'
 
 // The team drill-down uses '-' for the no-team bucket: an empty path segment
 // would collapse the route, and no real team id is a single dash.
@@ -28,20 +28,20 @@ function rangeFromQuery(c: Context): FinopsRange {
   return range
 }
 
-export function registerAdminFinopsRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
-  adminRoutes.get('/finops/summary', async (c) => {
+export function registerAdminFinopsRoutes(router: AdminRouter) {
+  router.handle('admin.finops.summary.list', async (c) => {
     const summary = await getFinopsSummary(rangeFromQuery(c))
 
     return c.json({ ...summary, months: recentMonthKeys() })
   })
 
-  adminRoutes.get('/finops/teams/:teamId/users', async (c) => {
+  router.handle('admin.finops.teams.users.list', async (c) => {
     return c.json(
       await getFinopsTeamUsers(teamIdFromParam(c.req.param('teamId')), rangeFromQuery(c)),
     )
   })
 
-  adminRoutes.get('/finops/teams/:teamId/users/:userId/sessions', async (c) => {
+  router.handle('admin.finops.teams.users.sessions.list', async (c) => {
     const userId = c.req.param('userId')
 
     if (!userId) throw new AppError(400, 'bad_request', 'userId is required')

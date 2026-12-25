@@ -4,6 +4,8 @@ import type { McpServerInput } from '../../src/types/mcp-servers'
 
 export const mcpServersApi = {
   atlasListMcpServers: (teamId: string) => ipcRenderer.invoke('atlas:listMcpServers', teamId),
+  atlasGetMcpOAuthCallback: (teamId: string) =>
+    ipcRenderer.invoke('atlas:getMcpOAuthCallback', teamId),
   atlasCreateMcpServer: (teamId: string, input: McpServerInput) =>
     ipcRenderer.invoke('atlas:createMcpServer', teamId, input),
   atlasUpdateMcpServer: (teamId: string, serverId: string, input: Partial<McpServerInput>) =>

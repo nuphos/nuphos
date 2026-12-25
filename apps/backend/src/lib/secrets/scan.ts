@@ -241,6 +241,7 @@ const EMBEDDED_SECRET_LABELS: Record<string, string> = {
   'api-key': 'a secret API key',
   openai: 'a secret API key',
   anthropic: 'a secret API key',
+  openrouter: 'a secret API key',
   'pem-private-key': 'a private key',
 }
 

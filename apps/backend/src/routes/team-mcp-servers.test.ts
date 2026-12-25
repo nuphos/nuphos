@@ -183,6 +183,29 @@ describe('team MCP server routes', () => {
     }
   })
 
+  test('gives every member the OAuth redirect URL, or null without a public HTTPS address', async () => {
+    const agent = config.agent as { publicBackendUrl: string | undefined }
+    const previous = agent.publicBackendUrl
+
+    role = 'VIEWER'
+    try {
+      agent.publicBackendUrl = 'https://api.nuphos.test'
+      const res = await call('GET', '/oauth-callback')
+
+      expect(res.status).toBe(200)
+      expect(JSON.parse(await bodyOf(res))).toEqual({
+        redirectUri: 'https://api.nuphos.test/personal-credentials/custom-mcp/callback',
+      })
+
+      agent.publicBackendUrl = 'http://localhost:8787'
+      expect(JSON.parse(await bodyOf(await call('GET', '/oauth-callback')))).toEqual({
+        redirectUri: null,
+      })
+    } finally {
+      agent.publicBackendUrl = previous
+    }
+  })
+
   test('creates, lists, updates and deletes a server without returning header values', async () => {
     const created = await create()
 

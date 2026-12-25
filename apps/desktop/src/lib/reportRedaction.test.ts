@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { MAX_REPORT_TEXT_LENGTH, sanitizeReportText } from './reportRedaction.ts'
+import { redactedException } from './secretRedaction.ts'
 
 test('non-strings report nothing', () => {
   assert.equal(sanitizeReportText(undefined), undefined)
@@ -201,4 +202,54 @@ test('reported text is capped', () => {
   const out = sanitizeReportText('x'.repeat(MAX_REPORT_TEXT_LENGTH * 2))
 
   assert.equal(out?.length, MAX_REPORT_TEXT_LENGTH)
+})
+
+test('local file URLs are redacted, web URLs are kept', () => {
+  assert.equal(
+    sanitizeReportText('open failed from file:///Users/Jane Doe/app/main.js:1:2'),
+    'open failed from [redacted_path]',
+  )
+  assert.equal(
+    sanitizeReportText('load file:///C:/Users/Jane/app/main.js failed'),
+    'load [redacted_path] failed',
+  )
+  assert.equal(
+    sanitizeReportText('GET https://app.example.test/home failed'),
+    'GET https://app.example.test/home failed',
+  )
+})
+
+test('strings inside a thrown non-Error value are redacted before JSON escaping', () => {
+  const { message } = redactedException({
+    file: 'C:\\Users\\Jane Doe\\app\\main.js',
+    log: 'open failed\n/Users/jane/secret/config.json',
+    nested: [{ detail: 'read D:\\work\\secret.txt failed' }],
+  })
+
+  assert.equal(
+    message,
+    '{"file":"[redacted_path]","log":"open failed\\n[redacted_path]",' +
+      '"nested":[{"detail":"read [redacted_path] failed"}]}',
+  )
+})
+
+test('a thrown non-Error value keeps the rest of its JSON, and its fallback', () => {
+  const value = { password: 'hunter2', at: new Date(0), count: 2, account: 123456789012 }
+  const cyclic: Record<string, unknown> = {}
+
+  cyclic.self = cyclic
+
+  assert.equal(
+    redactedException(value).message,
+    '{"password":"[redacted]","at":"1970-01-01T00:00:00.000Z","count":2,"account":[redacted_id]}',
+  )
+  assert.equal(redactedException(cyclic).message, '[object Object]')
+})
+
+test('a thrown value that is nothing but a path is still redacted whole, spaces included', () => {
+  assert.equal(
+    redactedException({ dir: '/opt/My App/config.json', dll: 'C:\\Program Files\\My App\\x.dll' })
+      .message,
+    '{"dir":"[redacted_path]","dll":"[redacted_path]"}',
+  )
 })

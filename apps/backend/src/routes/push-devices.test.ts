@@ -35,7 +35,7 @@ app.use('*', async (c, next) => {
   c.set('userId', 'user-1')
   await next()
 })
-app.route('/push', createPushDeviceRoutes(store))
+app.route('/push', createPushDeviceRoutes(store).mount())
 app.route(
   '/push',
   createLiveActivityRoutes(
@@ -52,7 +52,7 @@ app.route(
     async (userId, token) => {
       forgotten.push({ userId, token })
     },
-  ),
+  ).mount(),
 )
 app.onError(errorHandler)
 
@@ -226,7 +226,7 @@ describe('personal computer subscriptions', () => {
       c.set('userId', 'user-1')
       await next()
     })
-    app.route('/subscriptions-test', routes)
+    app.route('/subscriptions-test', routes.mount())
     const read = () => app.request('/subscriptions-test/computer-subscriptions')
 
     expect(await (await read()).json()).toEqual({ deviceIds: [] })

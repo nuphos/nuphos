@@ -20,7 +20,9 @@ const registry: Record<string, RouteDef> = {
 
 /* The registry argument is typed loosely, so these tests bypass the id typing on purpose. */
 type LooseRouter = {
+  use: (middleware: MiddlewareHandler) => void
   handle: (id: string, ...handlers: unknown[]) => void
+  include: (child: unknown) => void
   mount: () => Hono
 }
 
@@ -93,6 +95,65 @@ describe('createRouter', () => {
     expect(viaRouter).toEqual(viaHono)
   })
 
+  test('use() and include() register the same entries, in the same order, as Hono', () => {
+    const child = (prefix: '/teams/:teamId/things' | '/teams/:teamId/things/:thingId') =>
+      createRouter(prefix, new Hono(), registry) as unknown as LooseRouter
+    const before: MiddlewareHandler = async (_c, next) => next()
+    const after: MiddlewareHandler = async (_c, next) => next()
+    const list = () => new Response('list')
+    const update = () => new Response('update')
+    const any = () => new Response('any')
+    const r = router()
+    const same = child('/teams/:teamId/things')
+    const nested = child('/teams/:teamId/things/:thingId')
+
+    same.handle('things.update', update)
+    nested.use(after)
+    nested.handle('things.any', any)
+    r.handle('things.list', list)
+    r.use(before)
+    r.include(same)
+    r.include(nested)
+
+    const direct = new Hono()
+
+    direct.get('/', list)
+    direct.use('*', before)
+    direct.route('/', new Hono().patch('/:thingId', update))
+    direct.route('/:thingId', new Hono().use('*', after).all('/proxy', any))
+    const entries = (app: Hono) =>
+      mounted(app).routes.map(({ method, path, basePath, handler: h }) => ({
+        method,
+        path,
+        basePath,
+        h,
+      }))
+
+    expect(entries(r.mount())).toEqual(entries(direct))
+  })
+
+  test('include() refuses a router outside the prefix and closes the one it mounts', () => {
+    const r = router()
+    const outside = createRouter('/teams/:teamId/thingsmore', new Hono(), registry)
+    const nested = createRouter(
+      '/teams/:teamId/things/:thingId',
+      new Hono(),
+      registry,
+    ) as unknown as LooseRouter
+
+    expect(() => r.include(outside)).toThrow(
+      '/teams/:teamId/thingsmore is not under /teams/:teamId/things',
+    )
+    r.include(nested)
+    expect(() => nested.use(async (_c, next) => next())).toThrow(
+      'Middleware is added after the router for /teams/:teamId/things/:thingId was mounted',
+    )
+    r.mount()
+    expect(() => r.include(router())).toThrow(
+      '/teams/:teamId/things is included after the router for /teams/:teamId/things was mounted',
+    )
+  })
+
   test('tags the endpoint handler with its id and leaves middleware untagged', () => {
     const r = router()
     const gate: MiddlewareHandler = async (_c, next) => next()
@@ -149,6 +210,15 @@ describe('createRouter against the real registry', () => {
     // @ts-expect-error not a route id at all.
     expect(() => r.handle('teams.instructions.nope', () => new Response('no'))).toThrow(
       'teams.instructions.nope is not in the route registry',
+    )
+  })
+
+  test('includes only routers at or under its prefix', () => {
+    const r = createRouter('/teams/:teamId/instructions', new Hono())
+
+    // @ts-expect-error /plans is outside the prefix.
+    expect(() => r.include(createRouter('/plans', new Hono()))).toThrow(
+      '/plans is not under /teams/:teamId/instructions',
     )
   })
 

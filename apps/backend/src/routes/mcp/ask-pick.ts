@@ -9,7 +9,7 @@ import { currentPick } from '@/lib/agent/thread-runtime'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { offeredSessionConfig } from '@/lib/claude-code-preview/session-config-catalog'
-import { choiceList } from '@/lib/claude-code-preview/session-config-options'
+import { unofferedChoiceMessage } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 import { teamWebhooks } from '@/lib/webhooks/store'
 
@@ -49,9 +49,12 @@ async function offeredPick(
       .map((key) => {
         const choices = options.find((option) => option.id === key)?.options ?? []
 
-        return choices.length
-          ? `${key} "${String(pick[key as keyof RuntimeDefaults])}" is not offered by this agent. Choose one of: ${choiceList(choices)}.`
-          : `This agent does not offer a ${key} choice.`
+        return unofferedChoiceMessage(
+          'this agent',
+          key,
+          String(pick[key as keyof RuntimeDefaults]),
+          choices,
+        )
       })
       .join(' '),
   }

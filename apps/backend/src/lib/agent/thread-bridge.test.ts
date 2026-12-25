@@ -200,7 +200,9 @@ useSessionConfig({
     }))
 
     if (!selection) return { status: 'ready', options }
-    if (!offered[selection.configId as 'model'].includes(selection.value)) {
+    const choices = (offered as Record<string, string[] | undefined>)[selection.configId]
+
+    if (!choices?.includes(selection.value)) {
       const { AppError } = await import('@/lib/errors')
 
       throw new AppError(400, 'invalid_runtime_config', 'no longer available')
@@ -592,6 +594,13 @@ describe('conversation-scoped thread tools', () => {
     } finally {
       delete speeds.fast
     }
+  })
+
+  test('tells the caller to omit fast instead of listing "none" when the agent offers no fast mode', async () => {
+    await expect(createAgentThread(actor, 'Work', 'Task', { fast: 'none' })).rejects.toThrow(
+      "The thread's agent does not offer a fast choice. Omit fast.",
+    )
+    expect(archives).toHaveLength(1)
   })
 
   test('update_thread and create_thread name the calling agent and the person it acts for', async () => {
