@@ -67,13 +67,26 @@ beforeEach(() => {
       status: 200,
       body: { access_token: 'pat_1', refresh_token: 'prt_1', expires_in: 3600 },
     },
-    '/developer/api/open/third-party/users/current': {
+    '/developer/api/open/third-party/users/current': { status: 401, body: {} },
+    '/mcp': {
       status: 200,
       body: { id: 'plaud-user-1', nickname: 'Ada', email: 'ada@example.com' },
     },
   }
-  globalThis.fetch = (async (url: string) => {
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const reply = upstream[new URL(url).pathname] ?? { status: 404, body: {} }
+
+    if (new URL(url).pathname === '/mcp' && reply.status === 200) {
+      const rpc = JSON.parse(init?.body as string) as { id?: number; method: string }
+
+      if (rpc.method === 'notifications/initialized') return new Response(null, { status: 202 })
+      const result =
+        rpc.method === 'initialize'
+          ? { protocolVersion: '2025-03-26' }
+          : { structuredContent: reply.body }
+
+      return Response.json({ jsonrpc: '2.0', id: rpc.id, result })
+    }
 
     return new Response(JSON.stringify(reply.body), { status: reply.status })
   }) as unknown as typeof fetch
@@ -156,6 +169,17 @@ describe('GET /plaud-app/callback', () => {
 
     expect(link.searchParams.get('error')).toBe('access_denied')
     expect(pending).toHaveLength(1)
+  })
+
+  test('does not persist a grant when Plaud refuses the MCP user lookup', async () => {
+    upstream['/mcp'] = { status: 401, body: { detail: MARKER } }
+    const link = await callback(`state=${addPending()}&code=c1`)
+
+    expect(link.searchParams.get('error_description')).toBe(
+      'Plaud MCP get_current_user failed (HTTP 401)',
+    )
+    expect(link.toString()).not.toContain(MARKER)
+    expect(updates).toHaveLength(0)
   })
 
   test('never forwards an upstream error body to the desktop', async () => {

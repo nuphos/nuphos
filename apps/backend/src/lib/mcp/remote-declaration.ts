@@ -169,7 +169,7 @@ function readMessage(response: McpHttpResponse, expectedId?: number | string): u
   return message
 }
 
-async function readBoundedText(response: Response, limit: number): Promise<string> {
+export async function readBoundedText(response: Response, limit: number): Promise<string> {
   const contentLength = Number(response.headers.get('content-length') ?? '')
 
   if (Number.isFinite(contentLength) && contentLength > limit) {

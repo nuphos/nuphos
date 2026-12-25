@@ -69,12 +69,59 @@ describe('Plaud OAuth', () => {
     )
   })
 
-  test('reads the user whether or not the response is wrapped in data', async () => {
-    respond({ data: { id: 'u1', nickname: 'Ada', email: 'ada@example.com' } })
-    expect(await fetchPlaudUser('a')).toEqual({ id: 'u1', name: 'Ada', email: 'ada@example.com' })
+  function serveMcp(result: unknown, sse = false) {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (new URL(url).pathname === '/developer/api/open/third-party/users/current') {
+        return new Response(null, { status: 401 })
+      }
+      const request = JSON.parse(init?.body as string) as { method: string; id?: number }
 
-    respond({ id: 'u2' })
+      if (request.method === 'initialize')
+        return Response.json(
+          { jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26' } },
+          { headers: { 'Mcp-Session-Id': 'session' } },
+        )
+      if (request.method === 'notifications/initialized') return new Response(null, { status: 202 })
+      const message = { jsonrpc: '2.0', id: request.id, result }
+
+      return sse
+        ? new Response(`data: {"method":"ping"}\n\ndata: ${JSON.stringify(message)}\n\n`, {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        : Response.json(message)
+    }) as unknown as typeof fetch
+  }
+
+  test('binds the MCP identity in the negotiated session without using REST', async () => {
+    serveMcp({ structuredContent: { id: 'u1', nickname: 'Ada', email: 'ada@example.com' } })
+    expect(await fetchPlaudUser('a')).toEqual({ id: 'u1', name: 'Ada', email: 'ada@example.com' })
+    expect(calls.map((c) => c.url)).toEqual(Array(3).fill('https://mcp.plaud.ai/mcp'))
+    expect(JSON.parse(calls[1]?.init?.body as string)).toEqual({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    })
+    expect(calls[2]?.init?.headers).toMatchObject({
+      Authorization: 'Bearer a',
+      'Mcp-Session-Id': 'session',
+      'MCP-Protocol-Version': '2025-03-26',
+    })
+    expect(JSON.parse(calls[2]?.init?.body as string)).toMatchObject({
+      method: 'tools/call',
+      params: { name: 'get_current_user', arguments: {} },
+    })
+  })
+
+  test('reads a JSON text result in an SSE stream', async () => {
+    serveMcp({ content: [{ type: 'text', text: '{"data":{"id":"u2"}}' }] }, true)
     expect(await fetchPlaudUser('a')).toEqual({ id: 'u2', name: null, email: null })
+  })
+
+  test('rejects empty identities and never exposes tool errors', async () => {
+    serveMcp({ structuredContent: { id: ' ' } })
+    await expect(fetchPlaudUser('a')).rejects.toThrow('authorising user')
+    serveMcp({ isError: true, content: [{ type: 'text', text: 'sensitive' }] })
+    await expect(fetchPlaudUser('a')).rejects.toThrow(/^Plaud MCP get_current_user failed$/)
   })
 
   test('surfaces a rejected token exchange', async () => {

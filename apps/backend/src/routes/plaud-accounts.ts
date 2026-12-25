@@ -11,7 +11,6 @@ import {
   invalidatePlaudAccessToken,
   plaudRedirectUri,
   registerPlaudClient,
-  revokePlaudGrant,
 } from '@/lib/byos/plaud'
 import { encryptPlaudSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
@@ -183,8 +182,6 @@ bindingScoped.delete(
         'This Plaud connection was reconnected or removed while you were disconnecting it. Reload and try again.',
       )
     }
-    // Revoke after the local delete so a Plaud outage never keeps the binding.
-    await revokePlaudGrant(teamId, binding)
     invalidatePlaudAccessToken(teamId, binding.id)
 
     return c.body(null, 204)
