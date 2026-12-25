@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, mock, test } from 'node:test'
 
+import { formatAgentSseError } from '../../../../electron/agent/stream-errors.ts'
 import { isNetworkError } from '../../../api/errors.ts'
 
 let normalizeAgentError: (message: unknown) => string
@@ -52,6 +53,27 @@ test('Nuphos tools startup failures keep their reason instead of being rewritten
 
     assert.equal(normalizeAgentError(message), message)
   }
+
+  const sseError = formatAgentSseError(
+    {
+      type: 'error',
+      errorCode: 'runtime_nuphos_tools_failed',
+      errorText:
+        'The Nuphos tools could not start: Nuphos MCP request failed: ENOTFOUND (getaddrinfo backend.example). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.',
+      requestId: 'req-1',
+    },
+    { phase: 'sse', streamId: 's-1', sessionId: 'conv-1' },
+  )
+  const normalizedSse = normalizeAgentError(sseError)
+
+  assert.ok(
+    normalizedSse.includes(
+      'The Nuphos tools could not start: Nuphos MCP request failed: ENOTFOUND (getaddrinfo backend.example).',
+    ),
+    `expected formatted SSE error to keep startup reason, got: ${normalizedSse}`,
+  )
+  assert.ok(!normalizedSse.includes('Lost connection to the agent'))
+  assert.ok(!normalizedSse.includes('context='))
 
   assert.equal(
     normalizeAgentError('TypeError: fetch failed'),

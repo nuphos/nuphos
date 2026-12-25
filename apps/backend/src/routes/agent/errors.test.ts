@@ -283,18 +283,21 @@ test('unrecognized upstream errors strip OpenRouter workspace/key management URL
 test('Nuphos tools startup failure keeps its reason in both stream errors and saved transcripts', () => {
   const notice =
     'The Nuphos tools could not start: Nuphos MCP request failed: ENOTFOUND (getaddrinfo backend.example). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.'
-  const withAdapter = new OpenAbRpcError(
-    `**Internal Error** (code: -32603)\n${notice}`,
-    -32603,
-    { code: -32603, message: notice },
-  )
+  const withAdapter = new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603, {
+    code: -32603,
+    message: notice,
+  })
   const legacyWrapped = new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603)
   const timeoutCause = new OpenAbRpcError(
     `**Internal Error** (code: -32603)\nThe Nuphos tools could not start: Nuphos MCP request failed: ETIMEDOUT (request timed out). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
     -32603,
   )
 
-  for (const error of [withAdapter, legacyWrapped, new Error('Turn failed', { cause: withAdapter })]) {
+  for (const error of [
+    withAdapter,
+    legacyWrapped,
+    new Error('Turn failed', { cause: withAdapter }),
+  ]) {
     expect(classifyPreviewInterruption(error, false)).toEqual({
       reason: 'error',
       message: notice,

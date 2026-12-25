@@ -43,7 +43,7 @@ export const RUNTIME_AUTH_REQUIRED_MESSAGE =
 const ACP_WRAPPED = /^\*\*[^*\n]+\*\* \(code: (-?\d+)\)\n([\s\S]*)/u
 
 /** The adapter's own error behind the gateway's -32603, from runtime v0.1.50 on its `data`. */
-function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
+export function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
   if (error.code !== -32603) return undefined
   if (error.adapter) return error.adapter
   const wrapped = ACP_WRAPPED.exec(error.message)
