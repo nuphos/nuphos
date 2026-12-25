@@ -46,12 +46,15 @@ try {
     })
 
     must(response.ok && response.body !== null, `chat to start, got ${response.status}`)
+    const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let stream = ''
 
-    for await (const chunk of response.body) {
-      stream += decoder.decode(chunk, { stream: true })
-      if (stream.includes(ASKED) || stream.includes(DECIDED)) break
+    while (!stream.includes(ASKED) && !stream.includes(DECIDED)) {
+      const { done, value } = await reader.read()
+
+      if (done) break
+      stream += decoder.decode(value, { stream: true })
     }
     stop.abort()
     if (stream.includes(ASKED)) return 'card shown'
