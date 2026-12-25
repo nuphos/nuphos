@@ -3,6 +3,41 @@ import { t } from '../../i18n/index.ts'
 
 type RegistrationDetails = { httpStatus?: number; oauthError?: string; redirectUri?: string }
 
+/** What the server answered to a registration, as ` (HTTP 400, code)`. */
+function serverAnswer(httpStatus: number | undefined, oauthError: string | undefined): string {
+  const answer = [httpStatus && `HTTP ${String(httpStatus)}`, oauthError].filter(Boolean).join(', ')
+
+  return answer && ` (${answer})`
+}
+
+/** The same two refusals for a toast, which is clamped to a few lines and offers the URL as a
+ *  button instead of printing it. */
+export function customMcpRegistrationToast(
+  err: unknown,
+): { description: string; redirectUri: string } | undefined {
+  const { code, details } = parseAtlasError(err)
+  const { httpStatus, oauthError, redirectUri } = (details ?? {}) as RegistrationDetails
+
+  if (!redirectUri) return undefined
+  if (code === 'oauth_client_id_required') {
+    return {
+      description: t(
+        'Register the redirect URL with the server, then set a Client ID under Advanced.',
+      ),
+      redirectUri,
+    }
+  }
+  if (code !== 'oauth_registration_failed') return undefined
+
+  return {
+    description: t(
+      'The server did not register Nuphos{detail}. Allow the redirect URL on the server, or set a Client ID under Advanced.',
+      { detail: serverAnswer(httpStatus, oauthError) },
+    ),
+    redirectUri,
+  }
+}
+
 /** The two refusals the reader can fix themselves, worded around the redirect URL to allow. */
 function registrationReason(code: string | undefined, details: unknown): string | undefined {
   const { httpStatus, oauthError, redirectUri: url } = (details ?? {}) as RegistrationDetails
@@ -15,11 +50,10 @@ function registrationReason(code: string | undefined, details: unknown): string 
     )
   }
   if (code !== 'oauth_registration_failed') return undefined
-  const answer = [httpStatus && `HTTP ${httpStatus}`, oauthError].filter(Boolean).join(', ')
 
   return t(
     'This MCP server did not register Nuphos as a sign-in client{detail}. If it only accepts listed redirect URLs, ask its admin to allow {url} and try again. Otherwise ask a team admin to set a Client ID from the provider under Advanced, or to switch the connector to Static headers with an API token.',
-    { detail: answer && ` (${answer})`, url },
+    { detail: serverAnswer(httpStatus, oauthError), url },
   )
 }
 

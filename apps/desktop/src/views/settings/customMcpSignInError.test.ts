@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { customMcpSignInFailureReason } from './customMcpSignInError.ts'
+import { customMcpRegistrationToast, customMcpSignInFailureReason } from './customMcpSignInError.ts'
 
 const sentinel = (payload: Record<string, unknown>) =>
   new Error(`__ATLAS_API_ERROR__${JSON.stringify(payload)}`)
@@ -66,4 +66,21 @@ test('a backend that sends no redirect URL keeps its own registration message', 
     ),
     'backend text',
   )
+})
+
+test('the toast for a refusal stays short and hands the redirect URL to its copy button', () => {
+  for (const code of ['oauth_registration_failed', 'oauth_client_id_required']) {
+    const shown = customMcpRegistrationToast(
+      sentinel({
+        code,
+        message: 'backend text',
+        details: { httpStatus: 400, oauthError: 'invalid_redirect_uri', redirectUri: CALLBACK },
+      }),
+    )
+
+    assert.equal(shown?.redirectUri, CALLBACK)
+    // A toast shows four lines; a longer description loses its end.
+    assert.ok((shown?.description.length ?? Infinity) <= 160, shown?.description)
+  }
+  assert.equal(customMcpRegistrationToast(sentinel({ code: 'oauth_discovery_failed' })), undefined)
 })
