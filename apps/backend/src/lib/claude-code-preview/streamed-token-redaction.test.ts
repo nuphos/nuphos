@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test'
 
 import { setInternalTokenSignerForTest } from '@/lib/internal-token'
 import { localSigner } from '@/lib/internal-token/signer'
+import { redactTokenShapesSync } from '@/lib/secrets/scan'
 
 import { mintPreviewMcpToken } from './mcp-token'
 import { chunkUpdate } from './openab-text-updates'
@@ -380,7 +381,7 @@ test('a token that begins a new message is caught after text that looks like one
         live.deliver({ kind: 'text', text: next.slice(0, at), messageId: 'm2' })
         live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
         live.flush()
-        expect(emitted()).toBe(`${before}[redacted] done`)
+        expect(emitted()).toBe(`${redactTokenShapesSync(before)}[redacted] done`)
       }
 })
 
@@ -704,7 +705,7 @@ for (const [alg, length] of Object.entries({
   EdDSA: 86,
   RS256: 342,
 }))
-  test(`a whole ${alg} token of another issuer stays at the end of a turn`, () => {
+  test(`a whole ${alg} token of another issuer is one key at the end of a turn`, () => {
     const header = Buffer.from(JSON.stringify({ alg, typ: 'JWT' })).toString('base64url')
     const foreign = `${header}.${token.split('.')[1]}.${'Ab3_'.repeat(86).slice(0, length)}`
 
@@ -714,7 +715,7 @@ for (const [alg, length] of Object.entries({
       for (let at = 0; at < foreign.length; at += size)
         live.deliver(say.text(foreign.slice(at, at + size)))
       live.flush()
-      expect(emitted()).toBe(foreign)
+      expect(emitted()).toBe('[REDACTED:jwt]')
     }
   })
 
@@ -760,7 +761,7 @@ test('text that ends a turn neither delays nor changes the next turn', () => {
           live.deliver(say[kind]('完成。'))
           live.flush()
           expect(emitted().replaceAll(/[<>]/gu, '')).toBe(
-            `${end.replace(skills, '[redacted]').replace(token, '[redacted]')}|status|${next}|agent|完成。`,
+            `${redactTokenShapesSync(end.replace(skills, '[redacted]').replace(token, '[redacted]'))}|status|${next}|agent|完成。`,
           )
         }
 })

@@ -13,3 +13,17 @@ export const ESCAPE_CHARS = 6
 export function atTokenStart(pattern: RegExp, boundary = String.raw`\b`): RegExp {
   return new RegExp(`(?:${boundary}|${AFTER_ESCAPE})(?:${pattern.source})`, pattern.flags)
 }
+
+/**
+ * The source of a pattern for a token that is still arriving: one of `openings` as far as it has
+ * come, then `body`. It needs `least` characters, so one common letter alone is not taken for one.
+ */
+export function opened(openings: string[], body: string, least = 2): string {
+  const sources = openings.map(
+    (opening) =>
+      opening.slice(0, least) +
+      Array.from(opening.slice(least)).reduceRight((rest, next) => `(?:${next}${rest})?`, body),
+  )
+
+  return sources.join('|')
+}

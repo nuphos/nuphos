@@ -1,0 +1,327 @@
+import { expect, test } from 'bun:test'
+
+import { redactTokenShapesSync } from '@/lib/secrets/scan'
+
+import { redactStreamedUpdates } from './streamed-token-redaction'
+
+type Channel = 'text' | 'thought'
+
+function stream(channel: Channel = 'text') {
+  let shown = ''
+  const live = redactStreamedUpdates((update) => {
+    if (update.kind === 'text') shown += update.text
+    else if (update.kind === 'agent' && update.update.kind === 'thought')
+      shown += update.update.text
+  })
+
+  return {
+    push(text: string) {
+      live.deliver(
+        channel === 'text'
+          ? { kind: 'text', text }
+          : { kind: 'agent', update: { kind: 'thought', text } },
+      )
+
+      return shown
+    },
+    end() {
+      live.flush()
+
+      return shown
+    },
+  }
+}
+
+function streamed(chunks: string[], channel?: Channel): string {
+  const live = stream(channel)
+
+  for (const chunk of chunks) live.push(chunk)
+
+  return live.end()
+}
+
+const body = (length: number) => 'Zx9Qa7Lm2'.repeat(Math.ceil(length / 9)).slice(0, length)
+const pemLines = Array.from({ length: 6 }, () => body(64)).join('\n')
+const pem = (label: string, lines: string) =>
+  `-----BEGIN ${label}PRIVATE KEY-----\n${lines}\n-----END ${label}PRIVATE KEY-----`
+
+const KEYS: [string, string][] = [
+  ['aws-access-key-id', `AKIA${body(16).toUpperCase()}`],
+  ['aws-access-key-id', `ASIA${body(16).toUpperCase()}`],
+  ['aws-secret', `IQoJb3JpZ2lu${body(80)}+/==`],
+  ['aws-secret', `FwoGZXIvYXdz${body(80)}`],
+  ['posthog-key', `phx_${body(40)}`],
+  ['jwt', `eyJ${body(20)}.${body(60)}.${body(43)}`],
+  ['nuphos-token', `nus_${body(20)}-${body(12)}`],
+  ['supabase-key', `sbp_${body(40)}`],
+  ['supabase-key', `sbp_oauth_${body(40)}`],
+  ['supabase-key', `sb_secret_${body(22)}_${body(8)}`],
+  ['github-token', `ghp_${body(36)}`],
+  ['slack-token', `xoxb-1234567890-${body(24)}`],
+  ['instabox-api-key', `ibk_${body(52)}`],
+  ['api-key', `sk-${body(32)}-${body(8)}`],
+  ['openai', `sk-proj-${body(24)}_${body(24)}`],
+  ['anthropic', `sk-ant-api03-${body(40)}-${body(8)}`],
+  ['openrouter', `sk-or-v1-${body(48)}`],
+  ['pem-private-key', pem('RSA ', pemLines)],
+  ['pem-private-key', pem('', body(64))],
+  [
+    'pem-private-key',
+    pem('EC ', `Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,${body(32)}\n\n${pemLines}`),
+  ],
+]
+
+test.each(KEYS)('%s: a key split anywhere is replaced as in whole text', (kind, key) => {
+  const before = 'use '
+  const after = ' for this.'
+  const whole = `${before}${key}${after}`
+
+  expect(redactTokenShapesSync(whole)).toBe(`${before}[REDACTED:${kind}]${after}`)
+  for (const channel of ['text', 'thought'] as const) {
+    for (let at = 1; at < whole.length; at++) {
+      // A chunk that ends on the first letter, or within the dashes, has already sent those.
+      const early = at - before.length
+      const most = key.startsWith('-') ? 4 : 1
+      const sent = early > 0 && early <= most ? key.slice(0, early) : ''
+
+      expect(streamed([whole.slice(0, at), whole.slice(at)], channel)).toBe(
+        `${before}${sent}[REDACTED:${kind}]${after}`,
+      )
+    }
+  }
+})
+
+test.each(KEYS)(
+  '%s: no part of a key is shown while it arrives a few characters at a time',
+  (kind, key) => {
+    for (const size of [1, 3, 4]) {
+      const live = stream()
+      const chunks = `use ${key} now`.match(new RegExp(`[^]{1,${String(size)}}`, 'g')) ?? []
+
+      for (const chunk of chunks) {
+        const shown = live.push(chunk)
+
+        const beforeMarker = shown.replace(/\[REDACTED:[a-z-]+\].*$/, '')
+
+        // Of the key itself, at most its first letter or dashes.
+        expect(beforeMarker.replace(/^us?e? ?/, '')).toMatch(/^(?:\w|-{1,4})?$/)
+      }
+      expect(live.end()).toEndWith(`[REDACTED:${kind}] now`)
+    }
+  },
+)
+
+test.each([
+  ['aws_secret_access_key = ', ''],
+  ['export AWS_SECRET_ACCESS_KEY="', '"'],
+  ['"SecretAccessKey": "', '",'],
+  [String.raw`{\"SessionToken\": \"`, String.raw`\"}`],
+])('a value named by %s is replaced wherever it is split', (name, close) => {
+  const value = `${body(30)}/+${body(12)}`
+  const whole = `${name}${value}${close}\nnext`
+  const expected = `${name}[REDACTED:aws-secret]${close}\nnext`
+
+  expect(redactTokenShapesSync(whole)).toBe(expected)
+  for (let at = 1; at < whole.length; at++)
+    expect(streamed([whole.slice(0, at), whole.slice(at)])).toBe(expected)
+  expect(streamed(Array.from(whole))).toBe(expected)
+})
+
+test('a key after an escape, or with an invisible character in it, is replaced when split', () => {
+  const key = `ghp_${body(36)}`
+
+  for (const [before, written] of [
+    [String.raw`a\n`, key],
+    ['x%3D', key],
+    ['see ', `${key.slice(0, 12)}\u200B${key.slice(12)}`],
+  ] as const) {
+    const whole = `${before}${written} done`
+
+    for (let at = before.length + 2; at < whole.length; at++)
+      expect(streamed([whole.slice(0, at), whole.slice(at)])).toBe(
+        `${before}[REDACTED:github-token] done`,
+      )
+  }
+})
+
+// The first characters of a key may be shown in front of its marker.
+const unmarked = (text: string) =>
+  text.replace(/\b\w\[REDACTED:/g, '[REDACTED:').replace(/(?<!-)-{1,4}\[REDACTED:/g, '[REDACTED:')
+
+test('ordinary text is shown as it arrives', () => {
+  const prose =
+    'The session token is read from the secret store, so ask for sk-learn or a risk-free key. ' +
+    'In Asia, physical nodes use ghosts; `sessionToken: string` is a type and sbt is a tool.\n' +
+    '| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\ncommit 0f9d0c1e2b3a49586776859403a2b1c0d9e8f701\n'
+  const live = stream()
+  let sent = ''
+
+  for (const word of prose.split(/(?<=\S)(?=\s)/)) {
+    sent += word
+    // Only a word that itself begins like a key may wait, and only for the next one.
+    const waiting = sent.slice(live.push(word).length)
+
+    expect(['', 'sk-learn', 'string', 'string`'].includes(waiting)).toBe(true)
+  }
+  expect(live.end()).toBe(prose)
+})
+
+test('writing about a private key block does not hold the text that follows', () => {
+  const live = stream()
+
+  live.push('It starts with -----BEGIN PRIVATE KEY----- and')
+  expect(live.push(' then come')).toBe('It starts with -----BEGIN PRIVATE KEY----- and then come')
+  expect(live.push(' the lines')).toEndWith(' the lines')
+  live.push('\n\n-----BEGIN PRIVATE KEY-----\n')
+  expect(live.push('- a list item')).toEndWith('- a list item')
+})
+
+test('an unfinished key shape is shown when the turn ends', () => {
+  expect(streamed(['the prefix is ', 'sk-', 'proj'])).toBe('the prefix is sk-proj')
+  expect(streamed(['-----BEGIN PRIVATE KEY-----\n', body(64)])).toBe(
+    `-----BEGIN PRIVATE KEY-----\n${body(64)}`,
+  )
+})
+
+test('a run far longer than any key is not waited for', () => {
+  const live = stream()
+
+  live.push('sk-')
+  for (let i = 0; i < 2000; i++) live.push('aB3d')
+  expect(live.push('aB3d'.repeat(100))).toBe('[REDACTED:api-key]')
+})
+
+test('random splits of keys among text show what a whole scan shows', () => {
+  let seed = 7
+  const random = (below: number) => {
+    seed = (seed * 48_271) % 2_147_483_647
+
+    return seed % below
+  }
+  const filler = ['the ', 'a-b ', 'risk ', '"x": ', '\n', '(', ') ', 'https://a.test/s?k=', 'ph ']
+
+  for (let round = 0; round < 300; round++) {
+    const parts = Array.from({ length: 12 }, () =>
+      random(3)
+        ? (filler[random(filler.length)] ?? '')
+        : `${KEYS[random(KEYS.length)]?.[1] ?? ''} `,
+    )
+    const whole = parts.join('')
+    const chunks: string[] = []
+
+    for (let at = 0; at < whole.length;) {
+      const size = 1 + random(12)
+
+      chunks.push(whole.slice(at, at + size))
+      at += size
+    }
+
+    expect(unmarked(streamed(chunks))).toBe(unmarked(redactTokenShapesSync(whole)))
+  }
+})
+
+test.each(KEYS)('%s: a key that begins a new message is replaced', (kind, key) => {
+  for (let at = 6; at <= key.length; at++) {
+    let shown = ''
+    const live = redactStreamedUpdates((update) => {
+      if (update.kind === 'text') shown += update.text
+    })
+
+    live.deliver({ kind: 'text', text: 'Working', messageId: 'm1' })
+    live.deliver({ kind: 'text', text: key.slice(0, at), messageId: 'm2' })
+    live.deliver({ kind: 'text', text: `${key.slice(at)} done`, messageId: 'm2' })
+    live.flush()
+    expect(shown).toBe(`Working[REDACTED:${kind}] done`)
+  }
+})
+
+/** What a turn shows with a tool call, written `|`, between its pieces of text. */
+function aroundTools(chunks: string[]): string {
+  let shown = ''
+  const live = redactStreamedUpdates((update) => {
+    if (update.kind === 'text') shown += update.text
+    else shown += '|'
+  })
+
+  for (const [index, text] of chunks.entries()) {
+    if (index > 0)
+      live.deliver({
+        kind: 'agent',
+        update: { kind: 'tool', toolCallId: 't', title: 'Read', status: 'completed' },
+      } as never)
+    live.deliver({ kind: 'text', text })
+  }
+  live.flush()
+
+  return shown
+}
+
+test.each(KEYS)('%s: a key right after a tool call, or split by one, is replaced', (kind, key) => {
+  expect(aroundTools(['Working', `${key} done`])).toBe(`Working|[REDACTED:${kind}] done`)
+  for (let at = 1; at < key.length; at++) {
+    const start = key.slice(0, at)
+    const shown = aroundTools([`use ${start}`, `${key.slice(at)} done`])
+    // Letters that read as a word did not wait for the end of the tool call.
+    const early = /^[A-Za-z_-]+$/.test(start) && shown.startsWith(`use ${start}|`)
+    const rest = early ? shown.replace(`${start}|`, '') : unmarked(shown.replace('|', ''))
+
+    expect(rest).toBe(`use [REDACTED:${kind}] done`)
+  }
+})
+
+test('a private key block is replaced when tool calls split its first line several times', () => {
+  const [, block = ''] = KEYS.find(([kind]) => kind === 'pem-private-key') ?? []
+
+  for (const size of [1, 2, 3, 4]) {
+    const opening = block.slice(0, 20).match(new RegExp(`.{1,${String(size)}}`, 'g')) ?? []
+    const shown = aroundTools(['see `', ...opening, block.slice(20), ' done'])
+
+    expect(unmarked(shown.replaceAll('|', ''))).toBe('see `[REDACTED:pem-private-key] done')
+  }
+})
+
+test('a named value is replaced when a tool call splits it or its name', () => {
+  const name = 'aws_secret_access_key = '
+  const whole = `${name}${body(44)} done`
+
+  for (let at = 2; at < name.length + 44; at++)
+    expect(aroundTools([whole.slice(0, at), whole.slice(at)]).replace('|', '')).toBe(
+      `${name}[REDACTED:aws-secret] done`,
+    )
+})
+
+test('a name in the middle of a longer word does not name a value, however it is split', () => {
+  const whole = `xaws_secret_access_key = ${body(60)} done`
+
+  expect(redactTokenShapesSync(whole)).toBe(whole)
+  for (const size of [1, 2, 3, 4, 7, 11])
+    expect(streamed(whole.match(new RegExp(`[^]{1,${String(size)}}`, 'g')) ?? [])).toBe(whole)
+})
+
+test('words that begin like a key neither wait for the end of a tool call nor change what follows', () => {
+  const words = ['use sk-learn', 'ask', 'the prefix is sk-', 'AK', 'phx', 'sessionToken: string']
+
+  for (const before of words)
+    for (const next of ['Implementation of this', 'SecretAccess', '檢查中。', 'OK.', 'done'])
+      for (const size of [1, 3, 99]) {
+        const pieces = next.match(new RegExp(`.{1,${String(size)}}`, 'gu')) ?? []
+        let shown = ''
+        const live = redactStreamedUpdates((update) => {
+          if (update.kind === 'text') shown += update.text
+          else shown += '|'
+        })
+        const tool = () => {
+          live.deliver({
+            kind: 'agent',
+            update: { kind: 'tool', toolCallId: 't', title: 'Read', status: 'completed' },
+          } as never)
+        }
+
+        live.deliver({ kind: 'text', text: before })
+        tool()
+        for (const text of pieces) live.deliver({ kind: 'text', text })
+        tool()
+        live.flush()
+        expect(shown).toBe(`${before}|${next}|`)
+      }
+})

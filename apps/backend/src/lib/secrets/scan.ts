@@ -14,7 +14,7 @@ import type { NuphosRuleOptions } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
-export { shannonEntropy } from './nuphos-rule'
+export { shannonEntropy } from './entropy'
 
 export type { SecretFinding } from './scan-merge'
 
