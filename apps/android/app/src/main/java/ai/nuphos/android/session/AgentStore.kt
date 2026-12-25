@@ -646,7 +646,7 @@ class AgentStore(
         val key = team.id to sessionId
         // The most recent chats, as for Tasks: re-inserted last, the front let go past the limit.
         channelSessions.remove(key)?.let { kept -> channelSessions[key] = kept; return kept }
-        if (channelSessions.size >= RETAINED_CHATS) channelSessions.remove(channelSessions.keys.first())
+        if (channelSessions.size >= RETAINED_CHATS) channelSessions.entries.firstOrNull { it.value.idle }?.let { channelSessions.remove(it.key) }
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
                 ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))

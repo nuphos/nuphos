@@ -50,9 +50,46 @@ export function setVisibleSessions(sender: WebContents, sessionIds: string[]) {
 const announcedMentions = new Set<string>()
 const MAX_ANNOUNCED_MENTIONS = 500
 
+// The phone's limits (push/admit.ts in the backend): a Bot's burst of posts is one alert.
+const BOT_POST_COALESCE_MS = 20_000
+const BOT_POSTS_PER_MINUTE = 8
+/** When each chat last had an alert, and up to which of its posts. */
+const announcedPosts = new Map<string, { at: number; seq: number }>()
+let recentPosts: number[] = []
+
+const justAnnounced = (sessionId: string) =>
+  Date.now() - (announcedPosts.get(sessionId)?.at ?? -Infinity) < BOT_POST_COALESCE_MS
+
+/** A Bot posted in a chat this person watches; every window's sidebar finds it. */
+export function notifyBotPost(args: {
+  activitySeq: number
+  title: string
+  body: string
+  sessionId: string
+  teamId?: string
+  parentWindow?: BrowserWindow | null
+}): void {
+  const { activitySeq: seq, sessionId } = args
+  const now = Date.now()
+
+  if (seq <= (announcedPosts.get(sessionId)?.seq ?? 0) || justAnnounced(sessionId)) return
+  recentPosts = recentPosts.filter((at) => now - at < 60_000)
+  if (recentPosts.length >= BOT_POSTS_PER_MINUTE) return
+  if (!notifyAgentStopped(args)) return
+  recentPosts.push(now)
+  announcedPosts.delete(sessionId)
+  announcedPosts.set(sessionId, { at: now, seq })
+  for (const oldest of announcedPosts.keys()) {
+    if (announcedPosts.size <= MAX_ANNOUNCED_MENTIONS) break
+    announcedPosts.delete(oldest)
+  }
+}
+
 /** Someone @mentioned this person; clicking opens where they said it. */
 export function notifyMention(args: {
   messageId: string
+  /** A Bot's mention is also its post, which may have been announced already. */
+  byBot?: boolean
   title: string
   body: string
   sessionId: string
@@ -65,28 +102,34 @@ export function notifyMention(args: {
     if (announcedMentions.size <= MAX_ANNOUNCED_MENTIONS) break
     announcedMentions.delete(oldest)
   }
-  notifyAgentStopped(args)
+  if (args.byBot && justAnnounced(args.sessionId)) return
+  if (notifyAgentStopped(args) && args.byBot)
+    announcedPosts.set(args.sessionId, {
+      at: Date.now(),
+      seq: announcedPosts.get(args.sessionId)?.seq ?? 0,
+    })
 }
 
 // Fired by the renderer, not from the stream: a stream ending is not the turn
 // stopping (step-cap pauses and client-tool handoffs both close one and continue
 // with a fresh streamId), and only the renderer's end handler knows which it is.
 // Title and body are composed there too — see src/lib/agentStopNotification.ts.
+// False when nothing was shown: the conversation is on screen already.
 export function notifyAgentStopped(args: {
   title: string
   body: string
   sessionId: string
   teamId?: string
   parentWindow?: BrowserWindow | null
-}): void {
+}): boolean {
   const { title, body, sessionId, teamId, parentWindow } = args
   // Raised for the account in use now; clicked maybe after a switch.
   const owner = accountOf(authSession.context())
 
-  if (!Notification.isSupported()) return
+  if (!Notification.isSupported()) return false
   const focused = BrowserWindow.getFocusedWindow()
 
-  if (focused && visibleSessions.get(focused.webContents)?.has(sessionId)) return
+  if (focused && visibleSessions.get(focused.webContents)?.has(sessionId)) return false
   const n = new Notification({ title, body })
   const release = retainNotification(n)
 
@@ -104,6 +147,8 @@ export function notifyAgentStopped(args: {
     send(parentWindow.webContents, 'agent:focus-session', { sessionId, teamId })
   })
   n.show()
+
+  return true
 }
 
 // Every window's sidebar watches the same computers and finds a grant within a minute of each

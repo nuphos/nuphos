@@ -13,6 +13,7 @@ import {
 } from './cloud'
 
 import type { AwsAccountVariables, GcpProjectVariables } from './types'
+import type { VerifiedTeamId } from '@/middleware/auth'
 
 const list = (memberAllowList: string[]) => ({
   memberAllowList,
@@ -46,7 +47,7 @@ function app(userId: string, teamRole: Role) {
   const root = new Hono<{ Variables: AwsAccountVariables & GcpProjectVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', teamRole)
     await next()

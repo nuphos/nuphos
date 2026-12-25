@@ -3,13 +3,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
-import { atlasApiOperations } from '@/lib/api'
+import openApiDocument from '@/generated/api/openapi.json'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import declared from '@/routes/route-access.json'
 
 import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './current-policy'
 import { buildRegistry, renderRegistry } from './generate'
+import { routeIdOf } from './router'
 
 import type { RouteAccess } from './types'
 import type { MiddlewareHandler } from 'hono'
@@ -18,6 +19,12 @@ import type { MiddlewareHandler } from 'hono'
  * The generated registry lists every served route once, and each policy says
  * what the access code in use today decides for it. A route added, removed or
  * re-gated without regenerating fails here.
+ *
+ * To regenerate, run this file with `ROUTE_REGISTRY_WRITE=1`, then `check:api`.
+ * A route keeps its id only while its method and path match an operation in the
+ * committed openapi.json. Moving a documented route derives a new id, which
+ * becomes its public operationId: generated clients see that as a rename. Keep
+ * the old id unless the rename is intended.
  */
 
 const none = () => Promise.resolve(null)
@@ -116,7 +123,14 @@ const behind = new Map(
 )
 const behindRequireAuth = (route: { method: string; path: string }) =>
   behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
-const built = buildRegistry(served, declared as Record<string, RouteAccess>, atlasApiOperations)
+/* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
+const HANDLED = ['admin', 'plans', 'push', 'teams.instructions', 'vault']
+
+/* The committed document is what clients see, so its operation ids decide those route ids. */
+const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
+  Object.entries(methods).map(([method, { operationId }]) => ({ method, path, operationId })),
+)
+const built = buildRegistry(served, declared as Record<string, RouteAccess>, published)
 const files = renderRegistry(built)
 const dir = new URL('../../generated/route-registry/', import.meta.url)
 
@@ -279,12 +293,42 @@ describe('generated route registry', () => {
     expect(mismatched).toEqual([])
   })
 
+  test('routes served through handle() sit at the method and path of their id', () => {
+    const tagged = app.routes.flatMap((route) => {
+      const id = routeIdOf(route.handler)
+
+      return id === undefined ? [] : [{ id, method: route.method, path: route.path }]
+    })
+    const misplaced = tagged
+      .filter(({ id, method, path }) => {
+        const route = routeMap[id]
+
+        return route?.method.toUpperCase() !== method || route.path !== path
+      })
+      .map(({ id }) => id)
+
+    const under = (prefix: string) =>
+      Object.keys(routeMap).filter((id) => id.startsWith(`${prefix}.`))
+
+    expect({
+      misplaced,
+      unknown: HANDLED.filter((prefix) => under(prefix).length === 0),
+      ids: tagged.map(({ id }) => id).sort((a, b) => a.localeCompare(b)),
+    }).toEqual({
+      misplaced: [],
+      unknown: [],
+      ids: HANDLED.flatMap(under).sort((a, b) => a.localeCompare(b)),
+    })
+  })
+
   test('published OpenAPI operations keep their operation id', () => {
-    const missing = atlasApiOperations
+    const missing = published
       .filter((op) => {
         const route = routeMap[op.operationId]
 
-        return route?.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+        return (
+          route?.method !== op.method || route.path !== op.path.replace(/\{([^{}]+)\}/gu, ':$1')
+        )
       })
       .map((op) => op.operationId)
 

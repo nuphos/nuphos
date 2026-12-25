@@ -4,7 +4,7 @@ import { CircleAlert, File, Folder, Loader2 } from 'lucide-react'
 import { t } from '../../../i18n'
 import { useReportVisibleError } from '../../VisibleErrorReporter'
 
-import { filesBesidePreviews, previewKind } from './transferDownloads'
+import { filesBesidePreviews, formatTransferBytes, previewKind } from './transferDownloads'
 import { TransferPreviews } from './transferPreviews'
 import { UploadingPreviews } from './UploadingPreviews'
 
@@ -83,32 +83,41 @@ function UploadedFilesList({
           const failed = errored || f.status === 'failed'
           const Icon = uploadIcon(uploading, failed, part.archive)
 
+          const kind = f.fileName.includes('.') ? f.fileName.split('.').pop()!.toUpperCase() : ''
+          const detail = failed
+            ? t('Upload failed')
+            : part.archive && entries != null
+              ? entries === 1
+                ? t('1 file')
+                : t('{n} files', { n: String(entries) })
+              : [kind, formatTransferBytes(f.size)].filter(Boolean).join(' · ')
+
           return (
             <span
               key={`${f.fileName}:${String(i)}`}
+              title={f.fileName}
               className={clsx(
-                'flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border bg-surface px-3 text-[13px]',
-                failed ? 'border-error/30 text-error' : 'border-line-control text-main',
+                'attachment-tile flex h-14 w-[220px] min-w-0 max-w-full items-center gap-2.5 bg-surface-sunken px-3 text-left',
+                failed ? 'text-error' : 'text-main',
               )}
             >
-              <Icon
-                className={clsx(
-                  'h-3.5 w-3.5 flex-shrink-0',
-                  uploading && 'animate-spin',
-                  !failed && 'text-tertiary',
-                )}
-              />
-              <span className="truncate">{f.fileName}</span>
-              {failed ? (
-                <span className="flex-shrink-0 text-[12px]">{t('Upload failed')}</span>
-              ) : (
-                part.archive &&
-                entries != null && (
-                  <span className="flex-shrink-0 text-[12px] text-tertiary">
-                    · {entries === 1 ? t('1 file') : t('{n} files', { n: String(entries) })}
-                  </span>
-                )
-              )}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-sheet">
+                <Icon
+                  className={clsx(
+                    'h-3.5 w-3.5',
+                    uploading && 'animate-spin',
+                    !failed && 'text-secondary',
+                  )}
+                />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[13px] leading-[18px]">{f.fileName}</span>
+                <span
+                  className={clsx('truncate text-[11px] leading-4', !failed && 'text-tertiary')}
+                >
+                  {detail}
+                </span>
+              </span>
             </span>
           )
         })}

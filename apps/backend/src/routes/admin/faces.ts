@@ -4,8 +4,7 @@ import { FACE_NAME } from '@/lib/agent/bot-avatars'
 import { setTeamFaces, upsertFace } from '@/lib/agent/bot-faces'
 import { AppError } from '@/lib/errors'
 
-import type { AdminVars } from '@/routes/admin/auth'
-import type { Hono } from 'hono'
+import type { AdminRouter } from '@/routes/admin/auth'
 
 const faceBody = z
   .object({
@@ -17,9 +16,9 @@ const teamFacesBody = z
   .object({ availableFaces: z.array(z.string().regex(FACE_NAME)).max(500) })
   .strict()
 
-export function registerAdminFaceRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
+export function registerAdminFaceRoutes(router: AdminRouter) {
   // Adds a face, or changes its picture or whether every team can pick it.
-  adminRoutes.put('/bot-faces/:name', async (c) => {
+  router.handle('admin.botFaces.put', async (c) => {
     const name = c.req.param('name')
     const body = faceBody.safeParse(await c.req.json().catch(() => null))
 
@@ -32,7 +31,7 @@ export function registerAdminFaceRoutes(adminRoutes: Hono<{ Variables: AdminVars
   })
 
   // Sets the faces a team can pick beyond the ones open to every team.
-  adminRoutes.put('/teams/:id/faces', async (c) => {
+  router.handle('admin.teams.faces.put', async (c) => {
     const body = teamFacesBody.safeParse(await c.req.json().catch(() => null))
 
     if (!body.success)

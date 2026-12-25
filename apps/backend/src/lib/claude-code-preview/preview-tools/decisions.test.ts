@@ -34,7 +34,9 @@ useDb({
       find: (query: Record<string, unknown>) => {
         findQuery = query
 
-        return { toArray: async () => foundConversations }
+        const toArray = async () => foundConversations
+
+        return { toArray, sort: () => ({ toArray }) }
       },
     }),
   })) as unknown as typeof dbActual.db,
@@ -478,6 +480,83 @@ describe('decision tool module', () => {
         },
       },
     })
+  })
+
+  // #8110: nothing on such a card could answer it.
+  test.each([
+    ['selected and connected opens no card', ['github'], {}, true],
+    [
+      'selected but needing a reconnect still asks',
+      ['github'],
+      { reconnectRequiredAt: new Date() },
+      false,
+    ],
+    ['connected but not selected still asks', [], {}, false],
+  ])("the member's own GitHub %s", async (_, personalCredentialIds, account, refused) => {
+    storedConversation = {
+      sessionId: ctx.sessionId,
+      userId: ctx.userId,
+      teamId: ctx.teamId,
+      credentialAccess: { personalCredentialIds },
+    }
+    foundConversations = [
+      { _id: { toHexString: () => 'a1' }, provider: 'github', login: 'octo', ...account },
+    ]
+    const asked = conversationUpdates.length
+    const result = await decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
+      .request_user_decision!({
+      label: 'Ask for your own GitHub',
+      category: 'integration',
+      question: 'Select your own GitHub for this task.',
+      credentials: [{ provider: 'personal', id: 'github' }],
+    })
+
+    expect(Boolean(result.isError)).toBe(refused)
+    expect(conversationUpdates.length > asked).toBe(!refused)
+  })
+
+  // #8116: the same dead card for a custom MCP server.
+  test.each([
+    ['selected and signed in opens no card', true, {}, true],
+    [
+      'selected but needing a new sign-in still asks',
+      true,
+      { reconnectRequiredAt: new Date() },
+      false,
+    ],
+    ['signed in but not selected still asks', false, {}, false],
+  ])('a custom MCP server %s', async (_, selected, grant, refused) => {
+    const serverId = 'a'.repeat(24)
+    const url = 'https://mcp.example.com/mcp'
+
+    storedConversation = {
+      sessionId: ctx.sessionId,
+      userId: ctx.userId,
+      teamId: ctx.teamId,
+      credentialAccess: { mcpServerIds: selected ? [serverId] : [] },
+    }
+    // One document that reads as both the team's server and the member's grant for it.
+    foundConversations = [
+      {
+        _id: { toHexString: () => serverId },
+        authType: 'oauth',
+        url,
+        customMcpServerId: serverId,
+        customMcpServerUrl: url,
+        ...grant,
+      },
+    ]
+    const asked = conversationUpdates.length
+    const result = await decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
+      .request_user_decision!({
+      label: 'Sign in to the server',
+      category: 'integration',
+      question: 'Sign in to the team MCP server.',
+      credentials: [{ provider: 'mcp', id: serverId }],
+    })
+
+    expect(Boolean(result.isError)).toBe(refused)
+    expect(conversationUpdates.length > asked).toBe(!refused)
   })
 
   test('only the own GitHub or Linear can be named as a credential', async () => {

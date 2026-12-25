@@ -71,6 +71,23 @@ function isRouteNotFound(parsed: AtlasError): boolean {
   return parsed.code === 'not_found' && ROUTE_NOT_FOUND_MESSAGE.test(parsed.message)
 }
 
+// The backend answers every schema refusal "Invalid input"; which field and why are in `details`.
+function withRefusedFields({ message, code, details }: AtlasError): string {
+  if (code !== 'validation_error') return message
+  const { formErrors = [], fieldErrors = {} } = (details ?? {}) as {
+    formErrors?: string[]
+    fieldErrors?: Record<string, string[]>
+  }
+  const problems = [
+    ...formErrors,
+    ...Object.entries(fieldErrors).map(
+      ([field, reasons]) => `${field}: ${[...new Set(reasons)].join(', ')}`,
+    ),
+  ]
+
+  return problems.length > 0 ? `${message} (${problems.join('; ')})` : message
+}
+
 export function decideErrorToast(e: unknown): ErrorToastDecision {
   const parsed = parseAtlasError(e)
 
@@ -78,7 +95,7 @@ export function decideErrorToast(e: unknown): ErrorToastDecision {
     return { action: 'suppress', reason: 'unexpected_error' }
   }
   if (parsed.code !== undefined) {
-    return { action: 'show', description: parsed.message }
+    return { action: 'show', description: withRefusedFields(parsed) }
   }
 
   return { action: 'suppress', reason: 'unexpected_error' }

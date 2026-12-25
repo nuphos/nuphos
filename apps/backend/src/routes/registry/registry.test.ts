@@ -28,9 +28,7 @@ describe('route ids', () => {
   })
 
   test('existing OpenAPI operation ids already follow the format', () => {
-    expect(invalidRouteIds(atlasApiOperations.map((operation) => operation.operationId))).toEqual(
-      [],
-    )
+    expect(invalidRouteIds(Object.keys(atlasApiOperations))).toEqual([])
   })
 })
 

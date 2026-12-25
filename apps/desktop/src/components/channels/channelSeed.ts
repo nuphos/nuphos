@@ -18,13 +18,14 @@ function changed() {
 }
 
 /**
- * Fills the chat's composer with `text` when it shows, replacing its draft. Nothing is sent,
- * unless `more` says so (Point and Ask's question, with its picture).
+ * Fills the chat's composer with `text` when it shows, replacing its draft unless `more`
+ * says to add to it. Nothing is sent, unless `more` says so (Point and Ask's question, with
+ * its picture).
  */
 export function seedChannelComposer(
   channelId: string,
   text: string,
-  more?: Pick<AgentPromptSeed, 'filePaths' | 'autoSend'>,
+  more?: Pick<AgentPromptSeed, 'filePaths' | 'autoSend' | 'mode' | 'replace'>,
 ) {
   count += 1
   seeds.set(channelId, {

@@ -580,6 +580,7 @@
   "GET /teams/:teamId/linode-accounts/:accountId/lke-clusters": "member",
   "GET /teams/:teamId/linode-accounts/:accountId/lke-clusters/:clusterId/kubeconfig": "editor",
   "GET /teams/:teamId/mcp-servers": "member",
+  "GET /teams/:teamId/mcp-servers/oauth-callback": "member",
   "GET /teams/:teamId/meetings/auto-join": "member",
   "GET /teams/:teamId/members": "member",
   "GET /teams/:teamId/members/:memberId": "member",

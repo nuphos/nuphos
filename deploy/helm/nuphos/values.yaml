@@ -80,10 +80,11 @@ oidc:
   clientSecret: '' # OIDC_CLIENT_SECRET, or put it in secrets.existingSecret
   name: SSO # OIDC_DISPLAY_NAME
 
-# Optional. With a Gemini API key set, Desktop can hold live voice calls with
-# an agent: the backend issues short-lived Gemini Live API tokens with the key,
-# and Google bills its project for every call. Add VOICE_CALL_MAX_MINUTES (30
-# by default) or GEMINI_LIVE_MODEL to backend.extraEnv to change those.
+# Optional. With a Gemini API key set, Desktop, the iOS app and the Android app
+# can hold live voice calls with an agent: the backend issues short-lived Gemini
+# Live API tokens with the key, and Google bills its project for every call. Add
+# VOICE_CALL_MAX_MINUTES (30 by default) or GEMINI_LIVE_MODEL to
+# backend.extraEnv to change those.
 # With an OpenAI API key set, the mobile apps can use voice input: the backend
 # sends recordings to OpenAI for transcription, billed to the key's account.
 voice:
@@ -204,7 +205,7 @@ runtime:
   enabled: true
   image:
     repository: ghcr.io/nuphos/runtime
-    tag: 0.1.116-claude-code
+    tag: 0.1.118-claude-code
     pullPolicy: IfNotPresent
   persistence:
     home:

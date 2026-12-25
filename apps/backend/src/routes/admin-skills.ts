@@ -17,13 +17,16 @@ import {
 import { skillUploadBodyLimit } from '@/lib/agent/skill-store/upload-body-limit'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 type AdminSkillsVariables = {
   adminUserId?: string
   requestId?: string
 }
 
-export const adminSkillsRoutes = new Hono<{ Variables: AdminSkillsVariables }>()
+const router = createRouter('/admin/skills', new Hono<{ Variables: AdminSkillsVariables }>())
+
+export { router as adminSkillsRouter }
 
 const scopeQuerySchema = z.object({
   scope: z.string().trim().min(1),
@@ -58,34 +61,34 @@ function mutationContext(c: { get: (key: 'adminUserId' | 'requestId') => string 
   }
 }
 
-adminSkillsRoutes.get('/scopes', async (c) => {
+router.handle('admin.skills.scopes.list', async (c) => {
   const scopes = await listSkillScopes()
 
   return c.json({ scopes })
 })
 
-adminSkillsRoutes.get('/manifest', zv('query', scopeQuerySchema), async (c) => {
+router.handle('admin.skills.manifest.list', zv('query', scopeQuerySchema), async (c) => {
   const { scope } = c.req.valid('query')
   const manifest = await getSkillManifest(resolveScope(scope))
 
   return c.json(manifest)
 })
 
-adminSkillsRoutes.get('/objects', zv('query', scopeQuerySchema), async (c) => {
+router.handle('admin.skills.objects.list', zv('query', scopeQuerySchema), async (c) => {
   const { scope } = c.req.valid('query')
   const listing = await listSkillObjects(resolveScope(scope))
 
   return c.json(listing)
 })
 
-adminSkillsRoutes.get('/object', zv('query', objectKeyQuerySchema), async (c) => {
+router.handle('admin.skills.object.list', zv('query', objectKeyQuerySchema), async (c) => {
   const { scope, key } = c.req.valid('query')
   const detail = await getSkillObject(resolveScope(scope), key)
 
   return c.json(detail)
 })
 
-adminSkillsRoutes.get('/history', zv('query', skillHistoryQuerySchema), async (c) => {
+router.handle('admin.skills.history.list', zv('query', skillHistoryQuerySchema), async (c) => {
   const { scope: rawScope, name, limit } = c.req.valid('query')
   const scope = resolveScope(rawScope)
   const [metadata, events] = await Promise.all([
@@ -96,7 +99,7 @@ adminSkillsRoutes.get('/history', zv('query', skillHistoryQuerySchema), async (c
   return c.json({ scope, name, metadata, events })
 })
 
-adminSkillsRoutes.post('/object', skillUploadBodyLimit, async (c) => {
+router.handle('admin.skills.object.create', skillUploadBodyLimit, async (c) => {
   const body = await c.req.parseBody()
   const scopeField = body.scope
   const keyField = body.key
@@ -131,7 +134,7 @@ adminSkillsRoutes.post('/object', skillUploadBodyLimit, async (c) => {
   return c.json(saved, 201)
 })
 
-adminSkillsRoutes.delete('/object', zv('query', objectKeyQuerySchema), async (c) => {
+router.handle('admin.skills.object.delete', zv('query', objectKeyQuerySchema), async (c) => {
   const { scope, key } = c.req.valid('query')
 
   await deleteSkillObject(resolveScope(scope), key, mutationContext(c))
@@ -139,7 +142,7 @@ adminSkillsRoutes.delete('/object', zv('query', objectKeyQuerySchema), async (c)
   return c.body(null, 204)
 })
 
-adminSkillsRoutes.delete('/skill', zv('query', skillNameQuerySchema), async (c) => {
+router.handle('admin.skills.skill.delete', zv('query', skillNameQuerySchema), async (c) => {
   const { scope, name } = c.req.valid('query')
   const result = await deleteSkillByName(resolveScope(scope), name, mutationContext(c))
 

@@ -106,6 +106,24 @@ export function choiceList(choices: SessionConfigOption['options']) {
     .join(', ')
 }
 
+/**
+ * Refusal wording when a caller asks for a model, effort or fast value the agent does not offer.
+ * When the control has no options at all, say so instead of listing "none" as if it were a choice.
+ */
+export function unofferedChoiceMessage(
+  subject: string,
+  configId: string,
+  value: string,
+  choices: SessionConfigOption['options'],
+) {
+  const offered = choiceList(choices)
+
+  if (offered)
+    return `${configId} "${value}" is not offered by ${subject}. Choose one of: ${offered}.`
+
+  return `${subject.slice(0, 1).toUpperCase()}${subject.slice(1)} does not offer a ${configId} choice. Omit ${configId}.`
+}
+
 /** The values a session confirmed, by kind, as the runtime takes them on creation. */
 export function pickOf(options: SessionConfigOption[]): RuntimeDefaults {
   return Object.fromEntries(options.map((option) => [option.kind, option.currentValue]))

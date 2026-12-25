@@ -6,9 +6,10 @@ import { composerTextState } from '../../../lib/composerTextState'
 import { cssDurationMs } from '../../../lib/motion'
 
 import { isImageAttachmentPath } from './attachments'
-import { focusAtEndSoon, readEditorText, renumberImageRefs } from './composerSerialize'
+import { dropMediaRefs, focusAtEndSoon, readEditorText } from './composerSerialize'
 import { AGENT_COMPACT_PLACEHOLDER, AGENT_PLACEHOLDER_PROMPTS } from './constants'
 import { useComposerFiles } from './useComposerFiles'
+import { useVideoInfo } from './useVideoInfo'
 
 import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
 
@@ -81,6 +82,7 @@ export function useComposerState({
       cancelled = true
     }
   }, [filePaths, imageThumbs])
+  const videoInfo = useVideoInfo(filePaths)
   // A contenteditable editor has two kinds of "empty":
   //
   // - `hasEditorContent` is visual. Any character, including a space, means the
@@ -139,12 +141,7 @@ export function useComposerState({
   }
 
   function removeAttachment(filePath: string) {
-    const image = filePaths.filter(isImageAttachmentPath).indexOf(filePath) + 1
-
-    if (image > 0 && ref.current) {
-      renumberImageRefs(ref.current, image)
-      syncEmpty()
-    }
+    if (ref.current && dropMediaRefs(ref.current, filePaths, filePath)) syncEmpty()
     setFilePaths((prev) => prev.filter((path) => path !== filePath))
     setFolderPaths((prev) => {
       if (!prev.has(filePath)) return prev
@@ -221,11 +218,8 @@ export function useComposerState({
 
   useEffect(() => {
     if (!autoFocus || readOnly || streaming || !isEmpty) return
-    const frame = window.requestAnimationFrame(() => {
-      ref.current?.focus({ preventScroll: true })
-    })
 
-    return () => window.cancelAnimationFrame(frame)
+    return focusAtEndSoon(ref)
     // Not on `autoFocus` itself: a click that focuses a split pane keeps what it clicked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty, readOnly, streaming])
@@ -271,6 +265,7 @@ export function useComposerState({
     setFolderPaths,
     imageThumbs,
     setImageThumbs,
+    videoInfo,
     hasEditorContent,
     isEmpty,
     canCompleteSuggestion,

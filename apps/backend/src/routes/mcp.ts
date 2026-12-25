@@ -21,6 +21,7 @@ import { config } from '@/config'
 import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
+import { answerMcp } from '@/lib/mcp/http-answer'
 import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
 import { mcpResourceUrl } from '@/lib/oauth/metadata'
 import { getClient } from '@/lib/oauth/store'
@@ -36,8 +37,6 @@ import type { MiddlewareHandler } from 'hono'
 // ─── HTTP route ─────────────────────────────────────────────────────────────
 
 type McpVariables = AuthVariables & { mcpOauthClientId: string | undefined }
-
-export const mcp = new Hono<{ Variables: McpVariables }>()
 
 // MCP resource-server auth. On a missing/invalid token we emit the RFC 9728
 // `WWW-Authenticate` challenge pointing at our Protected Resource Metadata, so
@@ -105,41 +104,44 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
   await next()
 }
 
-mcp.use('*', requireMcpAuth)
+export function createMcpRoutes(quietMs?: number) {
+  const routes = new Hono<{ Variables: McpVariables }>()
 
-mcp.post('/', async (c) => {
-  // Attribute the caller: OAuth registration name (Claude Code, Codex, …) is
-  // the strongest signal; User-Agent covers the raw-token path.
-  const oauthClientId = c.get('mcpOauthClientId')
-  const oauthClient = oauthClientId ? await getClient(oauthClientId).catch(() => null) : null
-  const userAgent = c.req.header('User-Agent')
-  const clientMeta: AgentClientMeta = {
-    ...(oauthClient?.clientName ? { name: oauthClient.clientName } : {}),
-    ...(oauthClientId ? { oauthClientId } : {}),
-    ...(userAgent ? { userAgent } : {}),
-  }
-  const cliToken = c.get('cliToken')
-  const tools = toolsForContext({
-    userId: c.get('userId'),
-    client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
-    ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
-    ...(c.get('agentRun') ? { agentRun: true } : {}),
+  routes.use('*', requireMcpAuth)
+
+  routes.post('/', async (c) => {
+    // Attribute the caller: OAuth registration name (Claude Code, Codex, …) is
+    // the strongest signal; User-Agent covers the raw-token path.
+    const oauthClientId = c.get('mcpOauthClientId')
+    const oauthClient = oauthClientId ? await getClient(oauthClientId).catch(() => null) : null
+    const userAgent = c.req.header('User-Agent')
+    const clientMeta: AgentClientMeta = {
+      ...(oauthClient?.clientName ? { name: oauthClient.clientName } : {}),
+      ...(oauthClientId ? { oauthClientId } : {}),
+      ...(userAgent ? { userAgent } : {}),
+    }
+    const cliToken = c.get('cliToken')
+    const tools = toolsForContext({
+      userId: c.get('userId'),
+      client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
+      ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
+      ...(c.get('agentRun') ? { agentRun: true } : {}),
+    })
+
+    let payload: unknown
+
+    try {
+      payload = await c.req.json()
+    } catch {
+      return c.json(fail(null, -32700, 'Parse error'), 400)
+    }
+
+    return answerMcp(c, handleMcpHttpPayload(payload, tools), quietMs)
   })
 
-  let payload: unknown
+  routes.get('/', subscribeMcpSession)
 
-  try {
-    payload = await c.req.json()
-  } catch {
-    return c.json(fail(null, -32700, 'Parse error'), 400)
-  }
+  return routes
+}
 
-  const { status, body } = await handleMcpHttpPayload(payload, tools)
-
-  // All-notifications batch (or lone notification) → 202 with no body.
-  if (body === null) return c.body(null, status)
-
-  return c.json(body, status)
-})
-
-mcp.get('/', subscribeMcpSession)
+export const mcp = createMcpRoutes()

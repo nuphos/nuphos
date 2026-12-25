@@ -7,7 +7,7 @@ import { defaultRequestDependencies } from '@/lib/byos/sonarqube-request'
 import { AppError, errorHandler } from '@/lib/errors'
 import { registerSonarqubeScopedRoutes } from '@/routes/sonarqube-integrations/scoped'
 
-import type { SonarqubeIntegrationVariables } from '@/middleware/auth'
+import type { SonarqubeIntegrationVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { SonarqubeIntegrationBinding } from '@/models'
 
 const teamId = new ObjectId()
@@ -53,7 +53,7 @@ app.onError(errorHandler)
 app.use('*', async (c, next) => {
   const binding = makeBinding()
 
-  c.set('teamId', teamId.toHexString())
+  c.set('teamId', teamId.toHexString() as VerifiedTeamId)
   c.set('userId', userId)
   c.set('teamRole', currentRole)
   c.set('sonarqubeIntegrationId', integrationId.toHexString())

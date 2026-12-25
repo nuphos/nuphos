@@ -1,5 +1,6 @@
 import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { ESCAPE_CHARS } from '@/lib/secrets/token-start'
 
 import { redactSignedTokens } from './mcp-token'
 import { previewTextMetadata } from './preview-text-metadata'
@@ -15,8 +16,8 @@ const TOKEN_STARTS = [
 ]
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
 
-/** Where an unfinished token may begin at the end of `text`; text.length when none. */
-function pendingTokenStart(text: string): number {
+/** Where an unfinished token may begin at the end of `text`, from `earliest` on; text.length when none. */
+function pendingTokenStart(text: string, earliest = 0): number {
   let run = text.length
 
   while (run > 0 && !SEPARATORS.has(text[run - 1] ?? ' ')) run--
@@ -27,7 +28,7 @@ function pendingTokenStart(text: string): number {
   const last = tail.lastIndexOf('e2e1.')
   const sealed = last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last)
 
-  for (let at = 0; at < tail.length - 1; at++) {
+  for (let at = Math.max(0, earliest - run); at < tail.length - 1; at++) {
     const rest = tail.slice(at)
 
     if (sealed && tail[at - 1] !== '-') continue
@@ -39,11 +40,22 @@ function pendingTokenStart(text: string): number {
   return text.length
 }
 
+// A token's first character is sent when a chunk ends right there, and an escape may precede it.
+const SENT_CHARS = ESCAPE_CHARS + 1
+
+function commonPrefix(a: string, b: string): string {
+  let length = 0
+
+  while (length < a.length && a[length] === b[length]) length++
+
+  return a.slice(0, length)
+}
+
 const sameOwner = (a?: PreviewTextMetadata, b?: PreviewTextMetadata) =>
   a?.messageId === b?.messageId && a?.phase === b?.phase
 
 function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) {
-  // The last character already sent: a token split right after it still matches.
+  // The last characters already sent: a token split right after them still matches.
   let sent = ''
   let held = ''
   let sentOwner: PreviewTextMetadata | undefined
@@ -84,15 +96,16 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
-      const fresh = all.startsWith(sent) ? all.slice(sent.length) : all
-      const context = all.startsWith(sent) ? sent : ''
-      const cut = Math.max(0, pendingTokenStart(context + fresh) - context.length)
+      // Shorter than `sent` when a token that began in it was just replaced.
+      const context = commonPrefix(sent, all)
+      const fresh = all.slice(context.length)
+      const cut = Math.max(0, pendingTokenStart(all, context.length - 1) - context.length)
 
-      if (all !== raw) replaceOwners(fresh.length, Boolean(sent) && !context)
+      if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
-        sent = fresh.slice(cut - 1, cut)
+        sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
       }
     },
     flush() {

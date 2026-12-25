@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { MAX_REPORT_TEXT_LENGTH, sanitizeReportText } from './reportRedaction.ts'
+import { redactedException } from './secretRedaction.ts'
 
 test('non-strings report nothing', () => {
   assert.equal(sanitizeReportText(undefined), undefined)
@@ -90,6 +91,61 @@ test('resource and correlation identifiers remain useful for debugging', () => {
   )
 })
 
+test('cloud account ids and ARNs are redacted from error text', () => {
+  assert.equal(
+    sanitizeReportText('cloud account 123456789012 is not bound to this team'),
+    'cloud account [redacted_id] is not bound to this team',
+  )
+  assert.equal(
+    sanitizeReportText('not authorized to assume arn:aws:iam::123456789012:role/Example-Role now'),
+    'not authorized to assume [redacted_arn] now',
+  )
+  assert.equal(sanitizeReportText('quota is 1234567890123'), 'quota is 1234567890123')
+})
+
+test('UUIDs and object ids are redacted from error text', () => {
+  assert.equal(
+    sanitizeReportText('no team 550e8400-e29b-41d4-a716-446655440000 for you'),
+    'no team [redacted_id] for you',
+  )
+  assert.equal(
+    sanitizeReportText('connector 69e989027ab63e8d6a0ffcb6 missing'),
+    'connector [redacted_id] missing',
+  )
+})
+
+test('file paths and request paths are redacted from error text', () => {
+  assert.equal(
+    sanitizeReportText('ENOENT: no such file /home/alice/.kube/config'),
+    'ENOENT: no such file [redacted_path]',
+  )
+  assert.equal(
+    sanitizeReportText(String.raw`cannot read C:\Users\alice\kubeconfig`),
+    'cannot read [redacted_path]',
+  )
+  assert.equal(
+    sanitizeReportText('GET /teams/acme/cloud-accounts failed'),
+    'GET [redacted_path] failed',
+  )
+  assert.equal(
+    sanitizeReportText('failed on and/or retry, see https://docs.example.com/guide/start'),
+    'failed on and/or retry, see https://docs.example.com/guide/start',
+  )
+})
+
+test('paths with spaces or non-ASCII names are redacted whole', () => {
+  assert.equal(sanitizeReportText("open '/Users/张三/.kube/config'"), "open '[redacted_path]'")
+  assert.equal(
+    sanitizeReportText(String.raw`cannot read C:\Users\Jane Doe\kubeconfig`),
+    'cannot read [redacted_path]',
+  )
+  assert.equal(sanitizeReportText('open /Users/Jane Doe/.kube/config'), 'open [redacted_path]')
+  assert.equal(
+    sanitizeReportText('open /Users/张三/.kube/config failed'),
+    'open [redacted_path] failed',
+  )
+})
+
 test('PEM private keys and their trailing content are redacted', () => {
   const pem = [
     'unable to load -----BEGIN PRIVATE KEY-----',
@@ -146,4 +202,54 @@ test('reported text is capped', () => {
   const out = sanitizeReportText('x'.repeat(MAX_REPORT_TEXT_LENGTH * 2))
 
   assert.equal(out?.length, MAX_REPORT_TEXT_LENGTH)
+})
+
+test('local file URLs are redacted, web URLs are kept', () => {
+  assert.equal(
+    sanitizeReportText('open failed from file:///Users/Jane Doe/app/main.js:1:2'),
+    'open failed from [redacted_path]',
+  )
+  assert.equal(
+    sanitizeReportText('load file:///C:/Users/Jane/app/main.js failed'),
+    'load [redacted_path] failed',
+  )
+  assert.equal(
+    sanitizeReportText('GET https://app.example.test/home failed'),
+    'GET https://app.example.test/home failed',
+  )
+})
+
+test('strings inside a thrown non-Error value are redacted before JSON escaping', () => {
+  const { message } = redactedException({
+    file: 'C:\\Users\\Jane Doe\\app\\main.js',
+    log: 'open failed\n/Users/jane/secret/config.json',
+    nested: [{ detail: 'read D:\\work\\secret.txt failed' }],
+  })
+
+  assert.equal(
+    message,
+    '{"file":"[redacted_path]","log":"open failed\\n[redacted_path]",' +
+      '"nested":[{"detail":"read [redacted_path] failed"}]}',
+  )
+})
+
+test('a thrown non-Error value keeps the rest of its JSON, and its fallback', () => {
+  const value = { password: 'hunter2', at: new Date(0), count: 2, account: 123456789012 }
+  const cyclic: Record<string, unknown> = {}
+
+  cyclic.self = cyclic
+
+  assert.equal(
+    redactedException(value).message,
+    '{"password":"[redacted]","at":"1970-01-01T00:00:00.000Z","count":2,"account":[redacted_id]}',
+  )
+  assert.equal(redactedException(cyclic).message, '[object Object]')
+})
+
+test('a thrown value that is nothing but a path is still redacted whole, spaces included', () => {
+  assert.equal(
+    redactedException({ dir: '/opt/My App/config.json', dll: 'C:\\Program Files\\My App\\x.dll' })
+      .message,
+    '{"dir":"[redacted_path]","dll":"[redacted_path]"}',
+  )
 })

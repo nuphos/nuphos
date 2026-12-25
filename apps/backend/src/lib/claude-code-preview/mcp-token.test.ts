@@ -185,6 +185,22 @@ describe('redactSignedTokens', () => {
     })
   })
 
+  test.each(['\n', '\r\n', '\t'])('replaces a token right after %j in raw JSON', async (before) => {
+    const token = await mintPreviewMcpToken({
+      userId: 'user-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+    const skills = mintRuntimeSkillsToken('team-1', 'user-1')
+    const frame = JSON.stringify({ text: `a${before}${token}${before}${skills}${before}b` })
+
+    expect(JSON.parse(redactSignedTokens(frame))).toEqual({
+      text: `a${before}[redacted]${before}[redacted]${before}b`,
+    })
+    expect(redactSignedTokens(`?next=%3D${token}%26c`)).toBe('?next=%3D[redacted]%26c')
+  })
+
   test('keeps JWTs it did not sign and plain text', async () => {
     const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
 

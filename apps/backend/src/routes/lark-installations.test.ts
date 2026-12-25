@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { larkInstallationsRoutes } from './lark-installations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const saved = {
   publicBackendUrl: config.agent.publicBackendUrl,
@@ -28,7 +28,7 @@ const installModels = useModels({
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', new ObjectId().toHexString())
+  c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
   c.set('teamRole', 'ADMINISTRATOR')
   await next()
 })

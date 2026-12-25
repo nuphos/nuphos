@@ -1,6 +1,7 @@
 import { config } from '@/config'
 import { composioAuthConfigId, composioRequest } from '@/lib/composio'
 import { AppError } from '@/lib/errors'
+import { redactSecrets } from '@/lib/secrets/scan'
 import { teamByosBindings } from '@/models'
 
 import { SUPABASE_READ_TOOL_SCHEMAS } from './supabase-read-tools'
@@ -103,20 +104,34 @@ export async function verifySupabaseConnection(accountId: string, userId: string
   }
 }
 
-/** A tool error carrying HTTP 401: the upstream token was revoked or expired. */
-export function supabaseTokenRevoked(error: unknown): boolean {
-  if (typeof error !== 'string') return false
-  try {
-    const parsed: unknown = JSON.parse(error)
+/** The HTTP status Supabase answered a failed tool call with, from `data` or a JSON `error`. */
+export function supabaseUpstreamStatus(data: unknown, error: unknown): number | undefined {
+  let status = (data as { status_code?: unknown } | null | undefined)?.status_code
 
-    return (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      (parsed as { status?: unknown }).status === 401
-    )
-  } catch {
-    return false
+  if (status === undefined && typeof error === 'string') {
+    try {
+      status = (JSON.parse(error) as { status?: unknown } | null)?.status
+    } catch {
+      // A plain-text error carries no status.
+    }
   }
+
+  return typeof status === 'number' ? status : undefined
+}
+
+// A word holding `://` (percent-encoded too), or user:password@host without a scheme.
+const URL_WORD = /(?::|%3a)(?:\/|%2f){2}|^[^/@:]*:[^@]*@./iu
+
+// The error text can echo request URLs, connection strings and tokens. URLs go whole, host and all.
+async function safeReason(error: unknown): Promise<string> {
+  if (typeof error !== 'string') return ''
+  const text = error
+    // Nested JSON escapes quotes and slashes; unescaped, the patterns can read it.
+    .replace(/\\{1,8}(["'/])/g, '$1')
+    .replace(/[^\s"']+/gu, (word) => (URL_WORD.test(word) ? '[URL]' : word))
+  const { redacted } = await redactSecrets(text)
+
+  return redacted.slice(0, 2000)
 }
 
 export type ExecuteSupabaseOptions = {
@@ -154,23 +169,44 @@ export async function executeSupabaseTool(
     version: VERSION,
   })
 
-  // A revoked or expired Supabase token comes back as a 401 tool error while
-  // Composio still reports the account ACTIVE. Only reconnecting recovers from that.
-  if (!result.successful && supabaseTokenRevoked(result.error))
-    throw new AppError(
-      403,
-      'supabase_reconnect_required',
-      'Supabase no longer accepts this connection; reconnect Supabase to continue',
-    )
-  if (!result.successful)
+  if (!result.successful) {
+    const status = supabaseUpstreamStatus(result.data, result.error)
+
+    // A revoked or expired Supabase token comes back as a 401 tool error while
+    // Composio still reports the account ACTIVE. Only reconnecting recovers from that.
+    if (status === 401)
+      throw new AppError(
+        403,
+        'supabase_reconnect_required',
+        'Supabase no longer accepts this connection; reconnect Supabase to continue',
+      )
+    const log = `Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}`
+
+    // A 4xx on a read is the request being refused (bad SQL, a missing permission): hand it back
+    // with the reason so the caller can correct it. 429 keeps its status and generic text.
+    // 408 is a timeout, not the caller's mistake, so it stays with the server failures.
+    const refused = status !== undefined && status >= 400 && status < 500 && status !== 408
+
+    if (!isSupabaseWriteTool(tool) && refused) {
+      const reason = status === 429 ? '' : await safeReason(result.error)
+      const detail = reason && `: ${reason}`
+
+      throw new AppError(
+        status as 400,
+        'supabase_tool_failed',
+        `Supabase refused this call (HTTP ${String(status)}, ${log})${detail}`,
+        { upstreamStatus: status },
+      )
+    }
     throw new AppError(
       502,
       'supabase_tool_failed',
       // The upstream error text can echo request URLs, so only Composio's log id goes out.
-      `Supabase denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).${
+      `Supabase denied or could not complete this call (${log}).${
         isSupabaseWriteTool(tool) ? ' Do not automatically retry a write.' : ''
       }`,
     )
+  }
 
   return { successful: true, data: sanitizeSupabaseToolData(tool, result.data) }
 }

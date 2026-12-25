@@ -55,7 +55,7 @@ internal object TeamBoardSandbox {
             (if (Visualize.VIEWPORT.containsMatchIn(html)) "" else VIEWPORT) +
             themeStyle(dark, vars) +
             "<script>${bridge(boardId, nonce, themeName(dark))}</script></head>" +
-            Visualize.stripResourceHints(html)
+            Visualize.holdPageScale(Visualize.stripResourceHints(html))
 
     /** A call from the page, or null when it is not one this load's bridge could have made. */
     fun parseRequest(raw: String?, nonce: String): Request? {
@@ -89,7 +89,9 @@ internal object TeamBoardSandbox {
     /** 2^53 - 1, the largest whole number the page's own counter can hold. */
     private const val MAX_ID = 9_007_199_254_740_991.0
 
-    private const val VIEWPORT = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
+    // Without minimum-scale=1, WebView widens its layout viewport to fit a page wider than the screen, and a sticky
+    // header then sticks to that taller viewport and scrolls away. The page can still be dragged sideways.
+    private const val VIEWPORT = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover\">"
 
     private fun themeName(dark: Boolean) = if (dark) "dark" else "light"
 

@@ -48,8 +48,9 @@ async function account(ctx, send) {
   let shown = false
   const signal = new AbortController()
   try {
-    for await (const state of service.watch(signal.signal)) {
-      const attempt = state.attempt
+    for await (const update of service.watch(signal.signal)) {
+      // DSH 0.2.2-rc.2 and later wrap the state as `{ type, state }`; earlier ones yield it bare.
+      const { attempt } = update.state ?? update
       if (!attempt || attempt.id !== id) continue
       if (!shown && attempt.authorizeUrl) {
         shown = true
