@@ -47,16 +47,23 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
       Array.from(row.cells, (cell) => cell.textContent.trim()).join('\t'),
     )
 
-    void navigator.clipboard.writeText(rows.join('\n')).then(() => setCopied(true))
+    void navigator.clipboard.writeText(rows.join('\n')).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    )
   }
 
   return (
     <>
       <div className="md-table">
-        <div ref={scroller} className="md-table-scroll scrollbar-thin" onScroll={measure}>
+        <div
+          ref={scroller}
+          className="md-table-scroll scrollbar-thin"
+          data-more={more || undefined}
+          onScroll={measure}
+        >
           <table ref={table}>{children}</table>
         </div>
-        {more && <div aria-hidden className="md-table-fade" />}
         <div className="md-table-actions">
           <button type="button" className={ACTION} onClick={copy}>
             {copied ? t('Copied') : t('Copy')}
@@ -68,7 +75,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
       </div>
       <Modal open={expanded} onClose={() => setExpanded(false)} title={t('Table')} width={1100}>
         {expanded && (
-          <div className="message-response min-w-0 px-5 pb-5 text-[14px] text-main">
+          <div className="message-response selectable min-w-0 px-5 pb-5 text-[14px] text-main">
             <div className="md-table">
               <div className="md-table-scroll scrollbar-thin">
                 <table>{children}</table>

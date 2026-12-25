@@ -5,13 +5,25 @@ export type MarkdownSegment = { table: boolean; text: string }
 // A link or footnote definition can be used from any block, so such a message stays whole.
 const DEFINITION = /^ {0,3}\[[^\]\n]+\]:/m
 
+function cellsOf(row: string): string[] {
+  return row
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|/)
+}
+
 function isTable(block: string): boolean {
   const [header = '', delimiter = ''] = block.replace(/^\n+/, '').split('\n')
 
+  // Four spaces or a tab make it an indented code block.
+  if (/^(?: {4}|\t)/.test(header)) return false
   if (!header.includes('|') || !delimiter.includes('|')) return false
-  const cells = delimiter.trim().replace(/^\|/, '').replace(/\|$/, '').split('|')
+  const cells = cellsOf(delimiter)
 
-  return cells.every((cell) => /^:?-+:?$/.test(cell.trim()))
+  return (
+    cells.length === cellsOf(header).length && cells.every((cell) => /^:?-+:?$/.test(cell.trim()))
+  )
 }
 
 /** Cuts Markdown into its top-level tables and the prose between them. */

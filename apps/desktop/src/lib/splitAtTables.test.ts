@@ -24,3 +24,18 @@ test('reference definitions keep the message whole', () => {
 
   assert.deepEqual(splitAtTables(text), [{ table: false, text }])
 })
+
+test('several tables keep their order, escaped pipes included', () => {
+  const piped = '| Query | Hits |\n| --- | --- |\n| a \\| b | 3 |'
+
+  assert.deepEqual(splitAtTables(`${TABLE}\n\nThen.\n\n${piped}`), [
+    { table: true, text: TABLE },
+    { table: false, text: 'Then.' },
+    { table: true, text: piped },
+  ])
+})
+
+test('indented code and mismatched columns are not tables', () => {
+  for (const text of ['    | a | b |\n    | - | - |', 'a | b\n---|---|---'])
+    assert.deepEqual(splitAtTables(text), [{ table: false, text }])
+})

@@ -862,7 +862,7 @@
      restyled to match the message surface. */
   .message-response [data-streamdown='code-block'] {
     @apply my-3 gap-1.5 rounded-[10px] border-0 px-3.5 pb-3 pt-2;
-    background: var(--md-fill, rgb(var(--color-surface-sunken)));
+    background: var(--md-fill, var(--color-state-selected));
   }
 
   .message-response [data-streamdown='code-block-header'] {
@@ -906,20 +906,16 @@
     color: var(--shiki-dark, var(--sdm-c, inherit));
   }
 
-  /* Rich text is drawn with fills and space, never rules. `--md-fill` is the
-     block fill; a bubble that is itself filled overrides it. */
+  /* Rich text is drawn with fills and space, never rules. The fill is a tint, so it
+     shows on any surface and stacks for code in a quote or table; `--md-fill`
+     overrides it on the dark bubbles. */
   .message-response :not(pre) > code {
     @apply rounded-md px-[5px] py-px font-mono text-[13px];
-    background: var(--md-fill, rgb(var(--color-surface-sunken)));
+    background: var(--md-fill, var(--color-state-selected));
   }
 
   .message-response :not(pre):not(a) > code {
     @apply text-main;
-  }
-
-  /* Inline code inside a filled block takes the sheet so it stays visible. */
-  .message-response :is(.md-quote, .md-table) :not(pre) > code {
-    background: rgb(var(--color-surface-sheet));
   }
 
   /* Between blocks: 12px, 20px above a heading and 8px below one. The doubled
@@ -944,7 +940,7 @@
 
   .message-response .md-quote {
     @apply my-3 rounded-[10px] px-3.5 py-2.5 text-secondary;
-    background: var(--md-fill, rgb(var(--color-surface-sunken)));
+    background: var(--md-fill, var(--color-state-selected));
   }
 
   .md-quote > *:first-child {
@@ -957,11 +953,16 @@
 
   .md-table {
     @apply relative my-3 w-fit min-w-[120px] max-w-full overflow-hidden rounded-[10px];
-    background: var(--md-fill, rgb(var(--color-surface-sunken)));
+    background: var(--md-fill, var(--color-state-selected));
   }
 
   .md-table-scroll {
     @apply overflow-x-auto px-2 pb-1.5 pt-1;
+  }
+
+  /* Fades the cut-off edge itself, whatever the table sits on. */
+  .md-table-scroll[data-more] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
   }
 
   .md-table table {
@@ -981,15 +982,6 @@
     max-width: 268px;
   }
 
-  .md-table-fade {
-    @apply pointer-events-none absolute inset-y-0 right-0 w-10;
-    background: linear-gradient(
-      to right,
-      transparent,
-      var(--md-fill-solid, rgb(var(--color-surface-sunken)))
-    );
-  }
-
   .md-table-actions {
     @apply absolute right-2 top-1.5 flex gap-3 rounded-lg bg-surface-sheet px-2.5 py-0.5 text-[12px] font-medium leading-4 text-secondary opacity-0;
   }
@@ -999,24 +991,12 @@
     opacity: 1;
   }
 
-  .agent-chat-bubble {
-    --md-fill: rgb(var(--color-surface-sheet));
-    --md-fill-solid: var(--md-fill);
-  }
-
   .user-message-bubble {
     --md-fill: rgb(255 255 255 / 0.1);
-    --md-fill-solid: #3c3c3c;
   }
 
   html .user-message-bubble.chat-bubble-mine {
-    --md-fill: rgb(var(--color-text-primary) / 0.1);
-    --md-fill-solid: transparent;
-  }
-
-  /* On those fills the sheet is the wrong backdrop for code and actions. */
-  .user-message-bubble :is(.md-quote, .md-table) :not(pre) > code {
-    background: var(--md-fill);
+    --md-fill: rgba(var(--color-text-primary), 0.1);
   }
 
   .user-message-bubble .md-table-actions {
