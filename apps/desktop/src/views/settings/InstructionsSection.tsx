@@ -119,7 +119,7 @@ export function InstructionsSection({
           admin={admin}
           items={listing[scope]}
           editable={canEdit(scope)}
-          off={listing.off[scope]}
+          off={listing.off?.[scope]}
           canSwitch={scope === 'personal' || team.role === 'ADMINISTRATOR'}
           onSwitch={(enabled) => void switchScope(enabled)}
           full={listing[scope].length >= listing.limits.snippetsPerScope}
@@ -175,7 +175,8 @@ function InstructionGroup({
   admin: string | null
   items: Instruction[]
   editable: boolean
-  off: boolean
+  /** Undefined when the backend cannot switch the scope. */
+  off: boolean | undefined
   canSwitch: boolean
   onSwitch: (enabled: boolean) => void
   full: boolean
@@ -199,7 +200,9 @@ function InstructionGroup({
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <InstructionScopeSwitch off={off} disabled={!canSwitch} onChange={onSwitch} />
+          {off !== undefined && (
+            <InstructionScopeSwitch off={off} disabled={!canSwitch} onChange={onSwitch} />
+          )}
           {editable && (
             <Button type="button" size="sm" disabled={full} onClick={onAdd}>
               + {t('Add')}

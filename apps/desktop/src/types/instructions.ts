@@ -23,7 +23,8 @@ export type InstructionListing = {
   team: Instruction[]
   personal: Instruction[]
   canManageTeam: boolean
-  off: Record<InstructionScope, boolean>
+  /** Scopes turned off as a whole. Absent from older backends, which have no switch. */
+  off?: Record<InstructionScope, boolean>
   limits: InstructionLimits
 }
 
