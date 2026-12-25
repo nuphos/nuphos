@@ -2,9 +2,7 @@
   "backend": [
     "lib/agent/trigger-scheduler.ts -> lib/agent/trigger-service/read.ts",
     "routes/agent.ts -> routes/agent/routes-chat-post.ts -> routes/agent/chat-post-run.ts -> routes/agent/chat-slack-bound.ts -> routes/slack.ts -> routes/slack/mappings.ts",
-    "routes/agent.ts -> routes/agent/routes-chat-post.ts -> routes/agent/chat-post-run.ts -> routes/agent/chat-slack-bound.ts -> routes/slack.ts -> routes/slack/user-mappings.ts",
-    "routes/agent/run-frames.ts -> routes/agent/run-metrics.ts",
-    "routes/agent/run-frames.ts -> routes/agent/run-registry.ts -> routes/agent/run-metrics.ts"
+    "routes/agent.ts -> routes/agent/routes-chat-post.ts -> routes/agent/chat-post-run.ts -> routes/agent/chat-slack-bound.ts -> routes/slack.ts -> routes/slack/user-mappings.ts"
   ],
   "desktop": []
 }
