@@ -120,6 +120,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const hostHome = envValue(launch.env, 'HOME')
+  const backendProxyFile = envValue(launch.env, 'NUPHOS_BACKEND_PROXY_FILE')
 
   return {
     ...agentCliEnv(launch),
@@ -128,6 +129,8 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,
+    // Only the bridge reads it, so the agent's own traffic keeps the environment it had.
+    ...(backendProxyFile ? { NUPHOS_BACKEND_PROXY_FILE: backendProxyFile } : {}),
     NUPHOS_CUA_PERMISSION_CLIENT: path.join(launch.bundle.root, 'cua-permission'),
     NUPHOS_RUNTIME_WORKSPACE: launch.workspace,
     ...shellGuardEnv(launch),

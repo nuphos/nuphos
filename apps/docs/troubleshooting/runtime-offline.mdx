@@ -111,7 +111,12 @@ The Nuphos tools use the same settings as the rest of the runtime:
 
 <AccordionGroup>
   <Accordion title="On your laptop">
-    The Nuphos app reads these from your terminal's shell. Add them to your shell's startup file, such as `~/.zshrc`:
+    The Nuphos app uses the HTTP or HTTPS proxy in your system settings, so you don't need to set it again. Set a proxy yourself when:
+
+    - Your system settings use a SOCKS proxy, which isn't supported here.
+    - The Nuphos tools need a different proxy. Any proxy set in your shell is used instead of the one in your system settings.
+
+    The app reads these variables from your terminal's shell. Add the ones you need to your shell's startup file, such as `~/.zshrc`:
 
     ```bash
     export HTTPS_PROXY=http://proxy.example.com:3128
