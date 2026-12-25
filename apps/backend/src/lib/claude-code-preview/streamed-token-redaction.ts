@@ -95,7 +95,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
         else owners.push({ length: text.length, metadata })
       }
       const raw = sent + held + text
-      const all = redactSignedTokens(raw)
+      const all = redactSignedTokens(raw, { arriving: true })
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
@@ -109,12 +109,14 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       }
     },
     flush() {
-      const rest = held
+      // The first character of a held token may be sent already.
+      const raw = sent + held
+      const all = redactSignedTokens(raw)
+      const context = commonPrefix(sent, all)
+      const safe = held && all.slice(context.length)
 
       held = ''
-      const safe = redactSignedTokens(rest)
-
-      if (safe !== rest) replaceOwners(safe.length)
+      if (all !== raw) replaceOwners(safe.length, context !== sent)
       if (safe) consume(safe, false)
     },
   }

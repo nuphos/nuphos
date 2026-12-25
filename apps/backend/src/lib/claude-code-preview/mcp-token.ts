@@ -194,18 +194,26 @@ export function scopedPathAllowed(
 }
 
 const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
-const SKILLS_TOKEN = atTokenStart(/nuphos-runtime-skills-v1\.[^\s"'\\]+/gu)
+// `<subject>.<expiry>.<signature>`, where the signature has a fixed length.
+const SKILLS_CLAIMS = String.raw`[\w-]+\.\d+\.[\w-]{43}`
+const skillsToken = (rest: string) =>
+  atTokenStart(new RegExp(String.raw`nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest})`, 'gu'))
+const SKILLS_TOKEN = skillsToken(String.raw`[\w.-]+`)
+// While text is still arriving, a shorter one at its end may be a token that goes on. A real
+// one is about 150 characters, so a much longer run is not waited for.
+const ENDED_SKILLS_TOKEN = skillsToken(String.raw`[\w.-]{512,}|[\w.-]+(?=[^\w.-])`)
 
 /**
  * Replaces every token this backend signed (conversation, plan, skills) in
  * runtime output with a marker, so a token an agent prints never reaches the
  * transcript. Other JWTs are left alone. Safe on raw JSON: token characters
- * are never escaped.
+ * are never escaped. With `arriving`, more of the text may follow, so a skills
+ * token that is not complete at its end is left for the next call.
  */
-export function redactSignedTokens(text: string): string {
+export function redactSignedTokens(text: string, { arriving = false } = {}): string {
   return text
     .replace(SIGNED_TOKEN, (token) => (signedPayload(token) ? '[redacted]' : token))
-    .replace(SKILLS_TOKEN, '[redacted]')
+    .replace(arriving ? ENDED_SKILLS_TOKEN : SKILLS_TOKEN, '[redacted]')
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */

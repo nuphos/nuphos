@@ -6,6 +6,9 @@ import { setInternalTokenSignerForTest } from '@/lib/internal-token'
 import { localSigner } from '@/lib/internal-token/signer'
 
 import { mintPreviewMcpToken } from './mcp-token'
+import { chunkUpdate } from './openab-text-updates'
+import { parseRuntimeFrame } from './runtime-frame'
+import { mintRuntimeSkillsToken } from './runtime-skills-token'
 import { redactStreamedUpdates } from './streamed-token-redaction'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
@@ -231,4 +234,88 @@ test('an ES256 token is held wherever its header is split, in plain or sealed te
   } finally {
     await setInternalTokenSignerForTest(null)
   }
+})
+
+const skills = mintRuntimeSkillsToken('t1', 'u1')
+
+/** Streams `pieces` as the runtime does, one frame each, and ends the turn. */
+function streamFrames(pieces: string[], sessionUpdate = 'agent_message_chunk') {
+  const { live, emitted } = collect()
+
+  for (const text of pieces) {
+    const frame = parseRuntimeFrame(
+      JSON.stringify({ params: { update: { sessionUpdate, content: { text } } } }),
+    ) as { params: { update: Record<string, unknown> } }
+    const update = chunkUpdate(sessionUpdate, frame.params.update)
+
+    if (update) live.deliver(update)
+  }
+  live.flush()
+
+  return emitted()
+}
+
+test.each([
+  ['a space', ' done'],
+  ['a comma', ', done'],
+  ['a backtick', '` done'],
+  ['Chinese punctuation', '，完成'],
+  ['an escape', '%0Adone'],
+  ['the end of the turn', ''],
+])('a skills token followed by %s is caught wherever the text is split', (_name, after) => {
+  const text = `see ${skills}${after}`
+
+  for (let at = 0; at <= text.length; at++) {
+    // A piece that ends on the token's first letter has already sent that letter.
+    const first = at === text.indexOf(skills) + 1 ? 'n' : ''
+
+    expect(streamFrames([text.slice(0, at), text.slice(at)])).toBe(`see ${first}[redacted]${after}`)
+  }
+})
+
+test.each([1, 2, 3, 4, 8, 20, 60])('a skills token in pieces of %d is caught', (size) => {
+  const text = `see ${skills} and ${skills}`
+  const pieces = text.match(new RegExp(`.{1,${String(size)}}`, 'gu')) ?? []
+
+  for (const kind of ['agent_message_chunk', 'agent_thought_chunk'])
+    expect(streamFrames(pieces, kind).replaceAll(/[<>]/gu, '')).toMatch(
+      /^see n?\[redacted\] and n?\[redacted\]$/u,
+    )
+})
+
+test('a complete skills token is not held until after the next tool call', () => {
+  const { live, emitted } = collect()
+
+  live.deliver({ kind: 'text', text: `see ${skills.slice(0, 40)}` })
+  live.deliver({ kind: 'text', text: skills.slice(40) })
+  live.deliver({ kind: 'status', status: 'active' })
+
+  expect(emitted()).toBe('see [redacted]|status|')
+})
+
+test('a run far longer than any skills token is masked without waiting for its end', () => {
+  const { live, emitted } = collect()
+
+  for (const text of ['see nuphos-runtime-skills-v1.', ...Array<string>(150).fill('A1b2')])
+    live.deliver({ kind: 'text', text })
+
+  expect(emitted()).toStartWith('see [redacted]')
+})
+
+test('an unfinished skills token is masked when the turn ends', () => {
+  for (const at of [skills.length - 1, skills.length - 20, skills.indexOf('.') + 2])
+    for (const split of [1, 5, 26])
+      expect(streamFrames([`see ${skills.slice(0, split)}`, skills.slice(split, at)])).toMatch(
+        /^see n?\[redacted\]$/u,
+      )
+})
+
+test('text that only names the skills token format stays as it is', () => {
+  for (const text of [
+    'the prefix is `nuphos-runtime-skills-v1.` here',
+    'nuphos-runtime-skills-v1.<subject>.<expiry>',
+    'see nuphos-runtime-skills-v1 and nuphos-runtime-skills-v2.abc',
+  ])
+    for (let at = 0; at <= text.length; at++)
+      expect(streamFrames([text.slice(0, at), text.slice(at)])).toBe(text)
 })

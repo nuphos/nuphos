@@ -1,4 +1,3 @@
-import { redactSignedTokens } from './mcp-token'
 import { connectOpenAbAcpSocket } from './openab-acp-connect.ts'
 import { OpenAbConnectionLostError, cancelSession, settlePendingCall } from './openab-acp-errors.ts'
 import { OpenAbAcpLifecycle, attachmentPrompt } from './openab-acp-lifecycle.ts'
@@ -13,6 +12,7 @@ import {
 import { createCallTimer, refreshSessionTimers } from './openab-acp-timers.ts'
 import { observeOpenAbSessionUpdates, routeOpenAbSessionUpdate } from './openab-acp-updates.ts'
 import { createdSession } from './openab-session-created'
+import { parseRuntimeFrame } from './runtime-frame'
 import { rememberPushedRuntimeState } from './runtime-state-store'
 
 import type { OpenAbAcpConnection } from './openab-acp-connect.ts'
@@ -199,8 +199,7 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     let frame: unknown
 
     try {
-      // The runtime relays agent and terminal output; keep backend tokens out of it.
-      frame = JSON.parse(redactSignedTokens(event.data))
+      frame = parseRuntimeFrame(event.data)
     } catch {
       return
     }
