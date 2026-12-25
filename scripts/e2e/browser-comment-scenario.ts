@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { expect } from '@playwright/test'
 
 import { artifacts, until } from './processes.ts'
-import { openBotTask, openRow, send } from './ui.ts'
+import { openBotTask, openRow, send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -28,7 +28,7 @@ export const browserCommentScenario: Scenario = {
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await openRow(page, 'E2E Bot')
       await send(page, `Look at http://${url} E2E_DELIVERY:browser-comment`)
-      await page.getByText('POSTED E2E_DELIVERY:browser-comment').waitFor()
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:browser-comment').waitFor()
       // The link opens in the chat's dock.
       await page.locator('a:visible').filter({ hasText: url }).last().click()
       await page.locator('button[aria-label="Comment on the page"]:visible:enabled').click()
