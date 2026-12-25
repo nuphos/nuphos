@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { listHetznerServers, verifyHetznerToken, HetznerApiError } from '@/lib/byos/hetzner'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
@@ -19,11 +19,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { HetznerAccountVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { HetznerAccountBinding } from '@/models'
 
-export const hetznerAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/hetzner-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z
   .object({
@@ -41,7 +45,7 @@ export function publicView(binding: HetznerAccountBinding) {
   }
 }
 
-hetznerAccountsRoutes.get('/', async (c) => {
+router.handle('teams.hetznerAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -53,8 +57,8 @@ hetznerAccountsRoutes.get('/', async (c) => {
   })
 })
 
-hetznerAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.hetznerAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -102,23 +106,31 @@ hetznerAccountsRoutes.post(
   },
 )
 
-const accountScoped = new Hono<{ Variables: HetznerAccountVariables }>()
+const account = createRouter(
+  '/teams/:teamId/hetzner-accounts/:accountId',
+  new Hono<{ Variables: HetznerAccountVariables }>(),
+)
 
-accountScoped.use('*', requireHetznerAccount())
-registerBindingAccessRoutes(accountScoped, 'hetznerAccounts', (c) => ({
-  id: c.get('hetznerAccountId'),
-  access: c.get('hetznerAccess'),
-}))
+account.use(requireHetznerAccount())
+handleBindingAccess(
+  account,
+  { get: 'teams.hetznerAccounts.access.list', put: 'teams.hetznerAccounts.access.put' },
+  'hetznerAccounts',
+  (c) => ({
+    id: c.get('hetznerAccountId'),
+    access: c.get('hetznerAccess'),
+  }),
+)
 
-accountScoped.get('/', (c) => {
+account.handle('teams.hetznerAccounts.get', (c) => {
   return c.json({
     id: c.get('hetznerAccountId'),
     label: c.get('hetznerAccountLabel'),
   })
 })
 
-accountScoped.delete(
-  '/',
+account.handle(
+  'teams.hetznerAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('hetznerAccess'),
   async (c) => {
@@ -134,15 +146,15 @@ accountScoped.delete(
   },
 )
 
-accountScoped.use('*', requireHetznerMemberAccess())
-accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/credentials', async (c) => {
+account.use(requireHetznerMemberAccess())
+account.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+account.handle('teams.hetznerCredentials.get', async (c) => {
   const token = decryptHetznerToken(c.get('hetznerEncryptedToken'))
 
   return c.json({ token })
 })
 
-accountScoped.get('/servers', async (c) => {
+account.handle('teams.hetznerServers.list', async (c) => {
   const token = decryptHetznerToken(c.get('hetznerEncryptedToken'))
   const servers = await listHetznerServers({ token }).catch((err: unknown) => {
     throw new AppError(502, 'hetzner_api_error', (err as Error).message)
@@ -151,4 +163,6 @@ accountScoped.get('/servers', async (c) => {
   return c.json({ servers })
 })
 
-hetznerAccountsRoutes.route('/:accountId', accountScoped)
+router.include(account)
+
+export const hetznerAccountsRoutes = router.mount()

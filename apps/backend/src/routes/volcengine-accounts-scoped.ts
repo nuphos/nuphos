@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { canSeeBinding } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { volcengineHandleFor } from '@/lib/byos/handles'
 import { listVkeClusters, generateVkeKubeconfig, BOOTSTRAP_REGION } from '@/lib/byos/volcengine'
 import { listVolcEcsInstances, getVolcRegions } from '@/lib/byos/volcengine-ecs'
@@ -14,6 +14,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { VolcengineAccountBinding } from '@/models'
@@ -54,16 +55,22 @@ function requireVolcengineAccount(): MiddlewareHandler<{ Variables: VolcengineAc
   }
 }
 
-export const volcengineAccountScoped = new Hono<{ Variables: VolcengineAccountVariables }>()
-
-volcengineAccountScoped.use('*', requireVolcengineAccount())
-
-registerBindingAccessRoutes(volcengineAccountScoped, 'volcengineAccounts', (c) =>
-  c.get('volcengineBinding'),
+export const volcengineAccountRouter = createRouter(
+  '/teams/:teamId/volcengine-accounts/:accountId',
+  new Hono<{ Variables: VolcengineAccountVariables }>(),
 )
 
-volcengineAccountScoped.delete(
-  '/',
+volcengineAccountRouter.use(requireVolcengineAccount())
+
+handleBindingAccess(
+  volcengineAccountRouter,
+  { get: 'teams.volcengineAccounts.access.list', put: 'teams.volcengineAccounts.access.put' },
+  'volcengineAccounts',
+  (c) => c.get('volcengineBinding'),
+)
+
+volcengineAccountRouter.handle(
+  'teams.volcengineAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('volcengineBinding'),
   async (c) => {
@@ -77,14 +84,14 @@ volcengineAccountScoped.delete(
 )
 
 // Below: any team member with allow-list access to this binding.
-volcengineAccountScoped.use('*', async (c, next) => {
+volcengineAccountRouter.use(async (c, next) => {
   if (!canRequestUseBinding(c, c.get('volcengineBinding').access)) {
     throw new AppError(403, 'forbidden', 'You do not have access to this Volcengine binding')
   }
   await next()
 })
 
-volcengineAccountScoped.get('/', (c) => {
+volcengineAccountRouter.handle('teams.volcengineAccounts.get', (c) => {
   const b = c.get('volcengineBinding')
 
   return c.json({ accountId: b.id.toHexString(), label: b.label, roleTrn: b.roleTrn })
@@ -94,8 +101,8 @@ volcengineAccountScoped.get('/', (c) => {
 // gated by the binding's member allow-list above. Assumes the role fresh; the
 // SessionToken accompanies the temporary AK/SK. `defaultRegion` lets the CLI
 // setup pick a region the credentials can authenticate against.
-volcengineAccountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-volcengineAccountScoped.get('/credentials', async (c) => {
+volcengineAccountRouter.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+volcengineAccountRouter.handle('teams.volcengineCredentials.get', async (c) => {
   const handle = await volcengineHandleFor(c.get('volcengineBinding'), c.get('teamId'))
 
   // Reusable secret — never cache in clients or intermediaries.
@@ -110,7 +117,7 @@ volcengineAccountScoped.get('/credentials', async (c) => {
 })
 
 // VKE's ListClusters is region-scoped — sweep the account's ECS region list.
-volcengineAccountScoped.get('/clusters', async (c) => {
+volcengineAccountRouter.handle('teams.volcengineClusters.list', async (c) => {
   const handle = await volcengineHandleFor(c.get('volcengineBinding'), c.get('teamId'))
   const regions = await getVolcRegions(handle)
   const result = await listVkeClusters(handle, regions)
@@ -119,7 +126,7 @@ volcengineAccountScoped.get('/clusters', async (c) => {
 })
 
 // ECS (Elastic Compute Service) servers — read-only list, mirroring AWS EC2.
-volcengineAccountScoped.get('/ecs-instances', async (c) => {
+volcengineAccountRouter.handle('teams.volcengineEcsInstances.list', async (c) => {
   const result = await listVolcEcsInstances(
     await volcengineHandleFor(c.get('volcengineBinding'), c.get('teamId')),
   )
@@ -128,11 +135,11 @@ volcengineAccountScoped.get('/ecs-instances', async (c) => {
 })
 
 // `:clusterId` is the VKE cluster id.
-volcengineAccountScoped.use(
+volcengineAccountRouter.use(
   '/clusters/:clusterId/kubeconfig',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
 )
-volcengineAccountScoped.get('/clusters/:clusterId/kubeconfig', async (c) => {
+volcengineAccountRouter.handle('teams.volcengineAccounts.clusters.kubeconfig.list', async (c) => {
   const clusterId = c.req.param('clusterId')
   const handle = await volcengineHandleFor(c.get('volcengineBinding'), c.get('teamId'))
   let region = c.req.query('region') || undefined
