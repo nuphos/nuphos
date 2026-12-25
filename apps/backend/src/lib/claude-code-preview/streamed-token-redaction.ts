@@ -42,8 +42,17 @@ function pendingTokenStart(text: string, earliest = 0): number {
 
 // A token's first character is sent when a chunk ends right there, and an escape may precede it.
 const SENT_CHARS = ESCAPE_CHARS + 1
-// Each remembered start is scanned again for every piece, and the earliest ones matter most.
+// Each remembered start is scanned again for every piece. Past this many in one run, the
+// whole run is replaced.
 const MAX_STARTS = 8
+const MARKER = '[redacted]'
+
+/** Where the token characters `text` opens with end. */
+function runEnd(text: string): number {
+  const end = text.search(/[^\w.-]/u)
+
+  return end < 0 ? text.length : end
+}
 // A token that has begun, or the first letters of one at the end of the text.
 const BEGUN = atTokenStart(/(?:eyJ|nup)[\w.-]*|(?:(?:ey?|nu?)$)/gu)
 
@@ -102,6 +111,8 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let interrupted = false
   // Where in `held` a piece began that may be the start of a token, counted from its end.
   let starts: number[] = []
+  // The rest of a replaced run is dropped, up to its end.
+  let dropping = false
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
   const consume = (value: string, remember = true) => {
     let from = 0
@@ -142,6 +153,24 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     // What comes next starts afresh, whatever this text ended in.
     sent = ''
     starts = []
+    dropping = false
+  }
+  const withoutRun = (text: string): string => {
+    const end = runEnd(text)
+
+    dropping = end === text.length
+
+    return text.slice(end)
+  }
+  /** Sends a marker for the held run, which goes on in `text`, and returns what follows it. */
+  const replaceRun = (text: string): string => {
+    held = ''
+    starts = []
+    replaceOwners(MARKER.length)
+    consume(MARKER)
+    sent = ''
+
+    return withoutRun(text)
   }
 
   return {
@@ -151,8 +180,9 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     },
     push(piece: string, metadata?: PreviewTextMetadata) {
       // A whole token is replaced even when the previous piece ends in a letter.
-      const text = redactSignedTokens(piece, { arriving: true })
+      let text = redactSignedTokens(piece, { arriving: true })
 
+      if (dropping) text = withoutRun(text)
       const startsAfresh = text.length > 0 && (interrupted || metadata?.messageId !== messageId)
 
       if (startsAfresh) {
@@ -162,10 +192,12 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
         messageId = metadata?.messageId
         interrupted = false
       }
-      if (starts.length > 0) starts = starts.map((left) => left + text.length)
       // Text that reads like a token's start may still be the middle of the held one.
-      if (starts.length < MAX_STARTS && (startsAfresh || /^(?:eyJ|nup)/u.test(text)))
-        starts.push(text.length)
+      const begins = startsAfresh || /^(?:eyJ|nup)/u.test(text)
+
+      if (begins && starts.length === MAX_STARTS) text = replaceRun(text)
+      if (starts.length > 0) starts = starts.map((left) => left + text.length)
+      if (begins && text) starts.push(text.length)
       const previous = owners.at(-1)
 
       if (text.length) {

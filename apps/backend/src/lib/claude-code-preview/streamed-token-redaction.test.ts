@@ -456,7 +456,7 @@ test('thousands of small pieces that read like token starts stay quick', () => {
 
   for (let i = 0; i < 2000; i++) live.deliver({ kind: 'text', text: 'eyJ' })
   live.flush()
-  expect(emitted()).toBe('eyJ'.repeat(2000))
+  expect(emitted()).toBe('[redacted]')
 })
 
 const say = {
@@ -531,4 +531,35 @@ test('a token in text that resumes after a thought is caught', () => {
   live.deliver(say.text(`${token.slice(1)} done`))
   live.flush()
   expect(emitted()).toBe('Working<hm>e[redacted] done')
+})
+
+test('a token after many pieces that read like token starts is caught', () => {
+  for (const kind of ['text', 'thought'] as const)
+    for (const next of [token, skills, delegated])
+      for (let count = 1; count <= 12; count++)
+        for (const at of [3, 40, next.length - 1]) {
+          const { live, emitted } = collect()
+
+          for (let i = 0; i < count; i++) live.deliver(say[kind]('eyJ'))
+          live.deliver(say[kind](next.slice(0, at)))
+          live.deliver(say[kind](`${next.slice(at)} done`))
+          live.flush()
+          expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(/^(?:eyJ)*\[redacted\] done$/u)
+        }
+})
+
+test('text after a replaced run, or in the next turn, stays as it is', () => {
+  const { live, emitted } = collect()
+  const run = () => {
+    for (let i = 0; i < 9; i++) live.deliver(say.text('eyJ'))
+  }
+
+  run()
+  live.deliver(say.text('more'))
+  live.deliver(say.text(', then text'))
+  run()
+  live.deliver({ kind: 'status', status: 'idle' })
+  live.deliver(say.text('Next turn'))
+  live.flush()
+  expect(emitted()).toBe('[redacted], then text[redacted]|status|Next turn')
 })
