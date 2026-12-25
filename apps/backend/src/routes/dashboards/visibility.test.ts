@@ -9,7 +9,7 @@ import { registerDashboardAlertRoutes } from './alerts'
 import { registerDashboardRoutes } from './dashboards'
 import { registerDashboardPanelRoutes } from './panels'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 type Row = Record<string, unknown>
 
@@ -94,7 +94,7 @@ app.onError((err, c) =>
     : c.json({ error: String(err) }, 500),
 )
 app.use('*', async (c, next) => {
-  c.set('teamId', teamId.toHexString())
+  c.set('teamId', teamId.toHexString() as VerifiedTeamId)
   c.set('userId', c.req.header('x-user') ?? 'nobody')
   c.set('teamRole', (c.req.header('x-role') ?? 'EDITOR') as TeamAuthVariables['teamRole'])
   await next()

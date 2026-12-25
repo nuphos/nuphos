@@ -23,6 +23,29 @@ test('the ACP sign-out refusal reaches clients as a named product state', () => 
   expect(frame.errorText).toContain('Sign it in again, ask its owner to')
 })
 
+/** Claude Code's refusal for a Claude subscription it can no longer use, as production logged it. */
+const lapsedPlanFrame = (renewAt: string) =>
+  agentStreamErrorFrame(
+    new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at ${renewAt} (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}`,
+      -32603,
+    ),
+    undefined,
+  )
+
+test('a Claude plan that has lapsed says where to renew it, not to sign in again', () => {
+  const frame = lapsedPlanFrame('https://claude.ai/settings/billing')
+
+  expect(frame.errorCode).toBe('runtime_auth_required')
+  expect(frame.renewUrl).toBe('https://claude.ai/settings/billing')
+  expect(frame.errorText).toBe(
+    'This agent’s Claude plan has ended or has a payment past due, so it could not start the turn. Renew it at https://claude.ai/settings/billing, sign it in with another account, or switch to another runtime, then resend your message.',
+  )
+  // Only an https link from the notice is passed on.
+  // eslint-disable-next-line sonarjs/no-clear-text-protocols -- fixture URL, never requested
+  expect(lapsedPlanFrame('http://claude.ai/settings/billing').renewUrl).toBeUndefined()
+})
+
 test('a provider out of usage reaches clients as a named product state', () => {
   const frame = agentStreamErrorFrame(
     new OpenAbRpcError(

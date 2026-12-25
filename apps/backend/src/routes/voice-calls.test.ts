@@ -8,7 +8,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useTeamScope } from '@/lib/test/doubles/team-scope'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { ObjectId } from 'mongodb'
 
 const TEAM_ID = '64b5f1c2e4b0a1d2c3e4f501'
@@ -105,7 +105,7 @@ let userId = 'user-1'
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID)
+  c.set('teamId', TEAM_ID as VerifiedTeamId)
   c.set('userId', userId)
   await next()
 })

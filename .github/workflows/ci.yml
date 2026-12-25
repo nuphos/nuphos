@@ -277,6 +277,8 @@ jobs:
               - 'apps/desktop/electron/main/updater*.ts'
               - 'apps/desktop/electron/main/auto-update-electron.ts'
               - 'apps/desktop/electron/main/quit-teardown.ts'
+              - 'apps/desktop/electron/main/launch-guard.ts'
+              - 'apps/desktop/electron/main/debug-switches.ts'
               - 'apps/desktop/package.json'
               - 'apps/desktop/pnpm-lock.yaml'
               - 'scripts/e2e/run-desktop-update.ts'
@@ -289,6 +291,11 @@ jobs:
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
+              - 'apps/runtime/image/antigravity-login.mjs'
+              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/desktop/electron/main/local-runtime/config.ts'
+              - 'apps/desktop/electron/main/local-runtime/providers.ts'
+              - 'apps/desktop/electron/main/local-runtime/antigravity-login-env.test.ts'
               - '.github/workflows/ci.yml'
             # Not ci.yml: this check compares the branch with main, so it only means something
             # for a change to the login link itself.
@@ -1235,6 +1242,18 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
+      # The list of files the route rules skip may lose files but not gain any. The base is
+      # chosen as for the version-only diff; a run without one only checks the listed files exist.
+      - name: Check the route lint baseline only shrinks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            node scripts/check-route-lint-baseline.mjs FETCH_HEAD
+          else
+            node scripts/check-route-lint-baseline.mjs
+          fi
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1353,6 +1372,8 @@ jobs:
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
+      - name: Test the route lint baseline check
+        run: node --test scripts/check-route-lint-baseline.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1869,7 +1890,8 @@ jobs:
           set -euo pipefail
           # The app reaches sign-in without its local agents.
           mkdir -p build/local-runtime/linux-x64
-          pnpm exec vite build
+          # The test reads the updated app over DevTools, which only a debuggable build allows.
+          NUPHOS_DEBUGGABLE_BUILD=1 pnpm exec vite build
           pnpm exec electron-builder --linux --x64 --publish never \
             --config.extraMetadata.version="$E2E_NEW_VERSION"
           echo "E2E_NEW_APPIMAGE=$PWD/release/Nuphos-$E2E_NEW_VERSION-x86_64.AppImage" >> "$GITHUB_ENV"
@@ -1975,6 +1997,12 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # The sign-in and the host's check must look for the Antigravity token in the same place.
+      - name: Antigravity sign-in and its check share one environment
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'

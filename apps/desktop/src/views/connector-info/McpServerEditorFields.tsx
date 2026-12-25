@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { ChevronRight, X as XIcon } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
@@ -5,6 +6,8 @@ import { IconButton } from '../../components/ui/icon-button'
 import { t } from '../../i18n'
 import { Field } from '../settings/shared'
 import { inputClasses } from '../settings/styles'
+
+import { serverNameProblem } from './mcpServerEditorDraft'
 
 import type { Draft, HeaderRow } from './mcpServerEditorDraft'
 
@@ -131,5 +134,37 @@ export function OAuthAdvancedFields({
         </div>
       )}
     </div>
+  )
+}
+
+/** The name, with why the backend would refuse it said at the field. */
+export function ServerNameField({
+  name,
+  onChange,
+}: {
+  name: string
+  onChange: (name: string) => void
+}) {
+  const problem = serverNameProblem(name)
+
+  return (
+    <Field label={t('Name')}>
+      <input
+        value={name}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={64}
+        placeholder={t('e.g. homelab-mcp')}
+        aria-invalid={problem !== null}
+        className={clsx(inputClasses, problem && '!border-error')}
+        autoFocus
+      />
+      <span className={clsx('block mt-1.5 text-[12px]', problem ? 'text-error' : 'text-tertiary')}>
+        {problem === 'reserved'
+          ? t('This name is reserved by Nuphos.')
+          : t(
+              'Start with a letter or digit, then use letters, digits, hyphens or underscores. No spaces.',
+            )}
+      </span>
+    </Field>
   )
 }

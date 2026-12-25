@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
@@ -15,6 +16,12 @@ useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 
 const signedOut = () => new AppError(409, 'runtime_login_required', 'Sign the agent in again.')
 const offline = () => new AppError(409, 'runtime_offline', 'The computer is offline.')
+// As claude-agent-acp 0.74.0 relayed it (#7792).
+const planLapsed = () =>
+  new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+    -32603,
+  )
 
 /** A channel with a member's post, and a Bot owned by someone who is not in it. */
 async function seed(bot: string) {
@@ -53,6 +60,22 @@ describe('a channel reply that failed (#4179)', () => {
           title: 'Bot signed out',
           body: expect.stringContaining('Scribe could not reply in a channel'),
         }),
+      },
+    ])
+  })
+
+  test('because its Claude plan has lapsed tells its owner to renew, not to sign in (#7807)', async () => {
+    const told: { title: string; body: string }[] = []
+
+    await seed('bot-c')
+    await noteReplyFailed('bot-c-channel', 'bot-c', planLapsed(), (_userIds, push) => {
+      told.push({ title: push.title, body: push.body })
+    })
+
+    expect(told).toEqual([
+      {
+        title: 'Bot’s Claude plan ended',
+        body: 'Scribe could not reply in a channel. This agent’s Claude plan has ended or has a payment past due. Renew it at https://claude.ai/settings/billing, sign it in with another account, or switch to another runtime.',
       },
     ])
   })

@@ -57,7 +57,6 @@ const runs: Parameters<TurnRunner['runAgentForTrigger']>[0][] = []
 
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 useConversationChatRoute({
   resolveConversationChatRuntime: async () => {

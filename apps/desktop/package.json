@@ -1,7 +1,7 @@
 {
   "name": "k8s-gui",
   "private": true,
-  "version": "0.178.0",
+  "version": "0.180.2",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -102,6 +102,9 @@
   "build": {
     "appId": "ai.nuphos.desktop",
     "productName": "Nuphos",
+    "electronFuses": {
+      "enableNodeCliInspectArguments": false
+    },
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "directories": {
       "output": "release",

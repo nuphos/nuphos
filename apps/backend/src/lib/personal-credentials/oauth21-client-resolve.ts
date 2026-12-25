@@ -1,10 +1,59 @@
 import { ObjectId } from 'mongodb'
 
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
+import { AppError } from '@/lib/errors'
 import { teamMcpServers } from '@/lib/mcp/team-servers'
 import { CUSTOM_MCP_PROVIDER } from '@/models'
 
+import { OAuth21UpstreamError, registerOAuth21Client } from './oauth21'
+
+import type { OAuth21Fetch } from './oauth21'
 import type { PersonalCredential } from '@/models'
+
+/** Tells a refusal, which trying again cannot fix, from a passing failure. */
+function registrationError({ status, oauthError, failure }: OAuth21UpstreamError): AppError {
+  // Without a failure of kind `http` the status is a placeholder the server never sent.
+  const received = failure?.kind === 'http' ? status : undefined
+  // Only a spec-shaped error code is safe to repeat; the rest of the body is not.
+  const code = /^[a-z_]{1,64}$/u.exec(oauthError ?? '')?.[0]
+  const detail = [received && `HTTP ${String(received)}`, code].filter(Boolean).join(', ')
+  const suffix = detail ? ` (${detail})` : ''
+
+  if (received && received >= 400 && received < 500 && received !== 408 && received !== 429) {
+    return new AppError(
+      400,
+      'oauth_registration_failed',
+      `This MCP server did not register Nuphos as a sign-in client${suffix}. Ask a team admin to set a Client ID from the provider under Advanced, or to switch the connector to Static headers with an API token.`,
+    )
+  }
+
+  return new AppError(
+    503,
+    'oauth_registration_unavailable',
+    `Could not register Nuphos with this MCP server${suffix}. Try again.`,
+  )
+}
+
+/** Registers Nuphos with a custom MCP server's authorization server, saying why when it cannot. */
+export async function registerCustomMcpClient(
+  registrationEndpoint: string | undefined,
+  redirectUri: string,
+  fetchFn: OAuth21Fetch,
+): Promise<string> {
+  if (!registrationEndpoint) {
+    throw new AppError(
+      400,
+      'oauth_client_id_required',
+      'This MCP server does not advertise Dynamic Client Registration. Configure a Client ID in Advanced settings.',
+    )
+  }
+  try {
+    return await registerOAuth21Client(registrationEndpoint, redirectUri, fetchFn)
+  } catch (error) {
+    if (!(error instanceof OAuth21UpstreamError)) throw error
+    throw registrationError(error)
+  }
+}
 
 /**
  * Resolves the live OAuth client ID and optional client secret for an OAuth 2.1

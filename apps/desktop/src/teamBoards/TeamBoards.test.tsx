@@ -160,3 +160,64 @@ test('only the opaque board frame presenting the document nonce gets a port', as
     container.remove()
   }
 })
+
+test('a link clicked in the board goes to the browser, once per click and only from its frame', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const nonce = 'fixture-link-nonce'
+  const randomUUID = spyOn(crypto, 'randomUUID').mockReturnValue(
+    nonce as ReturnType<typeof crypto.randomUUID>,
+  )
+  const open = spyOn(dom, 'open').mockReturnValue(null)
+  const activation = { isActive: true }
+
+  Object.defineProperty(dom.navigator, 'userActivation', { configurable: true, value: activation })
+
+  try {
+    await act(async () => {
+      root.render(
+        <TeamBoardFrame
+          teamId="team"
+          boardId="board"
+          title="Board"
+          html="<p>Example</p>"
+          items={undefined}
+          theme="light"
+        />,
+      )
+    })
+    const frame = container.querySelector('iframe')
+
+    assert.ok(frame)
+    const frameWindow = { postMessage: noop }
+
+    Object.defineProperty(frame, 'contentWindow', { value: frameWindow })
+    Object.defineProperty(dom.document, 'activeElement', { configurable: true, get: () => frame })
+    const send = (source: object, message: string, channel = nonce) => {
+      const event = new dom.Event('message')
+
+      Object.assign(event, { source, data: { nuphosArtifact: channel, type: 'open', message } })
+      dom.dispatchEvent(event)
+    }
+
+    send({}, 'https://example.com/other-window')
+    send(frameWindow, 'https://example.com/other-document', 'another-nonce')
+    send(frameWindow, 'mailto:someone@example.com')
+    activation.isActive = false
+    send(frameWindow, 'https://example.com/no-click')
+    assert.equal(open.mock.calls.length, 0)
+    activation.isActive = true
+    send(frameWindow, 'https://example.com/clicked')
+    send(frameWindow, 'https://example.com/burst')
+    assert.deepEqual(open.mock.calls, [['https://example.com/clicked', '_blank', 'noopener']])
+  } finally {
+    await act(async () => root.unmount())
+    Reflect.deleteProperty(dom.document, 'activeElement')
+    Reflect.deleteProperty(dom.navigator, 'userActivation')
+    open.mockRestore()
+    randomUUID.mockRestore()
+    container.remove()
+  }
+})

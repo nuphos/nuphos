@@ -1,23 +1,29 @@
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { t } from '../../i18n'
 
-/** The card's "Update available" mark and the confirmation it and the menu's Update open. */
+import type { useComputerSoftware } from './useComputerSoftware'
+import type { useComputerUpdate } from './useComputerUpdate'
+
+/**
+ * The card's update mark, which opens what the computer runs, and the confirmation of the
+ * update of Nuphos itself. Nothing when neither Nuphos nor an agent CLI has an update.
+ */
 export function BoxHostUpdate({
-  confirm,
-  version,
+  label,
+  host: { version, confirm },
+  software,
   busy,
-  confirming,
-  onConfirmingChange,
   onUpdate,
 }: {
-  confirm: { title: string; confirmLabel: string; description: string }
-  version: string
+  label: string
+  host: ReturnType<typeof useComputerUpdate>
+  software: ReturnType<typeof useComputerSoftware>
   busy: boolean
-  confirming: boolean
-  onConfirmingChange: (open: boolean) => void
   /** Resolves once the update has started; the confirmation shows it working until then. */
   onUpdate: () => Promise<void>
 }) {
+  if (version === undefined && !software.outdated) return null
+
   return (
     <>
       <button
@@ -25,16 +31,18 @@ export function BoxHostUpdate({
         title={version ? t('v{version} is available', { version }) : undefined}
         className="ml-auto shrink-0 rounded border border-action-primary/30 px-1.5 text-[10px] text-secondary hover:bg-state-selected"
         disabled={busy}
-        onClick={() => onConfirmingChange(true)}
+        onClick={software.open}
       >
-        {t('Update available')}
+        {software.updating ? t('Updating…') : t('Update available')}
       </button>
-      <ConfirmDialog
-        open={confirming}
-        {...confirm}
-        onConfirm={onUpdate}
-        onClose={() => onConfirmingChange(false)}
-      />
+      {version !== undefined && (
+        <ConfirmDialog
+          open={software.confirmingHost}
+          {...confirm(version, label)}
+          onConfirm={onUpdate}
+          onClose={() => software.setConfirmingHost(false)}
+        />
+      )}
     </>
   )
 }

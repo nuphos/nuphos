@@ -61,6 +61,8 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google 
 
 一個用戶端即可涵蓋 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides。密鑰會加密儲存，之後不會再顯示。若要輪替密鑰，請替同一個用戶端儲存新的密鑰；成員會保持連接。移除用戶端或儲存不同的用戶端 ID，會中斷每位成員的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 連線，包括透過 Composio 建立的連線。監看 Composio 連線的[觸發條件](/zh-Hant/agent/triggers)會暫停。透過某個用戶端取得的授權，只能搭配簽發它的用戶端使用。如果你的團隊原本沒有用戶端，新增用戶端時會保留既有的 Composio 連線；成員下次重新連接時就會改用你的用戶端。
 
+變更用戶端之前，會先在 Google 撤銷每位成員的授權。如果 Google 無法確認撤銷（例如服務中斷時），這次變更會失敗，用戶端維持原樣，你可以再次儲存或移除來重試。如果你儲存時另一位管理員已變更了用戶端，系統會請你重新載入後再試一次。
+
 如果你屬於多個 Nuphos 團隊，需要在每個團隊中分別連接。
 
 ## 外部應用程式
@@ -87,7 +89,7 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google 
 
 在加入篩選器與聯絡人功能之前建立的 Gmail 連線仍可繼續使用。若要讓任務管理篩選器並查詢聯絡人，管理員必須先依照上方的設定步驟，在你的 Google Cloud 專案中啟用 **People API**，並在用戶端中加入 `gmail.settings.basic` 與 `contacts.readonly`。接著每位成員重新連接 Gmail 一次。在用戶端加入這些範圍之前重新連接不會有任何改變；重新連接不是透過你團隊自己的用戶端建立的 Gmail 連線也一樣，因為 Google 不允許在那種連線上使用篩選器。
 
-任務在傳送郵件、分享檔案或把任何東西移到垃圾桶之前，都會先詢問。若要移除一個連線，請在該服務的帳號旁按一下**中斷連接**。使用你團隊自己的用戶端時，只有在你中斷這個帳號在此團隊中的最後一項 Google 服務後，Google 才會撤銷授權。
+任務在傳送郵件、分享檔案或把任何東西移到垃圾桶之前，都會先詢問。若要移除一個連線，請在該服務的帳號旁按一下**中斷連接**。使用你團隊自己的用戶端時，只有在你中斷這個帳號在此團隊中的最後一項 Google 服務後，Google 才會撤銷授權。如果 Google 無法確認撤銷，連線會保留，你可以再次中斷連接來重試。
 
 <Note>
   透過 Composio 或你團隊自己的 Google OAuth 用戶端，你可以在桌面版中為同一項服務連接多個 Google 帳號。開啟**連接器 → 管理連線 → 我的連線**，選取該服務，然後按一下**再連接一個帳號**。請見[同一工具的多個帳號](/zh-Hant/connectors/overview#同一工具的多個帳號)。

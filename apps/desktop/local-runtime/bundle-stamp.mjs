@@ -57,6 +57,7 @@ export const RUNTIME_SOURCES = [
   'hermes-providers.json',
   'acp-shim.mjs',
   'hermes-session.mjs',
+  'copilot-session.mjs',
   'opencode-session.mjs',
   'pi-login.mjs',
   'pi-session.mjs',
@@ -67,6 +68,8 @@ export const RUNTIME_SOURCES = [
   'codebuddy-login.mjs',
   'minimax-auth.mjs',
   'minimax-login.mjs',
+  'copilot-auth.mjs',
+  'copilot-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',
@@ -99,6 +102,7 @@ export const RUNTIME_SOURCES = [
     'ask-user-input.mjs',
     'ultrafast.mjs',
     'turn-usage.mjs',
+    'stderr-tail.mjs',
   ].map((file) => `codex-acp/${file}`),
 ]
 

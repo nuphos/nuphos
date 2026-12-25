@@ -82,14 +82,17 @@ export function queuedHandOff(turn: PreviewChatTurnArgs, state: PreviewRunState)
   let taken: Promise<boolean> | undefined
 
   return {
-    /** The agent answered. */
+    /** The agent answered or asked: the turn takes the send. True when it did. */
     take: () => {
-      if (!queued || taken) return
+      if (!queued) return Promise.resolve(false)
+      if (taken) return taken
       taken = takePendingUserMessages(turn.userId, turn.sessionId, [queued]).then((took) => {
         if (took.length === 0) state.current().abortController.abort()
 
         return took.length > 0
       })
+
+      return taken
     },
     /** requeueUnsent; a send this turn took from the queue is put back. */
     requeue: async (

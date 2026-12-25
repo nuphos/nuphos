@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // Run with: cd apps/backend && bun test src/routes/teams/agent-runtimes-shared-status.test.ts
 
@@ -22,7 +22,7 @@ test('a teammate’s computer reports its status to whoever may use it, checked 
 
   app.use('*', async (c, next) => {
     c.set('teamRole', 'EDITOR')
-    c.set('teamId', 'team-1')
+    c.set('teamId', 'team-1' as VerifiedTeamId)
     c.set('userId', 'mate')
     await next()
   })

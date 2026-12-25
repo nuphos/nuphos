@@ -116,6 +116,16 @@ unless you explicitly ask the agent to confirm first. See
   Ask an Admin, or connect your personal account instead.
 - **A Bot says it has no GitHub access.** Check that the connection is shared,
   or that you connected it, and that it is selected for that Bot or Task. See [Access control](/security/access-control).
+- **A Bot says your personal account must be reconnected.** Your GitHub login can
+  no longer be refreshed. Reconnect it under **Connectors** → **Personal** →
+  GitHub, or ask the Bot to use the team identity. While your personal account is
+  connected, a Bot acts as you and does not switch to the team app on its own.
+- **A Bot says it could not refresh your account right now.** GitHub did not
+  answer the refresh. Try again in a few minutes, or ask the Bot to use the team
+  identity.
+- **A Bot says refreshing your account is not configured.** This Nuphos server
+  has no GitHub OAuth client to refresh personal tokens with. Ask whoever runs the
+  server to configure one, or ask the Bot to use the team identity.
 
 ## Next steps
 

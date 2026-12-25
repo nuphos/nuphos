@@ -304,12 +304,18 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response) {
     // reopened alike: the session reports what it runs with.
     if (!option?.options?.some((choice) => choice.value === value)) continue
     if (option.currentValue === value) continue
-    const updated = await agent.setSessionConfigOption({
-      sessionId: response.sessionId ?? params.sessionId,
-      configId: option.id,
-      value,
-    })
-    options = updated?.configOptions ?? options
+    try {
+      const updated = await agent.setSessionConfigOption({
+        sessionId: response.sessionId ?? params.sessionId,
+        configId: option.id,
+        value,
+      })
+      options = updated?.configOptions ?? options
+    } catch {
+      // Claude Code checks a model with the provider before switching to it. Failing the
+      // session over that would fail every turn of the conversation.
+      process.stderr.write(`runtime default not applied: ${kind}\n`)
+    }
   }
   const model = options?.find((entry) => kindOf(entry) === 'model')
   return {
