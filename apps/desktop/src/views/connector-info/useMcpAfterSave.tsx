@@ -29,7 +29,7 @@ export function useMcpAfterSave({
   open,
   onClose,
   onEdit,
-  onEnterClientId,
+  onEditAdvanced,
 }: {
   teamId: string
   saved: TeamMcpServer | null
@@ -37,7 +37,8 @@ export function useMcpAfterSave({
   open: boolean
   onClose: () => void
   onEdit: () => void
-  onEnterClientId: () => void
+  /** Back to the form with Advanced open, where a refused sign-in is fixed. */
+  onEditAdvanced: () => void
 }) {
   const signInServer = step === 'signIn' ? saved : null
   const checkServer = step === 'check' ? saved : null
@@ -58,11 +59,10 @@ export function useMcpAfterSave({
           state={signIn.state}
           onClose={onClose}
           onStart={() => void signIn.start()}
+          onEdit={onEditAdvanced}
         />
       ),
-      body: (
-        <McpSignInBody teamId={teamId} state={signIn.state} onEnterClientId={onEnterClientId} />
-      ),
+      body: <McpSignInBody teamId={teamId} state={signIn.state} onEnterClientId={onEditAdvanced} />,
     }
   }
   if (!checkServer) return null
