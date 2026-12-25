@@ -19,6 +19,14 @@ const token = await mintPreviewMcpToken({
   teamId: 't1',
   apiOrigin: 'https://backend.test',
 })
+// Its payload holds a nested object, which reads like the start of another token.
+const delegated = await mintPreviewMcpToken({
+  userId: 'u1',
+  sessionId: 'conv-1',
+  teamId: 't1',
+  apiOrigin: 'https://backend.test',
+  actor: 'session:parent',
+})
 const cut = Math.floor(token.length / 2)
 
 function collect() {
@@ -368,15 +376,15 @@ test('a token that begins a new message is caught after text that looks like one
 })
 
 test('a token split in two messages is caught wherever it is split', () => {
-  for (const next of [token, skills])
+  expect(delegated.split('eyJ').length).toBeGreaterThan(3)
+  for (const next of [token, skills, delegated])
     for (let at = 1; at < next.length; at++) {
       const { live, emitted } = collect()
 
       live.deliver({ kind: 'text', text: `see ${next.slice(0, at)}`, messageId: 'm1' })
       live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
       live.flush()
-      expect(emitted()).toMatch(/^see [en]?\[redacted\]/u)
-      expect(emitted()).not.toContain(next.slice(at - 1, at + 12))
+      expect(emitted()).toMatch(/^see [en]?\[redacted\] done$/u)
     }
 })
 
@@ -406,4 +414,47 @@ test('tokens with nothing between them are all caught, split at every point', ()
       expect(streamFrames([`see ${pair.slice(0, at)}`, `${pair.slice(at)} done`])).toMatch(
         /^see n?\[redacted\](?:[en]?\[redacted\])? done$/u,
       )
+})
+
+test('a token after the end of a turn is caught, whatever the last turn ended with', () => {
+  for (const next of [token, skills, delegated])
+    for (const at of [1, 2, 3, 40, next.length - 1]) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: 'Working' })
+      live.deliver({ kind: 'status', status: 'idle' })
+      live.deliver({ kind: 'text', text: next.slice(0, at) })
+      live.deliver({ kind: 'text', text: `${next.slice(at)} done` })
+      live.flush()
+      expect(emitted()).toMatch(/^Working\|status\|[en]?\[redacted\] done$/u)
+    }
+})
+
+test('a token that begins a piece is caught when the text before it ended in a letter', () => {
+  for (const next of [token, skills, delegated])
+    for (const at of [3, 40, next.length - 1])
+      expect(streamFrames(['Working', next.slice(0, at), `${next.slice(at)} done`])).toBe(
+        'Working[redacted] done',
+      )
+})
+
+test('a token that began a piece is caught when it goes on in the next message', () => {
+  for (const next of [token, skills, delegated])
+    for (let at = 3; at < next.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: 'Working', messageId: 'm1' })
+      live.deliver({ kind: 'text', text: next.slice(0, at), messageId: 'm1' })
+      live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
+      live.flush()
+      expect(emitted()).toBe('Working[redacted] done')
+    }
+})
+
+test('thousands of small pieces that read like token starts stay quick', () => {
+  const { live, emitted } = collect()
+
+  for (let i = 0; i < 2000; i++) live.deliver({ kind: 'text', text: 'eyJ' })
+  live.flush()
+  expect(emitted()).toBe('eyJ'.repeat(2000))
 })

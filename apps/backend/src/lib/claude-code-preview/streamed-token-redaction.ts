@@ -42,14 +42,13 @@ function pendingTokenStart(text: string, earliest = 0): number {
 
 // A token's first character is sent when a chunk ends right there, and an escape may precede it.
 const SENT_CHARS = ESCAPE_CHARS + 1
+// Each remembered start is scanned again for every piece, and the earliest ones matter most.
+const MAX_STARTS = 8
 // A token that has begun, or the first letters of one at the end of the text.
 const BEGUN = atTokenStart(/(?:eyJ|nup)[\w.-]*|(?:(?:ey?|nu?)$)/gu)
 
 /** Whether a token may have begun in `last` and go on in `next`. */
 function goesOn(last: string, next: string): boolean {
-  // The start of another token. Only after a `.` may the same one go on like that.
-  if (/^(?:eyJ|nup)/u.test(next) && !last.endsWith('.')) return false
-
   return [...(last + next).matchAll(BEGUN)].some(
     ({ index, 0: run }) =>
       index < last.length &&
@@ -67,6 +66,26 @@ function commonPrefix(a: string, b: string): string {
   return a.slice(0, length)
 }
 
+/**
+ * `text` without its tokens. A token may also begin where a piece did, `left` characters
+ * from the end, though the text before it runs into it. `starts` has the earliest first.
+ */
+function withoutTokens(text: string, starts: readonly number[], arriving = false): string {
+  const whole = redactSignedTokens(text, { arriving })
+  const same = whole === text ? text.length : commonPrefix(text, whole).length
+
+  for (const left of starts) {
+    const at = text.length - left
+    const rest = text.slice(at)
+    const clean = redactSignedTokens(rest, { arriving })
+
+    // A token found earlier may be the one that goes on here.
+    if (at <= same && clean !== rest) return redactSignedTokens(text.slice(0, at)) + clean
+  }
+
+  return whole
+}
+
 const sameOwner = (a?: PreviewTextMetadata, b?: PreviewTextMetadata) =>
   a?.messageId === b?.messageId && a?.phase === b?.phase
 
@@ -76,6 +95,8 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let held = ''
   let sentOwner: PreviewTextMetadata | undefined
   let messageId: string | undefined
+  // Where in `held` a piece began that may be the start of a token, counted from its end.
+  let starts: number[] = []
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
   const consume = (value: string, remember = true) => {
     let from = 0
@@ -106,13 +127,16 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   const flush = () => {
     // The first character of a held token may be sent already.
     const raw = sent + held
-    const all = redactSignedTokens(raw)
+    const all = withoutTokens(raw, starts)
     const context = commonPrefix(sent, all)
     const safe = held && all.slice(context.length)
 
     held = ''
     if (all !== raw) replaceOwners(safe.length, context !== sent)
     if (safe) consume(safe, false)
+    // What comes next starts afresh, whatever this text ended in.
+    sent = ''
+    starts = []
   }
 
   return {
@@ -121,14 +145,18 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       // A whole token is replaced even when the previous piece ends in a letter.
       const text = redactSignedTokens(piece, { arriving: true })
 
-      if (text.length && metadata?.messageId !== messageId) {
-        // Otherwise the message starts afresh, whatever the last one ended in.
-        if (!goesOn(sent + held, text)) {
-          flush()
-          sent = ''
-        }
+      const newMessage = text.length > 0 && metadata?.messageId !== messageId
+
+      if (newMessage) {
+        const lasts = [sent + held, ...starts.map((left) => held.slice(-left))]
+
+        if (!lasts.some((last) => goesOn(last, text))) flush()
         messageId = metadata?.messageId
       }
+      starts = starts.map((left) => left + text.length)
+      // Text that reads like a token's start may still be the middle of the held one.
+      if (starts.length < MAX_STARTS && (newMessage || /^(?:eyJ|nup)/u.test(text)))
+        starts.push(text.length)
       const previous = owners.at(-1)
 
       if (text.length) {
@@ -136,7 +164,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
         else owners.push({ length: text.length, metadata })
       }
       const raw = sent + held + text
-      const all = redactSignedTokens(raw, { arriving: true })
+      const all = withoutTokens(raw, starts, true)
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
@@ -144,6 +172,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
 
       if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
+      starts = starts.filter((left) => left <= held.length)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
