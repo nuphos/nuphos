@@ -68,9 +68,7 @@ struct EditBotSheet: View {
                     field("Photo") {
                         HStack(spacing: 14) {
                             photoPreview
-                            PhotosPicker(selection: $photoItem, matching: .images) {
-                                Text(photoURL == nil ? LocalizedStringKey("Choose photo") : LocalizedStringKey("Change photo"))
-                            }
+                            photoButton
                             .disabled(uploading || saving)
                             .accessibilityIdentifier("edit-bot-photo")
                             if uploading { ProgressView() }
@@ -130,7 +128,7 @@ struct EditBotSheet: View {
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 photoItem = nil
-                Task { await upload(item) }
+                Task { await upload { try? await item.loadTransferable(type: Data.self) } }
             }
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
@@ -161,11 +159,43 @@ struct EditBotSheet: View {
         }
     }
 
+    @ViewBuilder private var photoButton: some View {
+        let title = Text(photoURL == nil ? LocalizedStringKey("Choose photo") : LocalizedStringKey("Change photo"))
+        let picker = PhotosPicker(selection: $photoItem, matching: .images) { title }
+        #if DEBUG
+        if let photo = Self.previewPhoto {
+            Button { Task { await upload { photo } } } label: { title }
+        } else {
+            picker
+        }
+        #else
+        picker
+        #endif
+    }
+
+    #if DEBUG
+    /// UI tests can't drive the system photo library: in preview mode `NUPHOS_PREVIEW_PHOTO` makes this
+    /// drawn picture the picked one, and it takes the same path as a real pick from there.
+    private static var previewPhoto: Data? {
+        guard PreviewIsolation.isActive, ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_PHOTO"] != nil else { return nil }
+        return UIGraphicsImageRenderer(size: CGSize(width: 512, height: 384)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 512, height: 384))
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 176, y: 70, width: 160, height: 160))
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(x: 0, y: 260, width: 512, height: 124))
+        }
+    }
+    #endif
+
     /// The Bot's photo, or the face it wears while it has none.
     @ViewBuilder private var photoPreview: some View {
         if let url = photoURL {
             CachedAsyncImage(url: url) { image in
                 image.resizable().scaledToFill().frame(width: 56, height: 56).clipShape(Circle())
+                    .accessibilityElement()
+                    .accessibilityIdentifier("edit-bot-photo-preview")
             } placeholder: {
                 Circle().fill(Theme.muted.opacity(0.12)).frame(width: 56, height: 56)
             }
@@ -177,10 +207,10 @@ struct EditBotSheet: View {
         }
     }
 
-    private func upload(_ item: PhotosPickerItem) async {
+    private func upload(_ picked: () async -> Data?) async {
         uploading = true
         defer { uploading = false }
-        guard let data = try? await item.loadTransferable(type: Data.self),
+        guard let data = await picked(),
               let image = ImageAttachment.avatar(from: data) else {
             photoFailure = String(localized: "This image could not be read.")
             return
