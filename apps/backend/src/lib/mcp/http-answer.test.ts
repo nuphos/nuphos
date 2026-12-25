@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { responseCompression } from '@/middleware/compression'
+
 import { answerMcp } from './http-answer'
 
 import type { JsonRpcResponse } from './protocol'
@@ -47,4 +49,40 @@ test('a notification still answers 202 with no body', async () => {
 
   expect(response.status).toBe(202)
   expect(await response.text()).toBe('')
+})
+
+test('a long call skips gzip compression so keep-alive spaces flush before the tool finishes', async () => {
+  let finish!: () => void
+  const pending = new Promise<{ status: 200; body: JsonRpcResponse }>((resolve) => {
+    finish = () => resolve({ status: 200, body: result })
+  })
+  const compressed = new Hono()
+    .use('*', responseCompression())
+    .post('/mcp', (c) => answerMcp(c, pending, 20))
+
+  try {
+    const response = await compressed.request('/mcp', {
+      method: 'POST',
+      headers: { 'Accept-Encoding': 'gzip' },
+    })
+
+    expect(response.headers.get('content-encoding')).toBeNull()
+    expect(response.headers.get('cache-control')).toContain('no-transform')
+
+    const reader = response.body!.getReader()
+    const first = await reader.read()
+    const second = await reader.read()
+
+    expect(new TextDecoder().decode(first.value)).toBe(' ')
+    expect(new TextDecoder().decode(second.value)).toBe(' ')
+    finish()
+
+    let text = new TextDecoder().decode(first.value) + new TextDecoder().decode(second.value)
+
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+      text += new TextDecoder().decode(chunk.value)
+    expect(JSON.parse(text)).toEqual(result)
+  } finally {
+    finish()
+  }
 })
