@@ -7,6 +7,7 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { teamRuntimeFallbacks } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
@@ -15,7 +16,10 @@ import type { Context } from 'hono'
  * Each runtime's fallback: the agent its conversations move to when it is out
  * of usage or broken. One per runtime, shared by the team.
  */
-export const runtimeFallbackRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/runtime-fallbacks',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const putSchema = z.object({ fallbackRuntimeId: z.string().min(1).max(200).nullable() }).strict()
 
@@ -28,7 +32,7 @@ async function requireManage(c: Context<{ Variables: TeamAuthVariables }>, runti
     throw new AppError(403, 'forbidden', 'Requires one of: ADMINISTRATOR')
 }
 
-runtimeFallbackRoutes.get('/', async (c) => {
+router.handle('teams.runtimeFallbacks.list', async (c) => {
   const docs = await teamRuntimeFallbacks()
     .find({ teamId: parseObjectId(c.get('teamId'), 'teamId') })
     .toArray()
@@ -38,7 +42,7 @@ runtimeFallbackRoutes.get('/', async (c) => {
   })
 })
 
-runtimeFallbackRoutes.put('/:runtimeId', zv('json', putSchema), async (c) => {
+router.handle('teams.runtimeFallbacks.put', zv('json', putSchema), async (c) => {
   const runtimeId = c.req.param('runtimeId')
   const { fallbackRuntimeId } = c.req.valid('json')
   const scope = { teamId: parseObjectId(c.get('teamId'), 'teamId'), runtimeId }
@@ -56,3 +60,5 @@ runtimeFallbackRoutes.put('/:runtimeId', zv('json', putSchema), async (c) => {
 
   return c.json({ runtimeId, fallbackRuntimeId })
 })
+
+export const runtimeFallbackRoutes = router.mount()

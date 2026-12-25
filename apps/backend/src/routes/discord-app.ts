@@ -10,19 +10,20 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 import { withBridgesAllowed } from '@/lib/team-encryption'
+import { createRouter } from '@/routes/registry/router'
 
 import { completeDiscordOAuth } from './discord/lifecycle'
 
 import type { DiscordPendingOAuth } from '@/lib/discord/store'
 import type { Context } from 'hono'
 
-export const discordAppRoutes = new Hono()
+const router = createRouter('/discord-app', new Hono())
 const CALLBACK = 'nuphos://discord-callback'
 
 const callback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, CALLBACK, params)
 
-discordAppRoutes.get('/setup', async (c) => {
+router.handle('discordApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const error = c.req.query('error')
@@ -140,4 +141,6 @@ export async function persistDiscordBinding(
   }
 }
 
-discordAppRoutes.get('/configured', (c) => c.json({ configured: isDiscordConfigured() }))
+router.handle('discordApp.configured.list', (c) => c.json({ configured: isDiscordConfigured() }))
+
+export const discordAppRoutes = router.mount()

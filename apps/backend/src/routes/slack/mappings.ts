@@ -24,21 +24,26 @@ import { assertChannelMappingCreationAllowed } from '@/lib/slack/mapping-authori
 import { withBridgesAllowed } from '@/lib/team-encryption'
 import { requireAuth } from '@/middleware/auth'
 import { resolveVerifiedTeamId } from '@/routes/agent'
+import { createRouter } from '@/routes/registry/router'
 import { normalizeSlackId, requireTeamAdmin, serializeMapping } from '@/routes/slack/shared'
 
 import type { AuthVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
 import type { Context } from 'hono'
 
+/** The area of the route ids: the team's own path, or the older one that names the team in the request. */
+type SlackMappingsArea = 'slack' | 'teams.slack'
+
 export function registerSlackMappingRoutes(
-  slackRoutes: Hono<{ Variables: AuthVariables }>,
-  teamScoped = false,
+  router: Router<'/slack' | '/teams/:teamId/slack', { Variables: AuthVariables }>,
+  area: SlackMappingsArea,
 ): void {
-  if (!teamScoped) {
-    slackRoutes.use('/mappings', requireAuth)
-    slackRoutes.use('/mappings/*', requireAuth)
+  if (area === 'slack') {
+    router.use('/mappings', requireAuth)
+    router.use('/mappings/*', requireAuth)
   }
 
-  slackRoutes.get('/mappings', async (c) => {
+  router.handle(`${area}.mappings.list`, async (c) => {
     const teamId = await resolveVerifiedTeamId(c, c.req.param('teamId') ?? c.req.query('teamId'))
 
     if (!teamId) throw new AppError(400, 'invalid_request', 'Valid teamId is required')
@@ -129,7 +134,7 @@ export function registerSlackMappingRoutes(
     return c.json({ mappings: enriched, myBots })
   })
 
-  slackRoutes.put('/mappings', async (c) => {
+  router.handle(`${area}.mappings.put`, async (c) => {
     const userId = c.get('userId')
     const body = await c.req.json()
     const teamId = await resolveVerifiedTeamId(
@@ -184,7 +189,7 @@ export function registerSlackMappingRoutes(
 
   // A connected channel's Bot (#3702): one per channel, chosen, swapped and taken
   // out only by its owner. An admin removes it by disconnecting the channel.
-  slackRoutes.post('/mappings/:workspaceId/:channelId/bots', async (c) => {
+  router.handle(`${area}.mappings.bots.create`, async (c) => {
     const body = await c.req.json()
     const { record, userId, teamId } = await connectedChannel(c, body.teamId)
     const botSessionId = typeof body.botSessionId === 'string' ? body.botSessionId : ''
@@ -201,7 +206,7 @@ export function registerSlackMappingRoutes(
     return c.json({ bots: await channelBots(record, userId, teamId) })
   })
 
-  slackRoutes.delete('/mappings/:workspaceId/:channelId/bots/:botSessionId', async (c) => {
+  router.handle(`${area}.mappings.bots.delete`, async (c) => {
     const { record, userId, teamId } = await connectedChannel(c, c.req.query('teamId'))
     const botSessionId = c.req.param('botSessionId')
 
@@ -216,7 +221,7 @@ export function registerSlackMappingRoutes(
     return c.json({ bots: await channelBots(record, userId, teamId) })
   })
 
-  slackRoutes.delete('/mappings/:workspaceId/:channelId', async (c) => {
+  router.handle(`${area}.mappings.delete`, async (c) => {
     const teamId = await resolveVerifiedTeamId(c, c.req.param('teamId') ?? c.req.query('teamId'))
 
     if (!teamId) throw new AppError(400, 'invalid_request', 'Valid teamId is required')
@@ -267,6 +272,8 @@ async function channelBots(externalChatId: string | undefined, viewerId: string,
   })
 }
 
-export const teamSlackMappings = new Hono<{ Variables: AuthVariables }>()
+const teamRouter = createRouter('/teams/:teamId/slack', new Hono<{ Variables: AuthVariables }>())
 
-registerSlackMappingRoutes(teamSlackMappings, true)
+registerSlackMappingRoutes(teamRouter, 'teams.slack')
+
+export const teamSlackMappings = teamRouter.mount()
