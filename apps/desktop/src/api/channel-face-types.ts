@@ -10,6 +10,6 @@ export type ChannelFace = {
 
 /**
  * The turn an agent runs for the chat it is listed in, as every member of that chat may see
- * it: that it works there and its own words for the step. Absent while it answers elsewhere.
+ * it: that it works there, and none of its words. Absent while it answers elsewhere.
  */
 export type AtWork = { runtimeState?: import('../lib/runtimeExecution').RuntimeExecution }

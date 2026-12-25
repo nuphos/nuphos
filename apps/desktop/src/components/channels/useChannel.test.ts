@@ -55,22 +55,58 @@ test('with the push up, only a chat with Bots in it polls, for their presence', 
   const loaded = (agents: number) =>
     ({ data: { agents: Array.from({ length: agents }, () => ({})), detail: {} } }) as never
 
-  assert.equal(presencePollMs(loaded(2)), 10_000)
+  assert.equal(presencePollMs(loaded(2), { now: Date.now() }), 10_000)
   assert.equal(presencePollMs(loaded(0)), false, 'people alone change only by push')
 })
 
 test('a chat reads its Bots closely while one answers it or a post may have woken one', () => {
   const now = Date.parse('2026-12-24T12:00:00Z')
-  const loaded = (agent: object, transcriptUpdatedAt: string) =>
-    ({ data: { agents: [agent], detail: { transcriptUpdatedAt } } }) as never
+  const own = new Set<string>()
+  const working = { sessionId: 'bot', runtimeState: { state: 'active' } }
+  const loaded = (agents: object[], transcriptUpdatedAt: string) =>
+    ({ data: { agents, detail: { transcriptUpdatedAt } } }) as never
 
   assert.equal(
-    presencePollMs(loaded({ runtimeState: { state: 'active' } }, '2026-12-24T11:00:00Z'), now),
+    presencePollMs(loaded([working], '2026-12-24T11:00:00Z'), { own, now }),
     2_000,
     'a member sees a turn only from this list',
   )
-  assert.equal(presencePollMs(loaded({}, '2026-12-24T11:59:50Z'), now), 2_000)
-  assert.equal(presencePollMs(loaded({}, '2026-12-24T11:59:00Z'), now), 10_000)
+  assert.equal(
+    presencePollMs(loaded([{ sessionId: 'bot' }], '2026-12-24T11:59:50Z'), { own, now }),
+    2_000,
+  )
+  assert.equal(
+    presencePollMs(loaded([{ sessionId: 'bot' }], '2026-12-24T11:59:00Z'), { own, now }),
+    10_000,
+  )
+})
+
+test('a viewer who has every Bot’s state themselves reads the list no faster', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z')
+  const working = { sessionId: 'mine', runtimeState: { state: 'active' } }
+  const loaded = (agents: object[]) =>
+    ({ data: { agents, detail: { transcriptUpdatedAt: '2026-12-24T11:59:55Z' } } }) as never
+
+  assert.equal(
+    presencePollMs(loaded([working]), { own: new Set(['mine']), now }),
+    10_000,
+    'an owner in a chat with their Bot already has its state',
+  )
+  assert.equal(
+    presencePollMs(loaded([working, { sessionId: 'theirs' }]), { own: new Set(['mine']), now }),
+    2_000,
+    'one Bot they cannot read is enough',
+  )
+})
+
+test('a post dated ahead of a slow clock does not hold the close reading open', () => {
+  const now = Date.parse('2026-12-24T11:00:00Z')
+  const ahead = {
+    agents: [{ sessionId: 'bot' }],
+    detail: { transcriptUpdatedAt: '2026-12-24T12:00:00Z' },
+  }
+
+  assert.equal(presencePollMs({ data: ahead } as never, { own: new Set<string>(), now }), 10_000)
 })
 
 test('a refresh from any pane of the channel fetches it all, even with nothing changed', async () => {

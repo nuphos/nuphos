@@ -39,7 +39,7 @@ async function answered(agent: Listed, local: Run | null, shared: Run | null) {
 
 /**
  * The agents as they are when their presence cannot be read: the chat still lists them.
- * A turn one runs for this chat rides along as its `runtimeState`.
+ * That one is at work for this chat rides along as its `runtimeState`, without its words.
  */
 export async function withPresence<T extends Listed>(
   chat: { teamId?: string; sessionId: string },

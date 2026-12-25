@@ -40,8 +40,8 @@ function typingLabel(faces: ChannelFace[], words: string): string {
 
 /**
  * An agent's turn as this viewer knows it: their own reading of the session, which only
- * its owner and those it is shared with have, else what the chat's listing says of the
- * turn it runs here, which every member of the chat is given.
+ * its owner and those it is shared with have, else the chat's listing, which tells every
+ * member that it is at work here and gives none of its words.
  */
 const stateIn = (
   states: ReadonlyMap<string, RuntimeExecution>,

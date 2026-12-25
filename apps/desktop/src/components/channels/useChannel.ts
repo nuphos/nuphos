@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect } from 'react'
 import { api } from '../../api.ts'
 import { WorkspaceTabContext } from '../../hooks/useWorkspaceTab.ts'
 import { useChatSwitchShown } from '../../lib/chatSwitchTiming.ts'
+import { getRuntimeStates } from '../../lib/agentRuntimeStates.ts'
 import { onChatTitleChanged } from '../../lib/chatTitleEvents.ts'
 import { queryKeys } from '../../lib/query/keys.ts'
 import { prefetchTask } from '../agent/panel/taskTranscript.ts'
@@ -21,10 +22,13 @@ const POLL_MS = 4_000
 // that a Bot's computer came back, only the presence its agents list carries (#6843).
 const PRESENCE_MS = 10_000
 // While a Bot answers the chat, and just after a post that may wake one: a member who cannot
-// read the Bot's own session hears of its turn only from that list, so it is read closely.
+// read the Bot's own session hears of its turn only from that list, so they read it closely.
+// Whoever has every Bot's state themselves, as an owner in a chat with their Bot, does not.
 const WORKING_MS = 2_000
 const WAKE_WINDOW_MS = 20_000
 const RETRY_MAX_MS = 60_000
+
+type Own = { has: (sessionId: string) => boolean }
 const TAIL = 200
 
 type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revision: string }
@@ -120,12 +124,19 @@ export function channelRetryMs(state: QueryState<Channel>): number {
 
 /**
  * Where the backend pushes changes, only a chat with Bots in it polls, for their presence:
- * closely while one answers it or a post is fresh enough to have woken one.
+ * closely while a Bot whose state the viewer cannot read themselves answers it, or a post is
+ * fresh enough to have woken one. `own` is the sessions whose state the viewer has.
  */
-export function presencePollMs(state: QueryState<Channel>, now = Date.now()) {
+export function presencePollMs(
+  state: QueryState<Channel>,
+  { own = getRuntimeStates(), now = Date.now() }: { own?: Own; now?: number } = {},
+) {
   const { agents = [], detail } = state.data ?? {}
-  const posted = Date.parse(detail?.transcriptUpdatedAt ?? '')
-  const close = agents.some((agent) => agent.runtimeState) || now - posted < WAKE_WINDOW_MS
+  const unread = agents.filter((agent) => !own.has(agent.sessionId))
+  // A post dated after this computer's clock says nothing of how long ago it was made.
+  const since = now - Date.parse(detail?.transcriptUpdatedAt ?? '')
+  const fresh = since >= 0 && since < WAKE_WINDOW_MS
+  const close = unread.some((agent) => agent.runtimeState) || (unread.length > 0 && fresh)
   const every = close ? WORKING_MS : PRESENCE_MS
 
   return agents.length ? every : false
