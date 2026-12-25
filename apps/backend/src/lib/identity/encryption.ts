@@ -45,6 +45,13 @@ export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 /** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
 export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
 
+/** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
+export function endsSealed(text: string): boolean {
+  const last = text.lastIndexOf('e2e1.')
+
+  return last >= 0 && isEnvelope(text.slice(last))
+}
+
 export function isEnvelope(value: unknown): value is string {
   return typeof value === 'string' && ENVELOPES.test(value)
 }

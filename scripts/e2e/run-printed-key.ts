@@ -11,6 +11,7 @@ import {
   PRINTED_SECRET,
   PRINTED_SESSION,
   PRINTED_URL_KEY,
+  STREAMED_KEY,
   STREAMED_SKILLS_TOKEN,
 } from './fixture-commands.mjs'
 import { artifacts, stopAll, until } from './processes.ts'
@@ -44,14 +45,12 @@ const escapedRedacted = (text: string) => ESCAPED.every((output) => text.include
 // What follows each sealed run the agent streamed a token glued to (#7150).
 const afterGlued = (text: string) => text.split(GLUED_ENVELOPE).slice(1)
 // The text a live chat stream carries, its deltas joined.
-const streamedText = (stream: string) =>
+const streamedText = (stream: string, type = 'text-delta') =>
   stream
     .split('\n')
     .filter((line) => line.startsWith('data: {'))
     .map((line) => JSON.parse(line.slice('data: '.length)) as { type?: string; delta?: unknown })
-    .map((event) =>
-      event.type === 'text-delta' && typeof event.delta === 'string' ? event.delta : '',
-    )
+    .map((event) => (event.type === type && typeof event.delta === 'string' ? event.delta : ''))
     .join('')
 
 try {
@@ -115,6 +114,15 @@ try {
       `the ${name} redacts a skills token sent in small pieces`,
       text.split('skills [redacted], end').length === 3 && !text.includes(signature),
     )
+  for (const [name, text] of Object.entries({
+    reply: streamedText(live.text),
+    thoughts: streamedText(live.text, 'reasoning-delta'),
+  }))
+    check(
+      `a key the agent sends in small pieces is redacted in its live ${name}`,
+      text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
+    )
+  check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)
