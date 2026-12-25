@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { expect } from '@playwright/test'
+
 import { artifacts, until } from './processes.ts'
 import { openBotTask, openRow, send } from './ui.ts'
 
@@ -56,7 +58,10 @@ export const browserCommentScenario: Scenario = {
       await openBotTask(page)
       const task = page.locator('.t-bot-task-mode:visible')
 
-      await task.getByRole('button', { name: 'Toggle task summary' }).waitFor()
+      // The Task composer takes focus once the Task has loaded, which would take it from the comment box.
+      await expect(task.locator('[contenteditable="true"]:focus')).toHaveCount(1, {
+        timeout: 60_000,
+      })
       await pick()
       await note.fill('Check the price too')
       await page.keyboard.press('Enter')
