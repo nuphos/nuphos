@@ -7,6 +7,7 @@
 // never parks on an answer that is not coming.
 import { randomUUID } from 'node:crypto'
 
+import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityLink } from '@/lib/agent/entity-link'
 import {
@@ -153,6 +154,14 @@ function requestHandler(
     const target = cardProblem(args)
 
     if (target) return toolError(target)
+    const own = args.category === 'integration' ? (args.credentials as CredentialRef[]) : undefined
+
+    // No card: nothing the user could do on it would answer it.
+    if (own && (await ownCredentialsUsable(ctx.sessionId, own)))
+      return toolError(
+        'Not asked: this conversation already has the credential you named selected and connected. ' +
+          'Call list_credentials and use it. If calls with it keep failing, tell the user to reconnect it under Connectors.',
+      )
     const about = await aboutRefs(ctx, args.about)
 
     if (typeof about === 'string') return toolError(about)

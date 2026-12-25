@@ -13,6 +13,8 @@ const resolved: unknown[] = []
 // Whether the store still holds the question open, so this call resolves it.
 let stillOpen = true
 let conversation: Partial<AgentConversation> | null = null
+// The member's own connected accounts.
+let accounts: Record<string, unknown>[] = []
 // The turn that tells the agent, which settles when the agent's turn ends.
 let run: Promise<undefined> = Promise.resolve(undefined)
 // The agents wake after the questions close: lets that run.
@@ -30,7 +32,10 @@ useAgentDb({
 })
 useDb({
   db: () => ({
-    collection: () => ({
+    collection: (name: string) => ({
+      find: () => ({
+        toArray: () => Promise.resolve(name === 'personal_credentials' ? accounts : [conversation]),
+      }),
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
         inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
@@ -46,7 +51,7 @@ useDb({
   }),
 })
 
-const { addedCredentialIds, answerCredentialAsks, selectedProviders } =
+const { addedCredentialIds, answerCredentialAsks, answerOwnSignInAsks, selectedProviders } =
   await import('./credential-asks')
 
 const ask = (id: string, providers?: string[]): InputRequest => ({
@@ -221,5 +226,42 @@ describe('answerCredentialAsks', () => {
     await woken()
 
     expect(turns).toEqual([])
+  })
+})
+
+// #8110: signing in again selects nothing new, so no selection save answers these.
+describe('answerOwnSignInAsks', () => {
+  const account = { _id: { toHexString: () => 'a1' }, provider: 'github', login: 'octo' }
+  const own: InputRequest = {
+    ...ask('q-own'),
+    category: 'integration',
+    credentials: [{ provider: 'personal', id: 'github' }],
+  }
+  const signIn = async (selected: string[], connected: Record<string, unknown>[]) => {
+    conversation = {
+      sessionId: 's1',
+      userId: 'owner',
+      teamId: 't1',
+      credentialAccess: { personalCredentialIds: selected } as never,
+      inputRequests: [own, ask('q-any', ['github'])],
+    }
+    accounts = connected
+    await answerOwnSignInAsks('owner', 'github')
+    await woken()
+  }
+
+  test('a sign-in that makes a selected account usable answers only the exact question', async () => {
+    await signIn(['github'], [account])
+
+    expect(resolved).toHaveLength(1)
+    expect(turns[0]?.text).toContain('q-own')
+    expect(turns[0]?.text).not.toContain('q-any')
+  })
+
+  test('an account that is not selected, or still needs reconnecting, stays asked', async () => {
+    await signIn([], [account])
+    await signIn(['github'], [{ ...account, reconnectRequiredAt: new Date() }])
+
+    expect(resolved).toHaveLength(0)
   })
 })

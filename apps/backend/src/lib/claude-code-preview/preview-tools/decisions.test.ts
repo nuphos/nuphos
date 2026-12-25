@@ -480,6 +480,39 @@ describe('decision tool module', () => {
     })
   })
 
+  // #8110: nothing on such a card could answer it.
+  test.each([
+    ['selected and connected opens no card', ['github'], {}, true],
+    [
+      'selected but needing a reconnect still asks',
+      ['github'],
+      { reconnectRequiredAt: new Date() },
+      false,
+    ],
+    ['connected but not selected still asks', [], {}, false],
+  ])("the member's own GitHub %s", async (_, personalCredentialIds, account, refused) => {
+    storedConversation = {
+      sessionId: ctx.sessionId,
+      userId: ctx.userId,
+      teamId: ctx.teamId,
+      credentialAccess: { personalCredentialIds },
+    }
+    foundConversations = [
+      { _id: { toHexString: () => 'a1' }, provider: 'github', login: 'octo', ...account },
+    ]
+    const asked = conversationUpdates.length
+    const result = await decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
+      .request_user_decision!({
+      label: 'Ask for your own GitHub',
+      category: 'integration',
+      question: 'Select your own GitHub for this task.',
+      credentials: [{ provider: 'personal', id: 'github' }],
+    })
+
+    expect(Boolean(result.isError)).toBe(refused)
+    expect(conversationUpdates.length > asked).toBe(!refused)
+  })
+
   test('only the own GitHub or Linear can be named as a credential', async () => {
     await expect(
       decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx).request_user_decision!(
