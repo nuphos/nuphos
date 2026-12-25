@@ -5,6 +5,7 @@ import { config } from '@/config'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
+import { connectionCheckLimits } from '@/lib/mcp/connection-check'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
@@ -586,5 +587,167 @@ describe('team MCP server routes', () => {
     expect(JSON.parse(await bodyOf(switched))).toMatchObject({
       mcpServer: { authType: 'headers', headers: [] },
     })
+  })
+})
+
+describe('POST /mcp-servers/:id/test', () => {
+  let offersSignIn = false
+  let hangDiscovery = false
+  const limits = { ...connectionCheckLimits }
+  const fake = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(req) {
+      const { origin, pathname } = new URL(req.url)
+
+      if (hangDiscovery && pathname.startsWith('/.well-known/')) return new Promise<never>(() => {})
+      if (pathname === '/slow') await Bun.sleep(400)
+      if (pathname.startsWith('/.well-known/oauth-authorization-server') && offersSignIn) {
+        return Response.json({
+          issuer: origin,
+          authorization_endpoint: `${origin}/authorize`,
+          token_endpoint: `${origin}/token`,
+        })
+      }
+      if (pathname === '/html') return new Response('<html></html>')
+      if (pathname === '/forbidden') return new Response(SECRET, { status: 403 })
+      if (pathname !== '/mcp' && pathname !== '/slow') return new Response(SECRET, { status: 404 })
+      // Echoes what it was sent, as a careless server might.
+      if (req.headers.get('authorization') !== SECRET) {
+        return new Response(req.headers.get('authorization'), { status: 401 })
+      }
+      const { id, method } = (await req.json()) as { id?: number; method: string }
+
+      if (id === undefined) return new Response(null, { status: 202 })
+
+      return Response.json({
+        jsonrpc: '2.0',
+        id,
+        result: method === 'tools/list' ? { tools: [{ name: 'ping' }] } : {},
+      })
+    },
+  })
+  const fakeUrl = (path: string) => `http://127.0.0.1:${String(fake.port)}${path}`
+  const agent = config.agent as { publicBackendUrl: string | undefined }
+  const publicBackendUrl = agent.publicBackendUrl
+
+  beforeEach(() => {
+    config.byos.outbound.allowPrivateHosts = true
+    agent.publicBackendUrl = 'https://api.nuphos.test'
+    offersSignIn = false
+    hangDiscovery = false
+    Object.assign(connectionCheckLimits, limits)
+  })
+
+  afterAll(async () => {
+    Object.assign(connectionCheckLimits, limits)
+    agent.publicBackendUrl = publicBackendUrl
+    await fake.stop(true)
+  })
+
+  async function check(url: string, value = SECRET) {
+    const { id } = await create({
+      ...valid,
+      url,
+      headers: [{ name: 'Authorization', value }],
+    })
+    const res = await call('POST', `/${id}/test`)
+    const raw = await bodyOf(res)
+
+    expect(raw).not.toContain('s3cret')
+    expect(raw).not.toContain('wrong-token')
+
+    return { status: res.status, body: JSON.parse(raw) as unknown }
+  }
+
+  test('passes when the stored headers can read the tool list', async () => {
+    expect(await check(fakeUrl('/mcp'))).toEqual({ status: 200, body: { ok: true } })
+  })
+
+  test('reports rejected headers without anything the server sent back', async () => {
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('says when the server that rejected the headers also offers browser sign-in', async () => {
+    offersSignIn = true
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toMatchObject({
+      offersSignIn: true,
+    })
+  })
+
+  test('answers that the headers were rejected while sign-in discovery hangs', async () => {
+    hangDiscovery = true
+    connectionCheckLimits.signInProbeMs = 200
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('gives up on a tool list that outlasts the whole check', async () => {
+    // Every request answers in time on its own, and together they do not.
+    connectionCheckLimits.toolListMs = 600
+
+    expect((await check(fakeUrl('/slow'))).body).toEqual({ ok: false, reason: 'timeout' })
+  })
+
+  test('does not suggest browser sign-in where this deployment cannot offer it', async () => {
+    offersSignIn = true
+    agent.publicBackendUrl = 'http://localhost:8787'
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toMatchObject({
+      offersSignIn: false,
+    })
+  })
+
+  test.each([
+    ['/forbidden', { ok: false, reason: 'rejected', status: 403 }],
+    ['/missing', { ok: false, reason: 'http', status: 404 }],
+    ['/html', { ok: false, reason: 'invalid_response' }],
+  ])('classifies the answer of %s', async (path, body) => {
+    expect((await check(fakeUrl(path))).body).toEqual(body)
+  })
+
+  test('reports a server nothing listens on as unreachable', async () => {
+    const closed = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() })
+    const url = `http://127.0.0.1:${String(closed.port)}/mcp`
+
+    await closed.stop(true)
+
+    expect((await check(url)).body).toEqual({ ok: false, reason: 'unreachable' })
+  })
+
+  test('applies the outbound URL checks to the saved address', async () => {
+    const { id } = await create()
+
+    stored().url = 'https://192.168.1.9/mcp'
+    config.byos.outbound.allowPrivateHosts = false
+
+    expect(await (await call('POST', `/${id}/test`)).json()).toEqual({
+      ok: false,
+      reason: 'blocked',
+    })
+  })
+
+  test('is for administrators and static-header servers only', async () => {
+    const headers = await create()
+    const oauth = await create({
+      name: 'SignIn',
+      url: 'https://oauth.example.com/mcp',
+      authType: 'oauth',
+    })
+
+    expect((await call('POST', `/${oauth.id}/test`)).status).toBe(400)
+    role = 'EDITOR'
+    expect((await call('POST', `/${headers.id}/test`)).status).toBe(403)
   })
 })

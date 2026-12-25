@@ -159,13 +159,20 @@ export const connectorScenarios: Scenario[] = [
       await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e?key=1')
       await save.click()
       const toasts = page.getByRole('region', { name: 'Notifications' })
+      // Static headers are tried right after saving, and nothing answers at this address.
+      const keepAsIs = async () => {
+        const check = page.getByRole('dialog', { name: 'e2e-tools', exact: true })
+
+        await check.getByRole('button', { name: 'Keep as is', exact: true }).click()
+        await check.waitFor({ state: 'detached' })
+      }
 
       await toasts.getByText(/url: URL must not contain a query or fragment/).waitFor()
       await page.screenshot({ path: `${artifacts}/custom-mcp-url-refused.png` })
       await toasts.getByLabel('Dismiss', { exact: true }).click()
       await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e')
       await save.click()
-      await created.waitFor({ state: 'detached' })
+      await keepAsIs()
       await until('the MCP server to be saved', async () => (await servers()).length === 1)
 
       await connectors.getByRole('button', { name: 'Open Custom MCP server', exact: true }).click()
@@ -175,7 +182,7 @@ export const connectorScenarios: Scenario[] = [
 
       await edited.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e-v2')
       await edited.getByRole('button', { name: 'Save', exact: true }).click()
-      await edited.waitFor({ state: 'detached' })
+      await keepAsIs()
       await until('the MCP server URL to change', async () =>
         (await servers()).some((server) => server.url === 'https://mcp.example.com/e2e-v2'),
       )

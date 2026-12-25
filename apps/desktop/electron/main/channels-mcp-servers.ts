@@ -13,6 +13,8 @@ export const mcpServersChannels = {
     serverId: string,
     input: Partial<McpServerInput>,
   ) => atlas.updateMcpServer(teamId, serverId, input),
+  'atlas:testMcpServer': (_e: unknown, teamId: string, serverId: string) =>
+    atlas.testMcpServer(teamId, serverId),
   'atlas:deleteMcpServer': (_e: unknown, teamId: string, serverId: string) =>
     atlas.deleteMcpServer(teamId, serverId),
   'atlas:startMcpServerOAuth': (_e: unknown, teamId: string, serverId: string) =>
