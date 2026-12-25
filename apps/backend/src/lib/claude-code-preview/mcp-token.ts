@@ -217,7 +217,9 @@ function signedEnd(match: string): number {
  * marker, so it never reaches the transcript. Letters, digits, `_`, `-` and `.` right after it go
  * too, as they may be another token. Other JWTs stay. Safe on raw JSON: nothing in it is escaped.
  */
-export function redactSignedTokens(text: string): string {
+export function redactSignedTokens(original: string): string {
+  // Skills tokens first: the other pass also removes what follows a token.
+  const text = original.replace(SKILLS_TOKEN, (all, token?: string) => (token ? '[redacted]' : all))
   let clean = ''
   let rest = 0
 
@@ -236,9 +238,7 @@ export function redactSignedTokens(text: string): string {
     SIGNED_TOKEN.lastIndex = rest
   }
 
-  return (clean + text.slice(rest)).replace(SKILLS_TOKEN, (match, token?: string) =>
-    token ? '[redacted]' : match,
-  )
+  return clean + text.slice(rest)
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */

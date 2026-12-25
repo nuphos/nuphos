@@ -723,6 +723,7 @@ test('a run that mixes tokens with other text is caught, split at every point', 
     `${skills}eyJa${token}`,
     `${token}nuphos-${skills}_1`,
     `${skills}.${delegated}-${foreign}`,
+    `${delegated}.${skills}${token}/x${token}`,
   ]
 
   for (const kind of ['agent_message_chunk', 'agent_thought_chunk'])

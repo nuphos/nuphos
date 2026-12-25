@@ -225,6 +225,9 @@ describe('redactSignedTokens', () => {
       [`${skills}/x${skills}，完成`, '[redacted]，完成'],
       [`nuphos-runtime-skills-v1.:x${token}`, '[redacted]'],
       [skills + foreign, '[redacted]'],
+      [`${token}.${skills}${token}/x${token}`, '[redacted].[redacted]'],
+      [`${skills}.${token}.${skills}/_${token},eyJa${token}`, '[redacted]'],
+      [`${token}..${skills}${foreign},x${skills}:x${token}。`, '[redacted]..[redacted]。'],
       [`${token}.`, '[redacted].'],
     ] as const
 

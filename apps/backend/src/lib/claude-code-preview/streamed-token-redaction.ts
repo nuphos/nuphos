@@ -204,7 +204,10 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       const raw = sent + held + text
 
       if (starts.length > 0) starts = starts.filter((left) => mayBegin(raw.slice(-left)))
-      const all = withoutTokens(raw, starts)
+      const later = replaced.clean(raw)
+
+      if (later !== raw) starts = starts.map((left) => left + later.length - raw.length)
+      const all = withoutTokens(later, starts)
 
       replaced.note(raw, all)
       // Shorter than `sent` when a token that began in it was just replaced.
@@ -215,7 +218,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
 
       if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
-      if (starts.length > 0) starts = starts.filter((left) => left <= held.length + 1)
+      if (starts.length > 0) starts = starts.filter((n) => n > 0 && n <= held.length + 1)
       // Held text may be a token too, though it began inside a piece, right after a letter.
       if (all.length - begin > (starts[0] ?? 0) && mayBegin(all.slice(begin)))
         starts.unshift(all.length - begin)
