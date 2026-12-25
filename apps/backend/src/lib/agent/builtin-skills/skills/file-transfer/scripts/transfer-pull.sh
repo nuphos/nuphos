@@ -43,7 +43,7 @@ fi
 mkdir -p "$dest_dir"
 url="${base}/agent-sessions/${session}/teams/${team_id}/file-transfers/${group_id}/download"
 fetch() {
-  curl -fsSL -H @<(printf 'Authorization: Bearer %s\n' "${token}") "$url"
+  printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL -H @- "$url"
 }
 # An upload may still be travelling from the user's computer when its group id
 # arrives, so wait for it with short requests instead of one long one.

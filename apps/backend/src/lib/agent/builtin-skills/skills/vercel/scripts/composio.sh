@@ -10,8 +10,8 @@ auth_token="$(nuphos_token)"
 base="${NUPHOS_BACKEND_URL:-${NUPHOS_API_URL:?NUPHOS_BACKEND_URL is not set}}"
 body=$(python3 -c 'import json, sys; print(json.dumps({"tool": sys.argv[1], "arguments": json.load(sys.stdin)}))' "$3")
 # Server resolves the selected binding, account and authorizing member. No raw secrets.
-curl -sS --fail-with-body --max-time 60 \
-  -H @<(printf 'Authorization: Bearer %s\n' "$auth_token") \
+printf 'Authorization: Bearer %s\n' "$auth_token" | curl -sS --fail-with-body --max-time 60 \
+  -H @- \
   -H 'Content-Type: application/json' --data-binary "$body" \
   "${base%/}/teams/$1/vercel-integrations/$2/execute"
 printf '\n'

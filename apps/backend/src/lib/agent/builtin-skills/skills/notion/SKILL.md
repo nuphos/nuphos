@@ -34,14 +34,16 @@ bash skills/notion/scripts/setup-credentials.sh <teamId> <integrationId>
 source ~/.notion/nuphos.env
 
 # 2. Helper for Notion REST calls. Notion requires the Notion-Version header.
-notion() {
+notion() (
   # usage: notion <METHOD> <path> [curl args...]
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
+  printf 'Authorization: Bearer %s\n' "$NOTION_TOKEN" >"$h"
   curl -sS -X "$method" "https://api.notion.com/v1${path}" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$NOTION_TOKEN") \
+    -H "@$h" \
     -H "Notion-Version: ${NOTION_VERSION:-2026-03-11}" \
     -H "Content-Type: application/json" "$@"
-}
+)
 
 # Sanity check — who is the integration (the bot) and what can it see?
 notion GET /users/me | python3 -m json.tool
@@ -63,7 +65,7 @@ Only if the credential section is missing or looks stale. `$TEAM` is exported in
 environment.
 
 ```bash
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 ac /teams/$TEAM/notion-integrations | python3 -m json.tool
 # → { "integrations": [ { "id": "<integrationId>", "label": "Acme",
 #       "workspaceName": "Acme", ... } ] }
