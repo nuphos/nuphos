@@ -88,7 +88,7 @@ sudo loginctl enable-linger "$USER"
 
 ## 在 Docker 中运行
 
-`ghcr.io/nuphos/runtime` 镜像以同样的方式加入你的团队。每个镜像标签都带有一个编程工具，名称在标签的结尾，例如 `0.1.115-claude-code`。当前的标签请见 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器内，Nuphos 以前台方式运行，并由 Docker 的重启策略让它持续运行。
+`ghcr.io/nuphos/runtime` 镜像以同样的方式加入你的团队。每个镜像标签都带有一个编程工具，名称在标签的结尾，例如 `0.1.118-claude-code`。当前的标签请见 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器内，Nuphos 以前台方式运行，并由 Docker 的重启策略让它持续运行。
 
 <Steps>
   <Step title="保存令牌">
@@ -104,7 +104,7 @@ sudo loginctl enable-linger "$USER"
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.115-claude-code
+      ghcr.io/nuphos/runtime:0.1.118-claude-code
     ```
 
     容器会把自己的登录状态保存在 `nuphos-runtime-home` 卷中，所以重启后会自动重新连接。请把令牌留在 `nuphos.env` 中：它只会使用一次，但没有它而启动的容器会忘记自己的登录状态。
