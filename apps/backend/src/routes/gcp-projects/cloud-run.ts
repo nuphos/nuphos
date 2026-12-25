@@ -10,8 +10,7 @@ import { zv } from '@/lib/validate'
 import { handleFor } from './handle'
 
 import type { GcpUpstreamError } from '@/lib/byos/gcp-cloud-run'
-import type { GcpProjectVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GcpProjectRouter } from './router'
 
 function translateCloudRunError(
   e: unknown,
@@ -63,10 +62,8 @@ function translateCloudRunError(
   throw e
 }
 
-export function registerGcpCloudRunRoutes(
-  projectScoped: Hono<{ Variables: GcpProjectVariables }>,
-): void {
-  projectScoped.get('/cloud-run-services', async (c) => {
+export function registerGcpCloudRunRoutes(router: GcpProjectRouter): void {
+  router.handle('teams.gcpCloudRunServices.list', async (c) => {
     const handle = handleFor(c)
 
     try {
@@ -78,8 +75,8 @@ export function registerGcpCloudRunRoutes(
     }
   })
 
-  projectScoped.get(
-    '/cloud-run-services/:region/:name',
+  router.handle(
+    'teams.gcpCloudRunServices.get',
     zv('param', gcpCloudRunServicePathSchema),
     async (c) => {
       const { region, name } = c.req.valid('param')
@@ -104,8 +101,8 @@ export function registerGcpCloudRunRoutes(
     },
   )
 
-  projectScoped.get(
-    '/cloud-run-services/:region/:name/revisions',
+  router.handle(
+    'teams.gcpCloudRunRevisions.list',
     zv('param', gcpCloudRunServicePathSchema),
     async (c) => {
       const { region, name } = c.req.valid('param')

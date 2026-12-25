@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
+import { findTargetHandler } from 'hono/utils/handler'
 
 import openApiDocument from '@/generated/api/openapi.json'
 import { useDb } from '@/lib/test/doubles/db'
@@ -126,10 +127,18 @@ const behindRequireAuth = (route: { method: string; path: string }) =>
 /* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
 const HANDLED = [
   'admin',
+  'agentSessions.teams.gcpProjects.firebase',
   'plans',
   'push',
+  'teams.awsAccounts',
+  'teams.awsCredentials',
   'teams.cloudflareAccounts',
   'teams.cloudflareCredentials',
+  'teams.gcpCloudRunRevisions',
+  'teams.gcpCloudRunServices',
+  'teams.gcpCredentials',
+  'teams.gcpFirebase',
+  'teams.gcpProjects',
   'teams.instructions',
   'vault',
 ]
@@ -303,7 +312,8 @@ describe('generated route registry', () => {
 
   test('routes served through handle() sit at the method and path of their id', () => {
     const tagged = app.routes.flatMap((route) => {
-      const id = routeIdOf(route.handler)
+      // Hono wraps the handlers of a sub-app that has its own error handler.
+      const id = routeIdOf(findTargetHandler(route.handler))
 
       return id === undefined ? [] : [{ id, method: route.method, path: route.path }]
     })
