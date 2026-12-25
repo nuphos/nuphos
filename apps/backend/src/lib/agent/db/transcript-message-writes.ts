@@ -38,19 +38,28 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
   )
 }
 
-// Agent output arrives in chunks that can split a token, so redact once the
-// message is assembled. Token characters are never JSON-escaped. Well-known
-// key shapes are a safety net for a secret an agent printed by mistake.
+// Chunks can split a token, so redact once the message is assembled. Well-known key shapes, a net
+// for a secret printed by mistake, are looked for in the decoded strings: the provider rules cannot
+// tell where a token starts after a JSON escape.
 async function redacted(parts: unknown[]): Promise<unknown[]> {
   const json = JSON.stringify(parts)
   const clean = redactSignedTokens(json)
 
-  if (clean === json && (await findSecrets(json, 'tokenShapes')).length === 0) {
-    return parts
+  if (clean === json) {
+    const decoded = stringsIn(parts).join('\n')
+
+    if ((await findSecrets(decoded, 'tokenShapes')).length === 0) return parts
   }
 
   // Per string, so a match can never span two JSON values.
   return (await mapStrings(JSON.parse(clean), redactTokenShapes)) as unknown[]
+}
+
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (!value || typeof value !== 'object') return []
+
+  return Object.values(value).flatMap(stringsIn)
 }
 
 async function mapStrings(
