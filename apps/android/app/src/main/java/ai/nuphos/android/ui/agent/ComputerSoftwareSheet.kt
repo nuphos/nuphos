@@ -156,7 +156,11 @@ internal fun ComputerSoftwareSheet(
     var updated by remember { mutableStateOf<String?>(null) }
     /** A computer away reports nothing, so its last read can still say installing (#8080). */
     val online = device?.running == true
-    val rows = update?.let(ComputerUpdate::rows).orEmpty().map { if (online) it else it.copy(updating = false) }
+    val rows = update?.let(ComputerUpdate::rows).orEmpty().map {
+        // A CLI's Update sent and not answered yet shows as underway.
+        val sent = it.id == requesting && it.id != ComputerUpdate.RUNTIME
+        it.copy(updating = online && (it.updating || sent))
+    }
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
@@ -219,12 +223,13 @@ internal fun ComputerSoftwareSheet(
             }
             val failed = rows.firstOrNull { it.error != null }
             val done = updated?.let { id -> rows.firstOrNull { it.id == id } }
+            val underway = rows.firstOrNull { it.updating }
             when {
                 restarting -> SoftwareState(null, stringResource(R.string.software_restarting_nuphos), stringResource(R.string.software_restarting_nuphos_body, label))
                 !online -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.agent_computer_offline),
                     stringResource(R.string.shell_desktop_unreachable))
-                running != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(running.id)),
-                    stringResource(R.string.software_restarting_cli_body, name(running.id), label))
+                underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
+                    stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
                 failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
                     stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),
