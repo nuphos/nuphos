@@ -1,3 +1,4 @@
+import { t } from '../../../i18n'
 import { svg } from '../../../lib/atlas-link-mention/icons'
 import { isAtlasUrl, renderMentionChip } from '../../../lib/atlasLinkMention'
 import { pastesAsChip, splitPastedText } from '../../../lib/pastedText'
@@ -15,6 +16,9 @@ const MEDIA_REF = /\[(Image|Video) #(\d+)\]/
 // attached image or video belongs in the message, and sends as the plain token
 // `[Image #N]` / `[Video #N]`.
 // ------------------------------------------------------------------------
+const chipLabel = (kind: RefKind, n: string): string =>
+  kind === 'video' ? t('Video {n}', { n }) : t('Image {n}', { n })
+
 export function mediaRefChip(kind: RefKind, n: number): HTMLElement {
   const chip = document.createElement('span')
   const thumb = document.createElement('span')
@@ -28,7 +32,7 @@ export function mediaRefChip(kind: RefKind, n: number): HTMLElement {
     thumb.dataset.video = ''
     thumb.innerHTML = svg('video')
   } else thumb.innerHTML = svg('image')
-  chip.append(thumb, kind === 'video' ? `Video ${String(n)}` : `Image ${String(n)}`)
+  chip.append(thumb, chipLabel(kind, String(n)))
 
   return chip
 }

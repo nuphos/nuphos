@@ -111,6 +111,7 @@ export function AttachmentRefChip({ href }: { href: string }) {
       type="button"
       className={clsx('attachment-chip', refs?.active === key && 'attachment-active')}
       onClick={target?.open}
+      disabled={!target}
       onMouseEnter={() => refs?.setActive(key)}
       onMouseLeave={() => refs?.setActive(null)}
       onFocus={() => refs?.setActive(key)}

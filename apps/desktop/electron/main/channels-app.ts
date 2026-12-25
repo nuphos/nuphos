@@ -1,34 +1,33 @@
+import type { AgentProvider } from '../../src/types/runtime'
 import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 
-import { importLocalSession } from '../agent/local-session-import'
 import * as agentChatSkill from '../agent-chat-skill'
 import { setAnalyticsTeam, setAnalyticsUser } from '../analytics'
 import { apiUrl } from '../api-endpoint'
+import { setSendDiagnostics } from '../crash-reporter'
+import { selectAsciiInputSource } from '../input-source'
 import * as atlas from '../atlas'
 import * as auth from '../auth'
 import { readAIConsent, saveAIConsent } from '../auth/ai-consent'
 import { removeAvatar, updateProfile, uploadAvatar } from '../auth/profile'
-import { setSendDiagnostics } from '../crash-reporter'
 import * as fileTransfer from '../fileTransfer'
 import { readImageAttachment } from '../imageAttachment'
-import { selectAsciiInputSource } from '../input-source'
 import { readVideoAttachment } from '../videoAttachment'
 import { raiseWindow } from '../window-raise'
 
-import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { getChangelogState } from './changelog'
-import { fileTransferReadChannels } from './channels-file-transfer'
-import { updaterChannels } from './channels-updater'
 import { pickPaths, savePastedAttachments } from './dialogs'
 import { setMainLocale } from './i18n-electron.ts'
+import { importLocalSession } from '../agent/local-session-import'
+
 import { listLocalAgentSessions, validateLocalSessionSource } from './local-sessions'
-import { readLoginItem, writeLoginItem } from './login-item'
-import { askMacPermission, readMacPermissions, relaunchApp } from './mac-permissions'
-import { openNotificationSettings, requestNotifications } from './notification-permission'
 import { openExternal } from './open-external'
+import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
+import { readLoginItem, writeLoginItem } from './login-item'
+import { writePersistedThemeSource } from './theme'
 import {
   askPointMicrophone,
   pointHudChannels,
@@ -36,13 +35,15 @@ import {
   setPointEnabled,
   setPointShortcut,
 } from './point-and-ask'
-import { writePersistedThemeSource } from './theme'
+import { fileTransferReadChannels } from './channels-file-transfer'
+import { updaterChannels } from './channels-updater'
+import { openNotificationSettings, requestNotifications } from './notification-permission'
+import { askMacPermission, readMacPermissions, relaunchApp } from './mac-permissions'
 import { mostRecentlyFocusedVisibleAppWindow } from './windows'
 
-import type { AgentProvider } from '../../src/types/runtime'
-import type { PersonalCredentialProvider } from '../../src/types/team'
 import type { PastedAttachmentPayload } from './dialogs'
 import type { ThemeSource } from './theme'
+import type { PersonalCredentialProvider } from '../../src/types/team'
 import type { IpcMainInvokeEvent } from 'electron'
 
 export const appChannels = {

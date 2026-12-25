@@ -2664,7 +2664,8 @@ html:not(.light) .attachment-tile {
   outline: 1px solid rgba(255, 255, 255, 0.1);
   outline-offset: -1px;
 }
-.attachment-active > .attachment-tile,
+/* `html` outweighs the dark outline above. */
+html .attachment-active .attachment-tile,
 .attachment-chip.attachment-active {
   outline: 2px solid rgb(var(--color-data-1));
   outline-offset: 0;

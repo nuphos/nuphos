@@ -18,6 +18,8 @@ export function useVideoInfo(filePaths: string[]) {
 
     void (async () => {
       for (const p of missing) {
+        // The last result restarted the effect, which reads what is left.
+        if (cancelled) return
         // A failed read just leaves the tile without a picture or a time.
         const info = await api.readVideoAttachment(p).catch(() => ({}))
 
