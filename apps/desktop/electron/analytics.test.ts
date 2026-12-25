@@ -198,3 +198,31 @@ test('when the stack no longer holds the message, frames are found from the top'
   assert.ok(stack.startsWith('Error: request timed out\n'), stack)
   assert.match(stack, /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
 })
+
+test('an exception reaches PostHog without identifiers or local paths in its messages', async () => {
+  const fresh = await freshAnalytics('identifiers')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics()
+  exceptions.length = 0
+
+  const detail =
+    'role arn:aws:iam::123456789012:role/demo in 123456789012, ' +
+    'run 3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f item 0123456789abcdef01234567, ' +
+    'open /Users/jane/secret/config.json from file:///Users/jane/app/main.js'
+  const redacted =
+    'role [redacted_arn] in [redacted_id], run [redacted_id] item [redacted_id], ' +
+    'open [redacted_path] from [redacted_path]'
+
+  fresh.captureMainException(new Error(detail, { cause: new Error(detail) }))
+  fresh.captureMainException(detail)
+
+  const [sent, rejection] = exceptions as Error[]
+
+  assert.equal(sent.message, redacted)
+  assert.equal(String(sent.stack).split('\n')[0], `Error: ${redacted}`)
+  assert.equal((sent.cause as Error).message, redacted)
+  assert.equal(String((sent.cause as Error).stack).split('\n')[0], `Error: ${redacted}`)
+  assert.equal(rejection.message, redacted)
+  assert.match(String(sent.stack), /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
+})
