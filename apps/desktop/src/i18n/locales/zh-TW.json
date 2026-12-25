@@ -4658,7 +4658,7 @@
   "Some of its models have no list price": "其中有模型沒有定價",
   "Some results could not be loaded.": "部分結果無法載入。",
   "Some saved query types are not supported": "部分已儲存的查詢類型不受支援",
-  "Some servers only accept sign-in from listed redirect URLs. If yours does, add this one to its allowed list.": "有些伺服器只接受清單中的重新導向 URL 登入。如果您的伺服器如此，請將這個 URL 加入允許清單。",
+  "Some servers only accept sign-in from listed redirect URLs. If yours does, add this one to its allowed list.": "有些伺服器只接受清單中的重新導向 URL 登入。如果你的伺服器如此，請將這個 URL 加入允許清單。",
   "Someone": "有人",
   "Someone else’s computer. Its owner can see what runs here.": "這是別人的電腦，擁有者能看到在此執行的工作。",
   "Something went wrong": "發生錯誤",
