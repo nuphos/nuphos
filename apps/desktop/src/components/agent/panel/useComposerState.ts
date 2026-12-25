@@ -218,11 +218,8 @@ export function useComposerState({
 
   useEffect(() => {
     if (!autoFocus || readOnly || streaming || !isEmpty) return
-    const frame = window.requestAnimationFrame(() => {
-      ref.current?.focus({ preventScroll: true })
-    })
 
-    return () => window.cancelAnimationFrame(frame)
+    return focusAtEndSoon(ref)
     // Not on `autoFocus` itself: a click that focuses a split pane keeps what it clicked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty, readOnly, streaming])
