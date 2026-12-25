@@ -196,11 +196,13 @@ export function scopedPathAllowed(
 const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
 // `<subject>.<expiry>.<signature>`, where the signature has a fixed length.
 const SKILLS_CLAIMS = String.raw`[\w-]+\.\d+\.[\w-]{43}`
-// One token may follow another with nothing between them.
-const skillsToken = (rest: string) =>
-  atTokenStart(
-    new RegExp(String.raw`(?:nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest}))+`, 'gu'),
-  )
+// One token may follow another with nothing between them. The pattern opens with fixed text,
+// not a group, so that a scan of a long text stays fast.
+const skillsToken = (rest: string) => {
+  const one = String.raw`nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest})`
+
+  return atTokenStart(new RegExp(`${one}(?:${one})*`, 'gu'))
+}
 const SKILLS_TOKEN = skillsToken(String.raw`[\w.-]+`)
 // While text is still arriving, a shorter one at its end may be a token that goes on. A real
 // one is about 150 characters, so a much longer run is not waited for.
