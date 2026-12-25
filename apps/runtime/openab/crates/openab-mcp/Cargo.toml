@@ -14,7 +14,7 @@ webpki-root-certs = "1"
 anyhow = "1"
 async-trait = "0.1"
 tracing = "0.1"
-base64 = "0.22.1"
+base64 = "0.23.0"
 sha2 = "0.11.0"
 getrandom = "0.4.2"
 urlencoding = "2.1.3"
@@ -25,7 +25,7 @@ url = "2.5.8"
 # into rmcp's wholesale-rebuilt credentials (OAuth 2.1 §10.4) in McpCredentialStore.
 oauth2 = { version = "5", default-features = false }
 # Multi-draft JSON Schema validator for MCP tool `inputSchema` (rows 18-21).
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 rmcp = { version = "2.2", default-features = false, features = [
     "client",
     "transport-child-process",
