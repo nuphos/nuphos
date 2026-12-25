@@ -1,6 +1,6 @@
 ---
-title: '使用你自己的服务器'
-description: '把你维护的服务器添加为全天候在线的电脑，可通过 SSH、一条命令或 Docker。'
+title: "使用你自己的服务器"
+description: "把你维护的服务器添加为全天候在线的电脑，可通过 SSH、一条命令或 Docker。"
 ---
 
 这一页帮助你把已有的服务器（例如云虚拟机或办公室里的机器）添加为团队的一台[电脑](/zh-Hans/concepts)。和笔记本电脑不同，服务器在你合上笔记本电脑后仍会保持在线，所以 Bot 和长时间任务可以持续工作。你不需要向 Nuphos 租一台电脑，也不需要管理员来做这件事。
@@ -14,11 +14,11 @@ description: '把你维护的服务器添加为全天候在线的电脑，可通
 
 请选择一种方式添加服务器：
 
-| 方式                                    | 适用时机                                  |
-| --------------------------------------- | ----------------------------------------- |
-| [通过 SSH 连接](#通过-ssh-连接)         | 你已经能从笔记本电脑用 `ssh` 连到该服务器 |
-| [运行一条命令](#在服务器上运行一条命令) | 你在服务器上有终端可用                    |
-| [在 Docker 中运行](#在-docker-中运行)   | 你想让运行环境放在会自动重启的容器里      |
+| 方式 | 适用时机 |
+| --- | --- |
+| [通过 SSH 连接](#通过-ssh-连接) | 你已经能从笔记本电脑用 `ssh` 连到该服务器 |
+| [运行一条命令](#在服务器上运行一条命令) | 你在服务器上有终端可用 |
+| [在 Docker 中运行](#在-docker-中运行) | 你想让运行环境放在会自动重启的容器里 |
 
 前两种会安装 Nuphos CLI 并启动 `nuphos agent`，它会自行设置成持续运行。请见 [Nuphos 如何保持运行](#nuphos-如何保持运行)。
 
@@ -68,11 +68,11 @@ description: '把你维护的服务器添加为全天候在线的电脑，可通
 
 当你通过 SSH 连接或运行这条命令时，`nuphos agent` 会检查服务器具备什么，并据此自行设置：
 
-| 服务器                | `nuphos agent` 做什么                                           | 日志                                    | 停止方式                                         |
-| --------------------- | --------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
-| 有 systemd 的 Linux   | 安装并启动用户服务 `nuphos-agent`，它在崩溃或重启后会重新启动   | `journalctl --user -u nuphos-agent -f`  | `systemctl --user disable --now nuphos-agent`    |
-| macOS                 | 安装 LaunchAgent `ai.nuphos.agent`，在你登录这台 Mac 时重新启动 | `~/Library/Logs/nuphos-agent.log`       | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
-| 没有 systemd 的 Linux | 在前台运行。通过 SSH 时，`ssh` 结束后会继续在后台运行           | 通过 SSH 启动时为 `~/.nuphos-agent.log` | 停止该进程                                       |
+| 服务器 | `nuphos agent` 做什么 | 日志 | 停止方式 |
+| --- | --- | --- | --- |
+| 有 systemd 的 Linux | 安装并启动用户服务 `nuphos-agent`，它在崩溃或重启后会重新启动 | `journalctl --user -u nuphos-agent -f` | `systemctl --user disable --now nuphos-agent` |
+| macOS | 安装 LaunchAgent `ai.nuphos.agent`，在你登录这台 Mac 时重新启动 | `~/Library/Logs/nuphos-agent.log` | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
+| 没有 systemd 的 Linux | 在前台运行。通过 SSH 时，`ssh` 结束后会继续在后台运行 | 通过 SSH 启动时为 `~/.nuphos-agent.log` | 停止该进程 |
 
 你不需要自己编写服务文件。如果你已经写了一个，请移除它，以免两个同时运行。
 
@@ -138,8 +138,7 @@ Nuphos 更新自身。
 新的服务器只有你自己能使用。想让队友在上面运行他们的 Bot 和任务，请打开它卡片的 **⋯** 菜单并选择**管理访问权限…**。请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
 
 <Warning>
-  任何拥有**使用**权限的人，都会以服务器的用户账号身份行动。他们可以访问它的文件和上面的每一个登录。请在服务器上为
-  Nuphos 准备单独的用户账号，并只给它所需的访问权限。
+  任何拥有**使用**权限的人，都会以服务器的用户账号身份行动。他们可以访问它的文件和上面的每一个登录。请在服务器上为 Nuphos 准备单独的用户账号，并只给它所需的访问权限。
 </Warning>
 
 ## 目前还做不到的事

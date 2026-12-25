@@ -1,6 +1,6 @@
 ---
-title: 'Use your own server'
-description: 'Add a server you run as a computer that stays online 24/7, over SSH, with one command, or in Docker.'
+title: "Use your own server"
+description: "Add a server you run as a computer that stays online 24/7, over SSH, with one command, or in Docker."
 ---
 
 This page helps you add a server you already run, such as a cloud VM or a
@@ -20,11 +20,11 @@ Admin to do this.
 
 Pick one way to add the server:
 
-| Method                                            | Use it when                                                  |
-| ------------------------------------------------- | ------------------------------------------------------------ |
-| [Connect over SSH](#connect-over-ssh)             | You can already reach the server with `ssh` from your laptop |
-| [Run one command](#run-one-command-on-the-server) | You have a terminal on the server                            |
-| [Run it in Docker](#run-it-in-docker)             | You want the runtime in a container that restarts by itself  |
+| Method | Use it when |
+| --- | --- |
+| [Connect over SSH](#connect-over-ssh) | You can already reach the server with `ssh` from your laptop |
+| [Run one command](#run-one-command-on-the-server) | You have a terminal on the server |
+| [Run it in Docker](#run-it-in-docker) | You want the runtime in a container that restarts by itself |
 
 The first two install the Nuphos CLI and start `nuphos agent`, which sets
 itself up to keep running. See [How Nuphos keeps running](#how-nuphos-keeps-running).
@@ -36,14 +36,16 @@ password. Nuphos never sees your keys.
 
 <Steps>
   <Step title="Open Add computer">
-    Open **Settings → Computers** (**⌘⇧E**) and choose **Add computer** → **Your own computer**.
+    Open **Settings → Computers** (**⌘⇧E**) and choose **Add computer** →
+    **Your own computer**.
   </Step>
   <Step title="Enter the server">
-    In **SSH host**, type `user@host` or a host name from your SSH config. Choose **Connect**.
+    In **SSH host**, type `user@host` or a host name from your SSH config.
+    Choose **Connect**.
   </Step>
   <Step title="Wait for it to come online">
-    Nuphos installs itself on the server and starts there. The dialog shows **Waiting for** and the
-    host name while it connects.
+    Nuphos installs itself on the server and starts there. The dialog shows
+    **Waiting for** and the host name while it connects.
   </Step>
 </Steps>
 
@@ -86,11 +88,11 @@ token again. See the [CLI reference](/developers/cli#run-this-computer-as-a-runt
 When you connect over SSH or run the command, `nuphos agent` checks what the
 server has and sets itself up accordingly:
 
-| Server                | What `nuphos agent` does                                                                      | Log                                         | Stop it                                          |
-| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------ |
-| Linux with systemd    | Installs and starts the user service `nuphos-agent`, which restarts after a crash or a reboot | `journalctl --user -u nuphos-agent -f`      | `systemctl --user disable --now nuphos-agent`    |
-| macOS                 | Installs the LaunchAgent `ai.nuphos.agent`, which starts again when you sign in to the Mac    | `~/Library/Logs/nuphos-agent.log`           | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
-| Linux without systemd | Runs in the foreground. Over SSH, it keeps running in the background after `ssh` ends         | `~/.nuphos-agent.log` when started over SSH | Stop the process                                 |
+| Server | What `nuphos agent` does | Log | Stop it |
+| --- | --- | --- | --- |
+| Linux with systemd | Installs and starts the user service `nuphos-agent`, which restarts after a crash or a reboot | `journalctl --user -u nuphos-agent -f` | `systemctl --user disable --now nuphos-agent` |
+| macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts again when you sign in to the Mac | `~/Library/Logs/nuphos-agent.log` | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
+| Linux without systemd | Runs in the foreground. Over SSH, it keeps running in the background after `ssh` ends | `~/.nuphos-agent.log` when started over SSH | Stop the process |
 
 You don't need to write a service file yourself. If you already wrote one,
 remove it so the two don't run at the same time.
@@ -185,8 +187,9 @@ open its card's **⋯** menu and choose **Manage access…**. See
 [Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).
 
 <Warning>
-  Anyone with **Use** access acts as the server's user account. They can reach its files and every
-  sign-in on it. Give Nuphos its own user account on the server, with only the access it needs.
+  Anyone with **Use** access acts as the server's user account. They can reach
+  its files and every sign-in on it. Give Nuphos its own user account on the
+  server, with only the access it needs.
 </Warning>
 
 ## What you can't do yet
