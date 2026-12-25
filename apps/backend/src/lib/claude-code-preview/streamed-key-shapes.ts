@@ -15,7 +15,7 @@ const NOT_IN_KEY = /[^\w+/=-]/
 const RUN = /^[\w+/=-]*/
 // A key's random part has a digit well before this.
 const UNDECIDED_CHARS = 64
-// The same with the invisible characters among them.
+// The most text that waits for it, with the invisible characters among them.
 const UNDECIDED_RAW_CHARS = 512
 
 /** Whether `held`, the end of `text`, reads as words and not as the random part of a key. */
@@ -58,6 +58,13 @@ export function streamedKeyShapes(emit: EmitText) {
     owners.consume(safe)
   }
 
+  /** Sends what is held as it is. What follows may still go on with it. */
+  const showHeld = () => {
+    sent = shownContext(sent + held)
+    owners.consume(held)
+    held = ''
+  }
+
   // Words do not wait for what comes after a tool call or in another message. A whole key does.
   const boundary = () => {
     if (interrupted) return
@@ -65,9 +72,7 @@ export function streamedKeyShapes(emit: EmitText) {
     const text = sent + held
 
     if (readsAsWords(text, held) && redactTokenShapesSync(text) === text) {
-      sent = shownContext(text)
-      owners.consume(held)
-      held = ''
+      showHeld()
       early = true
     } else if (early && NEW_WORD.test(held) && !endsKey(held)) flush()
   }
@@ -75,10 +80,9 @@ export function streamedKeyShapes(emit: EmitText) {
   const undecided = (next: string): boolean => {
     const seen = withoutHidden(next)
     const run = RUN.exec(seen)?.[0] ?? ''
-    const long = run.length > UNDECIDED_CHARS || next.length > UNDECIDED_RAW_CHARS
 
     if (/\d/.test(run)) early = false
-    else if (run.length < seen.length || long) {
+    else if (run.length < seen.length || run.length > UNDECIDED_CHARS) {
       if (endsKey(next)) early = false
       else forget()
     }
@@ -102,6 +106,7 @@ export function streamedKeyShapes(emit: EmitText) {
       owners.add(text.length, metadata)
       if (early && undecided(held + text)) {
         held += text
+        if (held.length > UNDECIDED_RAW_CHARS) showHeld()
 
         return
       }

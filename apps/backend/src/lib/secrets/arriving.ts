@@ -76,7 +76,11 @@ const PEM_FIELDS = /(?:Proc-Type|DEK-Info):[^\n\\]*/g
 // Line breaks, also written out, and what quotes or numbers the lines of a file.
 const PEM_BREAKS = /(?:\\[nrt]|[\s"',>|\\]|\b\d{1,4}[\t:|])+/
 
-/** Whether `body` can be base64 lines so far: only the last one is short, unlike words. */
+const PEM_LINE = /^[A-Za-z0-9+/=]+$/
+// Words are not this long. Shorter lines are told from words by being all as long as the first.
+const LONG_LINE = 20
+
+/** Whether `body` can be base64 lines so far: only the last one may be shorter, unlike words. */
 function readsAsPem(body: string): boolean {
   const text = body.replace(PEM_FIELDS, '')
   const dash = text.indexOf('-')
@@ -84,8 +88,12 @@ function readsAsPem(body: string): boolean {
 
   if (dash >= 0 && !PEM_LAST.test(text.slice(dash))) return false
   const lines = text.slice(0, end).split(PEM_BREAKS).filter(Boolean)
+  const width = lines[0]?.length ?? 0
+  const fits = (line: string) => line.length === width || Math.min(line.length, width) >= LONG_LINE
 
-  return lines.slice(0, -1).every((line) => /^[A-Za-z0-9+/=]{20,}$/.test(line))
+  if (width < LONG_LINE && (lines.at(-1) ?? '').length > width) return false
+
+  return lines.slice(0, -1).every((line) => PEM_LINE.test(line) && fits(line))
 }
 
 function pemStart(text: string): number {

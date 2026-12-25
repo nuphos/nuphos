@@ -182,6 +182,20 @@ test('writing about a private key block does not hold the text that follows', ()
   expect(live.push('- a list item')).toEndWith('- a list item')
 })
 
+test('a private key block is replaced however short its lines are', () => {
+  for (const width of [4, 8, 16, 19, 20])
+    for (const end of ['\n', '\r\n', '\\n', '\n> ']) {
+      const lines = (body(250).match(new RegExp(`.{1,${width}}`, 'g')) ?? []).join(end)
+      const block = `-----BEGIN PRIVATE KEY-----${end}${lines}${end}-----END PRIVATE KEY-----`
+
+      for (const size of [1, 5, 40]) {
+        const pieces = `use ${block} done`.match(new RegExp(`[^]{1,${size}}`, 'g')) ?? []
+
+        expect(streamed(pieces)).toMatch(/^use -{0,4}\[REDACTED:pem-private-key\] done$/)
+      }
+    }
+})
+
 test('an unfinished key shape is shown when the turn ends', () => {
   expect(streamed(['the prefix is ', 'sk-', 'proj'])).toBe('the prefix is sk-proj')
   expect(streamed(['-----BEGIN PRIVATE KEY-----\n', body(64)])).toBe(
@@ -495,6 +509,25 @@ test('a key goes on after a piece of only invisible characters behind a tool cal
     live.push(' done')
 
     expect(live.end()).toMatch(/^a\.s\u200B?\[REDACTED:api-key\] done$/)
+  }
+})
+
+test('a key goes on after any number of invisible characters behind a tool call', () => {
+  const hidden = '\u200B'.repeat(513)
+
+  for (const pieces of [
+    [hidden, body(36)],
+    [`QwEr${hidden}`, body(32)],
+    ['QwEr', hidden, 'TyUi', hidden, hidden, 'OpAsDfGhJkLzXcVbNmqWeRtYuIoP'],
+  ]) {
+    const live = stream()
+
+    live.push('use ghp_')
+    live.tool()
+    for (const piece of pieces) live.push(piece)
+    live.push(' done')
+
+    expect(live.end()).toMatch(/^use ghp_[QwErTyUi\u200B]*\[REDACTED:github-token\] done$/)
   }
 })
 
