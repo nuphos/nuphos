@@ -246,13 +246,16 @@ test('an ES256 token is held wherever its header is split, in plain or sealed te
 
 const skills = mintRuntimeSkillsToken('t1', 'u1')
 
-/** Streams `pieces` as the runtime does, one frame each, and ends the turn. */
-function streamFrames(pieces: string[], sessionUpdate = 'agent_message_chunk') {
+/** Streams `pieces` as the runtime does, one frame each, and ends the turn. `@` is sent as `escape`. */
+function streamFrames(pieces: string[], sessionUpdate = 'agent_message_chunk', escape = '@') {
   const { live, emitted } = collect()
 
   for (const text of pieces) {
     const frame = parseRuntimeFrame(
-      JSON.stringify({ params: { update: { sessionUpdate, content: { text } } } }),
+      JSON.stringify({ params: { update: { sessionUpdate, content: { text } } } }).replaceAll(
+        '@',
+        escape,
+      ),
     ) as { params: { update: Record<string, unknown> } }
     const update = chunkUpdate(sessionUpdate, frame.params.update)
 
@@ -711,6 +714,27 @@ test('a token that begins right after a letter inside a piece is caught', () => 
 
           expect([`x[redacted]${after}`, `x${next[0]}[redacted]${after}`]).toContain(shown)
         }
+})
+
+test.each([
+  ['\\u0061', 'a'],
+  ['\\u005F', '_'],
+  ['\\u0039', '9'],
+])('a token right after the escape %s in a frame is caught', (escape, sent) => {
+  for (const kind of ['agent_message_chunk', 'agent_thought_chunk'])
+    for (const next of [token, skills, delegated, `${skills}/x${token}`])
+      for (const after of [' done', '\n', ', done', '']) {
+        const splits = [[`see @${next}${after}`]]
+
+        for (let at = 2; at <= next.length; at++)
+          splits.push([`see @${next.slice(0, at)}`, `${next.slice(at)}${after}`])
+        for (const pieces of splits) {
+          const shown = streamFrames(pieces, kind, escape).replaceAll(/[<>]/gu, '')
+
+          for (const part of next.match(/[\w-]{43}/gu)!) expect(shown).not.toContain(part)
+          expect(shown.startsWith(`see ${sent}`) && shown.endsWith(after)).toBe(true)
+        }
+      }
 })
 
 test('a run that mixes tokens with other text is caught, split at every point', () => {
