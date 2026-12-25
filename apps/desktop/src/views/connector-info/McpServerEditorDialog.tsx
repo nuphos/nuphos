@@ -9,6 +9,7 @@ import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { Field } from '../settings/shared'
 import { inputClasses } from '../settings/styles'
 
+import { McpRedirectUrl } from './McpRedirectUrl'
 import { draftOf, inputOf, serverNameProblem, updateDraftUrl } from './mcpServerEditorDraft'
 import { HeaderFields, OAuthAdvancedFields, ServerNameField } from './McpServerEditorFields'
 import { mcpServerAuthType } from './mcpServerStatus'
@@ -155,6 +156,7 @@ export function McpServerEditorDialog({
             </p>
           )}
         </div>
+        {draft.authType === 'oauth' && <McpRedirectUrl teamId={teamId} />}
         {draft.authType === 'headers' ? (
           <HeaderFields
             headers={draft.headers}
