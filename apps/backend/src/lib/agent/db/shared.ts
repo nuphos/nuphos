@@ -1,3 +1,4 @@
+import { storedPick } from '@/lib/claude-code-preview/session-config-options'
 import { db } from '@/lib/db'
 import { tokenTeamFilter } from '@/lib/identity/token-team-scope'
 
@@ -39,6 +40,15 @@ export function liveAttachment(
   const attachment = conversation?.claudeCodePreview
 
   return !attachment || attachment.forceNew ? null : attachment
+}
+
+/** The model the conversation's next turn runs on, when one was picked. */
+export function conversationModel(
+  conversation: Pick<AgentConversation, 'claudeCodePreview' | 'initialSessionConfig'>,
+): string | undefined {
+  const attachment = liveAttachment(conversation)
+
+  return (attachment ? storedPick(attachment) : conversation.initialSessionConfig)?.model
 }
 
 // Desktop context MCP calls cannot carry themselves (they only know the conversation id).

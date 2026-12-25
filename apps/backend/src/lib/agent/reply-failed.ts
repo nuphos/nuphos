@@ -10,7 +10,7 @@ import { notifyNudge } from '@/lib/push/notify'
 
 import { getConversationBySessionId } from './db'
 import { clearReplyFailed, pushTimelineEvent } from './db/participants'
-import { agentConversations } from './db/shared'
+import { agentConversations, conversationModel } from './db/shared'
 
 import type { AgentConversation } from './db'
 import type { Collection } from 'mongodb'
@@ -73,13 +73,16 @@ async function tellOwnerSignedOut(
 
 /** When the agent's spent usage is back, if its runtime reports it. */
 export async function usageResetsAtOf(
-  agent: Pick<AgentConversation, 'teamId' | 'userId' | 'runtimeId'>,
+  agent: Pick<
+    AgentConversation,
+    'teamId' | 'userId' | 'runtimeId' | 'claudeCodePreview' | 'initialSessionConfig'
+  >,
 ): Promise<string | undefined> {
   if (!agent.teamId || !agent.runtimeId) return undefined
   // Lazy so importing this does not pull in the runtime graph.
   const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
 
-  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId)
+  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId, conversationModel(agent))
 }
 
 /** How long after such a failure a post does not wake the agent: another try then finds it fixed or fails once more. */

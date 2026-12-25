@@ -12,6 +12,7 @@ import { plainTurnFailure } from '@/lib/claude-code-preview/plain-failure'
 import { logError } from '@/lib/observability'
 
 import { agentConversations } from './db/shared'
+import { usageResetsAtOf } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -104,12 +105,8 @@ export async function keepAnswersThatWait(
   const answers = cause === 'other' ? [] : messages.filter((message) => message.answers)
 
   if (cause === 'other' || !answers.length) return messages
-  const { teamId, userId, runtimeId } = target
-  const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
   const resetsAt =
-    cause === 'usage_limit' && teamId && runtimeId
-      ? await usageResetsAt(teamId, userId, runtimeId).catch(() => undefined)
-      : undefined
+    cause === 'usage_limit' ? await usageResetsAtOf(target).catch(() => undefined) : undefined
   const renewUrl = cause === 'auth' ? subscriptionRenewUrl(error) : undefined
 
   for (const message of answers)
