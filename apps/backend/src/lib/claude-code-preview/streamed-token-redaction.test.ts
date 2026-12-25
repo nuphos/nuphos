@@ -1037,3 +1037,68 @@ test('a long run that only looks like tokens stays quick and stays as it is', ()
   expect(emitted()).toBe(text)
   expect(performance.now() - start).toBeLessThan(3000)
 })
+
+test.each([
+  ['a character that ends it', '!'],
+  ['parts that no token has', '.x.y.z'],
+])('repeated token headers before %s stay quick at the end of a turn', (_name, end) => {
+  const { live, emitted } = collect()
+  const text = 'eyJhbGciOiJFUzI1Ni'.repeat(20_000)
+  const start = performance.now()
+
+  live.deliver({ kind: 'text', text: text + end })
+  live.flush()
+  live.deliver({ kind: 'text', text })
+  live.flush()
+  live.deliver({ kind: 'text', text: '! next' })
+  live.flush()
+  expect(emitted()).toBe(`${text}${end}${text}! next`)
+  expect(performance.now() - start).toBeLessThan(3000)
+})
+
+test.each(['agent_message_chunk', 'agent_thought_chunk'])(
+  'only the text of a %s frame stays as it was sent',
+  (sessionUpdate) => {
+    for (const secret of [token, skills]) {
+      const frame = (value: string, text: string) => ({
+        params: {
+          sessionId: value,
+          update: {
+            sessionUpdate,
+            messageId: value,
+            content: { type: 'text', text },
+            _meta: { value },
+          },
+        },
+      })
+
+      for (const text of [`see ${secret} done`, 'see this'])
+        expect(parseRuntimeFrame(JSON.stringify(frame(`id-${secret}`, text)))).toEqual(
+          frame('id-[redacted]', text),
+        )
+    }
+  },
+)
+
+test('a token in the message id of streamed text is not passed on', () => {
+  for (const secret of [token, skills]) {
+    const seen: OpenAbSessionUpdate[] = []
+    const live = redactStreamedUpdates((update) => seen.push(update))
+    const frame = parseRuntimeFrame(
+      JSON.stringify({
+        params: {
+          update: {
+            sessionUpdate: 'agent_message_chunk',
+            messageId: secret,
+            content: { text: 'Hello.' },
+          },
+        },
+      }),
+    ) as { params: { update: Record<string, unknown> } }
+    const update = chunkUpdate('agent_message_chunk', frame.params.update)
+
+    if (update) live.deliver(update)
+    live.flush()
+    expect(seen).toEqual([{ kind: 'text', text: 'Hello.', messageId: '[redacted]' }])
+  }
+})

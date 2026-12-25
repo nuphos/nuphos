@@ -128,31 +128,47 @@ function beginsKind(text: string, kind: TokenKind): 'whole' | 'part' | undefined
   return length === signature.length && last <= count ? 'part' : undefined
 }
 
-/** Whether `text` begins with a token this backend may have signed, or is the first part of one. */
-function beginsToken(text: string): 'whole' | 'part' | undefined {
+type Fits = (found: ReturnType<typeof beginsKind>) => boolean
+
+/**
+ * Where the first token that fits begins in `text`, which holds no spaces before `end`; `end` when
+ * none does. Two starts of a kind with no dot in between fit alike, so only the first is read.
+ */
+function firstStart(text: string, end: number, fits: Fits): number {
+  let first = end
+
   for (const kind of TOKEN_KINDS) {
-    const found = beginsKind(text, kind)
+    let at = text.indexOf(kind.start)
 
-    if (found) return found
+    while (at >= 0 && at < first) {
+      if (fits(beginsKind(text.slice(at), kind))) first = at
+      const dot = text.indexOf('.', at)
+
+      at = dot < 0 ? -1 : text.indexOf(kind.start, dot)
+    }
   }
+  // The text may also end partway into a start.
+  for (let at = Math.max(0, text.length - LONGEST_START); at < first; at++)
+    if (TOKEN_KINDS.some((kind) => kind.start.startsWith(text.slice(at)))) return at
 
-  return undefined
+  return first
 }
+
+const LONGEST_START = Math.max(...TOKEN_KINDS.map((kind) => kind.start.length))
+const MOST_DOTS = 3
 
 /** The token that the end of `text` cuts off, as far as it came; empty when there is none. */
 export function cutOffToken(text: string): string {
-  for (let at = 0; at < text.length; at++)
-    if ((text[at] === 'e' || text[at] === 'n') && beginsToken(text.slice(at)) === 'part')
-      return text.slice(at)
+  let from = text.length
 
-  return ''
+  for (let dots = 0; from > 0 && /[\w.-]/u.test(text[from - 1]!); from--)
+    if (text[from - 1] === '.' && ++dots > MOST_DOTS) break
+  const run = text.slice(from)
+
+  return run.slice(firstStart(run, run.length, (found) => found === 'part'))
 }
 
 /** The part of a cut-off token that `text` goes on with; empty when `text` is something else. */
 export function goesOnIn(cutOff: string, text: string): string {
-  for (let at = 0; at < cutOff.length; at++)
-    if ((cutOff[at] === 'e' || cutOff[at] === 'n') && beginsToken(cutOff.slice(at) + text))
-      return cutOff.slice(at)
-
-  return ''
+  return cutOff.slice(firstStart(cutOff + text, cutOff.length, (found) => found !== undefined))
 }
