@@ -35,6 +35,12 @@ export type Router<P extends RoutePath, E extends Env> = {
    */
   use<E1 extends Env = E>(middleware: MiddlewareHandler<E1>): void
   /**
+   * The same for one path, relative to the prefix. It runs for every method,
+   * including those no route serves, so it is not the same as passing the
+   * middleware to the route's `handle()`.
+   */
+  use<E1 extends Env = E>(path: RoutePath, middleware: MiddlewareHandler<E1>): void
+  /**
    * Serves a registry route: the method and path come from the route's id, so
    * the call site names the route instead of restating it. Middleware is passed
    * in front of the handler, exactly as with Hono's own methods, and like them
@@ -148,9 +154,10 @@ export function createRouter<const P extends RoutePath, E extends Env>(
 
   return {
     prefix,
-    use(middleware) {
+    use(...args: [MiddlewareHandler] | [RoutePath, MiddlewareHandler]) {
       assertOpen('Middleware is added')
-      app.use('*', middleware)
+      if (args.length === 1) app.use('*', args[0])
+      else app.use(...args)
     },
     handle,
     include(child) {

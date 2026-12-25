@@ -6,6 +6,7 @@ import {
   registerCloudflareAccountRoutes,
   registerCloudflareAdminRoutes,
 } from '@/routes/cloudflare-accounts/account'
+import { createRouter } from '@/routes/registry/router'
 
 import { bindingAccessPrincipals } from './binding-access'
 import { requireCloudflareMemberAccess } from './providers'
@@ -39,9 +40,11 @@ function app(memberAllowList: string[] | undefined, caller: Caller) {
     } as never)
     await next()
   })
-  registerCloudflareAdminRoutes(scoped)
-  scoped.use('*', requireCloudflareMemberAccess())
-  registerCloudflareAccountRoutes(scoped)
+  const router = createRouter('/teams/:teamId/cloudflare-accounts/:accountId', scoped)
+
+  registerCloudflareAdminRoutes(router)
+  router.use(requireCloudflareMemberAccess())
+  registerCloudflareAccountRoutes(router)
 
   return scoped.onError(errorHandler)
 }

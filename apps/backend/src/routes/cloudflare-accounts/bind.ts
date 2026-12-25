@@ -27,8 +27,8 @@ import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings, cloudflarePendingOAuth } from '@/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
 import type { CloudflareAccountBinding } from '@/models'
-import type { Hono } from 'hono'
 
 const accountIdSchema = z
   .string()
@@ -75,8 +75,10 @@ const startOAuthSchema = z
   })
   .strict()
 
-export function registerCloudflareBindRoutes(routes: Hono<{ Variables: TeamAuthVariables }>): void {
-  routes.get('/', async (c) => {
+export function registerCloudflareBindRoutes(
+  router: Router<'/teams/:teamId/cloudflare-accounts', { Variables: TeamAuthVariables }>,
+): void {
+  router.handle('teams.cloudflareAccounts.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne(
       { _id: teamId },
@@ -88,79 +90,84 @@ export function registerCloudflareBindRoutes(routes: Hono<{ Variables: TeamAuthV
     })
   })
 
-  routes.post('/', requireTeamRole('ADMINISTRATOR'), zv('json', bindSchema), async (c) => {
-    const { accountId, apiKey } = c.req.valid('json')
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+  router.handle(
+    'teams.cloudflareAccounts.create',
+    requireTeamRole('ADMINISTRATOR'),
+    zv('json', bindSchema),
+    async (c) => {
+      const { accountId, apiKey } = c.req.valid('json')
+      const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
-    const existing = await findCloudflareAccount(teamId, accountId)
+      const existing = await findCloudflareAccount(teamId, accountId)
 
-    if (existing) {
-      throw new AppError(
-        409,
-        'cloudflare_account_already_bound',
-        `Cloudflare account ${accountId} is already bound`,
-      )
-    }
-    // After the duplicate check (re-binding a known account adds no
-    // environment) but before the credential round trips.
+      if (existing) {
+        throw new AppError(
+          409,
+          'cloudflare_account_already_bound',
+          `Cloudflare account ${accountId} is already bound`,
+        )
+      }
+      // After the duplicate check (re-binding a known account adds no
+      // environment) but before the credential round trips.
 
-    let verified
+      let verified
 
-    try {
-      verified = await verifyCloudflareAccount({
+      try {
+        verified = await verifyCloudflareAccount({
+          accountId,
+          apiKey,
+        })
+      } catch (e) {
+        throw new AppError(
+          400,
+          'invalid_cloudflare_credentials',
+          e instanceof Error ? e.message : 'Cloudflare credentials could not be verified',
+        )
+      }
+      if (verified.accountId.toLowerCase() !== accountId) {
+        throw new AppError(
+          400,
+          'cloudflare_account_mismatch',
+          `Cloudflare returned account ${verified.accountId}, expected ${accountId}`,
+        )
+      }
+
+      const binding: CloudflareAccountBinding = {
+        id: new ObjectId(),
         accountId,
-        apiKey,
-      })
-    } catch (e) {
-      throw new AppError(
-        400,
-        'invalid_cloudflare_credentials',
-        e instanceof Error ? e.message : 'Cloudflare credentials could not be verified',
+        accountName: verified.accountName,
+        authType: 'api_token',
+        encryptedApiKey: encryptCloudflareApiKey(apiKey),
+        createdAt: new Date(),
+        access: await newBindingAccess(c),
+      }
+
+      const inserted = await appendEnvironmentBinding(
+        teamId,
+        { 'cloudflareAccounts.accountId': { $ne: accountId } },
+        {
+          $push: { cloudflareAccounts: binding },
+          $set: { updatedAt: binding.createdAt },
+        },
       )
-    }
-    if (verified.accountId.toLowerCase() !== accountId) {
-      throw new AppError(
-        400,
-        'cloudflare_account_mismatch',
-        `Cloudflare returned account ${verified.accountId}, expected ${accountId}`,
-      )
-    }
 
-    const binding: CloudflareAccountBinding = {
-      id: new ObjectId(),
-      accountId,
-      accountName: verified.accountName,
-      authType: 'api_token',
-      encryptedApiKey: encryptCloudflareApiKey(apiKey),
-      createdAt: new Date(),
-      access: await newBindingAccess(c),
-    }
+      if (!inserted) {
+        throw new AppError(
+          409,
+          'cloudflare_account_already_bound',
+          `Cloudflare account ${accountId} is already bound`,
+        )
+      }
 
-    const inserted = await appendEnvironmentBinding(
-      teamId,
-      { 'cloudflareAccounts.accountId': { $ne: accountId } },
-      {
-        $push: { cloudflareAccounts: binding },
-        $set: { updatedAt: binding.createdAt },
-      },
-    )
-
-    if (!inserted) {
-      throw new AppError(
-        409,
-        'cloudflare_account_already_bound',
-        `Cloudflare account ${accountId} is already bound`,
-      )
-    }
-
-    return c.json(publicView(binding), 201)
-  })
+      return c.json(publicView(binding), 201)
+    },
+  )
 
   // Begin the "Connect with Cloudflare" OAuth flow. Returns an authorize URL the
   // desktop opens in a browser; Cloudflare redirects back to /cloudflare-app/setup
   // which finishes the bind and deep-links to the desktop.
-  routes.post(
-    '/start-oauth',
+  router.handle(
+    'teams.cloudflareAccounts.startOauth.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', startOAuthSchema),
     async (c) => {
@@ -206,16 +213,20 @@ export function registerCloudflareBindRoutes(routes: Hono<{ Variables: TeamAuthV
   )
 
   // Cancel a pending grant (desktop dialog dismissed before approval). Idempotent.
-  routes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const state = c.req.param('state')
+  router.handle(
+    'teams.cloudflareAccounts.startOauth.delete',
+    requireTeamRole('ADMINISTRATOR'),
+    async (c) => {
+      const state = c.req.param('state')
 
-    if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
-      throw new AppError(400, 'invalid_state', 'Invalid state token')
-    }
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+      if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
+        throw new AppError(400, 'invalid_state', 'Invalid state token')
+      }
+      const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
-    await cloudflarePendingOAuth().deleteOne({ _id: state, teamId })
+      await cloudflarePendingOAuth().deleteOne({ _id: state, teamId })
 
-    return c.body(null, 204)
-  })
+      return c.body(null, 204)
+    },
+  )
 }

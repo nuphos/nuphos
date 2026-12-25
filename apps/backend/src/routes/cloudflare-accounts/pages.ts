@@ -21,8 +21,7 @@ import {
   parseNameParam,
 } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const pagesDeploymentSchema = z
   .object({ branch: z.string().trim().min(1).max(256).optional() })
@@ -30,24 +29,22 @@ const pagesDeploymentSchema = z
 
 const pagesDomainSchema = z.object({ name: z.string().trim().min(1).max(256) }).strict()
 
-export function registerCloudflarePagesRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/pages/projects', async (c) => {
+export function registerCloudflarePagesRoutes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.pages.projects.list', async (c) => {
     const projects = await listPagesProjects(await accountHandleFor(c))
 
     return c.json({ projects })
   })
 
-  accountScoped.get('/pages/projects/:projectName', async (c) => {
+  router.handle('teams.cloudflareAccounts.pages.projects.get', async (c) => {
     const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
     const project = await getPagesProject(await accountHandleFor(c), projectName)
 
     return c.json(project)
   })
 
-  accountScoped.delete(
-    '/pages/projects/:projectName',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
@@ -58,15 +55,15 @@ export function registerCloudflarePagesRoutes(
     },
   )
 
-  accountScoped.get('/pages/projects/:projectName/deployments', async (c) => {
+  router.handle('teams.cloudflareAccounts.pages.projects.deployments.list', async (c) => {
     const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
     const deployments = await listPagesDeployments(await accountHandleFor(c), projectName)
 
     return c.json({ deployments })
   })
 
-  accountScoped.post(
-    '/pages/projects/:projectName/deployments',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.deployments.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', pagesDeploymentSchema),
     async (c) => {
@@ -81,8 +78,8 @@ export function registerCloudflarePagesRoutes(
     },
   )
 
-  accountScoped.post(
-    '/pages/projects/:projectName/deployments/:deploymentId/retry',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.deployments.retry.create',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
@@ -97,8 +94,8 @@ export function registerCloudflarePagesRoutes(
     },
   )
 
-  accountScoped.post(
-    '/pages/projects/:projectName/deployments/:deploymentId/rollback',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.deployments.rollback.create',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
@@ -113,7 +110,7 @@ export function registerCloudflarePagesRoutes(
     },
   )
 
-  accountScoped.get('/pages/projects/:projectName/deployments/:deploymentId/logs', async (c) => {
+  router.handle('teams.cloudflareAccounts.pages.projects.deployments.logs.list', async (c) => {
     const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
     const deploymentId = parseCloudflareIdParam(c.req.param('deploymentId'), 'deploymentId')
     const logs = await getPagesDeploymentLogs(await accountHandleFor(c), projectName, deploymentId)
@@ -121,15 +118,15 @@ export function registerCloudflarePagesRoutes(
     return c.json({ logs })
   })
 
-  accountScoped.get('/pages/projects/:projectName/domains', async (c) => {
+  router.handle('teams.cloudflareAccounts.pages.projects.domains.list', async (c) => {
     const projectName = parseNameParam(c.req.param('projectName'), 'projectName')
     const domains = await listPagesDomains(await accountHandleFor(c), projectName)
 
     return c.json({ domains })
   })
 
-  accountScoped.post(
-    '/pages/projects/:projectName/domains',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.domains.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', pagesDomainSchema),
     async (c) => {
@@ -141,8 +138,8 @@ export function registerCloudflarePagesRoutes(
     },
   )
 
-  accountScoped.delete(
-    '/pages/projects/:projectName/domains/:domainName',
+  router.handle(
+    'teams.cloudflareAccounts.pages.projects.domains.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const projectName = parseNameParam(c.req.param('projectName'), 'projectName')

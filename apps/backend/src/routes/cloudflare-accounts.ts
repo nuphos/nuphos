@@ -12,29 +12,38 @@ import { registerCloudflarePagesRoutes } from '@/routes/cloudflare-accounts/page
 import { registerCloudflareR2Routes } from '@/routes/cloudflare-accounts/r2'
 import { registerCloudflareR2ObjectRoutes } from '@/routes/cloudflare-accounts/r2-objects'
 import { registerCloudflareWorkerRoutes } from '@/routes/cloudflare-accounts/workers'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CloudflareAccountVariables, TeamAuthVariables } from '@/middleware/auth'
 
 export { publicView } from '@/routes/cloudflare-accounts/bind'
 
-export const cloudflareAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/cloudflare-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-registerCloudflareBindRoutes(cloudflareAccountsRoutes)
+registerCloudflareBindRoutes(router)
 
-const accountScoped = new Hono<{ Variables: CloudflareAccountVariables }>()
+const account = createRouter(
+  '/teams/:teamId/cloudflare-accounts/:accountId',
+  new Hono<{ Variables: CloudflareAccountVariables }>(),
+)
 
-accountScoped.use('*', requireCloudflareAccount())
-registerCloudflareAdminRoutes(accountScoped)
+account.use(requireCloudflareAccount())
+registerCloudflareAdminRoutes(account)
 // Registered after the admin routes, so it guards only the routes below,
 // which all act with the account's credentials.
-accountScoped.use('*', requireCloudflareMemberAccess())
+account.use(requireCloudflareMemberAccess())
 
-registerCloudflareAccountRoutes(accountScoped)
-registerCloudflareWorkerRoutes(accountScoped)
-registerCloudflareR2Routes(accountScoped)
-registerCloudflareR2ObjectRoutes(accountScoped)
-registerCloudflarePagesRoutes(accountScoped)
-registerCloudflareD1Routes(accountScoped)
-registerCloudflareKvRoutes(accountScoped)
+registerCloudflareAccountRoutes(account)
+registerCloudflareWorkerRoutes(account)
+registerCloudflareR2Routes(account)
+registerCloudflareR2ObjectRoutes(account)
+registerCloudflarePagesRoutes(account)
+registerCloudflareD1Routes(account)
+registerCloudflareKvRoutes(account)
 
-cloudflareAccountsRoutes.route('/:accountId', accountScoped)
+router.include(account)
+
+export const cloudflareAccountsRoutes = router.mount()
