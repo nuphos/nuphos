@@ -31,13 +31,15 @@ const wrapped = (ServerName) => ({
   announce: true,
 })
 
-/** CodeBuddy keeps the tool's name in `_meta`, on the call and on the request. */
-const namedInMeta = (toolName) => ({
-  title: HOST_TOOL,
-  rawInput,
-  _meta: { 'codebuddy.ai/toolName': toolName },
-  announce: true,
-})
+/** CodeBuddy keeps the called name in `_meta`, and asks without a title. */
+const codebuddy = (toolName, input = rawInput, title = toolName) => {
+  const call = { rawInput: input, _meta: { 'codebuddy.ai/toolName': toolName } }
+
+  return { ...call, announce: { ...call, title, kind: 'other' } }
+}
+
+/** It runs a deferred tool, as every MCP tool is by default, through its own wrapper. */
+const deferred = (toolName) => codebuddy('DeferExecuteTool', { toolName, params: rawInput })
 
 /** Calls whose title reads like a Nuphos host tool, by what runs: `E2E_PERMISSION_NAMED:<key>`. */
 const hostTitledCalls = {
@@ -47,8 +49,10 @@ const hostTitledCalls = {
   claude: named(HOST_TOOL),
   antigravity: wrapped('nuphos-tools'),
   otherServer: wrapped('other-server'),
-  codebuddy: namedInMeta(HOST_TOOL),
-  codebuddyShell: { ...namedInMeta('Bash'), kind: 'execute' },
+  codebuddy: deferred(HOST_TOOL),
+  codebuddyShell: codebuddy('Bash', rawInput, HOST_TOOL),
+  codebuddyOther: deferred('mcp__other-server__local_exec'),
+  codebuddyShared: codebuddy('mcp__nuphos_tools__local_exec'),
   unannounced: { title: HOST_TOOL, name: HOST_TOOL, rawInput },
   codex: {
     announce: {

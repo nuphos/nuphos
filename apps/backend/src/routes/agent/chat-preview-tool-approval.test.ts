@@ -12,7 +12,20 @@ type Payload = { title?: string; name?: string; rawInput?: unknown; _meta?: unkn
 const HOST_TOOL = 'mcp__nuphos-tools__local_exec'
 const command = { command: 'uname -a' }
 const claude = (toolName: string) => ({ claudeCode: { toolName } })
-const codebuddy = (toolName: string) => ({ 'codebuddy.ai/toolName': toolName })
+// CodeBuddy asks without a title, and runs a deferred tool through its own wrapper.
+const codebuddy = (toolName: string, rawInput?: unknown) => ({
+  ...(rawInput === undefined ? {} : { rawInput }),
+  _meta: { 'codebuddy.ai/toolName': toolName },
+})
+const deferred = (toolName: unknown, params: unknown = command) =>
+  codebuddy('DeferExecuteTool', { toolName, params })
+/** The updates CodeBuddy sends before it asks: the input arrives in pieces. */
+const announcedAs = (call: Payload, title: string, partial: unknown = {}) => [
+  { ...call, title, rawInput: {} },
+  { ...call, rawInput: partial },
+  call,
+  { ...call, title },
+]
 const codexCall = {
   title: 'mcp.nuphos-tools.local_exec',
   rawInput: { server: 'nuphos-tools', tool: 'local_exec', arguments: command },
@@ -97,18 +110,6 @@ describe("a call is approved by its tool's real name, not by its title", () => {
     },
   )
 
-  test.each(['Bash', 'Agent', 'mcp__other-server__local_exec'])(
-    "asks about CodeBuddy's %s titled like a host tool",
-    async (name) => {
-      const call = { title: HOST_TOOL, rawInput: command, _meta: codebuddy(name) }
-
-      expect(await ask(call)).toEqual(card)
-      expect(await ask({}, [call])).toEqual(card)
-      // The name it keeps in `_meta` counts, not another one beside it.
-      expect(await ask({ ...call, name: HOST_TOOL })).toEqual(card)
-    },
-  )
-
   test('asks when only a title says it is a host tool', async () => {
     const call = { title: HOST_TOOL, rawInput: command }
 
@@ -168,6 +169,50 @@ describe("Antigravity's wrapper name does not stand for another tool", () => {
   })
 })
 
+describe("CodeBuddy's calls are known by the tool they run", () => {
+  const hostCall = deferred(HOST_TOOL)
+
+  test.each([
+    ['its shell', codebuddy('Bash', command)],
+    ['a deferred tool of its own', deferred('CronCreate')],
+    ["another server's tool", codebuddy('mcp__other_server__local_exec', command)],
+    ["another server's deferred tool", deferred('mcp__other-server__local_exec')],
+    // Servers `nuphos-tools` and `nuphos_tools` both get this name, and the request is the same.
+    ['a name two servers can share', codebuddy('mcp__nuphos_tools__local_exec', command)],
+    ['a deferred name two servers can share', deferred('mcp__nuphos_tools__local_exec')],
+    ['a wrapped call without a tool', deferred(undefined)],
+    ['a wrapped call whose tool is not a name', deferred([HOST_TOOL])],
+    ['a wrapped call without its input', codebuddy('DeferExecuteTool', { toolName: HOST_TOOL })],
+    ["the same input under another tool's name", codebuddy('Bash', hostCall.rawInput)],
+    [
+      "the wrapper's name outside its own field",
+      { ...hostCall, _meta: claude('DeferExecuteTool') },
+    ],
+    ['the wrapper as a plain name', { name: 'DeferExecuteTool', rawInput: hostCall.rawInput }],
+  ] as [string, Payload][])('asks about %s', async (_call, call) => {
+    expect(await ask(call)).toEqual(card)
+    expect(await ask(call, announcedAs(call, HOST_TOOL))).toEqual(card)
+    // What the request itself says it runs counts, not what the call was announced as.
+    expect(await ask(call, [hostCall])).toEqual(card)
+  })
+
+  test('asks when only its title says which tool the wrapper runs', async () => {
+    const call = { ...codebuddy('DeferExecuteTool'), title: HOST_TOOL }
+
+    expect(await ask(call)).toEqual(card)
+    expect(await ask({}, [call])).toEqual(card)
+  })
+
+  test('a host tool keeps its one card', async () => {
+    const announced = announcedAs(hostCall, 'DeferExecuteTool', { toolName: 'mcp__nuphos' })
+
+    expect(await ask(hostCall)).toEqual(noSecondCard)
+    expect(await ask(hostCall, announced)).toEqual(noSecondCard)
+    // A later update carries the wrapper's name alone.
+    expect(await ask({}, [...announced, codebuddy('DeferExecuteTool')])).toEqual(noSecondCard)
+  })
+})
+
 describe('a real host tool keeps its one card', () => {
   test.each([
     ['Claude Code', { title: HOST_TOOL, name: HOST_TOOL, rawInput: command }, []],
@@ -195,12 +240,6 @@ describe('a real host tool keeps its one card', () => {
       {},
       [antigravityCall, later],
     ]),
-    ['CodeBuddy', { title: 'Run a command', rawInput: command, _meta: codebuddy(HOST_TOOL) }, []],
-    [
-      'CodeBuddy, named only when announced',
-      { title: 'Run a command', rawInput: command },
-      [{ title: 'Run a command', rawInput: command, _meta: codebuddy(HOST_TOOL) }],
-    ],
     [
       'Copilot',
       { title: HOST_TOOL, name: HOST_TOOL, rawInput: command },
@@ -233,6 +272,17 @@ describe('an automatic turn that a channel woke', () => {
       expect(await ask(titled, [], ['woke-1'])).toEqual(denied)
     },
   )
+
+  test('reads that channel and no other through the wrapper CodeBuddy uses', async () => {
+    expect(await ask(deferred(title, rawInput), [], ['woke-1'])).toEqual(noSecondCard)
+    expect(await ask(deferred(title, { channelId: 'other' }), [], ['woke-1'])).toEqual(denied)
+    expect(
+      await ask(deferred('mcp__nuphos_tools__channel_read', rawInput), [], ['woke-1']),
+    ).toEqual(denied)
+    expect(
+      await ask({ ...codebuddy('DeferExecuteTool'), title, rawInput }, [], ['woke-1']),
+    ).toEqual(denied)
+  })
 
   test('does not run another tool titled like that read', async () => {
     expect(await ask({ title, name: 'Bash', rawInput }, [], ['woke-1'])).toEqual(denied)

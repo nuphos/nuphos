@@ -191,15 +191,37 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 const claudeCodeMeta = (payload: Record<string, unknown>) =>
   asRecord(asRecord(payload._meta).claudeCode)
 
+const CODEBUDDY_NAME = 'codebuddy.ai/toolName'
+const DEFER_WRAPPER = 'DeferExecuteTool'
+
+// CodeBuddy runs a deferred MCP tool as `DeferExecuteTool` with `{ toolName, params }`. The registered
+// id in there names one server. A name with `_` for `-`, as in its direct calls, can be another
+// server's (`nuphos_tools`), so it stays as sent and is not read as ours.
+function asDeferredCall(payload: Record<string, unknown>): Record<string, unknown> {
+  const meta = asRecord(payload._meta)
+  const { toolName, params } = asRecord(payload.rawInput)
+
+  if (meta[CODEBUDDY_NAME] !== DEFER_WRAPPER || params === undefined) return payload
+  if (typeof toolName !== 'string' || !toolName.startsWith('mcp__')) return payload
+  const _meta = { ...meta, [CODEBUDDY_NAME]: toolName }
+
+  return { ...payload, title: toolName, rawInput: params, _meta }
+}
+
 /** The tool's name where Claude Code or CodeBuddy keeps it, in `_meta`. */
-const metaToolName = (payload: Record<string, unknown>): unknown =>
-  claudeCodeMeta(payload).toolName ?? asRecord(payload._meta)['codebuddy.ai/toolName']
+function metaToolName(payload: Record<string, unknown>): unknown {
+  const name = claudeCodeMeta(payload).toolName ?? asRecord(payload._meta)[CODEBUDDY_NAME]
+  // A finished call repeats only the wrapper's name; the tool it ran is already known.
+  const bare = payload.title === undefined && payload.rawInput === undefined
+
+  return name === DEFER_WRAPPER && bare ? undefined : name
+}
 
 export function parseToolUpdate(
   toolCallId: string,
   codexOrClaudeUpdate: Record<string, unknown>,
 ): PreviewAgentUpdate {
-  const updatePayload = asClaudeCodeMcpCall(codexOrClaudeUpdate)
+  const updatePayload = asClaudeCodeMcpCall(asDeferredCall(codexOrClaudeUpdate))
   const contentText = extractToolContentText(updatePayload.content)
   const terminalId = extractTerminalId(updatePayload.content)
   const rawTitle = typeof updatePayload.title === 'string' ? updatePayload.title : ''
