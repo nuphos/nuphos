@@ -88,7 +88,7 @@ sudo loginctl enable-linger "$USER"
 
 ## 在 Docker 中執行
 
-`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.115-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
+`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.118-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
 
 <Steps>
   <Step title="儲存權杖">
@@ -104,7 +104,7 @@ sudo loginctl enable-linger "$USER"
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.115-claude-code
+      ghcr.io/nuphos/runtime:0.1.118-claude-code
     ```
 
     容器會把自己的登入狀態儲存在 `nuphos-runtime-home` 磁碟區中，所以重新啟動後會自動重新連線。請把權杖留在 `nuphos.env` 中：它只會使用一次，但沒有它而啟動的容器會忘記自己的登入狀態。
