@@ -6,11 +6,7 @@ import { personalCredentialsChanged } from '../../lib/query/account'
 import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
-import {
-  customMcpCallbackFailureReason,
-  customMcpRegistrationToast,
-  customMcpSignInFailureReason,
-} from './customMcpSignInError'
+import { customMcpSignInFailureReason } from './customMcpSignInError'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
@@ -152,62 +148,29 @@ export function isRobinhoodConnectorEnabled(
   return env.VITE_ROBINHOOD_MCP_ENABLED === 'true'
 }
 
-function toastSignInFailure(err: unknown, reason: string | undefined): void {
-  const title = t("Sign-in didn't finish. Try again.")
-  const registration = customMcpRegistrationToast(err)
-
-  if (registration) {
-    const { description, redirectUri } = registration
-
-    toast.error(title, description, {
-      action: { label: t('Copy redirect URL'), onClick: () => void copyRedirectUrl(redirectUri) },
-    })
-  } else if (reason) toast.error(title, reason)
-  else toast.apiError(title, err)
-}
-
-async function copyRedirectUrl(redirectUri: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(redirectUri)
-    toast.success(t('Copied'))
-  } catch {
-    toast.error(t('Could not copy'), t('Clipboard was blocked.'))
-  }
-}
-
 /** Starts browser sign-in for a team's OAuth custom MCP server. */
-export type CustomMcpSignInResult =
-  | { ok: true }
-  | {
-      ok: false
-      code?: string
-      reason?: string
-      registration?: { description: string; redirectUri: string }
-    }
+export type CustomMcpSignInResult = { ok: true } | { ok: false; reason?: string }
 
 export async function connectCustomMcpServer(
   teamId: string,
   serverId: string,
-  options?: { silent?: boolean; cancelled?: () => boolean },
+  options?: { silent?: boolean },
 ): Promise<CustomMcpSignInResult> {
   try {
     const { authorizeUrl } = await api.atlasStartMcpServerOAuth(teamId, serverId)
 
-    // Whoever stopped waiting does not want a browser window a few seconds later.
-    if (!options?.cancelled?.()) await api.appOpenExternal(authorizeUrl)
+    await api.appOpenExternal(authorizeUrl)
 
     return { ok: true }
   } catch (err) {
     const reason = customMcpSignInFailureReason(err)
 
-    if (!options?.silent) toastSignInFailure(err, reason)
-
-    return {
-      ok: false,
-      code: parseAtlasError(err).code,
-      reason,
-      registration: customMcpRegistrationToast(err),
+    if (!options?.silent) {
+      if (reason) toast.error(t("Sign-in didn't finish. Try again."), reason)
+      else toast.apiError(t("Sign-in didn't finish. Try again."), err)
     }
+
+    return { ok: false, reason }
   }
 }
 
@@ -223,9 +186,7 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
 
     window.dispatchEvent(event)
     if (error) {
-      if (!event.defaultPrevented) {
-        toast.error(t("Sign-in didn't finish. Try again."), customMcpCallbackFailureReason(error))
-      }
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
 
       return
     }
