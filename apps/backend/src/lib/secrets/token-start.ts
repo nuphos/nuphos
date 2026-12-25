@@ -1,7 +1,13 @@
 // Where a token may begin. A word boundary is not enough: callers also scan JSON-encoded text
 // and URLs, where the escape in front of a token ends in a letter or digit (`\n`, `\u000b`,
 // `%3D`, `%253D`) and hides the boundary its decoded form has.
-const AFTER_ESCAPE = String.raw`(?<=\\[bfnrt]|\\u[0-9A-Fa-f]{4}|%(?:25)?[0-9A-Fa-f]{2})`
+const ESCAPES = String.raw`\\[bfnrt]|\\u[0-9A-Fa-f]{4}|%(?:25)?[0-9A-Fa-f]{2}`
+const AFTER_ESCAPE = `(?<=${ESCAPES})`
+
+const ESCAPE_ENDING = String.raw`(?:\\(?:u[0-9A-Fa-f]{0,3})?|%(?:25)?[0-9A-Fa-f]?)$`
+
+/** The escapes AFTER_ESCAPE reads, or as much of one as ends the text. */
+export const ESCAPE_SO_FAR = new RegExp(`${ESCAPE_ENDING}|${ESCAPES}`, 'g')
 
 /** The longest escape AFTER_ESCAPE reads, for a scan that has to keep what came before. */
 export const ESCAPE_CHARS = 6

@@ -558,11 +558,17 @@ test('a key without a digit is replaced before many invisible characters', () =>
 
 test('a value is replaced when a key in front of its name was replaced with the name', () => {
   const value = 'wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab'
-  const keys = [`sk-${'A1'.repeat(15)}`, `secretaccesskey=${'A1'.repeat(20)}`]
+  // An invisible character, or one that the key may itself hold, joins the two.
+  const keys = [
+    `sk-${'A1'.repeat(15)}\u200B`,
+    `sk-${'A1'.repeat(15)}-`,
+    `secretaccesskey=${'A1'.repeat(20)}\u200B`,
+    `secretaccesskey=${'A1'.repeat(20)}/`,
+  ]
 
   for (const key of keys) {
     for (const between of [' = ', '=', '": "', `${' '.repeat(70)}= `]) {
-      const text = `${key}\u200Baws_secret_access_key${between}`
+      const text = `${key}aws_secret_access_key${between}`
 
       for (const pieces of [[text], [text.slice(0, 60), text.slice(60)], text.split('')]) {
         for (const tool of [false, true]) {
@@ -573,24 +579,55 @@ test('a value is replaced when a key in front of its name was replaced with the 
           live.push(value)
           live.push(' done')
 
-          expect(live.end()).not.toContain(value.slice(-9))
+          const shown = live.end()
+
+          expect(shown).not.toContain(value.slice(-9))
+          // The stored transcript scans what was shown.
+          expect(redactTokenShapesSync(shown)).not.toContain(value.slice(-9))
         }
       }
     }
   }
 })
 
-test('a key is replaced after a written-out line break that a tool call splits', () => {
-  for (const key of [`sk-${'A1'.repeat(15)}`, `aws_secret_access_key=${'A1'.repeat(20)}`]) {
+test('a key is replaced after an escape that a tool call splits', () => {
+  for (const escape of ['\\n', '\\u003d', '%3D', '%253D']) {
+    for (const key of [`sk-${'A1'.repeat(15)}`, `aws_secret_access_key=${'A1'.repeat(20)}`]) {
+      for (let at = 1; at < escape.length; at++) {
+        const rest = `${escape.slice(at)}${key} done`
+
+        for (const pieces of [[rest], rest.split('')]) {
+          for (const tools of [1, 2]) {
+            const live = stream()
+
+            live.push(`first${escape.slice(0, at)}`)
+            live.tool()
+            pieces.forEach((piece, index) => {
+              if (index > 0 && index < tools) live.tool()
+              live.push(piece)
+            })
+
+            expect(live.end()).not.toContain('A1A1')
+          }
+        }
+      }
+    }
+  }
+})
+
+test('a value is replaced when a tool call splits its name behind another value', () => {
+  const value = 'wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab'
+  const start = `aws_session_token=${'A1'.repeat(10)}/`
+  const text = `${start}aws_secret_access_key = ${value} done`
+
+  for (let at = start.length; at < text.length - 5; at++) {
     const live = stream()
 
-    live.push('first line\\')
+    live.push(text.slice(0, at))
     live.tool()
-    live.push(`n${key} done`)
+    live.push(text.slice(at))
 
-    expect(live.end()).toMatch(
-      /^first line\\n(?:aws_secret_access_key=)?\[REDACTED:[a-z-]+\] done$/,
-    )
+    expect(live.end()).not.toContain(value.slice(-9))
   }
 })
 

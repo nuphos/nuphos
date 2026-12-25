@@ -7,7 +7,7 @@ import { ARRIVING_TOKENS } from './nuphos-rule'
 import { findTokenShapesSync, replaceFindings } from './scan'
 import { mergeFindings } from './scan-merge'
 import { scanView, shortenBlanks, withoutHidden } from './scan-view'
-import { atTokenStart, opened } from './token-start'
+import { atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
 
 import type { ScanView } from './scan-view'
 
@@ -65,10 +65,11 @@ const NAME_ENDING: Ending = {
     ),
   ),
 }
-// Such a name with what follows it so far, or as much of it as ends the text.
+// Such a name with what follows it so far, or as much of it as ends the text. Another name may
+// begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$`,
+    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
     'gi',
   ),
 )
@@ -163,9 +164,23 @@ export function shownContext(shown: string, scanned = shown): string {
 function nameGoesOn(before: string, text: string): boolean {
   const shown = shownContext(before)
   const end = shown.length
-  const names = Array.from((shown + text).matchAll(NAME_SO_FAR))
 
-  return names.some((name) => name.index < end && name.index + name[0].length > end)
+  for (const name of (shown + text).matchAll(NAME_SO_FAR)) {
+    if (name.index >= end) return false
+    if (name.index + (name[1] ?? '').length > end) return true
+  }
+
+  return false
+}
+
+/** Whether an escape, after which a key may begin, stands partly in `before` and in `text`. */
+function escapeGoesOn(before: string, text: string): boolean {
+  const start = before.slice(-ESCAPE_CHARS)
+  const escapes = Array.from((start + text.slice(0, ESCAPE_CHARS)).matchAll(ESCAPE_SO_FAR))
+
+  return escapes.some(
+    ({ index, 0: escape }) => index < start.length && index + escape.length > start.length,
+  )
 }
 
 /** Whether `before` ends partway into a PEM block's first words and `text` goes on with them. */
@@ -185,17 +200,14 @@ function pemGoesOn(before: string, text: string): boolean {
 export function shapeGoesOn(before: string, text: string): boolean {
   const all = before + text
   const { text: shown, pending } = redactArrivingShapes(all)
-  const seen = [withoutHidden(before), withoutHidden(text)] as const
+  const goesOn = (from: string, to: string) =>
+    nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to)
 
   return (
     pending <= before.length ||
     !shown.startsWith(before) ||
-    // A written-out line break, after which a key may begin.
-    (before.endsWith('\\') && /^[nrt]/.test(text)) ||
-    nameGoesOn(before, text) ||
-    pemGoesOn(before, text) ||
-    nameGoesOn(...seen) ||
-    pemGoesOn(...seen)
+    goesOn(before, text) ||
+    goesOn(withoutHidden(before), withoutHidden(text))
   )
 }
 
