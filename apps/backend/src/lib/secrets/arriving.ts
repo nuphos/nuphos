@@ -174,9 +174,20 @@ function arrivingInView(text: string, view: ScanView): number {
 export function redactArrivingShapes(text: string): { text: string; pending: number } {
   const view = scanView(text)
   const start = arrivingStart(text)
-  // An invisible character may stand inside a key, or be all that parts it from a word.
-  const cut = view ? Math.min(start, arrivingInView(text, view)) : start
-  const shown = redactTokenShapesSync(text.slice(0, cut))
+  const upTo = (cut: number) => {
+    const shown = redactTokenShapesSync(text.slice(0, cut))
 
-  return { text: shown + text.slice(cut), pending: shown.length }
+    return { text: shown + text.slice(cut), pending: shown.length }
+  }
+
+  if (!view) return upTo(start)
+  // An invisible character may stand inside a key, or be all that parts it from a word.
+  const inView = arrivingInView(text, view)
+  const first = upTo(Math.min(start, inView))
+
+  // A key around the invisible character is complete, and what follows only looks like a start.
+  if (start < inView && !redactTokenShapesSync(text).startsWith(first.text.slice(0, first.pending)))
+    return upTo(inView)
+
+  return first
 }

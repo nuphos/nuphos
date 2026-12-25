@@ -244,6 +244,16 @@ test.each(KEYS)('%s: a key next to or around an invisible character is replaced'
   }
 })
 
+test('a key around an invisible character is replaced when its end looks like another key', () => {
+  const key = `sb_secret_${body(17)}\u200BIQoJb3JpZ2lu`
+
+  for (let at = 11; at <= key.length; at++) {
+    const shown = streamed([key.slice(0, at), key.slice(at), '+', ' done'])
+
+    expect(shown).toBe(redactTokenShapesSync(`${key}+ done`))
+  }
+})
+
 test('random splits of keys among text show what a whole scan shows', () => {
   let seed = 7
   const random = (below: number) => {
