@@ -10,6 +10,7 @@ import { runAntigravityLogin } from '../../../../runtime/image/antigravity-login
 import { agentCliEnv } from './config.ts'
 
 const WHERE = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']
+const RECORD = [...WHERE, 'SSH_CLIENT']
 
 /**
  * A stand-in `agy` that records where it was told to keep its files, then exits 0. It is a copy
@@ -17,7 +18,7 @@ const WHERE = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']
  * the check pass) are the recorder: a `.cmd` cannot be spawned directly on Windows.
  */
 function fakeAgy(directory: string, dump: string) {
-  const recorder = `require('node:fs').appendFileSync(${JSON.stringify(dump)}, JSON.stringify(Object.fromEntries(${JSON.stringify(WHERE)}.map((key) => [key, process.env[key] ?? null]))) + '\\n')\n`
+  const recorder = `require('node:fs').appendFileSync(${JSON.stringify(dump)}, JSON.stringify(Object.fromEntries(${JSON.stringify(RECORD)}.map((key) => [key, process.env[key] ?? null]))) + '\\n')\n`
 
   for (const name of ['acp', 'models']) writeFileSync(path.join(directory, name), recorder)
   const file = path.join(directory, process.platform === 'win32' ? 'agy.exe' : 'agy')
@@ -81,4 +82,7 @@ test('the Antigravity sign-in and the host check look for the token in the same 
     Object.fromEntries(WHERE.map((key) => [key, status?.[key]])),
     Object.fromEntries(WHERE.map((key) => [key, signIn?.[key]])),
   )
+  // The sign-in tells agy not to open its own browser under the runtime's isolated USERPROFILE.
+  assert.equal(signIn?.SSH_CLIENT, 'nuphos')
+  assert.equal(status?.SSH_CLIENT, null)
 })
