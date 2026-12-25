@@ -31,13 +31,10 @@ import {
   tailscaleDevicesResponseSchema,
 } from './provider-schemas'
 
-import type { ApiOperation } from '../registry'
+import type { ApiOperations } from '../registry'
 
-export const infraCredentialOperations = [
-  {
-    operationId: 'teams.linodeAccounts.list',
-    method: 'get',
-    path: '/teams/{teamId}/linode-accounts',
+export const infraCredentialOperations = {
+  'teams.linodeAccounts.list': {
     tags: ['Linode accounts'],
     summary: 'List bound Linode accounts',
     description:
@@ -46,10 +43,7 @@ export const infraCredentialOperations = [
     pathSchema: teamPathSchema,
     responseSchema: linodeAccountsResponseSchema,
   },
-  {
-    operationId: 'teams.linodeInstances.list',
-    method: 'get',
-    path: '/teams/{teamId}/linode-accounts/{accountId}/instances',
+  'teams.linodeInstances.list': {
     tags: ['Linode accounts'],
     summary: 'List Linode instances',
     description:
@@ -58,10 +52,7 @@ export const infraCredentialOperations = [
     pathSchema: linodeAccountPathSchema,
     responseSchema: linodeInstancesResponseSchema,
   },
-  {
-    operationId: 'teams.linodeLkeClusters.list',
-    method: 'get',
-    path: '/teams/{teamId}/linode-accounts/{accountId}/lke-clusters',
+  'teams.linodeLkeClusters.list': {
     tags: ['Linode accounts'],
     summary: 'List LKE clusters',
     description:
@@ -70,10 +61,7 @@ export const infraCredentialOperations = [
     pathSchema: linodeAccountPathSchema,
     responseSchema: lkeClustersResponseSchema,
   },
-  {
-    operationId: 'teams.hetznerAccounts.list',
-    method: 'get',
-    path: '/teams/{teamId}/hetzner-accounts',
+  'teams.hetznerAccounts.list': {
     tags: ['Hetzner accounts'],
     summary: 'List bound Hetzner accounts',
     description:
@@ -82,10 +70,7 @@ export const infraCredentialOperations = [
     pathSchema: teamPathSchema,
     responseSchema: hetznerAccountsResponseSchema,
   },
-  {
-    operationId: 'teams.hetznerCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/hetzner-accounts/{accountId}/credentials',
+  'teams.hetznerCredentials.get': {
     tags: ['Hetzner accounts'],
     summary: 'Fetch Hetzner credentials',
     description:
@@ -94,10 +79,7 @@ export const infraCredentialOperations = [
     pathSchema: hetznerAccountPathSchema,
     responseSchema: hetznerCredentialsSchema,
   },
-  {
-    operationId: 'teams.hetznerServers.list',
-    method: 'get',
-    path: '/teams/{teamId}/hetzner-accounts/{accountId}/servers',
+  'teams.hetznerServers.list': {
     tags: ['Hetzner accounts'],
     summary: 'List Hetzner servers',
     description:
@@ -106,10 +88,7 @@ export const infraCredentialOperations = [
     pathSchema: hetznerAccountPathSchema,
     responseSchema: hetznerServersResponseSchema,
   },
-  {
-    operationId: 'teams.tailscaleClients.list',
-    method: 'get',
-    path: '/teams/{teamId}/tailscale-clients',
+  'teams.tailscaleClients.list': {
     tags: ['Tailscale clients'],
     summary: 'List bound Tailscale OAuth clients',
     description:
@@ -118,10 +97,7 @@ export const infraCredentialOperations = [
     pathSchema: teamPathSchema,
     responseSchema: tailscaleClientsResponseSchema,
   },
-  {
-    operationId: 'teams.tailscaleDevices.list',
-    method: 'get',
-    path: '/teams/{teamId}/tailscale-clients/{clientId}/devices',
+  'teams.tailscaleDevices.list': {
     tags: ['Tailscale clients'],
     summary: 'List Tailscale devices',
     description: 'List devices in the tailnet associated with a bound Tailscale OAuth client.',
@@ -129,10 +105,7 @@ export const infraCredentialOperations = [
     pathSchema: tailscaleClientPathSchema,
     responseSchema: tailscaleDevicesResponseSchema,
   },
-  {
-    operationId: 'teams.tencentCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/tencent-accounts/{accountId}/credentials',
+  'teams.tencentCredentials.get': {
     tags: ['Tencent accounts'],
     summary: 'Fetch Tencent credentials',
     description:
@@ -141,10 +114,7 @@ export const infraCredentialOperations = [
     pathSchema: tencentAccountPathSchema,
     responseSchema: tencentCredentialsSchema,
   },
-  {
-    operationId: 'teams.tencentClusters.list',
-    method: 'get',
-    path: '/teams/{teamId}/tencent-accounts/{accountId}/clusters',
+  'teams.tencentClusters.list': {
     tags: ['Tencent accounts'],
     summary: 'List TKE clusters',
     description:
@@ -153,10 +123,7 @@ export const infraCredentialOperations = [
     pathSchema: tencentAccountPathSchema,
     responseSchema: tencentClustersResponseSchema,
   },
-  {
-    operationId: 'teams.aliyunCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/aliyun-accounts/{accountId}/credentials',
+  'teams.aliyunCredentials.get': {
     tags: ['Alibaba Cloud accounts'],
     summary: 'Fetch Alibaba Cloud credentials',
     description:
@@ -165,10 +132,7 @@ export const infraCredentialOperations = [
     pathSchema: aliyunAccountPathSchema,
     responseSchema: aliyunCredentialsSchema,
   },
-  {
-    operationId: 'teams.aliyunClusters.list',
-    method: 'get',
-    path: '/teams/{teamId}/aliyun-accounts/{accountId}/clusters',
+  'teams.aliyunClusters.list': {
     tags: ['Alibaba Cloud accounts'],
     summary: 'List ACK clusters',
     description:
@@ -177,10 +141,7 @@ export const infraCredentialOperations = [
     pathSchema: aliyunAccountPathSchema,
     responseSchema: aliyunClustersResponseSchema,
   },
-  {
-    operationId: 'teams.aliyunEcsInstances.list',
-    method: 'get',
-    path: '/teams/{teamId}/aliyun-accounts/{accountId}/ecs-instances',
+  'teams.aliyunEcsInstances.list': {
     tags: ['Alibaba Cloud accounts'],
     summary: 'List ECS instances',
     description:
@@ -189,10 +150,7 @@ export const infraCredentialOperations = [
     pathSchema: aliyunAccountPathSchema,
     responseSchema: aliyunEcsResponseSchema,
   },
-  {
-    operationId: 'teams.aliyunSwasInstances.list',
-    method: 'get',
-    path: '/teams/{teamId}/aliyun-accounts/{accountId}/swas-instances',
+  'teams.aliyunSwasInstances.list': {
     tags: ['Alibaba Cloud accounts'],
     summary: 'List Simple Application Server instances',
     description:
@@ -201,10 +159,7 @@ export const infraCredentialOperations = [
     pathSchema: aliyunAccountPathSchema,
     responseSchema: aliyunSwasResponseSchema,
   },
-  {
-    operationId: 'teams.volcengineCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/volcengine-accounts/{accountId}/credentials',
+  'teams.volcengineCredentials.get': {
     tags: ['Volcengine accounts'],
     summary: 'Get Volcengine credentials',
     description:
@@ -213,10 +168,7 @@ export const infraCredentialOperations = [
     pathSchema: volcengineAccountPathSchema,
     responseSchema: volcengineCredentialsSchema,
   },
-  {
-    operationId: 'teams.volcengineClusters.list',
-    method: 'get',
-    path: '/teams/{teamId}/volcengine-accounts/{accountId}/clusters',
+  'teams.volcengineClusters.list': {
     tags: ['Volcengine accounts'],
     summary: 'List VKE clusters',
     description:
@@ -225,10 +177,7 @@ export const infraCredentialOperations = [
     pathSchema: volcengineAccountPathSchema,
     responseSchema: volcengineClustersResponseSchema,
   },
-  {
-    operationId: 'teams.volcengineEcsInstances.list',
-    method: 'get',
-    path: '/teams/{teamId}/volcengine-accounts/{accountId}/ecs-instances',
+  'teams.volcengineEcsInstances.list': {
     tags: ['Volcengine accounts'],
     summary: 'List ECS instances',
     description: 'List Volcengine ECS instances for a bound Volcengine account through Nuphos.',
@@ -236,10 +185,7 @@ export const infraCredentialOperations = [
     pathSchema: volcengineAccountPathSchema,
     responseSchema: volcengineEcsResponseSchema,
   },
-  {
-    operationId: 'teams.huaweiCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/huawei-accounts/{accountId}/credentials',
+  'teams.huaweiCredentials.get': {
     tags: ['Huawei Cloud accounts'],
     summary: 'Get Huawei Cloud credentials',
     description:
@@ -248,4 +194,4 @@ export const infraCredentialOperations = [
     pathSchema: huaweiAccountPathSchema,
     responseSchema: huaweiCredentialsSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations
