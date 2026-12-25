@@ -5,6 +5,7 @@ import { config } from '@/config'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
+import { connectionCheckLimits } from '@/lib/mcp/connection-check'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
@@ -591,12 +592,16 @@ describe('team MCP server routes', () => {
 
 describe('POST /mcp-servers/:id/test', () => {
   let offersSignIn = false
+  let hangDiscovery = false
+  const limits = { ...connectionCheckLimits }
   const fake = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(req) {
       const { origin, pathname } = new URL(req.url)
 
+      if (hangDiscovery && pathname.startsWith('/.well-known/')) return new Promise<never>(() => {})
+      if (pathname === '/slow') await Bun.sleep(400)
       if (pathname.startsWith('/.well-known/oauth-authorization-server') && offersSignIn) {
         return Response.json({
           issuer: origin,
@@ -606,7 +611,7 @@ describe('POST /mcp-servers/:id/test', () => {
       }
       if (pathname === '/html') return new Response('<html></html>')
       if (pathname === '/forbidden') return new Response(SECRET, { status: 403 })
-      if (pathname !== '/mcp') return new Response(SECRET, { status: 404 })
+      if (pathname !== '/mcp' && pathname !== '/slow') return new Response(SECRET, { status: 404 })
       // Echoes what it was sent, as a careless server might.
       if (req.headers.get('authorization') !== SECRET) {
         return new Response(req.headers.get('authorization'), { status: 401 })
@@ -630,9 +635,12 @@ describe('POST /mcp-servers/:id/test', () => {
     config.byos.outbound.allowPrivateHosts = true
     agent.publicBackendUrl = 'https://api.nuphos.test'
     offersSignIn = false
+    hangDiscovery = false
+    Object.assign(connectionCheckLimits, limits)
   })
 
   afterAll(async () => {
+    Object.assign(connectionCheckLimits, limits)
     agent.publicBackendUrl = publicBackendUrl
     await fake.stop(true)
   })
@@ -671,6 +679,25 @@ describe('POST /mcp-servers/:id/test', () => {
     expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toMatchObject({
       offersSignIn: true,
     })
+  })
+
+  test('answers that the headers were rejected while sign-in discovery hangs', async () => {
+    hangDiscovery = true
+    connectionCheckLimits.signInProbeMs = 200
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('gives up on a tool list that outlasts the whole check', async () => {
+    // Every request answers in time on its own, and together they do not.
+    connectionCheckLimits.toolListMs = 600
+
+    expect((await check(fakeUrl('/slow'))).body).toEqual({ ok: false, reason: 'timeout' })
   })
 
   test('does not suggest browser sign-in where this deployment cannot offer it', async () => {
