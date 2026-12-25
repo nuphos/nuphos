@@ -18,7 +18,8 @@ import { previewToolCall } from './decision-waiter'
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
-import type { KnownTool, UnattendedRun } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
+import type { UnattendedRun } from './unattended-permission'
 
 // OpenAB's ACP gateway currently gives a prompt roughly three minutes to
 // finish. Keep the human decision inside that envelope so a missed approval

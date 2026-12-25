@@ -165,7 +165,9 @@ export function copilotMcpNames(message) {
     const toolCall = message.params?.toolCall
     const name = mcpCalls.get(toolCall?.toolCallId)
     if (name && (toolCall.title === undefined || name.endsWith(`__${toolCall.title}`)))
-      toolCall.title = name
+      // The bare tool name matched what this call was announced as, so Nuphos can go by it. A
+      // command is titled with its own text both times, and is not renamed here.
+      Object.assign(toolCall, { title: name, name })
   }
   return message
 }
