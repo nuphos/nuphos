@@ -2655,3 +2655,116 @@ html.light .workspace-desk {
 .point-countdown {
   animation: point-countdown 6s linear forwards;
 }
+
+/* Attachment tiles, the chips that point at them, and their shared ring. */
+.attachment-tile {
+  border-radius: 10px;
+}
+html:not(.light) .attachment-tile {
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+/* `html` outweighs the dark outline above. */
+html .attachment-active .attachment-tile,
+.attachment-chip.attachment-active {
+  outline: 2px solid rgb(var(--color-data-1));
+  outline-offset: 0;
+}
+.attachment-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  min-width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgb(var(--color-surface-sheet, 255, 255, 255));
+  color: rgb(var(--color-text-primary));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.attachment-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0 4px;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  pointer-events: none;
+}
+.attachment-chip {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  background: rgba(var(--color-text-base), 0.07);
+  padding: 0 6px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+/* The Task bubble is a strong fill in either theme: a gray wash stays visible on it. */
+html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip {
+  background: rgba(128, 128, 128, 0.32);
+}
+html .user-message-bubble.chat-bubble-mine .attachment-chip {
+  background: rgb(var(--color-surface-sheet, 255, 255, 255));
+}
+.attachment-chip-thumb {
+  position: relative;
+  display: flex;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background-position: center;
+  background-size: cover;
+}
+.attachment-chip-thumb[data-video] {
+  background-color: #2b3340;
+  color: #fff;
+}
+.attachment-chip-thumb > img,
+.attachment-chip-thumb > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.attachment-chip-thumb > svg {
+  position: relative;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgb(var(--color-text-primary));
+  color: rgb(var(--color-surface-sheet));
+}
+.attachment-chip-thumb[data-video] > svg {
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
