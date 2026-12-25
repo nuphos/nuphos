@@ -27,7 +27,7 @@ function parsePermissionRequest(params: unknown): OpenAbPermissionRequest | null
     !Array.isArray(value.options)
   )
     return null
-  const { toolCallId, title, name, rawInput } = value.toolCall as Record<string, unknown>
+  const { toolCallId, title, name, rawInput, _meta } = value.toolCall as Record<string, unknown>
 
   if (typeof toolCallId !== 'string') return null
   const options = value.options.flatMap((candidate) => {
@@ -48,6 +48,7 @@ function parsePermissionRequest(params: unknown): OpenAbPermissionRequest | null
       title: typeof title === 'string' ? title : 'OpenAB tool request',
       ...(typeof name === 'string' ? { name } : {}),
       ...(rawInput === undefined ? {} : { rawInput }),
+      ...(_meta && typeof _meta === 'object' ? { _meta } : {}),
     },
     options,
   }

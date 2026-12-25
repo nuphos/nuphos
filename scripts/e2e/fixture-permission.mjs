@@ -50,6 +50,7 @@ const hostTitledCalls = {
   antigravity: wrapped('nuphos-tools'),
   otherServer: wrapped('other-server'),
   codebuddy: deferred(HOST_TOOL),
+  codebuddyUnannounced: { ...deferred(HOST_TOOL), announce: false },
   codebuddyShell: codebuddy('Bash', rawInput, HOST_TOOL),
   codebuddyOther: deferred('mcp__other-server__local_exec'),
   codebuddyShared: codebuddy('mcp__nuphos_tools__local_exec'),

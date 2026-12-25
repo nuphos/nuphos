@@ -64,9 +64,10 @@ test("a request reaches its handler with the tool's name beside the title", asyn
     title: 'mcp__nuphos-tools__local_exec',
     name: 'Bash',
     rawInput: { command: 'uname -a' },
+    _meta: { 'codebuddy.ai/toolName': 'Bash' },
   }
 
-  for (const call of [toolCall, { toolCallId: 't', name: 7 }]) {
+  for (const call of [toolCall, { toolCallId: 't', name: 7, _meta: 'Bash' }]) {
     await answerPermissionRequest({
       params: { sessionId: 's', toolCall: call, options: [] },
       targets: [

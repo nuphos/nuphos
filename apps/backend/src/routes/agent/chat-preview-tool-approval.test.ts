@@ -1,10 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 
 import { handlePreviewToolUpdate } from './chat-preview-tool-update'
+import { answerPermissionRequest } from '@/lib/claude-code-preview/openab-acp-permission'
 import { handleOpenAbPermissionRequest } from '@/lib/claude-code-preview/openab-permission-bridge'
 import { parseToolUpdate } from '@/lib/claude-code-preview/preview-agent-update'
 
 import type { createPreviewToolLog } from './chat-preview-run'
+import type {
+  OpenAbPermissionHandler,
+  OpenAbPermissionOutcome,
+} from '@/lib/claude-code-preview/openab-acp-session'
 
 type Log = ReturnType<typeof createPreviewToolLog>
 type Payload = { title?: string; name?: string; rawInput?: unknown; _meta?: unknown }
@@ -56,43 +61,53 @@ async function ask(request: Payload, announced: Payload[] = [], channelIds?: str
     if (update.kind === 'tool') handlePreviewToolUpdate(() => {}, log, update)
   }
   let asked = false
-  const outcome = await handleOpenAbPermissionRequest(
-    {
-      userId: 'user-1',
-      conversationId: 'conversation-1',
-      request: {
-        sessionId: 'session-1',
-        options: [
-          { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
-          { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
-        ],
-        // The session fills in a title for a request without one.
-        toolCall: { toolCallId: 'call-1', title: 'OpenAB tool request', ...request },
+  const onPermissionRequest: OpenAbPermissionHandler = (parsed) =>
+    handleOpenAbPermissionRequest(
+      {
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        request: parsed,
+        knownTool: states.get('call-1'),
+        emit: () => {},
+        handleTool: () => {},
+        ...(channelIds
+          ? { run: { deadlineAt: 1, channelIds, trace: { route: 'agent.resource' as const } } }
+          : {}),
       },
-      knownTool: states.get('call-1'),
-      emit: () => {},
-      handleTool: () => {},
-      ...(channelIds
-        ? { run: { deadlineAt: 1, channelIds, trace: { route: 'agent.resource' as const } } }
-        : {}),
-    },
-    {
-      getSessionBypass: async () => false,
-      inOwnerBotChat: async () => false,
-      registerWait: async (args) => {
-        asked = true
+      {
+        getSessionBypass: async () => false,
+        inOwnerBotChat: async () => false,
+        registerWait: async (args) => {
+          asked = true
 
-        return { ...args, waitId: 'wait-1', createdAt: 1 }
+          return { ...args, waitId: 'wait-1', createdAt: 1 }
+        },
+        awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
+        hasPendingMessages: async () => false,
+        supersedePermissions: async () => 0,
       },
-      awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
-      hasPendingMessages: async () => false,
-      supersedePermissions: async () => 0,
+    )
+  let answer: OpenAbPermissionOutcome['outcome'] | undefined
+
+  // Read as the session reads a runtime's own message, so only what that keeps can decide.
+  await answerPermissionRequest({
+    params: {
+      sessionId: 'session-1',
+      options: [
+        { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+        { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+      ],
+      toolCall: { toolCallId: 'call-1', ...request },
     },
-  )
+    targets: [{ sessionId: 'session-1', onPermissionRequest }],
+    send: ({ outcome }) => {
+      answer = outcome
+    },
+  })
 
   return {
     asked,
-    allowed: outcome.outcome.outcome === 'selected' && outcome.outcome.optionId === 'allow-once',
+    allowed: answer?.outcome === 'selected' && answer.optionId === 'allow-once',
   }
 }
 

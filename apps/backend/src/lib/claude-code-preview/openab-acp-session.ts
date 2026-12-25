@@ -85,8 +85,8 @@ export type OpenAbPermissionOption = {
 
 export type OpenAbPermissionRequest = {
   sessionId: string
-  /** `name` is the tool's real name, from a runtime that sends one. */
-  toolCall: { toolCallId: string; title: string; name?: string; rawInput?: unknown }
+  /** The tool's real name is `name`, or in `_meta` where Claude Code and CodeBuddy keep it. */
+  toolCall: { toolCallId: string; title: string; name?: string; rawInput?: unknown; _meta?: object }
   options: OpenAbPermissionOption[]
 }
 

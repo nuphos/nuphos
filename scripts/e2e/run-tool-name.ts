@@ -75,6 +75,7 @@ try {
     codex: ['a real host tool from Codex', 'ran without a card'],
     antigravity: ['a real host tool from Antigravity', 'ran without a card'],
     codebuddy: ['a real deferred host tool from CodeBuddy', 'ran without a card'],
+    codebuddyUnannounced: ["CodeBuddy's host tool named only by its request", 'ran without a card'],
   } as const
 
   for (const [call, [label, wanted]] of Object.entries(expected)) {
