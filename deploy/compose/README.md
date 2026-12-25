@@ -184,10 +184,11 @@ docker compose exec runtime curl -s -o /dev/null -w '%{http_code}\n' http://nuph
 
 ## Live voice calls (optional)
 
-Desktop can hold a live voice call with a conversation's agent. The call's audio
-goes from Desktop straight to the [Gemini Live API](https://ai.google.dev/gemini-api/docs/live),
-on a short-lived token your backend issues with your Gemini API key. The key
-itself never leaves the backend. Calls are off until a key is set:
+Desktop, the iOS app and the Android app can hold a live voice call with a
+conversation's agent. The call's audio goes from the app straight to the
+[Gemini Live API](https://ai.google.dev/gemini-api/docs/live), on a short-lived
+token your backend issues with your Gemini API key. The key itself never leaves
+the backend. Calls are off until a key is set:
 
 ```sh
 echo 'GEMINI_API_KEY=<key>' >> .env
