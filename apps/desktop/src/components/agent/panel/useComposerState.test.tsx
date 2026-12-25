@@ -31,17 +31,19 @@ function Pane({
   autoFocus,
   hidden,
   streaming = false,
+  focusKey = 'chat-a',
 }: {
   autoFocus: boolean
   hidden: boolean
   streaming?: boolean
+  focusKey?: string
 }) {
   const state = useComposerState({
     hero: false,
     readOnly: false,
     streaming,
     autoFocus,
-    focusKey: 'chat-a',
+    focusKey,
   })
 
   return createElement(
@@ -132,5 +134,20 @@ test('a pane shown while a comment is being typed beside it leaves the keyboard 
   await pane.render({ autoFocus: true, hidden: false })
   assert.equal(document.activeElement, comment)
   comment.remove()
+  await pane.unmount()
+})
+
+// Switching chats by keyboard hides the field left behind, which still has focus on that frame.
+test('a composer takes the keyboard from a textarea the chat switch hid', async () => {
+  const pane = mount()
+  const left = document.createElement('textarea')
+
+  document.body.append(left)
+  await pane.render({ autoFocus: true, hidden: false })
+  left.focus()
+  left.style.display = 'none'
+  await pane.render({ autoFocus: true, hidden: false, focusKey: 'chat-b' })
+  assert.equal(document.activeElement?.id, 'composer')
+  left.remove()
   await pane.unmount()
 })
