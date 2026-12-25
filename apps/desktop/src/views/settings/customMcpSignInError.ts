@@ -76,6 +76,14 @@ export function customMcpSignInFailureReason(err: unknown): string | undefined {
   return decision.action === 'show' ? decision.description : undefined
 }
 
+/** Whether what failed is a setting of the server, so its edit form is where to fix it. A refused
+ *  registration is left out: it has its own way back, beside the redirect URL. */
+export function customMcpFixedInServerForm(code: string | undefined): boolean {
+  return (
+    code === 'invalid_client' || code === 'invalid_scope' || code === 'oauth_metadata_not_found'
+  )
+}
+
 /** Why the browser step came back without a sign-in. The code arrives in a deep link, so only a
  *  spec-shaped one is ever repeated. */
 export function customMcpCallbackFailureReason(error: string): string | undefined {

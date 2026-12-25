@@ -81,10 +81,12 @@ export function McpSignInFooter({
   state,
   onClose,
   onStart,
+  onEdit,
 }: {
   state: McpSignInState
   onClose: () => void
   onStart: () => void
+  onEdit: () => void
 }) {
   const labels = {
     ready: [t('Later'), t('Sign in')],
@@ -97,6 +99,11 @@ export function McpSignInFooter({
       <Button type="button" variant="secondary" size="sm" onClick={onClose}>
         {labels[0]}
       </Button>
+      {state.phase === 'failed' && state.fixInForm && (
+        <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
+          {t('Edit server')}
+        </Button>
+      )}
       <Button type="button" variant="primary" size="sm" onClick={onStart}>
         {labels[1]}
       </Button>

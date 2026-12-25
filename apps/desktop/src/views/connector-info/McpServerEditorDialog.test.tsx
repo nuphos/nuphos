@@ -4,7 +4,7 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
-import type { TeamMcpServer } from '../../types/mcp-servers'
+import type { McpServerInput, TeamMcpServer } from '../../types/mcp-servers'
 import type { McpServerEditorTarget } from './mcpServerEditorDraft'
 import type { ReactNode } from 'react'
 
@@ -236,5 +236,60 @@ test('changing the URL of a browser sign-in server warns that everyone is signed
   assert.match(view.container.textContent, warning)
   await view.typeUrl(signInServer.url)
   assert.doesNotMatch(view.container.textContent, warning)
+  await view.unmount()
+})
+
+test('a refused Client ID leads back to the form, which updates the server just saved', async () => {
+  const created: unknown[] = []
+  const updated: { id: string; clientId: unknown }[] = []
+  const withClientId = { ...signInServer, oauth: { clientId: 'wrong-id', scopes: ['read'] } }
+  const view = await renderBrowserSignIn(redirectUrl, {
+    atlasCreateMcpServer: (_team: string, input: unknown) => {
+      created.push(input)
+
+      return Promise.resolve(withClientId)
+    },
+    atlasUpdateMcpServer: (_team: string, id: string, input: McpServerInput) => {
+      updated.push({ id, clientId: input.oauth?.clientId })
+
+      return Promise.resolve(withClientId)
+    },
+    atlasStartMcpServerOAuth: () =>
+      Promise.resolve({ authorizeUrl: 'https://mcp.example.com/authorize' }),
+    appOpenExternal: () => Promise.resolve(),
+  })
+
+  await view.type('Example')
+  await view.typeUrl(signInServer.url)
+  await view.click('Save')
+  await view.click('Sign in')
+  await returnFromBrowser({ serverId: signInServer.id, error: 'invalid_client' })
+  await view.click('Edit server')
+
+  assert.equal(view.container.querySelector('h2')?.textContent, 'Edit MCP server')
+  const values = [...view.container.querySelectorAll('input')].map((input) => input.value)
+
+  // Advanced is open, with what was saved still in it.
+  assert.ok(values.includes('wrong-id') && values.includes('read'), values.join(' | '))
+  assert.equal(values[0], 'Example')
+
+  await view.click('Save')
+  assert.equal(created.length, 1)
+  assert.deepEqual(updated, [{ id: signInServer.id, clientId: 'wrong-id' }])
+  assert.equal(view.container.querySelector('h2')?.textContent, 'Sign in to Example')
+  await view.unmount()
+})
+
+test('switching a browser sign-in server to static headers warns that sign-ins are removed', async () => {
+  queryClient.clear()
+  const view = await render(
+    { atlasGetMcpOAuthCallback: () => Promise.resolve(redirectUrl) },
+    signInServer,
+  )
+  const warning = /Switching removes everyone's sign-ins\./
+
+  assert.doesNotMatch(view.container.textContent, warning)
+  await view.click('Static headers')
+  assert.match(view.container.textContent, warning)
   await view.unmount()
 })

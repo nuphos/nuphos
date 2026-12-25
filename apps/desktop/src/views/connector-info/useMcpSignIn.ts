@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { customMcpCallbackFailureReason } from '../settings/customMcpSignInError'
+import {
+  customMcpCallbackFailureReason,
+  customMcpFixedInServerForm,
+} from '../settings/customMcpSignInError'
 import { connectCustomMcpServer, CUSTOM_MCP_OAUTH_CHANGED } from '../settings/personalCredentials'
 
 import type { PersonalCredentialDeepLinkPayload } from '../../types'
@@ -11,7 +14,7 @@ import type { TeamMcpServer } from '../../types/mcp-servers'
 export type McpSignInState =
   | { phase: 'ready' }
   | { phase: 'waiting' }
-  | { phase: 'failed'; reason?: string; redirectUri?: string }
+  | { phase: 'failed'; reason?: string; redirectUri?: string; fixInForm?: boolean }
 
 /** The browser sign-in that follows saving a server. `server` is null until there is one, and a
  *  closed dialog stops waiting, so whatever the browser does next is announced as usual. */
@@ -45,12 +48,16 @@ export function useMcpSignIn(
     const onOAuthEvent = (raw: Event) => {
       const detail = (raw as CustomEvent<PersonalCredentialDeepLinkPayload>).detail
 
-      // A refused callback does not say which server it was for.
+      // A callback from an older backend does not say which server a refusal was for.
       if (detail.serverId && detail.serverId.toLowerCase() !== serverId.toLowerCase()) return
       raw.preventDefault()
       attempt.current += 1
       if (detail.error) {
-        setState({ phase: 'failed', reason: customMcpCallbackFailureReason(detail.error) })
+        setState({
+          phase: 'failed',
+          reason: customMcpCallbackFailureReason(detail.error),
+          fixInForm: customMcpFixedInServerForm(detail.error),
+        })
 
         return
       }
@@ -78,6 +85,7 @@ export function useMcpSignIn(
       // The dialog shows the redirect URL in its own field, so it takes the wording without it.
       reason: result.registration?.description ?? result.reason,
       redirectUri: result.registration?.redirectUri,
+      fixInForm: customMcpFixedInServerForm(result.code),
     })
   }
 

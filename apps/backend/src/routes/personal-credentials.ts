@@ -14,6 +14,7 @@ import {
 } from '@/lib/personal-credentials'
 import {
   claimCustomMcpOAuth,
+  customMcpServerOfState,
   stageCustomMcpOAuth,
 } from '@/lib/personal-credentials/custom-mcp-oauth'
 import { OAuth21UpstreamError } from '@/lib/personal-credentials/oauth21-http'
@@ -120,9 +121,16 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   const error = c.req.query('error') ?? (composio === 'failed' ? 'access_denied' : undefined)
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, DESKTOP_RETURN, params)
+  // Two custom MCP sign-ins can be open at once, so a failure has to say whose it is.
+  const serverId =
+    provider === CUSTOM_MCP_PROVIDER && state
+      ? await customMcpServerOfState(state).catch(() => undefined)
+      : undefined
+  const refused = (error: string) =>
+    back({ provider, ...(state ? { state } : {}), ...(serverId ? { serverId } : {}), error })
 
   if (!state || error || (!code && composio !== 'success')) {
-    return back({ provider, ...(state ? { state } : {}), error: error ?? 'missing_code' })
+    return refused(error ?? 'missing_code')
   }
   try {
     const staged =
@@ -134,6 +142,6 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 
-    return back({ provider, state, error: callbackErrorCode(provider, error) })
+    return refused(callbackErrorCode(provider, error))
   }
 })

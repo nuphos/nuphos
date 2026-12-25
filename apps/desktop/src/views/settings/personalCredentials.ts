@@ -178,7 +178,12 @@ async function copyRedirectUrl(redirectUri: string): Promise<void> {
 /** Starts browser sign-in for a team's OAuth custom MCP server. */
 export type CustomMcpSignInResult =
   | { ok: true }
-  | { ok: false; reason?: string; registration?: { description: string; redirectUri: string } }
+  | {
+      ok: false
+      code?: string
+      reason?: string
+      registration?: { description: string; redirectUri: string }
+    }
 
 export async function connectCustomMcpServer(
   teamId: string,
@@ -197,7 +202,12 @@ export async function connectCustomMcpServer(
 
     if (!options?.silent) toastSignInFailure(err, reason)
 
-    return { ok: false, reason, registration: customMcpRegistrationToast(err) }
+    return {
+      ok: false,
+      code: parseAtlasError(err).code,
+      reason,
+      registration: customMcpRegistrationToast(err),
+    }
   }
 }
 
