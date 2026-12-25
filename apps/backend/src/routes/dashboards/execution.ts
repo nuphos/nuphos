@@ -9,8 +9,7 @@ import { loadDashboard, loadPanel, viewerOf } from './access'
 import { serializeSnapshot } from './serialize'
 import { dashboardForView, dashboardViewSchema } from './view-range'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { DashboardsArea, DashboardsRouter } from './router'
 
 // ---------------------------------------------------------------------------
 // Execution
@@ -23,11 +22,12 @@ const forceSchema = z
   .transform((q) => ({ force: q.force === '1' || q.force === 'true' }))
 
 export function registerDashboardExecutionRoutes(
-  nuphosDashboardsRoutes: Hono<{ Variables: TeamAuthVariables }>,
+  router: DashboardsRouter,
+  area: DashboardsArea,
 ): void {
   /** Re-execute every panel of the dashboard and return the resulting snapshots. */
-  nuphosDashboardsRoutes.post(
-    '/:dashboardId/refresh',
+  router.handle(
+    `teams.${area}.refresh.create`,
     zv('query', dashboardViewSchema.and(forceSchema)),
     async (c) => {
       const { teamId, dashboard } = await loadDashboard(
@@ -50,8 +50,8 @@ export function registerDashboardExecutionRoutes(
   )
 
   /** Re-execute a single panel; `?force=1` bypasses snapshot dedupe. */
-  nuphosDashboardsRoutes.post(
-    '/:dashboardId/panels/:panelId/execute',
+  router.handle(
+    `teams.${area}.panels.execute.create`,
     zv('query', dashboardViewSchema.and(forceSchema)),
     async (c) => {
       const { teamId, panel } = await loadPanel(

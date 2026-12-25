@@ -25,7 +25,7 @@ import { boardsRoutes } from '@/routes/boards'
 import { cloudflareAccountsRoutes } from '@/routes/cloudflare-accounts'
 import { teamClusters } from '@/routes/clusters'
 import { connectorOAuthRoutes } from '@/routes/connector-oauth'
-import { nuphosDashboardsRoutes } from '@/routes/dashboards'
+import { costDashboardsRoutes, nuphosDashboardsRoutes } from '@/routes/dashboards'
 import { databaseConnectionsRoutes } from '@/routes/database-connections'
 import { designsRoutes } from '@/routes/designs'
 import { discordAgentRoutes } from '@/routes/discord-agent'
@@ -249,7 +249,7 @@ teamScoped.route('/board-folders', boardFoldersRoutes)
 teamScoped.route('/boards', boardsRoutes)
 teamScoped.route('/dashboards', nuphosDashboardsRoutes)
 // Alias for desktop builds that predate the Dashboards rename.
-teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
+teamScoped.route('/cost-dashboards', costDashboardsRoutes)
 teamScoped.route('/agent-triggers', agentTriggersRoutes)
 teamScoped.route('/agent-reminders', agentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)

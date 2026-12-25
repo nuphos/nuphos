@@ -16,11 +16,12 @@ import {
   webhookDeliveries,
 } from '@/lib/webhooks/store'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamWebhook } from '@/lib/webhooks/store'
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const teamWebhooksRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter('/teams/:teamId/webhooks', new Hono<{ Variables: TeamAuthVariables }>())
 
 const MAX_WEBHOOKS = 20
 // Set by Nuphos on every request, or by the HTTP client.
@@ -100,9 +101,9 @@ async function findHook(teamId: string, id: string): Promise<TeamWebhook> {
 }
 
 // URLs and header names describe the team's systems: administrators only.
-teamWebhooksRoutes.use('*', requireTeamRole('ADMINISTRATOR'))
+router.use(requireTeamRole('ADMINISTRATOR'))
 
-teamWebhooksRoutes.get('/', async (c) => {
+router.handle('teams.webhooks.list', async (c) => {
   const hooks = await teamWebhooks()
     .find({ teamId: c.get('teamId') })
     .sort({ createdAt: 1 })
@@ -116,7 +117,7 @@ teamWebhooksRoutes.get('/', async (c) => {
   })
 })
 
-teamWebhooksRoutes.post('/', zv('json', createSchema), async (c) => {
+router.handle('teams.webhooks.create', zv('json', createSchema), async (c) => {
   const input = c.req.valid('json')
   const teamId = c.get('teamId')
 
@@ -142,7 +143,7 @@ teamWebhooksRoutes.post('/', zv('json', createSchema), async (c) => {
   return c.json({ webhook: view(hook) }, 201)
 })
 
-teamWebhooksRoutes.patch('/:id', zv('json', updateSchema), async (c) => {
+router.handle('teams.webhooks.update', zv('json', updateSchema), async (c) => {
   const { headers, ...rest } = c.req.valid('json')
   const hook = await findHook(c.get('teamId'), c.req.param('id'))
   const stored = new Map(hook.headers.map((h) => [h.name.toLowerCase(), h.value]))
@@ -171,7 +172,7 @@ teamWebhooksRoutes.patch('/:id', zv('json', updateSchema), async (c) => {
   return c.json({ webhook: view(updated ?? hook) })
 })
 
-teamWebhooksRoutes.delete('/:id', async (c) => {
+router.handle('teams.webhooks.delete', async (c) => {
   const hook = await findHook(c.get('teamId'), c.req.param('id'))
 
   await teamWebhooks().deleteOne({ _id: hook._id })
@@ -180,7 +181,7 @@ teamWebhooksRoutes.delete('/:id', async (c) => {
   return c.json({ ok: true })
 })
 
-teamWebhooksRoutes.post('/:id/test', async (c) => {
+router.handle('teams.webhooks.test.create', async (c) => {
   const hook = await findHook(c.get('teamId'), c.req.param('id'))
   const id = newEventId()
   const body = JSON.stringify({
@@ -194,3 +195,5 @@ teamWebhooksRoutes.post('/:id/test', async (c) => {
 
   return c.json({ ok, status, error: error ?? null })
 })
+
+export const teamWebhooksRoutes = router.mount()
