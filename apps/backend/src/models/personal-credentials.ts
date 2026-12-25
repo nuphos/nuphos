@@ -66,6 +66,8 @@ export type PersonalCredential = {
   accessTokenExpiresAt: Date | null
   /** Set when the provider refused the refresh token: only reconnecting replaces the grant. */
   reconnectRequiredAt?: Date
+  /** Google: set while the member's disconnect waits for Google to confirm the revoke. */
+  revokeStartedAt?: Date
   createdAt: Date
   updatedAt: Date
 }
