@@ -10,6 +10,30 @@ import { OAuth21UpstreamError, registerOAuth21Client } from './oauth21'
 import type { OAuth21Fetch } from './oauth21'
 import type { PersonalCredential } from '@/models'
 
+/** Tells a refusal, which trying again cannot fix, from a passing failure. */
+function registrationError({ status, oauthError, failure }: OAuth21UpstreamError): AppError {
+  // Without a failure of kind `http` the status is a placeholder the server never sent.
+  const received = failure?.kind === 'http' ? status : undefined
+  // Only a spec-shaped error code is safe to repeat; the rest of the body is not.
+  const code = /^[a-z_]{1,64}$/u.exec(oauthError ?? '')?.[0]
+  const detail = [received && `HTTP ${String(received)}`, code].filter(Boolean).join(', ')
+  const suffix = detail ? ` (${detail})` : ''
+
+  if (received && received >= 400 && received < 500 && received !== 408 && received !== 429) {
+    return new AppError(
+      400,
+      'oauth_registration_failed',
+      `This MCP server did not register Nuphos as a sign-in client${suffix}. Ask a team admin to set a Client ID from the provider under Advanced, or to switch the connector to Static headers with an API token.`,
+    )
+  }
+
+  return new AppError(
+    503,
+    'oauth_registration_unavailable',
+    `Could not register Nuphos with this MCP server${suffix}. Try again.`,
+  )
+}
+
 /** Registers Nuphos with a custom MCP server's authorization server, saying why when it cannot. */
 export async function registerCustomMcpClient(
   registrationEndpoint: string | undefined,
@@ -27,15 +51,7 @@ export async function registerCustomMcpClient(
     return await registerOAuth21Client(registrationEndpoint, redirectUri, fetchFn)
   } catch (error) {
     if (!(error instanceof OAuth21UpstreamError)) throw error
-    // Only a spec-shaped error code is safe to repeat; the rest of the body is not.
-    const code = /^[a-z_]{1,64}$/u.exec(error.oauthError ?? '')?.[0]
-    const detail = [`HTTP ${String(error.status)}`, code].filter(Boolean).join(', ')
-
-    throw new AppError(
-      error.status >= 500 ? 503 : 400,
-      'oauth_registration_failed',
-      `This MCP server did not register Nuphos as a sign-in client (${detail}). Set a Client ID from the provider in Advanced settings, or switch the connector to Static headers with an API token.`,
-    )
+    throw registrationError(error)
   }
 }
 
