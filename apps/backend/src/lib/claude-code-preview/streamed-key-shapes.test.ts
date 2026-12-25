@@ -395,9 +395,14 @@ test('a whole key without a digit is replaced before a tool call', () => {
 test('a key goes on after more invisible characters than the text looked back at', () => {
   const rest = `hp_${body(36)}`
 
-  for (const hidden of ['\u200B'.repeat(65), '\u200B\u00AD'.repeat(500)]) {
-    expect(streamed([`use g${hidden}`, `${rest} done`])).not.toContain(body(12))
-    expect(streamed(['use g', ...hidden, `${rest} done`])).not.toContain(body(12))
+  for (const [hidden, count] of [
+    ['\u200B', 65],
+    ['\u200B\u00AD', 500],
+  ] as const) {
+    const pieces = Array.from({ length: count }, () => hidden)
+
+    expect(streamed([`use g${pieces.join('')}`, `${rest} done`])).not.toContain(body(12))
+    expect(streamed(['use g', ...pieces, `${rest} done`])).not.toContain(body(12))
   }
 })
 
