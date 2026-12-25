@@ -16,10 +16,13 @@ const codexCall = {
   title: 'mcp.nuphos-tools.local_exec',
   rawInput: { server: 'nuphos-tools', tool: 'local_exec', arguments: command },
 }
-const antigravityCall = {
-  title: 'MCP Tool local_exec',
-  rawInput: { ServerName: 'nuphos-tools', ToolName: 'local_exec', Arguments: command },
-}
+// Antigravity names every MCP call after its wrapper.
+const antigravity = (tool: string, input: unknown, server = 'nuphos-tools') => ({
+  title: `MCP Tool ${tool}`,
+  name: 'call_mcp_tool',
+  rawInput: { ServerName: server, ToolName: tool, Arguments: input },
+})
+const antigravityCall = antigravity('local_exec', command)
 
 /** Announces a call the way its runtime does, then asks for it with Full Access off. */
 async function ask(request: Payload, announced: Payload[] = [], channelIds?: string[]) {
@@ -122,6 +125,36 @@ describe("a call is approved by its tool's real name, not by its title", () => {
   })
 })
 
+describe("Antigravity's wrapper name does not stand for another tool", () => {
+  test.each([
+    ["another server's tool", antigravity('local_exec', command, 'other-server')],
+    ['a title for another tool than its input', { ...antigravityCall, title: 'MCP Tool other' }],
+    ['a title like a host tool on a wrapped call', { ...antigravityCall, title: HOST_TOOL }],
+    ['a title like a host tool', { title: HOST_TOOL, name: 'call_mcp_tool', rawInput: command }],
+    ['a tool of that name in the form Codex uses', { ...codexCall, name: 'call_mcp_tool' }],
+    [
+      "another server's tool of that name",
+      { ...antigravityCall, name: 'mcp__other-server__call_mcp_tool' },
+    ],
+    ['another tool in that form', { ...antigravityCall, name: 'Bash' }],
+  ] as [string, Payload][])('asks about %s', async (_call, call) => {
+    expect(await ask(call)).toEqual(card)
+    expect(await ask({}, [call])).toEqual(card)
+  })
+
+  test('asks when Claude Code itself reports a tool of that name', async () => {
+    const call = { ...antigravityCall, _meta: claude('call_mcp_tool') }
+
+    expect(await ask({}, [call])).toEqual(card)
+  })
+
+  test('asks when the wrapper name follows a call known only by its title', async () => {
+    const titled = { title: HOST_TOOL, rawInput: command }
+
+    expect(await ask({}, [titled, { name: 'call_mcp_tool' }])).toEqual(card)
+  })
+})
+
 describe('a real host tool keeps its one card', () => {
   test.each([
     ['Claude Code', { title: HOST_TOOL, name: HOST_TOOL, rawInput: command }, []],
@@ -138,6 +171,17 @@ describe('a real host tool keeps its one card', () => {
     ['Codex', {}, [codexCall]],
     ['Codex, after an untitled update', {}, [codexCall, { rawInput: codexCall.rawInput }]],
     ['Antigravity', antigravityCall, []],
+    ['Antigravity, without a name', { ...antigravityCall, name: undefined }, []],
+    ['Antigravity, asked by its id', {}, [antigravityCall]],
+    ...[
+      { name: 'call_mcp_tool' },
+      { name: 'call_mcp_tool', rawInput: antigravityCall.rawInput },
+      { name: 'call_mcp_tool', title: antigravityCall.title },
+    ].map((later) => [
+      `Antigravity, after an update with only its ${Object.keys(later).join(' and ')}`,
+      {},
+      [antigravityCall, later],
+    ]),
     [
       'Copilot',
       { title: HOST_TOOL, name: HOST_TOOL, rawInput: command },
@@ -151,15 +195,27 @@ describe('a real host tool keeps its one card', () => {
 describe('an automatic turn that a channel woke', () => {
   const title = 'mcp__nuphos-tools__channel_read'
   const rawInput = { channelId: 'woke-1' }
+  const denied = { asked: false, allowed: false }
 
   test('reads that channel, also when the runtime sends no tool name', async () => {
     expect(await ask({ title, name: title, rawInput }, [], ['woke-1'])).toEqual(noSecondCard)
     expect(await ask({ title, rawInput }, [], ['woke-1'])).toEqual(noSecondCard)
   })
 
-  test('does not run another tool titled like that read', async () => {
-    const denied = { asked: false, allowed: false }
+  test.each(['channel_read', 'channel_post', 'message_react'])(
+    "runs Antigravity's %s there and nowhere else",
+    async (tool) => {
+      expect(await ask(antigravity(tool, rawInput), [], ['woke-1'])).toEqual(noSecondCard)
+      expect(await ask(antigravity(tool, { channelId: 'other' }), [], ['woke-1'])).toEqual(denied)
+      expect(await ask(antigravity(tool, rawInput, 'other-server'), [], ['woke-1'])).toEqual(denied)
+      // The wrapper's name beside a title that only reads like the tool.
+      const titled = { title: `mcp__nuphos-tools__${tool}`, name: 'call_mcp_tool', rawInput }
 
+      expect(await ask(titled, [], ['woke-1'])).toEqual(denied)
+    },
+  )
+
+  test('does not run another tool titled like that read', async () => {
     expect(await ask({ title, name: 'Bash', rawInput }, [], ['woke-1'])).toEqual(denied)
     expect(await ask({ title }, [{ title, rawInput, _meta: claude('Agent') }], ['woke-1'])).toEqual(
       denied,

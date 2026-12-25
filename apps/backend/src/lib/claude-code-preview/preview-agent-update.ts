@@ -158,13 +158,29 @@ function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, u
   return { ...payload, title: `mcp__${server}__${tool}`, rawInput: args ?? {} }
 }
 
+/** The name Antigravity sends for every MCP call: its wrapper's, whichever tool that runs. */
+const MCP_WRAPPER = 'call_mcp_tool'
+
 /** The real name of the tool, which a runtime sends beside a title the agent may have written. */
 function statedToolName(
   payload: Record<string, unknown>,
   meta: Record<string, unknown>,
+  unwrapped: boolean,
 ): string | undefined {
-  return [meta.toolName, payload.name].find(
-    (name): name is string => typeof name === 'string' && name !== '',
+  const name = [meta.toolName, payload.name].find(
+    (value): value is string => typeof value === 'string' && value !== '',
+  )
+
+  if (name !== MCP_WRAPPER || name === meta.toolName) return name
+
+  // It still counts against a title that reads like some tool's id.
+  return unwrapped || !String(payload.title).startsWith('mcp__') ? undefined : name
+}
+
+/** Whether a call came in Antigravity's `{ ServerName, ToolName, Arguments }`, not Codex's form. */
+function inAntigravityForm(input: unknown): boolean {
+  return (
+    input !== null && typeof input === 'object' && 'Arguments' in input && !('arguments' in input)
   )
 }
 
@@ -191,9 +207,13 @@ export function parseToolUpdate(
     typeof meta.parentToolUseId === 'string' && meta.parentToolUseId
       ? meta.parentToolUseId
       : undefined
-  const stated = statedToolName(updatePayload, meta)
-  const toolId = stated ?? rawTitle
   const wrapped = updatePayload.title !== codexOrClaudeUpdate.title
+  const stated = statedToolName(
+    updatePayload,
+    meta,
+    wrapped && inAntigravityForm(codexOrClaudeUpdate.rawInput),
+  )
+  const toolId = stated ?? rawTitle
 
   return {
     kind: 'tool',

@@ -66,9 +66,11 @@ try {
     shell: ['a shell command titled like a host tool', 'card shown'],
     agent: ['a sub-agent titled like a host tool', 'card shown'],
     nameless: ['a call without a tool name, titled like a host tool', 'card shown'],
+    otherServer: ["another server's tool from Antigravity", 'card shown'],
     claude: ['a real host tool from Claude Code', 'ran without a card'],
     unannounced: ['a real host tool named only by its request', 'ran without a card'],
     codex: ['a real host tool from Codex', 'ran without a card'],
+    antigravity: ['a real host tool from Antigravity', 'ran without a card'],
   } as const
 
   for (const [call, [label, wanted]] of Object.entries(expected)) {

@@ -23,12 +23,22 @@ const named = (toolName) => ({
   announce: { title: HOST_TOOL, rawInput, _meta: { claudeCode: { toolName } } },
 })
 
+/** Antigravity names every MCP call after its wrapper and puts the tool in the input. */
+const wrapped = (ServerName) => ({
+  title: 'MCP Tool local_exec',
+  name: 'call_mcp_tool',
+  rawInput: { ServerName, ToolName: 'local_exec', Arguments: rawInput },
+  announce: true,
+})
+
 /** Calls whose title reads like a Nuphos host tool, by what runs: `E2E_PERMISSION_NAMED:<key>`. */
 const hostTitledCalls = {
   shell: { ...named('Bash'), kind: 'execute' },
   agent: { ...named('Agent'), kind: 'think' },
   nameless: { title: HOST_TOOL, rawInput, announce: true },
   claude: named(HOST_TOOL),
+  antigravity: wrapped('nuphos-tools'),
+  otherServer: wrapped('other-server'),
   unannounced: { title: HOST_TOOL, name: HOST_TOOL, rawInput },
   codex: {
     announce: {
