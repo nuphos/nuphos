@@ -1213,3 +1213,39 @@ test('only channel_post is loaded up front in Claude Code, and only in a chat', 
   expect(alwaysLoaded(true)).toEqual(['channel_post'])
   expect(alwaysLoaded(false)).toEqual([])
 })
+
+test('a refusal logs who called, for which channel, and which check failed', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+  const unknown = '00000000-0000-4000-8000-000000000003'
+  const logged = () =>
+    warn.mock.calls
+      .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+      .filter(({ event }) => event === 'agent.channel.refused')
+  const expected = (reason: string, channel: string, session = 'agent-a', member = session) => ({
+    reason,
+    session_id: session,
+    member_session_id: member,
+    team_id: 'team',
+    channel_id: channel,
+  })
+
+  try {
+    await seed('task-b', { parentSessionId: 'agent-b' })
+    await seed('agent-c', { avatar: '07-ada' })
+    await tools('agent-a').channel_read?.({ label: 'x', channelId: unknown })
+    await tools('agent-c').channel_read?.({ label: 'x', channelId: CHANNEL })
+    await tools('task-b').channel_post?.({ label: 'x', channelId: unknown, text: 'Secret words' })
+    await agentConversations().updateOne({ sessionId: CHANNEL }, { $set: { teamId: 'other' } })
+    await tools('agent-a').channel_read?.({ label: 'x', channelId: CHANNEL })
+
+    expect(logged()).toMatchObject([
+      expected('unknown_channel', unknown),
+      expected('non_member', CHANNEL, 'agent-c'),
+      expected('unknown_channel', unknown, 'task-b', 'agent-b'),
+      expected('team_mismatch', CHANNEL),
+    ])
+    expect(JSON.stringify(logged())).not.toContain('Secret words')
+  } finally {
+    warn.mockRestore()
+  }
+})

@@ -1,12 +1,12 @@
 import { z } from 'zod'
 
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { isChannel } from '@/lib/agent/db/channels'
 import { normalizeReactionEmoji, setMessageReaction } from '@/lib/agent/db/message-reactions'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
 import { toolInputJsonSchema } from './ai-sdk-adapter'
+import { joinedChannel } from './channel-refusal'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
@@ -45,15 +45,8 @@ const REFUSALS = {
 
 /** The channel a reaction goes to: one this conversation is in, in its team. */
 async function memberChannel(ctx: PreviewToolContext, id: string) {
-  const channel = await getConversationBySessionId(id)
+  const channel = joinedChannel(ctx, await getConversationBySessionId(id), id, ctx.sessionId)
 
-  if (
-    !channel ||
-    !isChannel(channel) ||
-    channel.teamId !== ctx.teamId ||
-    !channel.agentSessionIds?.includes(ctx.sessionId)
-  )
-    throw new Error('This conversation is not in that channel.')
   if (channel.external)
     throw new Error(
       'React to a Slack channel’s messages with slack_react; Telegram chats have no reactions yet.',
