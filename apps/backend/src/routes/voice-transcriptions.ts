@@ -12,7 +12,7 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 /**
  * Voice input from the mobile apps: the recording is transcribed by OpenAI
- * Whisper with the deployment's key. It is part of a subscription, so a team
+ * with the deployment's key. It is part of a subscription, so a team
  * without one is refused; a deployment with no billing service has no plans
  * and lets every team use it.
  */
@@ -56,9 +56,7 @@ voiceTranscriptionsRoutes.post(
 
     const form = new FormData()
 
-    form.append('model', 'whisper-1')
-    // verbose_json reports the language, which the apps use to pick a Chinese script.
-    form.append('response_format', 'verbose_json')
+    form.append('model', 'gpt-transcribe')
     if (typeof body.prompt === 'string' && body.prompt.trim()) form.append('prompt', body.prompt)
     form.append('file', body.file)
 
@@ -70,16 +68,16 @@ voiceTranscriptionsRoutes.post(
     }).catch(() => null)
     const reply = (await res?.json().catch(() => null)) as {
       text?: unknown
-      language?: unknown
+      languages?: { code?: unknown }[]
     } | null
 
     if (!res?.ok || typeof reply?.text !== 'string') {
       throw new AppError(503, 'transcription_failed', "The recording couldn't be transcribed.")
     }
 
-    return c.json({
-      text: reply.text,
-      language: typeof reply.language === 'string' ? reply.language : null,
-    })
+    // The apps read Whisper's language name to pick a Chinese script.
+    const code = Array.isArray(reply.languages) ? reply.languages[0]?.code : undefined
+
+    return c.json({ text: reply.text, language: code === 'zh' ? 'chinese' : null })
   },
 )

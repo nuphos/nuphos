@@ -4,6 +4,7 @@ import { mock, test } from 'node:test'
 let activeContext: { isActive: boolean } | null = null
 let cleanup: (() => void) | undefined
 let focused = true
+let visibleSessions: string[] = []
 let visibilityState = 'visible'
 const windowEvents = new EventTarget()
 const documentEvents = new EventTarget()
@@ -13,6 +14,9 @@ Object.defineProperty(globalThis, 'window', {
   configurable: true,
   value: Object.assign(windowEvents, {
     api: {
+      agentSetVisibleSessions: async (ids: string[]) => {
+        visibleSessions = ids
+      },
       agentMarkConversationRead: (sessionId: string, seq: number) => {
         const current = server.get(sessionId)!
 
@@ -122,5 +126,26 @@ test('a hidden document keeps it unread until it becomes visible again', async (
   documentEvents.dispatchEvent(new Event('visibilitychange'))
   await settle()
   assert.equal(isUnread('hidden'), false)
+  reset()
+})
+
+test('reports visible panes even before their window gains focus', () => {
+  reset()
+  focused = false
+  activeContext = { isActive: false }
+  useConversationRead('inactive', true)
+  assert.deepEqual(visibleSessions, [])
+  activeContext = { isActive: true }
+  useConversationRead('a', true)
+  const closeFirst = cleanup
+
+  useConversationRead('b', true)
+  assert.deepEqual(visibleSessions, ['a', 'b'])
+  assert.ok(closeFirst)
+  closeFirst()
+  assert.deepEqual(visibleSessions, ['b'])
+  visibilityState = 'hidden'
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+  assert.deepEqual(visibleSessions, [])
   reset()
 })

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { readTeamBoardRequest, TEAM_BOARD_CSP, teamBoardSrcDoc } from './teamBoardSandbox.ts'
+import {
+  readTeamBoardLink,
+  readTeamBoardRequest,
+  TEAM_BOARD_CSP,
+  TEAM_BOARD_FRAME_SANDBOX,
+  teamBoardSrcDoc,
+} from './teamBoardSandbox.ts'
 
 test('the CSP and bridge run before anything the board loads', () => {
   const doc = teamBoardSrcDoc(
@@ -19,6 +25,51 @@ test('the CSP and bridge run before anything the board loads', () => {
 test('a board page reaches no network', () => {
   assert.match(TEAM_BOARD_CSP, /connect-src 'none'/)
   assert.match(TEAM_BOARD_CSP, /default-src 'none'/)
+})
+
+test('a board page cannot open a window itself; links are reported to the host', () => {
+  assert.doesNotMatch(
+    TEAM_BOARD_FRAME_SANDBOX,
+    /allow-popups|allow-top-navigation|allow-same-origin/,
+  )
+  const doc = teamBoardSrcDoc('<a href="https://example.com" target="_blank">x</a>', 'n5')
+
+  assert.match(doc, /nuphosArtifact:channel,type:'open'/)
+  assert.match(doc, /var channel="n5"/)
+})
+
+const openMessage = (message: unknown, channel = 'n4') => ({
+  nuphosArtifact: channel,
+  type: 'open',
+  message,
+})
+
+test('only web links from this document are opened', () => {
+  assert.equal(
+    readTeamBoardLink(openMessage('https://example.com/a?b=1'), 'n4'),
+    'https://example.com/a?b=1',
+  )
+  assert.equal(readTeamBoardLink(openMessage('HTTP://Example.com'), 'n4'), 'http://example.com/')
+  assert.equal(readTeamBoardLink(openMessage('https://example.com', 'other'), 'n4'), null)
+  for (const url of [
+    'mailto:a@example.com',
+    'data:text/html,<p>x</p>',
+    'file:///etc/hosts',
+    'nuphos://x',
+  ])
+    assert.equal(readTeamBoardLink(openMessage(url), 'n4'), null, url)
+  assert.equal(
+    readTeamBoardLink(openMessage(`https://example.com/${'a'.repeat(3000)}`), 'n4'),
+    null,
+  )
+  assert.equal(
+    readTeamBoardLink(
+      { nuphosArtifact: 'n4', type: 'click', message: 'https://example.com' },
+      'n4',
+    ),
+    null,
+  )
+  assert.equal(readTeamBoardLink(null, 'n4'), null)
 })
 
 test('a fragment gets a document around it', () => {

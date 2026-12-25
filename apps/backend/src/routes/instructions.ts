@@ -12,6 +12,7 @@ import {
   updateInstruction,
 } from '@/lib/instructions/service'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { InstructionActor } from '@/lib/instructions/schema'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -21,7 +22,10 @@ import type { Context, MiddlewareHandler } from 'hono'
 type InstructionsVariables = TeamAuthVariables &
   Pick<ConversationTeamAuthVariables, 'conversationAgent'>
 
-export const instructionsRoutes = new Hono<{ Variables: InstructionsVariables }>()
+const router = createRouter(
+  '/teams/:teamId/instructions',
+  new Hono<{ Variables: InstructionsVariables }>(),
+)
 
 function actorOf(c: Context<{ Variables: InstructionsVariables }>): InstructionActor {
   return { teamId: c.get('teamId'), userId: c.get('userId'), role: c.get('teamRole') }
@@ -56,25 +60,27 @@ const refuseIdleConversationWrites: MiddlewareHandler<{
   await next()
 }
 
-instructionsRoutes.get('/', async (c) => c.json(await listInstructions(actorOf(c))))
+router.handle('teams.instructions.list', async (c) => c.json(await listInstructions(actorOf(c))))
 
-instructionsRoutes.post(
-  '/',
+router.handle(
+  'teams.instructions.create',
   refuseIdleConversationWrites,
   zv('json', createInstructionSchema),
   async (c) => c.json(await createInstruction(actorOf(c), c.req.valid('json')), 201),
 )
 
-instructionsRoutes.patch(
-  '/:instructionId',
+router.handle(
+  'teams.instructions.update',
   refuseIdleConversationWrites,
   zv('json', updateInstructionSchema),
   async (c) =>
     c.json(await updateInstruction(actorOf(c), c.req.param('instructionId'), c.req.valid('json'))),
 )
 
-instructionsRoutes.delete('/:instructionId', refuseIdleConversationWrites, async (c) => {
+router.handle('teams.instructions.delete', refuseIdleConversationWrites, async (c) => {
   await deleteInstruction(actorOf(c), c.req.param('instructionId'))
 
   return c.body(null, 204)
 })
+
+export const instructionsRoutes = router.mount()

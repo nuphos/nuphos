@@ -6,7 +6,6 @@ import {
   listAgentEvents,
 } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 import {
   cleanQuery,
@@ -155,9 +154,6 @@ export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVar
       try {
         await runAgentForTrigger({
           userId: conversation.userId,
-          // Short-lived token scoped to the session owner: the rewoken turn runs
-          // with exactly the permissions the user's own retry would have had.
-          nuphosToken: signNuphosToken(conversation.userId, 60 * 60 * 2),
           teamId: conversation.teamId,
           sessionId,
           messages: uiMessages,

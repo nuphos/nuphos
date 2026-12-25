@@ -12,9 +12,9 @@ const BINDING_ID = new ObjectId()
 const shared = { memberAllowList: ['*'], updatedAt: new Date(), updatedBy: USER_ID }
 const CLOUDFLARE_ID = 'a'.repeat(32)
 const OWNER_ID = new ObjectId().toHexString()
-// Shared with specific people, so the member sees it, but they are not on the list.
-const sharedWithOthers = {
-  memberAllowList: [OWNER_ID, new ObjectId().toHexString()],
+// Another member's private binding, which the caller may not use.
+const privateToOwner = {
+  memberAllowList: [OWNER_ID],
   ownerUserId: OWNER_ID,
   updatedAt: new Date(),
   updatedBy: OWNER_ID,
@@ -29,7 +29,7 @@ useModels({
         hetznerAccounts: [{ id: BINDING_ID, label: 'Hetzner', access: shared }],
         tailscaleClients: [{ id: BINDING_ID, label: 'Tailnet', clientId: 'c', access: shared }],
         cloudflareAccounts: [
-          { accountId: CLOUDFLARE_ID, accountName: 'Cloudflare', access: sharedWithOthers },
+          { accountId: CLOUDFLARE_ID, accountName: 'Cloudflare', access: privateToOwner },
         ],
       }),
   }),
@@ -102,13 +102,12 @@ describe('a selected shared binding refused by the member gate', () => {
   })
 })
 
-// Cloudflare checks the list alone, so an Editor who is not on it reaches this gate.
-test('Cloudflare refuses a selected account shared with other members', async () => {
+// Another member's private account stays hidden, even when it is selected.
+test("Cloudflare hides a selected account that is another member's private one", async () => {
   expect(
     await requestAs('EDITOR', cloudflareScoped as never, 'accountId', CLOUDFLARE_ID),
   ).toMatchObject({
-    status: 403,
-    code: 'cloudflare_account_agent_access_denied',
-    message: 'You are not allowed to use this Cloudflare account binding',
+    status: 404,
+    code: 'cloudflare_account_not_bound',
   })
 })

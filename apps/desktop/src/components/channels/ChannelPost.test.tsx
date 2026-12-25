@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'bun:test'
-
+import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
+
+import { CurrentUserContext } from '../../hooks/useCurrentUser'
 
 mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
 
 const { ChannelMessage } = await import('./ChannelPost')
 
 import type { AgentPersistedMessage } from '../../api'
+import type { UserInfo } from '../../types'
 
 const botPost = {
   id: 'm1',
@@ -212,4 +215,49 @@ test('a post shows its reactions under the bubble, apart from any answer', () =>
   // A viewer who may not reply may not react either: the chip only shows.
   assert.doesNotMatch(markup, /Add reaction/)
   assert.match(markup, /disabled=""/)
+})
+
+test('Reply and Add reaction share one compact group on either side of a post', () => {
+  const container = new Window().document.createElement('div')
+
+  for (const mine of [false, true]) {
+    for (const text of [false, true]) {
+      const message = {
+        ...botPost,
+        parts: text
+          ? botPost.parts
+          : [{ type: 'transfer-upload', groupId: 'u1', files: [{ fileName: 'a.txt' }] }],
+        metadata: {
+          version: 1,
+          sender: { type: 'user', id: 'u1', displayName: 'Mei' },
+          source: 'nuphos',
+          sentAt: botPost.createdAt,
+        },
+      } as AgentPersistedMessage
+      const viewer = { id: mine ? 'u1' : 'viewer', name: 'Vita' } as UserInfo
+      const markup = renderToStaticMarkup(
+        <CurrentUserContext.Provider value={viewer}>
+          <ChannelMessage
+            message={message}
+            at={0}
+            first
+            fresh={false}
+            viewerId={viewer.id}
+            teamId="t"
+            links={{ channelId: 'c', renderLink: (_, children) => children }}
+            onReply={() => {}}
+          />
+        </CurrentUserContext.Provider>,
+      )
+
+      container.innerHTML = markup
+      const group = container.querySelector('button[aria-label="Reply"]')?.parentElement
+
+      assert.ok(group?.querySelector('button[aria-label="Add reaction"]'))
+      assert.ok(group.classList.contains('gap-1'))
+      assert.equal(group.classList.contains('flex-row-reverse'), mine)
+      assert.equal(group.classList.contains('absolute'), text)
+      if (text) assert.ok(group.classList.contains(mine ? 'right-full' : 'left-full'))
+    }
+  }
 })

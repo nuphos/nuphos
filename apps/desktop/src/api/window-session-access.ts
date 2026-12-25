@@ -70,4 +70,5 @@ export type WindowSessionAccessApi = {
     persona?: string,
     teamId?: string,
   ): Promise<{ current: string | null; instructions?: string; overBy?: Record<string, number> }>
+  agentGetBotFaces(teamId: string): Promise<{ faces: string[] }>
 }

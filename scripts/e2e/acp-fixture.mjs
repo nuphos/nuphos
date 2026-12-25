@@ -32,11 +32,12 @@ import {
   heldDefaults,
   longReply,
   reportDrift,
+  setSetting,
   turnFacts,
 } from './fixture-settings.mjs'
 import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
 import { reportWorking, steer } from './fixture-steering.mjs'
-import { retune } from './fixture-retune.mjs'
+import { pickOwnModel, retune } from './fixture-retune.mjs'
 import { refuse } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
 import { visualize } from './fixture-visualize.mjs'
@@ -127,6 +128,7 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
     await (text.includes('E2E_HOP') ? hop : inherit)({ call, send, log, sessionId, child: CHILD })
   if (text.includes('E2E_RETUNE') && !text.includes(CHILD))
     await retune({ call, step, log, sessionId, child: CHILD })
+  await pickOwnModel({ call, log, refused, sessionId, text })
   if (text.includes('E2E_SUBTASK')) await subtask({ log, sessionId, marker })
   // The turn that says a question's credentials are selected continues; it never asks again.
   if (!credentialsSelected(log, sessionId, text) && text.includes('E2E_ASK'))
@@ -172,7 +174,7 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   fileLink({ send, sessionId, text })
   visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
-  if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text })
+  if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text, marker })
   if (text.includes('E2E_ACK_WORK')) await confirmWork({ log, sessionId, marker, text })
   if (text.includes('E2E_PERSONAL_TOKEN')) await personalToken({ log, sessionId, marker, text })
   if (text.includes('E2E_REPORT_BACK')) await reportBack({ log, sessionId, marker })
@@ -267,11 +269,8 @@ async function answer(request) {
       return steer(log, request.params)
     case 'session/set_mode':
       return {}
-    case 'session/set_config_option': {
-      const { sessionId, configId, value } = request.params
-
-      return { configOptions: applySetting(sessionId, configId, value, log) }
-    }
+    case 'session/set_config_option':
+      return setSetting(request.params, log)
     default:
       throw new Error(`Unsupported fixture method: ${request.method}`)
   }

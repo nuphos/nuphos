@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
 
+import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
 import { useDb } from '@/lib/test/doubles/db'
@@ -9,7 +10,12 @@ import { systemSender } from './message-metadata'
 import { buildPendingUserMessage } from './pending-messages'
 import { agentRuns } from './run-admission'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
-import { keepWaitingAnswer, waitingNote } from './waiting-answers'
+import {
+  keepAnswersThatWait,
+  keepWaitingAnswer,
+  waitingNote,
+  waitingNotes,
+} from './waiting-answers'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -71,7 +77,9 @@ beforeEach(() => {
 })
 
 test('an answer its agent cannot run yet is kept, once per question, with why', async () => {
-  await keepWaitingAnswer('s', answer('q1'), 'usage_limit', '2026-11-16T11:20:00.000Z')
+  await keepWaitingAnswer('s', answer('q1'), 'usage_limit', {
+    resetsAt: '2026-11-16T11:20:00.000Z',
+  })
   await keepWaitingAnswer('s', answer('q1'), 'usage_limit')
 
   expect(stored().waitingAnswers).toMatchObject([
@@ -79,6 +87,23 @@ test('an answer its agent cannot run yet is kept, once per question, with why', 
   ])
   // Still answered: nothing puts it back on the open list.
   expect(stored().inputRequests).toBeUndefined()
+})
+
+test('an answer Claude Code cannot run on an unusable subscription waits, and says where to renew', async () => {
+  // As claude-agent-acp 0.74.0 relayed it.
+  const ended = new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+    -32603,
+  )
+
+  expect(await keepAnswersThatWait(stored(), [answer('q1')], ended)).toEqual([])
+  expect(stored().inputRequests).toBeUndefined()
+  expect(waitingNotes(stored().waitingAnswers, 'Claude Code')).toEqual([
+    {
+      requestId: 'q1',
+      note: "Answered · waiting for Claude Code (can't use its subscription; renew at https://claude.ai/settings/billing)",
+    },
+  ])
 })
 
 test('a waiting answer reaches its agent exactly once, however many triggers fire', async () => {

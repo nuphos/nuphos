@@ -85,6 +85,20 @@ test('Grok Build and Antigravity sign in through their own pages only', () => {
   ])
 })
 
+test('GitHub Copilot shows its code on GitHub’s device page only', () => {
+  const frames: RuntimeLoginFrame[] = []
+  const read = loginFrameReader((frame) => frames.push(frame))
+  const device = { verificationUri: 'https://github.com/login/device', userCode: 'ABCD-1234' }
+
+  read(`${JSON.stringify({ type: 'device', ...device })}\n`)
+  expect(() =>
+    read(
+      `${JSON.stringify({ type: 'device', verificationUri: 'https://github.com.evil.example/login/device', userCode: 'ABCD-1234' })}\n`,
+    ),
+  ).toThrow('Invalid login response')
+  expect(frames).toEqual([{ type: 'device', ...device }])
+})
+
 test('only a runtime that signs in by steps may ask, and only within bounds', () => {
   const frames: unknown[] = []
   const choose = {

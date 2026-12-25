@@ -80,6 +80,7 @@ process.stdin.on('data', (chunk) => {
     if (type === 'c') send('t', Buffer.from(JSON.stringify({ rtc: { kind: 'offer', sdp: 'v=0' } })))
     if (type === 's') for (const text of JSON.parse(payload).say ?? []) send('t', Buffer.from(text))
     if (type === 'e') send('w', Buffer.alloc(0))
+    if (type === 's' && JSON.parse(payload).connected) send('q', Buffer.from([6]))
   }
 })
 `
@@ -202,23 +203,87 @@ test("the viewer's input reaches the screen only while they hold control", { ski
   const seen: Buffer[] = []
   const say = (...lines: string[]) =>
     stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'candidate', say: lines } }))
+  const until = async (done: () => boolean) => {
+    for (let waited = 0; !done() && waited < 5000; waited += 20) await tick(20)
+    assert.ok(done(), 'timed out')
+  }
 
-  await tick()
-  stream.send(open)
-  stream.send(config)
-  await tick(300)
-  clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
-  say(input)
-  await tick()
-  assert.equal(seen.length, 0)
-  stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
-  say(input, '{"input":"junk"}')
-  await tick()
-  assert.deepEqual(Buffer.concat(seen), pointer)
-  stream.send(JSON.stringify({ t: 'control', owner: 'agent' }))
-  say(input)
-  await tick()
-  assert.deepEqual(Buffer.concat(seen), pointer)
-  stream.close()
-  server.close()
+  // Close in finally: a failed assertion must not leave the stream and server holding the process open.
+  try {
+    await tick()
+    stream.send(open)
+    stream.send(config)
+    // The host answering means the viewer connection is up and its handshake traffic is behind us.
+    await until(() => fake.frames().some(([type]) => type === 'e'))
+    await tick()
+    clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
+    say(input)
+    await tick()
+    assert.equal(seen.length, 0)
+    stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
+    say(input, '{"input":"junk"}')
+    await until(() => Buffer.concat(seen).length >= pointer.length)
+    await tick()
+    assert.deepEqual(Buffer.concat(seen), pointer)
+    stream.send(JSON.stringify({ t: 'control', owner: 'agent' }))
+    say(input)
+    await tick()
+    assert.deepEqual(Buffer.concat(seen), pointer)
+  } finally {
+    stream.close()
+    server.close()
+  }
 })
+
+test(
+  "a window fit and input go to the connection the viewer's picture comes from, and the fit moves with it",
+  { skip },
+  async () => {
+    const { pool, clients, server } = await screen()
+    const fake = host()
+    const stream = new VncStream(pool, undefined, undefined, undefined, fake.peer)
+    // SetDesktopSize for one window of 400×300 (screen 1), then a pointer event, as the viewer sends them.
+    const fit = Buffer.from([
+      251, 0, 1, 144, 1, 44, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 144, 1, 44, 0, 0, 0, 0,
+    ])
+    const pointer = Buffer.from([5, 0, 0, 3, 0, 4])
+    const own: Buffer[] = []
+    const peers: Buffer[] = []
+    const until = async (done: () => boolean) => {
+      for (let waited = 0; !done() && waited < 5000; waited += 20) await tick(20)
+    }
+
+    try {
+      await tick()
+      stream.send(open)
+      stream.send(config)
+      await until(() => fake.frames().some(([type]) => type === 'e'))
+      await tick()
+      clients[0]?.on('data', (chunk: Buffer) => own.push(chunk))
+      clients[1]?.on('data', (chunk: Buffer) => peers.push(chunk))
+      // A viewer that reconnects takes control and fits at its first picture, which is its own connection's.
+      stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
+      stream.send(fit.toString('base64'))
+      await until(() => Buffer.concat(own).length >= fit.length)
+      assert.deepEqual(Buffer.concat(own), fit)
+      assert.deepEqual(Buffer.concat(peers), Buffer.alloc(0))
+      own.length = 0
+      // Then WebRTC connects: the window is fitted where that picture comes from, unasked (#7903).
+      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'answer', connected: true } }))
+      await until(() => Buffer.concat(peers).includes(fit))
+      assert.ok(Buffer.concat(peers).includes(fit))
+      peers.length = 0
+      stream.send(pointer.toString('base64'))
+      await until(() => Buffer.concat(peers).length >= pointer.length)
+      assert.deepEqual(Buffer.concat(peers), pointer)
+      assert.deepEqual(Buffer.concat(own), Buffer.alloc(0))
+      // Once the peer ends, the viewer's own connection carries the picture again, and the fit with it.
+      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'bye' } }))
+      await until(() => Buffer.concat(own).length >= fit.length)
+      assert.deepEqual(Buffer.concat(own), fit)
+    } finally {
+      stream.close()
+      server.close()
+    }
+  },
+)

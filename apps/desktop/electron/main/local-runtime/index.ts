@@ -42,6 +42,7 @@ import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { withOwnerGateway } from './owner-gateway.ts'
 import { providerKeys } from './provider-keys.ts'
 import { runtimeSockets } from './runtime-socket.ts'
 import * as sleep from './sleep-prevention-electron.ts'
@@ -154,7 +155,9 @@ const controllerDeps: LocalRuntimeControllerDeps = {
   },
   log: logLocalTool,
 }
-const controller: LocalRuntimeController = new LocalRuntimeController(controllerDeps)
+const controller: LocalRuntimeController = new LocalRuntimeController(
+  withOwnerGateway(controllerDeps),
+)
 
 // The tunnel status names the app's update: announce a change, not every progress tick.
 watchUpdater(
@@ -166,7 +169,7 @@ export const adoptLocalAgent = (provider: unknown) =>
 
 const logins = localLogins({
   changed: broadcastState,
-  refresh: (provider) => controller.refresh(true, [provider]),
+  refresh: (provider, restart) => controller.refresh(restart, [provider]),
   adopt: adoptLocalAgent,
   userId: () => controller.state().userId,
   userEnv,

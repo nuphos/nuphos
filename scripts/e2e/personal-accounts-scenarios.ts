@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { client } from './binding-access-scenarios.ts'
 import { inDatabase } from './personal-credential-scenarios.ts'
 import { artifacts, until } from './processes.ts'
+import { openTeamList } from './team-menu.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -132,9 +133,8 @@ export const personalAccountScenarios: Scenario[] = [
         await connectors.getByLabel('Close modal').click()
         await connectors.waitFor({ state: 'detached' })
       }
-      const switchTo = async (from: RegExp, name: string) => {
-        await page.getByText(from).first().click()
-        await page.getByRole('menuitem', { name: 'Switch team' }).click()
+      const switchTo = async (name: string) => {
+        await openTeamList(page)
         await page.getByRole('menuitem', { name: new RegExp(`${name}$`) }).click()
       }
 
@@ -144,7 +144,7 @@ export const personalAccountScenarios: Scenario[] = [
       await shoot(page, 'personal-google-admin')
       await close()
 
-      await switchTo(/^E2E$/, 'Ada Studio')
+      await switchTo('Ada Studio')
       await open()
       await connectors
         .getByText(/Ask .+ to add one in Team settings/)
@@ -153,7 +153,7 @@ export const personalAccountScenarios: Scenario[] = [
       assert.equal(await connectors.getByRole('button', { name: 'Open Team settings' }).count(), 0)
       await shoot(page, 'personal-google-member')
       await close()
-      await switchTo(/^Ada Studio$/, 'E2E')
+      await switchTo('E2E')
     },
   },
 ]

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { getCloudflareOAuthAccessToken } from '@/lib/byos/cloudflare-oauth'
 import {
   decryptCloudflareApiKey,
@@ -112,9 +112,7 @@ function requireSelectedCloudflareAgentCredential(): MiddlewareHandler<{
         'This Cloudflare account is not enabled for this agent session',
       )
     }
-    const allowList = c.get('cloudflareBinding').access?.memberAllowList
-
-    if (!canPrincipalsUseAllowList(allowList, agentPrincipals(c))) {
+    if (!canPrincipalsUseAccess(c.get('cloudflareBinding').access, agentPrincipals(c))) {
       throw new AppError(
         403,
         'cloudflare_account_agent_access_denied',

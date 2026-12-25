@@ -25,7 +25,7 @@ When you add Codex from **Settings** → **Computers**, Nuphos installs `@openai
 npm install -g @openai/codex
 ```
 
-OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
+OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`, for `bun install -g`), and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
 
 ## Choose how to sign in
 
@@ -52,7 +52,7 @@ OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.co
 
 You'll know it worked when Codex shows **Online** on the computer's card.
 
-On your own computer, the default Codex runtime links your terminal's `~/.codex/auth.json` login file automatically while keeping its `config.toml` and settings separate from your personal terminal setup. Signing in again on that default runtime updates your shared login.
+On your own computer, the default Codex runtime links your terminal's `~/.codex/auth.json` login file automatically while keeping its `config.toml` and settings separate from your personal terminal setup. The one exception is a custom model provider, described below. Signing in again on that default runtime updates your shared login.
 
 ### Use Azure OpenAI or a custom gateway
 
@@ -60,13 +60,14 @@ On your own computer, the default Codex runtime links your terminal's `~/.codex/
   - **Custom endpoint:** Enter your gateway's **Base URL**, **API key**, and optional **Model IDs**.
   - **Azure OpenAI:** Enter only your Azure **Resource name** (the part in `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
   Choose **Test connection**, then **Save**. You can also choose the provider directly when adding a new Codex runtime.
+- **Already set up in your terminal:** if `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) sets a root `model_provider` that is not built in, this computer's Codex starts with it. Nuphos copies only `model_provider`, `model` and that provider's `[model_providers.<id>]` table and its subtables, such as `http_headers` (it must have a `base_url`); your MCP servers, profiles and other settings stay out. Its `env_http_headers` is not copied, because only the variable `env_key` names is passed to Codex, so a gateway that needs a header from an environment variable does not get it. If the table names an `env_key`, that variable is passed to Codex from this computer's environment; with `requires_openai_auth = true`, the key comes from the linked `auth.json`. A provider saved under **Custom provider** in Nuphos, or set by `OPENAI_API_KEY` for `nuphos agent`, takes precedence. A provider written as an inline table (`model_providers.<id> = { ... }`) is not read. After you sign Codex out in Nuphos, the terminal's provider is no longer used.
 - **On a server or Docker running `nuphos agent`:** Setting `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL`, including an Azure OpenAI `/openai/v1` endpoint) in the operator's environment configures Codex automatically.
 
 ### Running Codex in Docker
 
 Use the `ghcr.io/nuphos/runtime:<tag>-codex` image as described in [Use your own server](/runtimes/your-server#run-it-in-docker), then sign in from **Settings** → **Computers** in the Nuphos app.
 
-Inside that image Codex runs with full access: it runs commands without its own sandbox and asks for no approval, because the container is the boundary. To do the same in a container of your own, see the troubleshooting entry below.
+Inside that image Codex runs with full access: it runs commands without its own sandbox and asks for no approval of its own, because the container is the boundary. In Auto Mode, Nuphos still asks you itself before the agent runs a command or opens a terminal on a computer; see [Permission modes](/security/auto-mode). To do the same in a container of your own, see the troubleshooting entry below.
 
 ## Models, usage, and limits
 
@@ -89,7 +90,7 @@ Inside that image Codex runs with full access: it runs commands without its own 
   <Accordion title="Every command fails in a container">
     On Linux, Codex runs the commands it executes in a bubblewrap sandbox, which needs an unprivileged user namespace. Many containers can't create one, and neither can a host that restricts them, such as Ubuntu 24.04 and later. There every command Codex runs fails with `bwrap: No permissions to create a new namespace`.
 
-    When a container is the boundary, set `NUPHOS_CODEX_FULL_ACCESS=1` in the environment of `nuphos agent` and restart it. Codex then starts in full access: it runs commands without its sandbox, on everything the container can reach, and asks for no approval. Nuphos never turns this on by itself, so don't set it on a server whose own files Codex should not be able to change. To go back, remove the variable and restart `nuphos agent`.
+    When a container is the boundary, set `NUPHOS_CODEX_FULL_ACCESS=1` in the environment of `nuphos agent` and restart it. Codex then starts in full access: it runs commands without its sandbox, on everything the container can reach, and asks for no approval of its own. In Auto Mode, Nuphos still asks you itself before the agent runs a command or opens a terminal on a computer; see [Permission modes](/security/auto-mode). Nuphos never turns this on by itself, so don't set it on a server whose own files Codex should not be able to change. To go back, remove the variable and restart `nuphos agent`.
 
     The variable works on any computer, not only in a container. Nuphos Desktop on macOS, Windows or Linux reads it from your shell's environment (on Windows, from the environment the app starts with), and Codex there can then change anything your user account can.
   </Accordion>

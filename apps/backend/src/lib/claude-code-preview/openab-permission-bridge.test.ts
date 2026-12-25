@@ -801,3 +801,90 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     })
   })
 })
+
+describe('host tools Nuphos asks about itself', () => {
+  const hostRequest = (title: string, rawInput: unknown = { command: 'uname -a' }) => ({
+    ...request,
+    toolCall: { toolCallId: 'tool-host', title, rawInput },
+  })
+
+  async function decide(
+    toolRequest: Parameters<typeof handleOpenAbPermissionRequest>[0]['request'],
+    knownTool?: KnownTool,
+  ): Promise<{
+    outcome: unknown
+    frames: Record<string, unknown>[]
+    tools: Record<string, unknown>[]
+    waited: boolean
+  }> {
+    const frames: Record<string, unknown>[] = []
+    const tools: Record<string, unknown>[] = []
+    let waited = false
+    const outcome = await handleOpenAbPermissionRequest(
+      {
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        request: toolRequest,
+        ...(knownTool ? { knownTool } : {}),
+        emit: (frame) => frames.push(frame),
+        handleTool: (update) => tools.push(update),
+      },
+      {
+        getSessionBypass: async () => false,
+        registerWait: async (args) => {
+          waited = true
+
+          return { ...args, waitId: 'permission-wait-1', createdAt: 1 }
+        },
+        awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
+        hasPendingMessages: async () => false,
+        supersedePermissions: async () => 0,
+      },
+    )
+
+    return { outcome, frames, tools, waited }
+  }
+
+  test.each([
+    ['local_exec'],
+    ['local_terminal'],
+    ['local_upload'],
+    ['local_download'],
+    ['vault_get'],
+    ['local_browser'],
+    ['local_cua'],
+  ])('allows %s once without a second card', async (tool) => {
+    const result = await decide(hostRequest(`mcp__nuphos-tools__${tool}`))
+
+    expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
+    expect(result.waited).toBe(false)
+    expect(result.tools.some((update) => update.revealed)).toBe(false)
+    expect(result.frames).toEqual([
+      expect.objectContaining({
+        type: 'authorization-decision',
+        decision: 'allow',
+        layer: 'nuphos',
+      }),
+    ])
+  })
+
+  test('allows a Codex request that names the host tool only by its call', async () => {
+    const result = await decide(hostRequest('Approve tool call', null), {
+      mcpToolName: 'local_cua',
+    })
+
+    expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
+    expect(result.waited).toBe(false)
+  })
+
+  test.each([
+    ['mcp__nuphos-tools__channel_post'],
+    ['mcp__other-server__local_exec'],
+    ['Run shell command'],
+  ])('still asks about %p', async (title) => {
+    const result = await decide(hostRequest(title))
+
+    expect(result.waited).toBe(true)
+    expect(result.frames.some((frame) => frame.type === 'tool-approval-request')).toBe(true)
+  })
+})

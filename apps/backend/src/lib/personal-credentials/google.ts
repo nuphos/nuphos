@@ -2,7 +2,7 @@
 // brings its own OAuth client (Team settings); each provider is its own grant
 // with its own scopes, issued by the team's client.
 import { config } from '@/config'
-import { decryptLinearSecret } from '@/lib/byos/secrets'
+import { decryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { getGoogleProfile } from '@/lib/identity/google'
@@ -59,7 +59,10 @@ export async function teamGoogleClient(teamId: string): Promise<GoogleClient | n
   const stored = doc?.googleOAuthClient
 
   return stored
-    ? { clientId: stored.clientId, clientSecret: decryptLinearSecret(stored.encryptedClientSecret) }
+    ? {
+        clientId: stored.clientId,
+        clientSecret: decryptGoogleOAuthClientSecret(stored.encryptedClientSecret),
+      }
     : null
 }
 

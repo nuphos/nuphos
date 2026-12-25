@@ -8,7 +8,7 @@ import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { AgentVars } from './shared'
-import type { GcpProjectVariables } from '@/middleware/auth'
+import type { GcpProjectVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const team = new ObjectId()
 const binding = new ObjectId()
@@ -48,7 +48,7 @@ const app = new Hono<{ Variables: AgentVars & GcpProjectVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', team.toHexString())
+  c.set('teamId', team.toHexString() as VerifiedTeamId)
   c.set('userId', 'member')
   c.set('agent', { sessionId: 'fixture' } as never)
   await next()
@@ -90,8 +90,8 @@ test('deselection revokes Firebase access on the next request', async () => {
 })
 
 test('member ACL denial and permission-admin selection fail before minting', async () => {
-  allowList = ['another-member', 'someone-else']
-  expect((await app.request('/selected-project/firebase/apps')).status).toBe(403)
+  allowList = ['someone-else']
+  expect((await app.request('/selected-project/firebase/apps')).status).toBe(404)
   allowList = ['*']
   purpose = 'permission-admin'
   expect(

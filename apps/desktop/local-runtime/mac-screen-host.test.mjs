@@ -365,3 +365,76 @@ test(
     assert.equal(trips, 'none 0.1 0.1 0.4 0.4')
   },
 )
+
+/** One window of the frontmost app at `at`, in place of the Accessibility calls the host makes. */
+const ONE_WINDOW = `
+let parent: pid_t = 1
+nonisolated(unsafe) var at = CGRect(x: 100, y: 100, width: 900, height: 700)
+struct App { let processIdentifier: pid_t }
+struct NSWorkspace {
+    static let shared = NSWorkspace()
+    let frontmostApplication: App? = App(processIdentifier: 4242)
+}
+func AXIsProcessTrusted() -> Bool { true }
+func AXUIElementCopyAttributeValue(_ element: AXUIElement, _ name: CFString, _ value: UnsafeMutablePointer<CFTypeRef?>) -> AXError {
+    var origin = at.origin, size = at.size
+    switch name as String {
+    case kAXPositionAttribute: value.pointee = AXValueCreate(.cgPoint, &origin)
+    case kAXSizeAttribute: value.pointee = AXValueCreate(.cgSize, &size)
+    default: value.pointee = AXUIElementCreateApplication(4242)
+    }
+    return .success
+}
+@discardableResult
+func AXUIElementSetAttributeValue(_ element: AXUIElement, _ name: CFString, _ value: CFTypeRef) -> AXError {
+    var origin = at.origin, size = at.size
+    if name as String == kAXPositionAttribute { AXValueGetValue(value as! AXValue, .cgPoint, &origin) }
+    else { AXValueGetValue(value as! AXValue, .cgSize, &size) }
+    at = CGRect(origin: origin, size: size)
+    return .success
+}
+`
+
+test(
+  'a window two connections fitted goes back to its own frame once the last of them lets go',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+    const program = path.join(dir, 'main.swift')
+
+    writeFileSync(
+      program,
+      [
+        'import AppKit',
+        'import ScreenCaptureKit',
+        ONE_WINDOW,
+        ...source
+          .split('\n')
+          .filter((line) =>
+            /^(let fittedLock|nonisolated\(unsafe\) var fittedWindows)/u.test(line),
+          ),
+        source.slice(
+          source.indexOf('// MARK: - A fitted window'),
+          source.indexOf('// MARK: - One viewer'),
+        ),
+        'let display = CGRect(x: 0, y: 0, width: 1600, height: 1000)',
+        'func fit() -> FittedWindow? { FittedWindow.fit(CGSize(width: 400, height: 300), on: display, keeping: nil) }',
+        'func say() { print("\\(Int(at.width))x\\(Int(at.height))") }',
+        // The viewer's own connection fits, then the one WebRTC captures; the first goes first.
+        'let own = fit(), peer = fit()',
+        'say(); own?.restore(); say(); peer?.restore(); say()',
+        // WebRTC ends and the viewer's own connection fits again before the other has gone.
+        'let before = fit(), after = fit()',
+        'before?.restore(); say(); after?.restore(); say()',
+      ].join('\n'),
+    )
+    execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'fit'), program], { stdio: 'inherit' })
+    assert.deepEqual(execFileSync(path.join(dir, 'fit'), { encoding: 'utf8' }).trim().split('\n'), [
+      '400x300',
+      '400x300',
+      '900x700',
+      '400x300',
+      '900x700',
+    ])
+  },
+)

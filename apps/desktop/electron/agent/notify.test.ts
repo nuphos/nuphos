@@ -14,7 +14,7 @@ class FakeNotification extends EventEmitter {
     FakeNotification.shown.push(this)
   }
 }
-const win = (focused: boolean) => ({ isFocused: () => focused, webContents: {} })
+const win = (focused: boolean) => ({ isFocused: () => focused, webContents: new EventEmitter() })
 const windows: ReturnType<typeof win>[] = []
 let account = 'jeun'
 const opened: string[] = []
@@ -24,7 +24,10 @@ let notifyComputerShared: typeof import('./notify.ts').notifyComputerShared
 before(async () => {
   mock.module('electron', {
     namedExports: {
-      BrowserWindow: { getAllWindows: () => windows },
+      BrowserWindow: {
+        getAllWindows: () => windows,
+        getFocusedWindow: () => windows.find((w) => w.isFocused()),
+      },
       Notification: FakeNotification,
     },
   })
@@ -107,4 +110,62 @@ test('only the latest 500 notices are remembered', () => {
   assert.equal(share('jeun:team-b:pc-499:use', here), 'duplicate')
   // The oldest one was let go, so it would be announced again.
   assert.equal(share('jeun:team-b:first:use', here), 'in-app')
+})
+
+test('only the focused window can suppress alerts for its visible sessions', async () => {
+  const { notifyAgentStopped, notifyMention, setVisibleSessions } = await import('./notify.ts')
+  const front = win(true)
+  const back = win(false)
+  const stop = (sessionId: string) => notifyAgentStopped({ title: sessionId, body: '', sessionId })
+
+  windows.push(front, back)
+  setVisibleSessions(front.webContents as never, ['a', 'b'])
+  setVisibleSessions(back.webContents as never, ['c'])
+  stop('a')
+  stop('b')
+  stop('c')
+  const mention = { title: 'mention', body: '', sessionId: 'c', messageId: 'm' }
+
+  notifyMention(mention)
+  notifyMention(mention)
+  assert.deepEqual(
+    FakeNotification.shown.map((n) => n.options.title),
+    ['c', 'mention'],
+  )
+  front.webContents.emit('did-navigate')
+  stop('a')
+  windows.shift()
+  stop('c')
+  assert.equal(FakeNotification.shown.length, 4)
+})
+
+test('a Bot’s burst of posts is one alert, and its mention is not a second one', async (t) => {
+  const { notifyBotPost, notifyMention, setVisibleSessions } = await import('./notify.ts')
+  const front = win(true)
+  const titles = () => FakeNotification.shown.map((n) => n.options.title)
+  const post = (activitySeq: number, sessionId = 'bot-chat') =>
+    notifyBotPost({ activitySeq, title: `post ${String(activitySeq)}`, body: '', sessionId })
+  const mention = (messageId: string, byBot: boolean) =>
+    notifyMention({ messageId, byBot, title: messageId, body: '', sessionId: 'bot-chat' })
+
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  windows.push(front)
+  setVisibleSessions(front.webContents as never, ['bot-chat'])
+  // On screen: nothing shows, and it does not hold back the next one.
+  post(1)
+  setVisibleSessions(front.webContents as never, [])
+  post(2)
+  post(2)
+  post(3)
+  mention('by-bot', true)
+  mention('by-person', false)
+  assert.deepEqual(titles(), ['post 2', 'by-person'])
+  t.mock.timers.tick(20_000)
+  // Another window's poll finds the announced post again.
+  post(2)
+  post(4)
+  assert.deepEqual(titles(), ['post 2', 'by-person', 'post 4'])
+  // At most eight a minute, across chats.
+  for (let i = 0; i < 10; i++) post(1, `other-${String(i)}`)
+  assert.equal(FakeNotification.shown.length, 9)
 })

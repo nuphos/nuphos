@@ -75,8 +75,16 @@ test(
     const { duplex, writes, feed } = screen()
     const said: string[] = []
     const host = new RtcHost(fake())
+    let connected = false
 
-    host.start([{ urls: 'stun:x' }], duplex, (text) => said.push(text))
+    host.start(
+      [{ urls: 'stun:x' }],
+      duplex,
+      (text) => said.push(text),
+      () => {
+        connected = true
+      },
+    )
     feed(Buffer.from('RFB 003.008\n'))
     feed([1, 1])
     feed([0, 0, 0, 0])
@@ -93,9 +101,11 @@ test(
         .map((w) => Array.from({ length: w.readUInt16BE(2) }, (_, i) => w.readInt32BE(4 + i * 4)))
 
     assert.deepEqual(encodings(), [[50, -223]])
+    assert.equal(connected, false)
     host.signal({ kind: 'answer', sdp: 'y' })
     await tick()
     assert.deepEqual(encodings().at(-1), [50, -223, -26])
+    assert.equal(connected, true)
     assert.equal(said.at(-1), '{"input":{"k":"p","x":1,"y":1,"b":1}}')
     const requests = () => writes.filter((w) => w.length === 10 && w[0] === 3)
     const before = requests().length
@@ -128,7 +138,12 @@ test(
     const { duplex, writes, feed } = screen()
     const host = new RtcHost(fake(), [log])
 
-    host.start([], duplex, () => {})
+    host.start(
+      [],
+      duplex,
+      () => {},
+      () => {},
+    )
     feed(Buffer.from('RFB 003.008\n'))
     feed([1, 1])
     feed([0, 0, 0, 0])

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowUp, ChevronDown, ListOrdered, Square } from 'lucide-react'
+import { ArrowUp, ChevronDown, LoaderCircle, ListOrdered, Square } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 import { t } from '../../../i18n'
@@ -8,8 +8,8 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../ui/menu'
 
 import { isRichImageDrop } from './attachmentDrag'
 import { AGENT_QUEUE_PLACEHOLDER } from './constants'
-import { usePastedTextChips } from './usePastedTextChips'
 import { OpenSlackThreadButton } from './ReadOnlyNotice'
+import { usePastedTextChips } from './usePastedTextChips'
 
 import type { AgentSlackThread } from '../../../api'
 import type {
@@ -116,6 +116,7 @@ export function SendControls({
   canSteer = false,
   slackThread,
   hasQueueablePayload,
+  preparing,
   sendDisabled,
   sendBlockedReason,
   onConnectAgent,
@@ -130,6 +131,7 @@ export function SendControls({
   executing?: boolean
   slackThread?: AgentSlackThread | null
   hasQueueablePayload: boolean
+  preparing?: boolean
   sendDisabled: boolean
   /** Shown on the disabled button: why this message cannot go. */
   sendBlockedReason?: string | null
@@ -148,16 +150,22 @@ export function SendControls({
         {!sendDisabled && hasQueueablePayload && (
           <button
             onClick={onSubmit}
+            disabled={preparing}
+            aria-busy={preparing}
             className={clsx(
               hero ? 'w-8 h-8 rounded-full' : 'w-7 h-7 rounded-md',
               'bg-action-primary hover:bg-action-primary/90 text-inverse flex items-center justify-center transition-colors',
             )}
             title={canSteer ? t('Send into the running turn') : t('Send response')}
           >
-            <ArrowUp className="w-4 h-4" strokeWidth={2.4} />
+            {preparing ? (
+              <LoaderCircle className="w-4 h-4 animate-spin" />
+            ) : (
+              <ArrowUp className="w-4 h-4" strokeWidth={2.4} />
+            )}
           </button>
         )}
-        {canSteer && !sendDisabled && hasQueueablePayload && onQueue && (
+        {canSteer && !preparing && !sendDisabled && hasQueueablePayload && onQueue && (
           <Menu>
             <MenuTrigger
               className="flex h-7 w-5 items-center justify-center rounded-md text-secondary hover:bg-state-hover"
@@ -203,7 +211,8 @@ export function SendControls({
     <span className="inline-flex" title={sendBlockedReason ?? undefined}>
       <button
         onClick={onSubmit}
-        disabled={sendDisabled}
+        disabled={sendDisabled || preparing}
+        aria-busy={preparing}
         aria-label={
           sendBlockedReason ? t('Send ({reason})', { reason: sendBlockedReason }) : t('Send')
         }
@@ -216,7 +225,11 @@ export function SendControls({
         )}
         title={sendBlockedReason ? undefined : t('Send')}
       >
-        <ArrowUp className="w-4 h-4" strokeWidth={2.4} />
+        {preparing ? (
+          <LoaderCircle className="w-4 h-4 animate-spin" />
+        ) : (
+          <ArrowUp className="w-4 h-4" strokeWidth={2.4} />
+        )}
       </button>
     </span>
   )

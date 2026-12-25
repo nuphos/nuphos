@@ -8,7 +8,7 @@ import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // Run with: cd apps/backend && bun test src/routes/teams/agent-runtimes-status-instances.test.ts
 
@@ -102,7 +102,7 @@ test('GET /agent-runtimes/:runtimeId/status lists providers reported only in sta
 
   app.use('*', async (c, next) => {
     c.set('teamRole', 'EDITOR')
-    c.set('teamId', 'team-1')
+    c.set('teamId', 'team-1' as VerifiedTeamId)
     c.set('userId', 'owner')
     await next()
   })

@@ -53,6 +53,11 @@ export async function resolveBotPersona(
   return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
 }
 
+/** The faces this team can see and pick. */
+export async function getBotFaces(teamId: string): Promise<{ faces: string[] }> {
+  return callJson('GET', `/agent/bot-faces${teamQuery(teamId)}`)
+}
+
 /** Uploads an already-cropped photo as a Bot's face (the backend re-encodes it). */
 export async function uploadConversationAvatar(
   sessionId: string,

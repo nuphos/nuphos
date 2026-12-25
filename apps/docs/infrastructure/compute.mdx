@@ -22,6 +22,10 @@ and revisions on GCP.
 Open a shell directly to a VM — EC2, Lightsail, GCE, or a Zeabur server — from
 inside Nuphos, without managing keys yourself.
 
+You open the shell yourself, from the app. An [agent token](/developers/cli)
+cannot open one; to work on an instance, an agent uses the connected cloud's own
+tools, such as AWS Systems Manager or `gcloud compute ssh`.
+
 ## Port forwarding
 
 Forward a local port to a remote service (for example, a database inside a private

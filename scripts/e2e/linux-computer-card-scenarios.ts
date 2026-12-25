@@ -118,7 +118,7 @@ async function rtcChecks(page: Page, card: Locator) {
   if (Math.abs(held.x - 5) < 20 && Math.abs(held.y - 5) < 20)
     throw new Error('The pointer did not reach the computer while held')
   await page.screenshot({ path: join(artifacts, 'linux-card-rtc-holding.png') })
-  // Losing the peer once it is live leaves the desktop on noVNC, and the hold on it.
+  // Losing the peer once it is live leaves the desktop on noVNC, and hands the hold back.
   execFileSync('pkill', ['-f', 'user-data-dir=.*/rtc/'])
   await until('the picture to go back to noVNC', async () => !(await rtcLive(page)), 30_000)
   await until('noVNC to show the desktop', () => painted(page), 60_000)

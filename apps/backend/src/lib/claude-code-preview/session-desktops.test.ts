@@ -157,4 +157,19 @@ describe('a computer card’s automatic updates switch', () => {
       (await ownComputer({ userId: 'owner', deviceId: 'new' }, 'admin', presence)).memoryProtection,
     ).toBeUndefined()
   })
+
+  test('is not offered by an online computer that leaves it out, even if it reported it before', async () => {
+    const { createMemoryPresenceStore } = await import('@/lib/agent/devices/local-runtime/presence')
+    const { ownComputer } = await import('./session-desktops')
+    const presence = createMemoryPresenceStore()
+    const ref = { userId: 'owner', deviceId: 'mac', autoInstall: true }
+
+    expect((await ownComputer(ref, 'owner', presence)).autoInstall).toBe(true)
+    await presence.claim('owner', 'mac', 'c1', {
+      conn: 'c1',
+      status: { agents: {} } as LocalRuntimeStatus,
+      seenAt: Date.now(),
+    })
+    expect((await ownComputer(ref, 'owner', presence)).autoInstall).toBeUndefined()
+  })
 })

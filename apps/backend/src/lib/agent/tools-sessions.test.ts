@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 
+import { config } from '@/config'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { byCodeUnit } from '@/lib/agent/sort-order'
+import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
@@ -134,6 +136,10 @@ useAgentDb({
       hasMore: false,
     }
   },
+  getConversation: async (sessionId) =>
+    ({ avatar: sessionId === 'c' ? '30-christmas-napoleon' : '07-ada' }) as Awaited<
+      ReturnType<typeof dbActual.getConversation>
+    >,
   updateBotSelf: async (sessionId, userId, teamId, update) => {
     selfUpdates.push(update)
 
@@ -355,6 +361,31 @@ test('update_self changes only the fields it is given, on the current conversati
   expect(selfUpdates.at(-1)).toEqual({ title: 'Release Helper', avatar: '07-ada' })
 })
 
+// A face the team has not been given.
+useBotFaces({
+  faceUnavailable: async (_team, name) => name === '30-christmas-napoleon',
+  pickableFaces: async () => ['05-rembrandt', '07-ada'],
+})
+
+test('update_self keeps a limited face the Bot already wears, and refuses it to the others', async () => {
+  const self = { label: 'Face', avatar: '30-christmas-napoleon' } as const
+  const kept = await createSessionTools('u', 'c', 'team').update_self!.execute!(self, {
+    toolCallId: 'self',
+    messages: [],
+  })
+  const refused = await createSessionTools('u', 'c2', 'team').update_self!.execute!(self, {
+    toolCallId: 'self',
+    messages: [],
+  })
+
+  expect(kept).toEqual({ updated: ['avatar'] })
+  // The refusal names the faces the team can pick, so the agent can choose again.
+  expect(refused).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
+})
+
 test('update_self refuses an empty change and a conversation that is not a Bot', async () => {
   const empty = await createSessionTools('u', 'c', 'team').update_self!.execute!(
     { label: 'Nothing' },
@@ -413,6 +444,18 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
   // A caller in full access makes a Bot in full access.
   expect(bypass.get(`u:${result.session_id}`)).toBe(true)
   expect(selfUpdates.at(-1)).toEqual({ instructions: 'Watch releases.' })
+})
+
+test('create_bot refuses a face the team cannot pick, naming the ones it can', async () => {
+  const result = await createSessionTools('u', 'c', 'team').create_bot!.execute!(
+    { label: 'New Bot', name: 'Helper', avatar: '30-christmas-napoleon' },
+    { toolCallId: 'bot', messages: [] },
+  )
+
+  expect(result).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
 })
 
 test('create_bot picks a face when none is given and writes no empty instructions', async () => {

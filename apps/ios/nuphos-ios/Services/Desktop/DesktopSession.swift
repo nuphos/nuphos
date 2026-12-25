@@ -78,6 +78,8 @@ final class DesktopSession {
     @ObservationIgnored private var rtcButtons: UInt8 = 0
     /// WebRTC showed the desktop and then dropped: as Nuphos Desktop does, the WebSocket keeps it from then on.
     @ObservationIgnored private var noRtc = false
+    /// That reconnection is the app's own doing: it takes back the control the person held (#7829).
+    @ObservationIgnored private var resumeControl = false
 
 
     /// A computer's own desktop, opened from the Runtimes page without a conversation.
@@ -130,6 +132,7 @@ final class DesktopSession {
         socket = nil
         ready = false
         controlling = false
+        resumeControl = false
         latched = []
     }
 
@@ -158,9 +161,11 @@ final class DesktopSession {
                 failure = error
             }
             ready = false
+            // A connection that ends without stop() did not hand the desktop back. A failed attempt keeps the flag for the next.
+            if controlling { resumeControl = true }
             controlling = false
             if shown { live = true; misses = 0 } else { misses += 1 }
-            let known = !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
+            let known = !live && !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
             if !shown && (known || !live || misses >= Self.reconnects) {
                 phase = .failed((known ? failure : Unreachable()).localizedDescription)
                 return
@@ -235,7 +240,7 @@ final class DesktopSession {
                 // Before its picture shows, the WebSocket still has the desktop: only the viewer goes.
                 guard link.live else { return link.close() }
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self.noRtc = true }
+                    MainActor.assumeIsolated { self.rtcLost() }
                     socket.cancel(with: .goingAway, reason: nil)
                 }
             }
@@ -335,6 +340,11 @@ final class DesktopSession {
     private static let log = Logger(subsystem: "ai.nuphos.ios", category: "desktop")
     #endif
 
+    /// WebRTC dropped after it showed the desktop; the caller then ends the connection.
+    func rtcLost() {
+        noRtc = true
+    }
+
     /// A picture over WebRTC. Nothing else tells its size, and input is in its pixels.
     private func showRtc(_ sample: CMSampleBuffer, from viewer: DesktopRtc, link: RtcLink<DesktopRtc>) {
         guard link.viewer === viewer else { return } // The connection has ended.
@@ -354,8 +364,9 @@ final class DesktopSession {
         shown = true
         phase = .live
         sendFit()
-        if takesOver {
+        if takesOver || resumeControl {
             takesOver = false
+            resumeControl = false
             setControlling(true)
         }
     }

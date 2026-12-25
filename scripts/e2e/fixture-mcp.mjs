@@ -77,10 +77,32 @@ function parseArgs(args) {
   }
 }
 
+// Tools Nuphos asks about before they run on a person's computer or open their Vault.
+const HOST_TOOLS = new Set([
+  'local_browser',
+  'local_cua',
+  'local_download',
+  'local_exec',
+  'local_terminal',
+  'local_upload',
+  'vault_get',
+])
+
+/** The E2E_DELIVERY marker that follows a call on its own line, if any. */
+function markerAfter(text, end) {
+  return /^[^\n]*?(E2E_DELIVERY:[a-z0-9-]+)/.exec(text.slice(end))?.[1]
+}
+
 /** E2E_CALL <tool> <JSON arguments>: calls that tool and logs its answer, for arguments only a scenario knows. */
-export async function callNamed({ log, send, sessionId, text }) {
+export async function callNamed({ log, send, sessionId, text, marker }) {
   // One call per line, in order, all in this turn's conversation (#3887 drives one tab with several).
-  for (const [, name, args] of text.matchAll(/E2E_CALL (\S+) (\{.*\})/g)) {
+  for (const match of text.matchAll(/E2E_CALL (\S+) (\{.*\})/g)) {
+    const [whole, name, args] = match
+    // A fresh session is sent its earlier turns. A runtime does not run their host tools again,
+    // and each would wait on an approval card nobody answers.
+    const said = markerAfter(text, match.index + whole.length)
+
+    if (HOST_TOOLS.has(name) && said && said !== marker) continue
     // E2E_SHOWN: each call is also reported to the client as Claude Code and Codex do, so
     // the transcript keeps it as a step, as it does for a real runtime.
     const message = text.includes('E2E_SHOWN')

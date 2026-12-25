@@ -95,6 +95,7 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
 
         app.tabBars.buttons["Tasks"].tap()
         home(app).tap()
+        app.buttons["account.current"].tap()
         let add = app.buttons["Add account"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()

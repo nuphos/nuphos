@@ -11,7 +11,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { googleOAuthClientRoutes } from './google-oauth-client'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 type Grant = {
   _id: ObjectId
@@ -95,7 +95,8 @@ useModels({
     }) as never,
 })
 useByosSecrets({
-  encryptLinearSecret: (plaintext: string) => ({ sealed: plaintext }) as unknown as EncryptedSecret,
+  encryptGoogleOAuthClientSecret: (plaintext: string) =>
+    ({ sealed: plaintext }) as unknown as EncryptedSecret,
   decryptLinearSecret: (envelope: EncryptedSecret) =>
     (envelope as unknown as { sealed: string }).sealed,
 })
@@ -167,7 +168,7 @@ app.onError((error, c) =>
 )
 app.use('*', async (c, next) => {
   c.set('userId', 'admin-1')
-  c.set('teamId', TEAM)
+  c.set('teamId', TEAM as VerifiedTeamId)
   c.set('teamRole', (c.req.header('x-test-role') ?? 'MEMBER') as never)
   await next()
 })
