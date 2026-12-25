@@ -81,3 +81,78 @@ test('a chat opened with a prompt switches the sidebar to Tasks, where it sends'
     }
   }
 })
+
+// #8073: a page comment left while a Bot chat was open went to the Task prompt queue.
+test('text for the open chat goes to the Bot chat composer when a Bot chat is open', async () => {
+  const { Window } = await import('happy-dom')
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    navigator: dom.navigator,
+    location: dom.location,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { markChannel } = await import('../../components/channels/channelKind')
+  const { channelSeed } = await import('../../components/channels/channelSeed')
+  const { createWorkspaceState } = await import('./store/workspaceState')
+  const { createWorkspaceStore } = await import('./store/workspaceStore')
+  const { useWorkspaceScopeActions } = await import('./useWorkspaceScopeActions')
+  const store = createWorkspaceStore({
+    ...createWorkspaceState(),
+    teamsKnown: true,
+    teamScope: { kind: 'team', teamId: TEAM },
+    sessionId: 'bot-chat',
+  })
+  let queue: AgentPromptSeed[] = []
+  let open: ReturnType<typeof useWorkspaceScopeActions>['openInChat'] | undefined
+  const Pane = () => {
+    open = useWorkspaceScopeActions({
+      workspaceStore: store,
+      workspaceActions: store.actions,
+      chatPromptNonceRef: { current: 0 },
+      setPendingChatPromptQueue: (next: (prev: AgentPromptSeed[]) => AgentPromptSeed[]) => {
+        queue = next(queue)
+      },
+    } as never).openInChat
+
+    return null
+  }
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+
+  try {
+    markChannel('bot-chat')
+    await act(async () => {
+      root.render(createElement(Pane))
+    })
+    await act(async () => {
+      open?.('Comment 1: rename this button', { mode: 'text', filePaths: ['/shots/shot.png'] })
+    })
+
+    const seed = channelSeed('bot-chat')
+
+    assert.deepEqual(
+      [seed?.text, seed?.mode, seed?.filePaths, seed?.replace, seed?.autoSend],
+      ['Comment 1: rename this button', 'text', ['/shots/shot.png'], false, undefined],
+    )
+    assert.deepEqual(queue, [])
+  } finally {
+    await act(async () => {
+      root.unmount()
+    })
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

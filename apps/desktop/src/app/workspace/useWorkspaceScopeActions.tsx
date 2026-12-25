@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 
 import { isObservabilityActive } from '../../app/navItems'
+import { cachedIsChannel } from '../../components/channels/channelKind'
+import { seedChannelComposer } from '../../components/channels/channelSeed'
 import { setSidebarMode } from '../../components/sidebar/sidebarModeStore'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
@@ -164,6 +166,20 @@ export function useWorkspaceScopeActions(a: Args) {
       options?: { forceOpen?: boolean; mode?: 'mention' | 'text'; filePaths?: string[] },
     ) => {
       if (!href) return
+      const mode = options?.mode ?? 'mention'
+      const { sessionId } = workspaceStore.getState()
+      const teamId = selectScope(workspaceStore.getState())?.teamId
+
+      // A Bot or group chat has its own composer, which never reads the Task prompt queue.
+      if (sessionId && teamId && cachedIsChannel(teamId, sessionId)) {
+        seedChannelComposer(sessionId, href, {
+          mode,
+          filePaths: options?.filePaths,
+          replace: false,
+        })
+
+        return
+      }
       // Bump the ref-backed monotonic counter so each push gets a strictly
       // larger nonce than any previously consumed one — even after the
       // consumer dequeues the prompt.
@@ -173,12 +189,12 @@ export function useWorkspaceScopeActions(a: Args) {
       workspaceActions.setSessionReadOnly(false)
       enqueueChatPrompt({
         text: href,
-        mode: options?.mode ?? 'mention',
+        mode,
         filePaths: options?.filePaths,
         nonce: chatPromptNonceRef.current,
       })
     },
-    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions],
+    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions, workspaceStore],
   )
 
   // Open a fresh agent chat with a plain-text prompt. Auto-sends by default
