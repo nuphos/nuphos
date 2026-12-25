@@ -1,6 +1,6 @@
 import { BSON } from 'mongodb'
 
-import { redactSignedTokens } from '@/lib/claude-code-preview/mcp-token'
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'

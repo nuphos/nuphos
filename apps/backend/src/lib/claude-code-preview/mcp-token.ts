@@ -19,7 +19,6 @@ import {
   verifiedInternalPayload,
 } from '@/lib/internal-token'
 import { logEvent } from '@/lib/observability'
-import { atTokenStart } from '@/lib/secrets/token-start'
 
 const AUDIENCE = 'nuphos-preview-mcp'
 const DEFAULT_TTL_SEC = 24 * 60 * 60
@@ -191,54 +190,6 @@ export function scopedPathAllowed(
 
   // An exchanged token is honored only where its credential limit applies.
   return !claims.lim || limitedTokenPathAllowed(path)
-}
-
-// The first part also matches alone, so a long one is read once.
-const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*(?:\.[\w-]+\.[\w-]+)?/gu)
-const SIGNATURE_LENGTHS = [43, 86] // HS256, ES256
-// Every signed token ends like this, so text without it is not searched for one.
-const SIGNED_END = /\.[\w-]+\.[\w-]{43}/u
-const RUN_ON = /(?:\.*[\w-][\w.-]*)?/uy // After a token. Dots alone may be the end of a sentence.
-// A skills token and its run, to the last token before a space or quote; other matches hold none.
-const SKILLS_TOKEN = atTokenStart(
-  /nuphos-runtime-skills-v1\.(?:(?:[^\s"'\\]*(?:eyJ|nuphos-runtime-skills-v1\.))?([\w.-]+)|[^\s"'\\]*)/gu,
-)
-
-/** Where the token `match` begins with ends; 0 when it is not from this backend. */
-function signedEnd(match: string): number {
-  const signature = match.lastIndexOf('.') + 1
-  const ends = SIGNATURE_LENGTHS.map((length) => signature + length)
-
-  return ends.find((end) => end <= match.length && signedPayload(match.slice(0, end))) ?? 0
-}
-
-/**
- * Replaces every token this backend signed (conversation, plan, skills) in runtime output with a
- * marker, so it never reaches the transcript. Letters, digits, `_`, `-` and `.` right after it go
- * too, as they may be another token. Other JWTs stay. Safe on raw JSON: nothing in it is escaped.
- */
-export function redactSignedTokens(original: string): string {
-  // Skills tokens first: the other pass also removes what follows a token.
-  const text = original.replace(SKILLS_TOKEN, (all, token?: string) => (token ? '[redacted]' : all))
-  let clean = ''
-  let rest = 0
-
-  SIGNED_TOKEN.lastIndex = SIGNED_END.test(text) ? 0 : text.length
-  for (let found = SIGNED_TOKEN.exec(text); found; found = SIGNED_TOKEN.exec(text)) {
-    const { index, 0: match } = found
-    const end = signedEnd(match)
-
-    // A token may begin after a dot of text that only looks like one.
-    SIGNED_TOKEN.lastIndex = index + match.split('.', 1)[0]!.length
-    if (!end) continue
-    RUN_ON.lastIndex = index + end
-    RUN_ON.exec(text)
-    clean += `${text.slice(rest, index)}[redacted]`
-    rest = RUN_ON.lastIndex
-    SIGNED_TOKEN.lastIndex = rest
-  }
-
-  return clean + text.slice(rest)
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */

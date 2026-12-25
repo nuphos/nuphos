@@ -1,4 +1,4 @@
-import { redactSignedTokens } from './mcp-token'
+import { redactSignedTokens } from './signed-token-redaction'
 
 // Text the runtime sends in pieces; `redactStreamedUpdates` redacts it where the pieces meet.
 function carriesStreamedText(frame: unknown): boolean {
@@ -11,10 +11,6 @@ function carriesStreamedText(frame: unknown): boolean {
   )
 }
 
-// A letter, digit, `_`, `-` or `.` sent as an escape, and the run after it when that ends before the
-// piece does. A token there has a boundary before it only until the escape is decoded.
-const AFTER_ESCAPED_LETTER = /\\u00(?:2[de]|3\d|[46][1-9a-f]|[57][\da]|5f)[^\s"\\]+(?=[\s\\])/giu
-
 /**
  * One frame from the runtime, which relays agent and terminal output, without backend tokens.
  * Streamed text stays as sent: redacted here, a token cut off by the end of a piece would lose the
@@ -24,7 +20,5 @@ export function parseRuntimeFrame(data: string): unknown {
   const safe = redactSignedTokens(data)
   const frame: unknown = JSON.parse(safe)
 
-  if (safe === data || !carriesStreamedText(frame)) return frame
-
-  return JSON.parse(data.replaceAll(AFTER_ESCAPED_LETTER, (run) => redactSignedTokens(run)))
+  return safe !== data && carriesStreamedText(frame) ? JSON.parse(data) : frame
 }

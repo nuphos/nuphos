@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test'
 
 import { parseRuntimeFrame } from './runtime-frame'
 import { mintRuntimeSkillsToken } from './runtime-skills-token'
+import { redactSignedTokens } from './signed-token-redaction'
 import {
   mintPreviewMcpToken,
   personalCredentialSubject,
-  redactSignedTokens,
   scopedPathAllowed,
   verifyPreviewMcpToken,
 } from './mcp-token'

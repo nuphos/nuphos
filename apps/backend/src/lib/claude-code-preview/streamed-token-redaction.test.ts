@@ -387,7 +387,7 @@ test('a token split in two messages is caught wherever it is split', () => {
       live.deliver({ kind: 'text', text: `see ${next.slice(0, at)}`, messageId: 'm1' })
       live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
       live.flush()
-      expect(emitted()).toMatch(/^see [en]?\[redacted\] done$/u)
+      expect(emitted()).toMatch(/^see [en]?(?:\[redacted\]){1,2} done$/u)
     }
 })
 
@@ -496,7 +496,7 @@ test('a token that began a piece is caught when it goes on in the next message',
       live.deliver({ kind: 'text', text: next.slice(0, at), messageId: 'm1' })
       live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
       live.flush()
-      expect(emitted()).toBe('Working[redacted] done')
+      expect(emitted()).toMatch(/^Working(?:\[redacted\]){1,2} done$/u)
     }
 })
 
@@ -505,7 +505,7 @@ test('thousands of small pieces that read like token starts stay quick', () => {
 
   for (let i = 0; i < 2000; i++) live.deliver({ kind: 'text', text: 'eyJ' })
   live.flush()
-  expect(emitted()).toBe('[redacted]')
+  expect(emitted()).toBe('eyJ'.repeat(2000))
 })
 
 const say = {
@@ -560,7 +560,7 @@ test('a token split around a tool call is caught wherever it is split', () => {
         live.deliver(say[kind](`${next.slice(at)} done`))
         live.flush()
         expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(
-          /^see (?:[en]?\|agent\|\[redacted\]|[en]?\[redacted\]\|agent\|) done$/u,
+          /^see (?:[en]?\|agent\|\[redacted\]|\[redacted\]\|agent\|(?:\[redacted\])?) done$/u,
         )
       }
 })
@@ -616,11 +616,61 @@ test('a token after many pieces that read like token starts is caught', () => {
         }
 })
 
+const breaks: Record<string, OpenAbSessionUpdate[]> = {
+  nothing: [],
+  'a tool call': [between['a tool call']!],
+  'the end of a turn': [{ kind: 'status', status: 'idle' }],
+}
+
+for (const [name, updates] of Object.entries(breaks))
+  test.each(['text', 'thought'] as const)(
+    `a token in %s sent in several pieces is caught with ${name} in between`,
+    (kind) => {
+      for (const next of [token, skills, delegated])
+        for (const pieces of [
+          // The text before the token shares its run, or its first letter was sent already.
+          [`x${skills},x${next.slice(0, 3)}`, next.slice(3)],
+          [`${skills}x`, next.slice(0, 1), next.slice(1)],
+          [next.slice(0, 1), next.slice(1, 9), next.slice(9)],
+          [`word ${next.slice(0, 1)}`, next.slice(1, -1), next.slice(-1)],
+        ])
+          for (let at = 1; at < pieces.length; at++) {
+            const { live, emitted } = collect()
+
+            for (const piece of pieces.slice(0, at)) live.deliver(say[kind](piece))
+            for (const update of updates) live.deliver(update)
+            for (const piece of pieces.slice(at)) live.deliver(say[kind](piece))
+            live.deliver(say[kind](' done'))
+            live.flush()
+            expect(emitted().replaceAll(/[<>|]/gu, '')).not.toContain(next.slice(-12, -1))
+            expect(emitted().replaceAll(/[<>]/gu, '')).toEndWith(' done')
+          }
+    },
+  )
+
+test('a token that the end of a turn cuts off is not shown', () => {
+  for (const next of [token, skills, delegated])
+    for (let at = 40; at < next.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text(`see ${next.slice(0, at)}`))
+      live.flush()
+      expect(emitted()).toBe('see [redacted]')
+    }
+})
+
+test('a whole token of another issuer stays at the end of a turn', () => {
+  const foreign = `${token.slice(0, -4)}AAAA`
+  const { live, emitted } = collect()
+
+  live.deliver(say.text(`see ${foreign}`))
+  live.flush()
+  expect(emitted()).toBe(`see ${foreign}`)
+})
+
 test('text after a replaced run, or in the next turn, stays as it is', () => {
   const { live, emitted } = collect()
-  const run = () => {
-    for (let i = 0; i < 9; i++) live.deliver(say.text('eyJ'))
-  }
+  const run = () => live.deliver(say.text(skills))
 
   run()
   live.deliver(say.text('more'))
