@@ -298,6 +298,33 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     })
   })
 
+  test('says why when the server refuses to register Nuphos as a client', async () => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'AllowListedOnly',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const refusing: OAuth21Fetch = async (url, init) =>
+      url.endsWith('/oauth/register')
+        ? new Response(JSON.stringify({ error: 'invalid_redirect_uri' }), { status: 400 })
+        : upstream.fetch(url, init)
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), refusing),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'oauth_registration_failed',
+      message: expect.stringContaining('HTTP 400, invalid_redirect_uri'),
+    })
+  })
+
   test('supports manual clientId/clientSecret fallback and rejects callback if server URL changed', async () => {
     const serverId = new ObjectId()
 
