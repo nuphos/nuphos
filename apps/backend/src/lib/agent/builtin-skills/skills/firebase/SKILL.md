@@ -40,10 +40,10 @@ connection does not prove Firebase is enabled; inspect the project first.
 ## Quick metadata inspection
 
 ```bash
-python3 skills/firebase/scripts/inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID project
-python3 skills/firebase/scripts/inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID apps
+python3 skills/firebase/scripts/firebase-inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID project
+python3 skills/firebase/scripts/firebase-inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID apps
 # For the next page, pass only the returned page token:
-python3 skills/firebase/scripts/inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID apps --page-token PAGE_TOKEN
+python3 skills/firebase/scripts/firebase-inspect.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID apps --page-token PAGE_TOKEN
 ```
 
 The backend metadata endpoints are
