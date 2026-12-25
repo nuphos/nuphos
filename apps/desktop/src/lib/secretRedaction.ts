@@ -164,10 +164,20 @@ const redactMessage = (value: string) => redactIdentifiers(redactSecrets(value))
 const MAX_CAUSE_DEPTH = 5
 const STACK_FRAME = /^\s+at /
 
+// A string is redacted before JSON escaping, which would otherwise hide a
+// Windows path (`\\`) or a path at the start of a line (`\n`) from the caller's
+// redaction of the whole text. A string that is nothing but a path is left to
+// that pass: it sees the quotes and takes the path whole, spaces included.
+function redactJsonString(item: string): string {
+  return JSON.stringify(item).replace(QUOTED_PATH, '') === '' ? item : redactMessage(item)
+}
+
 function describeUnknown(value: unknown): string {
   if (typeof value === 'string') return value
   try {
-    const json = JSON.stringify(value)
+    const json = JSON.stringify(value, (_key, item: unknown) =>
+      typeof item === 'string' ? redactJsonString(item) : item,
+    )
 
     if (typeof json === 'string') return json
   } catch {
