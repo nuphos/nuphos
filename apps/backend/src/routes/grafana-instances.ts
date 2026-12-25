@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { newBindingAccess } from '@/lib/byos/initial-access'
 import { urlForReader } from '@/lib/byos/redact-url'
 import { encryptGrafanaSecret } from '@/lib/byos/secrets'
@@ -20,11 +20,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, GrafanaInstanceVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
-export const grafanaInstancesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/grafana-instances',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const PROXY_TIMEOUT_MS = 30_000
 
@@ -54,7 +58,7 @@ export function publicView(
   }
 }
 
-grafanaInstancesRoutes.get('/', async (c) => {
+router.handle('teams.grafanaInstances.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -66,8 +70,8 @@ grafanaInstancesRoutes.get('/', async (c) => {
   })
 })
 
-grafanaInstancesRoutes.post(
-  '/',
+router.handle(
+  'teams.grafanaInstances.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -99,11 +103,14 @@ grafanaInstancesRoutes.post(
   },
 )
 
-const instanceScoped = new Hono<{ Variables: GrafanaInstanceVariables }>()
+const instanceRouter = createRouter(
+  '/teams/:teamId/grafana-instances/:instanceId',
+  new Hono<{ Variables: GrafanaInstanceVariables }>(),
+)
 
-instanceScoped.use('*', requireGrafanaInstance())
+instanceRouter.use(requireGrafanaInstance())
 
-instanceScoped.get('/', (c) => {
+instanceRouter.handle('teams.grafanaInstances.get', (c) => {
   return c.json({
     id: c.get('grafanaInstanceId'),
     name: c.get('grafanaName'),
@@ -111,8 +118,8 @@ instanceScoped.get('/', (c) => {
   })
 })
 
-instanceScoped.delete(
-  '/',
+instanceRouter.handle(
+  'teams.grafanaInstances.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('grafanaAccess'),
   async (c) => {
@@ -125,14 +132,19 @@ instanceScoped.delete(
   },
 )
 
-registerBindingAccessRoutes(instanceScoped, 'grafanaInstances', (c) => ({
-  id: c.get('grafanaInstanceId'),
-  access: c.get('grafanaAccess'),
-}))
+handleBindingAccess(
+  instanceRouter,
+  { get: 'teams.grafanaInstances.access.list', put: 'teams.grafanaInstances.access.put' },
+  'grafanaInstances',
+  (c) => ({
+    id: c.get('grafanaInstanceId'),
+    access: c.get('grafanaAccess'),
+  }),
+)
 
 // Registered after the admin routes, so it guards only the proxy below,
 // which acts with the instance's service account token.
-instanceScoped.use('*', requireGrafanaMemberAccess())
+instanceRouter.use(requireGrafanaMemberAccess())
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -196,53 +208,59 @@ export function toGrafanaProxyResponse(upstreamRes: Response): Response {
   })
 }
 
-instanceScoped.all('/proxy/*', requireGrafanaWriteRole(), async (c) => {
-  const proxyMarker = '/proxy/'
-  const idx = c.req.path.indexOf(proxyMarker)
+instanceRouter.handle(
+  'teams.grafanaInstances.proxy.any.all',
+  requireGrafanaWriteRole(),
+  async (c) => {
+    const proxyMarker = '/proxy/'
+    const idx = c.req.path.indexOf(proxyMarker)
 
-  if (idx < 0) {
-    throw new AppError(400, 'invalid_proxy_path', 'Proxy path not found')
-  }
-  const upstreamPath = c.req.path.slice(idx + proxyMarker.length)
-  const qs = new URL(c.req.url).search
-
-  const base = c.get('grafanaUrl').replace(/\/$/, '')
-  const upstreamUrl = `${base}/${upstreamPath}${qs}`
-
-  const headers = new Headers()
-
-  for (const [k, v] of c.req.raw.headers) {
-    if (FORWARD_REQUEST.has(k.toLowerCase())) headers.set(k, v)
-  }
-  headers.set('Authorization', `Bearer ${c.get('grafanaSaToken')}`)
-
-  const method = c.req.method
-  const body =
-    method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(await c.req.arrayBuffer())
-  let upstreamRes: Response
-
-  try {
-    upstreamRes = await pinnedFetch(upstreamUrl, {
-      method,
-      headers,
-      body,
-      signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
-    })
-  } catch (e) {
-    // The team's configured Grafana URL is refused or does not resolve: a
-    // setting to fix, not a backend failure, so it stays out of 5xx reporting.
-    if (e instanceof OutboundBlockedError) {
-      throw new AppError(400, 'grafana_host_refused', `Grafana host refused: ${e.message}`)
+    if (idx < 0) {
+      throw new AppError(400, 'invalid_proxy_path', 'Proxy path not found')
     }
-    throw new AppError(
-      502,
-      'grafana_unreachable',
-      `Failed to reach Grafana: ${e instanceof Error ? e.message : String(e)}`,
-    )
-  }
-  if (upstreamRes.status >= 400) return await grafanaErrorResponse(upstreamRes)
+    const upstreamPath = c.req.path.slice(idx + proxyMarker.length)
+    const qs = new URL(c.req.url).search
 
-  return toGrafanaProxyResponse(upstreamRes)
-})
+    const base = c.get('grafanaUrl').replace(/\/$/, '')
+    const upstreamUrl = `${base}/${upstreamPath}${qs}`
 
-grafanaInstancesRoutes.route('/:instanceId', instanceScoped)
+    const headers = new Headers()
+
+    for (const [k, v] of c.req.raw.headers) {
+      if (FORWARD_REQUEST.has(k.toLowerCase())) headers.set(k, v)
+    }
+    headers.set('Authorization', `Bearer ${c.get('grafanaSaToken')}`)
+
+    const method = c.req.method
+    const body =
+      method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(await c.req.arrayBuffer())
+    let upstreamRes: Response
+
+    try {
+      upstreamRes = await pinnedFetch(upstreamUrl, {
+        method,
+        headers,
+        body,
+        signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+      })
+    } catch (e) {
+      // The team's configured Grafana URL is refused or does not resolve: a
+      // setting to fix, not a backend failure, so it stays out of 5xx reporting.
+      if (e instanceof OutboundBlockedError) {
+        throw new AppError(400, 'grafana_host_refused', `Grafana host refused: ${e.message}`)
+      }
+      throw new AppError(
+        502,
+        'grafana_unreachable',
+        `Failed to reach Grafana: ${e instanceof Error ? e.message : String(e)}`,
+      )
+    }
+    if (upstreamRes.status >= 400) return await grafanaErrorResponse(upstreamRes)
+
+    return toGrafanaProxyResponse(upstreamRes)
+  },
+)
+
+router.include(instanceRouter)
+
+export const grafanaInstancesRoutes = router.mount()
