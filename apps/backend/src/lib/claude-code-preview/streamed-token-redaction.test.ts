@@ -416,6 +416,41 @@ test('tokens with nothing between them are all caught, split at every point', ()
       )
 })
 
+test('three tokens of any kind with nothing between them are caught, split at every point', () => {
+  const kinds = [token, skills, delegated]
+  const runs = kinds.flatMap((a) => kinds.flatMap((b) => kinds.map((c) => a + b + c)))
+
+  for (const run of runs)
+    for (let at = 0; at <= run.length; at++)
+      expect(streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`])).toMatch(
+        /^see (?:[en]?\[redacted\]){1,3} done$/u,
+      )
+})
+
+test('an ES256 token between two other tokens is caught, split at every point', async () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+
+  await setInternalTokenSignerForTest(
+    localSigner(privateKey.export({ type: 'pkcs8', format: 'pem' })),
+  )
+  try {
+    const es256 = await mintPreviewMcpToken({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      teamId: 't1',
+      apiOrigin: 'https://backend.test',
+    })
+
+    for (const run of [skills + es256 + skills, token + es256 + token])
+      for (let at = 0; at <= run.length; at++)
+        expect(streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`])).toMatch(
+          /^see (?:[en]?\[redacted\]){1,3} done$/u,
+        )
+  } finally {
+    await setInternalTokenSignerForTest(null)
+  }
+})
+
 test('a token after the end of a turn is caught, whatever the last turn ended with', () => {
   for (const next of [token, skills, delegated])
     for (const at of [1, 2, 3, 40, next.length - 1]) {

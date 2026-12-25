@@ -212,12 +212,37 @@ describe('redactSignedTokens', () => {
 
     for (const arriving of [false, true]) {
       expect(redactSignedTokens(`a ${skills}${skills}${skills} b`, { arriving })).toBe(
-        'a [redacted] b',
+        'a [redacted][redacted][redacted] b',
       )
       expect(redactSignedTokens(`a ${skills}${token} b`, { arriving })).toBe(
         'a [redacted][redacted] b',
       )
     }
+  })
+
+  test('replaces three tokens of any kind with nothing between them', async () => {
+    const token = await mintPreviewMcpToken({
+      userId: 'user-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+    const kinds = [token, mintRuntimeSkillsToken('team-1', 'user-1')]
+
+    for (const arriving of [false, true])
+      for (const one of kinds)
+        for (const two of kinds)
+          for (const three of kinds)
+            expect(redactSignedTokens(`a ${one}${two}${three} b`, { arriving })).toBe(
+              'a [redacted][redacted][redacted] b',
+            )
+  })
+
+  test('keeps a JWT it did not sign right after a token', () => {
+    const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+    const skills = mintRuntimeSkillsToken('team-1', 'user-1')
+
+    expect(redactSignedTokens(`a ${skills}${foreign} b`)).toBe(`a [redacted]${foreign} b`)
   })
 
   test('keeps JWTs it did not sign and plain text', async () => {

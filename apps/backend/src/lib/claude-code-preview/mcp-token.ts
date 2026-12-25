@@ -19,7 +19,8 @@ import {
   verifiedInternalPayload,
 } from '@/lib/internal-token'
 import { logEvent } from '@/lib/observability'
-import { atTokenStart } from '@/lib/secrets/token-start'
+
+import { ENDED_TOKENS, TOKENS } from './token-patterns'
 
 const AUDIENCE = 'nuphos-preview-mcp'
 const DEFAULT_TTL_SEC = 24 * 60 * 60
@@ -193,20 +194,17 @@ export function scopedPathAllowed(
   return !claims.lim || limitedTokenPathAllowed(path)
 }
 
-const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
-// `<subject>.<expiry>.<signature>`, where the signature has a fixed length.
-const SKILLS_CLAIMS = String.raw`[\w-]+\.\d+\.[\w-]{43}`
-// One token may follow another with nothing between them. The pattern opens with fixed text,
-// not a group, so that a scan of a long text stays fast.
-const skillsToken = (rest: string) => {
-  const one = String.raw`nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest})`
+// An HS256 signature has 43 characters, an ES256 one 86.
+const SIGNATURE_LENGTHS = [43, 86]
 
-  return atTokenStart(new RegExp(`${one}(?:${one})*`, 'gu'))
+/** How much of `match` is a token of this backend. The text after a signature may be another. */
+function tokenLength(match: string): number {
+  if (!match.startsWith('eyJ')) return match.length
+  const signature = match.lastIndexOf('.') + 1
+  const ends = SIGNATURE_LENGTHS.map((length) => signature + length)
+
+  return ends.find((end) => end <= match.length && signedPayload(match.slice(0, end))) ?? 0
 }
-const SKILLS_TOKEN = skillsToken(String.raw`[\w.-]+`)
-// While text is still arriving, a shorter one at its end may be a token that goes on. A real
-// one is about 150 characters, so a much longer run is not waited for.
-const ENDED_SKILLS_TOKEN = skillsToken(String.raw`[\w.-]{512,}|[\w.-]+(?=[^\w.-])`)
 
 /**
  * Replaces every token this backend signed (conversation, plan, skills) in
@@ -216,10 +214,30 @@ const ENDED_SKILLS_TOKEN = skillsToken(String.raw`[\w.-]{512,}|[\w.-]+(?=[^\w.-]
  * token that is not complete at its end is left for the next call.
  */
 export function redactSignedTokens(text: string, { arriving = false } = {}): string {
-  // Skills tokens first: a signed token right after one then begins at a word boundary.
-  return text
-    .replace(arriving ? ENDED_SKILLS_TOKEN : SKILLS_TOKEN, '[redacted]')
-    .replace(SIGNED_TOKEN, (token) => (signedPayload(token) ? '[redacted]' : token))
+  const { first, next } = arriving ? ENDED_TOKENS : TOKENS
+  let clean = ''
+  let rest = 0
+  let pattern = first
+
+  first.lastIndex = 0
+  for (;;) {
+    const match = pattern.exec(text)
+
+    if (match) {
+      const length = tokenLength(match[0])
+      const end = match.index + (length || match[0].length)
+
+      if (length) {
+        clean += `${text.slice(rest, match.index)}[redacted]`
+        rest = end
+      }
+      pattern = length ? next : first
+      pattern.lastIndex = end
+    } else if (pattern === next) {
+      pattern = first
+      first.lastIndex = rest
+    } else return clean + text.slice(rest)
+  }
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */
