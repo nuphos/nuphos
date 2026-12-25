@@ -1797,7 +1797,7 @@ rl.on('line', (line) => {
 })
 `
 
-test('a reopened session takes the stored settings; a value not offered or not taken is left as restored', async () => {
+test('a reopened session takes the stored settings; a value not offered, not taken or rejected is left as restored', async () => {
   await withShim(
     'grok',
     async ({ call }) => {
@@ -1812,7 +1812,7 @@ test('a reopened session takes the stored settings; a value not offered or not t
 
       assert.equal((await load('b')).result.configOptions[0].currentValue, 'b')
       assert.equal((await load('retired')).result.configOptions[0].currentValue, 'a')
-      assert.match((await load('c')).error.message, /rejected/)
+      assert.equal((await load('c')).result.configOptions[0].currentValue, 'a')
       assert.equal((await load('d')).result.configOptions[0].currentValue, 'a')
     },
     RESTORING_AGENT,
