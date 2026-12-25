@@ -81,7 +81,7 @@ export default defineRailway(() => {
       ...(optional('ATLAS_ADMIN_TEAM_ID') && {
         ATLAS_ADMIN_TEAM_ID: required('ATLAS_ADMIN_TEAM_ID'),
       }),
-      // Optional: without a key, live voice calls in Desktop are off.
+      // Optional: without a key, live voice calls in Desktop, iOS and Android are off.
       ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
         VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),

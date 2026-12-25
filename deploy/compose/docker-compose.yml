@@ -115,7 +115,7 @@ services:
       ATLAS_ADMIN_TEAM_ID: ${ATLAS_ADMIN_TEAM_ID:-}
       # Opt-in health reports to Nuphos; unset sends nothing (see README).
       NUPHOS_TELEMETRY_KEY: ${NUPHOS_TELEMETRY_KEY:-}
-      # Live voice calls in Desktop, off when unset (see README).
+      # Live voice calls in Desktop, iOS and Android, off when unset (see README).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
       # Voice input in the mobile apps, off when unset (see README).
