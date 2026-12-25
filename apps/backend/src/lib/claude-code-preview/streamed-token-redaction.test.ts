@@ -768,3 +768,15 @@ test('a run that goes on for a long time stays quick', () => {
   live.flush()
   expect(emitted()).toBe('[redacted]')
 })
+
+test('a long run that only looks like tokens stays quick and stays as it is', () => {
+  const { live, emitted } = collect()
+  const text = '%3DeyJ'.repeat(5000)
+  const start = performance.now()
+
+  for (let i = 0; i < text.length; i += 4)
+    live.deliver({ kind: 'text', text: text.slice(i, i + 4) })
+  live.flush()
+  expect(emitted()).toBe(text)
+  expect(performance.now() - start).toBeLessThan(3000)
+})

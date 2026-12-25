@@ -196,10 +196,10 @@ export function scopedPathAllowed(
 // The first part also matches alone, so a long one is read once.
 const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*(?:\.[\w-]+\.[\w-]+)?/gu)
 const SIGNATURE_LENGTHS = [43, 86] // HS256, ES256
-// What goes on right after a token. Dots alone may be the end of a sentence.
-const RUN_ON = /(?:\.*[\w-][\w.-]*)?/uy
-// A skills token and the rest of its run, up to the last token before a space or quote. The other
-// text it matches has no token in it, and is read once.
+// Every signed token ends like this, so text without it is not searched for one.
+const SIGNED_END = /\.[\w-]+\.[\w-]{43}/u
+const RUN_ON = /(?:\.*[\w-][\w.-]*)?/uy // After a token. Dots alone may be the end of a sentence.
+// A skills token and its run, to the last token before a space or quote; other matches hold none.
 const SKILLS_TOKEN = atTokenStart(
   /nuphos-runtime-skills-v1\.(?:(?:[^\s"'\\]*(?:eyJ|nuphos-runtime-skills-v1\.))?([\w.-]+)|[^\s"'\\]*)/gu,
 )
@@ -223,7 +223,7 @@ export function redactSignedTokens(original: string): string {
   let clean = ''
   let rest = 0
 
-  SIGNED_TOKEN.lastIndex = 0
+  SIGNED_TOKEN.lastIndex = SIGNED_END.test(text) ? 0 : text.length
   for (let found = SIGNED_TOKEN.exec(text); found; found = SIGNED_TOKEN.exec(text)) {
     const { index, 0: match } = found
     const end = signedEnd(match)
