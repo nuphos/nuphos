@@ -780,7 +780,7 @@ test('text that goes on with a replaced run is dropped, and the next message is 
 })
 
 test('the next message stays whole after a token whose signature spells the start of one', async () => {
-  const has = (each: string) => each.split('.').at(-1)!.includes('eyJ')
+  const has = (each: string) => /.eyJ/u.test(each.split('.').at(-1)!)
   const claims = { userId: 'u1', sessionId: 'conv-1', teamId: 't1', apiOrigin: 'https://b.test' }
   let signed = token
   let named = skills
@@ -811,6 +811,19 @@ test('the next message stays whole after a skills token, also when it begins lik
     live.flush()
     expect(emitted()).toEndWith('eyJust a word')
   }
+})
+
+test('a token after text that reads like a header is caught, split around a tool call', () => {
+  for (const start of [`${skills}xeyJa.`, 'nuphos-runtime-skills-v1.eyJa.'])
+    for (let at = 1; at < token.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: `see ${start}${token.slice(0, at)}` })
+      live.deliver(between['a tool call']!)
+      live.deliver({ kind: 'text', text: `${token.slice(at)} done` })
+      live.flush()
+      expect(emitted()).not.toContain(token.slice(-12))
+    }
 })
 
 test('a sentence that ends right after a token keeps its period', () => {

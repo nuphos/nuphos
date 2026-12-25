@@ -1,11 +1,12 @@
 export const MARKER = '[redacted]'
 
-// A complete token (skills, HS256, ES256). Its signature may spell the start of another token.
+// A complete token (skills, HS256, ES256). Its signature may spell the start of another token, but
+// one that begins with `eyJ` is a payload, after text that only reads like a header.
 const COMPLETE = new RegExp(
   [
-    String.raw`nuphos-runtime-skills-v1\.[\w-]+\.\d+\.[\w-]{43}`,
-    String.raw`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.[\w-]{43}`,
-    String.raw`eyJ(?!hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.)[\w-]*\.eyJ[\w-]*\.[\w-]{86}`,
+    String.raw`nuphos-runtime-skills-v1\.[\w-]+\.\d+\.(?!eyJ)[\w-]{43}`,
+    String.raw`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.(?!eyJ)[\w-]{43}`,
+    String.raw`eyJ(?!hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.)[\w-]*\.eyJ[\w-]*\.(?!eyJ)[\w-]{86}`,
   ].join('|'),
   'gu',
 )
