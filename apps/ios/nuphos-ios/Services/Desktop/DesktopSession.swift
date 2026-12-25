@@ -25,6 +25,8 @@ final class DesktopSession {
     private let token: String
 
     private(set) var phase = Phase.connecting
+    /// A picture has been up, on this connection or one before it.
+    private(set) var hasShown = false
     /// The remote screen in pixels.
     private(set) var screenSize = CGSize.zero
     private(set) var controlling = false
@@ -137,7 +139,7 @@ final class DesktopSession {
         latched = []
     }
 
-    /// How long a connection may go without a byte before its first picture. A computer that is off, or
+    /// How long a connection may go without a message before its first picture. A computer that is off, or
     /// whose host is gone, accepts the socket and then says nothing, and a host that cannot capture its
     /// screen says hello and no more, so waiting longer only spins.
     static let firstPicture = Duration.seconds(8)
@@ -210,9 +212,10 @@ final class DesktopSession {
         socket.resume()
         let received = ByteCount()
         let deadline = Task {
-            // A slow network may still be bringing the picture: only a quiet connection is cut.
+            // A slow network may still be bringing the picture: only a quiet connection is cut. A tab says
+            // hello once its page is drawn, then sends the picture as one message, however long that takes.
             var seen = -1
-            while !shown, seen != received.value {
+            while !shown, seen != received.value || (browserTab != nil && ready) {
                 seen = received.value
                 try await Task.sleep(for: Self.firstPicture)
             }
@@ -381,6 +384,7 @@ final class DesktopSession {
     private func pictured() {
         guard ready, !shown else { return }
         shown = true
+        hasShown = true
         phase = .live
         if takesOver || resumeControl {
             takesOver = false
