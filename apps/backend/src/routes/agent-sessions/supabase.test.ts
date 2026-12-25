@@ -29,6 +29,7 @@ let calls: { url: string; body: unknown }[]
 let currentTeam = TEAM
 let remoteStatus = 'ACTIVE'
 let upstreamData: unknown = { name: 'Fixture project' }
+let upstreamFailure: object | undefined
 const realFetch = globalThis.fetch
 const saved = { ...config.byos.composio }
 
@@ -72,6 +73,7 @@ beforeEach(() => {
   currentTeam = TEAM
   remoteStatus = 'ACTIVE'
   upstreamData = { name: 'Fixture project' }
+  upstreamFailure = undefined
   calls = []
   Object.assign(config.byos.composio, { apiKey: 'fixture-key' })
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -89,7 +91,7 @@ beforeEach(() => {
               toolkit: { slug: 'supabase' },
               auth_config: { id: 'ac_supabase' },
             }
-          : { successful: true, data: upstreamData },
+          : (upstreamFailure ?? { successful: true, data: upstreamData }),
       ),
     )
   }) as typeof fetch
@@ -127,6 +129,8 @@ function execute(
     body: JSON.stringify(body),
   })
 }
+
+const filler = (prefix: string) => `${prefix}${'a'.repeat(32)}`
 
 describe('session-scoped Supabase execution', () => {
   test('uses the saved account and authorizing identity, without handing out credentials', async () => {
@@ -255,6 +259,121 @@ describe('session-scoped Supabase execution', () => {
 
     expect(response.status).toBe(400)
     expect(calls).toHaveLength(0)
+  })
+  const failed = (status: number | undefined, error: string) => ({
+    successful: false,
+    data: status === undefined ? {} : { status_code: status, message: error },
+    error,
+    log_id: 'log_fixture',
+  })
+
+  test.each([400, 403, 404, 422])(
+    'passes an upstream %i on a read tool through with the reason',
+    async (status) => {
+      upstreamFailure = failed(status, 'ERROR: 42883: operator does not exist: text = uuid')
+      const response = await execute()
+
+      expect(response.status).toBe(status)
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'supabase_tool_failed',
+          message: `Supabase refused this call (HTTP ${String(status)}, Composio log log_fixture): ERROR: 42883: operator does not exist: text = uuid`,
+        },
+      })
+    },
+  )
+  test('reads the status from a JSON error when the data carries none', async () => {
+    upstreamFailure = failed(undefined, '{"status":400,"err":"syntax error"}')
+    const response = await execute()
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('syntax error')
+  })
+  test('keeps credentials, connection strings and URLs out of the reason', async () => {
+    const jwt = [
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+      'eyJyb2xlIjoic2VydmljZV9yb2xlIn0',
+      'c2lnbmF0dXJlc2lnbmF0dXJlc2lnbmF0dXJl',
+    ].join('.')
+
+    const fixture = ['fixture', 'pw', '7Hq2'].join('-')
+
+    upstreamFailure = failed(
+      400,
+      [
+        `connect postgresql://postgres:${fixture}@db.abcdefghijklmnopqrst.supabase.co:5432/postgres`,
+        `jdbc:postgresql://db.internal.example/postgres?password=${fixture}`,
+        `host=db.internal.example user=postgres password=${fixture}`,
+        `Authorization: Bearer ${jwt}`,
+        `token sbp_${'0123456789abcdef'.repeat(2)}01234567`,
+        ['key sb_secret_', 'Ab3dE6gH9jK2mN5pQ8sT1vW4'].join(''),
+        '400 Client Error for url: https://api.supabase.com/v1/projects/abcdefghijklmnopqrst/database/query',
+      ].join('\n'),
+    )
+    const response = await execute()
+    const text = await response.text()
+
+    expect(response.status).toBe(400)
+    for (const secret of [fixture, jwt, 'sbp_0123', 'sb_secret_Ab3', '://'])
+      expect(text).not.toContain(secret)
+  })
+  test.each([
+    ['access token', [filler('sbp_')]],
+    ['OAuth access token', [filler('sbp_oauth_')]],
+    ['secret key', [filler('sb_secret_')]],
+    [
+      'nested JSON',
+      [JSON.stringify({ body: JSON.stringify({ password: 'plain-pw' }) }), 'plain-pw'],
+    ],
+    [
+      'percent-encoded URL',
+      ['dsn=postgresql%3A%2F%2Fpostgres%3Aplain-pw%40db.example', 'plain-pw'],
+    ],
+    ['slash-escaped URL', ['{"dsn":"postgresql:\\/\\/postgres:plain-pw@db.example"}', 'plain-pw']],
+    ['scheme-less URL', ['cannot reach postgres:plain-pw@db.example:5432/postgres', 'plain-pw']],
+  ])('keeps an unlabelled %s out of the reason', async (_name, [text, secret = text]) => {
+    upstreamFailure = failed(400, `ERROR: ${text!}`)
+    const response = await execute()
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).not.toContain(secret)
+  })
+  test('answers an upstream 429 without upstream text', async () => {
+    upstreamFailure = failed(429, 'upstream detail')
+    const response = await execute()
+
+    expect(response.status).toBe(429)
+    expect(await response.text()).not.toContain('upstream detail')
+  })
+  test('asks for a reconnect on an upstream 401 carried in the data', async () => {
+    upstreamFailure = failed(401, 'Invalid token')
+    const response = await execute()
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'supabase_reconnect_required' } })
+  })
+  test.each([408, 500, 502, undefined])(
+    'keeps upstream %s as a server failure without upstream text',
+    async (status) => {
+      upstreamFailure = failed(status, 'upstream detail')
+      const response = await execute()
+
+      // The error handler answers our 502 as 503, which the edge passes through.
+      expect(response.status).toBe(503)
+      expect(await response.text()).not.toContain('upstream detail')
+    },
+  )
+  test('keeps a failed write tool as a server failure without upstream text', async () => {
+    upstreamFailure = failed(400, 'upstream detail')
+    const response = await execute({
+      tool: 'SUPABASE_APPLY_A_MIGRATION',
+      arguments: { ref: REF, query: 'create table public.notes(id int)' },
+    })
+    const text = await response.text()
+
+    expect(response.status).toBe(503)
+    expect(text).toContain('Do not automatically retry a write.')
+    expect(text).not.toContain('upstream detail')
   })
   test('runs skills/supabase/scripts/composio.sh end-to-end over local HTTP', async () => {
     const app = buildApp()

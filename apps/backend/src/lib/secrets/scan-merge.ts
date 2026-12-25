@@ -12,6 +12,7 @@ const KIND_ORDER = [
   'nuphos-token',
   'github-token',
   'slack-token',
+  'supabase-key',
   'instabox-api-key',
   'api-key',
   'url-credentials',
