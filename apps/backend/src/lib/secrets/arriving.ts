@@ -55,6 +55,16 @@ const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.bo
 
   return { char: new RegExp(body), pattern: atTokenStart(pattern), back: OPENING_CHARS }
 })
+// A name, or as much of it as arrived, and what stands between it and a value that has not begun.
+const NAME_ENDING: Ending = {
+  ...NAMED_ENDING,
+  pattern: atTokenStart(
+    new RegExp(
+      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?)?|${opened(VALUE_NAMES, '')})$`,
+      'gi',
+    ),
+  ),
+}
 // Such a name with what follows it so far, or as much of it as ends the text.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
@@ -135,8 +145,12 @@ function arrivingStart(text: string): number {
   return Math.min(text.length - start > MAX_TOKEN_CHARS ? text.length : start, pemStart(text))
 }
 
-/** What later scans need of the text that was shown. */
-export function shownContext(shown: string): string {
+/** What later scans need of the text that was shown, and of what it was before keys were replaced. */
+export function shownContext(shown: string, scanned = shown): string {
+  // A key in front of a value's name may have been replaced together with it.
+  const name = scanned === shown ? undefined : endingIn(scanned, NAME_ENDING)?.[0]
+
+  if (name && !shown.endsWith(name)) return shortenBlanks(name)
   if (shown.length <= SHOWN_CHARS) return shown
   const text = shortenBlanks(shown)
   // At worst every other character is invisible.
@@ -176,6 +190,8 @@ export function shapeGoesOn(before: string, text: string): boolean {
   return (
     pending <= before.length ||
     !shown.startsWith(before) ||
+    // A written-out line break, after which a key may begin.
+    (before.endsWith('\\') && /^[nrt]/.test(text)) ||
     nameGoesOn(before, text) ||
     pemGoesOn(before, text) ||
     nameGoesOn(...seen) ||

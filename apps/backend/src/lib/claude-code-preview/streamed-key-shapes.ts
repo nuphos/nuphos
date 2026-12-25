@@ -122,7 +122,7 @@ export function streamedKeyShapes(emit: EmitText) {
       held = fresh.slice(cut)
       if (cut > 0) {
         owners.consume(fresh.slice(0, cut))
-        sent = shownContext(context + fresh.slice(0, cut))
+        sent = shownContext(context + fresh.slice(0, cut), raw.slice(0, raw.length - held.length))
       }
     },
   }

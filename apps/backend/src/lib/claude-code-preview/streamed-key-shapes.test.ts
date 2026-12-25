@@ -556,6 +556,44 @@ test('a key without a digit is replaced before many invisible characters', () =>
   }
 })
 
+test('a value is replaced when a key in front of its name was replaced with the name', () => {
+  const value = 'wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab'
+  const keys = [`sk-${'A1'.repeat(15)}`, `secretaccesskey=${'A1'.repeat(20)}`]
+
+  for (const key of keys) {
+    for (const between of [' = ', '=', '": "', `${' '.repeat(70)}= `]) {
+      const text = `${key}\u200Baws_secret_access_key${between}`
+
+      for (const pieces of [[text], [text.slice(0, 60), text.slice(60)], text.split('')]) {
+        for (const tool of [false, true]) {
+          const live = stream()
+
+          for (const piece of pieces) live.push(piece)
+          if (tool) live.tool()
+          live.push(value)
+          live.push(' done')
+
+          expect(live.end()).not.toContain(value.slice(-9))
+        }
+      }
+    }
+  }
+})
+
+test('a key is replaced after a written-out line break that a tool call splits', () => {
+  for (const key of [`sk-${'A1'.repeat(15)}`, `aws_secret_access_key=${'A1'.repeat(20)}`]) {
+    const live = stream()
+
+    live.push('first line\\')
+    live.tool()
+    live.push(`n${key} done`)
+
+    expect(live.end()).toMatch(
+      /^first line\\n(?:aws_secret_access_key=)?\[REDACTED:[a-z-]+\] done$/,
+    )
+  }
+})
+
 test('a key that a second tool call splits where it could be complete is replaced as one', () => {
   const live = stream()
 
