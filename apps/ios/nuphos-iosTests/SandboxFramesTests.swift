@@ -64,10 +64,10 @@ enum SandboxFramesTests {
         }
     }
 
-    /// What the page and its children reported. A fresh web content process can take minutes to start on a busy
-    /// runner (110 s seen in CI), so this waits for the page's own "ready" report (up to a deadline) instead of a
-    /// fixed time, then gives the children a moment to finish. If the web content process dies, the page loads once
-    /// more and the death is kept in what this returns, so a failure shows why the page never reported.
+    /// What the page and its children reported. A fresh web content process can take seconds to start on a busy
+    /// runner, so this waits for the page's own "ready" report (up to a deadline) instead of a fixed time, then
+    /// gives the children a moment to finish. If the web content process dies, the page loads once more and the
+    /// death is kept in what this returns, so a failure shows why the page never reported.
     private static func run(_ document: String) async -> [String] {
         let collector = Collector()
         let configuration = WKWebViewConfiguration()
@@ -82,7 +82,7 @@ enum SandboxFramesTests {
         view.navigationDelegate = collector
         collector.retry = { view.loadHTMLString(document, baseURL: nil) }
         view.loadHTMLString(document, baseURL: nil)
-        let deadline = ContinuousClock.now + .seconds(180)
+        let deadline = ContinuousClock.now + .seconds(30)
         while !collector.seen.contains("ready=yes"), ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(100))
         }
