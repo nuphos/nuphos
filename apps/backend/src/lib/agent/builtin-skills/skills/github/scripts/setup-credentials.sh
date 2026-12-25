@@ -97,13 +97,13 @@ team_get() {
   local path="$1"
   shift
   [ "$#" -gt 0 ] || set -- --fail --retry-all-errors
-  curl -sSL \
+  printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" | curl -sSL \
     --connect-timeout 10 \
     --max-time 30 \
     --retry 2 \
     --retry-delay 1 \
     "$@" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
+    -H @- \
     "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/$team_id/$path"
 }
 

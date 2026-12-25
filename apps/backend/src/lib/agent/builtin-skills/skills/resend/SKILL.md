@@ -64,13 +64,15 @@ was deleted.
 Helper used throughout:
 
 ```bash
-resend() {
+resend() (
   method="$1"; path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  printf 'Authorization: Bearer %s\n' "${RESEND_API_KEY}" >"$h"
   curl -sS -X "$method" \
-    -H @<(printf 'Authorization: Bearer %s\n' "${RESEND_API_KEY}") \
+    -H "@$h" \
     -H "Content-Type: application/json" \
     "${RESEND_API_BASE_URL}${path}" "$@"
-}
+)
 ```
 
 ## Key permission

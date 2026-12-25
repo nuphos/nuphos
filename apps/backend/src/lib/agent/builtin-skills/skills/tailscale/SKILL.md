@@ -49,9 +49,10 @@ read -r -p "Tailscale OAuth client ID: " tailscale_client_id
 read -r -s -p "Tailscale OAuth client secret: " tailscale_client_secret
 printf '\n'
 
+auth=$(mktemp) && printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" >"$auth"
 python3 - "$team_id" "$label" "$tailscale_client_id" "$tailscale_client_secret" <<'PY' | \
   curl -fsS -X POST "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/${team_id}/tailscale-clients" \
-    -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+    -H "@$auth" \
     -H "Content-Type: application/json" \
     --data-binary @-
 import json
@@ -64,12 +65,13 @@ print(json.dumps({
     "clientSecret": client_secret,
 }))
 PY
+rm -f "$auth"
 ```
 
 After binding, list clients:
 
 ```bash
-curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" | curl -fsS -H @- \
   "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/${team_id}/tailscale-clients" | python3 -m json.tool
 ```
 
@@ -85,7 +87,7 @@ The script calls `GET /teams/:teamId/tailscale-clients/:clientId/credentials` on
 
 ```bash
 source ~/.tailscale/nuphos.env
-curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$TAILSCALE_API_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$TAILSCALE_API_TOKEN" | curl -fsS -H @- \
   "https://api.tailscale.com/api/v2/tailnet/$TAILSCALE_TAILNET/devices" | python3 -m json.tool
 ```
 

@@ -30,7 +30,6 @@ max-time = 30
 url = "https://api.zeabur.com/graphql"
 header = "Authorization: Bearer $ZEABUR_TOKEN"
 header = "Content-Type: application/json"
-output = "$response"
 EOF
 chmod 600 "$config"
 
@@ -39,7 +38,7 @@ jq -cn --arg projectID "$project_id" '{
   variables: {projectID: $projectID}
 }' >"$payload"
 
-curl --config "$config" --data-binary "@$payload"
+curl --config "$config" --output "$response" --data-binary "@$payload"
 
 if jq -e '.errors and (.errors | length > 0)' >/dev/null <"$response"; then
   jq -c '{errors}' <"$response" >&2

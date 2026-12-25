@@ -39,22 +39,26 @@ named `teable`) and shares it with a registered computer. A cloud sandbox with n
 TOKEN_FILE=<path from vault_get>
 TEABLE_BASE_URL=${TEABLE_BASE_URL:-https://app.teable.ai/api}   # a self-hosted instance's /api URL
 
-# Never put the token on a command line: curl reads the header from a file descriptor.
-tb() {
+# Never put the token on a command line: curl reads the header from a private file.
+tb() (
   # usage: tb <path> [curl args...]   (GET)
   local path="$1"; shift
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" >"$h"
   curl -sS --fail-with-body -G "${TEABLE_BASE_URL}${path}" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")") \
+    -H "@$h" \
     -H 'Accept: application/json' "$@"
-}
+)
 
-tb_write() {
+tb_write() (
   # usage: tb_write <POST|PATCH|DELETE> <path> [curl args...]
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")" >"$h"
   curl -sS --fail-with-body -X "$method" "${TEABLE_BASE_URL}${path}" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")") \
+    -H "@$h" \
     -H 'Accept: application/json' "$@"
-}
+)
 ```
 
 If `vault_list` shows no Teable item, or `vault_get` says the computer is not enrolled or the item

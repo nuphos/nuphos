@@ -54,9 +54,9 @@ trap 'rm -f "$tmp" "$resolved" "$merged"' EXIT
 # Bounded so a blackholed backend fails this attempt instead of pinning the
 # retry loop (and the sandbox exec that spawned it) indefinitely. Cluster
 # enumeration sweeps cloud list APIs, so allow a generous ceiling.
-http_code="$(curl -sS -o "$tmp" -w '%{http_code}' \
+http_code="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sS -o "$tmp" -w '%{http_code}' \
   --connect-timeout "$connect_timeout" --max-time "$max_time" \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+  -H @- \
   -H 'Accept: application/yaml' \
   "$url")"
 

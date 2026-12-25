@@ -84,7 +84,7 @@ is exported in the runtime environment.
 
 ```bash
 # Reuse the helper from the nuphos-api skill (loads it if needed):
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
+ac() (h=$(mktemp) && trap 'rm -f "$h"' EXIT && printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h" && curl -sS -H "@$h" "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}")
 
 ac /teams/$TEAM/github-installations | python3 -m json.tool
 # → { "installations": [
@@ -146,13 +146,15 @@ other JSON instead of adding a Python formatting call.
 `gh api` already covers anything the REST API can do, so prefer that over hand-rolled curl. If you really need raw curl (uncommon), pull the current token from `gh`:
 
 ```bash
-gh_api() {
+gh_api() (
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(gh auth token)" >"$h"
   curl -sS \
-    -H @<(printf 'Authorization: Bearer %s\n' "$(gh auth token)") \
+    -H "@$h" \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
     "https://api.github.com$1" "${@:2}"
-}
+)
 
 gh_api /repos/myorg/myrepo | python3 -m json.tool
 gh_api /repos/myorg/myrepo/branches | python3 -m json.tool

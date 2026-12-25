@@ -74,9 +74,9 @@ trap 'rm -f "$tmp"' EXIT
 
 # kubectl gives an exec plugin no deadline of its own — an unbounded curl here
 # hangs every kubectl call forever instead of failing with a readable error.
-http_code="$(curl -sS -o "$tmp" -w '%{http_code}' \
+http_code="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sS -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 --max-time 30 \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+  -H @- \
   "$url")"
 
 if [ "$http_code" != "200" ]; then
