@@ -23,7 +23,7 @@ async function signIn(wrap) {
   `
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
     env: { ...process.env, NUPHOS_DSH_SIGN_IN: 'account' },
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['pipe', 'pipe', 'inherit'],
     timeout: 10_000,
   })
   let out = ''
@@ -46,3 +46,20 @@ for (const [shape, wrap] of [
     ])
   })
 }
+
+test('DSH exits once dsh-login.mjs closes its stdin', async () => {
+  const script = `
+    const { apply } = await import(${JSON.stringify(plugin)})
+    // A sign-in still waiting for the browser, with its callback server listening.
+    setInterval(() => {}, 1000)
+    apply({ deepseekAccount: { startSignIn: () => new Promise(() => {}) } })
+  `
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    env: { ...process.env, NUPHOS_DSH_SIGN_IN: 'account' },
+    stdio: ['pipe', 'ignore', 'inherit'],
+    timeout: 10_000,
+  })
+  child.stdin.end()
+  const [code] = await once(child, 'close')
+  assert.equal(code, 0)
+})

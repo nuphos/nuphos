@@ -25,6 +25,9 @@ export function apply(ctx) {
     () => send({ type: 'done', phase: 'succeeded' }),
     (error) => send({ type: 'done', phase: error?.phase ?? 'failed' }),
   )
+  // dsh-login.mjs gone, DSH goes too. On Windows its kill reaches only the cmd.exe around
+  // DSH, so the closed stdin is what tells DSH.
+  process.stdin.once('end', () => process.exit()).resume()
 }
 
 async function apiKey(ctx, name) {
