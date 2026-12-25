@@ -12,6 +12,7 @@ type Payload = { title?: string; name?: string; rawInput?: unknown; _meta?: unkn
 const HOST_TOOL = 'mcp__nuphos-tools__local_exec'
 const command = { command: 'uname -a' }
 const claude = (toolName: string) => ({ claudeCode: { toolName } })
+const codebuddy = (toolName: string) => ({ 'codebuddy.ai/toolName': toolName })
 const codexCall = {
   title: 'mcp.nuphos-tools.local_exec',
   rawInput: { server: 'nuphos-tools', tool: 'local_exec', arguments: command },
@@ -93,6 +94,18 @@ describe("a call is approved by its tool's real name, not by its title", () => {
 
       expect(await ask(call)).toEqual(card)
       expect(await ask(call, [{ ...call, _meta: claude(name) }])).toEqual(card)
+    },
+  )
+
+  test.each(['Bash', 'Agent', 'mcp__other-server__local_exec'])(
+    "asks about CodeBuddy's %s titled like a host tool",
+    async (name) => {
+      const call = { title: HOST_TOOL, rawInput: command, _meta: codebuddy(name) }
+
+      expect(await ask(call)).toEqual(card)
+      expect(await ask({}, [call])).toEqual(card)
+      // The name it keeps in `_meta` counts, not another one beside it.
+      expect(await ask({ ...call, name: HOST_TOOL })).toEqual(card)
     },
   )
 
@@ -182,6 +195,12 @@ describe('a real host tool keeps its one card', () => {
       {},
       [antigravityCall, later],
     ]),
+    ['CodeBuddy', { title: 'Run a command', rawInput: command, _meta: codebuddy(HOST_TOOL) }, []],
+    [
+      'CodeBuddy, named only when announced',
+      { title: 'Run a command', rawInput: command },
+      [{ title: 'Run a command', rawInput: command, _meta: codebuddy(HOST_TOOL) }],
+    ],
     [
       'Copilot',
       { title: HOST_TOOL, name: HOST_TOOL, rawInput: command },

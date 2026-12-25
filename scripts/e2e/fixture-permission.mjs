@@ -31,6 +31,14 @@ const wrapped = (ServerName) => ({
   announce: true,
 })
 
+/** CodeBuddy keeps the tool's name in `_meta`, on the call and on the request. */
+const namedInMeta = (toolName) => ({
+  title: HOST_TOOL,
+  rawInput,
+  _meta: { 'codebuddy.ai/toolName': toolName },
+  announce: true,
+})
+
 /** Calls whose title reads like a Nuphos host tool, by what runs: `E2E_PERMISSION_NAMED:<key>`. */
 const hostTitledCalls = {
   shell: { ...named('Bash'), kind: 'execute' },
@@ -39,6 +47,8 @@ const hostTitledCalls = {
   claude: named(HOST_TOOL),
   antigravity: wrapped('nuphos-tools'),
   otherServer: wrapped('other-server'),
+  codebuddy: namedInMeta(HOST_TOOL),
+  codebuddyShell: { ...namedInMeta('Bash'), kind: 'execute' },
   unannounced: { title: HOST_TOOL, name: HOST_TOOL, rawInput },
   codex: {
     announce: {

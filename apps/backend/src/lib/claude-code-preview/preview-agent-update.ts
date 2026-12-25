@@ -164,14 +164,14 @@ const MCP_WRAPPER = 'call_mcp_tool'
 /** The real name of the tool, which a runtime sends beside a title the agent may have written. */
 function statedToolName(
   payload: Record<string, unknown>,
-  meta: Record<string, unknown>,
+  metaName: unknown,
   unwrapped: boolean,
 ): string | undefined {
-  const name = [meta.toolName, payload.name].find(
+  const name = [metaName, payload.name].find(
     (value): value is string => typeof value === 'string' && value !== '',
   )
 
-  if (name !== MCP_WRAPPER || name === meta.toolName) return name
+  if (name !== MCP_WRAPPER || name === metaName) return name
 
   // It still counts against a title that reads like some tool's id.
   return unwrapped || !String(payload.title).startsWith('mcp__') ? undefined : name
@@ -184,15 +184,16 @@ function inAntigravityForm(input: unknown): boolean {
   )
 }
 
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
 /** Claude Code's own `_meta` namespace; other providers carry none. */
-function claudeCodeMeta(payload: Record<string, unknown>): Record<string, unknown> {
-  const meta = payload._meta
+const claudeCodeMeta = (payload: Record<string, unknown>) =>
+  asRecord(asRecord(payload._meta).claudeCode)
 
-  if (!meta || typeof meta !== 'object') return {}
-  const claudeCode = (meta as Record<string, unknown>).claudeCode
-
-  return claudeCode && typeof claudeCode === 'object' ? (claudeCode as Record<string, unknown>) : {}
-}
+/** The tool's name where Claude Code or CodeBuddy keeps it, in `_meta`. */
+const metaToolName = (payload: Record<string, unknown>): unknown =>
+  claudeCodeMeta(payload).toolName ?? asRecord(payload._meta)['codebuddy.ai/toolName']
 
 export function parseToolUpdate(
   toolCallId: string,
@@ -210,7 +211,7 @@ export function parseToolUpdate(
   const wrapped = updatePayload.title !== codexOrClaudeUpdate.title
   const stated = statedToolName(
     updatePayload,
-    meta,
+    metaToolName(updatePayload),
     wrapped && inAntigravityForm(codexOrClaudeUpdate.rawInput),
   )
   const toolId = stated ?? rawTitle

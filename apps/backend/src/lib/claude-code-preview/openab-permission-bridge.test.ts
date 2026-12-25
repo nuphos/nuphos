@@ -520,7 +520,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     inOwnerBotChat: async () => false,
   }
   const ask = (
-    toolCall: { toolCallId: string; title: string; rawInput?: unknown },
+    toolCall: { toolCallId: string; title: string; name?: string; rawInput?: unknown },
     knownTool?: KnownTool,
   ) => {
     const frames: Record<string, unknown>[] = []
@@ -556,6 +556,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     // Antigravity names it MCP Tool <tool> and wraps its arguments in its own form.
     {
       title: 'MCP Tool channel_read',
+      name: 'call_mcp_tool',
       rawInput: {
         ServerName: 'nuphos-tools',
         ToolName: 'channel_read',
@@ -595,6 +596,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     // Antigravity's call is read as the tool it runs, this one to another channel.
     {
       title: 'MCP Tool channel_post',
+      name: 'call_mcp_tool',
       rawInput: {
         ServerName: 'nuphos-tools',
         ToolName: 'channel_post',
@@ -604,6 +606,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     // Another server's tool of the same name is not a Nuphos tool.
     {
       title: 'MCP Tool channel_read',
+      name: 'call_mcp_tool',
       rawInput: {
         ServerName: 'other-server',
         ToolName: 'channel_read',
@@ -613,6 +616,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     // Nor is a call whose title names another tool than the one it wraps.
     {
       title: 'MCP Tool memory_get',
+      name: 'call_mcp_tool',
       rawInput: {
         ServerName: 'nuphos-tools',
         ToolName: 'channel_read',
@@ -635,6 +639,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     const { outcome, tools } = ask({
       toolCallId: 'act-1',
       title: 'MCP Tool todos',
+      name: 'call_mcp_tool',
       rawInput: { ServerName: 'nuphos-tools', ToolName: 'todos', Arguments: { action: 'add' } },
     })
 

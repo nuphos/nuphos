@@ -74,6 +74,7 @@ function workSteps({ send, sessionId, text }) {
         ...(match[1]
           ? {
               title: 'MCP Tool channel_read',
+              name: 'call_mcp_tool',
               kind: 'execute',
               rawInput: { ServerName: 'nuphos-tools', ToolName: 'channel_read', Arguments: words },
             }

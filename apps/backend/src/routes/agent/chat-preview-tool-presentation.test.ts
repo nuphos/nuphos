@@ -34,6 +34,7 @@ const wrappedCalls = {
   },
   Antigravity: {
     title: 'MCP Tool render_artifact',
+    name: 'call_mcp_tool',
     rawInput: { ServerName: 'nuphos-tools', ToolName: 'render_artifact', Arguments: artifact },
   },
 }
