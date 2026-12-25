@@ -15,8 +15,8 @@ const NOT_IN_KEY = /[^\w+/=-]/
 const RUN = /^[\w+/=-]*/
 // A key's random part has a digit well before this.
 const UNDECIDED_CHARS = 64
-// The most text that waits for it, with the invisible characters among them.
-const UNDECIDED_RAW_CHARS = 512
+// The most text that waits for it, with the invisible characters among them, as for any key.
+const UNDECIDED_RAW_CHARS = 8192
 
 /** Whether `held`, the end of `text`, reads as words and not as the random part of a key. */
 function readsAsWords(text: string, held: string): boolean {
@@ -85,7 +85,7 @@ export function streamedKeyShapes(emit: EmitText) {
     else if (run.length < seen.length || run.length > UNDECIDED_CHARS) {
       if (endsKey(next)) early = false
       else forget()
-    }
+    } else if (next.length > UNDECIDED_RAW_CHARS && endsKey(next)) early = false
 
     return early
   }

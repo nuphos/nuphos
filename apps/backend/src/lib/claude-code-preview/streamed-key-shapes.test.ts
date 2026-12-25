@@ -513,11 +513,11 @@ test('a key goes on after a piece of only invisible characters behind a tool cal
 })
 
 test('a key goes on after any number of invisible characters behind a tool call', () => {
-  const hidden = '\u200B'.repeat(513)
+  const hidden = '\u200B'.repeat(9000)
 
   for (const pieces of [
     [hidden, body(36)],
-    [`QwEr${hidden}`, body(32)],
+    ['QwEr', hidden, body(32)],
     ['QwEr', hidden, 'TyUi', hidden, hidden, 'OpAsDfGhJkLzXcVbNmqWeRtYuIoP'],
   ]) {
     const live = stream()
@@ -528,6 +528,31 @@ test('a key goes on after any number of invisible characters behind a tool call'
     live.push(' done')
 
     expect(live.end()).toMatch(/^use ghp_[QwErTyUi\u200B]*\[REDACTED:github-token\] done$/)
+  }
+})
+
+test('a key without a digit is replaced before many invisible characters', () => {
+  const letters = 'AbCdEf'.repeat(6)
+
+  for (const count of [513, 9000]) {
+    const hidden = '\u200B'.repeat(count)
+
+    for (const pieces of [
+      [letters + hidden],
+      [letters, hidden],
+      [letters.slice(1) + hidden, 'f'],
+    ]) {
+      const live = stream()
+
+      live.push('use ghp_')
+      live.tool()
+      for (const piece of pieces) live.push(piece)
+      live.push(' done')
+      const shown = live.end().replaceAll('\u200B', '')
+
+      expect(shown).toContain('[REDACTED:github-token]')
+      if (count === 513) expect(shown).toBe('use ghp_[REDACTED:github-token] done')
+    }
   }
 })
 
@@ -550,8 +575,8 @@ test('invisible characters after a word and a tool call are not waited for witho
   live.push(sent)
   live.tool()
   for (let i = 0; i < 40; i++) {
-    sent += '\u200B'.repeat(50)
-    expect(sent.length - live.push('\u200B'.repeat(50)).length).toBeLessThanOrEqual(512)
+    sent += '\u200B'.repeat(500)
+    expect(sent.length - live.push('\u200B'.repeat(500)).length).toBeLessThanOrEqual(8192)
   }
   expect(live.end()).toBe(sent)
 })
