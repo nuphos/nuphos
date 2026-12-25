@@ -237,6 +237,16 @@ describe('redactSignedTokens', () => {
     }
   })
 
+  test.each([
+    `eyJabc.${'eyJ-'.repeat(50_000)}.${'A'.repeat(43)}`,
+    'nuphos-runtime-skills-v1./'.repeat(10_000),
+  ])('stays quick on long text that only looks like tokens', (long) => {
+    const started = performance.now()
+
+    expect(redactSignedTokens(long)).toBe(long)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
   test('keeps JWTs it did not sign and plain text', async () => {
     const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
 

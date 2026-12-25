@@ -193,14 +193,15 @@ export function scopedPathAllowed(
   return !claims.lim || limitedTokenPathAllowed(path)
 }
 
-const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
-// An HS256 signature has 43 characters, an ES256 one 86.
-const SIGNATURE_LENGTHS = [43, 86]
+// The first part also matches alone, so a long one is read once.
+const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*(?:\.[\w-]+\.[\w-]+)?/gu)
+const SIGNATURE_LENGTHS = [43, 86] // HS256, ES256
 // What goes on right after a token. Dots alone may be the end of a sentence.
 const RUN_ON = /(?:\.*[\w-][\w.-]*)?/uy
-// A skills token and the rest of its run, up to the last token before a space or quote.
+// A skills token and the rest of its run, up to the last token before a space or quote. The other
+// text it matches has no token in it, and is read once.
 const SKILLS_TOKEN = atTokenStart(
-  /nuphos-runtime-skills-v1\.(?:[^\s"'\\]*(?:eyJ|nuphos-runtime-skills-v1\.))?[\w.-]+/gu,
+  /nuphos-runtime-skills-v1\.(?:(?:[^\s"'\\]*(?:eyJ|nuphos-runtime-skills-v1\.))?([\w.-]+)|[^\s"'\\]*)/gu,
 )
 
 /** Where the token `match` begins with ends; 0 when it is not from this backend. */
@@ -212,11 +213,9 @@ function signedEnd(match: string): number {
 }
 
 /**
- * Replaces every token this backend signed (conversation, plan, skills) in
- * runtime output with a marker, so a token an agent prints never reaches the
- * transcript. Letters, digits, `_`, `-` and `.` right after a token go with it,
- * as they may be another token. Other JWTs are left alone. Safe on raw JSON:
- * token characters are never escaped.
+ * Replaces every token this backend signed (conversation, plan, skills) in runtime output with a
+ * marker, so it never reaches the transcript. Letters, digits, `_`, `-` and `.` right after it go
+ * too, as they may be another token. Other JWTs stay. Safe on raw JSON: nothing in it is escaped.
  */
 export function redactSignedTokens(text: string): string {
   let clean = ''
@@ -228,7 +227,7 @@ export function redactSignedTokens(text: string): string {
     const end = signedEnd(match)
 
     // A token may begin after a dot of text that only looks like one.
-    SIGNED_TOKEN.lastIndex = index + match.indexOf('.') + 1
+    SIGNED_TOKEN.lastIndex = index + match.split('.', 1)[0]!.length
     if (!end) continue
     RUN_ON.lastIndex = index + end
     RUN_ON.exec(text)
@@ -237,7 +236,9 @@ export function redactSignedTokens(text: string): string {
     SIGNED_TOKEN.lastIndex = rest
   }
 
-  return (clean + text.slice(rest)).replace(SKILLS_TOKEN, '[redacted]')
+  return (clean + text.slice(rest)).replace(SKILLS_TOKEN, (match, token?: string) =>
+    token ? '[redacted]' : match,
+  )
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */

@@ -551,10 +551,10 @@ test('a token split around a tool call is caught wherever it is split', () => {
       }
 })
 
-test('a token right after another is caught when a tool call splits it at any point', () => {
+test.each(['', '.', '-', '_'])('a token with %j before it is caught in a split run', (by) => {
   for (const kind of ['text', 'thought'] as const)
     for (const first of [token, skills])
-      for (const next of [token, skills, delegated])
+      for (const next of [token, skills, delegated].map((after) => by + after))
         for (let at = 1; at < next.length; at++)
           for (const pieces of [[first, next.slice(0, at)], [first + next.slice(0, at)]]) {
             const { live, emitted } = collect()

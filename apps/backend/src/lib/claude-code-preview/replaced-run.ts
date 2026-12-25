@@ -2,7 +2,8 @@ export const MARKER = '[redacted]'
 
 // How a run ends when a token in it is cut off: that token may go on after another update.
 const CUT_OFF = [
-  /(?:nu(?:p[a-z\d-]*)?|ey|\.(?:[\w-]{43}|[\w-]{86})[en])$/u,
+  /(?:nu(?:p[a-z\d-]*)?|ey)$/u,
+  /\.(?:[\w-]{43}|[\w-]{86})?[_-]?[en]$/u,
   /nuphos-runtime-skills-v1\.(?![\w-]+\.\d+\.[\w-]{43})[\w.-]*$/u,
   /eyJ[\w-]*(?:\.eyJ[\w-]*(?:\.[\w-]{0,42})?)?$/u,
   /eyJ[\w-]*\.e?$/u,
