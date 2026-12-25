@@ -130,6 +130,8 @@ function execute(
   })
 }
 
+const filler = (prefix: string) => `${prefix}${'a'.repeat(32)}`
+
 describe('session-scoped Supabase execution', () => {
   test('uses the saved account and authorizing identity, without handing out credentials', async () => {
     const response = await execute()
@@ -315,6 +317,27 @@ describe('session-scoped Supabase execution', () => {
     for (const secret of [fixture, jwt, 'sbp_0123', 'sb_secret_Ab3', '://'])
       expect(text).not.toContain(secret)
   })
+  test.each([
+    ['access token', [filler('sbp_')]],
+    ['OAuth access token', [filler('sbp_oauth_')]],
+    ['secret key', [filler('sb_secret_')]],
+    [
+      'nested JSON',
+      [JSON.stringify({ body: JSON.stringify({ password: 'plain-pw' }) }), 'plain-pw'],
+    ],
+    [
+      'percent-encoded URL',
+      ['dsn=postgresql%3A%2F%2Fpostgres%3Aplain-pw%40db.example', 'plain-pw'],
+    ],
+    ['slash-escaped URL', ['{"dsn":"postgresql:\\/\\/postgres:plain-pw@db.example"}', 'plain-pw']],
+    ['scheme-less URL', ['cannot reach postgres:plain-pw@db.example:5432/postgres', 'plain-pw']],
+  ])('keeps an unlabelled %s out of the reason', async (_name, [text, secret = text]) => {
+    upstreamFailure = failed(400, `ERROR: ${text!}`)
+    const response = await execute()
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).not.toContain(secret)
+  })
   test('answers an upstream 429 without upstream text', async () => {
     upstreamFailure = failed(429, 'upstream detail')
     const response = await execute()
@@ -329,7 +352,7 @@ describe('session-scoped Supabase execution', () => {
     expect(response.status).toBe(403)
     expect(await response.json()).toMatchObject({ error: { code: 'supabase_reconnect_required' } })
   })
-  test.each([500, 502, undefined])(
+  test.each([408, 500, 502, undefined])(
     'keeps upstream %s as a server failure without upstream text',
     async (status) => {
       upstreamFailure = failed(status, 'upstream detail')

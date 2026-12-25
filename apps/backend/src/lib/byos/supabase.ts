@@ -119,10 +119,17 @@ export function supabaseUpstreamStatus(data: unknown, error: unknown): number | 
   return typeof status === 'number' ? status : undefined
 }
 
+// A word holding `://` (percent-encoded too), or user:password@host without a scheme.
+const URL_WORD = /(?::|%3a)(?:\/|%2f){2}|^[^/@:]*:[^@]*@./iu
+
 // The error text can echo request URLs, connection strings and tokens. URLs go whole, host and all.
 async function safeReason(error: unknown): Promise<string> {
   if (typeof error !== 'string') return ''
-  const { redacted } = await redactSecrets(error.replace(/\b[a-z][\w+.-]*:\/\/\S+/giu, '[URL]'))
+  const text = error
+    // Nested JSON escapes quotes and slashes; unescaped, the patterns can read it.
+    .replace(/\\{1,8}(["'/])/g, '$1')
+    .replace(/[^\s"']+/gu, (word) => (URL_WORD.test(word) ? '[URL]' : word))
+  const { redacted } = await redactSecrets(text)
 
   return redacted.slice(0, 2000)
 }
@@ -177,7 +184,10 @@ export async function executeSupabaseTool(
 
     // A 4xx on a read is the request being refused (bad SQL, a missing permission): hand it back
     // with the reason so the caller can correct it. 429 keeps its status and generic text.
-    if (!isSupabaseWriteTool(tool) && status !== undefined && status >= 400 && status < 500) {
+    // 408 is a timeout, not the caller's mistake, so it stays with the server failures.
+    const refused = status !== undefined && status >= 400 && status < 500 && status !== 408
+
+    if (!isSupabaseWriteTool(tool) && refused) {
       const reason = status === 429 ? '' : await safeReason(result.error)
       const detail = reason && `: ${reason}`
 
