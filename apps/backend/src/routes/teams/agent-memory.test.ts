@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import type { NuphosTeam } from '@/lib/identity/types'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // Run with: cd apps/backend && bun test src/routes/teams/agent-memory.test.ts
 
@@ -25,7 +25,7 @@ async function put(role: string, body: unknown) {
 
   app.use('*', async (c, next) => {
     c.set('teamRole', role as TeamAuthVariables['teamRole'])
-    c.set('teamId', 'team-1')
+    c.set('teamId', 'team-1' as VerifiedTeamId)
     c.set('userId', 'member-1')
     c.set('userEmail', 'member@example.com')
     await next()
