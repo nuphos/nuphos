@@ -72,6 +72,9 @@ function commonPrefix(a: string, b: string): string {
  */
 function withoutTokens(text: string, starts: readonly number[], arriving = false): string {
   const whole = redactSignedTokens(text, { arriving })
+
+  if (starts.length === 0) return whole
+
   const same = whole === text ? text.length : commonPrefix(text, whole).length
 
   for (const left of starts) {
@@ -95,6 +98,8 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let held = ''
   let sentOwner: PreviewTextMetadata | undefined
   let messageId: string | undefined
+  // Something else came after the last text, so the next piece starts afresh.
+  let interrupted = false
   // Where in `held` a piece began that may be the start of a token, counted from its end.
   let starts: number[] = []
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
@@ -141,21 +146,25 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
 
   return {
     flush,
+    boundary: () => {
+      interrupted = true
+    },
     push(piece: string, metadata?: PreviewTextMetadata) {
       // A whole token is replaced even when the previous piece ends in a letter.
       const text = redactSignedTokens(piece, { arriving: true })
 
-      const newMessage = text.length > 0 && metadata?.messageId !== messageId
+      const startsAfresh = text.length > 0 && (interrupted || metadata?.messageId !== messageId)
 
-      if (newMessage) {
+      if (startsAfresh) {
         const lasts = [sent + held, ...starts.map((left) => held.slice(-left))]
 
         if (!lasts.some((last) => goesOn(last, text))) flush()
         messageId = metadata?.messageId
+        interrupted = false
       }
-      starts = starts.map((left) => left + text.length)
+      if (starts.length > 0) starts = starts.map((left) => left + text.length)
       // Text that reads like a token's start may still be the middle of the held one.
-      if (starts.length < MAX_STARTS && (newMessage || /^(?:eyJ|nup)/u.test(text)))
+      if (starts.length < MAX_STARTS && (startsAfresh || /^(?:eyJ|nup)/u.test(text)))
         starts.push(text.length)
       const previous = owners.at(-1)
 
@@ -172,7 +181,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
 
       if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
-      starts = starts.filter((left) => left <= held.length)
+      if (starts.length > 0) starts = starts.filter((left) => left <= held.length)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
@@ -197,8 +206,18 @@ function withoutKeyShapes(update: OpenAbSessionUpdate): OpenAbSessionUpdate {
   return redactTokenShapesSync(json) === json ? update : (mapStrings(update) as OpenAbSessionUpdate)
 }
 
+const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
+
+function snapshotEnds(update: OpenAbSessionUpdate): boolean {
+  if (update.kind !== 'agent' || update.update.kind !== 'runtime-state') return false
+  const { state, phase = '' } = update.update.snapshot
+
+  return state === 'idle' || state === 'interrupted' || ENDED_PHASES.has(phase)
+}
+
 // A completion, an interruption, or the runtime thread leaving `active`.
 const turnEnds = (update: OpenAbSessionUpdate) =>
+  snapshotEnds(update) ||
   update.kind === 'complete' ||
   update.kind === 'interrupted' ||
   (update.kind === 'status' && update.status !== 'active')
@@ -223,11 +242,16 @@ export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => 
 
   return {
     deliver: (update: OpenAbSessionUpdate) => {
-      if (update.kind === 'text') text.push(update.text, previewTextMetadata(update))
-      else if (update.kind === 'agent' && update.update.kind === 'thought')
+      if (update.kind === 'text') {
+        thought.boundary()
+        text.push(update.text, previewTextMetadata(update))
+      } else if (update.kind === 'agent' && update.update.kind === 'thought') {
+        text.boundary()
         thought.push(update.update.text)
-      else {
+      } else {
         if (turnEnds(update)) flush()
+        text.boundary()
+        thought.boundary()
         handler(withoutKeyShapes(update))
       }
     },

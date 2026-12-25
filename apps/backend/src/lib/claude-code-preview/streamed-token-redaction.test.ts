@@ -458,3 +458,77 @@ test('thousands of small pieces that read like token starts stay quick', () => {
   live.flush()
   expect(emitted()).toBe('eyJ'.repeat(2000))
 })
+
+const say = {
+  text: (text: string): OpenAbSessionUpdate => ({ kind: 'text', text }),
+  thought: (text: string): OpenAbSessionUpdate => ({
+    kind: 'agent',
+    update: { kind: 'thought', text },
+  }),
+}
+const between: Record<string, OpenAbSessionUpdate> = {
+  'a runtime snapshot that ends the turn': {
+    kind: 'agent',
+    update: { kind: 'runtime-state', snapshot: { state: 'idle' } },
+  },
+  'a runtime snapshot of a failed turn': {
+    kind: 'agent',
+    update: { kind: 'runtime-state', snapshot: { state: 'active', phase: 'failed' } },
+  },
+  'a tool call': {
+    kind: 'agent',
+    update: { kind: 'tool', toolCallId: 'c1', title: 'Bash', status: 'completed' },
+  },
+}
+
+for (const [name, update] of Object.entries(between))
+  for (const kind of ['text', 'thought'] as const) {
+    test(`a token in ${kind} after ${name} is caught wherever it is split`, () => {
+      for (const next of [token, skills, delegated])
+        for (let at = 1; at < next.length; at++) {
+          const { live, emitted } = collect()
+
+          live.deliver(say[kind]('Working'))
+          live.deliver(update)
+          live.deliver(say[kind](next.slice(0, at)))
+          live.deliver(say[kind](`${next.slice(at)} done`))
+          live.flush()
+          expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(
+            /^Working\|agent\|[en]?\[redacted\] done$/u,
+          )
+        }
+    })
+  }
+
+test('a token split around a tool call is caught wherever it is split', () => {
+  for (const kind of ['text', 'thought'] as const)
+    for (const next of [token, skills, delegated])
+      for (let at = 1; at < next.length; at++) {
+        const { live, emitted } = collect()
+
+        live.deliver(say[kind](`see ${next.slice(0, at)}`))
+        live.deliver(between['a tool call']!)
+        live.deliver(say[kind](`${next.slice(at)} done`))
+        live.flush()
+        expect(emitted().replaceAll(/[<>]/gu, '')).toMatch(/^see [en]?\|agent\|\[redacted\] done$/u)
+      }
+})
+
+test('a runtime snapshot that ends the turn releases held text first', () => {
+  const { live, emitted } = collect()
+
+  live.deliver(say.text('done ey'))
+  live.deliver(between['a runtime snapshot that ends the turn']!)
+  expect(emitted()).toBe('done ey|agent|')
+})
+
+test('a token in text that resumes after a thought is caught', () => {
+  const { live, emitted } = collect()
+
+  live.deliver(say.text('Working'))
+  live.deliver(say.thought('hm'))
+  live.deliver(say.text('e'))
+  live.deliver(say.text(`${token.slice(1)} done`))
+  live.flush()
+  expect(emitted()).toBe('Working<hm>e[redacted] done')
+})
