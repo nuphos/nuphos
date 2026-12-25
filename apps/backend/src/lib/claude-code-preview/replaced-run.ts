@@ -7,6 +7,8 @@ const CUT_OFF = [
   /nuphos-runtime-skills-v1\.(?![\w-]+\.\d+\.[\w-]{43})[\w.-]*$/u,
   /eyJ[\w-]*(?:\.eyJ[\w-]*(?:\.[\w-]{0,42})?)?$/u,
   /eyJ[\w-]*\.e?$/u,
+  // An ES256 token: its signature is longer than that of an HS256 one, whose header is fixed.
+  /eyJ(?!hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.)[\w-]*\.eyJ[\w-]*\.[\w-]{43,85}$/u,
 ]
 const isCutOff = (run: string) => CUT_OFF.some((end) => end.test(run))
 // Enough of the run to find the token it ends in.

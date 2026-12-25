@@ -446,6 +446,17 @@ test('an ES256 token between two other tokens is caught, split at every point', 
         expect(streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`])).toMatch(
           /^see (?:[en]?\[redacted\]){1,3} done$/u,
         )
+    for (const first of [skills, token])
+      for (let at = 1; at < es256.length; at++) {
+        const { live, emitted } = collect()
+
+        for (const piece of [first + es256.slice(0, 1), es256.slice(1, at), es256.slice(at)]) {
+          live.deliver({ kind: 'text', text: piece })
+          live.deliver(between['a tool call']!)
+        }
+        live.flush()
+        expect(emitted()).not.toContain(es256.slice(-12))
+      }
   } finally {
     await setInternalTokenSignerForTest(null)
   }
