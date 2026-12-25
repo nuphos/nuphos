@@ -2,7 +2,7 @@
 // 'agentUpdate'` installs that CLI's newest release where npm installed it and restarts only that
 // agent and the ones added beside it, so only their Tasks stop. Not `method: 'update'`, which
 // restarts this computer into a new Nuphos (app-update-request.ts). The status says the host takes
-// it (`agentUpdate`), which CLI is updating, and why the last update failed. A CLI npm did not
+// it (`agentUpdate`), which CLI is updating, and why updates failed. A CLI npm did not
 // install is left to whatever installed it. With automatic updates on, a CLI host does the same
 // for every outdated one between Tasks.
 //
@@ -117,13 +117,30 @@ export type AgentUpdateDeps = {
 
 export function agentUpdate(deps: AgentUpdateDeps) {
   const state: AgentUpdateStatus = {}
+  /** Why each CLI's last update failed, latest last. Only an update of that CLI clears it. */
+  const failed = new Map<UpdatableAgent, string>()
+
+  /** The status has room for one error: it names the latest failed CLI and says the others too. */
+  function failure(): Pick<AgentUpdateStatus, 'error'> {
+    const all = [...failed].reverse()
+
+    if (!all[0]) return {}
+    const [provider, only] = all[0]
+    const each = Math.floor(500 / all.length) - 1
+    const message =
+      all.length === 1
+        ? only
+        : all.map(([cli, why]) => `${LOCAL_AGENT_NAMES[cli]}: ${why}`.slice(0, each)).join('\n')
+
+    return { error: { provider, message: message.slice(0, 500) } }
+  }
 
   /** Releases an automatic update already went for: one that failed is not retried. */
   const tried = new Set<string>()
 
   function start(provider: UpdatableAgent, idle?: () => Promise<void>): Promise<void> {
     state.updating = provider
-    delete state.error
+    failed.delete(provider)
     deps.changed()
 
     return run(provider, idle)
@@ -156,7 +173,7 @@ export function agentUpdate(deps: AgentUpdateDeps) {
           )
       }
     } catch (error) {
-      state.error = { provider, message: (error as Error).message.slice(0, 500) }
+      failed.set(provider, (error as Error).message)
     } finally {
       delete state.updating
       deps.changed()
@@ -194,7 +211,7 @@ export function agentUpdate(deps: AgentUpdateDeps) {
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
     ): [() => S & { agentUpdate: AgentUpdateStatus }, (request: unknown) => Promise<unknown>] => [
-      () => ({ ...status(), agentUpdate: { ...state } }),
+      () => ({ ...status(), agentUpdate: { ...state, ...failure() } }),
       (request) => {
         const { method, provider } = (request ?? {}) as { method?: unknown; provider?: unknown }
 

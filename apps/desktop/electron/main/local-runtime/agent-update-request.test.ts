@@ -317,3 +317,68 @@ test('a CLI already on the newest release is not a failed update', async () => {
   assert.deepEqual(await updateCodex('1.0.0', '1.0.0'), {})
   assert.deepEqual(await updateCodex('1.0.0', null), {})
 })
+
+/** A host with Claude Code and Codex from npm, both outdated; installing one in `failing` fails. */
+function twoOutdated(failing: Set<string>) {
+  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-two-'))
+  const roots = {
+    'claude-code': path.join(prefix, 'lib', 'node_modules', '@anthropic-ai', 'claude-code'),
+    codex: path.join(prefix, 'lib', 'node_modules', '@openai', 'codex'),
+  }
+
+  for (const root of Object.values(roots)) {
+    mkdirSync(root, { recursive: true })
+    writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}')
+  }
+  const manifest = '{"version":"1.1.0"}'
+  const updates = agentUpdate({
+    locate: async (provider) =>
+      provider === 'claude-code' || provider === 'codex'
+        ? path.join(roots[provider], 'bin', 'cli.js')
+        : null,
+    latest: async () => '1.1.0',
+    install: async (_prefix, pkg) => {
+      if (failing.has(pkg)) throw new Error(`EACCES ${pkg}`)
+      writeFileSync(path.join(prefix, 'lib', 'node_modules', pkg, 'package.json'), manifest)
+    },
+    restart: async () => {},
+    changed: () => {},
+  })
+  const [status, handle] = updates.wrap(() => ({}))
+
+  return { updates, handle, error: () => status().agentUpdate.error }
+}
+
+test('a failed automatic update stays visible when the next CLI updates', async () => {
+  const { updates, error } = twoOutdated(new Set(['@anthropic-ai/claude-code']))
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+})
+
+test('two failed updates are both reported, until each CLI is updated again', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const { updates, handle, error } = twoOutdated(failing)
+  const settled = () => new Promise((resolve) => setImmediate(resolve))
+
+  await updates.updateOutdated(async () => false)
+  assert.deepEqual(error(), {
+    provider: 'codex',
+    message: 'Codex: EACCES @openai/codex\nClaude Code: EACCES @anthropic-ai/claude-code',
+  })
+
+  failing.clear()
+  await handle({ method: 'agentUpdate', provider: 'codex' })
+  await settled()
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+  await handle({ method: 'agentUpdate', provider: 'claude-code' })
+  await settled()
+  assert.equal(error(), undefined)
+})
