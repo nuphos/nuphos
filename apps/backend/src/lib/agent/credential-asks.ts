@@ -162,7 +162,17 @@ export async function answerOwnSignInAsks(
       .toArray()
 
     for (const conversation of conversations) {
-      if (!(await usableOwnProviders(conversation)).has(provider)) continue
+      // One unreadable conversation must not leave the others unanswered.
+      const usable = await usableOwnProviders(conversation).catch((error: unknown) => {
+        logError('agent.pending_decision.own_sign_in_failed', error, {
+          session_id: conversation.sessionId,
+          provider,
+        })
+
+        return new Set<string>()
+      })
+
+      if (!usable.has(provider)) continue
       await answerAsksIn(conversation.sessionId, { personalCredentialIds: [provider] }, true)
     }
   } catch (error) {

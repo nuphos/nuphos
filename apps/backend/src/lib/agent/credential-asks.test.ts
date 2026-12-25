@@ -15,6 +15,8 @@ let stillOpen = true
 let conversation: Partial<AgentConversation> | null = null
 // The member's own connected accounts.
 let accounts: Record<string, unknown>[] = []
+// Conversations listed ahead of `conversation`.
+let listedFirst: unknown[] = []
 // The turn that tells the agent, which settles when the agent's turn ends.
 let run: Promise<undefined> = Promise.resolve(undefined)
 // The agents wake after the questions close: lets that run.
@@ -34,7 +36,10 @@ useDb({
   db: () => ({
     collection: (name: string) => ({
       find: () => ({
-        toArray: () => Promise.resolve(name === 'personal_credentials' ? accounts : [conversation]),
+        toArray: () =>
+          Promise.resolve(
+            name === 'personal_credentials' ? accounts : [...listedFirst, conversation],
+          ),
       }),
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
@@ -263,5 +268,20 @@ describe('answerOwnSignInAsks', () => {
     await signIn(['github'], [{ ...account, reconnectRequiredAt: new Date() }])
 
     expect(resolved).toHaveLength(0)
+  })
+
+  test('a conversation that cannot be read does not leave the others unanswered', async () => {
+    listedFirst = [
+      {
+        sessionId: 's0',
+        get credentialAccess(): never {
+          throw new Error('unreadable')
+        },
+      },
+    ]
+    await signIn(['github'], [account])
+    listedFirst = []
+
+    expect(resolved).toHaveLength(1)
   })
 })
