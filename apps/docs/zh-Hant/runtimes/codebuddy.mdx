@@ -29,6 +29,10 @@ npm install -g @tencent-ai/codebuddy-code
 
 CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencent.com/cli/install.sh | bash`）與 Homebrew。若 `codebuddy` 安裝在 `PATH` 與標準本機資料夾之外，請在首次設定的**未安裝**清單中選擇 CodeBuddy 旁的**尋找…**。
 
+## MCP 伺服器
+
+Nuphos 中的 CodeBuddy 只使用目前 Nuphos 工作階段的 MCP 伺服器，包括團隊在 Nuphos 連接的伺服器。在 CodeBuddy 本身的使用者、專案、外掛或 agent 設定中設定的伺服器不會載入。
+
 ## 登入
 
 在 Nuphos 中，CodeBuddy 使用 **CodeBuddy 帳號**在瀏覽器中登入（不需貼回代碼）。

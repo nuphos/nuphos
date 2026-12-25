@@ -192,7 +192,8 @@ export const PROVIDERS = {
   },
   codebuddy: {
     name: 'CodeBuddy',
-    command: ['codebuddy', '--acp'],
+    // Only the session's MCP servers: its own configuration could reuse a built-in server name.
+    command: ['codebuddy', '--acp', '--strict-mcp-config'],
     home: () => ({}),
     // Its login file (codebuddy-login.mjs), always under the OS home, never XDG's directories.
     shared: [

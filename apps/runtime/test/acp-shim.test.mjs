@@ -390,7 +390,7 @@ test('codebuddy runs `codebuddy --acp` with its login file shared from the runti
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-    assert.deepEqual(children[1].command, ['codebuddy', '--acp'])
+    assert.deepEqual(children[1].command, ['codebuddy', '--acp', '--strict-mcp-config'])
     assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
     const auth = join(
       process.platform === 'darwin'
