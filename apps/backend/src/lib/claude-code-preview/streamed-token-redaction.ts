@@ -42,7 +42,22 @@ function pendingTokenStart(text: string, earliest = 0): number {
 
 // A token's first character is sent when a chunk ends right there, and an escape may precede it.
 const SENT_CHARS = ESCAPE_CHARS + 1
-const FIRST_LETTER = atTokenStart(/[en]$/gu)
+// A token that has begun, or the first letters of one at the end of the text.
+const BEGUN = atTokenStart(/(?:eyJ|nup)[\w.-]*|(?:(?:ey?|nu?)$)/gu)
+
+/** Whether a token may have begun in `last` and go on in `next`. */
+function goesOn(last: string, next: string): boolean {
+  // The start of another token. Only after a `.` may the same one go on like that.
+  if (/^(?:eyJ|nup)/u.test(next) && !last.endsWith('.')) return false
+
+  return [...(last + next).matchAll(BEGUN)].some(
+    ({ index, 0: run }) =>
+      index < last.length &&
+      index + run.length > last.length &&
+      (run.startsWith('eyJ') ||
+        TOKEN_STARTS.some((start) => run.startsWith(start) || start.startsWith(run))),
+  )
+}
 
 function commonPrefix(a: string, b: string): string {
   let length = 0
@@ -60,6 +75,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   let sent = ''
   let held = ''
   let sentOwner: PreviewTextMetadata | undefined
+  let messageId: string | undefined
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
   const consume = (value: string, remember = true) => {
     let from = 0
@@ -87,16 +103,33 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     owners = length ? [{ length, metadata: same ? first : undefined }] : []
   }
 
+  const flush = () => {
+    // The first character of a held token may be sent already.
+    const raw = sent + held
+    const all = redactSignedTokens(raw)
+    const context = commonPrefix(sent, all)
+    const safe = held && all.slice(context.length)
+
+    held = ''
+    if (all !== raw) replaceOwners(safe.length, context !== sent)
+    if (safe) consume(safe, false)
+  }
+
   return {
+    flush,
     push(piece: string, metadata?: PreviewTextMetadata) {
       // A whole token is replaced even when the previous piece ends in a letter.
       const text = redactSignedTokens(piece, { arriving: true })
-      const previous = owners.at(-1)
 
-      // The end of one message says nothing about where a word in the next one begins, unless
-      // it may be a token's first letter.
-      if (!held && metadata?.messageId !== sentOwner?.messageId && sent.search(FIRST_LETTER) < 0)
-        sent = ''
+      if (text.length && metadata?.messageId !== messageId) {
+        // Otherwise the message starts afresh, whatever the last one ended in.
+        if (!goesOn(sent + held, text)) {
+          flush()
+          sent = ''
+        }
+        messageId = metadata?.messageId
+      }
+      const previous = owners.at(-1)
 
       if (text.length) {
         if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
@@ -115,17 +148,6 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
       }
-    },
-    flush() {
-      // The first character of a held token may be sent already.
-      const raw = sent + held
-      const all = redactSignedTokens(raw)
-      const context = commonPrefix(sent, all)
-      const safe = held && all.slice(context.length)
-
-      held = ''
-      if (all !== raw) replaceOwners(safe.length, context !== sent)
-      if (safe) consume(safe, false)
     },
   }
 }

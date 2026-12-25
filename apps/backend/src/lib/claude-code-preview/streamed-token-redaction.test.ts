@@ -322,7 +322,7 @@ test('text that only names the skills token format stays as it is', () => {
 
 test('a token that begins a new message is caught, whatever the last message ended with', () => {
   for (const next of [token, skills])
-    for (const before of ['Working', 'Done', 'see '])
+    for (const before of ['Working', 'Done', 'see ', 'Checking the key', 'menu', 'option n'])
       for (let at = 2; at <= next.length; at++) {
         const { live, emitted } = collect()
 
@@ -351,4 +351,59 @@ test('a token split after its first letter is caught across two messages', () =>
     live.flush()
     expect(emitted()).toBe(`see ${next.slice(0, 1)}[redacted] done`)
   }
+})
+
+test('a token that begins a new message is caught after text that looks like one', () => {
+  for (const next of [token, skills])
+    for (const before of ['it starts with eyJ', 'see eyJhbGciOiJub25lIn0.eyJhIjoxfQ.c2ln', 'nup'])
+      for (const at of [3, 40, next.length]) {
+        const { live, emitted } = collect()
+
+        live.deliver({ kind: 'text', text: before, messageId: 'm1' })
+        live.deliver({ kind: 'text', text: next.slice(0, at), messageId: 'm2' })
+        live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
+        live.flush()
+        expect(emitted()).toBe(`${before}[redacted] done`)
+      }
+})
+
+test('a token split in two messages is caught wherever it is split', () => {
+  for (const next of [token, skills])
+    for (let at = 1; at < next.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: `see ${next.slice(0, at)}`, messageId: 'm1' })
+      live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
+      live.flush()
+      expect(emitted()).toMatch(/^see [en]?\[redacted\]/u)
+      expect(emitted()).not.toContain(next.slice(at - 1, at + 12))
+    }
+})
+
+test('text held at the end of a message keeps its message when the next one begins', () => {
+  const { seen, live } = collect()
+
+  live.deliver({ kind: 'text', text: 'Checking the key', messageId: 'm1' })
+  live.deliver({ kind: 'text', text: 'Done. ', messageId: 'm2' })
+  live.flush()
+
+  const textOf = (messageId: string) =>
+    seen
+      .flatMap((update) =>
+        update.kind === 'text' && update.messageId === messageId ? [update.text] : [],
+      )
+      .join('')
+
+  expect(textOf('m1')).toBe('Checking the key')
+  expect(textOf('m2')).toBe('Done. ')
+})
+
+test('tokens with nothing between them are all caught, split at every point', () => {
+  const both = [skills + skills, skills + token]
+
+  for (const pair of both)
+    for (let at = 0; at <= pair.length; at++)
+      expect(streamFrames([`see ${pair.slice(0, at)}`, `${pair.slice(at)} done`])).toMatch(
+        /^see n?\[redacted\](?:[en]?\[redacted\])? done$/u,
+      )
 })

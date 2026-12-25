@@ -196,8 +196,11 @@ export function scopedPathAllowed(
 const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
 // `<subject>.<expiry>.<signature>`, where the signature has a fixed length.
 const SKILLS_CLAIMS = String.raw`[\w-]+\.\d+\.[\w-]{43}`
+// One token may follow another with nothing between them.
 const skillsToken = (rest: string) =>
-  atTokenStart(new RegExp(String.raw`nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest})`, 'gu'))
+  atTokenStart(
+    new RegExp(String.raw`(?:nuphos-runtime-skills-v1\.(?:${SKILLS_CLAIMS}|${rest}))+`, 'gu'),
+  )
 const SKILLS_TOKEN = skillsToken(String.raw`[\w.-]+`)
 // While text is still arriving, a shorter one at its end may be a token that goes on. A real
 // one is about 150 characters, so a much longer run is not waited for.
@@ -211,9 +214,10 @@ const ENDED_SKILLS_TOKEN = skillsToken(String.raw`[\w.-]{512,}|[\w.-]+(?=[^\w.-]
  * token that is not complete at its end is left for the next call.
  */
 export function redactSignedTokens(text: string, { arriving = false } = {}): string {
+  // Skills tokens first: a signed token right after one then begins at a word boundary.
   return text
-    .replace(SIGNED_TOKEN, (token) => (signedPayload(token) ? '[redacted]' : token))
     .replace(arriving ? ENDED_SKILLS_TOKEN : SKILLS_TOKEN, '[redacted]')
+    .replace(SIGNED_TOKEN, (token) => (signedPayload(token) ? '[redacted]' : token))
 }
 
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */
