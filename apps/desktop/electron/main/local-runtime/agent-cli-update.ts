@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
@@ -27,12 +28,15 @@ export function updateAgentCli(
   if (!file) return Promise.reject(new Error('Install the runtime on this computer first.'))
   const command = cmdShell(file, ['update'])
   // `codex update` runs a bare `npm install -g`, which would land in npm's own prefix and leave the copy
-  // Nuphos installed into ~/.local stale. Pointing npm at ~/.local when the CLI lives there keeps them one.
+  // Nuphos runs stale. Pointing npm at that copy's prefix keeps them one: ~/.local, or on Windows the
+  // npm directory its shim is in, which is not the first npm's on a computer with two (#8098).
   const local = path.join(homeOf(env), '.local')
-  const updateEnv =
-    process.platform !== 'win32' && path.dirname(file) === path.join(local, 'bin')
-      ? { ...env, npm_config_prefix: local }
-      : env
+  const dir = path.dirname(file)
+  let prefix: string | undefined
+
+  if (process.platform !== 'win32') prefix = dir === path.join(local, 'bin') ? local : undefined
+  else if (existsSync(path.join(dir, 'node_modules', NPM_PACKAGE[provider]!))) prefix = dir
+  const updateEnv = prefix ? { ...env, npm_config_prefix: prefix } : env
 
   return new Promise((resolve, reject) => {
     execFile(
