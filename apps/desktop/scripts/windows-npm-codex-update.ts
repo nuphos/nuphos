@@ -19,7 +19,10 @@ const version = () => {
 const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH'
 const before = version()
 
-await updateAgentCli('codex', { ...process.env, [pathKey]: `${prefix};${process.env[pathKey] ?? ''}` })
+await updateAgentCli('codex', {
+  ...process.env,
+  [pathKey]: `${prefix};${process.env[pathKey] ?? ''}`,
+})
 const after = version()
 
 console.log(`Codex in ${prefix}: ${before} -> ${after}`)
