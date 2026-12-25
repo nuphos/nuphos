@@ -2,6 +2,7 @@ import { Check, Loader2 } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 
 import { t } from '../../../i18n'
+import { customMcpCallbackFailureReason } from '../../../views/settings/customMcpSignInError'
 import {
   connectCustomMcpServer,
   CUSTOM_MCP_OAUTH_CHANGED,
@@ -153,6 +154,9 @@ export function CustomMcpConnectCard({
       }
       event.preventDefault()
       if (detail.error) {
+        const why = customMcpCallbackFailureReason(detail.error)
+
+        setErrorReasons((prev) => ({ ...prev, [normalized]: why }))
         setPhase(normalized, 'error')
 
         return

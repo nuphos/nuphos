@@ -75,3 +75,28 @@ export function customMcpSignInFailureReason(err: unknown): string | undefined {
 
   return decision.action === 'show' ? decision.description : undefined
 }
+
+/** Why the browser step came back without a sign-in. The code arrives in a deep link, so only a
+ *  spec-shaped one is ever repeated. */
+export function customMcpCallbackFailureReason(error: string): string | undefined {
+  const known: Record<string, string> = {
+    access_denied: t('Access was denied on the sign-in page.'),
+    exchange_failed: t('The server did not issue a token.'),
+    forbidden: t('You are no longer a member of this team.'),
+    invalid_client: t('The server refused the Client ID or secret. Check them under Advanced.'),
+    invalid_scope: t('The server refused the requested scopes. Check Scopes under Advanced.'),
+    invalid_state: t('This sign-in request expired or was already used.'),
+    mcp_server_not_found: t('This MCP server was removed.'),
+    mcp_server_url_changed: t('The MCP server URL changed.'),
+    missing_code: t('The sign-in page came back without an authorization code.'),
+    oauth_issuer_mismatch: t('The response came from a different authorization server.'),
+    oauth_not_ready: t('This link expired or was started from another account.'),
+  }
+
+  if (Object.hasOwn(known, error)) return known[error]
+  // The desktop app's own failure to finish says nothing a reader can use.
+  if (error === 'complete_failed') return undefined
+  const code = /^[a-z_]{1,64}$/.exec(error)?.[0]
+
+  return code && t('The server answered {code}.', { code })
+}

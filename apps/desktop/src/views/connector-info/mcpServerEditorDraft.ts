@@ -30,6 +30,15 @@ export function serverNameProblem(raw: string): 'invalid' | 'reserved' | null {
   return RESERVED_SERVER_NAME.test(name) ? 'reserved' : null
 }
 
+/** Whether saving this browser sign-in server again drops every member's sign-in, as the
+ *  backend decides it: a different URL or Client ID. */
+export function signsEveryoneOut(draft: Draft, target: McpServerEditorTarget): boolean {
+  if (target === null || target === 'new') return false
+  if (target.authType !== 'oauth' || draft.authType !== 'oauth') return false
+
+  return draft.url.trim() !== target.url || draft.clientId.trim() !== (target.oauth?.clientId ?? '')
+}
+
 export function parseScopes(raw: string): string[] {
   return raw
     .split(/[\s,]+/)

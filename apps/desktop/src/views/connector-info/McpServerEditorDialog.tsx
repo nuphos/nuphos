@@ -5,16 +5,15 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { refreshMcpServers } from '../../lib/query/mcp-servers'
-import { Field } from '../settings/shared'
-import { inputClasses } from '../settings/styles'
+import { queryClient } from '../../lib/query/client'
+import { mcpOAuthCallbackQuery, refreshMcpServers } from '../../lib/query/mcp-servers'
 
-import { McpRedirectUrl } from './McpRedirectUrl'
-import { draftOf, inputOf, serverNameProblem, updateDraftUrl } from './mcpServerEditorDraft'
-import { HeaderFields, OAuthAdvancedFields, ServerNameField } from './McpServerEditorFields'
-import { mcpServerAuthType } from './mcpServerStatus'
+import { draftOf, inputOf, serverNameProblem } from './mcpServerEditorDraft'
+import { McpServerForm } from './McpServerForm'
+import { McpSignInBody, McpSignInFooter } from './McpSignInStep'
+import { useMcpSignIn } from './useMcpSignIn'
 
-import type { McpServerAuthType } from '../../types/mcp-servers'
+import type { TeamMcpServer } from '../../types/mcp-servers'
 import type { Draft, McpServerEditorTarget } from './mcpServerEditorDraft'
 
 export type { McpServerEditorTarget }
@@ -34,18 +33,26 @@ export function McpServerEditorDialog({
   const [saving, setSaving] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [openedFor, setOpenedFor] = useState<McpServerEditorTarget>(target)
+  const [saved, setSaved] = useState<TeamMcpServer | null>(null)
+  const [signingIn, setSigningIn] = useState(false)
 
   if (target !== openedFor) {
     setOpenedFor(target)
     setDraft(draftOf(target))
     setSaving(false)
     setAdvancedOpen(false)
+    // Kept while closing, so the dialog does not flash the form on its way out.
+    if (target !== null) {
+      setSaved(null)
+      setSigningIn(false)
+    }
   }
 
-  const originalUrl = target && target !== 'new' ? target.url : undefined
-  const originalAuthType: McpServerAuthType | undefined =
-    target && target !== 'new' ? mcpServerAuthType(target) : undefined
-  const switchingAuthType = originalAuthType !== undefined && draft.authType !== originalAuthType
+  // Once saved, a further save from this dialog edits that server.
+  const current = saved ?? target
+  const originalUrl = current && current !== 'new' ? current.url : undefined
+  const signInServer = signingIn ? saved : null
+  const signIn = useMcpSignIn(teamId, signInServer, target !== null, onClose)
 
   async function save() {
     const input = inputOf(draft, originalUrl)
@@ -57,11 +64,28 @@ export function McpServerEditorDialog({
     }
     setSaving(true)
     try {
-      if (target === 'new') await api.atlasCreateMcpServer(teamId, input)
-      else if (target) await api.atlasUpdateMcpServer(teamId, target.id, input)
-      toast.success(t('MCP server saved'))
+      const server =
+        current === 'new' || !current
+          ? await api.atlasCreateMcpServer(teamId, input)
+          : await api.atlasUpdateMcpServer(teamId, current.id, input)
+
       refreshMcpServers(teamId)
       onSaved?.()
+      // A backend without a public HTTPS address cannot sign anyone in.
+      const redirectUri = queryClient.getQueryData(mcpOAuthCallbackQuery(teamId).queryKey)
+
+      if (
+        input.authType === 'oauth' &&
+        server.oauthStatus !== 'connected' &&
+        redirectUri !== null
+      ) {
+        setSaved(server)
+        setDraft(draftOf(server))
+        setSigningIn(true)
+
+        return
+      }
+      toast.success(t('MCP server saved'))
       onClose()
     } catch (err) {
       toast.apiError(t('Couldn’t save the MCP server'), err)
@@ -74,103 +98,70 @@ export function McpServerEditorDialog({
     <Modal
       open={target !== null}
       onClose={onClose}
-      title={target === 'new' ? t('New MCP server') : t('Edit MCP server')}
-      description={t(
-        'Remote MCP servers registered here can be selected in a conversation’s connector menu.',
-      )}
+      title={
+        signInServer
+          ? t('Sign in to {name}', { name: signInServer.name })
+          : current === 'new'
+            ? t('New MCP server')
+            : t('Edit MCP server')
+      }
+      description={
+        !signInServer
+          ? t(
+              'Remote MCP servers registered here can be selected in a conversation’s connector menu.',
+            )
+          : signIn.state.phase === 'ready'
+            ? t(
+                'The server is saved. Sign in to check that it works. Teammates sign in with their own accounts.',
+              )
+            : undefined
+      }
       width={600}
       footer={
-        <div className="flex items-center justify-end gap-2 px-5 py-3">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            disabled={saving || serverNameProblem(draft.name) !== null}
-            onClick={() => void save()}
-          >
-            {saving ? t('Saving…') : t('Save')}
-          </Button>
-        </div>
-      }
-    >
-      <div className="space-y-4 px-5 py-4">
-        <ServerNameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
-        <Field label={t('URL')}>
-          <input
-            value={draft.url}
-            onChange={(e) => setDraft(updateDraftUrl(draft, e.target.value, originalUrl))}
-            maxLength={2048}
-            placeholder="https://example.com/mcp"
-            className={inputClasses}
-          />
-        </Field>
-        <div>
-          <div className="mb-1.5 text-[12.5px] font-medium text-secondary">
-            {t('Authentication')}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label={t('Authentication')}
-            className="grid grid-cols-2 gap-1 rounded-lg border border-line-control/70 bg-surface-sunken p-1"
-          >
-            {(
-              [
-                ['headers', t('Static headers')],
-                ['oauth', t('Browser sign-in')],
-              ] as const
-            ).map(([value, label]) => {
-              const selected = draft.authType === value
-
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setDraft({ ...draft, authType: value })
-                    if (value !== 'oauth') setAdvancedOpen(false)
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
-                    selected ? 'bg-surface text-main shadow-sm' : 'text-secondary hover:text-main'
-                  }`}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-          <p className="mt-1.5 text-[12px] text-tertiary">
-            {draft.authType === 'oauth'
-              ? t('Each person signs in with their own account.')
-              : t('Managed by team admins; shared across team conversations.')}
-          </p>
-          {switchingAuthType && (
-            <p className="mt-1.5 text-[12px] text-warning">
-              {draft.authType === 'oauth'
-                ? t('Switching removes the saved headers.')
-                : t("Switching removes everyone's sign-ins.")}
-            </p>
-          )}
-        </div>
-        {draft.authType === 'oauth' && <McpRedirectUrl teamId={teamId} />}
-        {draft.authType === 'headers' ? (
-          <HeaderFields
-            headers={draft.headers}
-            onChange={(headers) => setDraft({ ...draft, headers })}
+        signInServer ? (
+          <McpSignInFooter
+            state={signIn.state}
+            onClose={onClose}
+            onStart={() => void signIn.start()}
           />
         ) : (
-          <OAuthAdvancedFields
-            draft={draft}
-            expanded={advancedOpen}
-            onToggle={() => setAdvancedOpen((open) => !open)}
-            onChange={(patch) => setDraft({ ...draft, ...patch })}
-          />
-        )}
-      </div>
+          <div className="flex items-center justify-end gap-2 px-5 py-3">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={saving || serverNameProblem(draft.name) !== null}
+              onClick={() => void save()}
+            >
+              {saving ? t('Saving…') : t('Save')}
+            </Button>
+          </div>
+        )
+      }
+    >
+      {signInServer ? (
+        <McpSignInBody
+          teamId={teamId}
+          state={signIn.state}
+          onEnterClientId={() => {
+            setSigningIn(false)
+            setAdvancedOpen(true)
+          }}
+        />
+      ) : (
+        <McpServerForm
+          teamId={teamId}
+          target={current}
+          addedHere={target === 'new'}
+          draft={draft}
+          setDraft={setDraft}
+          advancedOpen={advancedOpen}
+          setAdvancedOpen={setAdvancedOpen}
+        />
+      )}
     </Modal>
   )
 }
