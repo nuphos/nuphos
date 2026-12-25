@@ -27,11 +27,19 @@ const { useComposerState } = await import('./useComposerState')
 const { createRoot } = await import('react-dom/client')
 
 /** A pane holding a button and the composer, shown or hidden as a workspace pane is. */
-function Pane({ autoFocus, hidden }: { autoFocus: boolean; hidden: boolean }) {
+function Pane({
+  autoFocus,
+  hidden,
+  streaming = false,
+}: {
+  autoFocus: boolean
+  hidden: boolean
+  streaming?: boolean
+}) {
   const state = useComposerState({
     hero: false,
     readOnly: false,
-    streaming: false,
+    streaming,
     autoFocus,
     focusKey: 'chat-a',
   })
@@ -40,6 +48,7 @@ function Pane({ autoFocus, hidden }: { autoFocus: boolean; hidden: boolean }) {
     'div',
     { style: hidden ? { display: 'none' } : undefined },
     createElement('button', { id: 'clicked' }, 'Clicked'),
+    createElement('textarea', { id: 'comment' }),
     createElement('div', { id: 'composer', ref: state.ref, contentEditable: true, tabIndex: 0 }),
   )
 }
@@ -49,7 +58,7 @@ function mount() {
 
   document.body.append(host)
   const root = createRoot(host)
-  const render = async (props: { autoFocus: boolean; hidden: boolean }) => {
+  const render = async (props: Parameters<typeof Pane>[0]) => {
     await act(async () => {
       root.render(createElement(Pane, props))
       await new Promise((resolve) => setTimeout(resolve, 50))
@@ -99,5 +108,29 @@ test('a pane opened hidden, then shown in the background, keeps what a click foc
   ;(document.getElementById('clicked') as HTMLButtonElement).focus()
   await pane.render({ autoFocus: true, hidden: false })
   assert.equal(document.activeElement?.id, 'clicked')
+  await pane.unmount()
+})
+
+// A Task still loading, or a reply ending, must not take the caret from a comment being typed.
+test('a composer leaves the keyboard in a field being typed in when a reply ends', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: true, hidden: false, streaming: true })
+  ;(document.getElementById('comment') as HTMLTextAreaElement).focus()
+  await pane.render({ autoFocus: true, hidden: false, streaming: false })
+  assert.equal(document.activeElement?.id, 'comment')
+  await pane.unmount()
+})
+
+test('a pane shown while a comment is being typed beside it leaves the keyboard there', async () => {
+  const pane = mount()
+  const comment = document.createElement('textarea')
+
+  document.body.append(comment)
+  await pane.render({ autoFocus: true, hidden: true })
+  comment.focus()
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement, comment)
+  comment.remove()
   await pane.unmount()
 })

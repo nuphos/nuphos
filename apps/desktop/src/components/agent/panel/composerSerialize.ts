@@ -112,7 +112,8 @@ export function focusAtEnd(el: HTMLElement) {
 /** `focusAtEnd` on the next frame; returns its cancel, for an effect. */
 export function focusAtEndSoon(ref: { current: HTMLElement | null }) {
   const frame = window.requestAnimationFrame(() => {
-    if (ref.current) focusAtEnd(ref.current)
+    // A textarea with the keyboard, such as a comment on a page, keeps it.
+    if (ref.current && document.activeElement?.tagName !== 'TEXTAREA') focusAtEnd(ref.current)
   })
 
   return () => window.cancelAnimationFrame(frame)
