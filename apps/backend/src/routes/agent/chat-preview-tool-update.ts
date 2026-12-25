@@ -107,7 +107,10 @@ export function handlePreviewToolUpdate(
     ...(update.subagent === true || known?.subagent === true ? { subagent: true as const } : {}),
   }
 
-  if (!known || revealing || update.rawInput !== undefined || name !== known.name) {
+  // The real name can arrive on a later update that changes nothing else.
+  const identified = toolNamed !== known?.toolNamed || classic !== known?.mcpToolName
+
+  if (!known || revealing || identified || update.rawInput !== undefined || name !== known.name) {
     log.states.set(update.toolCallId, {
       name,
       toolName: classic ?? name,

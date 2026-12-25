@@ -110,6 +110,12 @@ describe("a call is approved by its tool's real name, not by its title", () => {
     expect(await ask({}, [shell, { title: HOST_TOOL, rawInput: command }])).toEqual(card)
   })
 
+  test('asks about a call that a later update gives another name', async () => {
+    const hostTool = { title: HOST_TOOL, rawInput: command, _meta: claude(HOST_TOOL) }
+
+    expect(await ask({}, [hostTool, { _meta: claude('Bash') }])).toEqual(card)
+  })
+
   test('asks about a Codex request whose reason reads like a host tool', async () => {
     expect(await ask({ title: HOST_TOOL, rawInput: { reason: HOST_TOOL } })).toEqual(card)
     expect(await ask({ title: codexCall.title, rawInput: command })).toEqual(card)
@@ -123,6 +129,11 @@ describe('a real host tool keeps its one card', () => {
       'Claude Code, named only when announced',
       { title: HOST_TOOL, rawInput: command },
       [{ title: HOST_TOOL, rawInput: command, _meta: claude(HOST_TOOL) }],
+    ],
+    [
+      'Claude Code, named only by a later update',
+      {},
+      [{ title: HOST_TOOL, rawInput: command }, { _meta: claude(HOST_TOOL) }],
     ],
     ['Codex', {}, [codexCall]],
     ['Codex, after an untitled update', {}, [codexCall, { rawInput: codexCall.rawInput }]],
