@@ -1,5 +1,6 @@
 import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { withoutHidden } from '@/lib/secrets/scan-view'
 
 import { commonPrefix, textOwners } from './text-owners'
 
@@ -14,12 +15,15 @@ const NOT_IN_KEY = /[^\w+/=-]/
 const RUN = /^[\w+/=-]*/
 // A key's random part has a digit well before this.
 const UNDECIDED_CHARS = 64
+// The same with the invisible characters among them.
+const UNDECIDED_RAW_CHARS = 512
 
 /** Whether `held`, the end of `text`, reads as words and not as the random part of a key. */
 function readsAsWords(text: string, held: string): boolean {
-  const run = text.split(NOT_IN_KEY).at(-1) ?? ''
+  const run = withoutHidden(text).split(NOT_IN_KEY).at(-1) ?? ''
+  const end = withoutHidden(held)
 
-  return held !== '' && held.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
+  return end !== '' && end.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
 }
 
 /** Replaces the known key shapes in text that arrives in pieces, before they are sent. */
@@ -54,23 +58,27 @@ export function streamedKeyShapes(emit: EmitText) {
     owners.consume(safe)
   }
 
-  // Words do not wait for what comes after a tool call or in another message.
+  // Words do not wait for what comes after a tool call or in another message. A whole key does.
   const boundary = () => {
     if (interrupted) return
     interrupted = true
-    if (readsAsWords(sent + held, held)) {
-      sent = shownContext(sent + held)
+    const text = sent + held
+
+    if (readsAsWords(text, held) && redactTokenShapesSync(text) === text) {
+      sent = shownContext(text)
       owners.consume(held)
       held = ''
       early = true
-    } else if (early && NEW_WORD.test(held)) flush()
+    } else if (early && NEW_WORD.test(held) && !endsKey(held)) flush()
   }
   /** Whether `next`, after words that were sent early, is too short to tell a key from a word. */
   const undecided = (next: string): boolean => {
-    const run = RUN.exec(next)?.[0] ?? ''
+    const seen = withoutHidden(next)
+    const run = RUN.exec(seen)?.[0] ?? ''
+    const long = run.length > UNDECIDED_CHARS || next.length > UNDECIDED_RAW_CHARS
 
     if (/\d/.test(run)) early = false
-    else if (run.length < next.length || run.length > UNDECIDED_CHARS) {
+    else if (run.length < seen.length || long) {
       if (endsKey(next)) early = false
       else forget()
     }
@@ -85,8 +93,11 @@ export function streamedKeyShapes(emit: EmitText) {
       if (!text) return
       if (metadata?.messageId !== messageId) boundary()
       // The end of one message says nothing about where a word in the next one begins.
-      if (interrupted && !shapeGoesOn(sent + held, text)) flush()
-      interrupted = false
+      // Invisible characters alone do not begin it.
+      if (interrupted && withoutHidden(text)) {
+        if (!shapeGoesOn(sent + held, text)) flush()
+        interrupted = false
+      }
       messageId = metadata?.messageId
       owners.add(text.length, metadata)
       if (early && undecided(held + text)) {

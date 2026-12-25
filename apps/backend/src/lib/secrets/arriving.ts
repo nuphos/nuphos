@@ -5,7 +5,7 @@ import { endsSealed } from '@/lib/identity/encryption'
 
 import { ARRIVING_TOKENS } from './nuphos-rule'
 import { redactTokenShapesSync } from './scan'
-import { scanView } from './scan-view'
+import { scanView, shortenHidden } from './scan-view'
 import { atTokenStart, opened } from './token-start'
 
 import type { ScanView } from './scan-view'
@@ -55,9 +55,11 @@ const NAME_SO_FAR = atTokenStart(
   ),
 )
 const PEM_BEGIN = '-----BEGIN '
+// Far above a real label such as `RSA `, so a run of capitals is not waited for.
+const PEM_LABEL = '[A-Z0-9 ]{0,64}'
 // The dashes that close an END line do not open another block.
-const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], '[A-Z0-9 ]*-{0,5}', 5)})$`)
-const PEM_HEADER = /^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/
+const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], `${PEM_LABEL}-{0,5}`, 5)})$`)
+const PEM_HEADER = new RegExp(`^-----BEGIN ${PEM_LABEL}PRIVATE KEY-----`)
 const PEM_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/
 // The END line so far, or a field's name before its colon.
 const PEM_LAST = /^(?:-\w{0,4}|-{2,5}|-----E(?:ND?)?|-----END [A-Z0-9 ]*-{0,5})$/
@@ -118,9 +120,12 @@ function arrivingStart(text: string): number {
 /** What later scans need of the text that was shown. */
 export function shownContext(shown: string): string {
   if (shown.length <= SHOWN_CHARS) return shown
+  const text = shortenHidden(shown)
+  // At worst every other character is invisible.
+  const chars = scanView(text) ? 2 * SHOWN_CHARS : SHOWN_CHARS
 
   // A word cut in two does not begin where it was cut.
-  return shown.slice(-SHOWN_CHARS).replace(/^\w/, '0')
+  return text.length <= chars ? text : text.slice(-chars).replace(/^\w/, '0')
 }
 
 function nameGoesOn(before: string, text: string): boolean {

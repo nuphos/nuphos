@@ -356,6 +356,101 @@ test('a key without a digit is replaced when a tool call splits it', () => {
   }
 })
 
+test('a whole key without a digit is replaced before a tool call', () => {
+  const letters = 'AbCdEf'.repeat(6)
+
+  for (const start of ['ghp_', 'sk-', 'nus_', 'phx_', 'sbp_', 'xoxb-'])
+    for (const chunks of [[`${start}${letters}`], [start, letters], [`${start}AbCdEf`, letters]]) {
+      const live = stream()
+
+      live.push('use ')
+      for (const chunk of chunks) live.push(chunk)
+      live.tool()
+      live.push(' done')
+
+      expect(live.end()).toMatch(/^use \[REDACTED:[a-z-]+\] done$/)
+    }
+})
+
+test('a key goes on after more invisible characters than the text looked back at', () => {
+  const rest = `hp_${body(36)}`
+
+  for (const hidden of ['\u200B'.repeat(65), '\u200B\u00AD'.repeat(500)]) {
+    expect(streamed([`use g${hidden}`, `${rest} done`])).not.toContain(body(12))
+    expect(streamed(['use g', ...hidden, `${rest} done`])).not.toContain(body(12))
+  }
+})
+
+test('a key with an invisible character in it is replaced when a tool call splits it', () => {
+  for (const key of ['ghp_QwErTyUiOpAsDfGhJkLzXcVbNmqWeRtYuIoP', `sk-${body(29)}Kd4`])
+    for (let at = 3; at < key.length; at++)
+      for (const hidden of [1, 4, 5, 12]) {
+        const whole = `${key.slice(0, hidden)}\u200B${key.slice(hidden)}`
+        const live = stream()
+
+        live.push(`use ${whole.slice(0, at)}`)
+        live.tool()
+        for (const char of whole.slice(at)) live.push(char)
+        live.push(' done')
+        const shown = live.end()
+
+        expect(shown).toMatch(/\[REDACTED:[a-z-]+\] done$/)
+        expect(shown).not.toContain(key.slice(-9))
+      }
+})
+
+test('a key goes on after a piece of only invisible characters behind a tool call', () => {
+  for (const again of [false, true]) {
+    const live = stream()
+
+    live.push('a.s')
+    live.tool()
+    live.push('\u200B')
+    if (again) live.tool()
+    for (const char of `k-${body(30)}`) live.push(char)
+    live.push(' done')
+
+    expect(live.end()).toMatch(/^a\.s\u200B?\[REDACTED:api-key\] done$/)
+  }
+})
+
+test('a key that a second tool call splits where it could be complete is replaced as one', () => {
+  const live = stream()
+
+  live.push('xoxb-mqh')
+  live.tool()
+  live.push('Dbaeahei')
+  live.tool()
+  live.push('QjQUYGjSQqeGaoMsYkjdhNoA done')
+
+  expect(live.end()).toBe('xoxb-mqh[REDACTED:slack-token] done')
+})
+
+test('invisible characters after a word and a tool call are not waited for without end', () => {
+  const live = stream()
+  let sent = 'use sk-learn'
+
+  live.push(sent)
+  live.tool()
+  for (let i = 0; i < 40; i++) {
+    sent += '\u200B'.repeat(50)
+    expect(sent.length - live.push('\u200B'.repeat(50)).length).toBeLessThanOrEqual(512)
+  }
+  expect(live.end()).toBe(sent)
+})
+
+test('capitals after the first words of a private key block are not waited for', () => {
+  const live = stream()
+  let sent = '-----BEGIN '
+
+  live.push(sent)
+  for (let i = 0; i < 500; i++) {
+    sent += 'A'.repeat(100)
+    expect(sent.length - live.push('A'.repeat(100)).length).toBeLessThan(200)
+  }
+  expect(live.end()).toBe(sent)
+})
+
 test('a private key block is replaced when tool calls split its first line several times', () => {
   const [, block = ''] = KEYS.find(([kind]) => kind === 'pem-private-key') ?? []
 
