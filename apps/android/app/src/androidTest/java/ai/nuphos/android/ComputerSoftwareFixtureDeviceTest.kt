@@ -16,6 +16,7 @@ import ai.nuphos.android.data.ComputerUpdate.Update
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.agent.RuntimeInventory
 import ai.nuphos.android.ui.agent.computerSoftware
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -38,7 +39,7 @@ class ComputerSoftwareFixtureDeviceTest {
         Agent("grok", "0.1.0", "0.2.0")), listOf("all", "runtime", "claude-code", "codex"))
     @Volatile private var refusal: Exception? = null
     /** What the host does once an Update is asked, before the next read. */
-    private var onUpdate: (String) -> Unit = {}
+    private var onUpdate: suspend (String) -> Unit = {}
     private val asked = mutableListOf<Pair<String, String>>()
     private val runtime = AgentRuntime("rt-mac", "claude-code", "Synthetic Claude", "active", "local", local = RuntimeHost("mac", "Synthetic Mac", true))
     private var devices: List<RuntimeDevice>? = null
@@ -120,6 +121,22 @@ class ComputerSoftwareFixtureDeviceTest {
         state("Claude Code updated")
         compose.onNodeWithText("2.0.3 · Updated").assertIsDisplayed()
         shot("software-cli-updated.png")
+    }
+
+    @Test fun aPressedUpdateShowsBeforeTheServerAnswers() {
+        // A slow connection: the request to update is still on its way.
+        val answer = CompletableDeferred<Unit>()
+        onUpdate = { answer.await() }
+        render()
+        open()
+        compose.onNodeWithTag("update-claude-code").performClick()
+        compose.onNodeWithTag("software-confirm").performClick()
+        compose.waitUntil(5_000) { asked == listOf("rt-mac" to "claude-code") }
+        shot("software-cli-sent.png")
+        compose.onNodeWithText("Installing 2.0.3…").assertIsDisplayed()
+        state("Restarting Claude Code…")
+        compose.onNodeWithTag("update-runtime").assertIsNotEnabled()
+        answer.complete(Unit)
     }
 
     @Test fun anUpdateAskedHereIsFollowedAfterTheSheetCloses() {
