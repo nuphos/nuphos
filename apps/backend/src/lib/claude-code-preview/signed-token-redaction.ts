@@ -69,13 +69,17 @@ export function afterLastToken(text: string): string {
   return text.slice(end)
 }
 
-// A signed token cut off after its header. A whole one of another issuer is no match.
-const CUT_OFF = /^[\w-]+\.[\w-]*(?:\.(?![\w-]{43}$)[\w-]{0,85})?$/u
+// A token cut off after an HS256 or ES256 header. A whole one, of any issuer, is no match.
+const CUT_OFF = [
+  /^eyJhbGciOiJIUzI1Ni[\w-]*\.[\w-]*(?:\.[\w-]{0,42})?$/u,
+  /^eyJhbGciOiJFUzI1Ni[\w-]*\.[\w-]*(?:\.[\w-]{0,85})?$/u,
+]
 
 /** Text at the end of a turn, also without a signed token that the turn's end cut off. */
 export function redactLastTokens(original: string): string {
   const text = redactSignedTokens(original)
-  const start = text.lastIndexOf(HEADER_START)
+  const start = Math.max(0, text.lastIndexOf(HEADER_START))
+  const last = text.slice(start)
 
-  return start >= 0 && CUT_OFF.test(text.slice(start)) ? `${text.slice(0, start)}[redacted]` : text
+  return CUT_OFF.some((cut) => cut.test(last)) ? `${text.slice(0, start)}[redacted]` : text
 }

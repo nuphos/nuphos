@@ -659,14 +659,55 @@ test('a token that the end of a turn cuts off is not shown', () => {
     }
 })
 
-test('a whole token of another issuer stays at the end of a turn', () => {
-  const foreign = `${token.slice(0, -4)}AAAA`
-  const { live, emitted } = collect()
+test('an ES256 token that the end of a turn cuts off is not shown', async () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 
-  live.deliver(say.text(`see ${foreign}`))
-  live.flush()
-  expect(emitted()).toBe(`see ${foreign}`)
+  await setInternalTokenSignerForTest(
+    localSigner(privateKey.export({ type: 'pkcs8', format: 'pem' })),
+  )
+  try {
+    const es256 = await mintPreviewMcpToken({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      teamId: 't1',
+      apiOrigin: 'https://backend.test',
+    })
+
+    for (let at = es256.indexOf('.') + 1; at < es256.length; at++) {
+      const { live, emitted } = collect()
+
+      live.deliver(say.text(`see ${es256.slice(0, at)}`))
+      live.flush()
+      expect(emitted()).toBe('see [redacted]')
+    }
+  } finally {
+    await setInternalTokenSignerForTest(null)
+  }
 })
+
+// The length of a whole signature of each algorithm.
+for (const [alg, length] of Object.entries({
+  HS256: 43,
+  HS384: 64,
+  HS512: 86,
+  ES256: 86,
+  ES384: 128,
+  EdDSA: 86,
+  RS256: 342,
+}))
+  test(`a whole ${alg} token of another issuer stays at the end of a turn`, () => {
+    const header = Buffer.from(JSON.stringify({ alg, typ: 'JWT' })).toString('base64url')
+    const foreign = `${header}.${token.split('.')[1]}.${'Ab3_'.repeat(86).slice(0, length)}`
+
+    for (const size of [foreign.length, 7]) {
+      const { live, emitted } = collect()
+
+      for (let at = 0; at < foreign.length; at += size)
+        live.deliver(say.text(foreign.slice(at, at + size)))
+      live.flush()
+      expect(emitted()).toBe(foreign)
+    }
+  })
 
 test('text after a replaced run, or in the next turn, stays as it is', () => {
   const { live, emitted } = collect()
