@@ -10,11 +10,11 @@ import { mcpOAuthCallbackQuery, refreshMcpServers } from '../../lib/query/mcp-se
 
 import { draftOf, inputOf, serverNameProblem } from './mcpServerEditorDraft'
 import { McpServerForm } from './McpServerForm'
-import { stepAfterSave, useMcpAfterSave } from './useMcpAfterSave'
+import { McpSignInBody, McpSignInFooter } from './McpSignInStep'
+import { useMcpSignIn } from './useMcpSignIn'
 
 import type { TeamMcpServer } from '../../types/mcp-servers'
 import type { Draft, McpServerEditorTarget } from './mcpServerEditorDraft'
-import type { McpEditorStep } from './useMcpAfterSave'
 
 export type { McpServerEditorTarget }
 
@@ -34,7 +34,7 @@ export function McpServerEditorDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [openedFor, setOpenedFor] = useState<McpServerEditorTarget>(target)
   const [saved, setSaved] = useState<TeamMcpServer | null>(null)
-  const [step, setStep] = useState<McpEditorStep>('form')
+  const [signingIn, setSigningIn] = useState(false)
 
   if (target !== openedFor) {
     setOpenedFor(target)
@@ -44,25 +44,15 @@ export function McpServerEditorDialog({
     // Kept while closing, so the dialog does not flash the form on its way out.
     if (target !== null) {
       setSaved(null)
-      setStep('form')
+      setSigningIn(false)
     }
   }
 
   // Once saved, a further save from this dialog edits that server.
   const current = saved ?? target
   const originalUrl = current && current !== 'new' ? current.url : undefined
-  const afterSave = useMcpAfterSave({
-    teamId,
-    saved,
-    step,
-    open: target !== null,
-    onClose,
-    onEdit: () => setStep('form'),
-    onEnterClientId: () => {
-      setStep('form')
-      setAdvancedOpen(true)
-    },
-  })
+  const signInServer = signingIn ? saved : null
+  const signIn = useMcpSignIn(teamId, signInServer, target !== null, onClose)
 
   async function save() {
     const input = inputOf(draft, originalUrl)
@@ -81,13 +71,17 @@ export function McpServerEditorDialog({
 
       refreshMcpServers(teamId)
       onSaved?.()
+      // A backend without a public HTTPS address cannot sign anyone in.
       const redirectUri = queryClient.getQueryData(mcpOAuthCallbackQuery(teamId).queryKey)
-      const next = stepAfterSave(input.authType, server, redirectUri)
 
-      if (next) {
+      if (
+        input.authType === 'oauth' &&
+        server.oauthStatus !== 'connected' &&
+        redirectUri !== null
+      ) {
         setSaved(server)
         setDraft(draftOf(server))
-        setStep(next)
+        setSigningIn(true)
 
         return
       }
@@ -100,50 +94,74 @@ export function McpServerEditorDialog({
     }
   }
 
-  const view = afterSave ?? {
-    title: current === 'new' ? t('New MCP server') : t('Edit MCP server'),
-    description: t(
-      'Remote MCP servers registered here can be selected in a conversation’s connector menu.',
-    ),
-    footer: (
-      <div className="flex items-center justify-end gap-2 px-5 py-3">
-        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-          {t('Cancel')}
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          disabled={saving || serverNameProblem(draft.name) !== null}
-          onClick={() => void save()}
-        >
-          {saving ? t('Saving…') : t('Save')}
-        </Button>
-      </div>
-    ),
-    body: (
-      <McpServerForm
-        teamId={teamId}
-        target={current}
-        addedHere={target === 'new'}
-        draft={draft}
-        setDraft={setDraft}
-        advancedOpen={advancedOpen}
-        setAdvancedOpen={setAdvancedOpen}
-      />
-    ),
-  }
-
   return (
     <Modal
       open={target !== null}
       onClose={onClose}
-      title={view.title}
-      description={view.description}
+      title={
+        signInServer
+          ? t('Sign in to {name}', { name: signInServer.name })
+          : current === 'new'
+            ? t('New MCP server')
+            : t('Edit MCP server')
+      }
+      description={
+        !signInServer
+          ? t(
+              'Remote MCP servers registered here can be selected in a conversation’s connector menu.',
+            )
+          : signIn.state.phase === 'ready'
+            ? t(
+                'The server is saved. Sign in to check that it works. Teammates sign in with their own accounts.',
+              )
+            : undefined
+      }
       width={600}
-      footer={view.footer}
+      footer={
+        signInServer ? (
+          <McpSignInFooter
+            state={signIn.state}
+            onClose={onClose}
+            onStart={() => void signIn.start()}
+          />
+        ) : (
+          <div className="flex items-center justify-end gap-2 px-5 py-3">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={saving || serverNameProblem(draft.name) !== null}
+              onClick={() => void save()}
+            >
+              {saving ? t('Saving…') : t('Save')}
+            </Button>
+          </div>
+        )
+      }
     >
-      {view.body}
+      {signInServer ? (
+        <McpSignInBody
+          teamId={teamId}
+          state={signIn.state}
+          onEnterClientId={() => {
+            setSigningIn(false)
+            setAdvancedOpen(true)
+          }}
+        />
+      ) : (
+        <McpServerForm
+          teamId={teamId}
+          target={current}
+          addedHere={target === 'new'}
+          draft={draft}
+          setDraft={setDraft}
+          advancedOpen={advancedOpen}
+          setAdvancedOpen={setAdvancedOpen}
+        />
+      )}
     </Modal>
   )
 }
