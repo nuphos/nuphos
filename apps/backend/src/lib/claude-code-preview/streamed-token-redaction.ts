@@ -197,7 +197,7 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       // Text that reads like a token's start may still be the middle of the held one.
       const begins = text.length > 0 && mayBegin(text)
 
-      if (begins && starts.length === MAX_STARTS) text = replaceRun(text)
+      if (begins && starts.length >= MAX_STARTS) text = replaceRun(text)
       if (starts.length > 0) starts = starts.map((left) => left + text.length)
       if (begins && text) starts.push(text.length)
       const previous = owners.at(-1)
@@ -213,11 +213,15 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
-      const cut = Math.max(0, pendingTokenStart(all, context.length - 1) - context.length)
+      const begin = pendingTokenStart(all, context.length - 1)
+      const cut = Math.max(0, begin - context.length)
 
       if (all !== raw) replaceOwners(fresh.length, context !== sent)
       held = fresh.slice(cut)
       if (starts.length > 0) starts = starts.filter((left) => left <= held.length + 1)
+      // Held text may be a token too, though it began inside a piece, right after a letter.
+      if (all.length - begin > (starts[0] ?? 0) && mayBegin(all.slice(begin)))
+        starts.unshift(all.length - begin)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)

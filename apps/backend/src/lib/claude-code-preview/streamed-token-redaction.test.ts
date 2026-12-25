@@ -631,3 +631,19 @@ test('a token is caught after an escape split around another update or message',
             ]).toContain(shown)
           }
 })
+
+test('a token that begins right after a letter inside a piece is caught', () => {
+  for (const kind of ['text', 'thought'] as const)
+    for (const next of [token, skills, delegated])
+      for (const after of ['', ' done'])
+        for (let at = 1; at < next.length; at++) {
+          const { live, emitted } = collect()
+
+          for (const piece of [`x${next.slice(0, at)}`, next.slice(at), after])
+            live.deliver(say[kind](piece))
+          live.flush()
+          const shown = emitted().replaceAll(/[<>]/gu, '')
+
+          expect([`x[redacted]${after}`, `x${next[0]}[redacted]${after}`]).toContain(shown)
+        }
+})
