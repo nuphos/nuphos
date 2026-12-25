@@ -92,6 +92,17 @@ test('Claude keeps the host home for Keychain access and filters the owner’s e
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
 })
 
+test('an agent keeps the temp folder of a Windows user', () => {
+  const temp = 'C:\\Users\\me\\AppData\\Local\\Temp'
+
+  for (const provider of ['claude-code', 'codex', 'dsh'] as const) {
+    const env = agentEnv({ ...launch, provider, env: { ...launch.env, TEMP: temp, TMP: temp } })
+
+    assert.equal(env.TEMP, temp)
+    assert.equal(env.TMP, temp)
+  }
+})
+
 test('an agent sees a proxy its terminal sets only through ALL_PROXY', () => {
   const proxy = 'socks5://127.0.0.1:7890'
 
