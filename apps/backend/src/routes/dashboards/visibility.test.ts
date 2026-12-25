@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerDashboardAlertRoutes } from './alerts'
 import { registerDashboardRoutes } from './dashboards'
@@ -99,9 +100,11 @@ app.use('*', async (c, next) => {
   c.set('teamRole', (c.req.header('x-role') ?? 'EDITOR') as TeamAuthVariables['teamRole'])
   await next()
 })
-registerDashboardRoutes(app)
-registerDashboardPanelRoutes(app)
-registerDashboardAlertRoutes(app)
+const router = createRouter('/teams/:teamId/dashboards', app)
+
+registerDashboardRoutes(router, 'dashboards')
+registerDashboardPanelRoutes(router, 'dashboards')
+registerDashboardAlertRoutes(router, 'dashboards')
 
 type Who = { user: string; role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' }
 const member = (role: Who['role']): Who => ({ user: new ObjectId().toHexString(), role })

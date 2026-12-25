@@ -14,11 +14,15 @@ import {
 import { notePreviewDecision } from '@/lib/claude-code-preview/preview-decision-notes'
 import { AppError } from '@/lib/errors'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { PermissionGrantProposal } from '@/lib/agent/permission-grants'
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const permissionGrantProposalsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/permission-grant-proposals',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 function serialize(p: PermissionGrantProposal) {
   const changes = getProposalChanges(p)
@@ -45,7 +49,7 @@ function serialize(p: PermissionGrantProposal) {
 
 // Team-wide list for the Plans surface. Admins get every proposal (their review
 // queue); non-admins get only their own (enough to grab the shareable URL).
-permissionGrantProposalsRoutes.get('/', async (c) => {
+router.handle('teams.permissionGrantProposals.list', async (c) => {
   const teamId = c.get('teamId')
   const userId = c.get('userId')
   const isAdmin = c.get('teamRole') === 'ADMINISTRATOR'
@@ -55,7 +59,7 @@ permissionGrantProposalsRoutes.get('/', async (c) => {
 })
 
 // The same visibility as the list: the proposer and administrators.
-permissionGrantProposalsRoutes.get('/:id', async (c) => {
+router.handle('teams.permissionGrantProposals.get', async (c) => {
   const teamId = c.get('teamId')
   const p = await getPermissionGrantProposal(teamId, c.req.param('id'))
 
@@ -68,38 +72,48 @@ permissionGrantProposalsRoutes.get('/:id', async (c) => {
 
 // Approve → execute the change deterministically via the permission-admin
 // binding (the agent never performs the IAM write). Administrators only.
-permissionGrantProposalsRoutes.post('/:id/approve', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  // The IAM work lives in lib/agent/permission-grant-approve.ts so the Slack
-  // Approve button executes the same code, under the same admin gate.
-  const result = await approvePermissionGrantProposal({
-    teamIdStr: c.get('teamId'),
-    proposalId: c.req.param('id'),
-    actorUserId: c.get('userId'),
-  })
+router.handle(
+  'teams.permissionGrantProposals.approve.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    // The IAM work lives in lib/agent/permission-grant-approve.ts so the Slack
+    // Approve button executes the same code, under the same admin gate.
+    const result = await approvePermissionGrantProposal({
+      teamIdStr: c.get('teamId'),
+      proposalId: c.req.param('id'),
+      actorUserId: c.get('userId'),
+    })
 
-  if (!result.ok) {
-    throw result.reason === 'not_found'
-      ? new AppError(404, 'proposal_not_found', result.message)
-      : new AppError(409, 'proposal_not_pending', result.message)
-  }
-  await notePreviewDecision('permission-grant', c.req.param('id'), 'approved', c.get('userId'))
+    if (!result.ok) {
+      throw result.reason === 'not_found'
+        ? new AppError(404, 'proposal_not_found', result.message)
+        : new AppError(409, 'proposal_not_pending', result.message)
+    }
+    await notePreviewDecision('permission-grant', c.req.param('id'), 'approved', c.get('userId'))
 
-  return c.json(serialize(result.proposal))
-})
+    return c.json(serialize(result.proposal))
+  },
+)
 
-permissionGrantProposalsRoutes.post('/:id/reject', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const result = await rejectPermissionGrantProposal({
-    teamIdStr: c.get('teamId'),
-    proposalId: c.req.param('id'),
-    actorUserId: c.get('userId'),
-  })
+router.handle(
+  'teams.permissionGrantProposals.reject.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const result = await rejectPermissionGrantProposal({
+      teamIdStr: c.get('teamId'),
+      proposalId: c.req.param('id'),
+      actorUserId: c.get('userId'),
+    })
 
-  if (!result.ok) {
-    throw result.reason === 'not_found'
-      ? new AppError(404, 'proposal_not_found', result.message)
-      : new AppError(409, 'proposal_not_pending', result.message)
-  }
-  await notePreviewDecision('permission-grant', c.req.param('id'), 'rejected', c.get('userId'))
+    if (!result.ok) {
+      throw result.reason === 'not_found'
+        ? new AppError(404, 'proposal_not_found', result.message)
+        : new AppError(409, 'proposal_not_pending', result.message)
+    }
+    await notePreviewDecision('permission-grant', c.req.param('id'), 'rejected', c.get('userId'))
 
-  return c.json(serialize(result.proposal))
-})
+    return c.json(serialize(result.proposal))
+  },
+)
+
+export const permissionGrantProposalsRoutes = router.mount()

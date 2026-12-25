@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { AppError } from '@/lib/errors'
 import { getGoogleMeetAutoJoinState, updateGoogleMeetAutoJoin } from '@/lib/meetings/auto-join'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -14,9 +15,9 @@ const updateAutoJoinSchema = z
   })
   .strict()
 
-export const teamMeetingsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter('/teams/:teamId/meetings', new Hono<{ Variables: TeamAuthVariables }>())
 
-teamMeetingsRoutes.get('/auto-join', async (c) => {
+router.handle('teams.meetings.autoJoin.list', async (c) => {
   const state = await getGoogleMeetAutoJoinState(
     c.get('teamId'),
     c.get('userId'),
@@ -26,7 +27,7 @@ teamMeetingsRoutes.get('/auto-join', async (c) => {
   return c.json(state)
 })
 
-teamMeetingsRoutes.put('/auto-join', async (c) => {
+router.handle('teams.meetings.autoJoin.put', async (c) => {
   const raw: unknown = await c.req.json().catch(() => null)
   const parsed = updateAutoJoinSchema.safeParse(raw)
 
@@ -46,3 +47,5 @@ teamMeetingsRoutes.put('/auto-join', async (c) => {
 
   return c.json(state)
 })
+
+export const teamMeetingsRoutes = router.mount()
