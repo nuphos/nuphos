@@ -7,6 +7,7 @@ import { client, must } from './binding-access-scenarios.ts'
 import {
   GLUED_ENVELOPE,
   PRINTED_LINE_KEY,
+  PRINTED_PREFIXED_KEY,
   PRINTED_SECRET,
   PRINTED_SESSION,
   PRINTED_URL_KEY,
@@ -23,7 +24,13 @@ const check = (label: string, ok: boolean) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`)
   if (!ok) failed = true
 }
-const PRINTED = [PRINTED_SECRET, PRINTED_SESSION, PRINTED_LINE_KEY, PRINTED_URL_KEY]
+const PRINTED = [
+  PRINTED_SECRET,
+  PRINTED_SESSION,
+  PRINTED_LINE_KEY,
+  PRINTED_URL_KEY,
+  PRINTED_PREFIXED_KEY,
+]
 const leaks = (text: string) => PRINTED.some((key) => text.includes(key))
 // The three calls that hold nothing but one token right after an escape, as JSON carries them. Their
 // commands carry the same text, since the transcript keeps no output.
@@ -78,6 +85,11 @@ try {
   check('the live stream never carries the keys', !leaks(live.text))
   check('the stored transcript holds the tool call', transcript.includes('cat ~/.aws/credentials'))
   check('the stored transcript never carries the keys', !leaks(transcript))
+  for (const [name, text] of Object.entries({ 'live stream': live.text, transcript }))
+    check(
+      `the ${name} redacts a key with a longer prefix`,
+      text.includes('prefixed key [REDACTED:openrouter] end'),
+    )
   check('the live stream redacts a token right after an escape', escapedRedacted(live.text))
   check('the stored transcript redacts it too', escapedRedacted(transcript))
   const streamed = afterGlued(streamedText(live.text))

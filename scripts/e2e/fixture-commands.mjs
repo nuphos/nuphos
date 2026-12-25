@@ -127,6 +127,7 @@ export const GLUED_ENVELOPE = `e2e1.1.${'A'.repeat(59)}-`
 // update, each has to be recognized right after its escape.
 export const PRINTED_LINE_KEY = `ghp_${'e2eFakeToken'.repeat(3)}`
 export const PRINTED_URL_KEY = `ghp_${'e2eFakeInUrl'.repeat(3)}`
+export const PRINTED_PREFIXED_KEY = `sk-or-v1-${'e2e0fa4e'.repeat(8)}`
 
 function printedKey({ send, sessionId }) {
   const toolCallId = randomUUID()
@@ -167,6 +168,7 @@ function printedKey({ send, sessionId }) {
 
   printLines(`key:\n${PRINTED_LINE_KEY}\nkey end`)
   printLines(`https://example.com/?next=a%3D${PRINTED_URL_KEY}%26b`)
+  printLines(`prefixed key ${PRINTED_PREFIXED_KEY} end`)
   printLines(`token:\n${token}\ntoken end`)
   const chunk = (text) => textChunk({ send, sessionId, text })
 

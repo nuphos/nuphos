@@ -122,11 +122,13 @@ test.each(['\n', '\r\n', '\t', '%3D'])(
         toolCallId: 'c1',
         title: 'Bash',
         status: 'completed',
-        rawOutput: stdout('ghp_abcdefghijklmnopqrstuvwxyz0123'),
+        rawOutput: stdout('ghp_abcdefghijklmnopqrstuvwxyz0123 sk-proj-a1B2_c3-D4e5F6g7H8i9J0'),
       },
     })
 
-    expect(seen).toMatchObject([{ update: { rawOutput: stdout('[REDACTED:github-token]') } }])
+    expect(seen).toMatchObject([
+      { update: { rawOutput: stdout('[REDACTED:github-token] [REDACTED:openai]') } },
+    ])
   },
 )
 

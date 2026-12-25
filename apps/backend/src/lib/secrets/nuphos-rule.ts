@@ -36,6 +36,10 @@ const messages = {
   },
 }
 
+// A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
+const prefixedKey = (prefix: string) =>
+  atTokenStart(new RegExp(String.raw`sk-(?:${prefix})-(?=[a-z_-]{0,64}[A-Z0-9])[\w-]{20,}`, 'dg'))
+
 // Unambiguous token shapes: safe to apply to any text without hiding prose,
 // ids or commit hashes the way the contextual rules and entropy sweep can.
 const TOKEN_SHAPES: Shape[] = [
@@ -94,6 +98,10 @@ const TOKEN_SHAPES: Shape[] = [
   // Trailing -/_ segments belong to the key; stopping at the first one would
   // leave a suffix too short for the entropy sweep to catch.
   { kind: 'api-key', pattern: atTokenStart(/sk-[A-Za-z0-9]{20,}(?:[-_][A-Za-z0-9]+)*/dg) },
+  // The prefixes OpenAI, Anthropic and OpenRouter issue keys under, named as the preset names them.
+  { kind: 'openai', pattern: prefixedKey('proj|svcacct|admin') },
+  { kind: 'anthropic', pattern: prefixedKey(String.raw`ant-[a-z]{2,12}\d{0,4}`) },
+  { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`) },
 ]
 
 const PEM_HEADER: Shape = {
