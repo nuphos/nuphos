@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptTailscaleClientSecret } from '@/lib/byos/secrets'
@@ -17,6 +17,7 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTailscaleClient, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { registerTailscaleClientScopedRoutes } from '@/routes/tailscale-clients/client-scoped'
 import { publicView } from '@/routes/tailscale-clients/shared'
 
@@ -25,7 +26,10 @@ import type { TailscaleOAuthClientBinding } from '@/models'
 
 export { publicView } from '@/routes/tailscale-clients/shared'
 
-export const tailscaleClientsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/tailscale-clients',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Either a stored client secret, or a federation trust the customer set up on
 // their tailnet. Federated bindings leave Nuphos holding nothing.
@@ -43,7 +47,7 @@ const bindSchema = z
     message: 'Provide either clientSecret or federated: true, not both',
   })
 
-tailscaleClientsRoutes.get('/', async (c) => {
+router.handle('teams.tailscaleClients.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -55,8 +59,8 @@ tailscaleClientsRoutes.get('/', async (c) => {
   })
 })
 
-tailscaleClientsRoutes.post(
-  '/',
+router.handle(
+  'teams.tailscaleClients.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -130,14 +134,24 @@ tailscaleClientsRoutes.post(
   },
 )
 
-const clientScoped = new Hono<{ Variables: TailscaleClientVariables }>()
+const clientRouter = createRouter(
+  '/teams/:teamId/tailscale-clients/:clientId',
+  new Hono<{ Variables: TailscaleClientVariables }>(),
+)
 
-clientScoped.use('*', requireTailscaleClient())
-registerBindingAccessRoutes(clientScoped, 'tailscaleClients', (c) => ({
-  id: c.get('tailscaleClientId'),
-  access: c.get('tailscaleAccess'),
-}))
+clientRouter.use(requireTailscaleClient())
+handleBindingAccess(
+  clientRouter,
+  { get: 'teams.tailscaleClients.access.list', put: 'teams.tailscaleClients.access.put' },
+  'tailscaleClients',
+  (c) => ({
+    id: c.get('tailscaleClientId'),
+    access: c.get('tailscaleAccess'),
+  }),
+)
 
-registerTailscaleClientScopedRoutes(clientScoped)
+registerTailscaleClientScopedRoutes(clientRouter)
 
-tailscaleClientsRoutes.route('/:clientId', clientScoped)
+router.include(clientRouter)
+
+export const tailscaleClientsRoutes = router.mount()

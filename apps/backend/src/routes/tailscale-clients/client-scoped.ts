@@ -22,7 +22,7 @@ import { teamByosBindings } from '@/models'
 import { publicView } from '@/routes/tailscale-clients/shared'
 
 import type { TailscaleClientVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { TailscaleClientRouter } from '@/routes/tailscale-clients/router'
 
 const sandboxAccessSchema = z
   .object({
@@ -48,10 +48,8 @@ function handleFor(c: {
   )
 }
 
-export function registerTailscaleClientScopedRoutes(
-  clientScoped: Hono<{ Variables: TailscaleClientVariables }>,
-) {
-  clientScoped.get('/', (c) => {
+export function registerTailscaleClientScopedRoutes(router: TailscaleClientRouter): void {
+  router.handle('teams.tailscaleClients.get', (c) => {
     return c.json({
       id: c.get('tailscaleClientId'),
       label: c.get('tailscaleClientLabel'),
@@ -59,8 +57,8 @@ export function registerTailscaleClientScopedRoutes(
     })
   })
 
-  clientScoped.delete(
-    '/',
+  router.handle(
+    'teams.tailscaleClients.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('tailscaleAccess'),
     async (c) => {
@@ -76,9 +74,9 @@ export function registerTailscaleClientScopedRoutes(
     },
   )
 
-  clientScoped.use('*', requireTailscaleMemberAccess())
-  clientScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  clientScoped.get('/credentials', async (c) => {
+  router.use(requireTailscaleMemberAccess())
+  router.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.tailscaleCredentials.get', async (c) => {
     const token = await mintTailscaleAccessToken(handleFor(c)).catch((err: unknown) => {
       throw new AppError(502, 'tailscale_api_error', (err as Error).message)
     })
@@ -98,8 +96,8 @@ export function registerTailscaleClientScopedRoutes(
   // Turning this on is what lets an agent sandbox join the tailnet as a node.
   // Administrator-only, and recorded, because it is a strictly larger grant than
   // the binding itself carries.
-  clientScoped.put(
-    '/sandbox-access',
+  router.handle(
+    'teams.tailscaleClients.sandboxAccess.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', sandboxAccessSchema),
     async (c) => {
@@ -141,24 +139,28 @@ export function registerTailscaleClientScopedRoutes(
 
   // The customer's half of the setup, rendered for them to review and commit.
   // Nuphos never writes the tailnet policy file itself.
-  clientScoped.post('/acl-snippet', zv('json', aclSnippetSchema), async (c) => {
-    // Turning access off leaves the tag on the binding, so checking only for
-    // presence would keep handing out a working snippet for a tag an admin
-    // has just revoked.
-    const tag = requireTailnetSandboxTag(c.get('tailscaleSandboxAccess'))
-    const { targetTag, sshUsers, recorderTag } = c.req.valid('json')
+  router.handle(
+    'teams.tailscaleClients.aclSnippet.create',
+    zv('json', aclSnippetSchema),
+    async (c) => {
+      // Turning access off leaves the tag on the binding, so checking only for
+      // presence would keep handing out a working snippet for a tag an admin
+      // has just revoked.
+      const tag = requireTailnetSandboxTag(c.get('tailscaleSandboxAccess'))
+      const { targetTag, sshUsers, recorderTag } = c.req.valid('json')
 
-    return c.json({
-      snippet: renderTailnetAclSnippet({
-        tag,
-        targetTag,
-        sshUsers: sshUsers ?? [],
-        recorderTag,
-      }),
-    })
-  })
+      return c.json({
+        snippet: renderTailnetAclSnippet({
+          tag,
+          targetTag,
+          sshUsers: sshUsers ?? [],
+          recorderTag,
+        }),
+      })
+    },
+  )
 
-  clientScoped.get('/devices', async (c) => {
+  router.handle('teams.tailscaleDevices.list', async (c) => {
     const devices = await listTailscaleDevices(handleFor(c)).catch((err: unknown) => {
       throw new AppError(502, 'tailscale_api_error', (err as Error).message)
     })

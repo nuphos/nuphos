@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb'
 import { encryptSonarqubeSecret } from '@/lib/byos/secrets'
 import { defaultRequestDependencies } from '@/lib/byos/sonarqube-request'
 import { AppError, errorHandler } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 import { registerSonarqubeScopedRoutes } from '@/routes/sonarqube-integrations/scoped'
 
 import type { SonarqubeIntegrationVariables, VerifiedTeamId } from '@/middleware/auth'
@@ -61,7 +62,14 @@ app.use('*', async (c, next) => {
   c.set('sonarqubeAccess', binding.access)
   await next()
 })
-registerSonarqubeScopedRoutes(app)
+
+const router = createRouter(
+  '/teams/:teamId/sonarqube-integrations/:integrationId',
+  new Hono<{ Variables: SonarqubeIntegrationVariables }>(),
+)
+
+registerSonarqubeScopedRoutes(router)
+app.route('/', router.mount())
 
 beforeEach(() => {
   savedKey = process.env.SONARQUBE_BYOK_ENCRYPTION_KEY
