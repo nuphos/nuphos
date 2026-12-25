@@ -444,6 +444,7 @@ export const teamsPolicies = {
   'teams.instructions.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.instructions.delete': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.instructions.update': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
+  'teams.instructions.scopes.put': { access: 'member', scope: 'team', agents: { personal: 'allow', conversation: 'canonical' } },
   'teams.invitations.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.invitations.create': { access: 'admin', scope: 'team', agents: { personal: 'allow' } },
   'teams.invitations.delete': { access: 'admin', scope: 'team', agents: { personal: 'allow' } },

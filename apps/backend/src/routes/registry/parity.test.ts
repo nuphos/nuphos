@@ -303,6 +303,7 @@ describe('generated route registry', () => {
         'teams.instructions.create',
         'teams.instructions.delete',
         'teams.instructions.list',
+        'teams.instructions.scopes.put',
         'teams.instructions.update',
       ],
     })
