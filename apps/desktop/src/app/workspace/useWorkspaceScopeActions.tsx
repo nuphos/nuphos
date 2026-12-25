@@ -167,11 +167,13 @@ export function useWorkspaceScopeActions(a: Args) {
     ) => {
       if (!href) return
       const mode = options?.mode ?? 'mention'
-      const { sessionId } = workspaceStore.getState()
+      const { sessionId, botTaskSessionId, mainPageOpen } = workspaceStore.getState()
       const teamId = selectScope(workspaceStore.getState())?.teamId
 
       // A Bot or group chat has its own composer, which never reads the Task prompt queue.
-      if (sessionId && teamId && cachedIsChannel(teamId, sessionId)) {
+      // With a Bot Task open over the chat, the composer on screen is the Task's.
+      if (!botTaskSessionId && sessionId && teamId && cachedIsChannel(teamId, sessionId)) {
+        if (mainPageOpen) workspaceActions.selectSession(sessionId, { teamId })
         seedChannelComposer(sessionId, href, {
           mode,
           filePaths: options?.filePaths,

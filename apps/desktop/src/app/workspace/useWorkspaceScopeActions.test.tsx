@@ -83,7 +83,7 @@ test('a chat opened with a prompt switches the sidebar to Tasks, where it sends'
 })
 
 // #8073: a page comment left while a Bot chat was open went to the Task prompt queue.
-test('text for the open chat goes to the Bot chat composer when a Bot chat is open', async () => {
+async function openInBotChat(chat: string, cover: { botTask?: boolean; mainPage?: boolean }) {
   const { Window } = await import('happy-dom')
   const dom = new Window()
   const values = {
@@ -111,7 +111,9 @@ test('text for the open chat goes to the Bot chat composer when a Bot chat is op
     ...createWorkspaceState(),
     teamsKnown: true,
     teamScope: { kind: 'team', teamId: TEAM },
-    sessionId: 'bot-chat',
+    sessionId: chat,
+    botTaskSessionId: cover.botTask ? 'bot-task' : null,
+    mainPageOpen: cover.mainPage === true,
   })
   let queue: AgentPromptSeed[] = []
   let open: ReturnType<typeof useWorkspaceScopeActions>['openInChat'] | undefined
@@ -130,7 +132,7 @@ test('text for the open chat goes to the Bot chat composer when a Bot chat is op
   const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
 
   try {
-    markChannel('bot-chat')
+    markChannel(chat)
     await act(async () => {
       root.render(createElement(Pane))
     })
@@ -138,13 +140,7 @@ test('text for the open chat goes to the Bot chat composer when a Bot chat is op
       open?.('Comment 1: rename this button', { mode: 'text', filePaths: ['/shots/shot.png'] })
     })
 
-    const seed = channelSeed('bot-chat')
-
-    assert.deepEqual(
-      [seed?.text, seed?.mode, seed?.filePaths, seed?.replace, seed?.autoSend],
-      ['Comment 1: rename this button', 'text', ['/shots/shot.png'], false, undefined],
-    )
-    assert.deepEqual(queue, [])
+    return { seed: channelSeed(chat), queue, mainPageOpen: store.getState().mainPageOpen }
   } finally {
     await act(async () => {
       root.unmount()
@@ -155,4 +151,31 @@ test('text for the open chat goes to the Bot chat composer when a Bot chat is op
       else Reflect.deleteProperty(globalThis, key)
     }
   }
+}
+
+test('text for the open chat goes to the Bot chat composer when a Bot chat is open', async () => {
+  const { seed, queue } = await openInBotChat('bot-chat', {})
+
+  assert.deepEqual(
+    [seed?.text, seed?.mode, seed?.filePaths, seed?.replace, seed?.autoSend],
+    ['Comment 1: rename this button', 'text', ['/shots/shot.png'], false, undefined],
+  )
+  assert.deepEqual(queue, [])
+})
+
+test('with a Bot Task open over the chat, the text goes to the Task composer', async () => {
+  const { seed, queue } = await openInBotChat('bot-chat-under-task', { botTask: true })
+
+  assert.equal(seed, null)
+  assert.deepEqual(
+    queue.map((prompt) => prompt.text),
+    ['Comment 1: rename this button'],
+  )
+})
+
+test('from a management page, the Bot chat is brought on screen with the text', async () => {
+  const { seed, mainPageOpen } = await openInBotChat('bot-chat-under-page', { mainPage: true })
+
+  assert.equal(seed?.text, 'Comment 1: rename this button')
+  assert.equal(mainPageOpen, false)
 })

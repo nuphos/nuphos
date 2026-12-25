@@ -137,6 +137,8 @@ function BotTaskBody({
             autoFocusComposer
             pendingLocate={ws.auditChatLocate}
             onLocateConsumed={() => ws.setAuditChatLocate(null)}
+            pendingPrompt={ws.pendingChatPrompt}
+            onPromptConsumed={ws.consumeChatPrompt}
             onSessionChange={(nextId) => (nextId ? onSessionChange(nextId) : requestClose())}
             onOpenNuphosLink={ws.stableOpenNuphosLinkFromChat}
             onOpenAgentSettings={() => ws.openSettingsSection('workspace.computers')}

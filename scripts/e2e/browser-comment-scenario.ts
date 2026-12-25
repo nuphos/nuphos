@@ -1,10 +1,11 @@
 // #8073: a comment left on a page in the built-in browser reaches the composer of the Bot chat
 // it was opened from, with its screenshot.
+import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
 import { artifacts, until } from './processes.ts'
-import { openRow, send } from './ui.ts'
+import { openBotTask, openRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -33,20 +34,40 @@ export const browserCommentScenario: Scenario = {
       const note = page.locator('textarea:focus')
 
       // The page is another document, so the element is clicked from inside it.
-      await until('comment mode to pick the button', async () => {
-        await page.locator('webview:visible').evaluate((view) =>
-          (view as unknown as { executeJavaScript: (js: string) => Promise<unknown> })
-            .executeJavaScript(`document.querySelector('button')
+      const pick = () =>
+        until('comment mode to pick the button', async () => {
+          await page.locator('webview:visible').evaluate((view) =>
+            (view as unknown as { executeJavaScript: (js: string) => Promise<unknown> })
+              .executeJavaScript(`document.querySelector('button')
               .dispatchEvent(new MouseEvent('click', { bubbles: true }))`),
-        )
+          )
 
-        return (await note.count()) > 0
-      })
+          return (await note.count()) > 0
+        })
+
+      await pick()
       await note.fill('Rename this button')
       await page.keyboard.press('Enter')
       await composer.filter({ hasText: 'Rename this button' }).waitFor()
       await page.getByRole('img', { name: /browser-comment-1/ }).waitFor()
       await page.screenshot({ path: join(artifacts, 'browser-comment-bot-chat.png') })
+
+      // With a Bot Task open over the chat, the composer on screen is the Task's.
+      await openBotTask(page)
+      const task = page.locator('.t-bot-task-mode:visible')
+
+      await task.getByRole('button', { name: 'Toggle task summary' }).waitFor()
+      await pick()
+      await note.fill('Check the price too')
+      await page.keyboard.press('Enter')
+      await task
+        .locator('[contenteditable="true"]')
+        .filter({ hasText: 'Check the price' })
+        .waitFor()
+      await page.screenshot({ path: join(artifacts, 'browser-comment-bot-task.png') })
+      await task.getByRole('button', { name: 'Back to chat' }).click()
+      await task.waitFor({ state: 'hidden' })
+      assert.doesNotMatch((await composer.textContent()) ?? '', /Check the price/)
     } finally {
       server.close()
     }
