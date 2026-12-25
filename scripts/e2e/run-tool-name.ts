@@ -7,7 +7,7 @@ import { artifacts, stopAll } from './processes.ts'
 import { startStack } from './stack.ts'
 
 const ASKED = '"type":"tool-approval-request"'
-const DECIDED = '"type":"authorization-decision"'
+const ALLOWED = '"decision":"allow"'
 let failed = false
 
 const check = (label: string, ok: boolean, detail: string) => {
@@ -26,7 +26,7 @@ try {
     messages: [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] }],
   })
 
-  /** Sends the prompt and reads the live stream until the call is asked about or decided. */
+  /** Sends the prompt and reads the live stream until the call is asked about or allowed. */
   const outcomeOf = async (call: string): Promise<string> => {
     const id = randomUUID()
     const hello = `Hello E2E_DELIVERY:tool-name-hello-${call}`
@@ -50,7 +50,7 @@ try {
     const decoder = new TextDecoder()
     let stream = ''
 
-    while (!stream.includes(ASKED) && !stream.includes(DECIDED)) {
+    while (!stream.includes(ASKED) && !stream.includes(ALLOWED)) {
       const { done, value } = await reader.read()
 
       if (done) break
@@ -59,7 +59,7 @@ try {
     stop.abort()
     if (stream.includes(ASKED)) return 'card shown'
 
-    return stream.includes(DECIDED) ? 'ran without a card' : 'neither'
+    return stream.includes(ALLOWED) ? 'ran without a card' : 'neither'
   }
 
   const expected = {
