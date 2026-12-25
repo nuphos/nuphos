@@ -28,8 +28,9 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { posthogPendingOAuth, teamByosBindings } from '@/models'
-import { posthogIntegrationScoped } from '@/routes/posthog-integrations/scoped'
+import { posthogIntegrationRouter } from '@/routes/posthog-integrations/scoped'
 import { posthogPublicView } from '@/routes/posthog-integrations/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { PosthogPermissions } from '@/lib/byos/posthog-scopes'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -37,7 +38,10 @@ import type { PosthogIntegrationBinding, PosthogRegion } from '@/models'
 
 export { posthogPublicView } from '@/routes/posthog-integrations/shared'
 
-export const posthogIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/posthog-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000
 
@@ -93,7 +97,7 @@ function grantTarget(
   }
 }
 
-posthogIntegrationsRoutes.get('/scope-catalog', (c) =>
+router.handle('teams.posthogIntegrations.scopeCatalog.list', (c) =>
   c.json({
     fixedScopes: POSTHOG_FIXED_SCOPES,
     resources: POSTHOG_RESOURCES,
@@ -101,7 +105,7 @@ posthogIntegrationsRoutes.get('/scope-catalog', (c) =>
   }),
 )
 
-posthogIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.posthogIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -113,8 +117,8 @@ posthogIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-posthogIntegrationsRoutes.post(
-  '/start-oauth',
+router.handle(
+  'teams.posthogIntegrations.startOauth.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', startSchema),
   async (c) => {
@@ -169,8 +173,8 @@ posthogIntegrationsRoutes.post(
   },
 )
 
-posthogIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.posthogIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const state = c.req.param('state')
@@ -187,4 +191,6 @@ posthogIntegrationsRoutes.delete(
   },
 )
 
-posthogIntegrationsRoutes.route('/:integrationId', posthogIntegrationScoped)
+router.include(posthogIntegrationRouter)
+
+export const posthogIntegrationsRoutes = router.mount()
