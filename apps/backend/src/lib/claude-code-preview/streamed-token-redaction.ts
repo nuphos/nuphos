@@ -1,6 +1,6 @@
 import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
-import { ESCAPE_CHARS } from '@/lib/secrets/token-start'
+import { ESCAPE_CHARS, atTokenStart } from '@/lib/secrets/token-start'
 
 import { redactSignedTokens } from './mcp-token'
 import { previewTextMetadata } from './preview-text-metadata'
@@ -42,6 +42,7 @@ function pendingTokenStart(text: string, earliest = 0): number {
 
 // A token's first character is sent when a chunk ends right there, and an escape may precede it.
 const SENT_CHARS = ESCAPE_CHARS + 1
+const FIRST_LETTER = atTokenStart(/[en]$/gu)
 
 function commonPrefix(a: string, b: string): string {
   let length = 0
@@ -87,8 +88,15 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
   }
 
   return {
-    push(text: string, metadata?: PreviewTextMetadata) {
+    push(piece: string, metadata?: PreviewTextMetadata) {
+      // A whole token is replaced even when the previous piece ends in a letter.
+      const text = redactSignedTokens(piece, { arriving: true })
       const previous = owners.at(-1)
+
+      // The end of one message says nothing about where a word in the next one begins, unless
+      // it may be a token's first letter.
+      if (!held && metadata?.messageId !== sentOwner?.messageId && sent.search(FIRST_LETTER) < 0)
+        sent = ''
 
       if (text.length) {
         if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length

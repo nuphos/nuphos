@@ -319,3 +319,36 @@ test('text that only names the skills token format stays as it is', () => {
     for (let at = 0; at <= text.length; at++)
       expect(streamFrames([text.slice(0, at), text.slice(at)])).toBe(text)
 })
+
+test('a token that begins a new message is caught, whatever the last message ended with', () => {
+  for (const next of [token, skills])
+    for (const before of ['Working', 'Done', 'see '])
+      for (let at = 2; at <= next.length; at++) {
+        const { live, emitted } = collect()
+
+        live.deliver({ kind: 'text', text: before, messageId: 'm1' })
+        live.deliver({ kind: 'text', text: next.slice(0, at), messageId: 'm2' })
+        live.deliver({ kind: 'text', text: `${next.slice(at)} done`, messageId: 'm2' })
+        live.flush()
+        expect(emitted()).toBe(`${before}[redacted] done`)
+      }
+})
+
+test('a whole token in one piece is caught when the last piece ended in a letter', () => {
+  for (const next of [token, skills])
+    for (const kind of ['agent_message_chunk', 'agent_thought_chunk'])
+      expect(streamFrames(['Working', next, ' done'], kind).replaceAll(/[<>]/gu, '')).toBe(
+        'Working[redacted] done',
+      )
+})
+
+test('a token split after its first letter is caught across two messages', () => {
+  for (const next of [token, skills]) {
+    const { live, emitted } = collect()
+
+    live.deliver({ kind: 'text', text: `see ${next.slice(0, 1)}`, messageId: 'm1' })
+    live.deliver({ kind: 'text', text: `${next.slice(1)} done`, messageId: 'm2' })
+    live.flush()
+    expect(emitted()).toBe(`see ${next.slice(0, 1)}[redacted] done`)
+  }
+})
