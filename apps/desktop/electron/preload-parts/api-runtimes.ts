@@ -4,6 +4,8 @@ import type { SessionConfigPick } from '../../src/api/session-config-types'
 import type { UpdateRuntimeInput } from '../../src/types/runtime'
 
 export const runtimeApi = {
+  atlasSetTeamAgentMemory: (teamId: string, enabled: boolean) =>
+    ipcRenderer.invoke('atlas:setTeamAgentMemory', teamId, enabled),
   atlasReadRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     ipcRenderer.invoke('atlas:readRuntimeFile', teamId, runtimeId, sessionId, path),
   atlasReadLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>

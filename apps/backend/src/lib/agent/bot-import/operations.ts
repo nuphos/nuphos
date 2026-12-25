@@ -46,7 +46,7 @@ export async function checkImportDestination(owner: ImportOwner) {
 
 async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[]) {
   // An end-to-end encrypted team's Bots run with memory off, so it keeps none of their memories (#7147).
-  if (!memories.length || !(await teamCapabilities(batch.teamId)).cloudSearch) return
+  if (!memories.length || !(await teamCapabilities(batch.teamId)).memory) return
   const records = getMemoryProvider('native')?.records
 
   if (!records?.importFacts) throw new Error('Private memory import is unavailable')

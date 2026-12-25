@@ -9,6 +9,7 @@ import { toast } from '../../components/ui/toast'
 import { UiIcon } from '../../components/ui/ui-icon'
 import { t } from '../../i18n'
 
+import { AgentMemoryCard } from './AgentMemoryCard'
 import { AllowedEmailDomainCard } from './AllowedEmailDomainCard'
 import { AvatarPicker } from './AvatarPicker'
 import { DangerZone } from './DangerZone'
@@ -159,6 +160,7 @@ export function GeneralSection({
           </form>
 
           <AllowedEmailDomainCard team={team} userEmail={userEmail} onTeamUpdated={onTeamUpdated} />
+          <AgentMemoryCard team={team} onTeamUpdated={onTeamUpdated} />
           <GoogleOAuthClientCard key={team.id} team={team} />
 
           <DataMigrationCard team={team} />

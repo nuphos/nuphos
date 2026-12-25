@@ -50,10 +50,10 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   if (!teamId || !ObjectId.isValid(teamId)) return capabilities()
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
-    { projection: { encryption: 1 } },
+    { projection: { encryption: 1, memoryOff: 1 } },
   )
 
-  return capabilities(team?.encryption?.state)
+  return capabilities(team?.encryption?.state, team?.memoryOff)
 }
 
 export type EncryptedTurn = { teamId: string; conversationId: string }

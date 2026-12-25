@@ -77,6 +77,8 @@ export type NuphosTeamDoc = {
   freeBoxesDeleted?: { deviceId: string; at: Date }[]
   /** End-to-end encryption (#7147); unset is `off`. */
   encryption?: { state: EncryptionState; since: Date }
+  /** An administrator turned agent memory off (#7802); unset is on. */
+  memoryOff?: true
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date
@@ -121,7 +123,7 @@ export function mapTeam(team: NuphosTeamDoc): NuphosTeam {
       state: team.encryption?.state ?? 'off',
       since: team.encryption?.since.toISOString() ?? null,
     },
-    capabilities: capabilities(team.encryption?.state),
+    capabilities: capabilities(team.encryption?.state, team.memoryOff),
   }
 }
 

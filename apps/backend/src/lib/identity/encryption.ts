@@ -9,6 +9,8 @@ export type TeamEncryption = { state: EncryptionState; since: string | null }
 export type TeamCapabilities = {
   /** Server-side conversation and memory search. */
   cloudSearch: boolean
+  /** Agent memory: the `save_memory` / `memory_get` tools and what the prompt says about them. */
+  memory: boolean
   /** Message text in push notifications. */
   pushPreviews: boolean
   /** Titles the backend generates from conversation text. */
@@ -21,11 +23,13 @@ export type TeamCapabilities = {
   plaintextTurns: boolean
 }
 
-export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
+/** `memoryOff` is an administrator's choice (#7802); an encrypted team has no memory either way. */
+export function capabilities(state: EncryptionState = 'off', memoryOff = false): TeamCapabilities {
   const plaintext = state === 'off'
 
   return {
     cloudSearch: plaintext,
+    memory: plaintext && !memoryOff,
     pushPreviews: plaintext,
     serverTitles: plaintext,
     liveVoice: plaintext ? 'available' : 'notice',
