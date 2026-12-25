@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../../api'
 
+import { RefTile } from './AttachmentRefViews'
 import { copyTransferImage } from './copyTransferImage'
 import { ImageLightbox } from './ImageLightbox'
 import { VideoThumb } from './MediaPreview'
@@ -87,28 +88,35 @@ export function TransferPreviews({
     <>
       {media.length > 0 && (
         <div className={rowClass}>
-          {media.map((f, i) =>
-            f.video || f.audio ? (
-              <VideoThumb
-                key={f.id}
-                url={f.url}
-                name={f.fileName}
-                audio={f.audio}
-                onOpen={() => setPreview(i)}
-                onError={retry}
-              />
-            ) : (
-              <ImageAttachmentThumb
-                key={f.id}
-                size="md"
-                url={f.url}
-                fileName={f.fileName}
-                transfer={f}
-                onOpen={() => setPreview(i)}
-                onError={retry}
-              />
-            ),
-          )}
+          {media.map((f, i) => (
+            <RefTile
+              key={f.id}
+              source={f.groupId}
+              fileName={f.fileName}
+              url={f.url}
+              video={f.video}
+              onOpen={() => setPreview(i)}
+            >
+              {f.video || f.audio ? (
+                <VideoThumb
+                  url={f.url}
+                  name={f.fileName}
+                  audio={f.audio}
+                  onOpen={() => setPreview(i)}
+                  onError={retry}
+                />
+              ) : (
+                <ImageAttachmentThumb
+                  size="md"
+                  url={f.url}
+                  fileName={f.fileName}
+                  transfer={f}
+                  onOpen={() => setPreview(i)}
+                  onError={retry}
+                />
+              )}
+            </RefTile>
+          ))}
           <ImageLightbox
             images={media}
             index={preview}

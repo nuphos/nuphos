@@ -23,6 +23,7 @@ import { entityRefsOf, linkEntityRefs } from './entityRefParts'
 import { EntityTray } from './EntityRefs'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
+import { usePostRefs } from './usePostRefs'
 
 import type { OpenEntity } from './EntityRefs'
 import type { AgentMessageMention, AgentPersistedMessage } from '../../api'
@@ -80,6 +81,7 @@ export function ChannelMessage({
   const text = textOf(message)
   const posted = channelFiles(message)
   const refs = links.onOpenEntity ? entityRefsOf(message) : []
+  const attached = usePostRefs(message, text, links.renderLink)
 
   // What Nuphos records in the chat (an answer, a new owner): a muted line, never a person's post.
   if (metadata && isChannelRecord(metadata.sender) && text) return <DecisionRecord text={text} />
@@ -98,11 +100,11 @@ export function ChannelMessage({
       className="[&_p]:whitespace-pre-wrap"
       // An agent's ```nuphos-visualize runs live, as in its own conversation; a person's stays code.
       visualize={Boolean(agentId)}
-      renderLink={links.renderLink}
+      renderLink={attached.renderLink}
       onLinkClick={links.onLinkClick}
     >
       {/* People last, so a person keeps a name an agent shares. */}
-      {linkMentions(linkEntityRefs(text), [
+      {linkMentions(attached.link(linkEntityRefs(text)), [
         ...(links.agentMentions ?? []),
         ...(metadata.mentions ?? []),
       ])}
@@ -158,7 +160,7 @@ export function ChannelMessage({
   }
 
   if (mine)
-    return (
+    return attached.wrap(
       <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
         {/* With text the button rides the bubble; this keeps its room in the row. */}
         {text ? room : actions}
@@ -192,7 +194,7 @@ export function ChannelMessage({
             />
           )}
         </div>
-      </div>
+      </div>,
     )
 
   const triggers = agentId && metadata.createdTriggers && (
@@ -203,7 +205,7 @@ export function ChannelMessage({
     />
   )
 
-  return (
+  return attached.wrap(
     <>
       <div className="group/post flex w-full items-start gap-2.5 [container-type:inline-size]">
         <div className="w-[33px] shrink-0">
@@ -276,7 +278,7 @@ export function ChannelMessage({
         {text ? room : actions}
       </div>
       {triggers}
-    </>
+    </>,
   )
 }
 
