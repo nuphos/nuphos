@@ -11,6 +11,7 @@ import {
   PRINTED_SECRET,
   PRINTED_SESSION,
   PRINTED_URL_KEY,
+  STREAMED_SKILLS_TOKEN,
 } from './fixture-commands.mjs'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
@@ -103,6 +104,17 @@ try {
     'the stored transcript redacts a glued token too',
     kept.length > 0 && kept.every((rest) => rest.startsWith('[redacted] glued')),
   )
+  // Its signature, which a cut-off token would leave behind.
+  const signature = STREAMED_SKILLS_TOKEN.slice(-20)
+
+  for (const [name, text] of Object.entries({
+    'live stream': streamedText(live.text),
+    'stored transcript': transcript,
+  }))
+    check(
+      `the ${name} redacts a skills token sent in small pieces`,
+      text.split('skills [redacted], end').length === 3 && !text.includes(signature),
+    )
   await mongo.close()
 } catch (error) {
   console.error(error)

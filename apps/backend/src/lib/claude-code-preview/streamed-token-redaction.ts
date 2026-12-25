@@ -1,9 +1,14 @@
 import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
-import { ESCAPE_CHARS } from '@/lib/secrets/token-start'
 
-import { redactSignedTokens } from './mcp-token'
 import { previewTextMetadata } from './preview-text-metadata'
+import {
+  afterLastToken,
+  cutOffToken,
+  goesOnIn,
+  redactLastTokens,
+  redactSignedTokens,
+} from './signed-token-redaction'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
@@ -16,8 +21,8 @@ const TOKEN_STARTS = [
 ]
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
 
-/** Where an unfinished token may begin at the end of `text`, from `earliest` on; text.length when none. */
-function pendingTokenStart(text: string, earliest = 0): number {
+/** Where an unfinished token may begin at the end of `text`; text.length when none. */
+function pendingTokenStart(text: string): number {
   let run = text.length
 
   while (run > 0 && !SEPARATORS.has(text[run - 1] ?? ' ')) run--
@@ -28,7 +33,7 @@ function pendingTokenStart(text: string, earliest = 0): number {
   const last = tail.lastIndexOf('e2e1.')
   const sealed = last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last)
 
-  for (let at = Math.max(0, earliest - run); at < tail.length - 1; at++) {
+  for (let at = 0; at < tail.length - 1; at++) {
     const rest = tail.slice(at)
 
     if (sealed && tail[at - 1] !== '-') continue
@@ -40,8 +45,20 @@ function pendingTokenStart(text: string, earliest = 0): number {
   return text.length
 }
 
-// A token's first character is sent when a chunk ends right there, and an escape may precede it.
-const SENT_CHARS = ESCAPE_CHARS + 1
+// A token's first letter is sent when a chunk ends right there.
+const SENT_CHARS = 7
+// What follows a cut-off token is sent up to here: too short to tell the token from a word.
+const SHORT_CHARS = 2
+const MARKER = '[redacted]'
+// Enough of a replaced run to find the token it ends in.
+const RUN_CHARS = 4096
+
+/** Whether another token may have begun in a replaced run, so what follows belongs to it. */
+function mayGoOn(run: string): boolean {
+  const rest = afterLastToken(run)
+
+  return pendingTokenStart(rest) < rest.length
+}
 
 function commonPrefix(a: string, b: string): string {
   let length = 0
@@ -55,9 +72,16 @@ const sameOwner = (a?: PreviewTextMetadata, b?: PreviewTextMetadata) =>
   a?.messageId === b?.messageId && a?.phase === b?.phase
 
 function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) {
-  // The last characters already sent: a token split right after them still matches.
+  // The last characters already sent, or replaced: a token split right after them still matches.
   let sent = ''
   let held = ''
+  // A replaced run that reached the end of its piece. What goes on with it is dropped too.
+  let run = ''
+  // Whether `sent` is a token that a finished turn or a replaced run cut off, and nothing else.
+  let cutOff = false
+  // How much was sent since the cut.
+  let sentAfter = 0
+  let messageId: string | undefined
   let sentOwner: PreviewTextMetadata | undefined
   let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
   const consume = (value: string, remember = true) => {
@@ -86,36 +110,82 @@ function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) 
     owners = length ? [{ length, metadata: same ? first : undefined }] : []
   }
 
+  const carry = (text: string) => {
+    sent = cutOffToken(text)
+    cutOff = sent !== ''
+    sentAfter = 0
+  }
+  // Another update or message came: a run ends there, and only a token cut off in it goes on.
+  const boundary = () => {
+    if (run) carry(afterLastToken(run))
+    run = ''
+  }
+  /** What follows the replaced run in `piece`. */
+  const afterRun = (piece: string): string => {
+    // Dots alone may be the end of a sentence.
+    const dots = /^\.+(?![\w-])/u.test(piece) && !mayGoOn(run)
+    const end = dots ? 0 : /^[\w.-]*/u.exec(piece)![0].length
+
+    run = end === piece.length ? (run + piece).slice(-RUN_CHARS) : ''
+
+    return piece.slice(end)
+  }
+
   return {
-    push(text: string, metadata?: PreviewTextMetadata) {
+    boundary,
+    push(piece: string, metadata?: PreviewTextMetadata) {
+      if (metadata?.messageId !== messageId) boundary()
+      messageId = metadata?.messageId
+      const text = run ? afterRun(piece) : piece
       const previous = owners.at(-1)
 
-      if (text.length) {
-        if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
-        else owners.push({ length: text.length, metadata })
+      if (!text) return
+      if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
+      else owners.push({ length: text.length, metadata })
+      // Other text is neither held nor replaced because of what came before it.
+      if (cutOff) {
+        sent = goesOnIn(sent, held + text)
+        cutOff = sent !== ''
+        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+          consume(text)
+          sent += text
+          sentAfter += text.length
+
+          return
+        }
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
       // Shorter than `sent` when a token that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
-      const cut = Math.max(0, pendingTokenStart(all, context.length - 1) - context.length)
 
-      if (all !== raw) replaceOwners(fresh.length, context !== sent)
+      if (all !== raw) {
+        replaceOwners(fresh.length, context !== sent)
+        if (all.endsWith(MARKER) && !raw.endsWith(MARKER)) run = raw.slice(-RUN_CHARS)
+      }
+      // Nothing before a replaced run goes on after it.
+      const cut = run ? fresh.length : Math.max(0, pendingTokenStart(all) - context.length)
+
       held = fresh.slice(cut)
       if (cut > 0) {
         consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
+        cutOff = false
       }
     },
     flush() {
-      const rest = held
+      const raw = sent + held
+      const all = held ? redactLastTokens(raw) : raw
+      const context = commonPrefix(sent, all)
+      const safe = held ? all.slice(context.length) : ''
 
-      held = ''
-      const safe = redactSignedTokens(rest)
-
-      if (safe !== rest) replaceOwners(safe.length)
+      if (all !== raw) replaceOwners(safe.length, context !== sent)
       if (safe) consume(safe, false)
+      if (safe.endsWith(MARKER) && !raw.endsWith(MARKER)) run = raw
+      else carry(raw)
+      held = ''
+      boundary()
     },
   }
 }
@@ -136,8 +206,18 @@ function withoutKeyShapes(update: OpenAbSessionUpdate): OpenAbSessionUpdate {
   return redactTokenShapesSync(json) === json ? update : (mapStrings(update) as OpenAbSessionUpdate)
 }
 
+const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
+
+function snapshotEnds(update: OpenAbSessionUpdate): boolean {
+  if (update.kind !== 'agent' || update.update.kind !== 'runtime-state') return false
+  const { state, phase = '' } = update.update.snapshot
+
+  return state === 'idle' || state === 'interrupted' || ENDED_PHASES.has(phase)
+}
+
 // A completion, an interruption, or the runtime thread leaving `active`.
 const turnEnds = (update: OpenAbSessionUpdate) =>
+  snapshotEnds(update) ||
   update.kind === 'complete' ||
   update.kind === 'interrupted' ||
   (update.kind === 'status' && update.status !== 'active')
@@ -162,11 +242,16 @@ export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => 
 
   return {
     deliver: (update: OpenAbSessionUpdate) => {
-      if (update.kind === 'text') text.push(update.text, previewTextMetadata(update))
-      else if (update.kind === 'agent' && update.update.kind === 'thought')
+      if (update.kind === 'text') {
+        thought.boundary()
+        text.push(update.text, previewTextMetadata(update))
+      } else if (update.kind === 'agent' && update.update.kind === 'thought') {
+        text.boundary()
         thought.push(update.update.text)
-      else {
+      } else {
         if (turnEnds(update)) flush()
+        text.boundary()
+        thought.boundary()
         handler(withoutKeyShapes(update))
       }
     },
