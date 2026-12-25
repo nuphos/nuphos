@@ -8,7 +8,7 @@
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
 import { execFile } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import { findAgentCli } from './agent-cli-find.ts'
@@ -68,6 +68,17 @@ export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): 
   })
 }
 
+/** Empty when the manifest cannot be read, which leaves npm's own word for the update. */
+function installedVersion(prefix: string, pkg: string): string {
+  const manifest = path.join(prefix, 'lib', 'node_modules', ...pkg.split('/'), 'package.json')
+
+  try {
+    return String((JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version)
+  } catch {
+    return ''
+  }
+}
+
 export type AgentUpdateDeps = {
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
@@ -92,8 +103,15 @@ export function agentUpdate(deps: AgentUpdateDeps) {
         throw new Error(
           `${LOCAL_AGENT_NAMES[provider]} here was not installed with npm. Update it where it was installed.`,
         )
+      const before = installedVersion(prefix, pkg)
+
       await deps.install(prefix, pkg)
       await deps.restart(provider)
+      // npm exits 0 when its settings or registry offer nothing newer than what is there.
+      if (before && installedVersion(prefix, pkg) === before)
+        throw new Error(
+          `${LOCAL_AGENT_NAMES[provider]} is still ${before}: npm on this computer found nothing newer. Check its npm registry and release-age settings.`,
+        )
     } catch (error) {
       state.error = { provider, message: (error as Error).message.slice(0, 500) }
     } finally {

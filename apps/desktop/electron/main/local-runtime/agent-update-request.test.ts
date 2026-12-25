@@ -195,3 +195,39 @@ test(
     }
   },
 )
+
+test('an update npm ends without a newer CLI says why, not that it worked', async () => {
+  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-update-unchanged-'))
+  const root = path.join(prefix, 'lib', 'node_modules', '@openai', 'codex')
+  const manifest = path.join(root, 'package.json')
+
+  mkdirSync(root, { recursive: true })
+  writeFileSync(manifest, '{"version":"1.0.0"}')
+  let release = '1.0.0'
+
+  async function update() {
+    const { promise: done, resolve: finish } = resolvers()
+    const [status, handle] = agentUpdate({
+      locate: async () => path.join(root, 'bin', 'codex.js'),
+      // npm exits 0 either way.
+      install: async () => writeFileSync(manifest, JSON.stringify({ version: release })),
+      restart: async () => {},
+      changed: () => {
+        if (!status().agentUpdate.updating) finish()
+      },
+    }).wrap(() => ({}))
+
+    await handle({ method: 'agentUpdate', provider: 'codex' })
+    await done
+
+    return status().agentUpdate
+  }
+
+  try {
+    assert.match((await update()).error?.message ?? '', /Codex is still 1\.0\.0/u)
+    release = '1.1.0'
+    assert.deepEqual(await update(), {})
+  } finally {
+    rmSync(prefix, { recursive: true, force: true })
+  }
+})
