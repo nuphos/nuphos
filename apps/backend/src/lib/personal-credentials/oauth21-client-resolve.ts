@@ -11,7 +11,10 @@ import type { OAuth21Fetch } from './oauth21'
 import type { PersonalCredential } from '@/models'
 
 /** Tells a refusal, which trying again cannot fix, from a passing failure. */
-function registrationError({ status, oauthError, failure }: OAuth21UpstreamError): AppError {
+function registrationError(
+  { status, oauthError, failure }: OAuth21UpstreamError,
+  redirectUri: string,
+): AppError {
   // Without a failure of kind `http` the status is a placeholder the server never sent.
   const received = failure?.kind === 'http' ? status : undefined
   // Only a spec-shaped error code is safe to repeat; the rest of the body is not.
@@ -23,7 +26,8 @@ function registrationError({ status, oauthError, failure }: OAuth21UpstreamError
     return new AppError(
       400,
       'oauth_registration_failed',
-      `This MCP server did not register Nuphos as a sign-in client${suffix}. Ask a team admin to set a Client ID from the provider under Advanced, or to switch the connector to Static headers with an API token.`,
+      `This MCP server did not register Nuphos as a sign-in client${suffix}. If it only accepts listed redirect URLs, ask its admin to allow ${redirectUri} and try again. Otherwise ask a team admin to set a Client ID from the provider under Advanced, or to switch the connector to Static headers with an API token.`,
+      { httpStatus: received, oauthError: code, redirectUri },
     )
   }
 
@@ -44,14 +48,15 @@ export async function registerCustomMcpClient(
     throw new AppError(
       400,
       'oauth_client_id_required',
-      'This MCP server does not advertise Dynamic Client Registration. Configure a Client ID in Advanced settings.',
+      `This MCP server does not advertise Dynamic Client Registration. Configure a Client ID in Advanced settings, and register ${redirectUri} as its redirect URL.`,
+      { redirectUri },
     )
   }
   try {
     return await registerOAuth21Client(registrationEndpoint, redirectUri, fetchFn)
   } catch (error) {
     if (!(error instanceof OAuth21UpstreamError)) throw error
-    throw registrationError(error)
+    throw registrationError(error, redirectUri)
   }
 }
 

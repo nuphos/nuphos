@@ -19,6 +19,7 @@ import {
   verifiedInternalPayload,
 } from '@/lib/internal-token'
 import { logEvent } from '@/lib/observability'
+import { atTokenStart } from '@/lib/secrets/token-start'
 
 const AUDIENCE = 'nuphos-preview-mcp'
 const DEFAULT_TTL_SEC = 24 * 60 * 60
@@ -192,8 +193,8 @@ export function scopedPathAllowed(
   return !claims.lim || limitedTokenPathAllowed(path)
 }
 
-const SIGNED_TOKEN = /\beyJ[\w-]*\.[\w-]+\.[\w-]+/gu
-const SKILLS_TOKEN = /\bnuphos-runtime-skills-v1\.[^\s"'\\]+/gu
+const SIGNED_TOKEN = atTokenStart(/eyJ[\w-]*\.[\w-]+\.[\w-]+/gu)
+const SKILLS_TOKEN = atTokenStart(/nuphos-runtime-skills-v1\.[^\s"'\\]+/gu)
 
 /**
  * Replaces every token this backend signed (conversation, plan, skills) in

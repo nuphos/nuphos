@@ -8,7 +8,7 @@ import { toast } from '../../ui/toast'
 import { dropAttachmentPaths } from './composerClipboard'
 import {
   handleComposerPasteText,
-  insertImageRefs,
+  insertMediaRefs,
   insertMentionIntoEditor,
   insertTextIntoEditor,
 } from './composerSerialize'
@@ -68,7 +68,7 @@ export function useComposerActions(
     const attached = state.readFilePaths()
 
     state.setFilePaths((prev) => Array.from(new Set([...prev, ...paths])))
-    if (el && insertImageRefs(el, attached, paths, marker)) state.syncEmpty()
+    if (el && insertMediaRefs(el, attached, paths, marker)) state.syncEmpty()
   })
 
   function insertText(text: string, opts?: { appendToEnd?: boolean }) {

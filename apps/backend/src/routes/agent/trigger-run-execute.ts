@@ -240,7 +240,10 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       err,
       runTrace,
       source,
-      teamId ? registry.connectionInfo(teamId, [chatRuntime.endpoint.url]) : {},
+      {
+        ...(teamId ? registry.connectionInfo(teamId, [chatRuntime.endpoint.url]) : {}),
+        host: chatRuntime.endpoint.host,
+      },
       { clientResendsRefusal: params.clientResendsRefusal, waitsOutUsage: params.waitsOutUsage },
     )
 

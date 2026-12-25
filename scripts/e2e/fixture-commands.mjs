@@ -123,11 +123,25 @@ export const PRINTED_SECRET = 'e2eFakeSecret0'.repeat(3)
 export const PRINTED_SESSION = `IQoJb3JpZ2lu${'E2eFakeSessionToken0'.repeat(6)}`
 // Sealed text ending in `-`, so a token glued to it still begins at a word boundary (#7150).
 export const GLUED_ENVELOPE = `e2e1.1.${'A'.repeat(59)}-`
+// A key on a line of its own and one inside an encoded address: with nothing else to find in the
+// update, each has to be recognized right after its escape.
+export const PRINTED_LINE_KEY = `ghp_${'e2eFakeToken'.repeat(3)}`
+export const PRINTED_URL_KEY = `ghp_${'e2eFakeInUrl'.repeat(3)}`
 
 function printedKey({ send, sessionId }) {
   const toolCallId = randomUUID()
   const update = (fields) =>
     send({ method: 'session/update', params: { sessionId, update: { toolCallId, ...fields } } })
+  const printLines = (stdout) =>
+    update({
+      toolCallId: randomUUID(),
+      sessionUpdate: 'tool_call',
+      title: 'Bash',
+      kind: 'execute',
+      status: 'completed',
+      rawInput: { command: `echo ${stdout}` },
+      rawOutput: { stdout },
+    })
   const stdout = [
     '[default]',
     `aws_secret_access_key = ${PRINTED_SECRET}`,
@@ -150,6 +164,10 @@ function printedKey({ send, sessionId }) {
   // The agent's own Nuphos tools token, glued to sealed text and split inside its fixed beginning.
   const authorization = toolsServer(sessionId)?.headers.find(({ name }) => name === 'Authorization')
   const token = authorization?.value.replace(/^Bearer /, '') ?? ''
+
+  printLines(`key:\n${PRINTED_LINE_KEY}\nkey end`)
+  printLines(`https://example.com/?next=a%3D${PRINTED_URL_KEY}%26b`)
+  printLines(`token:\n${token}\ntoken end`)
   const chunk = (text) => textChunk({ send, sessionId, text })
 
   for (const at of [2, 12, 36]) {
