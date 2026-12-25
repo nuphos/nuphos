@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import {
@@ -25,11 +25,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { LinodeAccountVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { LinodeAccountBinding } from '@/models'
 
-export const linodeAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/linode-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z
   .object({
@@ -47,7 +51,7 @@ export function publicView(binding: LinodeAccountBinding) {
   }
 }
 
-linodeAccountsRoutes.get('/', async (c) => {
+router.handle('teams.linodeAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -57,8 +61,8 @@ linodeAccountsRoutes.get('/', async (c) => {
   return c.json({ accounts: visibleBindings(doc?.linodeAccounts, c.get('userId')).map(publicView) })
 })
 
-linodeAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.linodeAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -106,23 +110,31 @@ linodeAccountsRoutes.post(
   },
 )
 
-const accountScoped = new Hono<{ Variables: LinodeAccountVariables }>()
+const account = createRouter(
+  '/teams/:teamId/linode-accounts/:accountId',
+  new Hono<{ Variables: LinodeAccountVariables }>(),
+)
 
-accountScoped.use('*', requireLinodeAccount())
-registerBindingAccessRoutes(accountScoped, 'linodeAccounts', (c) => ({
-  id: c.get('linodeAccountId'),
-  access: c.get('linodeAccess'),
-}))
+account.use(requireLinodeAccount())
+handleBindingAccess(
+  account,
+  { get: 'teams.linodeAccounts.access.list', put: 'teams.linodeAccounts.access.put' },
+  'linodeAccounts',
+  (c) => ({
+    id: c.get('linodeAccountId'),
+    access: c.get('linodeAccess'),
+  }),
+)
 
-accountScoped.get('/', (c) => {
+account.handle('teams.linodeAccounts.get', (c) => {
   return c.json({
     id: c.get('linodeAccountId'),
     label: c.get('linodeAccountLabel'),
   })
 })
 
-accountScoped.delete(
-  '/',
+account.handle(
+  'teams.linodeAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('linodeAccess'),
   async (c) => {
@@ -138,15 +150,15 @@ accountScoped.delete(
   },
 )
 
-accountScoped.use('*', requireLinodeMemberAccess())
-accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/credentials', async (c) => {
+account.use(requireLinodeMemberAccess())
+account.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+account.handle('teams.linodeAccounts.credentials.list', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
 
   return c.json({ token })
 })
 
-accountScoped.get('/instances', async (c) => {
+account.handle('teams.linodeInstances.list', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
   const instances = await listLinodeInstances({ token }).catch((err: unknown) => {
     throw new AppError(502, 'linode_api_error', (err as Error).message)
@@ -155,7 +167,7 @@ accountScoped.get('/instances', async (c) => {
   return c.json({ instances })
 })
 
-accountScoped.get('/lke-clusters', async (c) => {
+account.handle('teams.linodeLkeClusters.list', async (c) => {
   const token = decryptLinodeToken(c.get('linodeEncryptedToken'))
   const clusters = await listLkeClusters({ token }).catch((err: unknown) => {
     throw new AppError(502, 'linode_api_error', (err as Error).message)
@@ -164,8 +176,8 @@ accountScoped.get('/lke-clusters', async (c) => {
   return c.json({ clusters })
 })
 
-accountScoped.use('/lke-clusters/:clusterId/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/lke-clusters/:clusterId/kubeconfig', async (c) => {
+account.use('/lke-clusters/:clusterId/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+account.handle('teams.linodeAccounts.lkeClusters.kubeconfig.list', async (c) => {
   const clusterIdParam = c.req.param('clusterId')
   const clusterId = Number(clusterIdParam)
 
@@ -182,4 +194,6 @@ accountScoped.get('/lke-clusters/:clusterId/kubeconfig', async (c) => {
   })
 })
 
-linodeAccountsRoutes.route('/:accountId', accountScoped)
+router.include(account)
+
+export const linodeAccountsRoutes = router.mount()
