@@ -30,13 +30,17 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * What render_artifact and render_chart made shows as cards that open over the chat, in a Task
@@ -57,6 +61,7 @@ class ToolCardFixtureDeviceTest {
     @Volatile private var stranger = false
     /** The Bot is still getting started, as a new customer's Bot is in its first chat. */
     @Volatile private var onboarding = false
+    @Volatile private var itinerary = "<!doctype html><html><body><h1>Lisbon, two days</h1><p>Day 1: Alfama and the castle. Day 2: Belem and LX Factory.</p></body></html>"
     private val reply = "I opened the itinerary and the budget chart beside the chat."
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -71,7 +76,7 @@ class ToolCardFixtureDeviceTest {
         {"id":"t-a","role":"assistant","parts":[
           {"type":"tool-render_artifact","toolCallId":"t-art","state":"output-available","completedAt":1794131730000,
            "input":{"label":"Show the itinerary","artifactId":"lisbon-itinerary","title":"Lisbon itinerary","kind":"html",
-             "content":"<!doctype html><html><body><h1>Lisbon, two days</h1><p>Day 1: Alfama and the castle. Day 2: Belem and LX Factory.</p></body></html>"},
+             "content":${JSONObject.quote(itinerary)}},
            "output":{"artifactId":"lisbon-itinerary","title":"Lisbon itinerary","kind":"html","shown":"The artifact is open beside the chat."}},
           {"type":"tool-render_chart","toolCallId":"t-chart","state":"output-available","completedAt":1794131731000,"input":$chart,"output":$chart},
           {"type":"text","text":"$reply"}]}],
@@ -198,6 +203,38 @@ class ToolCardFixtureDeviceTest {
         }
         return page!!
     }
+
+    /** Opens an artifact whose table is wider than the phone, under a row that sticks to the top, and scrolls it down. */
+    private fun assertTheStickyRowStaysAtTheTop(head: String, name: String) {
+        val days = (1..80).joinToString("") { "<tr>" + "<td style='min-width:120px'>Stop $it</td>".repeat(8) + "</tr>" }
+        itinerary = "<!doctype html><html><head>$head</head><body style='margin:0'>" +
+            "<div id='bar' style='position:sticky;top:0;background:#fd5;color:#111;padding:12px'>Lisbon, two days</div><table>$days</table></body></html>"
+        render(task = true)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("artifact-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-card").performClick()
+        val page = loadedPage()
+        fun number(script: String): Double {
+            var answer = ""
+            val done = CountDownLatch(1)
+            compose.runOnUiThread { page.evaluateJavascript(script) { answer = it; done.countDown() } }
+            assertTrue("No answer to: $script", done.await(10, TimeUnit.SECONDS))
+            return answer.toDouble()
+        }
+        // As in the Board's test: pageDown needs a measured page, and a second call would restart the scroll.
+        compose.waitUntil(8_000) { compose.runOnUiThread { page.canScrollVertically(1) } }
+        compose.runOnUiThread { page.pageDown(true) }
+        compose.waitUntil(8_000) { number("scrollY+visualViewport.offsetTop") > 1_000 }
+        Thread.sleep(500)
+        capture(name)
+        assertEquals("The sticky row's distance from the top of the screen", 0.0,
+            number("document.getElementById('bar').getBoundingClientRect().top-visualViewport.offsetTop"), 1.0)
+        assertTrue("The columns past the screen's right edge can be scrolled to", number("(function(){scrollBy(120,0);return scrollX})()") > 0)
+    }
+
+    @Test fun theStickyRowOfAWideArtifactStaysAtTheTop() = assertTheStickyRowStaysAtTheTop("", "artifact-sticky")
+
+    @Test fun theStickyRowOfAWideArtifactWithItsOwnViewportStaysAtTheTop() = assertTheStickyRowStaysAtTheTop(
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>", "artifact-sticky-own-viewport")
 
     @Test fun aBotsChatShowsWhatTheBotMade() {
         render(task = false)

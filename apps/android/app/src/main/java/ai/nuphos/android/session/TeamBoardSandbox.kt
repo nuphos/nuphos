@@ -55,7 +55,7 @@ internal object TeamBoardSandbox {
             (if (Visualize.VIEWPORT.containsMatchIn(html)) "" else VIEWPORT) +
             themeStyle(dark, vars) +
             "<script>${bridge(boardId, nonce, themeName(dark))}</script></head>" +
-            holdPageScale(Visualize.stripResourceHints(html))
+            Visualize.holdPageScale(Visualize.stripResourceHints(html))
 
     /** A call from the page, or null when it is not one this load's bridge could have made. */
     fun parseRequest(raw: String?, nonce: String): Request? {
@@ -92,21 +92,6 @@ internal object TeamBoardSandbox {
     // Without minimum-scale=1, WebView widens its layout viewport to fit a page wider than the screen, and a sticky
     // header then sticks to that taller viewport and scrolls away. The page can still be dragged sideways.
     private const val VIEWPORT = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover\">"
-
-    private val META_TAG = Regex("<meta\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
-    private val CONTENT = Regex("(?<![\\w-])content\\s*=\\s*[\"']?", RegexOption.IGNORE_CASE)
-    private val SHRUNK = Regex("(?<![\\w-])width\\s*=\\s*\\d|-scale\\s*=\\s*0?\\.\\d", RegexOption.IGNORE_CASE)
-
-    /**
-     * A later viewport tag replaces ours whole, so a page that brings its own gets `minimum-scale=1` inside it. It goes
-     * first because the last value wins: a scale the page names itself still counts.
-     * A page drawn for a fixed width, or that opens zoomed out, is left alone.
-     */
-    private fun holdPageScale(page: String): String = META_TAG.replace(page) { tag ->
-        val own = tag.value
-        val at = if (!Visualize.VIEWPORT.containsMatchIn(own) || SHRUNK.containsMatchIn(own)) null else CONTENT.find(own)
-        if (at == null) own else own.replaceRange(at.range.last + 1, at.range.last + 1, "minimum-scale=1,")
-    }
 
     private fun themeName(dark: Boolean) = if (dark) "dark" else "light"
 
