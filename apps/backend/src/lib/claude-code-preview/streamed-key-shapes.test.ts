@@ -219,6 +219,31 @@ test('invisible characters count towards how much text is waited for', () => {
   }
 })
 
+test.each(KEYS)('%s: a key next to or around an invisible character is replaced', (kind, key) => {
+  const middle = Math.floor(key.length / 2)
+
+  for (const [before, whole] of [
+    ['use x\u200B', `use x\u200B${key}`],
+    ['use ', `use ${key.slice(0, middle)}\u200B${key.slice(middle)}`],
+    ['use ', `use \u200B${key}`],
+  ] as const) {
+    const all = redactTokenShapesSync(`${whole} done`)
+
+    expect(all).toContain(`[REDACTED:${kind}] done`)
+    for (const size of [1, 3, 14]) {
+      const live = stream()
+
+      for (let at = 0; at < whole.length; at += size) live.push(whole.slice(at, at + size))
+      live.push(' done')
+      // At most the first letter or dashes of the key come before the marker.
+      const lead = live.end().split(`[REDACTED:${kind}] done`)[0] ?? ''
+
+      expect(lead.replaceAll('\u200B', '')).toStartWith(before.replaceAll('\u200B', ''))
+      expect(lead.length - before.length).toBeLessThanOrEqual(5)
+    }
+  }
+})
+
 test('random splits of keys among text show what a whole scan shows', () => {
   let seed = 7
   const random = (below: number) => {

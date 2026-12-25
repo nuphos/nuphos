@@ -8,6 +8,8 @@ import { redactTokenShapesSync } from './scan'
 import { scanView } from './scan-view'
 import { atTokenStart, opened } from './token-start'
 
+import type { ScanView } from './scan-view'
+
 /** How much shown text a scan needs back: a key's name and what stands between it and the value. */
 const SHOWN_CHARS = 64
 // Far above a real key. A longer run is not waited for, so the cost of re-reading it is bounded.
@@ -154,18 +156,26 @@ export function shapeGoesOn(before: string, text: string): boolean {
   )
 }
 
+/** Where a key may begin in the view of `text` without invisible characters. */
+function arrivingInView(text: string, view: ScanView): number {
+  const start = arrivingStart(view.text)
+  // An empty range at the end of the view maps to the end of the text.
+  const from = view.toOriginal([start, start])[0]
+  // Invisible characters are not in the view, but they are held like any other.
+  const limit = view.text.startsWith(PEM_BEGIN, start) ? MAX_PEM_CHARS : MAX_TOKEN_CHARS
+
+  return text.length - from > limit ? text.length : from
+}
+
 /**
  * `text` with its complete token shapes replaced, where more of it may follow. From `pending` on
  * it may be part of a key, so it is left as it is, to be scanned again with what comes next.
  */
 export function redactArrivingShapes(text: string): { text: string; pending: number } {
   const view = scanView(text)
-  const start = arrivingStart(view?.text ?? text)
-  // An empty range at the end of the view maps to the end of the text.
-  const from = view ? view.toOriginal([start, start])[0] : start
-  // Invisible characters are not in the view, but they are held like any other.
-  const limit = view?.text.startsWith(PEM_BEGIN, start) ? MAX_PEM_CHARS : MAX_TOKEN_CHARS
-  const cut = view && text.length - from > limit ? text.length : from
+  const start = arrivingStart(text)
+  // An invisible character may stand inside a key, or be all that parts it from a word.
+  const cut = view ? Math.min(start, arrivingInView(text, view)) : start
   const shown = redactTokenShapesSync(text.slice(0, cut))
 
   return { text: shown + text.slice(cut), pending: shown.length }
