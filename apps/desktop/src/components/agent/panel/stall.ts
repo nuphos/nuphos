@@ -47,7 +47,10 @@ export function normalizeAgentError(message: unknown): string {
   // stream's reconnect budget exhausting) surfaces as "fetch failed". Show a
   // calm, recoverable message rather than the raw fetch error — the backend
   // usually kept running, so a retry (or reopening the chat) recovers.
-  if (isNetworkError(base)) {
+  // Do not rewrite the runtime's own MCP-bridge startup failure: it names a
+  // proxy, firewall or TLS error (ENOTFOUND, ECONNREFUSED, …) that retrying
+  // cannot fix.
+  if (!normalized.startsWith('the nuphos tools could not start:') && isNetworkError(base)) {
     return 'Lost connection to the agent. Your work is safe — try again.'
   }
   const mentionsSandbox = normalized.includes('sandbox')

@@ -3,6 +3,7 @@ import { OpenAbRpcError } from './openab-acp-errors'
 export const RUNTIME_DISK_FULL_CODE = 'runtime_disk_full'
 export const RUNTIME_INTERNAL_ERROR_CODE = 'runtime_internal_error'
 export const MESSAGE_TOO_LARGE_CODE = 'message_too_large'
+export const RUNTIME_NUPHOS_TOOLS_FAILED_CODE = 'runtime_nuphos_tools_failed'
 
 const RUNTIME_FAILURES = {
   [RUNTIME_DISK_FULL_CODE]:
@@ -14,7 +15,10 @@ const RUNTIME_FAILURES = {
 } as const
 
 export type RuntimeFailure = {
-  code: keyof typeof RUNTIME_FAILURES | 'runtime_agent_output'
+  code:
+    | keyof typeof RUNTIME_FAILURES
+    | 'runtime_agent_output'
+    | typeof RUNTIME_NUPHOS_TOOLS_FAILED_CODE
   message: string
 }
 
@@ -24,6 +28,26 @@ const PROMPT_TOO_LARGE = /^Frame too large: \d+ exceeds the \d+-byte limit for `
 /** The shapes an adapter's -32603 takes on its way here when it carries no cause at all. */
 const BARE_INTERNAL_ERROR =
   /^(?:JSON-RPC error -32603: Internal error|(?:\*\*Internal Error\*\* \(code: -32603\)\n)?Internal error(?:\n\n_The agent did not return any error details\.[^\n]*_)?)$/u
+/** Prefix authored by the runtime's own MCP-bridge startup check (acp-shim.mjs). */
+const NUPHOS_TOOLS_START_PREFIX = 'The Nuphos tools could not start:'
+const ACP_WRAPPED = /^\*\*[^*\n]+\*\* \(code: -?\d+\)\n([\s\S]*)/u
+
+function nuphosToolsStartMessage(error: unknown): string | undefined {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (!(cause instanceof OpenAbRpcError)) continue
+    for (const candidate of [
+      cause.adapter?.message,
+      ACP_WRAPPED.exec(cause.message)?.[1],
+      cause.message,
+    ]) {
+      const trimmed = candidate?.trim()
+
+      if (trimmed?.startsWith(NUPHOS_TOOLS_START_PREFIX)) return trimmed
+    }
+  }
+
+  return undefined
+}
 
 function runtimeFailureCode(error: unknown): keyof typeof RUNTIME_FAILURES | undefined {
   const messages = typeof error === 'string' ? [error] : []
@@ -49,6 +73,14 @@ export function runtimeFailure(error: unknown): RuntimeFailure | undefined {
     return {
       code: 'runtime_agent_output',
       message: error.message.slice('**Agent Output**\n'.length),
+    }
+  }
+  const toolsStart = nuphosToolsStartMessage(error)
+
+  if (toolsStart) {
+    return {
+      code: RUNTIME_NUPHOS_TOOLS_FAILED_CODE,
+      message: toolsStart,
     }
   }
 
