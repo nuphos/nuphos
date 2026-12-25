@@ -288,7 +288,9 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
+              - 'apps/desktop/scripts/windows-npm-codex-update.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
               - 'apps/runtime/image/antigravity-login.mjs'
@@ -2003,6 +2005,17 @@ jobs:
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
         working-directory: apps/desktop
         run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
+
+      # A computer with two Node installations: Codex is in one npm directory, while
+      # the npm that `codex update` runs installs into another (#8098).
+      - name: A Codex update reaches the Codex that is run
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          $prefix = "$env:RUNNER_TEMP\codex-npm"
+          npm install -g --prefix $prefix @openai/codex@0.177.4
+          node ../../../scripts/windows-npm-codex-update.ts agent-cli-update.ts $prefix
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'
