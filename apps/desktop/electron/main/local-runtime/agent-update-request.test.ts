@@ -44,7 +44,6 @@ function host(over: { file?: string | null; install?: () => Promise<void> } = {}
       calls.changes++
       if (!status().agentUpdate.updating) finish()
     },
-    latest: async () => null,
   })
   const [status, handle] = updates.wrap(
     () => ({ cliVersion: '1.0.0' }),
@@ -196,81 +195,3 @@ test(
     }
   },
 )
-
-/** A host whose one npm CLI is Codex, installed at 1.0.0 with `release` the newest. */
-function outdated(release: string, install: () => Promise<void> = async () => {}) {
-  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-'))
-  const root = path.join(prefix, 'lib', 'node_modules', '@openai', 'codex')
-
-  mkdirSync(root, { recursive: true })
-  writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}')
-  const calls = { installs: 0, restarts: 0 }
-  const updates = agentUpdate({
-    locate: async (provider) => (provider === 'codex' ? path.join(root, 'bin', 'codex.js') : null),
-    latest: async () => release,
-    install: async () => {
-      calls.installs++
-      await install()
-    },
-    restart: async () => calls.restarts++,
-    changed: () => {},
-    idleRetryMs: 1,
-  })
-
-  return { updates, calls, root }
-}
-
-test('a CLI whose version cannot be read is skipped, not fatal to the check', async () => {
-  const { updates, calls, root } = outdated('1.1.0')
-
-  writeFileSync(path.join(root, 'package.json'), '{')
-  await updates.updateOutdated(async () => false)
-  assert.deepEqual(calls, { installs: 0, restarts: 0 })
-})
-
-test('an automatic update takes an outdated CLI, only while no task runs', async () => {
-  const { updates, calls } = outdated('1.1.0')
-
-  await updates.updateOutdated(async () => true)
-  assert.deepEqual(calls, { installs: 0, restarts: 0 })
-  await updates.updateOutdated(async () => false)
-  assert.deepEqual(calls, { installs: 1, restarts: 1 })
-
-  const current = outdated('1.0.0')
-
-  await current.updates.updateOutdated(async () => false)
-  assert.equal(current.calls.installs, 0)
-})
-
-test('a task that starts during an automatic install keeps running: the restart waits', async () => {
-  let busy = false
-  let asked = 0
-  const { updates, calls } = outdated('1.1.0', async () => {
-    busy = true
-  })
-
-  await updates.updateOutdated(async () => {
-    if (busy && ++asked === 3) busy = false
-    if (asked < 3) assert.equal(calls.restarts, 0)
-
-    return busy
-  })
-
-  assert.equal(asked, 3)
-  assert.equal(calls.restarts, 1)
-})
-
-test('a release that failed to install is not tried again on its own', async () => {
-  const { updates, calls } = outdated('1.1.0', async () => {
-    throw new Error('EACCES')
-  })
-
-  await updates.updateOutdated(async () => false)
-  await updates.updateOutdated(async () => false)
-
-  assert.deepEqual(calls, { installs: 1, restarts: 0 })
-  assert.deepEqual(updates.wrap(() => ({}))[0]().agentUpdate.error, {
-    provider: 'codex',
-    message: 'EACCES',
-  })
-})

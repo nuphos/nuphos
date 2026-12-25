@@ -3,23 +3,18 @@
 // agent and the ones added beside it, so only their Tasks stop. Not `method: 'update'`, which
 // restarts this computer into a new Nuphos (app-update-request.ts). The status says the host takes
 // it (`agentUpdate`), which CLI is updating, and why the last update failed. A CLI npm did not
-// install is left to whatever installed it. With automatic updates on, a CLI host does the same
-// for every outdated one between Tasks.
+// install is left to whatever installed it.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
 import { execFile } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
-
-import { newerRelease } from '../auto-update.ts'
 
 import { findAgentCli } from './agent-cli-find.ts'
 import { LOCAL_AGENT_NAMES } from './providers.ts'
 
 const UPDATE_TIMEOUT_MS = 10 * 60_000
-const LATEST_TIMEOUT_MS = 10_000
 
 /** The CLIs an update can name and the npm package each is. Grok updates itself. */
 export const UPDATABLE_AGENTS = {
@@ -73,31 +68,6 @@ export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): 
   })
 }
 
-/** The newest release of `pkg` in the npm registry, or null when it cannot be read. */
-export async function npmLatest(pkg: string): Promise<string | null> {
-  try {
-    const response = await fetch(`https://registry.npmjs.org/${pkg}/latest`, {
-      signal: AbortSignal.timeout(LATEST_TIMEOUT_MS),
-    })
-    const body = response.ok ? ((await response.json()) as { version?: unknown }) : {}
-
-    return typeof body.version === 'string' ? body.version : null
-  } catch {
-    return null
-  }
-}
-
-/** Empty when the manifest cannot be read, so that CLI is skipped and the others still checked. */
-function installedVersion(prefix: string, pkg: string): string {
-  const manifest = path.join(prefix, 'lib', 'node_modules', ...pkg.split('/'), 'package.json')
-
-  try {
-    return String((JSON.parse(readFileSync(manifest, 'utf8')) as { version?: unknown }).version)
-  } catch {
-    return ''
-  }
-}
-
 export type AgentUpdateDeps = {
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
@@ -106,26 +76,12 @@ export type AgentUpdateDeps = {
   restart: (provider: UpdatableAgent) => Promise<unknown>
   /** The status changed. */
   changed: () => void
-  latest: (pkg: string) => Promise<string | null>
-  /** How often an automatic update looks again for a moment to restart the agent. */
-  idleRetryMs?: number
 }
 
 export function agentUpdate(deps: AgentUpdateDeps) {
   const state: AgentUpdateStatus = {}
 
-  /** Releases an automatic update already went for: one that failed is not retried. */
-  const tried = new Set<string>()
-
-  function start(provider: UpdatableAgent, idle?: () => Promise<void>): Promise<void> {
-    state.updating = provider
-    delete state.error
-    deps.changed()
-
-    return run(provider, idle)
-  }
-
-  async function run(provider: UpdatableAgent, idle?: () => Promise<void>): Promise<void> {
+  async function run(provider: UpdatableAgent): Promise<void> {
     const pkg = UPDATABLE_AGENTS[provider]
 
     try {
@@ -137,7 +93,6 @@ export function agentUpdate(deps: AgentUpdateDeps) {
           `${LOCAL_AGENT_NAMES[provider]} here was not installed with npm. Update it where it was installed.`,
         )
       await deps.install(prefix, pkg)
-      await idle?.()
       await deps.restart(provider)
     } catch (error) {
       state.error = { provider, message: (error as Error).message.slice(0, 500) }
@@ -147,33 +102,7 @@ export function agentUpdate(deps: AgentUpdateDeps) {
     }
   }
 
-  /**
-   * Updates, one at a time, each npm-installed CLI behind its newest release while no task runs.
-   * A task that starts during an install puts the restart off until it ends.
-   */
-  async function updateOutdated(busy: () => Promise<boolean>): Promise<void> {
-    const idle = async () => {
-      while (await busy()) await sleep(deps.idleRetryMs ?? 5_000)
-    }
-
-    for (const provider of Object.keys(UPDATABLE_AGENTS) as UpdatableAgent[]) {
-      const pkg = UPDATABLE_AGENTS[provider]
-      const file = await deps.locate(provider)
-      const prefix = file && npmPrefix(file, pkg)
-      const latest = prefix ? await deps.latest(pkg) : null
-      const release = `${pkg}@${latest}`
-
-      if (!prefix || !latest || tried.has(release)) continue
-      if (!newerRelease(latest, installedVersion(prefix, pkg))) continue
-      // Asked last, so a task or a manual update that began meanwhile goes first.
-      if ((await busy()) || state.updating) return
-      tried.add(release)
-      await start(provider, idle)
-    }
-  }
-
   return {
-    updateOutdated,
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
@@ -194,7 +123,10 @@ export function agentUpdate(deps: AgentUpdateDeps) {
               `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
             ),
           )
-        void start(provider as UpdatableAgent)
+        state.updating = provider as UpdatableAgent
+        delete state.error
+        deps.changed()
+        void run(state.updating)
 
         return Promise.resolve({})
       },
@@ -217,6 +149,5 @@ export function npmAgentUpdate(
     install: async (prefix, pkg) => npmUpdate(prefix, pkg, await userEnv()),
     restart: (provider) => agents().refresh(true, [provider]),
     changed,
-    latest: npmLatest,
   })
 }
