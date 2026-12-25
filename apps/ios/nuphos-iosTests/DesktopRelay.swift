@@ -31,6 +31,7 @@ nonisolated final class Relay: @unchecked Sendable {
     var connections: Int { lock.withLock { opened.count } }
     func controls(on index: Int) -> [String] { lock.withLock { index < controlOwners.count ? controlOwners[index] : [] } }
     func drop(_ index: Int) { lock.withLock { opened[index] }.cancel() }
+    func show(on index: Int) { send(Self.picture, on: lock.withLock { opened[index] }) }
 
     func stop() {
         listener.cancel()

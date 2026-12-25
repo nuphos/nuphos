@@ -43,7 +43,6 @@ import UIKit
     }
 
     /// The computer comes back and says hello, but no picture follows: the last one must not stay up as if live.
-    /// A browser tab says hello once its page is drawn, so its picture is on the way and is waited for.
     @Test func reconnectsWhenNoPictureFollowsTheHello() async throws {
         let relay = try Relay(pictures: { $0 != 1 })
         defer { relay.stop() }
@@ -51,12 +50,6 @@ import UIKit
         let session = DesktopSession(teamId: "t", sessionId: "s", token: "no-picture", display: 0, device: "d")
         session.start()
         defer { session.stop() }
-        let tabRelay = try Relay(pictures: { _ in false })
-        defer { tabRelay.stop() }
-        NuphosAPI.rememberOrigin("http://127.0.0.1:\(tabRelay.port)", token: "slow-tab")
-        let tab = DesktopSession(teamId: "t", sessionId: "s", token: "slow-tab", browserTab: ("1", CGSize(width: 64, height: 64)))
-        tab.start()
-        defer { tab.stop() }
 
         try await until("the desktop shows") { session.phase == .live }
         relay.drop(0)
@@ -65,7 +58,31 @@ import UIKit
         try await Task.sleep(for: .seconds(2))
         #expect(session.phase == .connecting, "The old picture stands as live")
         try await until("a third connection shows the desktop", within: 25) { relay.connections >= 3 && session.phase == .live }
-        #expect(tab.phase == .connecting && tabRelay.connections == 1, "The tab was cut while its picture was on the way")
+    }
+
+    /// A browser tab's first picture is one message, so a slow one looks like silence after the hello: it is
+    /// waited for longer than a desktop's, but not for good.
+    @Test func waitsLongerForATabsPictureButNotForGood() async throws {
+        let slowRelay = try Relay(pictures: { _ in false }), silentRelay = try Relay(pictures: { _ in false })
+        defer { slowRelay.stop(); silentRelay.stop() }
+        func open(_ token: String, _ relay: Relay) -> DesktopSession {
+            NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: token)
+            let tab = DesktopSession(teamId: "t", sessionId: "s", token: token, browserTab: ("1", CGSize(width: 64, height: 64)))
+            tab.firstPicture = .seconds(2)
+            tab.start()
+            return tab
+        }
+        let slow = open("slow-tab", slowRelay), silent = open("silent-tab", silentRelay)
+        defer { slow.stop(); silent.stop() }
+
+        // A desktop is cut after 4 s here: the hello, then 2 s without a message.
+        try await Task.sleep(for: .seconds(6))
+        #expect(slow.phase == .connecting && slowRelay.connections == 1, "The tab was cut while its picture was on the way")
+        slowRelay.show(on: 0)
+        try await until("the slow tab shows") { slow.phase == .live }
+
+        try await until("the silent tab gives up", within: 20) { if case .failed = silent.phase { true } else { false } }
+        #expect(silentRelay.connections == 1)
     }
 
     /// What the person sees: the last picture stays with "Reconnecting…" on top, then the desktop resumes.
