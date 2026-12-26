@@ -45,9 +45,47 @@ describe.each(Object.entries(TOKENS))('a %s token', (kind, token) => {
     expect(redactTokenShapesSync(JSON.stringify(json(token)))).not.toContain(token)
   })
 
+  test.each(['\u001b[32m', '\u001b[1;38;2;10;200;30m', '\u001b[K', '\u001b(B', '\u009b32m'])(
+    'after the terminal code %j, raw and in JSON',
+    async (code) => {
+      const line = (value: string) => `key: ${code}${value}\u001b[0m end`
+
+      for (const scan of Object.values(SCANS)) {
+        expect(await scan(line(token))).toBe(line(`[REDACTED:${kind}]`))
+        expect(await scan(JSON.stringify({ out: line(token) }))).toBe(
+          JSON.stringify({ out: line(`[REDACTED:${kind}]`) }),
+        )
+      }
+    },
+  )
+
+  test.each([String.raw`\u001b`, String.raw`\x1b`, String.raw`\033`, String.raw`\e`, '^['])(
+    'after a color code whose escape is written %s',
+    (escape) => {
+      expect(redactTokenShapesSync(`${escape}[1;32m${token}${escape}[0m`)).toBe(
+        `${escape}[1;32m[REDACTED:${kind}]${escape}[0m`,
+      )
+    },
+  )
+
   test('is left alone where it only continues a word', () => {
     expect(redactTokenShapesSync(`word${token}`)).toBe(`word${token}`)
   })
+})
+
+test('a token is replaced whole when an underscore follows it', () => {
+  const slackApp = `xapp-1-A0123456789-1234567890123-${'0123456789abcdef'.repeat(4)}`
+  const tokens = [
+    TOKENS['aws-access-key-id'],
+    TOKENS['posthog-key'],
+    TOKENS['github-token'],
+    TOKENS['slack-token'],
+    TOKENS['instabox-api-key'],
+    slackApp,
+  ]
+
+  for (const token of tokens)
+    expect(redactTokenShapesSync(`a ${token}_ b`)).toMatch(/^a \[REDACTED:[a-z-]+\]_ b$/)
 })
 
 test('ordinary escaped text stays as it is', async () => {
@@ -56,6 +94,8 @@ test('ordinary escaped text stays as it is', async () => {
     JSON.stringify({ out: 'one\nup_next\tsk-button\nxox\r\nph\nup to 100%25 done' }),
     String.raw`C:\new\backup\task-runner\bin and \u001b[32mgreen\u001b[0m`,
     '100%25 of nup_ and ghp_ prefixes, 50%ab',
+    '\u001b[1;32mok\u001b[0m \u001b[31mtask-runner\u001b[0m \u001b[Ksk-button \u001b(Bph_x',
+    'arr[0]ghp_x, a[12;3]xoxb-short, [32msk-learn, ^[a-z]+$',
   ]) {
     expect(redactTokenShapesSync(text)).toBe(text)
     expect(await redactTokenShapes(text)).toBe(text)
@@ -65,7 +105,17 @@ test('ordinary escaped text stays as it is', async () => {
 test('text dense with escapes and token beginnings scans in linear time', () => {
   const start = performance.now()
 
-  for (const piece of [String.raw`\neyJ`, '%3DeyJ', '%253Dnup_', '%25', '\\', 'eyJ-'])
+  for (const piece of [
+    String.raw`\neyJ`,
+    '%3DeyJ',
+    '%253Dnup_',
+    '%25',
+    '\\',
+    'eyJ-',
+    '\u001b[',
+    '\u001b[1;32meyJ',
+    '1;',
+  ])
     redactTokenShapesSync(piece.repeat(200_000))
   expect(performance.now() - start).toBeLessThan(1_500)
 })

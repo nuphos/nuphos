@@ -207,7 +207,8 @@ test('a run far longer than any key is not waited for', () => {
   const live = stream()
 
   live.push('sk-')
-  for (let i = 0; i < 2000; i++) live.push('aB3d')
+  // Large pieces: every push reads the held text again, which adds up to seconds in small ones.
+  for (let i = 0; i < 20; i++) live.push('aB3d'.repeat(100))
   expect(live.push('aB3d'.repeat(100))).toBe('[REDACTED:api-key]')
 })
 

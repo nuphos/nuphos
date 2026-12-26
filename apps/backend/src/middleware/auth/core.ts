@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canMintCredentials } from '@/lib/byos/credential-role'
 import { AppError } from '@/lib/errors'
 import { authenticateToken, getTeamMembership } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
@@ -7,6 +8,7 @@ import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
+import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
 
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { AuthVariables, TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
@@ -94,6 +96,11 @@ export function requireTeamMember(): MiddlewareHandler<{ Variables: TeamAuthVari
     c.set('teamId', teamIdParam as VerifiedTeamId)
     c.set('teamRole', membership.role)
     c.set('team', membership.team)
+    const others = bindingAccessPrincipals(c).filter((id) => id !== userId)
+
+    if (others.length > 0) {
+      c.set('conversationMayUseShared', await canMintCredentials(teamIdParam, others))
+    }
     await next()
   }
 }

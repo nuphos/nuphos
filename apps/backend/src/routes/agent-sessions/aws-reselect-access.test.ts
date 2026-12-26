@@ -50,6 +50,7 @@ function mounted(owner: string) {
     ctx.set('teamRole', 'EDITOR')
     ctx.set('userId', 'sender')
     ctx.set('agent', { userId: 'sender', sessionId: 's', conversationOwnerUserId: owner })
+    ctx.set('conversationMayUseShared', true)
     await next()
   })
   root.route('/:accountId', accountScoped.mount() as never)

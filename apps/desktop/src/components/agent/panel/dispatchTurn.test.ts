@@ -60,6 +60,7 @@ before(async () => {
       rememberSideSend: () => {},
       showQueued: (tab: unknown) => tab,
       failQueued: (tab: unknown) => tab,
+      keepRefusedSend: (tab: unknown) => tab,
     },
   })
   mock.module('./stall.ts', {

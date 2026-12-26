@@ -194,8 +194,12 @@ export function createDeviceRuntimeRoutes(
     if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
       throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
     // An app that was taken over asks back with ?reclaim=1; it gets the computer
-    // only once the connection that took it over is gone.
-    if (c.req.query('reclaim') === '1' && (await deps.holder.presence.get(userId, deviceId)))
+    // only once the connection that took it over is gone. A failed read cannot tell
+    // that it is, so the request fails and the app asks again.
+    if (
+      c.req.query('reclaim') === '1' &&
+      (await deps.holder.presence.get(userId, deviceId, { orThrow: true }))
+    )
       throw new AppError(409, 'device_held', 'Another connection holds this computer')
 
     const from = requestOrigin(c)
