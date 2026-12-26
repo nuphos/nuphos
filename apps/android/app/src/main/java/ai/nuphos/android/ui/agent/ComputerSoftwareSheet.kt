@@ -106,7 +106,7 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
 
 /**
  * A computer's software on its header, once its host reported it: Update while anything is outdated,
- * Updating… while it runs, a chevron otherwise. As iOS's Runtimes page draws it.
+ * Updating… while it runs, a chevron otherwise and while the computer is offline. As iOS's Runtimes page draws it.
  */
 @Composable
 internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -117,7 +117,7 @@ internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.software_updating))
         }
-        ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
+        online && ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = IosColor.link)) {
             Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
