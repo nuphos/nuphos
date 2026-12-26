@@ -5,8 +5,8 @@ import { logError } from '@/lib/observability'
 import { notifyAgent } from './channel-chat'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
+import { parseSystemSenderOrigin } from './message-system-sender'
 import { lastTurnTooLong } from './reply-failed'
-import { TRIGGER_SENDER_PREFIX } from './trigger-missed-runs'
 
 import type { AgentConversation } from './db'
 import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
@@ -82,7 +82,7 @@ export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<
             (message) =>
               message.sender?.type === 'user' ||
               (message.sender?.type === 'system' &&
-                message.sender.id.startsWith(TRIGGER_SENDER_PREFIX)),
+                parseSystemSenderOrigin(message.sender.id).kind === 'trigger'),
           )
 
           // Every post wakes the other agents online (#5454), so one it missed does too. Agents'

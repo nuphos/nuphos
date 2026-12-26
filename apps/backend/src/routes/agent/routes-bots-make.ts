@@ -53,7 +53,7 @@ agent.post('/conversations/:sessionId/bot', async (c) => {
     { ...conversation, avatar },
     MAKE_BOT_PROMPT,
     'agent.resource',
-    systemSender('nuphos:make-bot', 'Nuphos'),
+    systemSender({ kind: 'nuphos', subkind: 'make-bot' }, 'Nuphos'),
   )
     .then(({ run }) => run)
     .catch((error: unknown) => {

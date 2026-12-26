@@ -72,7 +72,7 @@ function fire(offlineSince?: string, triggerId = TRIGGER_ID) {
       renderedText: 'check the deploy',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender(`trigger:${triggerId}`, 'Hourly check'),
+      metadata: systemSender({ kind: 'trigger', triggerId }, 'Hourly check'),
     }),
     ...(offlineSince ? { offlineSince } : {}),
   }
