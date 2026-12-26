@@ -277,7 +277,7 @@ async function wake(
         `so your question is answered (requestId ${answered.join(', ')}). ` +
         'Call list_credentials to see them, then continue the task.',
       'agent.resource',
-      systemSender('nuphos:credentials', 'Nuphos'),
+      systemSender({ kind: 'nuphos', subkind: 'credentials' }, 'Nuphos'),
     )
 
     await run

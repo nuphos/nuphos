@@ -204,7 +204,7 @@ test("a teammate's answer queued behind a busy turn keeps the teammate and runs 
       renderedText: 'CI passed',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender('nuphos:ci', 'Nuphos'),
+      metadata: systemSender({ kind: 'nuphos', subkind: 'ci' }, 'Nuphos'),
     }),
   })
   await answer(teammate)
@@ -231,7 +231,7 @@ test("a teammate's answer kept for an agent that was away is redelivered as the 
           renderedText: 'Your question (requestId q1) was answered.',
           source: 'agent.resource',
           actorUserId: 'teammate',
-          metadata: systemSender('nuphos:decision', 'Nuphos'),
+          metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
         }),
         answers: question,
       },

@@ -4,6 +4,7 @@ import { parseUtcCron } from '@/lib/cron'
 import { logError, logEvent } from '@/lib/observability'
 import { notifyNudge } from '@/lib/push/notify'
 
+import { parseSystemSenderOrigin } from './message-system-sender'
 import { agentTriggers, liveTriggerShapeFilter, triggerConfigRevisionFilter } from './trigger-db'
 
 import type { MessageMetadata } from './message-metadata'
@@ -153,17 +154,16 @@ function alertMissedRun(
   }
 }
 
-export const TRIGGER_SENDER_PREFIX = 'trigger:'
-
 /** The Trigger a message is a fire of, if it is one. */
-export function triggerIdOf(message: { source?: string; metadata?: MessageMetadata }) {
+export function triggerIdOf(message: { source?: string; metadata?: Partial<MessageMetadata> }) {
   const id = message.metadata?.sender?.id
 
-  if (message.source !== 'agent.resource' || !id?.startsWith(TRIGGER_SENDER_PREFIX))
-    return undefined
-  const triggerId = id.slice(TRIGGER_SENDER_PREFIX.length)
+  if (message.source !== 'agent.resource' || !id) return
+  const origin = parseSystemSenderOrigin(id)
 
-  return ObjectId.isValid(triggerId) ? triggerId : undefined
+  if (origin.kind !== 'trigger') return
+
+  return ObjectId.isValid(origin.triggerId) ? origin.triggerId : undefined
 }
 
 export type TriggerRunDeps = {

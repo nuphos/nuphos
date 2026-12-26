@@ -1,3 +1,4 @@
+import { logEvent } from '@/lib/observability'
 import { notifyLiveActivities } from '@/lib/push/live-activities'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
@@ -52,6 +53,26 @@ return 1`
 // own memory holds every session it observes.
 const local = new Map<string, { snapshot: SessionExecutionState; expiresAt: number }>()
 
+// A snapshot is stored and listed whole, so a very large one slows Redis for
+// everyone. Named at most once per quiet period: a running turn pushes often.
+const LARGE_SNAPSHOT_CHARS = 256 * 1024
+const LARGE_QUIET_MS = 10_000
+let largeLoggedAt = -Infinity
+
+function serialized(snapshot: SessionExecutionState, conversationId: string): string {
+  const json = JSON.stringify(snapshot)
+
+  if (json.length > LARGE_SNAPSHOT_CHARS && performance.now() - largeLoggedAt >= LARGE_QUIET_MS) {
+    largeLoggedAt = performance.now()
+    logEvent('warn', 'agent.runtime_state.large', {
+      conversation_id: conversationId,
+      bytes: Buffer.byteLength(json),
+    })
+  }
+
+  return json
+}
+
 /** Stores the session's newest runtime state; a newer one also moves its
  *  Live Activity, so the card shows what the app shows. */
 export function rememberRuntimeState(
@@ -82,12 +103,14 @@ export function rememberRuntimeState(
 
     return
   }
+  const json = serialized(snapshot, conversationId)
+
   void withRedis((redis) =>
     redis.eval(
       WRITE_IF_NEWER,
       1,
       id,
-      JSON.stringify(snapshot),
+      json,
       snapshot.epoch ?? '',
       String(snapshot.revision ?? -1),
       String(TTL_SECONDS),
