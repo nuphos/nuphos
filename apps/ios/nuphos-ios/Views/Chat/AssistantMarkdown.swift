@@ -64,6 +64,10 @@ struct AssistantMarkdown: View {
     /// The objects the text links to as read so far, its `nuphos://` links drawn as chips (#6602).
     /// Nil, they stay links.
     var chips: [EntityRef: ResolvedEntity]?
+    /// The `[Image #N]` references the text makes to its message's attachments,
+    /// drawn as chips, and their icons as loaded so far.
+    var attachments: AttachmentRefs?
+    var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -125,7 +129,7 @@ struct AssistantMarkdown: View {
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
-        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink, chips: chips)
+        MarkdownTextRepresentable(text: attachments?.linked(text) ?? text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink, chips: chips, thumbnails: thumbnails)
     }
 
     static var theme: MarkdownTheme {
@@ -143,10 +147,82 @@ struct AssistantMarkdown: View {
         theme.fonts.footnote = Theme.Text.uiFont(.footnote)
         #endif
         theme.spacings.paragraph = 22
-        theme.spacings.headingBefore = 24
-        theme.spacings.list = 12
+        // A heading gets the paragraph gap above it, which already clears 20.
+        theme.spacings.headingBefore = 0
+        theme.spacings.headingAfter = 8
+        theme.spacings.thematicBreak = 24
+        theme.spacings.list = 6
+        #if canImport(UIKit)
+        style(&theme)
+        #endif
         return theme
     }
+
+    #if canImport(UIKit)
+    /// Rich text as the design draws it: filled blocks with no lines around
+    /// tables, quotes and code.
+    private static func style(_ theme: inout MarkdownTheme) {
+        theme.headingFonts = [
+            Theme.Text.uiFont(.title3, weight: .semibold),
+            Theme.Text.uiFont(.headline, weight: .semibold),
+            Theme.Text.uiFont(.body, weight: .semibold),
+        ]
+        theme.accents.heading = Ink.heading
+        theme.accents.listMarker = Ink.muted
+        theme.accents.blockquoteText = Ink.body
+        theme.colors.highlight = Ink.link
+        theme.underlinesLinks = true
+        theme.numbersListsAsText = true
+
+        theme.table.showsTitleBar = false
+        theme.table.borderWidth = 0
+        theme.table.borderColor = .clear
+        theme.table.cornerRadius = 10
+        theme.table.stripeCellBackgroundColor = .clear
+        theme.table.minimumColumnWidth = 48
+        theme.table.maximumColumnWidth = 240
+        theme.table.stretchesColumns = false
+        theme.table.headerFont = Theme.Text.uiFont(.footnote, weight: .medium)
+        theme.table.headerTextColor = Ink.body
+        theme.table.usesTabularFigures = true
+        theme.table.fadesOverflow = true
+
+        theme.codeBlock.cornerRadius = 10
+        theme.codeBlock.showsLineNumbers = false
+        theme.codeBlock.showsExpandButton = false
+        theme.colors.codeBlockBarBackground = .clear
+
+        fill(&theme, with: Ink.sunken)
+    }
+
+    /// The one color behind tables, quotes and code.
+    private static func fill(_ theme: inout MarkdownTheme, with color: UIColor) {
+        theme.table.headerBackgroundColor = color
+        theme.table.cellBackgroundColor = color
+        theme.accents.blockquoteBackground = color
+        theme.colors.codeBackground = color
+        theme.colors.codeBlockBackground = color
+    }
+
+    /// Made once: themes are compared to decide whether to lay text out again.
+    private enum Ink {
+        static let heading = UIColor(Theme.heading)
+        static let body = UIColor(Theme.body)
+        static let muted = UIColor(Theme.muted)
+        static let link = UIColor(Theme.link)
+        static let sunken = UIColor(Theme.sunken)
+        /// A Bot's bubble is itself sunken, so a block inside it shades it instead.
+        static let shade = translucent(Theme.heading, 0.06)
+        static let onSent = UIColor(Theme.onSentBubble)
+        static let onSentMuted = translucent(Theme.onSentBubble, 0.7)
+        static let onSentShade = translucent(Theme.onSentBubble, 0.14)
+
+        private static func translucent(_ color: Color, _ alpha: CGFloat) -> UIColor {
+            let base = UIColor(color)
+            return UIColor { base.resolvedColor(with: $0).withAlphaComponent(alpha) }
+        }
+    }
+    #endif
 
     #if canImport(UIKit)
     /// An `@mention` of a Bot or Task is a link to its session; it reads in the design system's
@@ -167,8 +243,11 @@ struct AssistantMarkdown: View {
     static var bubbleTheme: MarkdownTheme {
         var theme = Self.theme
         theme.spacings.paragraph = 8
-        theme.spacings.headingBefore = 4
+        theme.spacings.headingBefore = 12
         theme.spacings.list = 4
+        #if canImport(UIKit)
+        fill(&theme, with: Ink.shade)
+        #endif
         return theme
     }
 
@@ -176,8 +255,14 @@ struct AssistantMarkdown: View {
     static var sentBubbleTheme: MarkdownTheme {
         var theme = bubbleTheme
         #if canImport(UIKit)
-        theme.colors.body = UIColor(Theme.onSentBubble)
-        theme.colors.code = UIColor(Theme.onSentBubble)
+        theme.colors.body = Ink.onSent
+        theme.colors.code = Ink.onSent
+        theme.colors.highlight = Ink.onSent
+        theme.accents.heading = Ink.onSent
+        theme.accents.listMarker = Ink.onSentMuted
+        theme.accents.blockquoteText = Ink.onSent
+        theme.table.headerTextColor = Ink.onSentMuted
+        fill(&theme, with: Ink.onSentShade)
         #endif
         return theme
     }
@@ -191,11 +276,15 @@ struct PlainMessageText: View {
     var selectable = true
     /// White text, for the viewer's own colored bubble.
     var sent = false
+    var attachments: AttachmentRefs?
+    var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// A tapped attachment chip's link.
+    var onLink: ((URL) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarkdownTextRepresentable(text: text, theme: sent ? Self.sentTheme : Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
+        MarkdownTextRepresentable(text: text, theme: sent ? Self.sentTheme : Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: onLink, attachments: attachments, thumbnails: thumbnails)
     }
 
     /// Every line break is a paragraph end to the label, so no paragraph gap.
@@ -216,7 +305,7 @@ struct PlainMessageText: View {
 }
 
 /// A Markdown image on its own line: as wide as the reply allows, at most
-/// 260 pt tall. Tapping it opens the pager. If it can't load, its URL is
+/// 320 pt tall. Tapping it opens the pager. If it can't load, its URL is
 /// shown as a link, as before.
 private struct MarkdownImage: View {
     let url: URL
@@ -225,17 +314,16 @@ private struct MarkdownImage: View {
 
     @State private var previewing = false
 
-    private static let side: CGFloat = 260
+    private static let side: CGFloat = 320
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         AsyncImage(url: url) { phase in
             switch phase {
             case .success(let image):
                 Button { previewing = true } label: {
                     image.resizable().scaledToFit()
                         .clipShape(shape)
-                        .overlay(shape.strokeBorder(Theme.bubble))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(alt.isEmpty ? String(localized: "Image") : alt)
@@ -270,6 +358,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     var selectionRequest = 0
     let onLink: ((URL) -> Void)?
     var chips: [EntityRef: ResolvedEntity]?
+    /// Set for plain text only; Markdown arrives with its references already linked.
+    var attachments: AttachmentRefs?
+    var thumbnails: [AttachmentRefs.Ref: UIImage] = [:]
 
     func makeUIView(context: Context) -> MarkdownTextView {
         let view = ReactionMenuMarkdownTextView()
@@ -293,11 +384,13 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
+        context.coordinator.attachments = attachments
         if let view = view as? ReactionMenuMarkdownTextView {
             view.addReaction = context.environment.addReaction
             view.readAloud = context.environment.readAloud
-            if view.chips != chips {
+            if view.chips != chips || view.thumbnails != thumbnails {
                 view.chips = chips
+                view.thumbnails = thumbnails
                 view.invalidateInlineDecoration()
             }
         }
@@ -322,6 +415,8 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         var onLink: ((URL) -> Void)?
         var plain = false
         var keepsLineBreaks = false
+        var attachments: AttachmentRefs?
+        private var lastAttachments: AttachmentRefs?
         private var lastSelectionRequest = 0
 
         func selectText(request: Int, in view: MarkdownTextView) {
@@ -353,7 +448,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             // the previous one says nothing about this one, so anything
             // remembered about it is dropped rather than skipping the apply —
             // that is what used to leave a one-line blank where the answer is.
-            if appliedView !== view {
+            if appliedView !== view || lastAttachments != attachments {
                 scheduled?.cancel()
                 scheduled = nil
                 pending = nil
@@ -405,8 +500,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             scheduled?.cancel()
             scheduled = nil
             pending = nil
+            lastAttachments = attachments
             let content = if plain {
-                MarkdownContent(blocks: [.paragraph(content: [.text(text)])], rendered: [:], highlightMaps: [:])
+                MarkdownContent(blocks: [.paragraph(content: plainContent(text))], rendered: [:], highlightMaps: [:])
             } else if keepsLineBreaks {
                 MarkdownContent(markdown: SingleTilde.escaped(text), theme: theme).linkingURLs.keepingLineBreaks
             } else {
@@ -426,6 +522,16 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
             applied = true
             appliedView = view
             lastApplyDate = Date()
+        }
+
+        private func plainContent(_ text: String) -> [MarkdownInlineNode] {
+            guard let attachments else { return [.text(text)] }
+            return attachments.pieces(of: text).map {
+                switch $0 {
+                case .text(let text): .text(text)
+                case .ref(let ref): .link(destination: ref.link, children: [.text(ref.token)])
+                }
+            }
         }
 
         /// The word around `index`, falling back to the character there when
@@ -459,19 +565,27 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var readAloud: ReadAloudAction?
     /// See `AssistantMarkdown.chips`.
     var chips: [EntityRef: ResolvedEntity]?
+    var thumbnails: [AttachmentRefs.Ref: UIImage] = [:]
 
     /// Each `nuphos://` link becomes a chip that is still the link: a tap on it reports the link.
     override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
         let document = AssistantMarkdown.mentionsColored(document)
         textLabelView.accessibilityLabel = document.string
-        guard let chips else { return super.applyDocument(document, newContextViews: newContextViews, animated: animated) }
         let text = NSMutableAttributedString(attributedString: document)
         document.enumerateAttribute(.link, in: NSRange(location: 0, length: document.length), options: .reverse) { value, range, _ in
             let url = value as? URL ?? (value as? String).flatMap(URL.init(string:))
-            guard let url, let ref = EntityRef(url: url),
-                  let font = document.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont else { return }
-            let words = document.attributedSubstring(from: range).string
-            let chip = ChipView(EntityChip(entity: chips[ref], text: words), words: words)
+            guard let url, let font = document.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont else { return }
+            let words: String
+            let chip: ChipView
+            if let ref = AttachmentRefs.Ref(url: url) {
+                words = ref.token
+                chip = ChipView(AnyView(AttachmentChip(ref: ref, thumbnail: thumbnails[ref])), words: words, height: AttachmentChip.height)
+            } else if let chips, let ref = EntityRef(url: url) {
+                words = document.attributedSubstring(from: range).string
+                chip = ChipView(AnyView(EntityChip(entity: chips[ref], text: words)), words: words, height: EntityChip.height)
+            } else {
+                return
+            }
             let attachment = TextLabel.Attachment(size: chip.size, view: chip)
             // Centred on the line's capitals, as the desktop's chip sits in its text.
             attachment.descent = (chip.size.height - font.capHeight) / 2
@@ -482,15 +596,15 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
 
     /// A chip in the text; the label under it takes the tap, and a copy reads its words.
     private final class ChipView: UIView, TextLabel.AttachmentRepresentable {
-        private let host: UIHostingController<EntityChip>
+        private let host: UIHostingController<AnyView>
         private let words: String
         let size: CGSize
 
-        init(_ chip: EntityChip, words: String) {
+        init(_ chip: AnyView, words: String, height: CGFloat) {
             host = UIHostingController(rootView: chip)
             self.words = words
-            let fit = host.sizeThatFits(in: CGSize(width: 220, height: EntityChip.height))
-            size = CGSize(width: min(ceil(fit.width), 220), height: EntityChip.height)
+            let fit = host.sizeThatFits(in: CGSize(width: 220, height: height))
+            size = CGSize(width: min(ceil(fit.width), 220), height: height)
             super.init(frame: CGRect(origin: .zero, size: size))
             isUserInteractionEnabled = false
             host.view.backgroundColor = .clear
@@ -572,10 +686,10 @@ private extension MarkdownContent {
 }
 
 private extension MarkdownBlockNode {
-    /// A code block or a table, which the package draws as a view the label's width.
+    /// A code block, a table or a quote, which the package draws the label's width.
     var isWide: Bool {
         switch self {
-        case .codeBlock, .table: true
+        case .codeBlock, .table, .blockquote: true
         default: children.contains(where: \.isWide)
         }
     }
