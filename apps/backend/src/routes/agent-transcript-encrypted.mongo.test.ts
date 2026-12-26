@@ -1,11 +1,12 @@
 // An end-to-end encrypted team takes an uploaded transcript only with its text sealed
 // (nuphos/nuphos#7259). Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same
 // server.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
+import * as chatRuntime from '@/lib/claude-code-preview/agent-chat-runtime'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { mintCliToken } from '@/lib/identity/cli-tokens'
@@ -77,6 +78,30 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     await agentConversations().deleteMany({ userId: USER.toHexString() })
     await agentMessages().deleteMany({ userId: USER.toHexString() })
     await closeDb()
+  })
+
+  test.each([
+    ['fictional words', 409, 0],
+    [`e2e1.1.${'A'.repeat(59)}`, 200, 1],
+  ])('takes a chat turn saying %s with %i', async (text, status, stored) => {
+    // Stands in for a signed-in computer, so an accepted turn gets as far as being saved.
+    const runtime = spyOn(chatRuntime, 'resolveConversationChatRuntime').mockResolvedValue({
+      runtime: 'claude-code',
+    } as never)
+    const sessionId = crypto.randomUUID()
+    const response = await app.request(`/agent/chat?teamId=${ENCRYPTED.toHexString()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        id: sessionId,
+        messages: [{ id: sessionId, role: 'user', parts: [{ type: 'text', text }] }],
+      }),
+    })
+
+    await response.text()
+    runtime.mockRestore()
+    expect(response.status).toBe(status)
+    expect(await agentMessages().countDocuments({ sessionId })).toBe(stored)
   })
 
   test.each([

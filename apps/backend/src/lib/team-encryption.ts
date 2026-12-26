@@ -108,7 +108,7 @@ export async function assertTranscriptSealed(
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes a transcript only with its text sealed. Update Nuphos, then try again.',
+      'This team is end-to-end encrypted, so it takes message text only when sealed. Update Nuphos, then try again.',
     )
 }
 
