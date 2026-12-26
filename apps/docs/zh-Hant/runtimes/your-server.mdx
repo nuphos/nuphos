@@ -86,6 +86,20 @@ sudo loginctl enable-linger "$USER"
 
 當 `systemctl --user status nuphos-agent` 顯示 **active (running)**，或在 macOS 上，重新啟動後伺服器在**設定 → 電腦**下的卡片顯示其執行環境為**線上**，就代表成功了。
 
+## 自動更新
+
+當 `nuphos agent` 以服務執行時，它會在沒有任何 Task 執行時讓伺服器保持最新：
+包括 Nuphos 本身，以及執行環境所使用、且以 npm 安裝的 Claude Code、Codex、OpenCode 和 Pi CLI。
+用其他方式安裝的 CLI 仍由原本的安裝方式更新。
+
+更新某個 CLI 只會重新啟動該執行環境，以及在它旁邊新增的執行環境。如果安裝新版本
+期間有 Task 開始執行，重新啟動會等到它結束。你自己在伺服器上（例如透過 SSH）啟動
+的代理工作階段不算 Task。安裝失敗的版本會在電腦卡片上顯示錯誤，要等到有更新的版本
+或 Nuphos 重新啟動後才會再試。
+
+若要關閉，請開啟電腦的 **⋯** 選單，選擇**設定…**，關閉**自動安裝更新**。這也會停止
+Nuphos 更新自己。
+
 ## 在 Docker 中執行
 
 `ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.119-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。

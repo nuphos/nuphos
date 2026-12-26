@@ -5320,7 +5320,7 @@
   "Up to {n} vCPU running": "Hasta {n} vCPU en ejecución",
   "Up-to-date": "Actualizados",
   "Update": "Actualizar",
-  "Update Nuphos on this computer to the newest release when nothing is running on it. The update restarts Nuphos on it.": "Actualiza Nuphos en esta computadora a la versión más reciente cuando no se esté ejecutando nada en ella. La actualización reinicia Nuphos en ella.",
+  "Update Nuphos on this computer when nothing is running on it, and on a computer that runs the Nuphos CLI, also the runtimes installed with npm. An update restarts what it updated.": "Actualiza Nuphos en esta computadora cuando no se esté ejecutando nada en ella y, en una que ejecuta la CLI de Nuphos, también los entornos de ejecución instalados con npm. Cada actualización reinicia lo que actualizó.",
   "Update and restart": "Actualizar y reiniciar",
   "Update available": "Actualización disponible",
   "Update failed": "No se pudo actualizar",

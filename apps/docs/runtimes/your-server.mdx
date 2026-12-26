@@ -113,6 +113,22 @@ You'll know it worked when `systemctl --user status nuphos-agent` shows
 **active (running)**, or on macOS when the server's card under **Settings →
 Computers** shows its runtimes as **Online** after a restart.
 
+## Automatic updates
+
+Where `nuphos agent` runs as a service, it keeps the server current while no
+Task is running: Nuphos itself, and the Claude Code, Codex, OpenCode and Pi CLIs
+that its runtimes use and were installed with npm. A CLI installed another way
+is left to whatever installed it.
+
+Updating a CLI restarts only that runtime and the ones added beside it. If a
+Task starts while the new version installs, the restart waits until it ends.
+An agent session you start yourself on the server, such as over SSH, does not
+count as a Task. A release that fails to install shows its error on the
+computer's card and isn't retried until a newer one is out or Nuphos restarts.
+
+To turn this off, open the computer's **⋯** menu, choose **Settings…**, then turn
+off **Install updates automatically**. This also stops Nuphos updating itself.
+
 ## Run it in Docker
 
 The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag

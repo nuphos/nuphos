@@ -5320,7 +5320,7 @@
   "Up to {n} vCPU running": "Hingga {n} vCPU berjalan",
   "Up-to-date": "Terbaru",
   "Update": "Perbarui",
-  "Update Nuphos on this computer to the newest release when nothing is running on it. The update restarts Nuphos on it.": "Perbarui Nuphos di komputer ini ke rilis terbaru saat tidak ada yang berjalan. Pembaruan memulai ulang Nuphos di komputer ini.",
+  "Update Nuphos on this computer when nothing is running on it, and on a computer that runs the Nuphos CLI, also the runtimes installed with npm. An update restarts what it updated.": "Perbarui Nuphos di komputer ini saat tidak ada yang berjalan di sana, serta runtime yang dipasang dengan npm pada komputer yang menjalankan CLI Nuphos. Pembaruan memulai ulang bagian yang diperbarui.",
   "Update and restart": "Perbarui dan mulai ulang",
   "Update available": "Pembaruan tersedia",
   "Update failed": "Pembaruan gagal",

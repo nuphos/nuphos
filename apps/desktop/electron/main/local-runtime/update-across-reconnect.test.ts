@@ -75,6 +75,7 @@ test('a CLI host does not update itself mid-turn after its tunnel reconnects (#5
     () => {
       /* No status card here. */
     },
+    undefined,
     {
       NUPHOS_AGENT_HOME: home,
       NUPHOS_CLI_VERSION: '0.30.0',
