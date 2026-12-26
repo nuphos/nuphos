@@ -9,6 +9,7 @@ import {
 import { noteAdoptedTriggerTurn, takeAdoptedTriggerTurn } from './runtime-handoff-store'
 import { endAutonomousTranscriptAfterLoss } from './session-reattach'
 
+import type { ClaudeCodeAutonomousUpdate } from './autonomous-session-observer'
 import type { OpenAbSessionUpdate } from './openab-acp-client'
 import type { OpenAbPermissionHandler } from './openab-acp-session'
 import type { TeamSession } from './team-openab-runtime'
@@ -222,7 +223,7 @@ describe('autonomous Claude session observation', () => {
   })
 
   test('runtime idle cannot be overridden by late tools, including missing terminal updates', async () => {
-    const seen: OpenAbSessionUpdate[] = []
+    const seen: ClaudeCodeAutonomousUpdate['update'][] = []
 
     setClaudeCodeAutonomousUpdateHandler((event) => {
       seen.push(event.update)
@@ -249,7 +250,7 @@ describe('autonomous Claude session observation', () => {
   })
 
   test('a Codex turn starts only on runtime active, even before any content', async () => {
-    const seen: OpenAbSessionUpdate[] = []
+    const seen: ClaudeCodeAutonomousUpdate['update'][] = []
 
     setClaudeCodeAutonomousUpdateHandler((event) => {
       seen.push(event.update)

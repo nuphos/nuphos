@@ -28,7 +28,7 @@ export type ClaudeCodeAutonomousContext = {
 }
 
 export type ClaudeCodeAutonomousUpdate = ClaudeCodeAutonomousContext & {
-  update: OpenAbSessionUpdate
+  update: OpenAbSessionUpdate | { kind: 'adopted' }
 }
 
 export type ClaudeCodeAutonomousPermission = ClaudeCodeAutonomousContext & {
@@ -72,7 +72,7 @@ function autonomousContext(session: TeamSession): ClaudeCodeAutonomousContext {
   }
 }
 
-function autonomousUpdate(session: TeamSession, update: OpenAbSessionUpdate) {
+function autonomousUpdate(session: TeamSession, update: ClaudeCodeAutonomousUpdate['update']) {
   return { ...autonomousContext(session), update }
 }
 
@@ -157,7 +157,7 @@ function logHandlerError(error: unknown, session: TeamSession): void {
 
 export async function invokeUpdateHandler(
   session: TeamSession,
-  update: OpenAbSessionUpdate,
+  update: ClaudeCodeAutonomousUpdate['update'],
 ): Promise<void> {
   if (!(await attachmentIsCurrent(session))) {
     evictStaleSession(session)

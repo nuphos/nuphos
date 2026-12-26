@@ -19,6 +19,8 @@ export type RuntimeHandoff = {
   humanTurn?: boolean
   /** Crash recovery must never start a fresh session or replace a newer turn. */
   abandonedStreamId?: string
+  /** A turn was open when its replica let go; absent when only background work was left. */
+  turnOpen?: boolean
   /** Where the session ran, so an offline computer is waited for instead of tried. */
   runtimeUrl?: string
   /** When the carried turn began, if only Triggers began it, so its normal end stays quiet. */
@@ -27,6 +29,10 @@ export type RuntimeHandoff = {
 
 export const runtimeHandoffField = (handoff: Pick<RuntimeHandoff, 'teamId' | 'conversationId'>) =>
   `${handoff.teamId}:${handoff.conversationId}`
+
+/** A turn whose output this replica carries: a prompt's own, or a transcript left open. */
+export const sessionTurnOpen = (session: TeamSession): boolean =>
+  session.activeTurn?.cancelled === false || session.autonomousTranscriptOpen === true
 
 export function sessionHandoff(session: TeamSession): Omit<RuntimeHandoff, 'at'> {
   return {
@@ -38,6 +44,7 @@ export function sessionHandoff(session: TeamSession): Omit<RuntimeHandoff, 'at'>
     // Only a teammate's own turn acts as someone other than the owner.
     humanTurn: Boolean(session.runtime?.env?.NUPHOS_SESSION_ACTOR),
     runtimeUrl: session.endpoint.url,
+    turnOpen: sessionTurnOpen(session),
   }
 }
 
@@ -79,6 +86,32 @@ export async function advertiseRuntimeHandoffs(handoffs: RuntimeHandoff[]): Prom
     count: handoffs.length,
     session_ids: handoffs.map((handoff) => handoff.conversationId).join(','),
   })
+}
+
+/**
+ * Ends a claim: the handoff is removed, or replaced by the one to retry. A
+ * newer handoff written under the same key meanwhile is left alone.
+ */
+export async function settleRuntimeHandoff(
+  key: string,
+  claimed: string,
+  next?: RuntimeHandoff,
+): Promise<boolean> {
+  const settled = await withRedis((redis) =>
+    redis.eval(
+      `if redis.call('HGET', KEYS[1], ARGV[1]) ~= ARGV[2] then return 0 end
+       if ARGV[3] == '' then return redis.call('HDEL', KEYS[1], ARGV[1]) end
+       redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+       return 1`,
+      1,
+      RUNTIME_HANDOFFS_KEY,
+      key,
+      claimed,
+      next ? JSON.stringify(next) : '',
+    ),
+  )
+
+  return settled === 1
 }
 
 /**

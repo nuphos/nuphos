@@ -23,6 +23,7 @@ import {
   publishRuntimeHandoffs,
 } from './runtime-handoff'
 import {
+  HANDOFF_CLAIM_MS,
   HANDOFF_MAX_AGE_MS,
   HANDOFF_SETTLE_MS,
   claimRuntimeHandoffs,
@@ -50,6 +51,7 @@ let hasAttachment = true
 let attachedRuntimeUrl = endpoint.url
 let activeStream: string | null = null
 let restoredOwner = false
+let runtimeState = 'active'
 let emit: (update: OpenAbSessionUpdate) => void = noop
 let acquire: ReturnType<typeof spyOn>
 
@@ -60,6 +62,7 @@ const client = {
 
     return { alive: true }
   },
+  getSessionExecutionState: async () => ({ ...snapshot, state: runtimeState, phase: runtimeState }),
   cancel: noop,
   onSessionUpdate: (_session: string, handler: (update: OpenAbSessionUpdate) => void) => {
     emit = handler
@@ -79,18 +82,19 @@ useRedis({
       hmget: async () => [activeStream, '0', 'actor'],
       get: async () => (activeStream || restoredOwner ? 'live-replica' : null),
       set: async () => 'OK',
-      eval: async (_script: string, _count: number, _key: string, field: string, raw: string) =>
-        stored.get(field) === raw && stored.delete(field) ? 1 : 0,
+      eval: async (_script: string, _count: number, _key: string, ...args: string[]) => {
+        const [field = '', raw, next] = args
+
+        if (stored.get(field) !== raw) return 0
+        if (next) stored.set(field, next)
+        else stored.delete(field)
+
+        return 1
+      },
       hset: async (_key: string, fields: Record<string, string>) => {
         for (const [field, value] of Object.entries(fields)) stored.set(field, value)
 
         return Object.keys(fields).length
-      },
-      hsetnx: async (_key: string, field: string, value: string) => {
-        if (stored.has(field)) return 0
-        stored.set(field, value)
-
-        return 1
       },
     } as never),
 })
@@ -146,6 +150,7 @@ beforeEach(() => {
   attachedRuntimeUrl = endpoint.url
   activeStream = null
   restoredOwner = false
+  runtimeState = 'active'
   loads.length = 0
   persisted.length = 0
   workLost.length = 0
@@ -189,21 +194,20 @@ const snapshot = {
   actions: { send: false, cancel: false, steer: false },
 }
 
+const claim = (now: number) => Array.fromAsync(claimRuntimeHandoffs(now))
+const withClaim = (from: RuntimeHandoff) => ({ ...from, retryAfter: expect.any(Number) })
 const published = () => [...stored.keys()].sort((a, b) => a.localeCompare(b))
 
 test('exactly one replica claims a handoff, and only once the old connection had time to go', async () => {
   const now = Date.now()
 
   stored.set('team:conv', JSON.stringify(handoff(now)))
-  expect(await claimRuntimeHandoffs(now)).toEqual([])
+  expect(await claim(now)).toEqual([])
 
   const later = now + HANDOFF_SETTLE_MS
-  const [first, second] = await Promise.all([
-    claimRuntimeHandoffs(later),
-    claimRuntimeHandoffs(later),
-  ])
+  const [first, second] = await Promise.all([claim(later), claim(later)])
 
-  expect([...first, ...second]).toEqual([handoff(now)])
+  expect([...first, ...second]).toEqual([withClaim(handoff(now))])
 })
 
 test('each claimed handoff is adopted once', async () => {
@@ -321,11 +325,11 @@ test('claims a handoff up to the window and refuses it at the window', async () 
   const inside = handoff(now - HANDOFF_MAX_AGE_MS + 1)
 
   stored.set('team:conv', JSON.stringify(inside))
-  expect(await claimRuntimeHandoffs(now)).toEqual([inside])
+  expect(await claim(now)).toEqual([withClaim(inside)])
   expect(workLost).toEqual([])
 
   stored.set('team:conv', JSON.stringify(handoff(now - HANDOFF_MAX_AGE_MS)))
-  expect(await claimRuntimeHandoffs(now)).toEqual([])
+  expect(await claim(now)).toEqual([])
   expect(workLost).toEqual([{ sessionId: 'conv', reason: 'unreachable' }])
 })
 
@@ -334,7 +338,7 @@ test('a stale handoff is refused once, even when two replicas sweep it together'
 
   stored.set('team:conv', JSON.stringify(handoff(now - HANDOFF_MAX_AGE_MS)))
 
-  const [first, second] = await Promise.all([claimRuntimeHandoffs(now), claimRuntimeHandoffs(now)])
+  const [first, second] = await Promise.all([claim(now), claim(now)])
 
   expect([...first, ...second]).toEqual([])
   expect(workLost).toEqual([{ sessionId: 'conv', reason: 'unreachable' }])
@@ -415,6 +419,7 @@ test('crash adoption saves output replayed inside session/resume, under the dura
       },
     },
   ]
+  runtimeState = 'idle'
   await adoptRuntimeHandoff({ ...handoff(Date.now()), abandonedStreamId: 'dead-stream' })
   await until(() => persisted.length > 0)
   expect(persisted).toEqual([
@@ -425,6 +430,88 @@ test('crash adoption saves output replayed inside session/resume, under the dura
     },
   ])
   expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+})
+
+test('a replica that dies while adopting leaves the handoff to the next one', async () => {
+  const now = Date.now()
+
+  stored.set('team:conv', JSON.stringify(handoff(now - HANDOFF_SETTLE_MS)))
+  // Claimed and never settled: the claiming replica is gone.
+  expect(await claim(now)).toHaveLength(1)
+  expect(await claim(now + HANDOFF_CLAIM_MS / 2)).toEqual([])
+  expect(await claim(now + 2 * HANDOFF_CLAIM_MS)).toHaveLength(1)
+})
+
+test('one adoption at a time is claimed, so a replica that dies holds up no other handoff', async () => {
+  stored.set(
+    'team:a',
+    JSON.stringify({ ...handoff(0), conversationId: 'a', at: Date.now() - 5_000 }),
+  )
+  stored.set(
+    'team:b',
+    JSON.stringify({ ...handoff(0), conversationId: 'b', at: Date.now() - 5_000 }),
+  )
+  const waiting: boolean[] = []
+
+  await adoptRuntimeHandoffs(async () => {
+    waiting.push([...stored.values()].some((raw) => !JSON.parse(raw).retryAfter))
+  })
+
+  expect(waiting).toEqual([true, false])
+  expect(stored.size).toBe(0)
+})
+
+for (const record of [{ abandonedStreamId: 'dead-stream' }, { turnOpen: true }]) {
+  const kind = Object.keys(record)[0]
+
+  test(`an adopted turn that has said nothing yet is carried from the start (${kind})`, async () => {
+    await adoptRuntimeHandoff({ ...handoff(Date.now()), ...record })
+
+    // Its run holds the lease a crash is noticed by, and the open transcript is
+    // what shutdown hands on.
+    expect(getLocalActiveAgentRun('owner', 'conv')).not.toBeNull()
+    expect(sessionsByConversation.get('team:conv')?.autonomousTranscriptOpen).toBe(true)
+
+    emit({
+      kind: 'agent',
+      update: {
+        kind: 'runtime-state',
+        snapshot: { schemaVersion: 2, state: 'idle', phase: 'idle' },
+      },
+    })
+    await until(() => getLocalActiveAgentRun('owner', 'conv') === null)
+
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+    expect(persisted).toEqual([])
+  })
+
+  test(`a turn that ended while no replica was attached tells the conversation (${kind})`, async () => {
+    runtimeState = 'idle'
+    await adoptRuntimeHandoff({ ...handoff(Date.now()), ...record })
+    await until(() => persisted.length > 0)
+
+    expect(persisted).toEqual([
+      {
+        sessionId: 'conv',
+        userId: 'owner',
+        parts: [
+          expect.objectContaining({
+            type: 'turn-interrupted',
+            message: expect.stringContaining('the end of its reply is missing'),
+          }),
+        ],
+      },
+    ])
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+  })
+}
+
+test('an adopted session with no open turn, only background work, opens none', async () => {
+  runtimeState = 'idle'
+  await adoptRuntimeHandoff({ ...handoff(Date.now()), turnOpen: false })
+
+  expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+  expect(persisted).toEqual([])
 })
 
 test('crash adoption skips a conversation moved away from its attachment', async () => {
@@ -657,9 +744,7 @@ test('a handoff retained after an offline failure is refused at the age limit', 
     throw new AppError(409, 'runtime_offline', 'offline')
   })
   expect(stored.has('team:conv')).toBe(true)
-  const claimed = await claimRuntimeHandoffs(now + HANDOFF_MAX_AGE_MS)
-
-  expect(claimed).toEqual([])
+  expect(await claim(now + HANDOFF_MAX_AGE_MS)).toEqual([])
   expect(stored.has('team:conv')).toBe(false)
   expect(workLost).toEqual([{ sessionId: 'conv', reason: 'unreachable' }])
 })
