@@ -221,7 +221,7 @@ test('viewers and former team members cannot resolve a question', async () => {
   expect(statusOf('question-1')).toBe('open')
 })
 
-test('a task acting for the person can neither answer nor resolve their question', async () => {
+test('an agent token can neither answer nor resolve its person’s question', async () => {
   agentToken = true
   expect((await resolve()).status).toBe(403)
   expect((await post('question-1/answer', { choices: ['Left'] })).status).toBe(403)

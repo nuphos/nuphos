@@ -10,6 +10,7 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { agent } from './router'
 
 import type { ArchiveActor, ArchiveUnit } from '@/lib/agent/db/archive'
+import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 
 const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const caller = 'bbbbbbbbbbbbbbbbbbbbbbbb'
@@ -20,15 +21,14 @@ let participantIds = [caller]
 let moved: ArchiveUnit = { sessionIds: [] }
 const calls: [string, boolean][] = []
 const actors: ArchiveActor[] = []
-let agentRun = false
-let agentToken = false
+const agentToken: CliTokenPrincipal = { id: 'k1', kind: 'agent', name: 'Deploy' }
+let cliToken: CliTokenPrincipal | undefined
 const memberCalls: [string, string, boolean][] = []
 
 useIdentity({
   authenticateToken: async () => ({
     user: { id: caller },
-    ...(agentRun ? { agentRun } : {}),
-    ...(agentToken ? { cliToken: { kind: 'agent', id: 'agent-token' } } : {}),
+    ...(cliToken ? { cliToken } : {}),
   }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
@@ -72,8 +72,7 @@ beforeEach(() => {
   memberCalls.length = 0
   cleaned.length = 0
   actors.length = 0
-  agentRun = false
-  agentToken = false
+  cliToken = undefined
   stopped.length = 0
 })
 const archive = (sessionId: string, archived: unknown) =>
@@ -141,15 +140,33 @@ test("someone else's group chat is left, not archived, and a Task they are not i
   expect(memberCalls).toEqual([])
 })
 
-test('records who archived and restored it: the owner, or an agent run with their token', async () => {
+const recorded: [string, CliTokenPrincipal | undefined, ArchiveActor][] = [
+  ['a sign-in session', undefined, { source: 'user', userId: caller }],
+  [
+    'a personal token',
+    { id: 'k2', kind: 'personal', name: 'Laptop' },
+    { source: 'user', userId: caller },
+  ],
+  ['an agent token', agentToken, { source: 'agent_run', userId: caller, agentTokenId: 'k1' }],
+]
+
+test.each(recorded)('records that %s archived and restored it', async (_who, token, actor) => {
+  cliToken = token
   await archive('s1', true)
-  agentRun = true
   await archive('s1', false)
 
-  expect(actors).toEqual([
-    { source: 'user', userId: caller },
-    { source: 'agent_run', userId: caller },
+  expect(calls).toEqual([
+    ['s1', true],
+    ['s1', false],
   ])
+  expect(actors).toEqual([actor, actor])
+})
+
+test('a Bot’s token does not archive, so nothing is recorded', async () => {
+  cliToken = { ...agentToken, botSessionId: 'bot' }
+
+  expect((await archive('s1', true)).status).toBe(403)
+  expect(actors).toEqual([])
 })
 
 test("stops the turns of a person's archive, with what was archived along with it", async () => {
@@ -161,9 +178,9 @@ test("stops the turns of a person's archive, with what was archived along with i
 
 test('leaves a turn running when an agent token archives, or restoring', async () => {
   moved = { sessionIds: ['s1'] }
-  agentToken = true
+  cliToken = agentToken
   await archive('s1', true)
-  agentToken = false
+  cliToken = undefined
   await archive('s1', false)
 
   expect(stopped).toEqual([])

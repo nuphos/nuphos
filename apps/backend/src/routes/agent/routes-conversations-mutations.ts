@@ -148,7 +148,7 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
     (await archiveConversationAs(
       conversation,
       {
-        source: c.get('agentRun') ? 'agent_run' : 'user',
+        source: isAgentCredential(cliToken) ? 'agent_run' : 'user',
         userId,
         ...(cliToken?.kind === 'agent' ? { agentTokenId: cliToken.id } : {}),
       },

@@ -8,11 +8,11 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import type * as dbActual from '@/lib/db'
 
 /**
- * An agent token or an agent run acts as its person, but whether one of the
- * person's connections is their own or shared with the whole team is the
- * person's to choose, and so is approving or rejecting a permission change.
- * These go through the real app and auth middleware, so a connection kind
- * added later, or a rule that stops matching, fails here.
+ * An agent token acts as its person, but whether one of the person's
+ * connections is their own or shared with the whole team is the person's to
+ * choose, and so is approving or rejecting a permission change. These go
+ * through the real app and auth middleware, so a connection kind added later,
+ * or a rule that stops matching, fails here.
  */
 const USER = '64b5f1c2e4b0a1d2c3e4f5ab'
 const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
@@ -71,40 +71,36 @@ const call = async (method: string, path: string, token: string) => {
 
 const refused = { status: 403, code: 'cli_token_forbidden' }
 
-describe('agent tokens and runs leave a connection’s sharing to its person', () => {
+describe('agent tokens leave a connection’s sharing to its person', () => {
   test('the app serves an access route for every connection kind', () => {
     expect(accessRoutes.length).toBeGreaterThanOrEqual(30)
     expect(accessRoutes).toContain('/teams/:teamId/aws-accounts/:accountId/access')
     expect(accessRoutes).toContain('/teams/:teamId/onprem-clusters/:clusterId/member-access')
   })
 
-  for (const token of ['agent']) {
-    test.each(accessRoutes)(`${token}: PUT %s is refused`, async (route) => {
-      expect(await call('PUT', pathOf(route), token)).toEqual(refused)
-    })
+  test.each(accessRoutes)('an agent token cannot reach PUT %s', async (route) => {
+    expect(await call('PUT', pathOf(route), 'agent')).toEqual(refused)
+  })
 
-    test.each(accessRoutes)(`${token}: GET %s stays open`, async (route) => {
-      expect((await call('GET', pathOf(route), token)).code).not.toBe('cli_token_forbidden')
-    })
-  }
+  test.each(accessRoutes)('an agent token still reaches GET %s', async (route) => {
+    expect((await call('GET', pathOf(route), 'agent')).code).not.toBe('cli_token_forbidden')
+  })
 
   test.each(accessRoutes)('a personal token still reaches PUT %s', async (route) => {
     expect((await call('PUT', pathOf(route), 'personal')).code).not.toBe('cli_token_forbidden')
   })
 })
 
-describe('agent tokens and runs leave permission changes to their person', () => {
-  for (const token of ['agent']) {
-    test.each(proposals)(`${token}: POST %s is refused`, async (path) => {
-      expect(await call('POST', path, token)).toEqual(refused)
-    })
+describe('agent tokens leave permission changes to their person', () => {
+  test.each(proposals)('an agent token cannot reach POST %s', async (path) => {
+    expect(await call('POST', path, 'agent')).toEqual(refused)
+  })
 
-    test(`${token}: reading a proposal stays open`, async () => {
-      const path = `/teams/${TEAM}/permission-grant-proposals/${BINDING}`
+  test('an agent token still reads a proposal', async () => {
+    const path = `/teams/${TEAM}/permission-grant-proposals/${BINDING}`
 
-      expect((await call('GET', path, token)).code).not.toBe('cli_token_forbidden')
-    })
-  }
+    expect((await call('GET', path, 'agent')).code).not.toBe('cli_token_forbidden')
+  })
 
   test.each(proposals)('a personal token still reaches POST %s', async (path) => {
     expect((await call('POST', path, 'personal')).code).not.toBe('cli_token_forbidden')
