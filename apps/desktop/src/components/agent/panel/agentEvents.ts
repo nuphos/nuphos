@@ -4,7 +4,13 @@ import { rememberTerminalRuntimeStream } from '../../../lib/runtimeWakeup'
 
 import { applyStreamEvent } from './agentEventsApply'
 import { handleSseControlFrame } from './agentEventsSse'
-import { adoptSideStream, dispatchedDraft, failQueued, takeSideSend } from './queuedAutoSend'
+import {
+  adoptSideStream,
+  dispatchedDraft,
+  failQueued,
+  showQueued,
+  takeSideSend,
+} from './queuedAutoSend'
 import { provesStored } from './sessionActions'
 import { normalizeAgentError } from './stall'
 import { observeTurnUnread } from './turnUnread'
@@ -39,9 +45,19 @@ export function followSideSend(
 ) {
   const evType = ev.type as string | undefined
   const tabId = takeSideSend(streamId)
-
-  if (!tabId || !evType || evType === 'queued' || evType === 'end') return
   const draft = dispatchedDraft(streamId)
+
+  // The tab sent this as its own turn, then attached to another client's (#8240).
+  if (evType === 'queued' && draft) {
+    ctx.setTabs((tabs) =>
+      tabs.map((t) => {
+        const messages = t.messages.filter((m) => m.id !== draft.id)
+
+        return messages.length < t.messages.length ? showQueued({ ...t, messages }, draft) : t
+      }),
+    )
+  }
+  if (!tabId || !evType || evType === 'queued' || evType === 'end') return
 
   // Not queued: the message stays in the strip with why, to be sent again (#5951).
   if (SIDE_SEND_FAILED.has(evType)) {
