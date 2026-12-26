@@ -1,5 +1,4 @@
 {
-  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "Tous les utilisateurs et équipes Zeabur accessibles avec le même jeton d’API sont également déconnectés. Vous pourrez le reconnecter plus tard.",
   "\"{domain}\" will stop serving this Pages project.": "« {domain} » ne servira plus ce projet Pages.",
   "\"{key}\" will be permanently deleted.": "« {key} » sera définitivement supprimé.",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "« {name} » et tous ses panneaux, instantanés et alertes seront définitivement supprimés.",
@@ -1913,6 +1912,7 @@
   "Event source mappings ({n})": "Mappages de sources d’événements ({n})",
   "Events": "Événements",
   "Events & Callbacks → Encryption Strategy, showing the Encrypt Key": "Events & Callbacks → Encryption Strategy, avec l’Encrypt Key affichée",
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "Tous les utilisateurs et équipes Zeabur accessibles avec le même jeton d’API sont également déconnectés. Vous pourrez le reconnecter plus tard.",
   "Every connected provider failed to respond. Check the error chips above, or retry.": "Aucun fournisseur connecté n’a répondu. Consultez les erreurs ci-dessus ou réessayez.",
   "Every day": "Tous les jours",
   "Every device except this one will need to sign in again.": "Tous les appareils, sauf celui-ci, devront se reconnecter.",

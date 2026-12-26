@@ -1,5 +1,4 @@
 {
-  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "Semua pengguna dan tim Zeabur yang dijangkau token API yang sama juga diputus. Anda dapat menghubungkannya lagi nanti.",
   "\"{domain}\" will stop serving this Pages project.": "\"{domain}\" akan berhenti melayani proyek Pages ini.",
   "\"{key}\" will be permanently deleted.": "\"{key}\" akan dihapus secara permanen.",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "\"{name}\" beserta semua panel, snapshot, dan peringatannya akan dihapus secara permanen.",
@@ -1913,6 +1912,7 @@
   "Event source mappings ({n})": "Pemetaan sumber peristiwa ({n})",
   "Events": "Peristiwa",
   "Events & Callbacks → Encryption Strategy, showing the Encrypt Key": "Events & Callbacks → Encryption Strategy, menampilkan Encrypt Key",
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "Semua pengguna dan tim Zeabur yang dijangkau token API yang sama juga diputus. Anda dapat menghubungkannya lagi nanti.",
   "Every connected provider failed to respond. Check the error chips above, or retry.": "Semua penyedia yang terhubung gagal merespons. Periksa chip error di atas, atau coba lagi.",
   "Every day": "Setiap hari",
   "Every device except this one will need to sign in again.": "Semua perangkat kecuali perangkat ini harus masuk lagi.",

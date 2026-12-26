@@ -1,5 +1,4 @@
 {
-  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "同じ API トークンでアクセスできる Zeabur のユーザーとチームもすべて接続解除されます。あとで再接続できます。",
   "\"{domain}\" will stop serving this Pages project.": "「{domain}」はこの Pages プロジェクトを配信しなくなります。",
   "\"{key}\" will be permanently deleted.": "「{key}」は完全に削除されます。",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "「{name}」とそのすべてのパネル、スナップショット、アラートは完全に削除されます。",
@@ -1913,6 +1912,7 @@
   "Event source mappings ({n})": "イベントソースマッピング（{n}）",
   "Events": "イベント",
   "Events & Callbacks → Encryption Strategy, showing the Encrypt Key": "Events & Callbacks → Encryption Strategy（Encrypt Key が表示された画面）",
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "同じ API トークンでアクセスできる Zeabur のユーザーとチームもすべて接続解除されます。あとで再接続できます。",
   "Every connected provider failed to respond. Check the error chips above, or retry.": "接続済みのすべてのプロバイダから応答がありませんでした。上のエラー表示を確認するか、再試行してください。",
   "Every day": "毎日",
   "Every device except this one will need to sign in again.": "このデバイス以外のすべてのデバイスで再度サインインが必要になります。",

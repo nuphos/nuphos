@@ -1,5 +1,4 @@
 {
-  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "ผู้ใช้และทีม Zeabur ทั้งหมดที่เข้าถึงได้ด้วยโทเค็น API เดียวกันจะถูกยกเลิกการเชื่อมต่อด้วย คุณเชื่อมต่อใหม่ได้ภายหลัง",
   "\"{domain}\" will stop serving this Pages project.": "\"{domain}\" จะหยุดให้บริการโปรเจกต์ Pages นี้",
   "\"{key}\" will be permanently deleted.": "\"{key}\" จะถูกลบอย่างถาวร",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "\"{name}\" รวมถึงแผง สแนปช็อต และการแจ้งเตือนทั้งหมดจะถูกลบอย่างถาวร",
@@ -1913,6 +1912,7 @@
   "Event source mappings ({n})": "การแมปแหล่งเหตุการณ์ ({n})",
   "Events": "เหตุการณ์",
   "Events & Callbacks → Encryption Strategy, showing the Encrypt Key": "Events & Callbacks → Encryption Strategy ที่แสดง Encrypt Key",
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "ผู้ใช้และทีม Zeabur ทั้งหมดที่เข้าถึงได้ด้วยโทเค็น API เดียวกันจะถูกยกเลิกการเชื่อมต่อด้วย คุณเชื่อมต่อใหม่ได้ภายหลัง",
   "Every connected provider failed to respond. Check the error chips above, or retry.": "ผู้ให้บริการที่เชื่อมต่อทั้งหมดไม่ตอบสนอง ตรวจสอบป้ายข้อผิดพลาดด้านบน หรือลองอีกครั้ง",
   "Every day": "ทุกวัน",
   "Every device except this one will need to sign in again.": "อุปกรณ์ทุกเครื่องยกเว้นเครื่องนี้จะต้องลงชื่อเข้าใช้อีกครั้ง",

@@ -1,5 +1,4 @@
 {
-  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "同一 API 令牌可访问的所有 Zeabur 用户和团队也会一并断开连接。你可以稍后重新连接。",
   "\"{domain}\" will stop serving this Pages project.": "“{domain}”将不再为此 Pages 项目提供服务。",
   "\"{key}\" will be permanently deleted.": "“{key}”将被永久删除。",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "“{name}”及其所有面板、快照和告警将被永久删除。",
@@ -1913,6 +1912,7 @@
   "Event source mappings ({n})": "事件源映射（{n}）",
   "Events": "事件",
   "Events & Callbacks → Encryption Strategy, showing the Encrypt Key": "Events & Callbacks → Encryption Strategy，显示 Encrypt Key",
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "同一 API 令牌可访问的所有 Zeabur 用户和团队也会一并断开连接。你可以稍后重新连接。",
   "Every connected provider failed to respond. Check the error chips above, or retry.": "所有已连接的提供方都未响应。请查看上方的错误标签，或重试。",
   "Every day": "每天",
   "Every device except this one will need to sign in again.": "除此设备外，所有设备都需要重新登录。",
