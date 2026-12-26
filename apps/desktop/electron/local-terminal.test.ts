@@ -91,9 +91,14 @@ test(
     await ttyReady
     sessions.resize(owner, id, 101, 37)
     const resized = waitForOutput(emitter, '37 101')
+    // The macOS runner has answered with the old size right after a resize, so
+    // one question can be too early: ask until the new size shows.
+    const askSize = () => sessions.input(owner, id, 'stty size\r')
 
-    sessions.input(owner, id, 'stty size\r')
-    await resized
+    askSize()
+    const askAgain = setInterval(askSize, 500)
+
+    await resized.finally(() => clearInterval(askAgain))
     sessions.input(owner, id, 'sleep 30\r')
     for (let attempt = 0; attempt < 30; attempt++) {
       if (sessions.processes(owner).some((process) => process.name === 'sleep')) break
