@@ -2,12 +2,14 @@
 import '@/routes/agent'
 
 import { beforeEach, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
+import { useDb } from '@/lib/test/doubles/db'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
@@ -47,6 +49,12 @@ let refuseRun: AppError | undefined
 let carried: PendingUserMessage[]
 let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
+// Only a real-looking team id is looked up; 't1' never is.
+useDb({
+  db: () => ({
+    collection: () => ({ findOne: async () => ({ encryption: { state: 'on' } }) }),
+  }),
+})
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
   createMessageMetadata: async (userId, _source, _device, cliToken) =>
@@ -888,5 +896,23 @@ describe('nuphos_ask the runtime refuses for now', () => {
       status: 'failed',
     })
     expect(requeued).toEqual([])
+  })
+})
+
+describe('nuphos_ask in an end-to-end encrypted team', () => {
+  test('takes no message that was not sealed', async () => {
+    const teamId = new ObjectId().toHexString()
+
+    stored = null
+    const pending = nuphosAsk({ prompt: 'Fix the importer', team_id: teamId }, ctx)
+
+    // A turn that does start is let finish, so the failure shows what started.
+    await Bun.sleep(50)
+    finishRun()
+    const result = await pending
+
+    expect(result.isError).toBe(true)
+    expect(claims).toEqual([])
+    expect(runs).toEqual([])
   })
 })

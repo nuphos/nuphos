@@ -17,6 +17,7 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { plaintextRefused } from '@/lib/team-encryption'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
 import { FULL_ACCESS_REFUSED } from '@/routes/mcp/bot-scope'
@@ -170,6 +171,9 @@ export async function nuphosAsk(
     : undefined
 
   const renderedText = `${prompt}${contextBlock}`
+  const unsealed = await plaintextRefused(teamId, renderedText)
+
+  if (unsealed) return toolError(unsealed)
   // The caller's own request, made through their MCP client: attributed to them.
   // Resolved before the claim below, which nothing would release if this threw.
   const attribution = await attribute(ctx)
@@ -216,9 +220,8 @@ export async function nuphosAsk(
     },
   ]
 
-  // runAgentForTrigger drives its own AbortController, so a dropped HTTP
-  // connection does not cancel the run: it finishes and persists, and
-  // nuphos_check can retrieve the answer.
+  // runAgentForTrigger drives its own AbortController, so a dropped HTTP connection
+  // does not cancel the run: it finishes and persists, for nuphos_check to retrieve.
   // The claim is released however the run ends, also when it fails to start.
   const run = (async () => {
     try {
