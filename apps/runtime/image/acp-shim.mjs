@@ -23,7 +23,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
-  copilotHeldCalls,
   copilotMcpNames,
   copilotMcpServers,
   copilotOffers,
@@ -239,10 +238,11 @@ export const PROVIDERS = {
     shared: ['.copilot'],
     instruct: null,
     serialPrompts: true,
-    refuse: copilotRefusal,
-    mcpServers: (_env, servers) => copilotMcpServers(servers),
-    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
-    unsent: copilotHeldCalls,
+    refuse: (message) => {
+      copilotMcpServers(message)
+      return copilotRefusal(message)
+    },
+    offers: (message) => copilotMcpNames(copilotOffers(message)),
   },
   omp: {
     name: 'Oh My Pi',
@@ -805,9 +805,7 @@ export function runShim({
         void restarting.catch(() => onExit(code ?? 1))
         return
       }
-      spec.unsent?.().forEach(fromAgent)
-      // Exiting drops what the output pipe has not taken yet.
-      if (!signal) return void output.write('', () => onExit(code ?? 1))
+      if (!signal) return onExit(code ?? 1)
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -847,7 +845,7 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(message, fromAgent) ?? [message]
+      const messages = spec.offers?.(message) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1228,8 +1226,7 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
-    // An agent that has another name for a server gets the list the hook returns.
-    params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
