@@ -82,7 +82,7 @@ test('no text or translation calls a computer a cloud computer', () => {
   assert.deepEqual(found, [])
 })
 
-// One spelling per term in Traditional and Simplified Chinese (shared glossary 1.0.2).
+// One spelling per term in Traditional and Simplified Chinese.
 const AVOIDED: Record<string, { 'zh-TW': RegExp; 'zh-CN': RegExp }> = {
   'group chat': { 'zh-TW': /群聊|群組對話|群组聊天/u, 'zh-CN': /群组聊天|群组对话|群組聊天/u },
   photo: { 'zh-TW': /照片/u, 'zh-CN': /相片/u },
