@@ -124,15 +124,9 @@ notification it posted. In Auto Mode, **Allow once** and **Reject** appear there
 and only the person whose message started the turn can use them.
 
 When a message in a connected channel wakes a Bot in Auto Mode, nobody is asked
-in Slack. What happens to a step that needs approval depends on who connected
-the channel:
-
-- **The Bot's owner connected it**: Nuphos asks the owner in the
-  [Inbox](/use/desktop-tour#inbox) and waits up to 2 minutes. Without an answer,
-  the step isn't run.
-- **Someone else connected it**: the step isn't run, and the Bot is told so it
-  can say what it skipped. To run the step, the owner can ask the Bot in its chat
-  in Nuphos and approve it there.
+to approve a step, whoever connected the channel. The step isn't run, and the Bot
+is told so it can say what it skipped. To run the step, the owner can ask the Bot
+in its chat in Nuphos and approve it there.
 
 Files and screenshots posted in the channel reach the Bot with the message,
 up to 25 MB each and 50 MB per message.
