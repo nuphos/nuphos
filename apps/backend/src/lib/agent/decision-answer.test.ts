@@ -584,6 +584,23 @@ test("a teammate's answer to a computer card wakes only the Task it was asked in
   expect(turns.map((turn) => turn.session)).toEqual(['bot'])
 })
 
+test("an agent's answer to a computer card wakes only the Task it was asked in", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor,
+    byAgent: true,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session)).toEqual(['bot'])
+})
+
 test('only the asking conversation keeps the full card when the answer outlives the loaded history', async () => {
   const body = `${'x'.repeat(600)}private tail`
 
