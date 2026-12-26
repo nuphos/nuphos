@@ -9,7 +9,7 @@ import { verifyTencentRole, tencentOidcInfo } from '@/lib/byos/tencent'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
-import { assertMayBindRole, canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
+import { assertMayBindRole, isPrivateToAnother, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
 import { createRouter } from '@/routes/registry/router'
 import { tencentAccountRouter } from '@/routes/tencent-accounts-scoped'
@@ -84,7 +84,7 @@ router.handle(
       const heldById = bindings.some(
         (binding) =>
           /uin\/(\d+):role\//.exec(binding.roleArn)?.[1] === uin &&
-          !canRequestUseBinding(c, binding.access),
+          isPrivateToAnother(c, binding.access),
       )
 
       if (heldById) {
