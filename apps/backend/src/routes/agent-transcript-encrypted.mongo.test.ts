@@ -108,6 +108,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     [{ type: 'text', text: 'fictional words' }],
     [{ type: 'reasoning', text: 'fictional words' }],
     [{ type: 'data-steering', data: { text: 'fictional words' } }],
+    [{ type: 'data-steering', data: { text: SEALED, upload: { files: ['fictional.txt'] } } }],
+    [{ type: 'file', mediaType: 'text/plain', filename: 'fictional.txt', url: 'data:,x' }],
+    [{ type: 'data-attachment', data: { filename: 'fictional.txt' } }],
+    [{ type: 'local-file', path: '/fictional/notes.txt' }],
+    [{ type: 'memory-ingest', text: 'fictional note' }],
+    [{ type: 'turn-interrupted', reason: 'error', message: 'fictional message' }],
   ])('refuses plaintext %o and stores nothing', async (part) => {
     expect(await upload(ENCRYPTED, [part])).toEqual({ status: 409, stored: 0, conversation: 0 })
   })
@@ -115,7 +121,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
   test('takes sealed text, and plaintext from a team that does not encrypt', async () => {
     const stored = { status: 200, stored: 1, conversation: 1 }
 
-    expect(await upload(ENCRYPTED, [{ type: 'text', text: SEALED }])).toEqual(stored)
+    const sealed = [
+      { type: 'step-start' },
+      { type: 'text', text: SEALED },
+      { type: 'tool-Bash', toolCallId: 'c', state: 'output-available', input: {}, output: 'x' },
+      { type: 'memory-provenance', id: 'p', personalIds: [], teamIds: [] },
+    ]
+
+    expect(await upload(ENCRYPTED, sealed)).toEqual(stored)
     expect(await upload(PLAIN, [{ type: 'text', text: 'fictional words' }])).toEqual(stored)
   })
 })
