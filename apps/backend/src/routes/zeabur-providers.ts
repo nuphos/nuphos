@@ -119,14 +119,18 @@ router.handle(
   },
 )
 
-router.handle('teams.zeaburProjects.list', async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const projects = await listZeaburProjects(await getZeaburHandle(teamId, getZeaburIdParam(c)))
+router.handle(
+  'teams.zeaburProjects.list',
+  requireTeamRole('ADMINISTRATOR', 'EDITOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const projects = await listZeaburProjects(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 
-  return c.json({ projects })
-})
+    return c.json({ projects })
+  },
+)
 
-router.handle('teams.zeaburServers.list', async (c) => {
+router.handle('teams.zeaburServers.list', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const servers = await listZeaburServers(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 

@@ -25,6 +25,7 @@ useDb({
 })
 // Past the check, each tool goes on to send; that is all these tests need to see.
 const spies = [
+  spyOn(threadBridge, 'createAgentThread'),
   spyOn(threadBridge, 'sendAgentThreadMessage'),
   spyOn(taskReports, 'reportTask'),
   spyOn(agentDb, 'getConversationBySessionId'),
@@ -41,6 +42,10 @@ const report = async (summary: string, data?: Record<string, unknown>) =>
     { toolCallId: 't', messages: [] },
   )
 const calls: Record<string, (text: string) => Promise<unknown>> = {
+  create_thread: async (prompt) =>
+    threadToolModule({ publish: async () => {} })
+      .handlers(ctx as PreviewToolContext)
+      .create_thread?.({ label: 'x', title: 'x', prompt }),
   send_message_to_thread: async (prompt) =>
     threadToolModule({ publish: async () => {} })
       .handlers(ctx as PreviewToolContext)
