@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { useOauthStore } from '@/lib/test/doubles/oauth-store'
+import { createRouter } from '@/routes/registry/router'
 
 let registeredName: string | null | undefined
 
@@ -14,9 +15,11 @@ useOauthStore({
 })
 
 const { registerOauthRegisterRoute } = await import('./register')
-const app = new Hono()
+const router = createRouter('/oauth', new Hono())
 
-registerOauthRegisterRoute(app)
+registerOauthRegisterRoute(router)
+
+const app = router.mount()
 
 test('trims control characters and caps the client name length', async () => {
   const response = await app.request('/register', {

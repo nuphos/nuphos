@@ -29,14 +29,13 @@ import { verifyAccessToken } from '@/lib/oauth/tokens'
 import { botIsLive } from '@/routes/mcp/bot-scope'
 import { subscribeMcpSession } from '@/routes/mcp/notifications'
 import { toolsForContext } from '@/routes/mcp/tools'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentClientMeta } from '@/lib/agent/db'
-import type { AuthVariables } from '@/middleware/auth'
+import type { McpVariables } from '@/routes/mcp/types'
 import type { MiddlewareHandler } from 'hono'
 
 // ─── HTTP route ─────────────────────────────────────────────────────────────
-
-type McpVariables = AuthVariables & { mcpOauthClientId: string | undefined }
 
 // MCP resource-server auth. On a missing/invalid token we emit the RFC 9728
 // `WWW-Authenticate` challenge pointing at our Protected Resource Metadata, so
@@ -105,11 +104,11 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
 }
 
 export function createMcpRoutes(quietMs?: number) {
-  const routes = new Hono<{ Variables: McpVariables }>()
+  const router = createRouter('/mcp', new Hono<{ Variables: McpVariables }>())
 
-  routes.use('*', requireMcpAuth)
+  router.use(requireMcpAuth)
 
-  routes.post('/', async (c) => {
+  router.handle('mcp.create', async (c) => {
     // Attribute the caller: OAuth registration name (Claude Code, Codex, …) is
     // the strongest signal; User-Agent covers the raw-token path.
     const oauthClientId = c.get('mcpOauthClientId')
@@ -139,9 +138,9 @@ export function createMcpRoutes(quietMs?: number) {
     return answerMcp(c, handleMcpHttpPayload(payload, tools), quietMs)
   })
 
-  routes.get('/', subscribeMcpSession)
+  router.handle('mcp.list', subscribeMcpSession)
 
-  return routes
+  return router.mount()
 }
 
 export const mcp = createMcpRoutes()

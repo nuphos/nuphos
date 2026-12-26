@@ -27,6 +27,7 @@ import { zv } from '@/lib/validate'
 import { requireAuth } from '@/middleware/auth'
 import { avatarBodyLimit } from '@/routes/auth'
 import { DEVICE_PAGE_PATH } from '@/routes/device-approval'
+import { createRouter } from '@/routes/registry/router'
 
 import type { Quota } from '@/lib/identity/device-login-quota'
 import type { AuthVariables } from '@/middleware/auth'
@@ -65,9 +66,9 @@ function hashed(value: string): string {
  * kinds may call what is decided in `requireAuth` (`cliTokenDenied`).
  */
 export function createCliAuthRoutes(quota: Quota = redisQuota) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const router = createRouter('/auth', new Hono<{ Variables: AuthVariables }>())
 
-  routes.post('/device', async (c) => {
+  router.handle('auth.device.create', async (c) => {
     const ip = clientIp(c)
 
     if (!(await quota(`device-login:ip:${hashed(ip ?? 'unknown')}`, 20, 3600))) {
@@ -82,7 +83,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     })
   })
 
-  routes.post('/device/token', async (c) => {
+  router.handle('auth.device.token.create', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { deviceCode?: unknown }
     const result = await pollDeviceLogin(body.deviceCode)
 
@@ -101,7 +102,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
   })
 
   // The approval page: what is asking, then the decision. A session only (`cliTokenDenied`).
-  routes.get('/device/approve', requireAuth, async (c) => {
+  router.handle('auth.device.approve.list', requireAuth, async (c) => {
     await deviceGuessQuota(c.get('userId'), quota)
     const pending = await findPendingDeviceLogin(c.req.query('userCode'))
 
@@ -110,16 +111,21 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     return c.json(pending)
   })
 
-  routes.post('/device/approve', requireAuth, zv('json', decisionSchema), async (c) => {
-    await deviceGuessQuota(c.get('userId'), quota)
-    const { userCode, ...decision } = c.req.valid('json')
+  router.handle(
+    'auth.device.approve.create',
+    requireAuth,
+    zv('json', decisionSchema),
+    async (c) => {
+      await deviceGuessQuota(c.get('userId'), quota)
+      const { userCode, ...decision } = c.req.valid('json')
 
-    await decideDeviceLogin(userCode, c.get('user'), decision)
+      await decideDeviceLogin(userCode, c.get('user'), decision)
 
-    return c.json({ ok: true })
-  })
+      return c.json({ ok: true })
+    },
+  )
 
-  routes.get('/cli-tokens', requireAuth, async (c) =>
+  router.handle('auth.cliTokens.list', requireAuth, async (c) =>
     c.json({ tokens: await listCliTokens(c.get('userId')) }),
   )
 
@@ -129,7 +135,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     botSessionId: z.string().min(1).max(100).optional(),
   })
 
-  routes.post('/cli-tokens', requireAuth, zv('json', mintFields), async (c) => {
+  router.handle('auth.cliTokens.create', requireAuth, zv('json', mintFields), async (c) => {
     const input = c.req.valid('json')
 
     if (!(await getTeamMembership(c.get('userId'), input.teamId))) {
@@ -154,7 +160,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     return c.json({ token, cliToken: principal }, 201)
   })
 
-  routes.delete('/cli-tokens/:id', requireAuth, async (c) => {
+  router.handle('auth.cliTokens.delete', requireAuth, async (c) => {
     if (!(await revokeCliToken(c.get('userId'), c.req.param('id')))) {
       throw new AppError(404, 'not_found', 'No such token')
     }
@@ -164,8 +170,8 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
 
   // The calling agent token's own name and avatar. No id in the path: the
   // token can only ever reach itself (`updateAgentProfile` filters by owner too).
-  routes.patch(
-    '/agent-profile',
+  router.handle(
+    'auth.agentProfile.update',
     requireAuth,
     zv('json', z.object({ name: agentFields.name })),
     async (c) =>
@@ -176,7 +182,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
       }),
   )
 
-  routes.put('/agent-profile/avatar', requireAuth, avatarBodyLimit, async (c) =>
+  router.handle('auth.agentProfile.avatar.put', requireAuth, avatarBodyLimit, async (c) =>
     c.json({
       cliToken: await updateAgentProfile(c.get('userId'), ownAgentTokenId(c), {
         avatar: new Uint8Array(await c.req.arrayBuffer()),
@@ -186,7 +192,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
 
   // The owner setting one of their agent tokens' avatar (nuphos.ai/settings/tokens).
   // Agent tokens are refused here by `cliTokenDenied`.
-  routes.put('/cli-tokens/:id/avatar', requireAuth, avatarBodyLimit, async (c) =>
+  router.handle('auth.cliTokens.avatar.put', requireAuth, avatarBodyLimit, async (c) =>
     c.json({
       cliToken: await updateAgentProfile(c.get('userId'), c.req.param('id'), {
         avatar: new Uint8Array(await c.req.arrayBuffer()),
@@ -194,13 +200,13 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     }),
   )
 
-  routes.delete('/cli-tokens/:id/avatar', requireAuth, async (c) =>
+  router.handle('auth.cliTokens.avatar.delete', requireAuth, async (c) =>
     c.json({
       cliToken: await updateAgentProfile(c.get('userId'), c.req.param('id'), { avatar: null }),
     }),
   )
 
-  return routes
+  return router.mount()
 }
 
 function ownAgentTokenId(c: Context<{ Variables: AuthVariables }>): string {

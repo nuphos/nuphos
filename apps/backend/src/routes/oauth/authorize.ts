@@ -14,11 +14,12 @@ import { consentPage, mfaPage, oneClickConsentPage } from '@/routes/oauth/consen
 import { CONSENT_TOKEN_TTL_SEC, consentPageHeaders, escapeHtml } from '@/routes/oauth/shared'
 
 import type { NuphosUser } from '@/lib/identity/types'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { BlankEnv } from 'hono/types'
 
-export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
+export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>) {
   // GET /oauth/authorize — render consent + login.
-  oauthRoutes.get('/authorize', async (c) => {
+  router.handle('oauth.authorize.list', async (c) => {
     const q = c.req.query()
     const validation = await validateAuthorize({
       responseType: q.response_type ?? '',
@@ -76,7 +77,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
   })
 
   // POST /oauth/authorize/email — send the OTP to the entered address.
-  oauthRoutes.post('/authorize/email', async (c) => {
+  router.handle('oauth.authorize.email.create', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null
     const email = typeof body?.email === 'string' ? body.email : ''
 
@@ -92,7 +93,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
   })
 
   // POST /oauth/authorize — verify OTP, mint the code, redirect back.
-  oauthRoutes.post('/authorize', async (c) => {
+  router.handle('oauth.authorize.create', async (c) => {
     const form = await c.req.parseBody()
     const get = (k: string) => (typeof form[k] === 'string' ? (form[k] as string) : '')
 
