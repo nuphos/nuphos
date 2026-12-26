@@ -57,6 +57,7 @@ let acquire: ReturnType<typeof spyOn>
 let workLost: string | null = null
 let retracted = false
 let alive = true
+let restoreFails = false
 
 useAgentDb({
   getConversationPreviewAttachment: async () => attachment,
@@ -64,6 +65,7 @@ useAgentDb({
     workLost = reason
   },
   markConversationRetracted: async () => {
+    if (restoreFails) throw new Error('mongo write failed')
     retracted = true
   },
   consumeConversationRetracted: async () => {
@@ -108,6 +110,7 @@ beforeEach(() => {
   workLost = null
   retracted = false
   alive = true
+  restoreFails = false
   sessionsByConversation.set('team:conversation', {
     teamId: 'team',
     conversationId: 'conversation',
@@ -205,6 +208,19 @@ test.each(refusals)(
     promptError = undefined
     expect(await run()).toEqual({ stopReason: 'end_turn' })
     expect(prompted).toContain(RETRACTED_NOTICE)
+  },
+)
+
+test.each(refusals)(
+  'a refused turn is still sent again when its give-back write fails: %s',
+  async (error) => {
+    retracted = true
+    restoreFails = true
+    promptError = error
+    await expect(run()).rejects.toMatchObject({
+      status: 409,
+      code: 'runtime_not_accepting_message',
+    })
   },
 )
 

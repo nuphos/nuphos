@@ -43,7 +43,14 @@ export async function promptFailure(
 ): Promise<unknown> {
   if (error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))) {
     // The prompt never reached the agent: its resend still needs what this turn used up.
-    await Promise.all(putBack.map((restore) => restore()))
+    // A failed write must not replace the refusal: it is what gets the message sent again.
+    await Promise.all(putBack.map((restore) => restore())).catch((writeError: unknown) => {
+      logError('agent.openab_session.put_back_failed', writeError, {
+        team_id: session.teamId,
+        session_id: session.conversationId,
+        openab_session_id: session.openabSessionId,
+      })
+    })
 
     return refusal(error.message)
   }
