@@ -133,8 +133,13 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (_, __, env, session) => ({
+    home: (providerHome, sessionHome, env, session) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
+      // link in a conversation's home is often longer, so name the file it leads to (#8349).
+      ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
+        ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
+        : {}),
       ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
     }),
     // The hidden skills are read when OpenCode starts: another list needs another process.

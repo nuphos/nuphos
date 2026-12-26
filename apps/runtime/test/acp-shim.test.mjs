@@ -483,6 +483,29 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
   )
 })
 
+test('opencode on Windows opens its database by the short path, not through the link (#8349)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const { platform } = process
+  const databaseOn = (os, context, extra = {}) => {
+    Object.defineProperty(process, 'platform', { value: os })
+    return agentEnv('opencode', context, { HOME: home, ...extra }).OPENCODE_DB
+  }
+  const conversation = { env: { NUPHOS_SESSION_ID: 'conversation' } }
+  try {
+    assert.equal(
+      databaseOn('win32', conversation),
+      join(home, '.local', 'share', 'opencode', 'opencode.db'),
+    )
+    // The owner's own choice stands, and nothing changes where long paths work.
+    assert.equal(databaseOn('win32', conversation, { OPENCODE_DB: 'mine.db' }), 'mine.db')
+    assert.equal(databaseOn('win32', undefined), undefined)
+    assert.equal(databaseOn('linux', conversation), undefined)
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform })
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('a link the OS refuses never fails the turn, and Windows gets a junction', async () => {
   // Windows refuses a symlink to a user without Developer Mode or an administrator.
   const links = []
