@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { afterEach, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement, useEffect, useState } from 'react'
 
@@ -84,15 +84,27 @@ function Host() {
   )
 }
 
+// Run after each test, so a failed assertion leaves no listener or pane to the next one.
+const cleanups: (() => void)[] = []
+
+// bun awaits a promise, not act's bare thenable.
+afterEach(async () => {
+  await act(async () => cleanups.splice(0).forEach((cleanup) => cleanup()))
+})
+
 async function mount() {
   const container = document.createElement('div')
 
   document.body.append(container)
   const root = createRoot(container)
 
+  cleanups.push(() => {
+    root.unmount()
+    container.remove()
+  })
   await act(async () => root.render(createElement(Host)))
 
-  return { container, root }
+  return container
 }
 
 async function pressEscape() {
@@ -116,18 +128,16 @@ for (const name of ['document', 'window'] as const) {
     const target = name === 'window' ? window : document
 
     target.addEventListener('keydown', renderHost)
-    const { container, root } = await mount()
+    cleanups.push(() => target.removeEventListener('keydown', renderHost))
+    const container = await mount()
 
     await pressEscape()
     assert.equal(container.querySelector('aside'), null)
-
-    target.removeEventListener('keydown', renderHost)
-    await act(async () => root.unmount())
   })
 }
 
 test('a dialog opened over the pane takes Escape alone', async () => {
-  const { container, root } = await mount()
+  const container = await mount()
 
   await act(async () => host.openDialog())
   await pressEscape()
@@ -136,6 +146,4 @@ test('a dialog opened over the pane takes Escape alone', async () => {
 
   await pressEscape()
   assert.equal(container.querySelector('aside'), null)
-
-  await act(async () => root.unmount())
 })
