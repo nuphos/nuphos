@@ -1,1 +1,11 @@
-Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries. If no picture arrives, it says the computer isn't responding, and you can try again.
+Feature: Tables, headings, lists, quotes and code blocks in chat are easier to read. You can select text inside a table, and copy or expand it from the menu.
+
+Feature: Images and videos in a message show as numbered thumbnails. Tap [Image #1] in the text to open the picture it refers to.
+
+Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app, you return to where you were, and you can skip a Bot that could not be created.
+
+Fix: When updating a command line tool on a computer fails, the app now says why.
+
+Fix: A link to a Nuphos conversation or plan inside an interactive diagram opens in the app.
+
+Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries.
