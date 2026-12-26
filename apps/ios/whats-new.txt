@@ -1,8 +1,8 @@
 Feature: Tables, headings, lists, quotes and code blocks in chat are easier to read. You can select text inside a table, and copy or expand it from the menu.
 
-Feature: Images and videos in a message show as numbered thumbnails. Tap [Image #1] in the text to open the picture it refers to.
+Feature: Images and videos in a message show as thumbnails. When the text mentions [Image #1], that picture carries the same number, and tapping the mention opens it.
 
-Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app, you return to where you were, and you can skip a Bot that could not be created.
+Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app after claiming it, you return to your computer and can go on to create the Bot. You can also skip a Bot that could not be created.
 
 Fix: When updating a command line tool on a computer fails, the app now says why.
 
