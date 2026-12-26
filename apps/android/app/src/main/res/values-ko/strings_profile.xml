@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">요청 상태 새로고침</string>
     <string name="profile_close">닫기</string>
     <string name="profile_devices_title">로그인된 기기</string>
-    <string name="profile_devices_intro">계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃하세요. 그런 다음 2단계 인증이 꺼져 있으면 켜고, 로그인에 사용하는 이메일이나 소셜 계정을 안전하게 보호하세요.</string>
+    <string name="profile_devices_intro">계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃하고, 로그인에 사용하는 이메일이나 소셜 계정을 안전하게 보호하세요. 2단계 인증이 꺼져 있으면 켜세요.</string>
     <string name="profile_devices_sign_in_again_title">기기를 관리하려면 다시 로그인하세요.</string>
     <string name="profile_devices_sign_in_again_body">이 기기는 기기 관리 기능이 도입되기 전에 로그인했습니다.</string>
     <string name="profile_sign_out_and_sign_in_again">로그아웃 후 다시 로그인</string>

@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "Nuphos 应报告到哪里？",
   "Where this Bot works. Moving it takes effect right away, without Save.": "此 Bot 的运行位置。移动会立即生效，无需保存。",
   "Where this runtime landed": "此实例的运行位置",
-  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录。如果双重验证尚未开启，请将其开启，并确保你用来登录的邮箱或社交账号安全。",
+  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，并确保你用来登录的邮箱或社交账号安全。如果双重验证尚未开启，也请将其开启。",
   "Which runtimes did the work, by share of work time.": "按工作时长占比显示哪些运行环境完成了工作。",
   "While local tasks are running": "本地任务运行期间",
   "While signed in to Nuphos": "登录 Nuphos 期间",
