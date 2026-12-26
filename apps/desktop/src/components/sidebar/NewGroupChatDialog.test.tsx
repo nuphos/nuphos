@@ -179,6 +179,26 @@ test('an empty name leaves the chat to be called by its members', async () => {
   }
 })
 
+test('a teammate Bot in a group chat tells that its owner can read it, until it is unpicked', async () => {
+  const ui = await mount()
+
+  try {
+    await ui.click('[data-pick="richard"]')
+    assert.equal(ui.has('p'), false, 'people alone')
+    await ui.click('[data-pick="sre-bot"]')
+    assert.equal(ui.has('p'), true, 'with a teammate, unnamed')
+    await ui.type('Launch')
+    assert.equal(ui.has('p'), true, 'with a teammate, named')
+    await ui.click('[data-pick="richard"]')
+    assert.equal(ui.has('p'), true, 'alone, named')
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('[data-pick="support-bot"]')
+    assert.equal(ui.has('p'), false, 'your own Bot, named')
+  } finally {
+    await ui.unmount()
+  }
+})
+
 test('Cancel creates nothing', async () => {
   calls.length = 0
   const ui = await mount()
