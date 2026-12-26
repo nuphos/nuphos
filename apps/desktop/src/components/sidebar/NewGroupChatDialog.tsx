@@ -86,7 +86,10 @@ export function NewGroupChatDialog({
       ]).catch((err: unknown) => toast.apiError(t('Failed to add teammates'), err))
       onCreated(sessionId)
     } catch (err) {
-      toast.apiError(t('Could not create the group chat'), err)
+      toast.apiError(
+        directBot ? t('Failed to open chat') : t('Could not create the group chat'),
+        err,
+      )
       setBusy(false)
     }
   }

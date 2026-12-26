@@ -206,3 +206,35 @@ test("Point and Ask's question for a Bot is sent in the Bot's chat, on Bots", as
     },
   )
 })
+
+// #7949: what failed to open for Point and Ask's Bot question is the Bot's chat, not a task.
+test("Point and Ask's question for a Bot whose chat cannot be opened says the chat failed to open", async () => {
+  const { toastManager } = await import('../../components/ui/toast')
+  const add = toastManager.add.bind(toastManager)
+  const shown: unknown[] = []
+  const refused = new Error(
+    `Error invoking remote method 'agent:listConversations': Error: __ATLAS_API_ERROR__${JSON.stringify({ code: 'forbidden', message: 'Not a member of this team' })}`,
+  )
+
+  toastManager.add = (options) => {
+    shown.push(options.title)
+
+    return ''
+  }
+  try {
+    await withDeepLink(
+      async ({ deepLink, queue, opened }) => {
+        await deepLink({ prompt: 'Why?', teamId: TEAM, send: true, botId: 'bot-1' })
+        await new Promise((done) => setTimeout(done, 0))
+
+        assert.deepEqual(queue, [])
+        assert.deepEqual(opened, [])
+      },
+      { agentListConversations: () => Promise.reject(refused) },
+    )
+  } finally {
+    toastManager.add = add
+  }
+
+  assert.deepEqual(shown, ['Failed to open chat'])
+})

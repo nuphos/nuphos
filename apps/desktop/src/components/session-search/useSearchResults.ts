@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { api, parseAtlasError } from '../../api.ts'
 import { forgetSessionVisits, readSessionHistory } from '../../lib/sessionHistory.ts'
 
+import { peopleResults } from './peopleResults.ts'
+
+import type { TeamDirectoryMember } from '../../api/bot-directory-types'
 import type { AgentConversation } from '../../api.ts'
-import type { TeamMember } from '../../types'
+import type { PeopleResult } from './peopleResults.ts'
 
 export type SessionResult = { conversation: AgentConversation; openedAt?: number }
 
@@ -20,14 +23,14 @@ export function useSearchResults(
   userId: string,
   mode: 'sessions' | 'people',
   query: string,
-  loadPeople: () => Promise<TeamMember[]>,
+  loadPeople: () => Promise<TeamDirectoryMember[]>,
   ownerId?: string,
 ) {
   const recent = mode === 'sessions' && !query && !ownerId
   const cacheKey = `${userId}:${teamId}`
   const cached = recent ? recentCache.get(cacheKey) : undefined
   const [sessions, setSessions] = useState<SessionResult[]>(cached ?? [])
-  const [people, setPeople] = useState<TeamMember[]>([])
+  const [people, setPeople] = useState<PeopleResult[]>([])
   const [loading, setLoading] = useState(!cached)
   const [error, setError] = useState(false)
   const [cursor, setCursor] = useState<string | null>(null)
@@ -42,18 +45,9 @@ export function useSearchResults(
     mounted.current = true
     async function load() {
       if (mode === 'people') {
-        const members = await loadPeople()
+        const directory = await loadPeople()
 
-        if (!cancelled)
-          setPeople(
-            members.filter(
-              (member) =>
-                !member.removedAt &&
-                `${member.name} ${member.email}`
-                  .toLocaleLowerCase()
-                  .includes(query.toLocaleLowerCase()),
-            ),
-          )
+        if (!cancelled) setPeople(peopleResults(directory, query))
       } else if (recent) {
         // Persist IDs only, and recheck access before showing any metadata. Use
         // the raw detail API so previewing a result doesn't mark its messages read.

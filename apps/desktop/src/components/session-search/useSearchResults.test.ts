@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { beforeEach, afterEach, mock, test } from 'node:test'
 
+import type { PeopleResult } from './peopleResults.ts'
+
 let slots: unknown[] = []
 let index = 0
 let dependencies: unknown[] | undefined
@@ -174,4 +176,45 @@ test('a recent chat that is gone or no longer yours leaves the history, so it is
     if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow)
     else Reflect.deleteProperty(globalThis, 'window')
   }
+})
+
+const directory = async () => [
+  {
+    id: 'avery',
+    name: 'Avery Stone',
+    email: 'avery@example.com',
+    avatarURL: '',
+    bots: [
+      { sessionId: 'pixel', name: 'Pixel', avatar: 'fox', public: true },
+      { sessionId: 'quiet', name: 'Quiet Notes', avatar: 'owl', public: false },
+    ],
+  },
+  { id: 'blake', name: 'Blake Park', email: 'blake@example.com', avatarURL: '', bots: [] },
+]
+const label = (result: PeopleResult) =>
+  result.kind === 'bot'
+    ? `bot ${result.bot.name} (${result.owner.name})`
+    : `person ${result.member.name}`
+
+async function people(query: string) {
+  slots = []
+  dependencies = undefined
+  index = 0
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- Run the real hook with a deterministic effect scheduler.
+  useSearchResults('team', 'user', 'people', query, directory)
+  await flush()
+  index = 0
+
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- Read the state the effect installed.
+  return useSearchResults('team', 'user', 'people', query, directory).people.map(label)
+}
+
+test("People mode finds a teammate's public Bot by its name and shows whose it is (#7475)", async () => {
+  assert.deepEqual(await people('pixel'), ['person Avery Stone', 'bot Pixel (Avery Stone)'])
+})
+
+test('People mode lists each teammate with their public Bots, never a private one', async () => {
+  assert.deepEqual(await people('avery'), ['person Avery Stone', 'bot Pixel (Avery Stone)'])
+  assert.deepEqual(await people('blake@'), ['person Blake Park'])
+  assert.deepEqual(await people('quiet'), [])
 })

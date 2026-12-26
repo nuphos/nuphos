@@ -2028,6 +2028,7 @@
   "Failed to load team members": "Impossible de charger les membres de l’équipe",
   "Failed to load variable options": "Impossible de charger les options de la variable",
   "Failed to open Slack thread": "Impossible d’ouvrir le fil Slack",
+  "Failed to open chat": "Impossible d’ouvrir la discussion",
   "Failed to open design": "Impossible d’ouvrir le design",
   "Failed to open diagram": "Impossible d’ouvrir le diagramme",
   "Failed to open link": "Impossible d’ouvrir le lien",
