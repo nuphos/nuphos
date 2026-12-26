@@ -5818,7 +5818,7 @@
   "from": "來自",
   "from {image}": "來自 {image}",
   "generation {generation}": "Generation {generation}",
-  "global, or a region such as us-central1.": "global，或 us-central1 等區域。",
+  "global, us, or eu.": "global、us 或 eu。",
   "h": "小時",
   "hour": "1 小時",
   "image": "圖片",
