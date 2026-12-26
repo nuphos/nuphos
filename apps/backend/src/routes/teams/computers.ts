@@ -9,6 +9,7 @@ import { getTeamMembers } from '@/lib/identity'
 import { notifyComputerChanged } from '@/lib/push/computer-alerts'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
@@ -24,7 +25,9 @@ const computerParam = z.object({
  * shell on it or sign its agents in, and the computer and its credential stay with its owner.
  */
 export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/computers', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
+  router.handle('teams.computers.list', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const memberIds = new Set((await getTeamMembers(c.get('teamId'))).map((member) => member.id))
     const devices = await listDevicesGrantedInTeam(c.get('teamId'))
 
@@ -41,8 +44,8 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
     })
   })
 
-  teamScoped.delete(
-    '/computers/:ownerUserId/:deviceId',
+  router.handle(
+    'teams.computers.delete',
     requireTeamRole('ADMINISTRATOR'),
     zv('param', computerParam),
     async (c) => {
