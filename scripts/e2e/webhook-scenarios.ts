@@ -82,7 +82,6 @@ async function addWebhook(page: Page, as: Client, teamId: string): Promise<strin
     'the form to say the header is saved',
   )
   await shoot(page, 'webhook-saved-header')
-  // Escape would leave Settings too.
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await main.getByRole('button', { name: 'Send test' }).click()
   await page.getByText('Test event delivered').waitFor()
