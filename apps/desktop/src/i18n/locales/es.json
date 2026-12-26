@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "¿Dónde debe informar Nuphos?",
   "Where this Bot works. Moving it takes effect right away, without Save.": "Dónde trabaja este Bot. El cambio se aplica al instante, sin Guardar.",
   "Where this runtime landed": "Dónde se está ejecutando",
-  "Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke.": "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas. Los tokens de línea de comandos se revocan por separado, con nuphos token revoke.",
+  "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña.",
   "Which runtimes did the work, by share of work time.": "Qué entornos de ejecución hicieron el trabajo, según su parte del tiempo de trabajo.",
   "While local tasks are running": "Mientras haya tareas locales en curso",
   "While signed in to Nuphos": "Mientras haya sesión iniciada en Nuphos",

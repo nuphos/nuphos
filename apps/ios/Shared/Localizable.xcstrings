@@ -69545,54 +69545,54 @@
         }
       }
     },
-    "Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke." : {
+    "Where your account is signed in. Sign out anything you don’t recognize, then change your password." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas. Los tokens de línea de comandos se revocan por separado, con nuphos token revoke."
+            "value" : "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas. Les jetons de ligne de commande se révoquent séparément, avec nuphos token revoke."
+            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Token baris perintah dicabut secara terpisah, dengan nuphos token revoke."
+            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali, lalu ganti kata sandi Anda."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。コマンドラインのトークンは、nuphos token revoke で別途取り消します。"
+            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃하세요. 명령줄 토큰은 nuphos token revoke로 따로 취소합니다."
+            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃한 후 비밀번호를 변경하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก โทเค็นบรรทัดคำสั่งต้องเพิกถอนแยกต่างหากด้วย nuphos token revoke"
+            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录。命令行令牌需使用 nuphos token revoke 另行撤销。"
+            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，然后更改密码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出。命令列權杖需使用 nuphos token revoke 另外撤銷。"
+            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出，然後變更密碼。"
           }
         }
       }

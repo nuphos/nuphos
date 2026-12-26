@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">Muat ulang status permintaan</string>
     <string name="profile_close">Tutup</string>
     <string name="profile_devices_title">Perangkat yang masuk</string>
-    <string name="profile_devices_intro">Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Token baris perintah dicabut secara terpisah, dengan nuphos token revoke.</string>
+    <string name="profile_devices_intro">Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali, lalu ganti kata sandi Anda.</string>
     <string name="profile_devices_sign_in_again_title">Masuk lagi untuk mengelola perangkat Anda.</string>
     <string name="profile_devices_sign_in_again_body">Perangkat ini masuk sebelum fitur pengelolaan perangkat tersedia.</string>
     <string name="profile_sign_out_and_sign_in_again">Keluar lalu masuk lagi</string>
