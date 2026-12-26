@@ -1,7 +1,7 @@
 // A Bot's owner edits it in its details, opened with Edit Bot from another Bot's chat, and every
 // change is still there after a reload. The captures are for review, in light and dark.
 import { artifacts, until } from '../processes.ts'
-import { openBotTask, openComputers, setBotDetails } from '../ui.ts'
+import { openComputers, setBotDetails } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -86,7 +86,9 @@ async function openChat(page: Page, name: string) {
 
 const scenario: Scenario = {
   name: "a Bot's owner edits it in its details, and the changes survive a reload",
-  run: async (page, stack) => {
+  run: async (page, stack, desktop) => {
+    if (!desktop) throw new Error('This scenario opens a deep link: run it from the main chain')
+
     const bot = await call<{ sessionId: string }>(stack, 'POST', '/agent/bots', {
       title: NAME,
       avatar: '07-ada',
@@ -196,11 +198,10 @@ const scenario: Scenario = {
 
       const reloadedCard = details(page).getByRole('region', { name: RENAMED })
 
-      // From the title menu of the Bot's own Task.
-      await openBotTask(page)
+      // From the title menu, which the Bot's own session has when a link opens it.
+      await desktop.openDeepLink(`nuphos://open?path=/teams/${stack.teamId}/agent/${bot.sessionId}`)
       await page
-        .locator('.workspace-agent-titlebar')
-        .last()
+        .locator('.workspace-agent-titlebar:visible')
         .getByRole('button', { name: 'More actions' })
         .click()
       await page.getByRole('menuitem', { name: 'Edit Bot' }).click()
