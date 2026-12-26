@@ -26,6 +26,13 @@ final class BotFaces {
         if backgrounds[sessionId] != background { backgrounds[sessionId] = background }
     }
 
+    /// The directory gives no tint, so a face already known keeps the one it has.
+    func learn(_ directory: [TeamDirectoryMember]) {
+        for bot in directory.flatMap(\.bots) where faces[bot.sessionId] != bot.avatar {
+            learn(bot.sessionId, avatar: bot.avatar)
+        }
+    }
+
     func learn(_ conversations: [AgentConversation]) {
         for conversation in conversations {
             if conversation.isChannel {

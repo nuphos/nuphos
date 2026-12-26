@@ -109,6 +109,33 @@ final class NewGroupChatUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["channel.notice"].exists, "A notice showed though everyone was added")
     }
 
+    /// A teammate's public Bot is offered with its owner and joins as a Bot, not a person; a private one is never listed (#8130).
+    func testAddsATeammatesPublicBot() throws {
+        set("GET /agent/team-directory", ["members": [
+            ["id": me, "name": "Jordan Lee", "email": "me@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "scribe", "name": "Launch planner", "avatar": "07-ada", "public": true],
+            ]],
+            ["id": "riley", "name": "Riley Chen", "email": "riley@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "critic", "name": "Design Critic", "avatar": "09-frida", "public": true],
+                ["sessionId": "diary", "name": "Riley’s Diary", "avatar": "04-venus", "public": false],
+            ]],
+        ]])
+        set("POST /agent/channels", ["sessionId": chat])
+        try listNewChat()
+        try openSheet()
+        let critic = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Design Critic · Riley Chen")).firstMatch
+        XCTAssertTrue(critic.waitForExistence(timeout: 10), "A teammate's public Bot was not offered")
+        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Diary")).firstMatch.exists, "A teammate's private Bot was offered")
+        shot("teammate-bot")
+        app.textFields["Name (optional)"].tap()
+        app.textFields["Name (optional)"].typeText("Launch review")
+        pick("Design Critic · Riley Chen")
+        app.navigationBars["New Group Chat"].buttons["Create"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "The new chat did not open")
+        XCTAssertEqual(try sentBody("POST /agent/conversations/\(chat)/agents")?["sessionId"] as? String, "critic")
+        XCTAssertNil(try sentBody("POST /agent/conversations/\(chat)/participants"), "The Bot was invited as a person")
+    }
+
     /// The chat was made but a Bot could not join: it opens anyway and says so.
     func testAPartlyFailedChatOpensAndSaysWhoWasMissed() throws {
         set("POST /agent/channels", ["sessionId": chat])

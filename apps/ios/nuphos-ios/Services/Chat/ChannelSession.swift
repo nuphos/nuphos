@@ -457,7 +457,12 @@ final class ChannelSession {
         try await NuphosAPI.teamMembers(token: token, teamId: teamId, includeRemoved: false)
     }
 
-    /// Brings one of the viewer's Bots in; the server answers with who is here now.
+    /// The team's people and their Bots, to offer teammates' public ones.
+    func teamDirectory() async throws -> [TeamDirectoryMember] {
+        try await AgentChatAPI.teamDirectory(token: token, teamId: teamId)
+    }
+
+    /// Brings in one of the viewer's Bots or a teammate's public one; the server answers with who is here now.
     func addAgent(_ agentId: String) async throws {
         let data = try await AgentChatAPI.send(
             "POST", "agent/conversations/\(channelId)/agents",
