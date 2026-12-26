@@ -123,10 +123,12 @@ itself: in a direct message, or when you @mention it in the thread under a
 notification it posted. In Auto Mode, **Allow once** and **Reject** appear there,
 and only the person whose message started the turn can use them.
 
-When a message in a connected channel wakes a Bot in Auto Mode, nobody is asked
-to approve a step, whoever connected the channel. The step isn't run, and the Bot
-is told so it can say what it skipped. To run the step, the owner can ask the Bot
-in its chat in Nuphos and approve it there.
+When a message in a connected channel wakes a Bot in Auto Mode and Auto Mode holds
+a command or tool call, nobody is asked to approve it, whoever connected the
+channel. It isn't run, and the Bot is told so it can say what it skipped. To run
+it, the owner can ask the Bot in its chat in Nuphos and approve it there. An
+approval the Bot asks for itself, such as before a destructive or high-risk cloud
+change, still goes to the Inbox.
 
 Files and screenshots posted in the channel reach the Bot with the message,
 up to 25 MB each and 50 MB per message.
