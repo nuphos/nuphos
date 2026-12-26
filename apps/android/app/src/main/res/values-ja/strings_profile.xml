@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">リクエストの状況を更新</string>
     <string name="profile_close">閉じる</string>
     <string name="profile_devices_title">サインイン中のデバイス</string>
-    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。</string>
+    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。コマンドラインのトークンは、nuphos token revoke で別途取り消します。</string>
     <string name="profile_devices_sign_in_again_title">デバイスを管理するには再度サインインしてください。</string>
     <string name="profile_devices_sign_in_again_body">このデバイスはデバイス管理機能の導入前にサインインしました。</string>
     <string name="profile_sign_out_and_sign_in_again">サインアウトして再度サインイン</string>

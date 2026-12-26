@@ -68,7 +68,7 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
       <SectionHeader
         title={t('Signed-in devices')}
         description={t(
-          'Where your account is signed in. Sign out anything you don’t recognize, then change your password.',
+          'Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke.',
         )}
       />
       {signInAgain && (

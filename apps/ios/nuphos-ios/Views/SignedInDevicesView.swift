@@ -86,7 +86,7 @@ struct SignedInDevicesView: View {
     }
 
     private var description: some View {
-        Text("Where your account is signed in. Sign out anything you don’t recognize, then change your password.")
+        Text("Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke.")
     }
 
     private func row(_ device: SignInSession) -> some View {

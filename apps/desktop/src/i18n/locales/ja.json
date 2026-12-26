@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "Nuphos の報告先はどこにしますか？",
   "Where this Bot works. Moving it takes effect right away, without Save.": "この Bot が動作する場所です。移動は保存せずにすぐ反映されます。",
   "Where this runtime landed": "この Pod の実行場所",
-  "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。",
+  "Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke.": "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。コマンドラインのトークンは、nuphos token revoke で別途取り消します。",
   "Which runtimes did the work, by share of work time.": "どのランタイムが作業したかを、作業時間の割合で表示します。",
   "While local tasks are running": "ローカルタスクの実行中",
   "While signed in to Nuphos": "Nuphos にサインインしている間",

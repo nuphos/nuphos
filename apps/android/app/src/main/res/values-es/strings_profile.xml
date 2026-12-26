@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">Actualizar el estado de la solicitud</string>
     <string name="profile_close">Cerrar</string>
     <string name="profile_devices_title">Dispositivos con sesión iniciada</string>
-    <string name="profile_devices_intro">Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña.</string>
+    <string name="profile_devices_intro">Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas. Los tokens de línea de comandos se revocan por separado, con nuphos token revoke.</string>
     <string name="profile_devices_sign_in_again_title">Vuelve a iniciar sesión para administrar tus dispositivos.</string>
     <string name="profile_devices_sign_in_again_body">Este dispositivo inició sesión antes de que existiera la administración de dispositivos.</string>
     <string name="profile_sign_out_and_sign_in_again">Cerrar sesión y volver a iniciarla</string>

@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "จะให้ Nuphos รายงานไปที่ใด",
   "Where this Bot works. Moving it takes effect right away, without Save.": "ที่ที่ Bot นี้ทำงาน การย้ายมีผลทันที โดยไม่ต้องบันทึก",
   "Where this runtime landed": "ตำแหน่งที่ Pod นี้ทำงานอยู่",
-  "Where your account is signed in. Sign out anything you don’t recognize, then change your password.": "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน",
+  "Where your account is signed in. Sign out anything you don’t recognize. Command-line tokens are revoked separately, with nuphos token revoke.": "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก โทเค็นบรรทัดคำสั่งต้องเพิกถอนแยกต่างหากด้วย nuphos token revoke",
   "Which runtimes did the work, by share of work time.": "รันไทม์ใดทำงาน ตามสัดส่วนเวลาทำงาน",
   "While local tasks are running": "ขณะที่มีงานในเครื่องทำงานอยู่",
   "While signed in to Nuphos": "ขณะที่ลงชื่อเข้าใช้ Nuphos",

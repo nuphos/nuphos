@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">รีเฟรชสถานะคำขอ</string>
     <string name="profile_close">ปิด</string>
     <string name="profile_devices_title">อุปกรณ์ที่ลงชื่อเข้าใช้</string>
-    <string name="profile_devices_intro">อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน</string>
+    <string name="profile_devices_intro">อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก โทเค็นบรรทัดคำสั่งต้องเพิกถอนแยกต่างหากด้วย nuphos token revoke</string>
     <string name="profile_devices_sign_in_again_title">ลงชื่อเข้าใช้อีกครั้งเพื่อจัดการอุปกรณ์ของคุณ</string>
     <string name="profile_devices_sign_in_again_body">อุปกรณ์นี้ลงชื่อเข้าใช้ก่อนที่จะมีระบบจัดการอุปกรณ์</string>
     <string name="profile_sign_out_and_sign_in_again">ออกจากระบบแล้วลงชื่อเข้าใช้อีกครั้ง</string>
