@@ -6,6 +6,7 @@ import { authenticateToken, getTeamMembership } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
 import { isStepUpRequest, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
@@ -66,6 +67,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   }
 
   c.set('userId', user.id)
+  c.set('principal', mintPrincipal(cliToken ? cliTokenKind(cliToken) : 'session', user.id))
   c.set('userEmail', user.email)
   c.set('userName', user.name)
   c.set('user', user)
