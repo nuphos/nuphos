@@ -58,6 +58,8 @@ export type SessionExecutionState = {
   lastOutcome?: unknown
   epoch?: string
   revision?: number
+  /** Set when the runtime's snapshot was too large to keep whole: its size. */
+  cutFrom?: number
 }
 
 function isValidToolTerminal(terminal: unknown): boolean {
@@ -116,13 +118,64 @@ function boundTerminalOutput(tools: unknown) {
   for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
 }
 
-// The lengths of the other fields are the runtime's to choose, so a snapshot over
-// this is not taken at all. Terminal output at its limit and every command fit.
+// The runtime chooses how long its own text is, and a snapshot is redacted,
+// stored and listed whole. One over this keeps what says what the session is
+// doing and what it is asking, and loses the rest.
 const MAX_SNAPSHOT_CHARS = 512 * 1024
+const MAX_KEPT_REQUESTS = 20
 
-export class OversizedSnapshotError extends Error {
-  constructor(readonly chars: number) {
-    super('Runtime execution snapshot is too large')
+const short = (value: unknown) => (typeof value === 'string' ? value.slice(0, 200) : undefined)
+
+function keptRequest(value: unknown) {
+  const { waitId, kind, label, ref, createdAt, toolCall } = (value ?? {}) as Record<string, unknown>
+
+  return {
+    waitId: short(waitId),
+    kind: short(kind),
+    label: short(label),
+    ref: short(ref),
+    createdAt: Number(createdAt) || 0,
+    // An approval card says so, rather than showing a call with nothing in it.
+    ...(toolCall
+      ? {
+          toolCall: {
+            title: short((toolCall as { title?: unknown }).title),
+            input: { description: 'Too large to show' },
+          },
+        }
+      : {}),
+  }
+}
+
+function withinLimit(snapshot: Record<string, unknown>): Record<string, unknown> {
+  const { length } = JSON.stringify(snapshot)
+
+  if (length <= MAX_SNAPSHOT_CHARS) return snapshot
+  const actions = snapshot.actions as Record<string, unknown> | undefined
+
+  return {
+    schemaVersion: snapshot.schemaVersion === 2 ? 2 : undefined,
+    state: snapshot.state,
+    epoch: short(snapshot.epoch),
+    revision: snapshot.revision,
+    phase: short(snapshot.phase),
+    label: short(snapshot.label),
+    providerState: short(snapshot.providerState),
+    providerEpoch: short(snapshot.providerEpoch),
+    operation: short(snapshot.operation),
+    requestPending: snapshot.requestPending === true,
+    actions: actions && {
+      send: actions.send === true,
+      cancel: actions.cancel === true,
+      steer: actions.steer === true,
+      reply: typeof actions.reply === 'boolean' ? actions.reply : undefined,
+    },
+    requests: Array.isArray(snapshot.requests)
+      ? snapshot.requests.slice(0, MAX_KEPT_REQUESTS).map(keptRequest)
+      : undefined,
+    tools: [],
+    commands: snapshot.commands,
+    cutFrom: length,
   }
 }
 
@@ -174,12 +227,6 @@ function sanitizeLastOutcome(value: Record<string, unknown>): void {
   if (value.lastOutcome !== undefined) value.lastOutcome = sanitizeOutcomeValue(value.lastOutcome)
 }
 
-function assertSize(snapshot: Record<string, unknown>) {
-  const { length } = JSON.stringify(snapshot)
-
-  if (length > MAX_SNAPSHOT_CHARS) throw new OversizedSnapshotError(length)
-}
-
 export function parseSessionExecutionState(value: Record<string, unknown>): SessionExecutionState {
   if (value.state === 'dormant' && value.schemaVersion !== 2) return { state: 'dormant' }
   if (
@@ -206,15 +253,15 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
     value.tools = value.tools.map((tool) => sanitizeToolTerminal(tool as Record<string, unknown>))
   }
   boundTerminalOutput(value.tools)
-  const commands = sanitizeCommands(value.commands)
+  const snapshot = withinLimit(value)
+  const commands = sanitizeCommands(snapshot.commands)
 
-  if (commands) value.commands = commands
-  else delete value.commands
-  assertSize(value)
-  sanitizeLastOutcome(value)
+  if (commands) snapshot.commands = commands
+  else delete snapshot.commands
+  sanitizeLastOutcome(snapshot)
 
   // Validate the wire contract, but never reconstruct or own its session state here.
-  return value as SessionExecutionState
+  return snapshot as SessionExecutionState
 }
 
 /** The running turn's channels on its snapshot; any other snapshot names none. */

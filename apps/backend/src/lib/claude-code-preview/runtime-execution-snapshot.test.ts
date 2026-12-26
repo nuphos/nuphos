@@ -267,28 +267,45 @@ test('a value whose name is before the cut is still redacted', () => {
   expect(shown).not.toContain(value)
 })
 
-const LONG = 'x'.repeat(600_000)
+test('a snapshot too large to keep whole still says what the session is doing', () => {
+  const big = 'x'.repeat(600_000)
+  const actions = { send: false, cancel: true, steer: false }
+  const parsed = parseSessionExecutionState({
+    schemaVersion: 2,
+    epoch: 'runtime',
+    revision: 3,
+    state: 'active',
+    phase: 'working',
+    label: 'Working…',
+    actions,
+    tools: [{ id: 't0', title: big }],
+    providerDetails: { text: big },
+    requests: [
+      { waitId: 'w', kind: 'permission', createdAt: 1, toolCall: { title: 'run', input: big } },
+    ],
+  })
 
-test.each<[string, Record<string, unknown>]>([
-  [
-    'a command',
-    lifecycleSnapshot([
-      { id: 't1', terminal: { ...terminalTool('t1', '').terminal, command: LONG } },
-    ]),
-  ],
-  ['a title', lifecycleSnapshot([{ id: 't1', title: LONG }])],
-  ['a request input', { ...lifecycleSnapshot([]), requests: [{ toolCall: { input: LONG } }] }],
-  ['a field it does not know', { ...lifecycleSnapshot([]), providerDetails: { text: LONG } }],
-  [
-    'a great many tools',
-    lifecycleSnapshot(Array.from({ length: 60_000 }, (_, i) => ({ id: `t${i}` }))),
-  ],
-])('a snapshot too large because of %s is not taken', (_, snapshot) => {
-  expect(() => parseSessionExecutionState(snapshot)).toThrow('too large')
+  expect(parsed).toMatchObject({ state: 'active', revision: 3, phase: 'working', actions })
+  expect(parsed.requests).toMatchObject([
+    { waitId: 'w', kind: 'permission', toolCall: { title: 'run' } },
+  ])
+  expect(parsed.tools).toEqual([])
+  expect(parsed.cutFrom).toBeGreaterThan(1_800_000)
+  expect(JSON.stringify(parsed).length).toBeLessThan(10_000)
 })
 
-test('long terminal output is cut before the size of the snapshot is judged', () => {
-  const tools = Array.from({ length: 8 }, (_, i) => terminalTool(`t${i}`, 'x'.repeat(2_000_000)))
+test('terminal output at its limit leaves a snapshot whole', () => {
+  const tools = Array.from({ length: 4 }, (_, i) => ({
+    id: `t${i}`,
+    terminal: { terminalId: `term${i}`, status: 'running', output: 'y'.repeat(200_000) },
+  }))
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    tools,
+  })
 
-  expect(parseSessionExecutionState(lifecycleSnapshot(tools)).tools).toHaveLength(8)
+  expect(parsed.cutFrom).toBeUndefined()
+  expect(parsed.tools).toHaveLength(4)
 })

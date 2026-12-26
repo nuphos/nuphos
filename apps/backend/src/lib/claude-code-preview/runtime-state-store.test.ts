@@ -315,36 +315,15 @@ test('a very large snapshot is logged by its size, once per quiet period', () =>
     })
     expect(JSON.parse(lines[0]!).bytes).toBeGreaterThan(300_000)
     expect(lines[0]).not.toContain('xxxx')
+    // A cut snapshot is small by now, and named apart from the merely large.
+    rememberRuntimeState(
+      'team-a',
+      'sess-a',
+      { ...(snapshot as object), cutFrom: 2_000_000 } as never,
+      'conv-a',
+    )
+    expect(JSON.parse(String(warn.mock.calls[1]![0]))).toMatchObject({ cut_from_chars: 2_000_000 })
   } finally {
     warn.mockRestore()
-  }
-})
-
-test('a pushed snapshot too large to take leaves the previous one, and is logged', async () => {
-  const warn = spyOn(console, 'warn').mockImplementation(() => {})
-  const release = holdRuntimeState(connection, 'team-a', 'sess-a', 'conv-a')
-  const report = (value: unknown) =>
-    rememberPushedRuntimeState(connection, {
-      sessionId: 'sess-a',
-      update: { sessionUpdate: 'runtime_state', snapshot: value },
-    })
-
-  // Past the quiet period an earlier test started.
-  setSystemTime(new Date(Date.now() + 60_000))
-  const clock = spyOn(performance, 'now').mockReturnValue(performance.now() + 60_000)
-
-  try {
-    report(snapshot)
-    report({ ...snapshot, revision: 8, label: 'x'.repeat(600_000) })
-
-    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([snapshot as never])
-    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toMatchObject([
-      { event: 'agent.runtime_state.large', conversation_id: 'conv-a' },
-    ])
-  } finally {
-    release()
-    clock.mockRestore()
-    warn.mockRestore()
-    setSystemTime()
   }
 })

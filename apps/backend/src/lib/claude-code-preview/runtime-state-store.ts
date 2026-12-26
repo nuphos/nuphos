@@ -2,7 +2,7 @@ import { logEvent } from '@/lib/observability'
 import { notifyLiveActivities } from '@/lib/push/live-activities'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
-import { OversizedSnapshotError, parseShownExecutionState } from './runtime-execution-snapshot'
+import { parseShownExecutionState } from './runtime-execution-snapshot'
 
 import type { SessionExecutionState } from './runtime-execution-snapshot'
 
@@ -54,21 +54,28 @@ return 1`
 const local = new Map<string, { snapshot: SessionExecutionState; expiresAt: number }>()
 
 // A snapshot is stored and listed whole, so a very large one slows Redis for
-// everyone. Named at most once per quiet period: a running turn pushes often.
+// everyone. Named at most once per quiet period, one that was cut on its own: a
+// running turn pushes often.
 const LARGE_SNAPSHOT_CHARS = 256 * 1024
 const LARGE_QUIET_MS = 10_000
-let largeLoggedAt = -Infinity
-
-function logLarge(conversationId: string, bytes: number) {
-  if (performance.now() - largeLoggedAt < LARGE_QUIET_MS) return
-  largeLoggedAt = performance.now()
-  logEvent('warn', 'agent.runtime_state.large', { conversation_id: conversationId, bytes })
-}
+const largeLoggedAt = new Map<boolean, number>()
 
 function serialized(snapshot: SessionExecutionState, conversationId: string): string {
   const json = JSON.stringify(snapshot)
+  const { cutFrom } = snapshot
+  const cut = cutFrom !== undefined
 
-  if (json.length > LARGE_SNAPSHOT_CHARS) logLarge(conversationId, Buffer.byteLength(json))
+  if (
+    (cut || json.length > LARGE_SNAPSHOT_CHARS) &&
+    performance.now() - (largeLoggedAt.get(cut) ?? -Infinity) >= LARGE_QUIET_MS
+  ) {
+    largeLoggedAt.set(cut, performance.now())
+    logEvent('warn', 'agent.runtime_state.large', {
+      conversation_id: conversationId,
+      bytes: Buffer.byteLength(json),
+      ...(cut ? { cut_from_chars: cutFrom } : {}),
+    })
+  }
 
   return json
 }
@@ -163,9 +170,8 @@ export function rememberPushedRuntimeState(connection: object, params: unknown) 
       parseShownExecutionState(update.snapshot as Record<string, unknown>),
       holder.conversationId,
     )
-  } catch (error) {
-    // Not a snapshot this backend takes; the list keeps the previous one.
-    if (error instanceof OversizedSnapshotError) logLarge(holder.conversationId, error.chars)
+  } catch {
+    // Not a snapshot this backend can read; the list keeps the previous one.
   }
 }
 
