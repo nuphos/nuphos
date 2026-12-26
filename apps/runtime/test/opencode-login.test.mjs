@@ -622,6 +622,66 @@ test(
   },
 )
 
+test(
+  "opencode-login.mjs starts OpenCode with HOME and USERPROFILE set to the agent's home",
+  { skip: process.platform === 'win32' && 'uses a POSIX wrapper script' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'opencode-home-'))
+    try {
+      const serverScript = join(dir, 'fake-opencode.mjs')
+      const executable = join(dir, 'opencode')
+      const envFile = join(dir, 'env.json')
+      await writeFile(
+        serverScript,
+        [
+          "import { writeFileSync } from 'node:fs'",
+          "import http from 'node:http'",
+          'const { HOME, USERPROFILE } = process.env',
+          `writeFileSync(${JSON.stringify(envFile)}, JSON.stringify({ HOME, USERPROFILE }))`,
+          'const server = http.createServer((req, res) => {',
+          "  res.writeHead(200, { 'content-type': 'application/json' })",
+          "  res.end(JSON.stringify(req.url === '/provider' ? { all: [], connected: [] } : {}))",
+          '})',
+          "server.listen(0, '127.0.0.1', () => {",
+          '  const { port } = server.address()',
+          '  process.stdout.write(`opencode server listening on http://127.0.0.1:${port}\\n`)',
+          '})',
+        ].join('\n'),
+      )
+      await writeFile(
+        executable,
+        `#!/bin/sh\nexec "${process.execPath}" "${serverScript}" "$@"\n`,
+        { mode: 0o755 },
+      )
+
+      const script = fileURLToPath(new URL('../image/opencode-login.mjs', import.meta.url))
+      const child = spawn(process.execPath, [script], {
+        env: {
+          PATH: process.env.PATH,
+          HOME: join(dir, 'gateway-home'),
+          USERPROFILE: join(dir, 'gateway-profile'),
+          NUPHOS_AGENT_HOME: dir,
+          NUPHOS_AGENT_EXECUTABLE: executable,
+        },
+        stdio: ['pipe', 'ignore', 'inherit'],
+      })
+      child.stdin.end('free\n')
+      const code = await new Promise((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', resolve)
+      })
+      assert.equal(code, 0)
+      // Windows programs find their home in USERPROFILE, not in HOME.
+      assert.deepEqual(JSON.parse(await readFile(envFile, 'utf8')), {
+        HOME: dir,
+        USERPROFILE: dir,
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 test('2.x: integrations with a sign-in are offered with how they sign in, the connected ones marked', async () => {
   const { frames } = await loginV2(['anthropic', 'sk-ant'])
 
