@@ -34,6 +34,11 @@ export async function scheduleCron(
   await queue.upsertJobScheduler(key, repeat, { name, ...template })
 }
 
+const enabledCronTriggers = () =>
+  agentTriggers()
+    .find({ ...liveTriggerShapeFilter, triggerType: 'cron', enabled: true })
+    .toArray()
+
 /**
  * Makes the queue's cron schedules match the enabled cron Triggers. Commands go out together:
  * one at a time, a slow Redis kept the backend from listening until its liveness probe killed it.
@@ -45,9 +50,7 @@ export async function syncCronSchedules(queue: Queue) {
       .filter(({ key }) => key.startsWith(KEY_PREFIX))
       .map((scheduler) => [scheduler.key, scheduler]),
   )
-  const cronTriggers = await agentTriggers()
-    .find({ ...liveTriggerShapeFilter, triggerType: 'cron', enabled: true })
-    .toArray()
+  const cronTriggers = await enabledCronTriggers()
 
   const updated = await Promise.all(
     cronTriggers.map(async ({ _id, cronExpression, timeZone }) => {
@@ -62,7 +65,8 @@ export async function syncCronSchedules(queue: Queue) {
     }),
   )
 
-  for (const { _id } of cronTriggers) existing.delete(cronScheduleKey(String(_id)))
+  // Read again: another replica may have enabled and scheduled one since.
+  for (const { _id } of await enabledCronTriggers()) existing.delete(cronScheduleKey(String(_id)))
   // What is left has no Trigger row, or one that is no longer an enabled cron.
   await Promise.all([...existing.keys()].map((key) => queue.removeJobScheduler(key)))
 
