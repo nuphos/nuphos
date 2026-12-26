@@ -4,7 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 import { addChromeObject } from './browser-preload/chrome-object'
-import { bridgeNativePasskeys } from './browser-preload/native-passkeys'
+import { bridgeNativePasskeys, onlyWhenVisible } from './browser-preload/native-passkeys'
 import { watchPasskeyRequests } from './browser-preload/passkey-requests'
 
 contextBridge.executeInMainWorld({ func: addChromeObject })
@@ -31,8 +31,9 @@ if (process.platform === 'darwin' && ipcRenderer.sendSync('browser-passkey:nativ
   contextBridge.executeInMainWorld({
     func: bridgeNativePasskeys,
     args: [
-      (id: number, request: unknown) =>
+      onlyWhenVisible((id, request) =>
         ipcRenderer.invoke('browser-passkey:native-request', id, request),
+      ),
       (id: number) => {
         ipcRenderer.send('browser-passkey:native-abort', id)
       },

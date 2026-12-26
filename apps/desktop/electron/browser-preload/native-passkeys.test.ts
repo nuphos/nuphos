@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { bridgeNativePasskeys } from './native-passkeys.ts'
+import { bridgeNativePasskeys, onlyWhenVisible } from './native-passkeys.ts'
 
 import type { PasskeyReply } from '../main/native-passkeys.ts'
 
@@ -146,4 +146,20 @@ test('autofill and appid requests stay with Chromium', async () => {
     publicKey: { ...options.publicKey, extensions: { appid: 'https://example.com' } },
   } as never)
   assert.equal(target.chromium.length, 2)
+})
+
+test('a hidden page cannot reach the app', async () => {
+  const document = { visibilityState: 'hidden' }
+  let sent = 0
+  const send = onlyWhenVisible(() => {
+    sent++
+
+    return Promise.resolve({})
+  }, document)
+
+  assert.equal((await send(1, {})).error?.name, 'NotAllowedError')
+  assert.equal(sent, 0)
+  document.visibilityState = 'visible'
+  await send(2, {})
+  assert.equal(sent, 1)
 })

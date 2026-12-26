@@ -48,6 +48,23 @@ type Credential = {
 }
 
 /**
+ * A tab nobody is looking at must not put a system sheet over the window. Only the page's own
+ * visibility tells: the main process reports every loaded webview as focused. Runs in the
+ * preload's isolated world, out of the page's reach.
+ */
+export function onlyWhenVisible(
+  send: (id: number, request: unknown) => Promise<PasskeyReply>,
+  page = (globalThis as unknown as { document: { visibilityState: string } }).document,
+) {
+  return (id: number, request: unknown): Promise<PasskeyReply> =>
+    page.visibilityState === 'visible'
+      ? send(id, request)
+      : Promise.resolve({
+          error: { name: 'NotAllowedError', message: 'The page must be visible to use a passkey.' },
+        })
+}
+
+/**
  * Sends a page's passkey requests to the app, which runs them through macOS, and hands the
  * answer back in the shape the page expects from the browser.
  *

@@ -38,12 +38,7 @@ function setup() {
   serveNativePasskeys(session as never, native)
   const tab = () => {
     const mainFrame = { origin: 'https://example.com' }
-    const contents = Object.assign(new EventEmitter(), {
-      session,
-      mainFrame,
-      focused: true,
-      isFocused: () => contents.focused,
-    })
+    const contents = Object.assign(new EventEmitter(), { session, mainFrame })
 
     return { sender: contents, senderFrame: mainFrame }
   }
@@ -59,7 +54,7 @@ function setup() {
   return { replies, tab, ask, abort, answer, cancels: () => cancels }
 }
 
-test('only the focused main frame of the browser session reaches macOS', async () => {
+test('only the main frame in a focused window of the browser session reaches macOS', async () => {
   const { replies, tab, ask } = setup()
   const event = tab()
   const refused = async (from: unknown) =>
@@ -67,9 +62,6 @@ test('only the focused main frame of the browser session reaches macOS', async (
 
   await refused({ ...event, sender: { ...event.sender, session: {} } })
   await refused({ ...event, senderFrame: { origin: 'https://example.com' } })
-  event.sender.focused = false
-  await refused(event)
-  event.sender.focused = true
   windowFocused = false
   await refused(event)
   assert.equal(replies.length, 0)

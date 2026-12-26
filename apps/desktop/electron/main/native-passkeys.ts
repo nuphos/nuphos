@@ -56,9 +56,9 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
       return refused('NotAllowedError', 'Passkeys are not available here.')
     if (!frame || frame !== contents.mainFrame)
       return refused('NotAllowedError', 'Passkeys are not available in frames.')
-    // A tab nobody is looking at must not put a system sheet over the window.
-    if (!window.isFocused() || !contents.isFocused())
-      return refused('NotAllowedError', 'The page needs focus to use a passkey.')
+    // The preload refuses hidden tabs; this refuses a window in the background.
+    if (!window.isFocused())
+      return refused('NotAllowedError', 'The window needs focus to use a passkey.')
     if (pending) return refused('NotAllowedError', 'A passkey request is already pending.')
     let request: string
 
