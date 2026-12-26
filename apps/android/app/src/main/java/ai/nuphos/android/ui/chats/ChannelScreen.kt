@@ -193,7 +193,8 @@ fun ChannelScreen(
     // A turn held on a question or a tool approval shows none: its card answers it.
     var typing by remember(session) { mutableStateOf(emptyList<ChannelAgent>()) }
     val inTurn = session.agents.filter {
-        store.typingIn(it.sessionId, session.channelId) && !RuntimeObservation.holdsRequest(store.agentRuntime(it.sessionId))
+        val turn = store.agentRuntime(it)
+        RuntimeObservation.typingIn(turn, session.channelId) && !RuntimeObservation.holdsRequest(turn)
     }
     LaunchedEffect(session, lifecycle, inTurn.map { it.sessionId }) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

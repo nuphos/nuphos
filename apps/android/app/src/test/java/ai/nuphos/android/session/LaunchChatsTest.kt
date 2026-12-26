@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
+import kotlinx.serialization.builtins.ListSerializer
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.rules.TemporaryFolder
@@ -38,6 +39,19 @@ class LaunchChatsTest {
         assertEquals(listOf("agent-ops"), chats.agents("token-a", "chat-1")?.map { it.sessionId })
         assertNull("another account must not open on this read", chats.detail("token-b", "ses_1"))
         assertNull(chats.agents("token-b", "chat-1"))
+    }
+
+    /** A Bot that was working when the chat was kept is not working because the app opened again. */
+    @Test fun aKeptChatForgetsWhetherItsAgentsWereWorking() {
+        val serializer = ListSerializer(ChannelAgent.serializer())
+        val read = Http.json.decodeFromString(serializer,
+            """[{"sessionId":"agent-ops","title":"Release ops","runtimeState":{"state":"active","phase":"working","channelIds":["chat-1"]}}]""")
+        assertTrue("the read says it is working", "working" in Http.json.encodeToString(serializer, read))
+        chats.keep("token-a", "chat-1", read)
+
+        val kept = requireNotNull(chats.agents("token-a", "chat-1"))
+        assertEquals(listOf("Release ops"), kept.map { it.title })
+        assertFalse("the kept read still says it is working", "working" in Http.json.encodeToString(serializer, kept))
     }
 
     @Test fun neverNamesAFileAfterTheTokenOrOutsideItsFolder() {
