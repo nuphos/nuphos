@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { useState } from 'react'
 
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { Modal } from '../../components/Modal'
@@ -10,7 +9,6 @@ import { agentProvider } from '../../types/runtime'
 import { agentName } from './agentPresentation'
 import { DeskArt } from './BoxDesk'
 import { deskModel } from './boxDeskModel'
-import { BoxHostUpdate } from './BoxHostUpdate'
 import { clock, deskReadings } from './boxMetricsPresentation'
 import { NewAgentMenu } from './BoxParts'
 import { machineLine } from './boxPresentation'
@@ -23,12 +21,15 @@ import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { MetricsStatus } from './boxMetricsPresentation'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
-type HostUpdate = Omit<
-  ComponentProps<typeof BoxHostUpdate>,
-  'button' | 'confirming' | 'onConfirmingChange'
->
+/** An update of the computer or of a CLI on it; `open` is what the card's update mark does. */
+type Update = {
+  /** Set when Nuphos itself has an update. */
+  version?: string
+  updating: boolean
+  open: () => void
+}
 
 /** Runtime, account, status, plan left, action: one grid for the header and every row. */
 const ROW = 'grid grid-cols-[minmax(0,1fr)_196px_118px_198px_88px] items-center px-6'
@@ -92,14 +93,15 @@ function Machine({
   device,
   on,
   metricsStatus,
-  hostUpdate,
+  busy,
+  update,
 }: {
   device: AgentDevice
   on: boolean
   metricsStatus?: MetricsStatus
-  hostUpdate?: HostUpdate
+  busy: boolean
+  update?: Update
 }) {
-  const [confirming, setConfirming] = useState(false)
   const { gauges, status, tone } = deskReadings(device.metrics, metricsStatus)
   const received = clock(device.metricsReceivedAt)
 
@@ -135,15 +137,21 @@ function Machine({
             <span className="min-h-[17px] text-[11.5px] text-tertiary">{gauge.detail}</span>
           </div>
         ))}
-        {hostUpdate && (
+        {update && (
           <div className="flex w-[184px] shrink-0 flex-col items-start gap-1.5 text-[12px]">
-            <span className="text-secondary">{t('Update available')}</span>
-            <BoxHostUpdate
-              {...hostUpdate}
-              button
-              confirming={confirming}
-              onConfirmingChange={setConfirming}
-            />
+            <span className="text-secondary">
+              {update.updating ? t('Updating…') : t('Update available')}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={update.open}
+              className="shrink-0 rounded-md border border-line-control px-2.5 py-1 text-[12px] font-medium text-main hover:bg-state-hover"
+            >
+              {update.version
+                ? t('Update to v{version}', { version: update.version })
+                : t('Software…')}
+            </button>
           </div>
         )}
       </div>
@@ -165,7 +173,7 @@ export function ComputerDetailDialog({
   on,
   agents,
   metricsStatus,
-  hostUpdate,
+  update,
   status,
   busy,
   here,
@@ -180,8 +188,8 @@ export function ComputerDetailDialog({
   on: boolean
   agents: RuntimeInstance[]
   metricsStatus?: MetricsStatus
-  /** The computer's own update, when it has one to offer. */
-  hostUpdate?: HostUpdate
+  /** Set when there is something to update. */
+  update?: Update
   /** Whether it is reachable, beside the close button. */
   status?: ReactNode
   busy: boolean
@@ -207,7 +215,7 @@ export function ComputerDetailDialog({
       headerDivider
       width={1000}
     >
-      <Machine device={device} on={on} metricsStatus={metricsStatus} hostUpdate={hostUpdate} />
+      <Machine device={device} on={on} metricsStatus={metricsStatus} busy={busy} update={update} />
       <div className="flex items-baseline justify-between px-6 pb-1.5 pt-4">
         <h3 className="text-[13px] font-medium text-main">{t('Runtimes')}</h3>
         <div className="flex items-baseline gap-4 text-[12px] text-tertiary">
