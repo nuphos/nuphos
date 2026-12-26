@@ -8,27 +8,25 @@ import type { SettingsChange } from '@/lib/agent/db/settings-history'
 import type { AgentConversation } from '@/lib/agent/db/shared'
 
 /**
- * When each message stored after the first settings change was, so lines know
- * which changes came between which messages, whatever page of them a client loaded.
+ * When the first message after each settings change was stored: enough for the lines to
+ * know which changes had messages between them, without reading the transcript.
  */
 export async function settingsMessageTimes(
   conversation: Pick<AgentConversation, 'sessionId' | 'userId' | 'settingsHistory'>,
 ) {
-  const first = conversation.settingsHistory?.find((change) => change.via !== 'placement')
+  const { sessionId, userId, settingsHistory = [] } = conversation
+  const next = await Promise.all(
+    settingsHistory
+      .filter((change) => change.via !== 'placement')
+      .map((change) =>
+        agentMessages().findOne(
+          { sessionId, userId, createdAt: { $gt: change.at } },
+          { sort: { createdAt: 1 }, projection: { createdAt: 1 } },
+        ),
+      ),
+  )
 
-  if (!first) return []
-  const docs = await agentMessages()
-    .find(
-      {
-        sessionId: conversation.sessionId,
-        userId: conversation.userId,
-        createdAt: { $gt: first.at },
-      },
-      { projection: { createdAt: 1 } },
-    )
-    .toArray()
-
-  return docs.map((doc) => doc.createdAt)
+  return next.flatMap((doc) => doc?.createdAt ?? [])
 }
 
 /** The agents that made changes, by session id, with their current names and runtimes. */
