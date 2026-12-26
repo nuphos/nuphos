@@ -1,15 +1,23 @@
 // A Bot's owner edits it in its details, opened with Edit Bot from another Bot's chat, and every
 // change is still there after a reload. The captures are for review, in light and dark.
 import { artifacts, until } from '../processes.ts'
-import { setBotDetails } from '../ui.ts'
+import { openBotTask, openComputers, setBotDetails } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
-import type { Page, Response } from 'playwright-core'
+import type { Page } from 'playwright-core'
 
 const NAME = 'Panel Bot'
 const RENAMED = 'Harbor Bot'
 const RULE = 'Answer with the date first.'
+type Row = {
+  sessionId: string
+  title?: string
+  avatar?: string
+  avatarBackground?: string
+  instructions?: string
+}
+
 const TALL = { width: 1400, height: 1400, deviceScaleFactor: 0, mobile: false }
 
 const details = (page: Page) => page.getByRole('complementary', { name: 'Bot details' })
@@ -37,12 +45,37 @@ async function shootBothThemes(page: Page, name: string) {
   }
 }
 
-/** Resolves when the backend has accepted a write. */
-const saved = (page: Page) =>
-  page.waitForResponse(
-    (response: Response) =>
-      !['GET', 'OPTIONS', 'HEAD'].includes(response.request().method()) && response.ok(),
+/** Waits for the backend to hold a change. Desktop writes through its main process, so the page
+ *  never sees the request. */
+async function stored(stack: Stack, botId: string, what: string, check: (row: Row) => boolean) {
+  await until(`the server to hold the ${what}`, async () => {
+    const { conversations } = await call<{ conversations: Row[] }>(
+      stack,
+      'GET',
+      `/agent/conversations?teamId=${stack.teamId}&bots=true`,
+    )
+
+    return conversations.some((row) => row.sessionId === botId && check(row))
+  })
+}
+
+async function isPublic(stack: Stack, botId: string) {
+  const { members } = await call<{
+    members: { bots: { sessionId: string; public?: boolean }[] }[]
+  }>(stack, 'GET', `/agent/team-directory?teamId=${stack.teamId}`)
+
+  return members.some((member) => member.bots.some((row) => row.sessionId === botId && row.public))
+}
+
+async function triggerPaused(stack: Stack, botId: string) {
+  const triggers = await call<{ enabled: boolean }[]>(
+    stack,
+    'GET',
+    `/agent/triggers?teamId=${stack.teamId}&targetSessionId=${botId}`,
   )
+
+  return triggers.length === 1 && !triggers[0]?.enabled
+}
 
 async function openChat(page: Page, name: string) {
   await page.getByRole('tab', { name: /^Bots/ }).click()
@@ -89,10 +122,9 @@ const scenario: Scenario = {
       await card.getByRole('button', { name: 'Edit', exact: true }).click()
       await card.getByRole('textbox', { name: 'Name', exact: true }).fill(RENAMED)
       await shootBothThemes(page, 'renaming')
-      const renamed = saved(page)
 
       await page.keyboard.press('Enter')
-      await renamed
+      await stored(stack, bot.sessionId, 'new name', (row) => row.title === RENAMED)
       const renamedCard = details(page).getByRole('region', { name: RENAMED })
 
       await renamedCard.getByRole('button', { name: 'Change avatar' }).click()
@@ -101,49 +133,40 @@ const scenario: Scenario = {
       await picker.getByRole('button', { name: /^Next:/ }).click()
       await picker.getByRole('radio', { name: 'Sky' }).click()
       await shootBothThemes(page, 'picker')
-      const faced = saved(page)
+      const centred = picker.locator('[aria-current="true"]')
+      const chosen = await centred.getAttribute('aria-label')
 
       await page.keyboard.press('Escape')
       await picker.waitFor({ state: 'detached' })
-      await faced
+      await stored(
+        stack,
+        bot.sessionId,
+        'chosen face',
+        (row) => row.avatar !== '07-ada' && row.avatarBackground === 'sky',
+      )
       await setBotDetails(page, true)
 
-      const published = saved(page)
-
       await details(page).getByRole('checkbox', { name: 'Public' }).click()
-      await published
+      await until('the server to hold the Bot as public', () => isPublic(stack, bot.sessionId))
 
       await details(page).getByRole('combobox', { name: 'Personality' }).click()
       await page.getByRole('option', { name: /Concise/ }).waitFor()
       await shootBothThemes(page, 'personality')
-      const styled = saved(page)
-
       await page.getByRole('option', { name: /Concise/ }).click()
-      await styled
+      await stored(stack, bot.sessionId, 'personality', (row) => Boolean(row.instructions))
       const instructions = details(page).getByRole('textbox', { name: 'Instructions' })
 
       await instructions.fill(`${RULE}\n\n${await instructions.inputValue()}`)
       await shootBothThemes(page, 'instructions-editing')
-      const written = saved(page)
-
       await instructions.blur()
-      await written
-
-      const toggled = saved(page)
+      await stored(stack, bot.sessionId, 'instructions', (row) =>
+        Boolean(row.instructions?.startsWith(RULE)),
+      )
 
       await triggers.getByRole('switch').click()
-      await toggled
-      await until('the server to hold the new name', async () => {
-        const bots = await call<{ conversations: { sessionId: string; title?: string }[] }>(
-          stack,
-          'GET',
-          `/agent/conversations?teamId=${stack.teamId}&bots=true`,
-        )
-
-        return bots.conversations.some(
-          (row) => row.sessionId === bot.sessionId && row.title === RENAMED,
-        )
-      })
+      await until('the server to hold the paused Trigger', () =>
+        triggerPaused(stack, bot.sessionId),
+      )
 
       await page.reload()
       await openChat(page, RENAMED)
@@ -164,6 +187,35 @@ const scenario: Scenario = {
         throw new Error('The instructions were not kept')
       await triggers.getByRole('switch', { checked: false }).waitFor()
       await shootBothThemes(page, 'reloaded')
+      await details(page).getByRole('button', { name: 'Change avatar' }).click()
+      if ((await centred.getAttribute('aria-label')) !== chosen)
+        throw new Error('The chosen face was not kept')
+      await page.keyboard.press('Escape')
+      await picker.waitFor({ state: 'detached' })
+
+      const reloadedCard = details(page).getByRole('region', { name: RENAMED })
+
+      // From the title menu of the Bot's own Task.
+      await openBotTask(page)
+      await page
+        .locator('.workspace-agent-titlebar')
+        .last()
+        .getByRole('button', { name: 'More actions' })
+        .click()
+      await page.getByRole('menuitem', { name: 'Edit Bot' }).click()
+      await page.locator(`[aria-placeholder="Message ${RENAMED}"]`).waitFor()
+      await reloadedCard.waitFor()
+
+      // A page covers the chat of this same Bot: Edit Bot has to bring the chat back.
+      await openComputers(page)
+      await page
+        .locator('aside [data-sidebar-row]')
+        .filter({ hasText: RENAMED })
+        .first()
+        .click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Edit Bot' }).click()
+      await page.locator(`[aria-placeholder="Message ${RENAMED}"]`).waitFor()
+      await reloadedCard.waitFor()
       await setBotDetails(page, false)
     } finally {
       await cdp.send('Emulation.clearDeviceMetricsOverride')

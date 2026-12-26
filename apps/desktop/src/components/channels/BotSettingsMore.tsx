@@ -91,7 +91,8 @@ export function BotSettingsMore({
   })
 
   async function save(next: string) {
-    if (next === (queued.current ?? instructions)) {
+    // A picked style calls this from an earlier render, so read the latest instructions.
+    if (next === (queued.current ?? latest.current.instructions)) {
       if (queued.current === null) setDirty(false)
 
       return

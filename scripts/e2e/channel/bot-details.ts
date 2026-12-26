@@ -220,6 +220,14 @@ const scenario: Scenario = {
     await shoot(page, 'group-wide')
 
     // A Bot someone else owns: no name pencil, no instructions, and the rest as before.
+    const trigger = (await call(stack, '/agent/triggers', {
+      targetSessionId: second.sessionId,
+      name: 'Mate summary',
+      triggerType: 'cron',
+      cronExpression: '0 9 * * *',
+      messageTemplate: 'Summarise yesterday',
+    })) as unknown as { id: string }
+
     handOver(stack, second.sessionId, mate.id)
     await page.reload()
     await openChat(page, RENAMED)
@@ -228,6 +236,13 @@ const scenario: Scenario = {
       throw new Error("A teammate's Bot offers Edit")
     if ((await details(page).getByRole('textbox', { name: 'Instructions' }).count()) > 0)
       throw new Error("A teammate's Bot shows its instructions")
+    for (const [control, offered] of [
+      ['Change avatar', details(page).getByRole('button', { name: 'Change avatar' })],
+      ['Public', details(page).getByRole('checkbox', { name: /^Public/ })],
+      ['Personality', details(page).getByRole('combobox', { name: 'Personality' })],
+      ['a Trigger switch', details(page).getByRole('switch')],
+    ] as const)
+      if ((await offered.count()) > 0) throw new Error(`A teammate's Bot offers ${control}`)
     // The Task's empty note is not the Bot's: its card already fills the panel.
     if ((await details(page).getByText('Nothing here yet').count()) > 0)
       throw new Error("A teammate's Bot says its Task has nothing yet")
@@ -287,6 +302,7 @@ const scenario: Scenario = {
     ).json()) as { id: string }
 
     handOver(stack, second.sessionId, me.id)
+    await call(stack, `/agent/triggers/${trigger.id}?teamId=${stack.teamId}`, {}, 'DELETE')
     for (const sessionId of [second.sessionId, group.sessionId])
       await call(stack, `/agent/conversations/${sessionId}/archive`, { archived: true }, 'PATCH')
   },

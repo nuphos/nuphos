@@ -121,10 +121,13 @@ export function BotSettingsFields({
     })
   }
 
-  // A failure is the crop dialog's to show, with the crop still there to retry.
-  async function upload(image: Uint8Array) {
-    await uploadBotAvatar(bot, image, teamId)
-    onEdited()
+  // In turn with the other saves. A failure is the crop dialog's to show, with the crop still
+  // there to retry.
+  function upload(image: Uint8Array) {
+    return enqueue(async () => {
+      await uploadBotAvatar(bot, image, teamId)
+      onEdited()
+    })
   }
 
   return (
