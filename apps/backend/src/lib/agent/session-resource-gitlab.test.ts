@@ -28,7 +28,7 @@ let paths: string[] = []
 let mr: Record<string, unknown>
 let lookupError: Error | null = null
 
-useIdentity({ getTeamMembership: async () => ({ role: 'EDITOR' }) })
+useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGitlabBinding: async () => binding })
 useAgentDb({
   storeResource: async (_actor, resource) => resource,

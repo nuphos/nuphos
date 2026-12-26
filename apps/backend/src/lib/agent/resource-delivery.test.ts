@@ -54,7 +54,7 @@ const payload = {
   pull_request: { number: 56 },
 }
 
-useIdentity({ getTeamMembership: async () => ({ role: 'EDITOR' }) })
+useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
 useAgentDb({
   resourceLinks: () => ({

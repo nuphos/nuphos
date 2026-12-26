@@ -58,7 +58,7 @@ useAgentDb({
       parents.find((parent) => parent._id.equals(filter._id)) ?? null,
   }),
 })
-useIdentity({ getTeamMembership: async () => ({ role: 'EDITOR' }) })
+useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({
   findGithubInstallation: async () => ({
     installationId: 12,

@@ -44,7 +44,7 @@ let pullFetches = 0
 let fetched: string[] = []
 let warnings: string[] = []
 
-useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' }) })
+useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: () => Promise.resolve({ installationId: 12 }) })
 useObservability({
   logEvent: (_level, event) => {

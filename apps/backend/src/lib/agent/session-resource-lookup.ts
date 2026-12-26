@@ -1,8 +1,7 @@
 import { ObjectId } from 'mongodb'
 
-import { canPrincipalsUseAccess, isPrivateAccess } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { findGithubInstallation, findGitlabBinding, findLinearWorkspace } from '@/lib/byos/account'
-import { canMintCredentials } from '@/lib/byos/credential-role'
 import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
 import { GitlabApiError, apiRequest as gitlabApi } from '@/lib/byos/gitlab'
@@ -42,11 +41,7 @@ export async function resourceCredentialAllowed(
   if (!selected?.includes(resource.integrationId)) return false
   const binding = await findResourceBinding(new ObjectId(conversation.teamId), resource)
 
-  const principals = [actorId, conversation.userId]
-
-  if (!binding || !canPrincipalsUseAccess(binding.access, principals)) return false
-
-  return isPrivateAccess(binding.access) || canMintCredentials(conversation.teamId, principals)
+  return Boolean(binding && canPrincipalsUseAccess(binding.access, [actorId, conversation.userId]))
 }
 
 export async function* linkedConversations(key: string) {
