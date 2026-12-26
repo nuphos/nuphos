@@ -22,7 +22,7 @@ const { cancellationKey, ownerKey } = await import('./shared')
 afterAll(() => client?.disconnect())
 
 describe.skipIf(!client)('a send that waits in the session queue', () => {
-  test('is waited for, not declared an orphan, and attaches once its turn starts', async () => {
+  async function queuedSend(serverQueue: boolean, queuedAfterMs: number) {
     const { buildPendingUserMessage, enqueuePendingUserMessage } =
       await import('../pending-messages')
     const userId = `queued-${randomUUID()}`
@@ -32,26 +32,36 @@ describe.skipIf(!client)('a send that waits in the session queue', () => {
       ...buildPendingUserMessage({ renderedText: 'hi', source: 'app', actorUserId: userId }),
       chat: { streamId },
     } as never
-
-    await enqueuePendingUserMessage(userId, sessionId, item)
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
-      userId,
-      sessionId,
-      streamId,
-    })
-    const body = response?.text()
-
-    // Longer than the orphan probes take (6 x 500ms); the turn then starts and mirrors a frame.
-    await new Promise((resolve) => setTimeout(resolve, 4_000))
-    startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
-    mirrorAgentRunFrame(
+    const response = await streamAgentRunFromRedis(
       userId,
       streamId,
-      `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+      0,
+      { userId, sessionId, streamId },
+      serverQueue,
     )
 
-    expect(await body).not.toContain('stream_unresumable')
-  }, 20_000)
+    await new Promise((resolve) => setTimeout(resolve, queuedAfterMs))
+    await enqueuePendingUserMessage(userId, sessionId, item)
+
+    return (await response!.text())
+      .split('\n\n')
+      .filter((frame) => frame.startsWith('data: '))
+      .map((frame) => JSON.parse(frame.slice('data: '.length)) as Record<string, unknown>)
+  }
+
+  // A client that gave up on a slow send resumes before the server has queued it (#8235).
+  test.each([0, 1_500])('tells a resume it is queued, %p ms after it attached', async (ms) => {
+    const frames = await queuedSend(true, ms)
+
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'message_queued',
+      'atlas-stream-done',
+    ])
+  })
+
+  test('ends cleanly for a phone that reads only an event stream', async () => {
+    expect(await queuedSend(false, 0)).toEqual([{ type: 'atlas-stream-done' }])
+  })
 })
 
 describe.skipIf(!client)('releasing a run', () => {
