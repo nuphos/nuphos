@@ -8,8 +8,9 @@ import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { canvaPendingOAuth } from '@/models'
 import { persistCanvaBinding } from '@/routes/canva-integrations'
+import { createRouter } from '@/routes/registry/router'
 
-export const canvaAppRoutes = new Hono()
+const router = createRouter('/canva-app', new Hono())
 
 /** The Canva account that authorized the grant, from CANVA_WHO_AM_I through Composio. */
 export function canvaUser(data: unknown): { handle: string; email: string | null } {
@@ -24,7 +25,7 @@ export function canvaUser(data: unknown): { handle: string; email: string | null
   return { handle: typeof name === 'string' ? name : me.user_id, email: null }
 }
 
-canvaAppRoutes.get('/setup', async (c) => {
+router.handle('canvaApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, 'nuphos://canva-callback', { state, ...params })
@@ -71,3 +72,5 @@ canvaAppRoutes.get('/setup', async (c) => {
     return fail('canva_connection_failed')
   }
 })
+
+export const canvaAppRoutes = router.mount()

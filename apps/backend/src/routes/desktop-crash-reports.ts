@@ -10,6 +10,7 @@ import {
   saveCrashReport,
 } from '@/lib/crash-reports'
 import { clientIp } from '@/lib/request-origin'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CrashReportMetadata } from '@/lib/crash-reports'
 import type { DownloadHandoffRateLimitResult } from '@/lib/download-handoff-rate-limit'
@@ -36,10 +37,10 @@ function quotaError(c: Context, result: DownloadHandoffRateLimitResult) {
 // the body is read; then a 10 MB cap, the minidump signature and a per-device
 // quota. Redis failure is fail-closed like the other public write routes.
 export function createCrashReportRoutes(dependencies: Dependencies) {
-  const routes = new Hono()
+  const router = createRouter('/desktop/crash-reports', new Hono())
 
-  routes.post(
-    '/',
+  router.handle(
+    'desktop.crashReports.create',
     async (c, next) => {
       const ip = clientIp(c) ?? 'unknown'
 
@@ -76,7 +77,7 @@ export function createCrashReportRoutes(dependencies: Dependencies) {
     },
   )
 
-  return routes
+  return router
 }
 
 export const crashReportRoutes = createCrashReportRoutes({

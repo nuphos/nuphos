@@ -7,11 +7,12 @@ import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { trelloPendingOAuth } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { persistTrelloBinding } from '@/routes/trello-integrations'
 
-export const trelloAppRoutes = new Hono()
+const router = createRouter('/trello-app', new Hono())
 
-trelloAppRoutes.get('/setup', async (c) => {
+router.handle('trelloApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, 'nuphos://trello-callback', { state, ...params })
@@ -21,9 +22,9 @@ trelloAppRoutes.get('/setup', async (c) => {
 
   if (!pending) return back({ error: 'expired_state' })
   const fail = async (error: string) => {
-    await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) =>
-      logError('trello.pending_connection_cleanup_failed', cause),
-    )
+    await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) => {
+      logError('trello.pending_connection_cleanup_failed', cause)
+    })
 
     return back({ error })
   }
@@ -70,3 +71,5 @@ trelloAppRoutes.get('/setup', async (c) => {
     return fail('trello_connection_failed')
   }
 })
+
+export const trelloAppRoutes = router.mount()

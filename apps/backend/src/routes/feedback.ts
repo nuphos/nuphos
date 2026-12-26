@@ -4,6 +4,7 @@ import { feedbackRequestSchema } from '@/lib/api/feedback'
 import { consumeFeedbackRateLimit, notifyFeedbackCreated, saveFeedbackReport } from '@/lib/feedback'
 import { clientIp } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { FeedbackRateLimitResult, FeedbackReport } from '@/lib/feedback'
 
@@ -15,9 +16,9 @@ type Dependencies = {
 // Public, unauthenticated: any person or agent can report a Nuphos bug or
 // request a feature. Contract lives in lib/api/feedback.ts (/openapi.json).
 export function createFeedbackRoutes(dependencies: Dependencies) {
-  const routes = new Hono()
+  const router = createRouter('/feedback', new Hono())
 
-  routes.post('/', zv('json', feedbackRequestSchema), async (c) => {
+  router.handle('feedback.create', zv('json', feedbackRequestSchema), async (c) => {
     const ip = clientIp(c) ?? 'unknown'
     const result = await dependencies.consume(ip)
 
@@ -31,7 +32,7 @@ export function createFeedbackRoutes(dependencies: Dependencies) {
     return c.json(saved)
   })
 
-  return routes
+  return router.mount()
 }
 
 export const feedbackRoutes = createFeedbackRoutes({

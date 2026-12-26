@@ -12,13 +12,14 @@ import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { cloudflarePendingOAuth, cloudflareOAuthResult } from '@/models'
 import { persistCloudflareBinding } from '@/routes/cloudflare-accounts/persist'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CloudflareBindingDraft } from '@/routes/cloudflare-accounts/persist'
 import type { Context } from 'hono'
 
 export { persistCloudflareBinding }
 
-export const cloudflareAppRoutes = new Hono()
+const router = createRouter('/cloudflare-app', new Hono())
 
 // The Electron deep-link target. Same nuphos:// scheme as github/gitlab, with a
 // distinct hostname so main.ts can route by it.
@@ -47,7 +48,7 @@ async function recordAuthorizeError(state: string, error: string, errorDescripti
   )
 }
 
-cloudflareAppRoutes.get('/setup', async (c) => {
+router.handle('cloudflareApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -159,7 +160,7 @@ cloudflareAppRoutes.get('/setup', async (c) => {
 // and the TTL index reaps any that are never polled. No auth (mounted on the
 // public callback tree); the CSRF-grade state is the access boundary and only
 // non-sensitive metadata is returned.
-cloudflareAppRoutes.get('/result/:state', async (c) => {
+router.handle('cloudflareApp.result.get', async (c) => {
   const state = c.req.param('state')
 
   if (!state) {
@@ -184,3 +185,5 @@ cloudflareAppRoutes.get('/result/:state', async (c) => {
     accountName: result.accountName,
   })
 })
+
+export const cloudflareAppRoutes = router.mount()

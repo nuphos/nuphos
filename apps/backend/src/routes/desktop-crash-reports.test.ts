@@ -30,7 +30,7 @@ function setup(
 
       return Promise.resolve({ id: 'report-1' })
     },
-  })
+  }).mount()
 
   return { routes, consumed, saved }
 }

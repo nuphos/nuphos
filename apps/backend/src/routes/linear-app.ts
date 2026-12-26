@@ -17,11 +17,12 @@ import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { linearPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BindingAccess, LinearWorkspaceBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const linearAppRoutes = new Hono()
+const router = createRouter('/linear-app', new Hono())
 
 // The Electron deep-link target. Matches GITHUB_PROTOCOL / gitlab-callback —
 // same scheme, different hostname so the desktop can route by it.
@@ -30,7 +31,7 @@ const DESKTOP_CALLBACK = 'nuphos://linear-callback'
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-linearAppRoutes.get('/setup', async (c) => {
+router.handle('linearApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -205,7 +206,7 @@ const LINEAR_MAX_SKEW_MS = 60_000
 
 // Issue events refresh linked session tags; agent wakeups from Linear are not
 // implemented, so every other event is only acknowledged.
-linearAppRoutes.post('/webhook', async (c) => {
+router.handle('linearApp.webhook.create', async (c) => {
   if (!config.byos.linear.webhookSecret) {
     throw new AppError(503, 'webhook_not_configured', 'LINEAR_WEBHOOK_SECRET is not set')
   }
@@ -244,3 +245,5 @@ linearAppRoutes.post('/webhook', async (c) => {
 
   return c.body(null, 200)
 })
+
+export const linearAppRoutes = router.mount()

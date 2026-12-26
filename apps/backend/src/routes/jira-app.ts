@@ -13,11 +13,12 @@ import { finishConnectorOAuth, reboundAccess } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { jiraPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BindingAccess, JiraSiteBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const jiraAppRoutes = new Hono()
+const router = createRouter('/jira-app', new Hono())
 
 // The Electron deep-link target. Matches linear-callback — same scheme,
 // different hostname so the desktop can route by it.
@@ -26,7 +27,7 @@ const DESKTOP_CALLBACK = 'nuphos://jira-callback'
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-jiraAppRoutes.get('/setup', async (c) => {
+router.handle('jiraApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -213,3 +214,5 @@ export async function persistJiraBinding(
     site_name: draft.siteName,
   }
 }
+
+export const jiraAppRoutes = router.mount()
