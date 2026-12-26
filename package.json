@@ -57,7 +57,7 @@
     "madge": "8.0.0",
     "playwright-core": "1.65.0",
     "prettier": "3.9.6",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.0",
     "typescript-eslint": "^8.65.0"
   },
   "trustedDependencies": []
