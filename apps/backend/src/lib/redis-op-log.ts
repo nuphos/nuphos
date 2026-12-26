@@ -21,6 +21,8 @@ export function withRedisLogContext<T>(
 const MAX_COMMANDS = 5
 // Half the op timeout: a reply this late is near a failure, or came after one.
 const SLOW_MS = 250
+// A stall makes every op slow; only replies big enough to have caused one are named.
+const LARGE_REPLY_BYTES = 64 * 1024
 
 /** Size of a reply's strings and buffers; none of their content is kept. */
 function replyBytes(reply: unknown): number {
@@ -63,8 +65,8 @@ function safely<T>(read: () => T): T | undefined {
 /**
  * Call before an op writes its commands; `sent()` right after the op returns
  * picks up the commands it wrote synchronously, `fields()` describes the
- * failure, `slowReply()` a reply that was slow to arrive, also one that arrives
- * after the op timed out. Commands written after an await, or while the client is offline,
+ * failure, `slowReply()` a large reply that was slow to arrive, also one that
+ * arrives after the op timed out. Commands written after an await, or while the client is offline,
  * are not seen and leave `command` unset. Nothing here throws.
  */
 export function trackRedisOp(client: RedisQueueView) {
@@ -80,14 +82,20 @@ export function trackRedisOp(client: RedisQueueView) {
 
       if (elapsed < SLOW_MS) return undefined
 
-      return safely(() => ({
-        role: 'client',
-        caller,
-        command,
-        elapsed_ms: Math.round(elapsed),
-        reply_bytes: replyBytes(reply),
-        ...context,
-      }))
+      return safely(() => {
+        const bytes = replyBytes(reply)
+
+        if (bytes < LARGE_REPLY_BYTES) return undefined
+
+        return {
+          role: 'client',
+          caller,
+          command,
+          elapsed_ms: Math.round(elapsed),
+          reply_bytes: bytes,
+          ...context,
+        }
+      })
     },
     sent(): void {
       command = safely(() => {

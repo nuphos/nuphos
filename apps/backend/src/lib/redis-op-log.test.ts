@@ -74,18 +74,22 @@ describe('redis op log', () => {
     }
   })
 
-  test('describes a slow reply by its size only, and leaves a fast one alone', async () => {
+  test('describes a large slow reply by its size only, and leaves the others alone', async () => {
     const client = { status: 'ready', commandQueue: { length: 0, peekAt: () => undefined } }
     const tracked = trackRedisOp(client as never)
 
-    expect(tracked.slowReply('at once')).toBeUndefined()
+    const large = 'a'.repeat(70_000)
+
+    expect(tracked.slowReply(large)).toBeUndefined()
     await new Promise((resolve) => setTimeout(resolve, 260))
 
-    const fields = tracked.slowReply(['abc', null, 'é', Buffer.from('de'), 7])
+    expect(tracked.slowReply('small')).toBeUndefined()
 
-    expect(fields).toMatchObject({ role: 'client', reply_bytes: 7 })
+    const fields = tracked.slowReply([large, null, 'é', Buffer.from('de'), 7])
+
+    expect(fields).toMatchObject({ role: 'client', reply_bytes: 70_004 })
     expect(fields!.elapsed_ms).toBeGreaterThanOrEqual(250)
-    expect(JSON.stringify(fields)).not.toContain('abc')
+    expect(JSON.stringify(fields)).not.toContain('aaaa')
   })
 
   test('caller skips the wrapper frames and trims paths and columns', () => {
