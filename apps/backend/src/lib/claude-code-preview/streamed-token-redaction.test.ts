@@ -435,7 +435,8 @@ test('three tokens of any kind with nothing between them are caught, split at ev
       expect(streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`])).toMatch(
         /^see (?:[en]?\[redacted\]){1,3} done$/u,
       )
-})
+  // Every split of 27 runs: about 1 to 5 s on CI runners, past the default 5 s on a slow one.
+}, 30_000)
 
 test('an ES256 token between two other tokens is caught, split at every point', async () => {
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })

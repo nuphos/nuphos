@@ -1,6 +1,6 @@
 {
   "name": "nuphos-backend",
-  "version": "0.201.5",
+  "version": "0.201.6",
   "private": true,
   "type": "module",
   "scripts": {

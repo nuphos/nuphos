@@ -262,6 +262,20 @@ export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
   }
 }
 
+/**
+ * A send refused before its turn began is only in this tab's transcript, and the next
+ * turn's messages replace that. It waits in the strip with why instead (#8262).
+ */
+export function keepRefusedSend(tab: Tab): Tab {
+  const why = tab.error ?? tab.agentSetupRequired?.message
+  const last = tab.messages.at(-1)
+  const draft = [...dispatchedDrafts.values()].find((sent) => sent.id === last?.id)
+
+  if (!why || !draft || tab.streaming || tab.connected) return tab
+
+  return failQueued(showTurnQueued(tab, draft), draft.id, why)
+}
+
 export function withoutQueued(tab: Tab, queuedId: string): Tab {
   return { ...tab, queued: tab.queued?.filter((item) => item.id !== queuedId) }
 }
