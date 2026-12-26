@@ -242,6 +242,14 @@ describe('a Bot is archived and restored as one thing with its chat', () => {
   })
 
   test('archiving the Bot from Tasks archives its chat too, and nothing else', async () => {
+    conversations.docs.push({
+      sessionId: 'external-chat',
+      userId: 'u',
+      teamId: 't',
+      kind: 'channel',
+      external: 'slack',
+      agentSessionIds: ['bot'],
+    })
     // What moved is returned, so a client closes exactly that.
     expect(await setConversationArchived('bot', true, by)).toEqual({
       sessionIds: ['bot', 'bot-chat'],
@@ -251,6 +259,8 @@ describe('a Bot is archived and restored as one thing with its chat', () => {
     expect(['bot', 'bot-chat'].map(archived)).toEqual([true, true])
     // A group chat is not the Bot: it stays, as do chats with several agents.
     expect(['group', 'two-agents'].map(archived)).toEqual([false, false])
+    // Neither is a Slack or Telegram record.
+    expect(archived('external-chat')).toBe(false)
   })
 
   test("a chat named before the group mark is still the Bot's own chat", async () => {

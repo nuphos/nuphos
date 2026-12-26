@@ -789,6 +789,20 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   ])
 })
 
+test('channel_invite refuses a Slack or Telegram chat', async () => {
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL_SLACK,
+      people: ['bob'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect(
+    (await agentConversations().findOne({ sessionId: CHANNEL_SLACK }))?.participantIds,
+  ).toBeUndefined()
+})
+
 test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {
   const dm = '00000000-0000-4000-8000-000000000012'
   const group = '00000000-0000-4000-8000-000000000013'

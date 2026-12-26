@@ -29,9 +29,11 @@ test("a turn woken in the owner's own chat with the Bot can ask the owner", asyn
   expect(await woken(['elsewhere', 'chat'])).toBe(true)
 })
 
-test('a group chat, a shared chat, another Bot or another owner cannot', async () => {
+test('a group chat, a shared chat, an external chat, another Bot or another owner cannot', async () => {
   for (const changed of [
     { group: true },
+    { external: 'slack' },
+    { external: 'telegram' },
     { participantIds: ['teammate'] },
     { agentSessionIds: ['bot', 'other-bot'] },
     { agentSessionIds: ['other-bot'] },

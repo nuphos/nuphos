@@ -28,6 +28,8 @@ export function idleConversationFilter(now: Date, idleDays: number): Filter<Agen
 
   return {
     archivedAt: { $exists: false },
+    // A Slack or Telegram record stays for as long as it is connected.
+    external: { $exists: false },
     lastActiveAt: { $lt: cutoff },
     $and: [
       { $or: [{ avatar: { $exists: false } }, { messageCount: 0 }] },
@@ -103,6 +105,7 @@ async function botChats(filter: Filter<AgentConversation>, botFilter = {}) {
             userId: 1,
             teamId: 1,
             kind: 1,
+            external: 1,
             group: 1,
             agentSessionIds: 1,
             participantIds: 1,

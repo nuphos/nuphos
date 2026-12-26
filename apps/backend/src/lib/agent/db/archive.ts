@@ -51,6 +51,7 @@ type Archivable = Pick<
   | 'userId'
   | 'teamId'
   | 'kind'
+  | 'external'
   | 'group'
   | 'avatar'
   | 'agentSessionIds'
@@ -63,6 +64,7 @@ const ARCHIVABLE = {
   userId: 1,
   teamId: 1,
   kind: 1,
+  external: 1,
   group: 1,
   avatar: 1,
   agentSessionIds: 1,
@@ -70,11 +72,18 @@ const ARCHIVABLE = {
   archivedAt: 1,
 } as const
 
-/** A Bot's 1:1 chat: a channel whose only other member is one agent, not a group chat. */
+/**
+ * A Bot's 1:1 chat: a channel whose only other member is one agent, not a group chat. Never a
+ * Slack or Telegram record, whose people are outside Nuphos.
+ */
 export const isBotChat = (
-  channel: Pick<Archivable, 'kind' | 'group' | 'agentSessionIds' | 'participantIds' | 'userId'>,
+  channel: Pick<
+    Archivable,
+    'kind' | 'external' | 'group' | 'agentSessionIds' | 'participantIds' | 'userId'
+  >,
 ) =>
   channel.kind === 'channel' &&
+  !channel.external &&
   !channel.group &&
   channel.agentSessionIds?.length === 1 &&
   conversationParticipantIds(channel).length === 1
