@@ -1,0 +1,91 @@
+// An end-to-end encrypted team takes an uploaded transcript only with its text sealed
+// (nuphos/nuphos#7259). Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same
+// server.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { Hono } from 'hono'
+import { ObjectId } from 'mongodb'
+
+import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
+import { closeDb, connectDb } from '@/lib/db'
+import { errorHandler } from '@/lib/errors'
+import { mintCliToken } from '@/lib/identity/cli-tokens'
+import { teams, users } from '@/lib/identity/shared'
+
+import { agent } from './agent'
+
+const PLAIN = new ObjectId()
+const ENCRYPTED = new ObjectId()
+const USER = new ObjectId()
+const SEALED = `e2e1.1.${'c2VhbGVk'.repeat(8)}`
+const app = new Hono()
+let token = ''
+
+app.route('/agent', agent)
+app.onError(errorHandler)
+
+const upload = (teamId: ObjectId, parts: object[]) => {
+  const sessionId = crypto.randomUUID()
+  const send = app.request(
+    `/agent/conversations/${sessionId}/transcript?teamId=${teamId.toHexString()}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        title: '',
+        agentRuntime: 'claude-code',
+        import: true,
+        messages: [{ id: 'imported-0', role: 'user', parts }],
+      }),
+    },
+  )
+
+  return Promise.resolve(send).then(async (response) => ({
+    status: response.status,
+    stored: await agentMessages().countDocuments({ sessionId }),
+    conversation: await agentConversations().countDocuments({ sessionId }),
+  }))
+}
+
+describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encrypted team', () => {
+  beforeAll(async () => {
+    await connectDb()
+    const now = new Date()
+    const team = {
+      name: 'Acme test team',
+      ownerID: USER,
+      members: [{ userId: USER, role: 'OWNER', joinedAt: now }],
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    await teams().insertMany([
+      { _id: PLAIN, ...team },
+      { _id: ENCRYPTED, ...team, encryption: { state: 'on', since: now } },
+    ] as never[])
+    await users().insertOne({ _id: USER, email: 'fictional@example.test', name: 'Test', createdAt: new Date() } as never)
+    token = (await mintCliToken({ kind: 'personal', userId: USER.toHexString(), name: 'test' }))
+      .token
+  })
+  afterAll(async () => {
+    await users().deleteOne({ _id: USER })
+    await teams().deleteMany({ _id: { $in: [PLAIN, ENCRYPTED] } })
+    await agentConversations().deleteMany({ userId: USER.toHexString() })
+    await agentMessages().deleteMany({ userId: USER.toHexString() })
+    await closeDb()
+  })
+
+  test.each([
+    [{ type: 'text', text: 'fictional words' }],
+    [{ type: 'reasoning', text: 'fictional words' }],
+    [{ type: 'data-steering', data: { text: 'fictional words' } }],
+  ])('refuses plaintext %o and stores nothing', async (part) => {
+    expect(await upload(ENCRYPTED, [part])).toEqual({ status: 409, stored: 0, conversation: 0 })
+  })
+
+  test('takes sealed text, and plaintext from a team that does not encrypt', async () => {
+    const stored = { status: 200, stored: 1, conversation: 1 }
+
+    expect(await upload(ENCRYPTED, [{ type: 'text', text: SEALED }])).toEqual(stored)
+    expect(await upload(PLAIN, [{ type: 'text', text: 'fictional words' }])).toEqual(stored)
+  })
+})
