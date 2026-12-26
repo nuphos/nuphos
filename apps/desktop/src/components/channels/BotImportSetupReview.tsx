@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { MessagesSquare } from 'lucide-react'
+import { useId } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarUrl } from '../../lib/botAvatars'
@@ -58,6 +59,7 @@ export function SetupReview({
   onSelect: (value: boolean) => void
 }) {
   const item = preview.items.find((entry) => entry.kind === kind && entry.key === setup.key)
+  const id = useId()
   const count = setup.schedules.length
   const parts = [
     ...summary,
@@ -67,6 +69,7 @@ export function SetupReview({
   return (
     <section className="flex items-start gap-3 py-3">
       <Checkbox
+        id={id}
         className="mt-2"
         checked={selected}
         onCheckedChange={onSelect}
@@ -74,11 +77,27 @@ export function SetupReview({
       />
       {item && <SetupAvatar preview={preview} item={item} />}
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{setup.name}</p>
-        <p className="text-xs text-tertiary">{parts.join(' · ') || t('Instructions only')}</p>
+        <label htmlFor={id} className="block cursor-pointer break-words">
+          <span className="block font-medium">{setup.name}</span>
+          <span className="block text-xs text-tertiary">
+            {parts.join(' · ') || t('Instructions only')}
+          </span>
+        </label>
         {setup.manualTasks.map((task, index) => (
           <p key={index} className="text-xs text-status-warning">
             {t('Manual setup')}: {task.name} — {task.reason}
+          </p>
+        ))}
+        {setup.schedules.map((routine) => (
+          <p
+            key={routine.key}
+            className={clsx(
+              'text-xs',
+              routine.schedule.kind === 'interval' ? 'text-status-warning' : 'text-secondary',
+            )}
+          >
+            {routine.name} · {scheduleText(routine)} ·{' '}
+            {routine.requestedEnabled ? t('Requested active') : t('Disabled')}
           </p>
         ))}
         <details className="text-xs text-secondary">
@@ -86,12 +105,6 @@ export function SetupReview({
           <p className="whitespace-pre-wrap py-2">{setup.instructions}</p>
           {setup.memories.map((memory, index) => (
             <p key={index}>• {memory}</p>
-          ))}
-          {setup.schedules.map((routine) => (
-            <p key={routine.key} className="pt-1">
-              {routine.name} · {scheduleText(routine)} ·{' '}
-              {routine.requestedEnabled ? t('Requested active') : t('Disabled')}
-            </p>
           ))}
         </details>
       </div>

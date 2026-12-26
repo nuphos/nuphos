@@ -140,31 +140,32 @@ export function BotImportDialog({
       width={560}
       onClose={onClose}
       footer={
-        <div className="flex items-center justify-end gap-2 border-t border-line-control px-5 py-4">
-          {actions}
+        <div className="space-y-3 border-t border-line-control px-5 py-4 text-sm">
+          {/* Pinned with the actions, so a failure shows wherever the list is scrolled. */}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-status-danger">{error}</p>
+              </div>
+              {readFailed && (
+                <Button
+                  variant="secondary"
+                  disabled={busy || runtime.blocked}
+                  onClick={() => void choose()}
+                >
+                  {t('Try again')}
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">{actions}</div>
         </div>
       }
     >
       <div className="space-y-4 p-5 text-sm text-primary">
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="text-status-danger">{error}</p>
-            </div>
-            {readFailed && (
-              <Button
-                variant="secondary"
-                disabled={busy || runtime.blocked}
-                onClick={() => void choose()}
-              >
-                {t('Try again')}
-              </Button>
-            )}
-          </div>
-        )}
         {!preview && (
           <>
             <BotImportGuide
@@ -173,7 +174,10 @@ export function BotImportDialog({
             />
             {runtime.card}
             <p className="text-xs text-tertiary">
-              {t("Uploads to {server}. Sign-ins and full chat history don't transfer.", { server })}
+              {t(
+                "Uploads to {server}. The preview expires after 30 minutes. Sign-ins, connector access and full chat history don't transfer.",
+                { server },
+              )}
             </p>
           </>
         )}
@@ -243,7 +247,7 @@ export function BotImportDialog({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{t('Turn on schedules')}</p>
                   <p className="text-xs text-secondary">
-                    {t('Off: schedules are created disabled.')}
+                    {t('Active schedules run on their own. Off: all are created disabled.')}
                   </p>
                 </div>
                 <Switch
