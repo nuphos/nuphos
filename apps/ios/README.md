@@ -97,6 +97,10 @@ If you cannot write all eight languages, run the fill script for what Desktop al
 
 ## Run on a device
 
+CarPlay and push are capabilities your own Apple team may not have. Before
+signing with it, remove `com.apple.developer.carplay-communication` and
+`aps-environment` from `nuphos-ios/nuphos-ios.entitlements`.
+
 ```sh
 xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
   -destination 'generic/platform=iOS' -allowProvisioningUpdates build

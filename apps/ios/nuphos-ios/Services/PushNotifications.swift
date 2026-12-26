@@ -4,6 +4,9 @@ import UserNotifications
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(CarPlay)
+import CarPlay
+#endif
 
 /// APNs registration and notification routing. The device token is sent to
 /// the backend once someone is signed in; a tapped notification or link
@@ -250,5 +253,14 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         PushNotifications.shared.didRegister(deviceToken: deviceToken)
     }
+
+    #if canImport(CarPlay)
+    /// A CarPlay screen gets its own scene (#7673); the phone's is SwiftUI's.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        if session.role == .carTemplateApplication { configuration.delegateClass = CarPlaySceneDelegate.self }
+        return configuration
+    }
+    #endif
 }
 #endif

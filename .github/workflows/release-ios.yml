@@ -220,8 +220,8 @@ jobs:
           printf '%s' "$WATCH_PROFILE_BASE64" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/nuphos-watch.mobileprovision"
 
       # codesign refuses an entitlement the profile does not grant, so a
-      # profile issued before Push Notifications was enabled ships without push.
-      - name: Match push entitlement to the profile
+      # profile issued before Push Notifications or CarPlay was enabled ships without it.
+      - name: Match push and CarPlay entitlements to the profile
         working-directory: apps/ios
         run: |
           set -euo pipefail
@@ -230,6 +230,10 @@ jobs:
           if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' "$PROFILE_PLIST" >/dev/null 2>&1; then
             echo "::warning::The App Store profile lacks aps-environment; this build ships without push notifications."
             /usr/libexec/PlistBuddy -c 'Delete :aps-environment' nuphos-ios/nuphos-ios.entitlements
+          fi
+          if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.carplay-communication' "$PROFILE_PLIST" >/dev/null 2>&1; then
+            echo "::warning::The App Store profile lacks the CarPlay entitlement; this build ships without CarPlay."
+            /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.carplay-communication' nuphos-ios/nuphos-ios.entitlements
           fi
 
       # The build number is the UTC minute of this run. Build numbers must keep
