@@ -23,12 +23,15 @@ const EMAIL_IN_FRAME =
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = /\b([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi
-const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})(["']?\s*[:=]\s*)/gi
+// Any number of backslashes may precede a quote, as in JSON encoded again.
+const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi
+const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',
   'api_key',
   'apikey',
   'aws_secret_access_key',
+  'aws_session_token',
   'client_secret',
   'passphrase',
   'passwd',
@@ -36,8 +39,33 @@ const SECRET_FIELDS = new Set([
   'private_key',
   'refresh_token',
   'secret_key',
+  'secretaccesskey',
+  'sessiontoken',
   'token',
 ])
+
+// Where the value that `opening` starts at `start` ends: after its closing quote,
+// or else at the end of the line.
+function scanQuoted(value: string, start: number, opening: string) {
+  const quote = opening.at(-1)
+  const depth = opening.length - 1
+  let backslashes = 0
+  let end = start + opening.length
+
+  while (end < value.length && value[end] !== '\n' && value[end] !== '\r') {
+    const character = value[end]
+
+    end += 1
+    // The closing quote has as many backslashes as the opening one, after
+    // any literal backslashes that end the value.
+    if (character === quote && backslashes % (2 * (depth + 1)) === depth) {
+      return { end, closed: true }
+    }
+    backslashes = character === '\\' ? backslashes + 1 : 0
+  }
+
+  return { end, closed: false }
+}
 
 function redactSecretAssignments(value: string): string {
   let output = ''
@@ -53,30 +81,16 @@ function redactSecretAssignments(value: string): string {
 
     if (valueStart < copiedUntil) continue
 
-    const quote = value[valueStart]
+    OPENING_QUOTE.lastIndex = valueStart
+    const opening = OPENING_QUOTE.exec(value)?.[0]
     let valueEnd = valueStart
     let replacement = '[redacted]'
 
-    if (quote === '"' || quote === "'") {
-      let escaped = false
-      let closed = false
+    if (opening) {
+      const quoted = scanQuoted(value, valueStart, opening)
 
-      valueEnd += 1
-      while (valueEnd < value.length && value[valueEnd] !== '\n' && value[valueEnd] !== '\r') {
-        const character = value[valueEnd]
-
-        if (escaped) {
-          escaped = false
-        } else if (character === '\\') {
-          escaped = true
-        } else if (character === quote) {
-          closed = true
-          valueEnd += 1
-          break
-        }
-        valueEnd += 1
-      }
-      replacement = `${quote}[redacted]${closed ? quote : ''}`
+      valueEnd = quoted.end
+      replacement = `${opening}[redacted]${quoted.closed ? opening : ''}`
     } else {
       while (valueEnd < value.length && !/[\s"',;&}\]]/.test(value[valueEnd])) valueEnd += 1
       if (valueEnd === valueStart) continue

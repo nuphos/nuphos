@@ -253,3 +253,22 @@ test('a thrown value that is nothing but a path is still redacted whole, spaces 
     '{"dir":"[redacted_path]","dll":"[redacted_path]"}',
   )
 })
+
+test('a named field is redacted in JSON at any depth of encoding', () => {
+  // Fictional values.
+  for (const name of ['SecretAccessKey', 'SessionToken', 'aws_session_token', 'password']) {
+    for (let depth = 0; depth < 4; depth++) {
+      const encoded = (value: string) => {
+        let text = JSON.stringify({ [name]: value, next: 'kept' })
+
+        for (let i = 0; i < depth; i++) text = JSON.stringify({ out: text })
+
+        return text
+      }
+
+      for (const value of ['a1B2'.repeat(10), 'with "quotes" inside', 'ends with \\']) {
+        assert.equal(sanitizeReportText(encoded(value)), encoded('[redacted]'))
+      }
+    }
+  }
+})

@@ -39,3 +39,20 @@ test('a named value is replaced in each string of a value', () => {
     })
   }
 })
+
+test.each(['SecretAccessKey', 'SessionToken', 'aws_secret_access_key', 'AWS_SESSION_TOKEN'])(
+  'a value under the %s field is replaced',
+  (name) => {
+    const value = { result: [{ [name]: NAMED, Region: 'us-east-1' }] }
+
+    expect(redactTokenShapesIn(value)).toEqual({
+      result: [{ [name]: '[REDACTED:aws-secret]', Region: 'us-east-1' }],
+    })
+  },
+)
+
+test('other fields and short values are left as they are', () => {
+  const value = { SessionToken: 'none', TokenId: NAMED, NextSessionToken: { id: NAMED } }
+
+  expect(redactTokenShapesIn(value)).toBe(value)
+})
