@@ -39,7 +39,7 @@ import {
 } from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startQueuedTurn } from './queued-turn'
-import { installQueuedTurnStarter } from './session-released'
+import { installQueuedTurnStarter, sessionReleased } from './session-released'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
 import { noteReplyFailed } from './reply-failed'
 import { taskReports } from './task-reports'
@@ -1036,6 +1036,34 @@ describe('a person posting while an agent’s turn runs', () => {
       expect(starts).toEqual([])
     } finally {
       installQueuedTurnStarter(startQueuedTurn)
+    }
+  })
+
+  test('a queued wake whose runtime is gone by then only warns', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { agentSessionIds: ['agent-a'] } },
+    )
+    running.set('agent-a', 'agent-a-owner')
+    steerable = false
+    await say('are you there?')
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async () => {
+        throw runtimeGone()
+      },
+    })
+    const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+
+    try {
+      sessionReleased('agent-a-owner', 'agent-a')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
+        ['agent.pending_messages.queued_turn_failed', 'warn'],
+      ])
+    } finally {
+      logged.mockRestore()
     }
   })
 
