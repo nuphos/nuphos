@@ -265,8 +265,13 @@ export class DeviceRuntimeSocket {
   }
 
   private async checkLiveness(): Promise<void> {
-    const presence = await this.presence()
+    const { userId, deviceId } = this.target
+    const presence = await this.deps.presence
+      .get(userId, deviceId, { orThrow: true })
+      // A failed read is not an offline computer: the next round asks again.
+      .catch(() => undefined)
 
+    if (presence === undefined) return
     if (presence?.conn === this.conn || this.readyState === CLOSED || this.moved(presence)) return
     this.fail('liveness', presence ? 'tunnel_replaced' : 'no_presence')
     void this.closeOnHolder()
