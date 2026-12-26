@@ -283,3 +283,16 @@ test('an assignment inside an already hidden value is still followed to its end'
     assert.doesNotMatch(sanitizeReportText(text), /hidden99/)
   }
 })
+
+test('a cut off encoded value ends where the string around it ends', () => {
+  // Fictional values.
+  const cut = String.raw`{"error":"upstream said {\"token\":\"first-m...",`
+
+  for (const rest of [String.raw`"token":"made\"up-tail","region":"kept"}`, `"status":401}`]) {
+    assert.equal(
+      sanitizeReportText(cut + rest),
+      String.raw`{"error":"upstream said {\"token\":\"[redacted]",` +
+        rest.replace(String.raw`made\"up-tail`, '[redacted]'),
+    )
+  }
+})

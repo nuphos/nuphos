@@ -61,6 +61,11 @@ function scanQuoted(value: string, start: number, opening: string) {
     if (character === quote && backslashes % (2 * (depth + 1)) === depth) {
       return { end, closed: true }
     }
+    // With fewer backslashes than the opening one, the quote ends the string
+    // around the value, so the value was cut off before it.
+    if (character === quote && backslashes < depth) {
+      return { end: end - 1 - backslashes, closed: false }
+    }
     backslashes = character === '\\' ? backslashes + 1 : 0
   }
 
