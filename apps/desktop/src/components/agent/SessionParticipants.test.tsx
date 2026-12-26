@@ -133,7 +133,8 @@ test('a Bot DM shows only its two Bots and omits the record owner from members a
   }
 })
 
-test("adding a teammate's Bot from Members tells that its owner can read the chat", async () => {
+/** The Members panel of a group chat, where the viewer's Scout and Lin's Pixel can be added. */
+async function openMembers() {
   const { queryClient } = await import('../../lib/query/client')
   const { queryKeys } = await import('../../lib/query/keys')
   const own = { sessionId: 'own-bot', title: 'Scout', avatar: '05-rembrandt', isOwner: true }
@@ -150,21 +151,84 @@ test("adding a teammate's Bot from Members tells that its owner can read the cha
       button.click()
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
-  const pick = (title: string) => click(`button[aria-pressed][title="${title}"]`)
-  const noted = () =>
-    (view.document.body.textContent ?? '').includes('The Bot’s owner can view this chat.')
+
+  await click('button[title="Members"]')
+
+  return {
+    pick: (title: string) => click(`button[aria-pressed][title="${title}"]`),
+    shows: (text: string) => (view.document.body.textContent ?? '').includes(text),
+    regions: () => [...view.document.body.querySelectorAll('[role="status"][aria-live="polite"]')],
+    close: async () => {
+      await view.unmount()
+      queryClient.clear()
+    },
+  }
+}
+
+const OWNER_NOTE = 'The Bot’s owner can view this chat.'
+const APPROVAL_NOTE = 'Anything that needs approval still waits for you in its own chat.'
+
+test("adding a teammate's Bot from Members tells that its owner can read the chat", async () => {
+  const { pick, shows, close } = await openMembers()
 
   try {
-    await click('button[title="Members"]')
     await pick('Lin')
     await pick('Scout')
-    assert.equal(noted(), false, 'people and your own Bot')
+    assert.equal(shows(OWNER_NOTE), false, 'people and your own Bot')
     await pick('Pixel · Lin')
-    assert.equal(noted(), true, "a teammate's Bot")
+    assert.equal(shows(OWNER_NOTE), true, "a teammate's Bot")
     await pick('Pixel · Lin')
-    assert.equal(noted(), false, 'unpicked again')
+    assert.equal(shows(OWNER_NOTE), false, 'unpicked again')
   } finally {
-    await view.unmount()
-    queryClient.clear()
+    await close()
+  }
+})
+
+test('Members says approvals wait for you only while your own Bot is picked', async () => {
+  const { pick, shows, close } = await openMembers()
+
+  try {
+    assert.equal(shows(APPROVAL_NOTE), false, 'nothing picked')
+    await pick('Lin')
+    assert.equal(shows(APPROVAL_NOTE), false, 'a person')
+    await pick('Pixel · Lin')
+    assert.equal(shows(APPROVAL_NOTE), false, "a teammate's Bot")
+    await pick('Scout')
+    assert.equal(shows(APPROVAL_NOTE), true, "your own Bot beside a teammate's")
+    assert.equal(shows(OWNER_NOTE), true, 'both notes')
+    await pick('Pixel · Lin')
+    assert.equal(shows(APPROVAL_NOTE), true, 'your own Bot')
+    await pick('Scout')
+    assert.equal(shows(APPROVAL_NOTE), false, 'unpicked again')
+  } finally {
+    await close()
+  }
+})
+
+test('the approval line fills a live region that was there before the pick', async () => {
+  const { pick, regions, close } = await openMembers()
+  const filled = () => regions().filter((region) => region.textContent?.includes(APPROVAL_NOTE))
+
+  try {
+    const before = regions()
+
+    assert.ok(before.length > 0, 'a region is there with nothing picked')
+    assert.ok(
+      before.every((region) => !region.textContent && region.className === 'sr-only'),
+      'empty and out of the layout',
+    )
+    await pick('Scout')
+    const [region, ...others] = filled()
+
+    assert.ok(region && before.includes(region), 'the line is in a region that was there')
+    assert.equal(others.length, 0, 'once')
+    assert.equal(region.classList.contains('sr-only'), false, 'and visible')
+    await pick('Pixel · Lin')
+    assert.equal(filled()[0] === region, true, "the same region beside a teammate's Bot")
+    await pick('Pixel · Lin')
+    await pick('Scout')
+    assert.equal(regions().includes(region) && region.textContent === '', true, 'unpicked again')
+  } finally {
+    await close()
   }
 })
