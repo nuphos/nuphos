@@ -81,3 +81,27 @@ test('no text or translation calls a computer a cloud computer', () => {
 
   assert.deepEqual(found, [])
 })
+
+// One spelling per term in Traditional and Simplified Chinese (shared glossary 1.0.2).
+const AVOIDED: Record<string, { 'zh-TW': RegExp; 'zh-CN': RegExp }> = {
+  'group chat': { 'zh-TW': /群聊|群組對話|群组聊天/u, 'zh-CN': /群组聊天|群组对话|群組聊天/u },
+  photo: { 'zh-TW': /照片/u, 'zh-CN': /相片/u },
+  troubleshooting: { 'zh-TW': /故障排除|故障排查|排錯/u, 'zh-CN': /故障排除|疑难排解|排错/u },
+  provider: { 'zh-TW': /提供商/u, 'zh-CN': /供应商|供應商/u },
+  'base URL': {
+    'zh-TW': /基礎網址|基本網址|基础 URL|基础网址/u,
+    'zh-CN': /基础网址|基本网址|基礎 URL|基礎網址/u,
+  },
+}
+
+for (const [term, avoided] of Object.entries(AVOIDED)) {
+  test(`Chinese translations spell "${term}" one way`, () => {
+    const found = (['zh-TW', 'zh-CN'] as const).flatMap((code) =>
+      Object.entries(MESSAGES[code])
+        .filter(([, value]) => avoided[code].test(value))
+        .map(([key, value]) => `${code}: ${key} = ${value}`),
+    )
+
+    assert.deepEqual(found, [])
+  })
+}
