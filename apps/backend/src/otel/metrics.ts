@@ -40,6 +40,12 @@ type Registry = {
 
   // Remote desktops over WebRTC (#7476): how often a viewer gets to set it up, and how far it goes
   desktopWebrtcSignals: Counter
+
+  // Agent run lifecycle
+  agentRunActive: UpDownCounter
+  agentRunDuration: Histogram
+  agentRunPhaseDuration: Histogram
+  agentRunOutcomes: Counter
 }
 
 let cache: Registry | undefined
@@ -128,6 +134,29 @@ export function metricsRegistry(): Registry {
     desktopWebrtcSignals: m.createCounter('desktop.webrtc.signals', {
       description:
         'WebRTC signals on remote desktop streams, by kind and sender: config or unsupported from the backend, then offer, answer, candidate and bye',
+    }),
+
+    agentRunActive: m.createUpDownCounter('agent.run.active', {
+      description: 'In-flight agent runs on this replica',
+      unit: '{run}',
+    }),
+    agentRunDuration: m.createHistogram('agent.run.duration', {
+      description: 'Duration of agent runs from registration to finish',
+      unit: 's',
+      advice: {
+        explicitBucketBoundaries: [0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600],
+      },
+    }),
+    agentRunPhaseDuration: m.createHistogram('agent.run.phase.duration', {
+      description: 'Duration spent in each agent run phase before transitioning',
+      unit: 's',
+      advice: {
+        explicitBucketBoundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+      },
+    }),
+    agentRunOutcomes: m.createCounter('agent.run.outcomes', {
+      description: 'Terminal and admission outcomes for agent runs',
+      unit: '{run}',
     }),
   }
 

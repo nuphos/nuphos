@@ -12,6 +12,12 @@ import {
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
 import { agentStreamErrorFrame } from './errors'
+import {
+  agentRunFrameType,
+  classifyRunOutcome,
+  recordAgentRunFinished,
+  recordAgentRunPhase,
+} from './run-metrics'
 import { listInFlightAgentRuns, scheduleAgentRunCleanup } from './run-registry'
 import { traceAgentChatEvent, traceAgentChatRefusal } from './trace'
 
@@ -101,6 +107,7 @@ export function appendAgentRunPhase(run: AgentRun, phase: string) {
   const previousPhase = run.currentPhase
   const previousPhaseMs = now - (run.phaseStartedAt ?? run.createdAt)
 
+  recordAgentRunPhase(previousPhase, previousPhaseMs)
   run.currentPhase = phase
   run.phaseStartedAt = now
   appendAgentRunFrame(run, `data: ${JSON.stringify({ type: 'phase', phase, emittedAt: now })}\n\n`)
@@ -133,7 +140,9 @@ function hasTerminalFrame(run: AgentRun): boolean {
  * heartbeats against a buffer that never closes, for the full 2h key TTL.
  */
 export function finishAgentRun(run: AgentRun, terminalPauseReason = 'stream-ended-without-result') {
-  if (!run.done && !hasTerminalFrame(run)) {
+  const synthesized = !run.done && !hasTerminalFrame(run)
+
+  if (synthesized) {
     traceAgentChatEvent('warn', 'agent.chat.run.terminal_frame_synthesized', run.trace, {
       pause_reason: terminalPauseReason,
       frame_count: run.frames.length,
@@ -156,14 +165,23 @@ export function finishAgentRun(run: AgentRun, terminalPauseReason = 'stream-ende
 
     return
   }
+  const now = Date.now()
+  const durationMs = now - run.createdAt
+
   run.done = true
-  run.lastAccessAt = Date.now()
+  run.lastAccessAt = now
+  recordAgentRunFinished(
+    run,
+    classifyRunOutcome(run, terminalPauseReason, synthesized),
+    durationMs,
+    now,
+  )
   run.releaseOwnership()
   expireAgentRunMirror(run.userId, run.streamId)
   traceAgentChatEvent('info', 'agent.chat.run.finished', run.trace, {
     frame_count: run.frames.length,
     last_finish_reason: run.lastFinishReason,
-    run_age_ms: Date.now() - run.createdAt,
+    run_age_ms: durationMs,
     subscriber_count: run.subscribers.size,
   })
   for (const subscriber of run.subscribers) subscriber.poke()
@@ -232,18 +250,6 @@ export function appendAgentRunTurnPaused(
       ...(detail ? { detail } : {}),
     })}\n\n`,
   )
-}
-
-function agentRunFrameType(frame: string): string | undefined {
-  if (frame.startsWith(':')) return 'comment'
-  if (!frame.startsWith('data: ')) return undefined
-  try {
-    const payload = JSON.parse(frame.slice('data: '.length).trimEnd()) as { type?: unknown }
-
-    return typeof payload.type === 'string' ? payload.type : undefined
-  } catch {
-    return 'malformed'
-  }
 }
 
 /**
