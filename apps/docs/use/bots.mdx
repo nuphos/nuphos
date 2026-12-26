@@ -114,7 +114,7 @@ who can see the chat.
 
 ## Your Bot’s personality
 
-A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot with **New Bot** in the Desktop app, and change it any time in **Edit Bot**. A Bot made this way starts on **Gentle**. A Bot made in the iOS or Android app, with the CLI, or by another Bot starts without a personality section, and **Personality** shows **No personality set** until you pick a style.
+A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot with **New Bot** in the Desktop app, and change it any time in **Bot details**. A Bot made this way starts on **Gentle**. A Bot made in the iOS or Android app, with the CLI, or by another Bot starts without a personality section, and **Personality** shows **No personality set** until you pick a style.
 
 - **Gentle**: warm, plain and polite. It never teases.
 - **Professional**: courteous and exact, like an executive assistant.
@@ -122,9 +122,9 @@ A Bot talks in the personality you pick. Choose one in **Personality** when you 
 - **Coach**: encouraging, and keeps you moving on the next step.
 - **Cheeky**: playful and teasing, with the facts kept right.
 
-To change it later, open the Bot’s details, select **Edit Bot**, and pick a style in **Personality** on the **General** page. The personality section of the Bot’s instructions is rewritten at once, which you can see in **Advanced**. Select **Save** and the Bot follows it from its next turn. The rest of the instructions stay as they are. A Bot’s instructions are limited to 8,000 characters, so a style that would not fit is greyed out and says how many characters it is over. Shorten the instructions in **Advanced** to make it available.
+To change it later, open the Bot’s details and pick a style in **Personality**, under **Instructions**. The personality section of the Bot’s instructions is rewritten and saved at once, and the Bot follows it from its next turn. The rest of the instructions stay as they are. A Bot’s instructions are limited to 8,000 characters, so a style that would not fit is greyed out and says how many characters it is over. Shorten the instructions to make it available.
 
-If you edit the personality section by hand in **Advanced**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
+If you edit the personality section by hand under **Instructions**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
 
 ## Pick a runtime and a model
 
@@ -213,19 +213,19 @@ A Bot is readable by its owner alone. A teammate who chats with your public Bot 
 A Bot can wear a photo instead of a face and a background.
 
 <Steps>
-  <Step title="Open the Bot’s settings">
-    Open the Bot’s details and select **Edit Bot**.
+  <Step title="Open the Bot’s details">
+    Select the Bot’s name at the top of its chat to open **Bot details**.
   </Step>
   <Step title="Upload a photo">
-    Under **General**, next to **Avatar**, select **Upload photo**, or drop an
-    image on the avatar. Use a PNG, JPEG or WebP image.
+    Select the avatar (**Change avatar**), then **Upload photo**, or drop an
+    image on the picker. Use a PNG, JPEG or WebP image.
   </Step>
   <Step title="Crop it">
     Crop the photo, then select **Save photo**.
   </Step>
 </Steps>
 
-The photo takes effect right away, without **Save**.
+The photo takes effect right away.
 
 ## Control which faces a team can pick
 
@@ -254,23 +254,17 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
 
 <Steps>
-  <Step title="Open the Bot’s settings">
-    Open the Bot’s details and select **Edit Bot**.
+  <Step title="Open the Bot’s details">
+    Select the Bot’s name at the top of its chat to open **Bot details**.
   </Step>
   <Step title="Turn on Public">
-    Under **General**, check **Public**.
-  </Step>
-  <Step title="Save">
-    Select **Save**.
+    Check **Public**. The change is saved at once.
   </Step>
 </Steps>
 
 You’ll know it worked when teammates can find the Bot and add it to their chats.
 
-<Frame caption="Edit Bot dialog showing the Public option and its description.">
-  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
-  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
-</Frame>
+{/* shot: bot-public-toggle — Bot details with the checked Public option */}
 
 <Warning>
   A public Bot works with **your** access. When a teammate asks it to do
