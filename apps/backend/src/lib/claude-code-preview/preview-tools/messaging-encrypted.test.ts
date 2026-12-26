@@ -76,3 +76,20 @@ test('report_task takes no data in an encrypted team, as nothing seals it', asyn
   state = 'off'
   expect(await settled(report('the result', { result: 'the result' }))).toContain('went on')
 })
+
+test('channel_post takes no card in an encrypted team, as nothing seals it', async () => {
+  const post = () =>
+    settled(
+      channelToolModule().handlers(ctx as PreviewToolContext).channel_post!({
+        label: 'x',
+        channelId: ID,
+        text: SEALED,
+        decision: { category: 'preference', question: 'Which one?', body: 'the details' },
+      }),
+    )
+
+  state = 'on'
+  expect(await post()).toContain('end-to-end encrypted')
+  state = 'off'
+  expect(await post()).toContain('went on')
+})

@@ -130,6 +130,11 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
   const answers = [
     await call(endpoint, 'report_task', { report_id: 'r', status: 'ready', summary: 'no parent' }),
     await call(endpoint, 'report_task', { report_id: 'r', status: 'ready', data: { a: 1 } }),
+    await call(endpoint, 'channel_post', {
+      channelId: 'channel-1',
+      text: 'card',
+      decision: { question: 'q' },
+    }),
     await call(endpoint, 'send_message_to_thread', { prompt: 'no thread' }),
     await call(endpoint, 'channel_post', { channelId: 'channel-1', text: ['not text'] }),
     await raw(JSON.stringify(batch)),
@@ -139,6 +144,6 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
   assert.deepEqual(reached, [], 'nothing reaches the backend')
   assert.deepEqual(
     answers.map(([status, text]) => [status, JSON.parse(text).id, JSON.parse(text).error.code]),
-    [...Array(4).fill([200, 7, -32602]), ...Array(2).fill([200, null, -32602])],
+    [...Array(5).fill([200, 7, -32602]), ...Array(2).fill([200, null, -32602])],
   )
 })
