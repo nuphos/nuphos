@@ -128,6 +128,8 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
   },
   {
     name: 'Antigravity on a Gemini API gateway runs a turn, its key only in the environment',
+    // The app's model read can cross the cleanup's removal of the runtime (#8269).
+    expected: /_antigravity\/model-config","status":404,"error_code":"runtime_not_found"/u,
     run: async (page, stack) => {
       const seen: { url: string; key?: string }[] = []
       // The Gemini API: a wrong key is a 400, and a turn streams its reply as server-sent events.
