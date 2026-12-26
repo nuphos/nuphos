@@ -9,10 +9,12 @@ import { MAX_EVENTS, contentMatches } from '@/routes/agent-journal/shared'
 import type { AuditEvent, JournalDoc } from '@/lib/journal'
 import type { SealStateDoc } from '@/lib/journal/sealer'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
-export function registerAgentJournalSessionRoute(agentJournal: Hono<{ Variables: AuthVariables }>) {
-  agentJournal.get('/:sessionId', async (c) => {
+export function registerAgentJournalSessionRoute(
+  router: Router<'/agent-journal', { Variables: AuthVariables }>,
+) {
+  router.handle('agentJournal.get', async (c) => {
     const sessionId = c.req.param('sessionId')
     const userId = c.get('userId')
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))

@@ -9,6 +9,7 @@ import { errorHandler } from '@/lib/errors'
 import { JOURNAL_COLLECTION } from '@/lib/journal'
 import { registerAgentJournalExportRoute } from '@/routes/agent-journal/export'
 import { registerAgentJournalListRoute } from '@/routes/agent-journal/list'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -16,14 +17,17 @@ const USER = new ObjectId().toHexString()
 const SESSION = `audit-range-${new ObjectId().toHexString()}`
 const EVENT_TS = '2026-01-15T12:00:00.500Z'
 
-const app = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/agent-journal', new Hono<{ Variables: AuthVariables }>())
 
-app.use('*', async (c, next) => {
+router.use(async (c, next) => {
   c.set('userId', USER)
   await next()
 })
-registerAgentJournalListRoute(app)
-registerAgentJournalExportRoute(app)
+registerAgentJournalListRoute(router)
+registerAgentJournalExportRoute(router)
+
+const app = router.mount()
+
 app.onError(errorHandler)
 
 async function read<T>(path: string) {

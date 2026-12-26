@@ -18,7 +18,7 @@ import {
 import type { JournalDoc } from '@/lib/journal'
 import type { SealStateDoc } from '@/lib/journal/sealer'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 /**
  * Cross-conversation audit listing.
@@ -33,8 +33,10 @@ import type { Hono } from 'hono'
  *     runs when a conversation is opened (GET /:sessionId).
  *   events — flat newest-first stream, cursor-paginated.
  */
-export function registerAgentJournalListRoute(agentJournal: Hono<{ Variables: AuthVariables }>) {
-  agentJournal.get('/', async (c) => {
+export function registerAgentJournalListRoute(
+  router: Router<'/agent-journal', { Variables: AuthVariables }>,
+) {
+  router.handle('agentJournal.list', async (c) => {
     const userId = c.get('userId')
     const scope = c.req.query('scope') === 'team' ? 'team' : 'mine'
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))
