@@ -68,7 +68,7 @@ test('a stopped turn is still reported as stopped', () => {
 
 // Claude Code's own advice names a variable Nuphos sets, which the user cannot change.
 const THRASHING =
-  'Autocompact is thrashing: the context refilled to the limit within 3 turns of the previous compact, 3 times in a row. The CLAUDE_CODE_AUTO_COMPACT_WINDOW variable, set in the environment that Claude Code started in, limits the context to 200K tokens.'
+  'Autocompact is thrashing: the context refilled to the limit within 3 turns of the previous compact, 3 times in a row. The CLAUDE_CODE_AUTO_COMPACT_WINDOW variable, set in the environment that Claude Code started in, limits the context to 200K tokens. If your model accepts more tokens, raise the value and restart Claude Code. Otherwise, a file or tool output is likely too large: try reading in smaller chunks, or use /clear to start fresh.'
 
 test("a compaction loop is said plainly, without Claude Code's environment advice", () => {
   const error = new OpenAbRpcError(

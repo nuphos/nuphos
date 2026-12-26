@@ -129,13 +129,6 @@ export function claudeNotice(error: unknown): string | undefined {
   return notice || (detail && isProductStateNotice(detail) ? detail : undefined)
 }
 
-/** Claude Code's notice when it names a usage limit or a sign-in failure, or undefined. */
-export function claudeProductStateNotice(error: unknown): string | undefined {
-  const notice = claudeNotice(error)
-
-  return notice && isProductStateNotice(notice) ? notice : undefined
-}
-
 /** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
 function subscriptionInactive(error: OpenAbRpcError): boolean {
   const messages = [adapterError(error)?.message, error.message]
