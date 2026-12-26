@@ -17,6 +17,7 @@ import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
@@ -38,6 +39,8 @@ useRedis({
   withRedis: (async (op: (client: unknown) => unknown) => (redis ? op(redis) : null)) as never,
   claimRun: async () => true,
 })
+// No team record, so the team is not end-to-end encrypted.
+useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useIdentity({
   authenticateToken: async () => ({ user: { id: userId } }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
