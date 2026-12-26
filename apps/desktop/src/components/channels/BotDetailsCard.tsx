@@ -14,7 +14,6 @@ import { toast } from '../ui/toast'
 import { BotSettingsFields } from './BotSettingsFields'
 
 import type { AgentFace } from '../../api/agent-types'
-import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
 /** The Bot itself, first in its chat's details: who it is, and its Task and Desktop. */
 export function BotDetailsCard({
