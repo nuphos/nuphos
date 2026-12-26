@@ -5818,7 +5818,7 @@
   "from": "จาก",
   "from {image}": "จาก {image}",
   "generation {generation}": "generation {generation}",
-  "global, or a region such as us-central1.": "global หรือรีเจียนอย่าง us-central1",
+  "global, us, or eu.": "global, us หรือ eu",
   "h": "ชม.",
   "hour": "ชั่วโมง",
   "image": "รูปภาพ",

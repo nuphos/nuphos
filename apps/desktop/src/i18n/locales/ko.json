@@ -5818,7 +5818,7 @@
   "from": "출처",
   "from {image}": "{image}에서",
   "generation {generation}": "세대 {generation}",
-  "global, or a region such as us-central1.": "global 또는 us-central1 같은 리전입니다.",
+  "global, us, or eu.": "global, us 또는 eu입니다.",
   "h": "시간",
   "hour": "1시간",
   "image": "이미지",

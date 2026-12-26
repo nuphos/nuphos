@@ -46,7 +46,7 @@ export function gcloudCredentials(env: NodeJS.ProcessEnv): string | undefined {
   return existsSync(file) ? file : undefined
 }
 
-/** Google Cloud's rules for a project ID, and a location such as `global` or `us-central1`. */
+/** Google Cloud's rules for a project ID, and a location such as `global` or `eu`. */
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u
 const LOCATION = /^[a-z][a-z0-9-]{1,62}$/u
 
@@ -67,7 +67,7 @@ export function parseGoogleCloud(value: unknown): GoogleCloud {
     region === 'global' ? 'aiplatform.googleapis.com' : `${region}-aiplatform.googleapis.com`
 
   if (!PROJECT.test(id)) throw new Error('Enter the Google Cloud project ID, such as my-project.')
-  if (!LOCATION.test(region)) throw new Error('Enter a location such as global or us-central1.')
+  if (!LOCATION.test(region)) throw new Error('Enter a location such as global, us, or eu.')
 
   return {
     baseUrl: `https://${host}`,
