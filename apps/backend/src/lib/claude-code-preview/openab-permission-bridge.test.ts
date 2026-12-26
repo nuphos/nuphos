@@ -881,6 +881,7 @@ describe('host tools Nuphos asks about itself', () => {
 
   test.each([
     ['mcp__nuphos-tools__channel_post'],
+    ['mcp__nuphos-tools__not_in_the_table'],
     ['mcp__other-server__local_exec'],
     ['Run shell command'],
   ])('still asks about %p', async (title) => {
@@ -888,5 +889,12 @@ describe('host tools Nuphos asks about itself', () => {
 
     expect(result.waited).toBe(true)
     expect(result.frames.some((frame) => frame.type === 'tool-approval-request')).toBe(true)
+  })
+
+  test('still asks about a call known by its title alone', async () => {
+    const titled = { toolCallId: 'tool-host', title: 'mcp__nuphos-tools__local_exec' }
+    const result = await decide({ ...request, toolCall: titled })
+
+    expect(result.waited).toBe(true)
   })
 })
