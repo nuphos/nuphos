@@ -6,6 +6,7 @@ import {
   MCP_SERVER_NAME_PATTERN,
   mcpServerAuthType,
   mcpServerUrlReason,
+  ownMcpServerName,
   reservedMcpServerName,
 } from '@/lib/mcp/team-servers'
 
@@ -58,7 +59,7 @@ const oauthInputSchema = z.object({
 const authTypeSchema = z.enum(['headers', 'oauth'])
 
 export const createMcpServerSchema = z.object({
-  name: serverName,
+  name: serverName.refine((name) => !ownMcpServerName(name), 'This name is reserved'),
   url,
   authType: authTypeSchema.default('headers'),
   headers: headerList.default([]),

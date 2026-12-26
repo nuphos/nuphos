@@ -217,8 +217,10 @@ A legacy HTTP+SSE endpoint, often ending in `/sse`, doesn't work: use the
 server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use
 `https://` with no query string, and the server name must start with a letter or
 digit using only letters, digits, hyphens and underscores (up to 64 characters),
-so it cannot contain spaces. `nuphos-tools` and `nuphos-credentials` are
-reserved. Desktop says so under the **Name** field.
+so it cannot contain spaces. `nuphos`, `nuphos-tools`, `nuphos-credentials` and
+names that read like them, such as `nuphos_tools` or `nuphos-tools-2`, are
+reserved. A server saved with such a name earlier keeps it. Desktop says so
+under the **Name** field.
 
 ## Self-hosted Nuphos
 

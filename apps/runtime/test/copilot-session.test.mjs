@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   copilotMcpNames,
   copilotMcpServers,
-  copilotMcpTitle,
+  copilotMcpTitles,
   copilotOffers,
   copilotRefusal,
 } from '../image/copilot-session.mjs'
@@ -135,7 +135,7 @@ test('a model Copilot lists twice is offered once, keeping the entry with _meta'
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
   copilotMcpServers({
     method: 'session/new',
-    params: { cwd: '/w', mcpServers: [{ name: 'nuphos-tools' }, { name: 'nuphos' }] },
+    params: { cwd: '/w', mcpServers: [{ name: 'nuphos-tools' }, { name: 'homelab' }] },
   })
   const call = {
     jsonrpc: '2.0',
@@ -152,7 +152,6 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
       },
     },
   }
-  // The longest server a title starts with wins: `nuphos-tools`, not `nuphos`.
   assert.equal(copilotMcpNames(call).params.update.title, 'mcp__nuphos-tools__channel_post')
   const ask = () => ({
     jsonrpc: '2.0',
@@ -178,9 +177,36 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
     },
   })
   assert.equal(copilotMcpNames(ask()).params.toolCall.title, 'channel_post')
-  assert.equal(copilotMcpTitle('Create file'), undefined)
-  assert.equal(copilotMcpTitle('other-server-tool'), undefined)
-  assert.equal(copilotMcpTitle('a-b', ['a']), 'mcp__a__b')
+  assert.equal(copilotMcpTitles('Create file').size, 0)
+  assert.equal(copilotMcpTitles('other-server-tool').size, 0)
+  assert.equal(copilotMcpTitles('a-', ['a']).size, 0)
+  assert.deepEqual([...copilotMcpTitles('a-b', ['a'])], [['b', 'mcp__a__b']])
+})
+
+test('a Copilot title two servers can start is named by the tool the request gives', () => {
+  copilotMcpServers({
+    method: 'session/new',
+    params: { cwd: '/w', mcpServers: [{ name: 'files' }, { name: 'files-team' }] },
+  })
+  // Copilot 1.0.129 announces `read` of `files-team` and `team-read` of `files` alike.
+  const title = 'files-team-read'
+  const asked = (toolCallId, tool) => {
+    const update = { sessionUpdate: 'tool_call', toolCallId, title }
+
+    copilotMcpNames({ method: 'session/update', params: { update } })
+    assert.equal(update.title, title)
+    const toolCall = { toolCallId, title: tool }
+
+    copilotMcpNames({ method: 'session/request_permission', params: { toolCall } })
+    return [toolCall.title, toolCall.name]
+  }
+  const named = (name) => [name, name]
+
+  assert.deepEqual(asked('call_3', 'read'), named('mcp__files-team__read'))
+  assert.deepEqual(asked('call_4', 'team-read'), named('mcp__files__team-read'))
+  // Neither reading has this tool, or the request does not say which: no name.
+  assert.deepEqual(asked('call_5', 'write'), ['write', undefined])
+  assert.deepEqual(asked('call_6', undefined), [undefined, undefined])
 })
 
 test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {

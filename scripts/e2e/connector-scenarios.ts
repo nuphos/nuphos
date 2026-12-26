@@ -129,7 +129,7 @@ export const connectorScenarios: Scenario[] = [
   {
     // #6697: custom MCP servers are added, edited and deleted in Connectors, not Team Settings.
     name: 'a custom MCP server is added, edited and deleted from Connectors',
-    // The refused URL above.
+    // The refused name and URL below.
     expected: /"error_code":"validation_error"/,
     run: async (page, stack) => {
       const servers = async () => {
@@ -154,6 +154,18 @@ export const connectorScenarios: Scenario[] = [
       assert.equal(await name.getAttribute('aria-invalid'), 'true')
       assert.equal(await save.isDisabled(), true)
       await page.screenshot({ path: `${artifacts}/custom-mcp-name.png` })
+      // So is one that reads like Nuphos's own servers, which the backend refuses too.
+      await name.fill('nuphos_tools')
+      await created.getByText('This name is reserved by Nuphos.').waitFor()
+      assert.equal(await save.isDisabled(), true)
+      await page.screenshot({ path: `${artifacts}/custom-mcp-name-reserved.png` })
+      const refused = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/mcp-servers`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'nuphos_tools', url: 'https://mcp.example.com/e2e' }),
+      })
+
+      assert.equal(refused.status, 400)
       // What only the backend checks is named in its refusal.
       await name.fill('e2e-tools')
       await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e?key=1')
