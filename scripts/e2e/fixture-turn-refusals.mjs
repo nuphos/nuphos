@@ -57,8 +57,7 @@ export function refuse(text, outOfUsage, turn) {
     )
   }
   // #3160: a conversation too long for the model, on any agent, in DeepSeek's words (#6296).
-  // #3401, #8354: Claude Code, then OpenCode, unable to reach its API.
-  // E2E_KEY_LIMIT, E2E_KEY_DISABLED: a provider key spent or disabled.
+  // #3401, #8354: the API unreachable, as Claude Code and OpenCode say it. E2E_KEY_*: a provider key spent or disabled.
   // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.
   const reason = text.includes('E2E_TOO_LONG')
     ? 'The total text input size exceeds 8 MB'
