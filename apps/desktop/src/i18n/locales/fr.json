@@ -5818,7 +5818,7 @@
   "from": "de",
   "from {image}": "depuis {image}",
   "generation {generation}": "génération {generation}",
-  "global, or a region such as us-central1.": "global, ou une région comme us-central1.",
+  "global, us, or eu.": "global, us ou eu.",
   "h": "h",
   "hour": "heure",
   "image": "image",

@@ -5818,7 +5818,7 @@
   "from": "元",
   "from {image}": "{image} から",
   "generation {generation}": "世代 {generation}",
-  "global, or a region such as us-central1.": "global、または us-central1 などのリージョン。",
+  "global, us, or eu.": "global、us、または eu。",
   "h": "時間",
   "hour": "1 時間",
   "image": "画像",
