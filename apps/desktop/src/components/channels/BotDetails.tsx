@@ -188,7 +188,7 @@ export function BotDetailsPanel({
   /** The owner's control of the Bot's runtime, for its Runtime section. */
   runtime: RuntimeControl | undefined
 }) {
-  const frameRef = useRef<HTMLSpanElement>(null)
+  const frameRef = useRef<HTMLSpanElement>(null) // Spans the chat: do the details fit beside?
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
   const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
@@ -203,6 +203,7 @@ export function BotDetailsPanel({
   const settingsAsk = useBotSettingsAsk()
   const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
+
   useLayoutEffect(() => {
     if (narrow === undefined) return
     setBotDetailsNarrow(bot, narrow)
@@ -221,7 +222,6 @@ export function BotDetailsPanel({
 
   return (
     <>
-      {/* Fills the area under the header, open or closed, to tell whether the details fit beside. */}
       <span ref={frameRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <ChatSummaryPanel
         // Closed until measured, so a narrow window does not show them beside first.
