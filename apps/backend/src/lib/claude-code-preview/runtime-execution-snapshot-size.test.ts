@@ -1,0 +1,78 @@
+import { expect, test } from 'bun:test'
+
+import { parseSessionExecutionState } from './runtime-execution-snapshot'
+
+test('a snapshot too large to keep whole still says what the session is doing', () => {
+  const big = 'x'.repeat(600_000)
+  const actions = { send: false, cancel: true, steer: false }
+  const parsed = parseSessionExecutionState({
+    schemaVersion: 2,
+    epoch: 'runtime',
+    revision: 3,
+    state: 'active',
+    phase: 'working',
+    label: 'Working…',
+    actions,
+    tools: [{ id: 't0', title: big }],
+    providerDetails: { text: big },
+    requests: [
+      { waitId: 'w', kind: 'permission', createdAt: 1, toolCall: { title: 'run', input: big } },
+    ],
+  })
+
+  expect(parsed).toMatchObject({ state: 'active', revision: 3, phase: 'working', actions })
+  expect(parsed.requests).toMatchObject([
+    { waitId: 'w', kind: 'permission', toolCall: { title: 'run' } },
+  ])
+  expect(parsed.requests![0]!.toolCall!.input).toEqual({
+    truncated: `input: ${'x'.repeat(1_993)}… [truncated]`,
+  })
+  expect(parsed.tools).toEqual([])
+  expect(parsed.cutFrom).toBeGreaterThan(1_800_000)
+  expect(JSON.stringify(parsed).length).toBeLessThan(10_000)
+})
+
+test('terminal output at its limit leaves a snapshot whole', () => {
+  const tools = Array.from({ length: 4 }, (_, i) => ({
+    id: `t${i}`,
+    terminal: { terminalId: `term${i}`, status: 'running', output: 'y'.repeat(200_000) },
+  }))
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    tools,
+  })
+
+  expect(parsed.cutFrom).toBeUndefined()
+  expect(parsed.tools).toHaveLength(4)
+})
+
+const approval = (input: unknown) =>
+  parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    providerDetails: { text: 'x'.repeat(600_000) },
+    requests: [{ waitId: 'w', kind: 'permission', createdAt: 1, toolCall: { input } }],
+  }).requests![0]!.toolCall!.input
+
+test('an approval in a cut snapshot still shows what would run', () => {
+  const short = { command: 'rm -rf build' }
+
+  expect(approval(short)).toEqual(short)
+  const shown = approval({ content: 'y'.repeat(600_000), command: 'rm -rf build' })
+
+  expect(shown).toEqual({
+    truncated: expect.stringContaining('command: rm -rf build\ncontent: yy'),
+  })
+  expect(shown).toEqual({ truncated: expect.stringMatching(/… \[truncated\]$/) })
+})
+
+test('the cut of a long input does not leave part of a key', () => {
+  const key = `AKIA${'Q7'.repeat(8)}`
+  const shown = approval({ command: `${'a '.repeat(1_992)}${key}${' b'.repeat(300_000)}` })
+
+  expect(JSON.stringify(shown)).toContain('a a a')
+  expect(JSON.stringify(shown)).not.toContain('AKIA')
+})

@@ -2,6 +2,7 @@ import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
 
 export type AgentCommand = { name: string; description: string; hint?: string }
 
@@ -89,9 +90,6 @@ function sanitizeToolTerminal(tool: Record<string, unknown>): Record<string, unk
 const MAX_PER_TERMINAL = 70_000
 // Shared by a snapshot's terminals when there are more than four.
 const MAX_TERMINAL_OUTPUT = 280_000
-// Longer than any key the redaction matches. A cut can split a key and leave a
-// part nothing matches, so this much more is redacted and then dropped.
-const CUT_MARGIN = 20_000
 
 function endOfOutput(output: string, limit: number): string {
   if (output.length <= limit) return output
@@ -116,67 +114,6 @@ function boundTerminalOutput(tools: unknown) {
   const limit = Math.min(MAX_PER_TERMINAL, Math.floor(MAX_TERMINAL_OUTPUT / outputs.length))
 
   for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
-}
-
-// The runtime chooses how long its own text is, and a snapshot is redacted,
-// stored and listed whole. One over this keeps what says what the session is
-// doing and what it is asking, and loses the rest.
-const MAX_SNAPSHOT_CHARS = 512 * 1024
-const MAX_KEPT_REQUESTS = 20
-
-const short = (value: unknown) => (typeof value === 'string' ? value.slice(0, 200) : undefined)
-
-function keptRequest(value: unknown) {
-  const { waitId, kind, label, ref, createdAt, toolCall } = (value ?? {}) as Record<string, unknown>
-
-  return {
-    waitId: short(waitId),
-    kind: short(kind),
-    label: short(label),
-    ref: short(ref),
-    createdAt: Number(createdAt) || 0,
-    // An approval card says so, rather than showing a call with nothing in it.
-    ...(toolCall
-      ? {
-          toolCall: {
-            title: short((toolCall as { title?: unknown }).title),
-            input: { description: 'Too large to show' },
-          },
-        }
-      : {}),
-  }
-}
-
-function withinLimit(snapshot: Record<string, unknown>): Record<string, unknown> {
-  const { length } = JSON.stringify(snapshot)
-
-  if (length <= MAX_SNAPSHOT_CHARS) return snapshot
-  const actions = snapshot.actions as Record<string, unknown> | undefined
-
-  return {
-    schemaVersion: snapshot.schemaVersion === 2 ? 2 : undefined,
-    state: snapshot.state,
-    epoch: short(snapshot.epoch),
-    revision: snapshot.revision,
-    phase: short(snapshot.phase),
-    label: short(snapshot.label),
-    providerState: short(snapshot.providerState),
-    providerEpoch: short(snapshot.providerEpoch),
-    operation: short(snapshot.operation),
-    requestPending: snapshot.requestPending === true,
-    actions: actions && {
-      send: actions.send === true,
-      cancel: actions.cancel === true,
-      steer: actions.steer === true,
-      reply: typeof actions.reply === 'boolean' ? actions.reply : undefined,
-    },
-    requests: Array.isArray(snapshot.requests)
-      ? snapshot.requests.slice(0, MAX_KEPT_REQUESTS).map(keptRequest)
-      : undefined,
-    tools: [],
-    commands: snapshot.commands,
-    cutFrom: length,
-  }
 }
 
 // The list rides on every runtime_state push and in the list cache, so it stays
