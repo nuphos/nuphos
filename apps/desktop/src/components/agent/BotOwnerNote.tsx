@@ -10,9 +10,17 @@ export function BotOwnerNote({
   picked: Pickable[]
   teammateBots: Pickable[]
 }) {
-  if (!picked.some((member) => teammateBots.some((bot) => bot.id === member.id))) return null
+  const shown = picked.some((member) => teammateBots.some((bot) => bot.id === member.id))
 
+  // A screen reader announces text put into a live region that was already there, so the empty
+  // region stays mounted; `sr-only` keeps it out of the layout.
   return (
-    <p className="px-1 text-[12px] text-tertiary">{t('The Bot’s owner can view this chat.')}</p>
+    <p
+      role="status"
+      aria-live="polite"
+      className={shown ? 'px-1 text-[12px] text-tertiary' : 'sr-only'}
+    >
+      {shown && t('The Bot’s owner can view this chat.')}
+    </p>
   )
 }
