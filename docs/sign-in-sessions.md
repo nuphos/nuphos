@@ -101,8 +101,9 @@ other live sessions (each used in the last 30 days, the longest a session sits u
 City and country only describe the sign-in in the email.
 
 The email leads with what the server saw, the time (UTC) and IP, then the
-approximate location and device as hints, and says how to sign that device out
-and reset the password. Sending is best effort and never blocks the sign-in.
+approximate location and device as hints. It then says how to sign that device out, to
+turn on two-factor authentication if it is off, and to secure the email or social account
+used to sign in. Sending is best effort and never blocks the sign-in.
 
 The device name in any email is never the request's header text: `x-atlas-client`
 and `User-Agent` are whatever the caller sends, and the sign-in code endpoint is

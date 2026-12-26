@@ -100,7 +100,7 @@ test('the alert leads with time and IP, and names the device only from known val
   expect(sent[0]!.text).toContain('Approximate location: Taipei, TW')
   expect(sent[0]!.text).toContain('Device: Nuphos Desktop\n')
   expect(sent[0]!.text).toContain(
-    'Open Signed-in devices in your account settings and sign that device out. Then turn on two-factor authentication',
+    'Open Signed-in devices in your account settings and sign that device out. Then turn on two-factor authentication if it is off, and secure the email or social account',
   )
   expect(`${sent[0]!.text} ${sent[0]!.html}`).not.toContain('password')
 

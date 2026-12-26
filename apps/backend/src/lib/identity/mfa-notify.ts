@@ -7,7 +7,8 @@ const SECURE = 'secure the email or social account you use to sign in'
 
 /** What to do when the change was not yours, for each change. */
 export const NOT_YOU = {
-  on: `${SIGN_OUT} Then ${SECURE}, and ask support to turn two-factor authentication off.`,
+  // Signing in now asks for a code the reader doesn't have.
+  on: `${SIGN_OUT} If you can't sign in, contact support first. Then ${SECURE}, and ask support to turn two-factor authentication off.`,
   off: `${SIGN_OUT} Then turn two-factor authentication on again, and ${SECURE}.`,
   // Everything is signed out already.
   reset: `Not you? Sign in, turn two-factor authentication on again, and ${SECURE}. Then tell support.`,

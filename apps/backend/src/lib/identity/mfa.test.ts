@@ -132,6 +132,8 @@ describe('the email about a change', () => {
 
   test('turned on: secure the sign-in and ask support, not turn it on', async () => {
     await enroll()
+    // Whoever is signed in nowhere can't open the settings: sign-in asks for a code they lack.
+    expect(advice()).toContain("If you can't sign in, contact support first.")
     expect(advice()).toContain('ask support to turn two-factor authentication off')
     expect(advice()).not.toMatch(/turn (on )?two-factor authentication on|turn on two-factor/)
   })
