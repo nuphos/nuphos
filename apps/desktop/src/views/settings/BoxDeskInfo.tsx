@@ -2,23 +2,15 @@ import clsx from 'clsx'
 
 import { t } from '../../i18n'
 
-import { deskReadings } from './boxMetricsPresentation'
+import { clock, deskReadings } from './boxMetricsPresentation'
 import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
 
 import './BoxDeskInfo.css'
 
-import type { MetricsStatus } from './boxMetricsPresentation'
 import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
-
-const clock = (iso?: string | null) => {
-  const at = iso ? new Date(iso) : null
-
-  return at && Number.isFinite(at.getTime())
-    ? at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : null
-}
+import type { MetricsStatus } from './boxMetricsPresentation'
 
 /** CPU, memory and disk, on a laptop's screen or in a box's card. A live reading needs no label;
  * only a stale or missing one says so. */

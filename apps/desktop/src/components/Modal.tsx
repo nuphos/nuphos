@@ -55,8 +55,8 @@ type Props = {
   closeOnBackdrop?: boolean
   /** Focus the first control in the body on open (default); false focuses the panel itself, so nothing looks selected and Tab still enters the body. */
   focusFirstControl?: boolean
-  /** `wide` lines the header controls up with a body that pads its content 24px from each side. */
-  headerInset?: 'default' | 'wide'
+  /** `wide` lines the header controls up with a body that pads its content 24px from each side; `ledger` is the 42px two-line title block of a 1000px detail dialog. */
+  headerInset?: 'default' | 'wide' | 'ledger'
   /** Reset body scroll when navigating between views within this modal. */
   scrollResetKey?: string
   /** Keep the title for screen readers only, when the body already shows it as a heading. */
@@ -195,13 +195,15 @@ export function Modal({
             // layer overlap the close button and swallow its clicks.
             'relative z-20 flex shrink-0 items-start gap-2',
             titleHidden && headerInset === 'wide' && 'min-h-14',
-            headerInset === 'wide'
-              ? titleHidden
-                ? 'items-center px-6 py-3.5 pr-14'
-                : 'px-6 py-4 pr-14'
-              : headerCompact
-                ? 'px-4 py-2.5 pr-12'
-                : 'px-5 py-4 pr-14',
+            headerInset === 'ledger'
+              ? 'px-6 py-[18px] pr-14'
+              : headerInset === 'wide'
+                ? titleHidden
+                  ? 'items-center px-6 py-3.5 pr-14'
+                  : 'px-6 py-4 pr-14'
+                : headerCompact
+                  ? 'px-4 py-2.5 pr-12'
+                  : 'px-5 py-4 pr-14',
             headerDivider === true && !isPrompt && ['border-b', 'border-line-control'],
           )}
         >
@@ -213,11 +215,13 @@ export function Modal({
               className={clsx(
                 titleHidden && 'sr-only',
                 !titleHidden && headerInset === 'wide' && 'flex min-h-8 items-center',
-                isPrompt
-                  ? 'text-xl font-semibold tracking-tight'
-                  : headerCompact
-                    ? 'text-[12.5px] font-medium'
-                    : 'text-[14px] font-semibold',
+                headerInset === 'ledger'
+                  ? 'text-[16px] font-semibold leading-[22px] tracking-[-0.2px]'
+                  : isPrompt
+                    ? 'text-xl font-semibold tracking-tight'
+                    : headerCompact
+                      ? 'text-[12.5px] font-medium'
+                      : 'text-[14px] font-semibold',
                 headerCompact ? 'text-secondary' : 'text-main',
               )}
             >
@@ -226,7 +230,9 @@ export function Modal({
             {description != null && (
               <div
                 className={clsx(
-                  isPrompt ? 'mt-1.5 text-sm leading-5' : 'mt-1 text-[12.5px] leading-5',
+                  headerInset === 'ledger' && 'mt-0.5 text-[12px] leading-[18px]',
+                  headerInset !== 'ledger' &&
+                    (isPrompt ? 'mt-1.5 text-sm leading-5' : 'mt-1 text-[12.5px] leading-5'),
                   'text-secondary',
                 )}
               >
@@ -239,13 +245,15 @@ export function Modal({
           style={{ transform: 'translateZ(0)', willChange: 'transform' }}
           className={clsx(
             'titlebar-no-drag absolute z-50 flex items-center gap-0.5',
-            headerInset === 'wide'
-              ? titleHidden
-                ? 'right-4 top-3.5 min-h-8'
-                : 'right-4 top-4 min-h-8'
-              : headerCompact
-                ? 'right-2 top-1.5'
-                : 'right-3.5 top-3.5',
+            headerInset === 'ledger'
+              ? 'right-4 top-[18px] min-h-[42px]'
+              : headerInset === 'wide'
+                ? titleHidden
+                  ? 'right-4 top-3.5 min-h-8'
+                  : 'right-4 top-4 min-h-8'
+                : headerCompact
+                  ? 'right-2 top-1.5'
+                  : 'right-3.5 top-3.5',
           )}
         >
           {headerActions}

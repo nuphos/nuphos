@@ -139,3 +139,11 @@ export function memoryWarning(
     ),
   }
 }
+
+export const clock = (iso?: string | null) => {
+  const at = iso ? new Date(iso) : null
+
+  return at && Number.isFinite(at.getTime())
+    ? at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : null
+}
