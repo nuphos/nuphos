@@ -82,8 +82,11 @@ function sanitizeToolTerminal(tool: Record<string, unknown>): Record<string, unk
 }
 
 // A snapshot is redacted, stored and listed whole, so the terminal output in
-// one is bounded; its terminals share the limit and each keeps its end.
-const MAX_TERMINAL_OUTPUT = 128_000
+// one is bounded and each terminal keeps its end. One terminal's limit leaves a
+// runtime's own cut (16 KiB of the start, a marker, 48 KiB of the end) whole.
+const MAX_PER_TERMINAL = 70_000
+// Shared by a snapshot's terminals when there are more than four.
+const MAX_TERMINAL_OUTPUT = 280_000
 // Longer than any key the redaction matches. A cut can split a key and leave a
 // part nothing matches, so this much more is redacted and then dropped.
 const CUT_MARGIN = 20_000
@@ -108,7 +111,7 @@ function boundTerminalOutput(tools: unknown) {
     (tool) =>
       typeof tool?.terminal?.output === 'string' ? [tool.terminal as { output: string }] : [],
   )
-  const limit = Math.floor(MAX_TERMINAL_OUTPUT / outputs.length)
+  const limit = Math.min(MAX_PER_TERMINAL, Math.floor(MAX_TERMINAL_OUTPUT / outputs.length))
 
   for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
 }

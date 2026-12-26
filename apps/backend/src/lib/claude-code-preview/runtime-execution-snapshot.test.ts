@@ -214,16 +214,16 @@ test('long terminal output keeps only its end', () => {
     parseSessionExecutionState(lifecycleSnapshot([terminalTool('t1', output)])),
   )
 
-  expect(shown!.length).toBeLessThanOrEqual(128_000)
-  expect(shown!.length).toBeGreaterThan(100_000)
+  expect(shown!.length).toBeLessThanOrEqual(70_000)
+  expect(shown!.length).toBeGreaterThan(60_000)
   expect(output.endsWith(shown!)).toBe(true)
 })
 
 test('the terminals of one snapshot share the output limit', () => {
-  const tools = ['t1', 't2', 't3', 't4'].map((id) => terminalTool(id, 'x'.repeat(200_000)))
+  const tools = Array.from({ length: 8 }, (_, i) => terminalTool(`t${i}`, 'x'.repeat(200_000)))
   const outputs = outputsOf(parseSessionExecutionState(lifecycleSnapshot(tools)))
 
-  expect(outputs.join('').length).toBeLessThanOrEqual(128_000)
+  expect(outputs.join('').length).toBeLessThanOrEqual(280_000)
   expect(outputs.every((output) => output.length > 0)).toBe(true)
 })
 
@@ -231,17 +231,38 @@ test('the output limit also holds for a legacy snapshot', () => {
   const tools = [terminalTool('t1', 'x'.repeat(200_000))]
   const state = parseSessionExecutionState({ state: 'idle', epoch: 'r', revision: 1, tools })
 
-  expect(outputsOf(state)[0]!.length).toBeLessThanOrEqual(128_000)
+  expect(outputsOf(state)[0]!.length).toBeLessThanOrEqual(70_000)
+})
+
+// A runtime may already keep the first 16 KiB and the last 48 KiB around a marker.
+test('output a runtime already shortened is left whole', () => {
+  const output = `${'h'.repeat(16_384)}\n[… 123456 characters truncated …]\n${'t'.repeat(49_152)}`
+  const tools = ['t1', 't2', 't3', 't4'].map((id) => terminalTool(id, output))
+  const outputs = outputsOf(parseSessionExecutionState(lifecycleSnapshot(tools)))
+
+  expect(outputs).toEqual([output, output, output, output])
 })
 
 test('a key split by the cut leaves no readable part', () => {
   const key = `ghp_${'A1b2C3d4'.repeat(5)}`
-  // The last 128,000 characters start in the middle of the key.
-  const output = `${'x'.repeat(200_000)} ${key} ${'y'.repeat(127_980)}`
+  // The last 70,000 characters start in the middle of the key.
+  const output = `${'x'.repeat(200_000)} ${key} ${'y'.repeat(69_980)}`
   const [shown] = outputsOf(
     parseShownExecutionState(lifecycleSnapshot([terminalTool('t1', output)])),
   )
 
   expect(shown).not.toContain(key.slice(-12))
-  expect(shown!.length).toBeLessThanOrEqual(128_000)
+  expect(shown!.length).toBeLessThanOrEqual(70_000)
+})
+
+test('a value whose name is before the cut is still redacted', () => {
+  const value = 'fakeFAKE'.repeat(5)
+  // The last 70,000 characters start at the value; its name is just before them.
+  const output = `${'x'.repeat(200_000)} AWS_SECRET_ACCESS_KEY=\n${value} ${'y'.repeat(69_959)}`
+  const [shown] = outputsOf(
+    parseShownExecutionState(lifecycleSnapshot([terminalTool('t1', output)])),
+  )
+
+  expect(output.slice(-70_000).startsWith(value)).toBe(true)
+  expect(shown).not.toContain(value)
 })
