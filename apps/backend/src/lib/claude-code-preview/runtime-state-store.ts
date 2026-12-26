@@ -13,8 +13,10 @@ const TTL_SECONDS = 600
 
 // Keyed by team: a write comes only from a session this backend opened for that
 // team, and the list reads only its own team's keys.
+// Bump the version when redaction covers more: the same revision only extends an entry, so text
+// an older backend stored would otherwise stay for as long as someone keeps the session open.
 const key = (teamId: string, openabSessionId: string) =>
-  `agent:runtime-state:${teamId}:${openabSessionId}`
+  `agent:runtime-state:v2:${teamId}:${openabSessionId}`
 
 // Pushes and the detail probe race; within one runtime epoch the higher
 // revision is the newer snapshot, so an older one must never replace it. The

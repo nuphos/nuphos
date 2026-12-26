@@ -59,14 +59,16 @@ Each GitHub Copilot runtime keeps its own sign-in in its own home folder (`.copi
 
 GitHub Copilot asks before it edits a file or runs a command, and Nuphos shows that request in the conversation, as it does for other runtimes. With **Full Access** on, Nuphos approves it for you.
 
-GitHub Copilot also has its own ways to approve everything without asking. Nuphos turns them off, so every edit and command still goes through the conversation:
+Rules already saved in the runtime's `.copilot` folder still apply, so requests that match them run without asking.
+
+GitHub Copilot also has its own ways to approve everything without asking. Nuphos turns them off:
 
 - **Autopilot** mode is not offered, and switching to it is refused.
 - The **allow-all** session option is not offered, and turning it on is refused.
 - The `/allow-all`, `/yolo`, `/autopilot`, `/permissions`, and `/escalate` commands are not offered. A message that starts with one of them ends the turn without being sent to GitHub Copilot.
 - `COPILOT_ALLOW_ALL` is cleared from GitHub Copilot's environment.
 
-When you choose **Always allow** for a tool, GitHub Copilot saves that rule in the runtime's `.copilot` folder, and later requests that match it run without asking.
+Nuphos only approves one request at a time, so there is no **Always allow** choice for GitHub Copilot's requests. In the Desktop, iPhone, iPad, and Android apps, choose **Approve once** or **Deny**. In Slack and Discord, the buttons are **Allow once** and **Reject**. In the CLI, press `y` or `n`.
 
 ## Models, usage, and limits
 

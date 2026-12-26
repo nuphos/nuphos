@@ -1,6 +1,7 @@
 // Client for the Telegram Bot API. The bot token is part of every URL path, so it
 // is only ever used to build the request: it never reaches a log line or an error.
 import { config } from '@/config'
+import { shownText } from '@/lib/secrets/shown-text'
 
 const BASE_URL = config.byos.telegram.apiBaseUrl ?? 'https://api.telegram.org'
 
@@ -119,7 +120,7 @@ export function createTelegramClient(options: TelegramClientOptions) {
       progress?: DeliveryProgress,
     ): Promise<number[]> {
       const ids = [...(progress?.sent ?? [])]
-      const chunks = splitText(args.text)
+      const chunks = splitText(await shownText(args.text))
 
       for (const [i, chunk] of chunks.entries()) {
         if (i < ids.length) continue

@@ -51,7 +51,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   },
   {
     kind: 'aws-access-key-id',
-    pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg),
+    pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/dg),
     arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
   },
   // The secret key and session token have no shape of their own, so they are
@@ -74,7 +74,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   // PostHog personal API keys and feature flag secure keys (phc_ is public).
   {
     kind: 'posthog-key',
-    pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}\b/dg),
+    pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}/dg),
     arriving: arriving(['phs_', 'phx_'], '[A-Za-z0-9]'),
   },
   // An unbounded header starts only at the head of a token run: from every
@@ -108,12 +108,13 @@ const TOKEN_SHAPES: TokenShape[] = [
   },
   {
     kind: 'github-token',
-    pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}\b/dg),
+    pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}/dg),
     arriving: arriving(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'], '[A-Za-z0-9]'),
   },
   {
     kind: 'slack-token',
-    pattern: atTokenStart(/(?:xox[baoprs]|xapp)-[A-Za-z0-9-]{10,}\b/dg),
+    // `sb` or `ghp` before an underscore is where the next token starts, not the end of this one.
+    pattern: atTokenStart(/(?:xox[baoprs]|xapp)-[A-Za-z0-9-]{10,}(?:\b|(?=_)(?<!-[a-z]{2,3}))/dg),
     arriving: arriving(
       ['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-', 'xoxo-', 'xapp-'],
       '[A-Za-z0-9-]',
@@ -122,7 +123,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
   {
     kind: 'instabox-api-key',
-    pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}\b/dg),
+    pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}(?![A-Za-z0-9])/dg),
     arriving: arriving(['ibk_'], '[A-Za-z0-9]', '{0,52}'),
   },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.

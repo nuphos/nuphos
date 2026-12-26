@@ -48,6 +48,13 @@ export function publishAtOnce(
   )
 }
 
+let failedReads = 0
+
+/** How many presence reads failed: unchanged across a check means none of its reads did. */
+export function failedPresenceReads(): number {
+  return failedReads
+}
+
 export type LocalRuntimePresenceStore = {
   /** Null when the store cannot be read either, unless `orThrow`: that says nothing about the computer. */
   get(
@@ -104,6 +111,7 @@ export function createRedisPresenceStore(): LocalRuntimePresenceStore {
     async get(userId, deviceId, options) {
       const raw = await read(presenceKey(userId, deviceId))
 
+      if (raw === undefined) failedReads++
       if (raw === undefined && options?.orThrow) throw new Error('Device presence unavailable')
 
       const presence = raw ? parseJson<LocalRuntimePresence>(raw) : null

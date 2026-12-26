@@ -113,6 +113,8 @@ describe('input requests', () => {
       body: `Found\n${word} and ${other} in the log.`,
       options: [`Rotate ${word}`, 'Keep it'],
       questions: [{ question: `When does ${word} go?`, options: ['Now', `After ${word}`] }],
+      fields: [{ name: 'NEW_KEY', label: `The key after ${word}` }],
+      desktop: { deviceId: 'd1', display: 100, title: `Mac ${word}` },
     })
 
     await addInputRequest('s1', 'owner', { ...request, ...asked(key, npmKey) })
