@@ -1220,6 +1220,58 @@
         }
       }
     },
+    "%@ is still %@. Other CLIs, Nuphos and Tasks on other CLIs were not affected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sigue en %2$@. Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est toujours en %2$@. Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ masih %2$@. CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ は %2$@ のままです。ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@은(는) 여전히 %2$@입니다. 다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ยังเป็น %2$@ CLI อื่น Nuphos และงานบน CLI อื่นไม่ได้รับผลกระทบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 仍是 %2$@。其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 仍是 %2$@。其他 CLI、Nuphos 和其他 CLI 上的任務都沒有受到影響。"
+          }
+        }
+      }
+    },
     "%@ is still %@. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again." : {
       "localizations" : {
         "es" : {

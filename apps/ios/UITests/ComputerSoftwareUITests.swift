@@ -133,6 +133,37 @@ final class ComputerSoftwareUITests: XCTestCase {
         attach(app, "Shared with you")
     }
 
+    /// A failed update says why, in the computer's own words and in full (#8193).
+    func testAFailedUpdateSaysWhy() throws {
+        let reason = """
+        npm error code EACCES
+        npm error syscall mkdir
+        npm error path /usr/local/lib/node_modules/@anthropic-ai/claude-code/node_modules/.claude-code-a1b2c3d4
+        """
+        computer(access: "manage")
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0", claudeError: reason)
+        try write()
+        let app = launch()
+
+        let chip = app.buttons["software-device:pc-1"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "A computer has no Update chip")
+        chip.tap()
+        XCTAssertTrue(text(app, "Couldn't update Claude Code").waitForExistence(timeout: 10), "The failed update does not show")
+        attach(app, "Failed, with the reason")
+        XCTAssertTrue(text(app, reason).exists, "The failed update does not say why")
+        XCTAssertTrue(text(app, "Claude Code is still 2.1.310. Other CLIs, Nuphos and Tasks on other CLIs were not affected.").exists,
+                      "The failed update does not say what was not affected")
+        XCTAssertFalse(text(app, "Try again").exists, "It says to try again though the reason may be elsewhere")
+        XCTAssertEqual(app.buttons["update-claude-code"].label, "Retry", "A failed CLI offers no Retry")
+
+        // A computer that gives no reason. With no update underway, the sheet reads it when it opens.
+        close(app)
+        versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0", claudeError: "")
+        try write()
+        chip.tap()
+        XCTAssertTrue(text(app, "were not affected. Try again.").waitForExistence(timeout: 20), "With no reason it does not say to try again")
+    }
+
     /// A computer that drops mid-update is offline, not still installing (#8076).
     func testOfflineMidUpdateSaysOffline() throws {
         computer(access: "manage")
