@@ -45,7 +45,7 @@ test('legacy conversation state follows its OpenAB placement and permits a follo
                 state: 'idle',
                 phase: 'idle',
                 label: 'Ready',
-                tools: [],
+                tools: [{ id: 'shell', title: `watch --token ghp_${'abcDEF123456'.repeat(3)}` }],
                 actions: { send: true, cancel: false, steer: false },
               }
 
@@ -64,6 +64,7 @@ test('legacy conversation state follows its OpenAB placement and permits a follo
 
     expect(snapshot.schemaVersion).toBe(2)
     expect(snapshot.actions?.send).toBe(true)
+    expect(snapshot.tools?.[0]?.title).toBe('watch --token [REDACTED:github-token]')
     expect(methods).toEqual(['initialize', '_openab/session/state'])
   } finally {
     await server.stop(true)

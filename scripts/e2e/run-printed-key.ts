@@ -1,5 +1,6 @@
-// A key an agent's tool prints is redacted in the live stream and in the stored transcript
-// (#4750), on a real backend and OpenAB runtime. The key and session token are fictional.
+// A key an agent's tool prints is redacted in the live stream, in the stored transcript (#4750)
+// and in the state of a shell still running, on a real backend and OpenAB runtime. The keys and
+// session token are fictional.
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
@@ -14,6 +15,7 @@ import {
   STREAMED_KEY,
   STREAMED_SKILLS_TOKEN,
 } from './fixture-commands.mjs'
+import { SHELL_KEY } from './fixture-shell-key.mjs'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -123,6 +125,52 @@ try {
       text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
     )
   check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
+
+  // While a shell runs, the list and the open chat show its command and output.
+  const shellId = randomUUID()
+  const running = as('POST', '/agent/chat', {
+    id: shellId,
+    teamId: stack.teamId,
+    messages: [
+      {
+        id: randomUUID(),
+        role: 'user',
+        parts: [{ type: 'text', text: 'Watch it E2E_SHELL_KEY E2E_HOLD E2E_DELIVERY:shell-key' }],
+      },
+    ],
+  })
+
+  type Shown = { sessionId?: string; runtimeState?: { tools?: unknown } }
+
+  const shell = async (path: string) => {
+    const body = (await as('GET', `${path}?teamId=${stack.teamId}`)).body as Shown & {
+      conversations?: Shown[]
+    }
+    const shown = body.conversations?.find((row) => row.sessionId === shellId) ?? body
+
+    return JSON.stringify(shown.runtimeState?.tools ?? [])
+  }
+  let list = ''
+
+  await until('the running shell in the list', async () => {
+    list = await shell('/agent/conversations')
+
+    return list.includes('watch-deploy')
+  })
+  for (const [name, text] of Object.entries({
+    list,
+    'open chat': await shell(`/agent/conversations/${shellId}`),
+  }))
+    check(
+      `the ${name} shows a running shell with its key redacted`,
+      text.includes('watch-deploy --token [REDACTED:github-token]') &&
+        text.includes('signed in with') &&
+        !text.includes(SHELL_KEY),
+    )
+  await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
+    teamId: stack.teamId,
+  })
+  check('its live stream never carries the key', !(await running).text.includes(SHELL_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)

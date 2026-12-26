@@ -1,3 +1,5 @@
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
+
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
 
 export type AgentCommand = { name: string; description: string; hint?: string }
@@ -170,3 +172,7 @@ export function withRunChannels<T extends SessionExecutionState>(
 
   return (snapshot.state === 'active' ? { ...rest, channelIds: run?.channelIds ?? [] } : rest) as T
 }
+
+/** The state as clients are shown it, any key a tool's command or output holds redacted. */
+export const parseShownExecutionState = (value: Record<string, unknown>): SessionExecutionState =>
+  redactTokenShapesIn(parseSessionExecutionState(value))
