@@ -5063,6 +5063,7 @@
   "This URL doesn’t answer as an OpenAI-compatible API does. Check the base URL.": "這個網址的回應不像 OpenAI 相容 API。請檢查基礎 URL。",
   "This URL doesn’t answer as the Anthropic API does. Check the base URL.": "這個網址的回應不像 Anthropic API。請檢查基礎網址。",
   "This URL doesn’t answer as the Gemini API does. Check the base URL.": "這個網址的回應不像 Gemini API。請檢查基礎 URL。",
+  "This URL redirects to another address. Use the base URL your provider answers at.": "這個網址會重新導向到另一個位址。請使用供應商實際回應的基礎網址。",
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "此 ZIP 包含私人的團隊對話與知識。文字和腳本可能含有成員貼上的機密。請妥善保存。匯入一律建立新團隊；帳號與電腦需要重新連線。",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "此應用程式在該訂閱上沒有任何角色指派。請在 Azure 入口網站中為它指派角色（存取控制 → 新增角色指派）。",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "此應用程式使用自架後端，因此只會在你要求時檢查更新。",

@@ -21,6 +21,7 @@ import {
   validateRequestedRuntimeId,
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
+import { shownTitle } from '@/lib/secrets/shown-text'
 
 import { isTranscriptSyncBlockedBySlackBinding } from './chat-slack-bound'
 import { hydrateStoredPrefix } from './chat-validate'
@@ -237,7 +238,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   }
   const title =
     typeof body.title === 'string' && body.title.trim()
-      ? body.title.trim().slice(0, 120)
+      ? (await shownTitle(body.title.trim())).slice(0, 120)
       : 'New chat'
   const firstMessage = getFirstTranscriptMessage(messages, title)
   const workspace =

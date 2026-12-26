@@ -249,3 +249,12 @@ test('rejects invalid workspace or permissionMode on transcript PUT', async () =
   expect(synced).toEqual([])
   expect(bypassInits).toEqual([])
 })
+
+test('a long client title is stored like the transcript', async () => {
+  // Fictional, placed across the title's length limit.
+  const title = `${'x'.repeat(105)} ghp_${'abcDEF123456'.repeat(3)}`
+
+  await putTranscript('s', { title, messages: [] })
+  expect(synced.at(-1)?.title).toStartWith('xxx')
+  expect(synced.at(-1)?.title).not.toContain('ghp_')
+})

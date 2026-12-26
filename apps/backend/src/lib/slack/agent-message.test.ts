@@ -51,6 +51,15 @@ beforeEach(async () => {
 })
 
 describe('postAgentSlackMessage', () => {
+  test('sends text as the transcript stores it', async () => {
+    // Fictional.
+    const key = `ghp_${'abcDEF123456'.repeat(3)}`
+
+    await post('chat', `run with ${key}`)
+
+    expect(posted[0]?.text).toBe('run with [REDACTED:github-token]')
+  })
+
   test('normalizes the agent CommonMark into Slack mrkdwn before posting', async () => {
     await post(
       'chat',

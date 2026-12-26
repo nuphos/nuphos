@@ -11,7 +11,7 @@ import { atlasErrorInfo, buildAtlasError } from '../../atlas/error.ts'
 
 import { googleCloudEnv, parseGoogleCloud } from './custom-provider-antigravity.ts'
 import { CODEX_KEY_ENV, prepareCodexCatalog } from './custom-provider-codex.ts'
-import { checkWithKey } from './custom-provider-probe.ts'
+import { checkWithKey, CODEX_REFUSED } from './custom-provider-probe.ts'
 
 import type { GoogleCloud } from './custom-provider-antigravity.ts'
 import type { CustomProviderCheck } from './custom-provider-probe.ts'
@@ -220,10 +220,9 @@ export async function saveCustomProvider(
   // An unreachable one may be saved: the gateway may simply not be running yet.
   const check = probeKey && (await checkWithKey(provider, parsed, probeKey))
 
-  if (check && 'failure' in check && check.failure?.reason === 'api')
-    throw new Error(
-      'Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.',
-    )
+  const reason = check && 'failure' in check && check.failure?.reason
+
+  if (reason && reason !== 'key') throw new Error(CODEX_REFUSED[reason])
 
   if (parsed.type === 'google-cloud') {
     googleCloudEnv(parsed) // Signed in to gcloud, or this says how.

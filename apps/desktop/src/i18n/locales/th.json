@@ -5063,6 +5063,7 @@
   "This URL doesn’t answer as an OpenAI-compatible API does. Check the base URL.": "URL นี้ไม่ตอบสนองแบบ API ที่เข้ากันได้กับ OpenAI โปรดตรวจสอบ Base URL",
   "This URL doesn’t answer as the Anthropic API does. Check the base URL.": "URL นี้ไม่ตอบกลับแบบ Anthropic API โปรดตรวจสอบ URL ฐาน",
   "This URL doesn’t answer as the Gemini API does. Check the base URL.": "URL นี้ไม่ตอบสนองแบบ Gemini API โปรดตรวจสอบ Base URL",
+  "This URL redirects to another address. Use the base URL your provider answers at.": "URL นี้เปลี่ยนเส้นทางไปยังที่อยู่อื่น โปรดใช้ URL ฐานที่ผู้ให้บริการของคุณตอบกลับ",
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "ZIP นี้มีการสนทนาส่วนตัวและความรู้ของทีม ข้อความและสคริปต์อาจมีความลับที่สมาชิกวางไว้ โปรดเก็บอย่างปลอดภัย การนำเข้าจะสร้างทีมใหม่เสมอ ต้องเชื่อมต่อบัญชีและคอมพิวเตอร์ใหม่",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "แอปนี้ไม่มีการกำหนดบทบาทในการสมัครสมาชิกนี้ ให้มอบบทบาทใน Azure portal (Access control → Add role assignment)",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "แอปนี้ใช้แบ็กเอนด์ที่โฮสต์เอง จึงตรวจหาอัปเดตเฉพาะเมื่อคุณสั่งเท่านั้น",
