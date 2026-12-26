@@ -13,6 +13,7 @@ const caller = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 let exists = true
 let mayReply = true
 const woken: string[] = []
+const actors: (string | undefined)[] = []
 
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -29,6 +30,7 @@ useConversationComputer({ canReplyIn: async () => mayReply })
 useConversationTurn({
   startConversationTurn: async (data, _target, text) => {
     woken.push(`${data.targetSessionId}: ${text}`)
+    actors.push(data.actorUserId)
 
     return { status: 'started' as const, run: Promise.resolve(undefined) }
   },
@@ -49,6 +51,7 @@ beforeEach(() => {
   exists = true
   mayReply = true
   woken.length = 0
+  actors.length = 0
 })
 
 test('a person who may reply wakes the conversation, naming the tab', async () => {
@@ -56,6 +59,7 @@ test('a person who may reply wakes the conversation, naming the tab', async () =
   expect(woken).toHaveLength(1)
   expect(woken[0]).toStartWith('s1: ')
   expect(woken[0]).toContain('tab 7')
+  expect(actors).toEqual([caller])
 })
 
 test('a person who may only read gets 403 and wakes nothing', async () => {
