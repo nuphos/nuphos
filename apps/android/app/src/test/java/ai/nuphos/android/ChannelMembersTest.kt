@@ -1,6 +1,8 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.data.*
+import ai.nuphos.android.model.TeamDirectoryBot
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.ChannelMembers
 import kotlinx.coroutines.test.runTest
@@ -25,6 +27,8 @@ class ChannelMembersTest {
         private fun access() = SessionAccess(GeneralAccess.Invited, people)
         override suspend fun read() = access()
         override suspend fun members() = team
+        var directory: List<TeamDirectoryMember>? = emptyList()
+        override suspend fun directory() = directory ?: error("Synthetic failure (500)")
         override suspend fun general(value: GeneralAccess) = error("Not used")
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
             call("invite $userId $grantComputerUse")
@@ -49,6 +53,18 @@ class ChannelMembersTest {
         assertTrue(members.isOwner)
         members.addBot("bot-support")
         assertEquals(listOf("addBot bot-support"), fake.calls)
+        assertNull(members.failure)
+    }
+
+    @Test fun aFailedDirectoryReadKeepsTheTeammatesBotsAndIsNoFailure() = runTest {
+        val fake = Fake(listOf(jordan, riley))
+        val members = ChannelMembers(fake, "jordan").apply { load() }
+        fake.directory = listOf(TeamDirectoryMember("riley", "Riley", bots = listOf(TeamDirectoryBot("bot-docs", "Docs", public = true))))
+        members.loadTeammateBots()
+        assertEquals(listOf("Docs · Riley"), members.teammateBots.map { it.name })
+        fake.directory = null
+        members.loadTeammateBots()
+        assertEquals(listOf("bot-docs"), members.teammateBots.map { it.sessionId })
         assertNull(members.failure)
     }
 

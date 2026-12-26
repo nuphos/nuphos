@@ -38,6 +38,7 @@ class ChannelMembersFixtureDeviceTest {
         private fun access() = SessionAccess(GeneralAccess.Invited, people)
         override suspend fun read() = access()
         override suspend fun members() = team
+        override suspend fun directory() = emptyList<ai.nuphos.android.model.TeamDirectoryMember>()
         override suspend fun general(value: GeneralAccess) = error("Not in this fixture")
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
             call("invite $userId $grantComputerUse")

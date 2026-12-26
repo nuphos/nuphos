@@ -47,7 +47,7 @@ private val PickGap = 12.dp
  * with the name and picks, when the chat could not be made.
  *
  * Laid out as iOS's NewGroupChatSheet.swift: glass Cancel and Create in the bar, the search pinned
- * under it, and an inset-grouped List of the name, your Bots and the team.
+ * under it, and an inset-grouped List of the name, your Bots, teammates' public Bots and the team.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +59,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     val state = remember(store, team.id, token) {
         NewGroupChat(object : NewGroupChat.Transport {
             override suspend fun members() = NuphosApi.teamMembers(token, team.id, includeRemoved = false)
+            override suspend fun directory() = NuphosApi.teamDirectory(token, team.id)
             override suspend fun create(title: String, people: List<String>, bots: List<String>) = store.createGroupChat(title, people, bots)
         }, auth.user?.id, store.addableBots)
     }
@@ -94,12 +95,19 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                                 bots.forEachIndexed { i, bot ->
                                     key(bot.sessionId) {
                                         if (i > 0) RowDivider(Grouped.avatar + PickGap)
-                                        Line(Modifier.picks(bot.sessionId, state).testTag("new-group-bot"), gap = PickGap, minHeight = Grouped.controlRowHeight) {
-                                            AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                            Text(bot.displayTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
-                                            PickMark(bot.sessionId in state.picked)
-                                        }
+                                        Bot(bot.sessionId, bot.agentRuntime, bot.displayTitle, state)
+                                    }
+                                }
+                            }
+                        }
+                        // Each says whose it is, so the card needs no header; the note above is about your own.
+                        val teammateBots = state.teammateBots(search)
+                        if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                            Group(null) {
+                                teammateBots.forEachIndexed { i, bot ->
+                                    key(bot.sessionId) {
+                                        if (i > 0) RowDivider(Grouped.avatar + PickGap)
+                                        Bot(bot.sessionId, null, bot.name, state)
                                     }
                                 }
                             }
@@ -158,6 +166,17 @@ internal fun GroupedNameField(value: String, label: String, tag: String, enabled
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
         }
+    }
+}
+
+/** A Bot to pick: its face and name. */
+@Composable
+private fun Bot(id: String, runtime: String?, name: String, state: NewGroupChat) {
+    Line(Modifier.picks(id, state).testTag("new-group-bot"), gap = PickGap, minHeight = Grouped.controlRowHeight) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        PickMark(id in state.picked)
     }
 }
 

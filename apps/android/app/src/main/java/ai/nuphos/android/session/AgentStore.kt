@@ -498,7 +498,7 @@ class AgentStore(
         }
     }
 
-    /** The viewer's own Bots that may join a group chat: only a Bot's owner may add it. */
+    /** The viewer's own Bots that may join a group chat; a teammate's public ones come from the team directory. */
     val addableBots: List<AgentConversation> get() = bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null }
 
     /**

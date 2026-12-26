@@ -95,7 +95,7 @@ internal object Grouped {
  * A group chat's Members (#5313), as iOS's ChannelMembersSheet: its Bots, each with whether it can reply now (#3308),
  * its people, adding either, and leaving, in grouped cards under a centred title and Done. A swipe on a row removes
  * it, as iOS's swipe action; one of your own Bots opens its details through [onOpenBot] once this has closed.
- * [yourBots] are the viewer's Bots that could join it.
+ * [yourBots] are the viewer's Bots that could join it; teammates' public ones come from [members].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +111,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
     var pending by remember { mutableStateOf<String?>(null) }
     val swipes = remember { ConversationRowInteractions() }
     LaunchedEffect(members) { members.load() }
+    LaunchedEffect(members) { members.loadTeammateBots() }
     LaunchedEffect(members.left) { if (members.left) onLeft() }
     // Each failure once, with Retry; the retry outlives the snackbar it came from.
     members.failure?.let { failure ->
@@ -155,19 +156,27 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                             onRemoveBot = { agent -> run(agent.sessionId) { members.removeBot(agent.sessionId) } },
                             onRemovePerson = { person -> run(person.id) { members.removePerson(person) } },
                             onLeave = { leaving = true })
-                        MembersPage.AddBot -> item(key = "your-bots") {
-                            val joinable = yourBots.filter { bot -> agents.none { it.sessionId == bot.sessionId } }
-                            Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
-                                card = joinable.isNotEmpty()) {
-                                joinable.forEachIndexed { i, bot ->
-                                    if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
-                                    val add = stringResource(R.string.chats_members_add, bot.displayTitle)
-                                    Line(Modifier.testTag("add-bot-row"), enabled = pending == null && !members.busy,
-                                        onClick = { add(bot.sessionId) { members.addBot(bot.sessionId) } }) {
-                                        AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                        Name(bot.displayTitle)
-                                        bot.presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
-                                        if (pending == bot.sessionId) Spinner() else AddMark(add)
+                        MembersPage.AddBot -> {
+                            val joined = agents.map { it.sessionId }.toSet()
+                            val joinable = yourBots.filter { it.sessionId !in joined }
+                            val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
+                            val enabled = pending == null && !members.busy
+                            fun addBot(id: String) = add(id) { members.addBot(id) }
+                            if (joinable.isNotEmpty() || teammateBots.isEmpty()) item(key = "your-bots") {
+                                Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
+                                    card = joinable.isNotEmpty()) {
+                                    joinable.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, bot.agentRuntime, bot.displayTitle, bot.presence, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
+                                    }
+                                }
+                            }
+                            // Each says whose it is, so the card needs no header; the note above is about your own.
+                            if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                                Group(null, top = if (joinable.isEmpty()) Grouped.firstGap else Grouped.sectionGap) {
+                                    teammateBots.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, null, bot.name, null, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
                                     }
                                 }
                             }
@@ -252,6 +261,18 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
             ActionLine(R.drawable.members_log_out, stringResource(R.string.chats_members_leave), "members-leave", IosColor.attention,
                 enabled = members.sharing.access != null && pending == null && !members.busy, onClick = onLeave)
         }
+    }
+}
+
+/** A Bot that could join, with why it cannot reply now when it can't. */
+@Composable
+private fun AddBotLine(id: String, runtime: String?, name: String, presence: BotPresence?, enabled: Boolean, adding: Boolean, onAdd: () -> Unit) {
+    val add = stringResource(R.string.chats_members_add, name)
+    Line(Modifier.testTag("add-bot-row"), enabled = enabled, onClick = onAdd) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Name(name)
+        presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
+        if (adding) Spinner() else AddMark(add)
     }
 }
 
