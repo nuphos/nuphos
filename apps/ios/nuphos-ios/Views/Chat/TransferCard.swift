@@ -1,3 +1,4 @@
+import AVFoundation
 import QuickLook
 import SwiftUI
 
@@ -19,6 +20,10 @@ struct TransferCard: View {
     /// Shown as plain chips once the files can no longer be fetched (the
     /// transfer expired, or it belongs to someone else).
     var names: [String] = []
+    /// The message's `[Image #N]` references to these files.
+    var references: AttachmentReferences?
+    /// Uploaded files' sizes by name; a file with one is drawn as a wide tile.
+    var sizes: [String: Int] = [:]
 
     init(groupId: String, fromUser: Bool, session: ChatSession, names: [String] = []) {
         self.init(groupIds: [groupId], fromUser: fromUser, names: names) { try await session.transferGroup($0) }
@@ -54,7 +59,7 @@ struct TransferCard: View {
 
     var body: some View {
         VStack(alignment: fromUser ? .trailing : .leading, spacing: 8) {
-            if thumbnails.count == 1, let lone = thumbnails.first, lone.isImage {
+            if !fromUser, thumbnails.count == 1, let lone = thumbnails.first, lone.isImage {
                 openButton(lone, lone: true)
             } else if !thumbnails.isEmpty {
                 let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: min(thumbnails.count, 3))
@@ -79,6 +84,12 @@ struct TransferCard: View {
                 return
             }
             fetched = groups.flatMap(\.readyFiles)
+        }
+        .task(id: files.map(\.id)) { await loadThumbnails() }
+        .onChange(of: references?.opening.wrappedValue) { _, ref in
+            guard let ref, let file = files.first(where: { numbered[$0.id] == ref }) else { return }
+            references?.opening.wrappedValue = nil
+            Task { await open(file) }
         }
         .quickLookPreview($preview, in: previewItems)
         #if os(iOS)
@@ -106,6 +117,38 @@ struct TransferCard: View {
         #endif
     }
 
+    private var numbered: [String: AttachmentRefs.Ref] {
+        guard let references else { return [:] }
+        return references.refs.refs(for: files.map { ($0.id, $0.fileName) }, groups: references.groups)
+    }
+
+    /// The number a tile shows: only one the text refers to.
+    private func badge(_ file: TransferDownloadGroup.File) -> Int? {
+        guard let ref = numbered[file.id], references?.referenced.contains(ref) == true else { return nil }
+        return ref.number
+    }
+
+    /// The chips' icons, from the files their tiles show.
+    private func loadThumbnails() async {
+        #if canImport(UIKit)
+        guard let references else { return }
+        let numbered = numbered
+        for file in files {
+            guard let ref = numbered[file.id], references.referenced.contains(ref) else { continue }
+            var image: UIImage?
+            if file.isVideo, let url = file.downloadUrl.flatMap(URL.init(string:)) {
+                let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+                generator.appliesPreferredTrackTransform = true
+                generator.maximumSize = CGSize(width: 84, height: 84)
+                image = (try? await generator.image(at: .zero).image).map { UIImage(cgImage: $0) }
+            } else if let copy = try? await TransferFiles.localCopies(of: [file], tapped: file, links: { [file] })[file.id] {
+                image = await UIImage(contentsOfFile: copy.path)?.byPreparingThumbnail(ofSize: CGSize(width: 84, height: 84))
+            }
+            if let image { references.onThumbnail(ref, image) }
+        }
+        #endif
+    }
+
     private var media: [TransferDownloadGroup.File] { files.filter { $0.isImage || $0.isVideo } }
     /// Images and videos with a link show as thumbnails; without one, as a chip
     /// with their name, which a thumbnail's square has no room for.
@@ -125,24 +168,22 @@ struct TransferCard: View {
     @ViewBuilder
     private func label(_ file: TransferDownloadGroup.File, lone: Bool = false) -> some View {
         if lone {
-            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            let shape = AttachmentTileShape.shape
             FitWithin(side: Self.loneSide) {
                 CopiedImage(file: file) { image in
                     image.resizable().scaledToFit()
-                        .clipShape(shape)
-                        .overlay(shape.strokeBorder(Theme.bubble))
+                        .modifier(AttachmentTileShape(badge: badge(file)))
                         .overlay { if opening == file.id { ProgressView() } }
                 } placeholder: {
                     shape.fill(Theme.bubble).frame(width: Self.loneSide * 0.75)
                 }
             }
         } else if file.isImage || file.isVideo, let url = file.downloadUrl.flatMap(URL.init(string:)) {
-            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             Group {
                 if file.isVideo {
                     // A video this device just sent draws from its copy at once; others decode from the link.
                     let copy = TransferFiles.path(file)
-                    VideoFrame(url: FileManager.default.fileExists(atPath: copy.path) ? copy : url)
+                    VideoFrame(url: FileManager.default.fileExists(atPath: copy.path) ? copy : url, showsDuration: true)
                 } else {
                     CopiedImage(file: file) { image in
                         image.resizable().scaledToFill()
@@ -152,12 +193,7 @@ struct TransferCard: View {
                 }
             }
             .frame(width: 84, height: 84)
-            .clipShape(shape)
-            // A wide image fills past its square; clipping hides the rest but
-            // still takes taps there, which would open it instead of its neighbour.
-            .contentShape(shape)
-            // Screenshots are mostly white; the outline keeps them off the page.
-            .overlay(shape.strokeBorder(Theme.bubble))
+            .modifier(AttachmentTileShape(badge: badge(file)))
             .overlay {
                 if opening == file.id {
                     ProgressView()
@@ -165,6 +201,8 @@ struct TransferCard: View {
                     PlayGlyph()
                 }
             }
+        } else if let size = sizes[file.fileName], !file.isImage, !file.isVideo {
+            fileTile(file.fileName, size: size, busy: opening == file.id)
         } else {
             chip(file.fileName, icon: file.isVideo ? "play.rectangle.fill" : file.isImage ? "photo" : "doc", busy: opening == file.id)
         }
@@ -184,6 +222,27 @@ struct TransferCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func fileTile(_ name: String, size: Int, busy: Bool) -> some View {
+        let type = (name as NSString).pathExtension.uppercased()
+        let bytes = Int64(size).formatted(.byteCount(style: .file))
+        return HStack(spacing: 10) {
+            if busy {
+                ProgressView().controlSize(.small)
+            } else {
+                LucideIcon(systemName: "doc").foregroundStyle(Theme.muted)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(Theme.Text.label.weight(.medium)).foregroundStyle(Theme.heading)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(verbatim: type.isEmpty ? bytes : "\(type) · \(bytes)")
+                    .font(Theme.Text.caption).foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Theme.sunken, in: AttachmentTileShape.shape)
     }
 
     private func open(_ file: TransferDownloadGroup.File) async {
@@ -232,6 +291,22 @@ struct TransferCard: View {
         }
         if groups.isEmpty, let failure { throw failure }
         return groups
+    }
+}
+
+extension TransferCard {
+    /// The same card, numbering and opening the files its message refers to.
+    func referencing(_ references: AttachmentReferences, sizes: [String: Int]) -> TransferCard {
+        var card = self
+        card.references = references
+        card.sizes = sizes
+        return card
+    }
+}
+
+extension TransferUpload {
+    var sizes: [String: Int] {
+        Dictionary(files.compactMap { file in file.size.map { (file.fileName, $0) } }) { first, _ in first }
     }
 }
 

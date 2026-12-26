@@ -710,8 +710,55 @@ struct UserBubble: View {
 
     @State private var expanded = false
     @Environment(\.transcriptReadingInteraction) private var readingInteraction
+    @State private var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// The tapped chip's uploaded file, until its card opens it.
+    @State private var openingRef: AttachmentRefs.Ref?
+    /// The inline photo the pager is showing, and all of them.
+    @State private var photo: URL?
+    @State private var photos: [URL] = []
+
+    private var attachments: AttachmentRefs {
+        AttachmentRefs(inlineImages: images.count, groups: transfers.map { $0.files.map(\.fileName) })
+    }
+
+    /// Photos sent in the message itself are on hand: their chips need no loading.
+    private func inlineThumbnails(_ referenced: Set<AttachmentRefs.Ref>) -> [AttachmentRefs.Ref: AttachmentImage] {
+        var found: [AttachmentRefs.Ref: AttachmentImage] = [:]
+        #if canImport(UIKit)
+        for ref in referenced where ref.kind == .image && ref.number <= images.count {
+            found[ref] = Self.data(images[ref.number - 1]).flatMap(UIImage.init(data:))?
+                .preparingThumbnail(of: CGSize(width: 42, height: 42))
+        }
+        #endif
+        return found
+    }
+
+    private static func data(_ url: String) -> Data? {
+        url.firstIndex(of: ",").flatMap { Data(base64Encoded: String(url[url.index(after: $0)...])) }
+    }
+
+    /// Shows the inline photos in the pager, starting at `index`.
+    private func openPhoto(_ index: Int) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sent-photos", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let urls: [URL?] = images.enumerated().map { offset, url in
+            guard let data = Self.data(url) else { return nil }
+            let file = folder.appending(path: "\(data.hashValue)-\(offset).jpg")
+            return (try? data.write(to: file)) != nil ? file : nil
+        }
+        guard urls.indices.contains(index), let start = urls[index] else { return }
+        photos = urls.compactMap(\.self)
+        photo = start
+    }
+
+    private func openReference(_ url: URL) {
+        guard let ref = AttachmentRefs.Ref(url: url) else { return }
+        if ref.kind == .image, ref.number <= images.count { openPhoto(ref.number - 1) } else { openingRef = ref }
+    }
 
     var body: some View {
+        let attachments = attachments
+        let referenced = attachments.referenced(in: text)
         VStack(alignment: .trailing, spacing: 6) {
             if let sender {
                 HStack(spacing: 6) {
@@ -726,10 +773,13 @@ struct UserBubble: View {
                 // Four or more are wider than a phone's column, so the row scrolls.
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(Array(images.enumerated()), id: \.offset) { _, url in
-                            DataURLImage(url: url)
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        ForEach(Array(images.enumerated()), id: \.offset) { index, url in
+                            Button { openPhoto(index) } label: {
+                                DataURLImage(url: url)
+                                    .frame(width: 84, height: 84)
+                                    .modifier(AttachmentTileShape(badge: referenced.contains(.init(.image, index + 1)) ? index + 1 : nil))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -737,8 +787,11 @@ struct UserBubble: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             if let session {
-                ForEach(transfers, id: \.groupId) { transfer in
+                ForEach(Array(transfers.enumerated()), id: \.element.groupId) { index, transfer in
                     TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.files.map(\.fileName))
+                        .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
+                                                          opening: $openingRef) { thumbnails[$0] = $1 },
+                                     sizes: transfer.sizes)
                 }
             }
             if !text.isEmpty {
@@ -746,7 +799,10 @@ struct UserBubble: View {
                 let folded = preview != nil && !expanded
                 VStack(alignment: .leading, spacing: 8) {
                     // Folded, a selection would copy the preview instead of the message.
-                    PlainMessageText(text: folded ? preview ?? text : text, selectable: !folded, sent: true)
+                    PlainMessageText(text: folded ? preview ?? text : text, selectable: !folded, sent: true,
+                                     attachments: attachments,
+                                     thumbnails: thumbnails.merging(inlineThumbnails(referenced)) { $1 },
+                                     onLink: openReference)
                     if preview != nil {
                         Button(expanded ? "Show less" : "Show more") {
                             // Like a step disclosure: a reading interaction,
@@ -764,6 +820,11 @@ struct UserBubble: View {
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
+        #if os(iOS)
+        .fullScreenCover(isPresented: Binding(get: { photo != nil }, set: { if !$0 { photo = nil } })) {
+            if let photo { MediaPager(urls: photos, current: photo) }
+        }
+        #endif
     }
 }
 
@@ -781,8 +842,8 @@ struct SendingBubble: View {
                     HStack(spacing: 6) {
                         ForEach(submission.attachments) { attachment in
                             AttachmentPreview(attachment: attachment)
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .frame(width: 84, height: 84)
+                                .modifier(AttachmentTileShape())
                         }
                     }
                 }

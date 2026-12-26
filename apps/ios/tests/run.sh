@@ -12,6 +12,12 @@ swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swif
 "$test_dir/onboarding-connectors-tests" Shared/Localizable.xcstrings
 swiftc -parse-as-library ShareSupport/ShareSendGate.swift tests/ShareSendGateTests.swift -o "$test_dir/share-send-gate-tests"
 "$test_dir/share-send-gate-tests"
+# The [Image #N] references a message makes to its attachments (#8043).
+swiftc -parse-as-library nuphos-ios/Services/Chat/AttachmentRefs.swift tests/AttachmentRefsTests.swift -o "$test_dir/attachment-refs-tests"
+"$test_dir/attachment-refs-tests"
+# A chat message's tables, which leave the bubble.
+swiftc -parse-as-library nuphos-ios/Services/Chat/MarkdownTables.swift tests/MarkdownTablesTests.swift -o "$test_dir/markdown-tables-tests"
+"$test_dir/markdown-tables-tests"
 # Read aloud's speakable text and its language (#6007).
 swiftc nuphos-ios/Services/ReadAloudText.swift tests/ReadAloudTextTests.swift -o "$test_dir/read-aloud-text-tests"
 "$test_dir/read-aloud-text-tests"
