@@ -31,6 +31,10 @@ let modes: boolean[]
 let prompted: number
 // The credential selection each turn was stored with.
 let selections: unknown[]
+// The one it is stored with only when it creates the conversation.
+let startSelections: unknown[]
+// The one that would wait in the queue with the message.
+let queued: unknown[]
 // The conversation the request continues; null when it starts one.
 let existing: AgentConversation | null
 
@@ -59,7 +63,11 @@ useClaudeCodePreviewRuntime({
 })
 useChatPreviewResume({ resolvePreviewWaitFromChat: () => Promise.resolve(null) })
 useSessionQueueTurn({
-  admitQueueableChat: () => Promise.resolve({ mode: 'run', release: () => {}, item: undefined }),
+  admitQueueableChat: (chat) => {
+    queued.push(chat.credentialAccess)
+
+    return Promise.resolve({ mode: 'run', release: () => {}, item: undefined })
+  },
 })
 useChatSlackBound({
   findSlackBoundThread: () => Promise.resolve(null),
@@ -75,6 +83,7 @@ useChatPreviewTurn({
 useAgentTranscript({
   persistAcceptedConversationTurn: async (turn) => {
     selections.push(turn.credentialAccess)
+    startSelections.push(turn.initialCredentialAccess)
 
     return { isNew: true }
   },
@@ -119,6 +128,8 @@ beforeEach(() => {
   modes = []
   prompted = 0
   selections = []
+  startSelections = []
+  queued = []
   existing = null
 })
 
@@ -165,7 +176,7 @@ test.each(agents)('%s cannot ask for more than the default', async (_who, as) =>
     credentialAccess: everything,
   })
 
-  expect(selections).toEqual([undefined])
+  expect([...selections, ...startSelections]).toEqual([undefined, undefined])
 })
 
 test.each([
@@ -187,10 +198,12 @@ test.each(agents)('%s can start a conversation with fewer connections', async (_
   })
 
   // The computer it also asked for is not given.
-  expect(selections).toEqual([
+  expect(startSelections).toEqual([
     expect.objectContaining({ githubInstallationIds: [], deviceIds: [], updatedBy: USER }),
   ])
-  expect(selections[0]).not.toHaveProperty('allDevices')
+  expect(startSelections[0]).not.toHaveProperty('allDevices')
+  // One created by its person meanwhile keeps what they chose, also when the message is queued.
+  expect([...selections, ...queued]).toEqual([undefined, undefined])
 })
 
 test.each(agents)('%s leaves the selection of an existing conversation alone', async (_who, as) => {
@@ -200,5 +213,5 @@ test.each(agents)('%s leaves the selection of an existing conversation alone', a
     credentialAccess: { githubInstallationIds: [] },
   })
 
-  expect(selections).toEqual([undefined])
+  expect([...selections, ...startSelections]).toEqual([undefined, undefined])
 })

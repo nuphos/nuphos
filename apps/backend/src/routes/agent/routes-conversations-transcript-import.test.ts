@@ -188,12 +188,14 @@ test.each(agents)('%s can import a session with fewer connections', async (_who,
 
   expect(response.status).toBe(200)
   // The computer it also asked for is not given.
-  expect(synced[0]?.credentialAccess).toMatchObject({
+  expect(synced[0]?.initialCredentialAccess).toMatchObject({
     githubInstallationIds: [],
     deviceIds: [],
     updatedBy: OWNER,
   })
-  expect(synced[0]?.credentialAccess).not.toHaveProperty('allDevices')
+  expect(synced[0]?.initialCredentialAccess).not.toHaveProperty('allDevices')
+  // One created by its person meanwhile keeps what they chose.
+  expect(synced[0]?.credentialAccess).toBeUndefined()
 })
 
 test.each(agents)(
@@ -203,7 +205,11 @@ test.each(agents)(
     await importWith({ allCredentials: true, allDevices: true })
     await importWith()
 
-    expect(synced.map((sync) => sync.credentialAccess)).toEqual([undefined, undefined])
+    expect(synced).toHaveLength(2)
+    for (const sync of synced) {
+      expect(sync.credentialAccess).toBeUndefined()
+      expect(sync.initialCredentialAccess).toBeUndefined()
+    }
   },
 )
 
@@ -237,6 +243,7 @@ test('subsequent import chunks and non-new syncs do not overwrite workspace or p
   expect(response.status).toBe(200)
   expect(synced).toHaveLength(1)
   expect(synced[0]?.credentialAccess).toBeUndefined()
+  expect(synced[0]?.initialCredentialAccess).toBeUndefined()
   expect(synced[0]?.workspace).toBeUndefined()
   expect(bypassInits).toEqual([])
 })

@@ -8,7 +8,14 @@ import { normalizeCredentialSelection } from './team-scope'
 import type { AgentCredentialOptions, AgentCredentialSelection } from './types'
 import type { AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
 
-/** The selection a chat request sends, as the conversation is to store it; undefined changes nothing. */
+export type RequestedAccess = {
+  /** What a person chose: it replaces the conversation's selection. */
+  credentialAccess: AgentCredentialAccess | undefined
+  /** What an agent asked for: a conversation created meanwhile keeps its own. */
+  initialCredentialAccess?: AgentCredentialAccess
+}
+
+/** The selection a request sends, as the conversation is to store it; undefined changes nothing. */
 export async function requestedCredentialAccess(params: {
   selection: unknown
   /** An agent run or an agent token sent it, not the person. */
@@ -19,24 +26,37 @@ export async function requestedCredentialAccess(params: {
   teamId: string | undefined
   userId: string
   kubeContext?: string
-}): Promise<AgentCredentialAccess | undefined> {
+}): Promise<RequestedAccess> {
   const { selection, conversation, teamId, userId, kubeContext } = params
 
-  if (selection === undefined || params.ownerUserId !== userId) return undefined
+  if (selection === undefined || params.ownerUserId !== userId)
+    return { credentialAccess: undefined }
   if (!params.fromAgent) {
     const stored = conversation?.credentialAccess
 
-    return (await resolveAgentCredentialAccess({ teamId, userId, selection, stored, kubeContext }))
-      .access
+    const resolved = await resolveAgentCredentialAccess({
+      teamId,
+      userId,
+      selection,
+      stored,
+      kubeContext,
+    })
+
+    return { credentialAccess: resolved.access }
   }
   // What a conversation already uses is its person's to change.
-  if (conversation) return undefined
+  if (conversation) return { credentialAccess: undefined }
   const narrowed = narrowerCredentialAccess(
     normalizeCredentialSelection(selection),
     await getAgentCredentialOptions(teamId, userId),
   )
 
-  return narrowed && { ...narrowed, updatedAt: new Date(), updatedBy: userId }
+  return {
+    credentialAccess: undefined,
+    ...(narrowed
+      ? { initialCredentialAccess: { ...narrowed, updatedAt: new Date(), updatedBy: userId } }
+      : {}),
+  }
 }
 
 /**

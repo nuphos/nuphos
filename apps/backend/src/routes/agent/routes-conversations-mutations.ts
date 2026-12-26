@@ -249,7 +249,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   // Full Access and more connections are its person's to give: a task or agent token imports a
   // session without the first, and may only ask for fewer of the second.
   const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
-  const credentialAccess =
+  const requestedAccess =
     importing && !existing
       ? await requestedCredentialAccess({
           selection: body.credentialAccess,
@@ -272,7 +272,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     runtimeId: instance?.id,
     runtimeLabel: instance?.label,
     workspace,
-    credentialAccess,
+    ...requestedAccess,
   })
 
   if (importing && isNew && requestedPermissionMode) {

@@ -68,7 +68,7 @@ agent.post('/chat', async (c) => {
       : null
 
   const kubeContext = sanitizeKubeContextHeader(c.req.header('X-Atlas-Kube-Context'))
-  const credentialAccess = await requestedCredentialAccess({
+  const requested = await requestedCredentialAccess({
     selection: body.credentialAccess,
     fromAgent,
     conversation: conversationForResume,
@@ -77,6 +77,7 @@ agent.post('/chat', async (c) => {
     userId,
     kubeContext,
   })
+  const accessRequested = Object.values(requested).some(Boolean)
   const streamId = body.streamId?.trim() || randomUUID()
   const runKey = agentRunKey(runOwnerUserId, streamId)
   const existingRun = agentRuns.get(runKey)
@@ -91,7 +92,7 @@ agent.post('/chat', async (c) => {
     readOnlyResume,
     conversation: conversationForResume,
     clientView,
-    credentialAccess,
+    credentialAccess: requested.credentialAccess,
     context: queuedChatContext(c, locale, body, kubeContext),
   }
 
@@ -188,7 +189,7 @@ agent.post('/chat', async (c) => {
       messages,
       firstMessage,
       locale,
-      credentialAccess,
+      ...requested,
       chatRuntime,
     }
 
@@ -206,7 +207,7 @@ agent.post('/chat', async (c) => {
             request_id: requestId,
             session_id: id,
             team_id: teamId,
-            credential_access_requested: credentialAccess !== undefined,
+            credential_access_requested: accessRequested,
             error_message: err instanceof Error ? err.message : String(err),
           })
           throw err
@@ -276,7 +277,7 @@ agent.post('/chat', async (c) => {
       run,
       chatCtx,
       chatSpan,
-      credentialAccessRequested: credentialAccess !== undefined,
+      credentialAccessRequested: accessRequested,
       releaseClaim: releaseAgentRunClaim,
       slack: slackThread
         ? {
