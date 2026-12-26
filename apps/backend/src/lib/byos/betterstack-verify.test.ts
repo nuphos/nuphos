@@ -38,10 +38,7 @@ beforeAll(() => {
   const realFetch = globalThis.fetch
 
   // Sends Better Stack traffic to the local stand-in and refuses anything else.
-  fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((
-    input: string,
-    init?: RequestInit,
-  ) => {
+  fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((input: string, init?: RequestInit) => {
     const url = new URL(input)
 
     if (!['uptime.betterstack.com', 'telemetry.betterstack.com'].includes(url.hostname)) {
@@ -79,7 +76,9 @@ describe('Better Stack token verification', () => {
     await expect(verifyBetterStackUptimeToken({ uptimeApiToken: 'wrong' })).rejects.toMatchObject({
       status: 401,
     })
-    await expect(verifyBetterStackTelemetryToken({ telemetryApiToken: 'wrong' })).rejects.toMatchObject({
+    await expect(
+      verifyBetterStackTelemetryToken({ telemetryApiToken: 'wrong' }),
+    ).rejects.toMatchObject({
       status: 401,
     })
   })
