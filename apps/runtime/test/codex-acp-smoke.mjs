@@ -163,8 +163,8 @@ try {
     .filter((text) => text.startsWith('Warning:'))
   assert.deepEqual(warnings, ['Warning: Fixture warning\n\n'])
 
-  // Codex never completes a search whose model stream dropped, so it is closed
-  // before the retry notice; the search made after the retry completes as usual.
+  // Codex never completes a search whose model stream dropped, and may not say
+  // that it retried, so the search ends with the turn.
   const beforeDrop = updates.length
 
   await rpc('session/prompt', {
@@ -174,14 +174,13 @@ try {
   assert.deepEqual(
     updates
       .slice(beforeDrop)
-      .filter((u) => u.toolCallId || u._meta?.codex?.error)
-      .map((u) => (u.toolCallId ? `${u.toolCallId} ${u.status}` : 'retry notice')),
+      .filter((u) => u.toolCallId)
+      .map((u) => `${u.toolCallId} ${u.status}`),
     [
       'dropped-search in_progress',
-      'dropped-search failed',
-      'retry notice',
       'retried-search in_progress',
       'retried-search completed',
+      'dropped-search failed',
     ],
   )
 

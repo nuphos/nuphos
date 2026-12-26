@@ -185,8 +185,8 @@ export function patchAdapter(source, helper, runtime) {
     turn,
     '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
   )
-  // A dropped model stream orphans the web searches it had started: Codex asks
-  // the model again and never completes them. Close them before the retry notice.
+  // Codex never completes a web search whose model stream dropped, and does not
+  // always say that it retried. End what is still open when the turn completes.
   const searchStart = '        return createWebSearchStartUpdate(event.item);'
   const searchEnd = '        return createWebSearchCompleteUpdate(event.item);'
   const notified = '    const updateEvent = await this.createUpdateEvent(notification);\n'
@@ -197,9 +197,9 @@ export function patchAdapter(source, helper, runtime) {
     .replace(searchEnd, '        this.openWebSearches.delete(event.item.id);\n' + searchEnd)
     .replace(
       notified,
-      `    if (notification.method === "error" && notification.params.willRetry) {
+      `    if (notification.method === "turn/completed") {
       for (const toolCallId of this.openWebSearches)
-        await session.update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", rawOutput: "The connection to the model dropped before this search finished." });
+        await session.update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", rawOutput: "This search did not finish." });
       this.openWebSearches.clear();
     }
 ` + notified,
