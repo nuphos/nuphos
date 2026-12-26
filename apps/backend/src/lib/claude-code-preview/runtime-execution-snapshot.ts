@@ -1,3 +1,4 @@
+import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
@@ -80,6 +81,38 @@ function sanitizeToolTerminal(tool: Record<string, unknown>): Record<string, unk
   return rest
 }
 
+// A snapshot is redacted, stored and listed whole, so the terminal output in
+// one is bounded; its terminals share the limit and each keeps its end.
+const MAX_TERMINAL_OUTPUT = 128_000
+// Longer than any key the redaction matches. A cut can split a key and leave a
+// part nothing matches, so this much more is redacted and then dropped.
+const CUT_MARGIN = 20_000
+
+function endOfOutput(output: string, limit: number): string {
+  if (output.length <= limit) return output
+  const start = Math.max(0, output.length - limit - CUT_MARGIN)
+  const redacted = redactTokenShapesSync(output.slice(start))
+
+  return (
+    redacted
+      .slice(Math.max(start ? CUT_MARGIN : 0, redacted.length - limit))
+      // Half of a split surrogate pair is not valid text for every client.
+      .replace(/^[\uDC00-\uDFFF]/, '')
+  )
+}
+
+// Every schema version's tools, so entries are not assumed to be well formed.
+function boundTerminalOutput(tools: unknown) {
+  if (!Array.isArray(tools)) return
+  const outputs = (tools as ({ terminal?: { output?: unknown } | null } | null)[]).flatMap(
+    (tool) =>
+      typeof tool?.terminal?.output === 'string' ? [tool.terminal as { output: string }] : [],
+  )
+  const limit = Math.floor(MAX_TERMINAL_OUTPUT / outputs.length)
+
+  for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
+}
+
 // The list rides on every runtime_state push and in the list cache, so it stays
 // small: at most 100 entries of about 360 characters each.
 const MAX_COMMANDS = 100
@@ -153,6 +186,7 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
 
     value.tools = value.tools.map((tool) => sanitizeToolTerminal(tool as Record<string, unknown>))
   }
+  boundTerminalOutput(value.tools)
   const commands = sanitizeCommands(value.commands)
 
   if (commands) value.commands = commands
