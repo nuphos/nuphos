@@ -1,4 +1,13 @@
-import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from 'bun:test'
 import Redis from 'ioredis'
 
 import { useRedis } from '@/lib/test/doubles/redis'
@@ -275,4 +284,27 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
 
     expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
   })
+})
+
+test('a very large snapshot is logged by its size, once per quiet period', () => {
+  redisOn = true
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const large = { ...snapshot, label: 'x'.repeat(300_000) } as never
+
+  try {
+    rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
+    rememberRuntimeState('team-a', 'sess-a', large, 'conv-a')
+    rememberRuntimeState('team-a', 'sess-a', large, 'conv-a')
+    const lines = warn.mock.calls.map(([line]) => String(line))
+
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      event: 'agent.runtime_state.large',
+      conversation_id: 'conv-a',
+    })
+    expect(JSON.parse(lines[0]!).bytes).toBeGreaterThan(300_000)
+    expect(lines[0]).not.toContain('xxxx')
+  } finally {
+    warn.mockRestore()
+  }
 })
