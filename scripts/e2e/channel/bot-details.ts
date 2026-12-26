@@ -1,8 +1,6 @@
 // #3590: a Bot chat's name opens the Bot's details beside the chat; the title bar keeps only the
 // name and status. Runs in the E2E Bot's chat, whose setup has finished, and leaves it there closed.
-import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
-
+import { handOver } from '../bot-hand-over.ts'
 import { joinTeam } from '../dashboard-scenarios.ts'
 import { LAPTOP, laptopOnline } from '../laptop-fixture.ts'
 import { artifacts } from '../processes.ts'
@@ -18,7 +16,6 @@ import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
 import type { CDPSession, Locator, Page } from 'playwright-core'
 
-const BACKEND_DIR = resolve(import.meta.dirname, '../../../apps/backend')
 const SECOND = 'Details Bot'
 const RENAMED = 'Scout Bot'
 const GROUP = 'Details group'
@@ -65,21 +62,6 @@ async function call(stack: Stack, path: string, body: object, method = 'POST') {
   if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`)
 
   return (await response.json()) as { sessionId: string }
-}
-
-/** Hands a Bot to another member, as if they had made it. No route does this, so Mongo does. */
-function handOver(stack: Stack, botId: string, userId: string) {
-  const script = `
-    import { MongoClient } from 'mongodb'
-    const client = await new MongoClient(process.argv[1]).connect()
-    await client.db('nuphos_e2e').collection('agent_conversations')
-      .updateOne({ sessionId: process.argv[2] }, { $set: { userId: process.argv[3] } })
-    await client.close()`
-
-  execFileSync('bun', ['-e', script, stack.mongoUri, botId, userId], {
-    cwd: BACKEND_DIR,
-    timeout: 10_000,
-  })
 }
 
 async function expectOpen(page: Page, open: boolean, why: string) {

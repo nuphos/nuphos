@@ -10,6 +10,7 @@ import type { Page } from 'playwright-core'
 const NAME = 'Panel Bot'
 const RENAMED = 'Harbor Bot'
 const RULE = 'Answer with the date first.'
+
 type Row = {
   sessionId: string
   title?: string
