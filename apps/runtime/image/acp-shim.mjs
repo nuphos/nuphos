@@ -800,7 +800,7 @@ export function runShim({
       if (agent !== child) return
       // The first retry drops the endpoint flags, which OpenCode 2.x refuses. The second is for
       // starts that ran the database's migrations at the same time: all but one exit (#8353).
-      if (provider === 'opencode' && !initialized && failedStarts < 2) {
+      if (provider === 'opencode' && !initialized && failedStarts < 2 && !input.readableEnded) {
         const retry = pendingInitialize
 
         restarting = start(originalEnv, failedStarts + 1).then(() => {

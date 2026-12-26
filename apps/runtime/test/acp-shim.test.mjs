@@ -91,7 +91,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
   try {
-    await run({ call, children, home, notifications, outputs, exits })
+    await run({ call, children, home, input, notifications, outputs, exits })
   } finally {
     for (const { child } of children) child.kill()
     await rm(home, { recursive: true, force: true })
@@ -2160,6 +2160,25 @@ test('OpenCode that never starts ends the shim after two retries', async () => {
       assert.equal(children.length, 3)
     },
     'process.exit(9)',
+  )
+})
+
+test('OpenCode is not started again after the client closes the input', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, input, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      while (!children.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      input.end()
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [0])
+      assert.equal(children.length, 1)
+    },
+    // The timer ends an agent this test failed to stop.
+    `process.stdin.resume().on('end', () => process.exit(0))
+    setTimeout(() => process.exit(1), 5000)`,
   )
 })
 
