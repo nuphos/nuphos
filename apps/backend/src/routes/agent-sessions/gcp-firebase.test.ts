@@ -16,6 +16,7 @@ let selected: string[] = []
 let allowList: string[] = ['*']
 let purpose: 'permission-admin' | undefined
 let calls = 0
+let upstream: string[] = []
 
 useModels({
   teamByosBindings: () => ({
@@ -53,7 +54,7 @@ app.use('*', async (c, next) => {
   c.set('agent', { sessionId: 'fixture' } as never)
   await next()
 })
-app.route('/:projectId', projectScoped)
+app.route('/:projectId', projectScoped.mount())
 const realFetch = globalThis.fetch
 
 beforeEach(() => {
@@ -61,12 +62,16 @@ beforeEach(() => {
   allowList = ['*']
   purpose = undefined
   calls = 0
-  globalThis.fetch = (async () =>
-    Response.json({
+  upstream = []
+  globalThis.fetch = (async (input: URL | string) => {
+    upstream.push(new URL(input).pathname)
+
+    return Response.json({
       projectId: 'selected-project',
       projectNumber: '123',
       state: 'ACTIVE',
-    })) as unknown as typeof fetch
+    })
+  }) as unknown as typeof fetch
 })
 afterEach(() => {
   globalThis.fetch = realFetch
@@ -107,4 +112,11 @@ test('an unbound project or binding never reaches Firebase', async () => {
       .status,
   ).toBe(404)
   expect(calls).toBe(0)
+})
+
+test('project and apps each ask Firebase for their own resource', async () => {
+  await app.request(`/selected-project/firebase/project?serviceAccountId=${binding}`)
+  expect(upstream).toEqual(['/v1beta1/projects/selected-project'])
+  await app.request(`/selected-project/firebase/apps?serviceAccountId=${binding}`)
+  expect(upstream[1]).toBe('/v1beta1/projects/selected-project:searchApps')
 })

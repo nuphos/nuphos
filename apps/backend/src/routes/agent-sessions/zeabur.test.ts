@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -45,7 +45,7 @@ useAgentSessionsShared({ getAgentCredentialAccess: () => ({ zeaburIds: selected 
 
 const { zeaburScoped } = await import('./zeabur')
 
-function request(sender = 'editor', owner = 'editor') {
+function request(sender = 'editor', owner = 'editor', path = '/credentials') {
   const app = new Hono<{ Variables: AgentZeaburVars }>()
 
   app.onError(errorHandler)
@@ -55,9 +55,9 @@ function request(sender = 'editor', owner = 'editor') {
     c.set('agent', { userId: sender, conversationOwnerUserId: owner, sessionId: 'fixture' })
     await next()
   })
-  app.route('/zeabur-providers/:zeaburId', zeaburScoped)
+  app.route('/zeabur-providers/:zeaburId', zeaburScoped.mount())
 
-  return app.request(`/zeabur-providers/${providerId}/credentials`)
+  return app.request(`/zeabur-providers/${providerId}${path}`)
 }
 
 beforeEach(() => {
@@ -102,4 +102,19 @@ test('refuses a provider that is no longer bound to the team', async () => {
   bound = false
   expect((await request()).status).toBe(404)
   expect(decrypted).toBe(0)
+})
+
+test('projects lists projects and servers lists servers', async () => {
+  const upstream = spyOn(globalThis, 'fetch').mockImplementation((async () =>
+    Response.json({ data: { projects: { edges: [] }, servers: [] } })) as never)
+
+  try {
+    const projects = await request('editor', 'editor', '/projects')
+    const servers = await request('editor', 'editor', '/servers')
+
+    expect(await projects.json()).toEqual({ projects: [] })
+    expect(await servers.json()).toEqual({ servers: [] })
+  } finally {
+    upstream.mockRestore()
+  }
 })

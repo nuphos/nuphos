@@ -18,8 +18,8 @@ import {
 import { AppError, errorHandler, notFoundHandler } from '@/lib/errors'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
 import { answerMcp } from '@/lib/mcp/http-answer'
-import { calledToolName, fail, handleMcpHttpPayload, usesTools } from '@/lib/mcp/protocol'
 import { createPersonalMcpProxyHandler } from '@/lib/mcp/personal-proxy'
+import { calledToolName, fail, handleMcpHttpPayload, usesTools } from '@/lib/mcp/protocol'
 import { createTeamMcpProxyHandler } from '@/lib/mcp/proxy'
 import { requireAuth, requireTeamMember } from '@/middleware/auth'
 import { accountScoped } from '@/routes/agent-sessions/aws'
@@ -37,7 +37,8 @@ import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
 import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
 import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
-import { readerDownloads, sessionFileTransfersRoutes } from '@/routes/file-transfers'
+import { readerDownloads, sessionFileTransfersRouter } from '@/routes/file-transfers'
+import { createRouter } from '@/routes/registry/router'
 import { conversationTeamApiPathAllowed } from '@/routes/teams/conversation-api-routes'
 
 import type { AgentRef } from '@/lib/agents/identity'
@@ -52,13 +53,7 @@ import type { Context, MiddlewareHandler } from 'hono'
  * session id in the path identifies which agent is calling; we verify that
  * the authenticated user owns that session before honoring the request.
  */
-export const agentSessions = new Hono<{ Variables: AgentVars }>()
-
-// This router is also dispatched internally by the ordinary /teams API for a
-// conversation principal. Give standalone dispatches the same structured
-// errors as the root app instead of Hono's plain-text 500 fallback.
-agentSessions.notFound(notFoundHandler)
-agentSessions.onError(errorHandler)
+const router = createRouter('/agent-sessions', new Hono<{ Variables: AgentVars }>())
 
 function bearerOf(header: string | undefined): string | undefined {
   return header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined
@@ -109,10 +104,11 @@ const dashboardPanelSessionAuth: MiddlewareHandler<{ Variables: AgentVars }> = a
   await next()
 }
 
-agentSessions.use('*', previewMcpOrSessionAuth, dashboardPanelSessionAuth)
-agentSessions.get('/:sessionId/teams/:teamId/file-transfers/downloads', readerDownloads)
+router.use(previewMcpOrSessionAuth)
+router.use(dashboardPanelSessionAuth)
+router.use('/:sessionId/teams/:teamId/file-transfers/downloads', readerDownloads)
 
-agentSessions.use('/:sessionId/*', async (c, next) => {
+router.use('/:sessionId/*', async (c, next) => {
   const sessionId = c.req.param('sessionId')
 
   if (!sessionId) throw new AppError(400, 'invalid_request', 'Missing sessionId')
@@ -128,16 +124,19 @@ agentSessions.use('/:sessionId/*', async (c, next) => {
   await next()
 })
 
-const teamScoped = new Hono<{ Variables: AgentVars & TeamAuthVariables }>()
+const teamScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId',
+  new Hono<{ Variables: AgentVars & TeamAuthVariables }>(),
+)
 
-teamScoped.use('*', requireTeamMember())
-teamScoped.use('*', requireCloudCredentialRole())
+teamScoped.use(requireTeamMember())
+teamScoped.use(requireCloudCredentialRole())
 
 // The Claude Code OpenAB runtime's credentials MCP lists what the
 // conversation has selected (live, so mid-conversation changes reflect), then
 // fetches each value through the per-provider routes below — same gate, no new
 // authorization surface.
-teamScoped.get('/selected-credentials', async (c) => {
+teamScoped.handle('agentSessions.teams.selectedCredentials.list', async (c) => {
   const entries = await listSelectedCredentials(c.get('agent'), c.get('teamId'))
 
   return c.json({ credentials: entries })
@@ -147,7 +146,7 @@ teamScoped.get('/selected-credentials', async (c) => {
 // Claude Code preview sessions via ACP `mcpServers`. get_credential dispatches
 // back through this router's own vending routes with the caller's bearer, so
 // every fetch re-runs the full middleware gate above.
-teamScoped.post('/mcp', async (c) => {
+teamScoped.handle('agentSessions.teams.mcp.create', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const authorization = c.req.header('Authorization') ?? ''
@@ -168,7 +167,7 @@ teamScoped.post('/mcp', async (c) => {
 
 // Nuphos's native tools (memory, dashboards, diagrams, triggers, …) as a second MCP
 // server, rendered as cards via the run-frame bridge. Agents await initialize, so it skips the tools.
-teamScoped.post('/mcp-tools', (c) =>
+teamScoped.handle('agentSessions.teams.mcpTools.create', (c) =>
   serveMcp(c, async (payload) => {
     const agent = c.get('agent')
     const ctx = await resolvePreviewToolContext({
@@ -204,40 +203,33 @@ async function serveMcp(
 const sseUnsupported = (c: Context) =>
   c.json(fail(null, -32000, 'SSE stream not supported; use POST.'), 405)
 
-teamScoped.get('/mcp', sseUnsupported)
-teamScoped.get('/mcp-tools', sseUnsupported)
+teamScoped.handle('agentSessions.teams.mcp.list', (c) => sseUnsupported(c))
+teamScoped.handle('agentSessions.teams.mcpTools.list', (c) => sseUnsupported(c))
 
-teamScoped.on(['POST', 'GET', 'DELETE'], '/mcp-servers/:serverId', createTeamMcpProxyHandler())
-teamScoped.on(['POST', 'GET', 'DELETE'], '/personal-mcp/:provider', createPersonalMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.mcpServers.create', createTeamMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.mcpServers.get', createTeamMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.mcpServers.delete', createTeamMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.personalMcp.create', createPersonalMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.personalMcp.get', createPersonalMcpProxyHandler())
+teamScoped.handle('agentSessions.teams.personalMcp.delete', createPersonalMcpProxyHandler())
 
 // Script-backed native Claude Code skill. The same conversation-scoped bearer
 // as the MCP mounts authenticates these REST calls; Plan itself is not an MCP.
 
-// Mount under team:
-//   /agent-sessions/:sessionId/teams/:teamId/...
-//     aws-accounts/:accountId/credentials
-//     aws-accounts/:accountId/clusters/:name/kubeconfig
-//     gcp-projects/:projectId/clusters/:name/kubeconfig
-//     cloudflare-accounts/:accountId/credentials
-//     linode-accounts/:accountId/credentials
-//     betterstack-integrations/:integrationId/credentials
-//     uptime-kuma-instances/:instanceId/monitors
-//     tailscale-clients/:clientId/credentials
-//     zeabur-providers/:zeaburId/credentials
-teamScoped.route('/aws-accounts/:accountId', accountScoped)
-teamScoped.route('/gcp-projects/:projectId', projectScoped)
-teamScoped.route('/cloudflare-accounts/:accountId', cloudflareScoped)
-teamScoped.route('/linode-accounts/:accountId', linodeScoped)
-teamScoped.route('/hetzner-accounts/:accountId', hetznerScoped)
-teamScoped.route('/', cnCloudScoped)
-teamScoped.route('/betterstack-integrations/:integrationId', betterStackScoped)
-teamScoped.route('/uptime-kuma-instances/:instanceId', uptimeKumaScoped)
-teamScoped.route('/linear-workspaces/:bindingId', linearScoped)
-teamScoped.route('/jira-sites/:bindingId', jiraScoped)
-teamScoped.route('/asana-accounts/:bindingId', asanaScoped)
-teamScoped.route('/', sessionScopedConnectors)
-teamScoped.route('/tailscale-clients/:clientId', tailscaleScoped)
-teamScoped.route('/zeabur-providers/:zeaburId', zeaburScoped)
+teamScoped.include(accountScoped)
+teamScoped.include(projectScoped)
+teamScoped.include(cloudflareScoped)
+teamScoped.include(linodeScoped)
+teamScoped.include(hetznerScoped)
+teamScoped.include(cnCloudScoped)
+teamScoped.include(betterStackScoped)
+teamScoped.include(uptimeKumaScoped)
+teamScoped.include(linearScoped)
+teamScoped.include(jiraScoped)
+teamScoped.include(asanaScoped)
+teamScoped.include(sessionScopedConnectors)
+teamScoped.include(tailscaleScoped)
+teamScoped.include(zeaburScoped)
 
 // Vanta and Secureframe are read-only compliance providers: the agent reads
 // failing tests through the team-scoped, member-gated `/tests` proxy
@@ -249,16 +241,19 @@ teamScoped.route('/zeabur-providers/:zeaburId', zeaburScoped)
 
 // File transfer — same handlers as the Desktop team-scoped mount, but tagged
 // with the calling session so groups are conversation-scoped.
-const fileTransferScoped = new Hono<{ Variables: AgentVars & FileTransferVariables }>()
+const fileTransferScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/file-transfers',
+  new Hono<{ Variables: AgentVars & FileTransferVariables }>(),
+)
 
-fileTransferScoped.use('*', async (c, next) => {
+fileTransferScoped.use(async (c, next) => {
   c.set('transferSessionId', c.get('agent').sessionId)
   await next()
 })
-fileTransferScoped.route('/', sessionFileTransfersRoutes)
-teamScoped.route('/file-transfers', fileTransferScoped)
+fileTransferScoped.include(sessionFileTransfersRouter)
+teamScoped.include(fileTransferScoped)
 
-agentSessions.route('/:sessionId/teams/:teamId', teamScoped)
+router.include(teamScoped)
 
 // Full-session kubeconfig: one context per cluster reachable through this
 // session's selected credentials, across every provider. Credentials either
@@ -266,7 +261,7 @@ agentSessions.route('/:sessionId/teams/:teamId', teamScoped)
 // config never expires. Fetched by sync-clusters.sh at sandbox start (and on
 // demand). 204 when the session has no team or no reachable clusters, so the
 // sync script leaves ~/.kube/config alone.
-agentSessions.get('/:sessionId/kubeconfig', async (c) => {
+router.handle('agentSessions.kubeconfig.list', async (c) => {
   const agent = c.get('agent')
   // Membership is re-checked inside (the teamId comes from the stored session
   // row, not a middleware-gated path param, so a user removed from the team
@@ -285,7 +280,7 @@ agentSessions.get('/:sessionId/kubeconfig', async (c) => {
 })
 
 // Lightweight identity check — handy for sandbox bootstrap scripts.
-agentSessions.get('/:sessionId', (c) => {
+router.handle('agentSessions.get', (c) => {
   const agent = c.get('agent')
 
   return c.json({
@@ -294,3 +289,11 @@ agentSessions.get('/:sessionId', (c) => {
     subjectId: agentSubjectId(agent),
   })
 })
+
+export const agentSessions = router.mount()
+
+// This router is also dispatched internally by the ordinary /teams API for a
+// conversation principal. Give standalone dispatches the same structured
+// errors as the root app instead of Hono's plain-text 500 fallback.
+agentSessions.notFound(notFoundHandler)
+agentSessions.onError(errorHandler)

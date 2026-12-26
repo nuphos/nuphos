@@ -49,7 +49,12 @@ export function publishAtOnce(
 }
 
 export type LocalRuntimePresenceStore = {
-  get(userId: string, deviceId: string): Promise<LocalRuntimePresence | null>
+  /** Null when the store cannot be read either, unless `orThrow`: that says nothing about the computer. */
+  get(
+    userId: string,
+    deviceId: string,
+    options?: { orThrow: boolean },
+  ): Promise<LocalRuntimePresence | null>
   /** Takes the computer for `conn`, as `presence` when given, and names the tunnel it replaced. */
   claim(
     userId: string,
@@ -76,7 +81,8 @@ export function createRedisPresenceStore(): LocalRuntimePresenceStore {
   // round trip and one timeout rather than N.
   let batch: { keys: string[]; values: Promise<(string | null)[] | null> } | null = null
 
-  function read(key: string): Promise<string | null> {
+  /** Undefined when the read failed, null when nothing is stored. */
+  function read(key: string): Promise<string | null | undefined> {
     if (!batch) {
       const keys: string[] = []
 
@@ -91,12 +97,14 @@ export function createRedisPresenceStore(): LocalRuntimePresenceStore {
     }
     const index = batch.keys.push(key) - 1
 
-    return batch.values.then((values) => values?.[index] ?? null)
+    return batch.values.then((values) => (values ? (values[index] ?? null) : undefined))
   }
 
   return {
-    async get(userId, deviceId) {
+    async get(userId, deviceId, options) {
       const raw = await read(presenceKey(userId, deviceId))
+
+      if (raw === undefined && options?.orThrow) throw new Error('Device presence unavailable')
 
       const presence = raw ? parseJson<LocalRuntimePresence>(raw) : null
 

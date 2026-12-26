@@ -118,22 +118,22 @@ registerFileTransferRoutes(teamRouter, 'teams.fileTransfers')
 
 export const fileTransfersRoutes = teamRouter.mount()
 
-const sessionRouter = createRouter(
+export const sessionFileTransfersRouter = createRouter(
   '/agent-sessions/:sessionId/teams/:teamId/file-transfers',
   new Hono<{ Variables: FileTransferVariables }>(),
 )
 
-registerFileTransferRoutes(sessionRouter, 'agentSessions.teams.fileTransfers')
-
-export const sessionFileTransfersRoutes = sessionRouter.mount()
+registerFileTransferRoutes(sessionFileTransfersRouter, 'agentSessions.teams.fileTransfers')
 
 // A conversation's file cards for anyone who may read it (#6237). Mounted on
 // the agent-session router ahead of its owner gate, which guards the credential
 // routes: this returns metadata only, for a conversation the caller can already
-// open. Runtime and panel tokens keep the owner path.
+// open. Runtime and panel tokens keep the owner path, and so does every method
+// but GET (Hono answers HEAD from the GET route).
 export const readerDownloads: MiddlewareHandler<{
   Variables: AuthVariables & { agent?: unknown; previewConversationOwnerUserId?: string }
 }> = async (c, next) => {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next()
   if (c.get('agent') || c.get('previewConversationOwnerUserId')) return next()
   const userId = c.get('userId')
   const teamId = parseObjectId(c.req.param('teamId') ?? '', 'teamId')

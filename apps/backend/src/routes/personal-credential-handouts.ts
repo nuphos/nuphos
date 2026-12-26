@@ -167,14 +167,15 @@ registerTokenRoute(teamTokenRouter, 'teams.personalCredentials.token.list')
 
 export const personalCredentialTokenRoutes = teamTokenRouter.mount()
 
-const sessionTokenRouter = createRouter(
+export const sessionPersonalCredentialTokenRouter = createRouter(
   '/agent-sessions/:sessionId/teams/:teamId/personal-credentials',
   new Hono(),
 )
 
-registerTokenRoute(sessionTokenRouter, 'agentSessions.teams.personalCredentials.token.list')
-
-export const sessionPersonalCredentialTokenRoutes = sessionTokenRouter.mount()
+registerTokenRoute(
+  sessionPersonalCredentialTokenRouter,
+  'agentSessions.teams.personalCredentials.token.list',
+)
 
 // Mounted under /teams/:teamId for conversation tokens: runs one Gmail or
 // Google Drive tool through the session owner's own Composio connection in
