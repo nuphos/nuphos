@@ -18,15 +18,20 @@ const MAX_KEPT_INPUT = 2_000
 const short = (value: unknown) =>
   typeof value === 'string' ? value.slice(0, MAX_KEPT_TEXT) : undefined
 
-// The start of a text, saying that it was cut. As for terminal output, more is
-// redacted than is kept, so the cut cannot leave part of a key.
+// The start of a text, saying that it was cut. A cut can split a key and leave a
+// part nothing matches. A wider cut has that key whole, so only what the two
+// redact alike is kept.
 function startOf(value: unknown, limit = MAX_KEPT_TEXT) {
   if (typeof value !== 'string' || value.length <= limit) return short(value)
-  const redacted = redactTokenShapesSync(value.slice(0, limit + CUT_MARGIN))
-  const trusted = redacted.length - (value.length > limit + CUT_MARGIN ? CUT_MARGIN : 0)
-  const kept = redacted.slice(0, Math.max(0, Math.min(limit, trusted)))
+  const end = limit + CUT_MARGIN
+  const redacted = redactTokenShapesSync(value.slice(0, end))
+  const wider =
+    value.length > end ? redactTokenShapesSync(value.slice(0, end + CUT_MARGIN)) : redacted
+  let kept = 0
 
-  return `${kept.replace(/[\uD800-\uDBFF]$/, '')}… [truncated]`
+  while (kept < Math.min(limit, redacted.length) && redacted[kept] === wider[kept]) kept += 1
+
+  return `${redacted.slice(0, kept).replace(/[\uD800-\uDBFF]$/, '')}… [truncated]`
 }
 
 const asText = (value: unknown): string =>
@@ -41,7 +46,7 @@ function keptInput(input: unknown) {
   const text = fields
     .map(([name, value]) => [name, asText(value)] as const)
     .sort(([, a], [, b]) => a.length - b.length)
-    .map(([name, value]) => `${name}: ${value.slice(0, MAX_KEPT_INPUT + CUT_MARGIN)}`)
+    .map(([name, value]) => `${name}: ${value}`)
     .join('\n')
 
   return { truncated: startOf(text, MAX_KEPT_INPUT) }

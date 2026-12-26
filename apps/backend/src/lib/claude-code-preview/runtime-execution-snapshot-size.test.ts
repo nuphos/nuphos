@@ -132,3 +132,19 @@ test('only the parser says a snapshot was cut', () => {
 
   expect(parsed.cutFrom).toBeUndefined()
 })
+
+test('a long field that is mostly a secret does not empty what an approval shows', () => {
+  const edge = (side: string) => `-----${side} PRIVATE KEY-----`
+  const secret = `${edge('BEGIN')}\n${'A1b2'.repeat(3_000)}\n${edge('END')}`
+  const body = `${secret} ${'word '.repeat(120_000)}`
+
+  for (const input of [
+    { command: 'deploy prod', content: body },
+    { command: `deploy prod ${body}` },
+  ]) {
+    const shown = JSON.stringify(approval(input))
+
+    expect(shown).toContain('command: deploy prod')
+    expect(shown).not.toContain('A1b2')
+  }
+})
