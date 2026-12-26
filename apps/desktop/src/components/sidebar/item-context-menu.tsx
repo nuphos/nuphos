@@ -54,7 +54,6 @@ export function SidebarItemContextMenu({
   favoriteMatch: (item: Item) => SidebarFavorite | undefined
   toggleFavorite: (item: Item) => void
   renameChat: (sessionId: string, title: string) => void
-  /** Opens this Bot's chat, when it is not the one showing, and its settings beside it. */
   editBot: (botId: string) => void
   archiveChat: (sessionId: string) => Promise<void>
   confirmArchiveBot: (sessionId: string) => void

@@ -202,14 +202,12 @@ export function BotDetailsPanel({
 
   const open = useBotDetailsOpen(bot)
   const settingsAsk = useBotSettingsAsk()
-
   const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
 
   useLayoutEffect(() => {
     if (narrow === undefined) return
     setBotDetailsNarrow(bot, narrow)
-    // Edit Bot from another chat: keep the details open once this Bot's own panel can show them.
     if (settingsAsk === bot) setBotDetailsOpen(bot, true)
     // The first width may be stale; the measure that follows it in the same frame corrects it.
     if (asked && (handled.current !== asked || settling.current)) {
@@ -265,7 +263,6 @@ export function BotDetailsPanel({
               onEditTrigger={onEditTrigger}
             />
           ) : null
-        }
         }
         access={
           <BotAccessSection credentials={credentials} bypassControl={bypassControl} owned={owned} />
