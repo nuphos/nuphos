@@ -148,8 +148,9 @@ text, attachment names/content, access tokens or backend URLs are recorded.
   `ai_consent`, `bots`, `computer`, `tools`, `notifications`, `claim` or `create_bot`.
   A view counts once per run of the consent page or the tour. Skipping covers Not
   now, Skip, Later, the person's own computer, and continuing while the computer
-  still starts. Failures add `reason`: `no_computer`, `network`, `unauthorized`,
-  `rejected` (4xx), `server_error` (5xx), `invalid_response` or `other`.
+  still starts. Failures add `reason`: `no_computer`, `network`, `unauthorized`
+  (401, a fresh sign-in or code is needed, or any 403 on a `NuphosAPI` read),
+  `rejected` (any other 4xx), `server_error` (5xx), `invalid_response` or `other`.
 - `onboarding_completed`: the first Bot is created.
 
 All events carry `platform` (`ios` on iPhone/iPad) and `client=nuphos-ios`;

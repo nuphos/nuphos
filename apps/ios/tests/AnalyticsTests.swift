@@ -13,6 +13,18 @@ import PostHog
     }
 }
 
+/// The cases of the app's own type: what a Bot or workspace request throws for an HTTP error.
+enum AgentChatAPI {
+    enum Conflict: Error {
+        case transcriptOutOfSync(storedMessageCount: Int?)
+        case streamNotResumable, streamConflict, conversationBusy, runtimeNotReady, runtimeLoginRequired
+        case runtimeDisabled, runtimeNotFound, runtimeOffline, runtimeBusy
+        case runtimeUnavailable(String)
+        case conversationNotRunning, conversationInUseByTeammate
+        case other(code: String?, message: String, status: Int)
+    }
+}
+
 /// Every onboarding event once, with a server message no event may carry.
 @MainActor func sendOnboarding(_ events: OnboardingEvents) {
     for step in OnboardingEvents.Step.allCases {
@@ -164,6 +176,7 @@ import PostHog
         precondition(sdk.events.last?.name == "onboarding_step_viewed", "A new run counts its views again")
 
         let unreadable = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Private"))
+        func conflict(_ status: Int) -> any Error { AgentChatAPI.Conflict.other(code: "private", message: "Private", status: status) }
         let reasons: [(any Error, String)] = [
             (URLError(.notConnectedToInternet), "network"), (URLError(.timedOut), "network"),
             (NuphosAPI.Failure.unauthorized, "unauthorized"), (NuphosAPI.Failure.http(401, message: nil), "unauthorized"),
@@ -171,6 +184,9 @@ import PostHog
             (NuphosAPI.Failure.http(400, message: nil), "rejected"), (NuphosAPI.Failure.http(499, message: nil), "rejected"),
             (NuphosAPI.Failure.http(500, message: nil), "server_error"), (NuphosAPI.Failure.http(503, message: nil), "server_error"),
             (NuphosAPI.Failure.http(302, message: nil), "other"),
+            (conflict(400), "rejected"), (conflict(403), "rejected"), (conflict(409), "rejected"), (conflict(429), "rejected"),
+            (conflict(500), "server_error"), (conflict(503), "server_error"), (conflict(302), "other"),
+            (AgentChatAPI.Conflict.runtimeOffline, "rejected"), (AgentChatAPI.Conflict.runtimeUnavailable("Private"), "rejected"),
             (NuphosAPI.Failure.invalidResponse, "invalid_response"), (unreadable, "invalid_response"),
             (CancellationError(), "other"),
         ]
