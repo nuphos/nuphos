@@ -111,8 +111,8 @@ export function chatSidebarItem({
       : {}),
     ...chatRowAccess(conversation),
     ...(conversation.watching !== undefined ? { watching: conversation.watching } : {}),
-    // A Bot stands on its own: even one an agent nested is a top-level Bot, never a sub-task.
-    ...(conversation.parentSessionId && !isBot
+    // Only a Task nests: a Bot or a group chat an agent gave a parent keeps its own row.
+    ...(conversation.parentSessionId && !isBot && conversation.kind !== 'channel'
       ? { parentKey: `agent-session:${conversation.parentSessionId}` }
       : {}),
     href: pageLocationForNavigation(
