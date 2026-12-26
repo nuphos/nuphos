@@ -104,6 +104,10 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {
     const config = path.join(home, '.config', 'opencode', 'opencode.json')
+    // OpenCode data in the gateway's home beside this one: no agent reads it.
+    const gatewayData = path.join(home, '..', 'openab-home-opencode', '.local', 'share', 'opencode')
+
+    rmSync(gatewayData, { recursive: true, force: true })
 
     dropJsonKeys(config, ['provider', 'amazon-bedrock', 'options'], BEDROCK_SECRETS)
     // The OpenRouter key a new account's free Box comes with (box-openrouter.ts in the backend),
