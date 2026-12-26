@@ -1,7 +1,1 @@
-Fix: Links in a Markdown document, and in a question opened from a chat or a Task summary, now open. A link to a Nuphos page opens in the app.
-
-Fix: Updating an agent's command line tool on a computer shows its progress as soon as you confirm.
-
-Fix: A computer that goes offline during an update now says it is offline instead of still installing.
-
-Fix: The menu you get by holding a message in a chat now follows the app language. It used to stay in English.
+Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and tries again until a new picture arrives.
