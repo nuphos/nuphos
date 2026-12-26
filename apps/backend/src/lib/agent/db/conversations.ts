@@ -2,6 +2,7 @@
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
 import { isEnvelope } from '@/lib/identity/encryption'
+import { shownTextSync, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
@@ -35,19 +36,18 @@ export async function upsertConversationShell(
   data: ConversationShellInput,
 ): Promise<{ isNew: boolean }> {
   const now = new Date()
-  // An end-to-end encrypted team's first message is not the server's to keep or name it after,
-  // and a title it is given is kept only as ciphertext.
+  // An E2EE team's first message is not kept or named after, and a title given stays ciphertext.
   const { serverTitles: titles } = await teamCapabilities(data.teamId)
-  const title = titles || isEnvelope(data.title) ? data.title : undefined
-  // MongoDB rejects one field in both $setOnInsert and $set (error code 40): a
-  // truthy title is $set, so only an empty one is defaulted in $setOnInsert.
+  const title = titles || isEnvelope(data.title) ? data.title && shownTitle(data.title) : undefined
+  const firstMessage = titles ? shownTextSync(data.firstMessage) : ''
+  // MongoDB rejects a field in both $setOnInsert and $set (code 40): default only an empty title.
   const setOnInsert: Record<string, unknown> = {
     sessionId: data.sessionId,
     userId: data.userId,
     // Immutable memory-backend stamp (SPI decision 4 / A3): lives ONLY in
     // $setOnInsert so later upserts can never re-route a running session.
     memoryProvider: resolveForNewSession({ teamId: data.teamId ?? null }).providerId,
-    firstMessage: titles ? data.firstMessage.slice(0, 500) : '',
+    firstMessage: firstMessage.slice(0, 500),
     messageCount: 0,
     createdAt: now,
     watcherIds: initialWatcherIds(data.userId, data),
@@ -80,7 +80,7 @@ export async function upsertConversationShell(
     },
   }
 
-  if (!title) setOnInsert.title = titles ? fallbackTitle(data.firstMessage) : ''
+  if (!title) setOnInsert.title = titles ? fallbackTitle(firstMessage) : ''
   const set = {
     lastActiveAt: now,
     ...(data.teamId ? { teamId: data.teamId } : {}),
