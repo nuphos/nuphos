@@ -101,7 +101,7 @@ export async function addInputRequest(
   userId: string,
   request: Omit<InputRequest, 'status'>,
 ): Promise<void> {
-  const entry: InputRequest = { ...request, ...shownQuestion(request), status: 'open' }
+  const entry: InputRequest = { ...request, ...(await shownQuestion(request)), status: 'open' }
 
   await agentConversations().updateOne(
     { sessionId, userId },
@@ -135,7 +135,7 @@ export async function updateInputRequest(
         }),
       }
   }
-  const shown = { ...patch, ...shownQuestion(patch), updatedAt: new Date() }
+  const shown = { ...patch, ...(await shownQuestion(patch)), updatedAt: new Date() }
   const set = Object.fromEntries(
     Object.entries(shown).map(([field, value]) => [`inputRequests.$.${field}`, value]),
   )

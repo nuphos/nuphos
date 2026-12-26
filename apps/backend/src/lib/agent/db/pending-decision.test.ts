@@ -107,17 +107,20 @@ describe('input requests', () => {
   test('a key in a question is kept as the card shows it, in every part', async () => {
     const key = `ghp_${'aB3dE6gH9jK2'.repeat(3)}`
     const shown = '[REDACTED:github-token]'
-    const asked = (word: string) => ({
+    const npmKey = `npm_${'abcDEF123456'.repeat(3)}`
+    const asked = (word: string, other: string) => ({
       question: `Rotate ${word}?`,
-      body: `Found\n${word} in the log.`,
+      body: `Found\n${word} and ${other} in the log.`,
       options: [`Rotate ${word}`, 'Keep it'],
       questions: [{ question: `When does ${word} go?`, options: ['Now', `After ${word}`] }],
     })
 
-    await addInputRequest('s1', 'owner', { ...request, ...asked(key) })
+    await addInputRequest('s1', 'owner', { ...request, ...asked(key, npmKey) })
     expect(updates[0]?.update).toEqual({
       $push: {
-        inputRequests: { $each: [{ ...request, ...asked(shown), status: 'open' }] },
+        inputRequests: {
+          $each: [{ ...request, ...asked(shown, '[REDACTED:npm]'), status: 'open' }],
+        },
       },
     })
 
