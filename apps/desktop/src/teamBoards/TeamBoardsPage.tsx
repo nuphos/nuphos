@@ -20,7 +20,8 @@ export function TeamBoardsPage({
   onOpenBoard: (boardId: string) => void
 }) {
   const role = useTeamMemberList(teamId)?.find((member) => member.id === currentUserId)?.role
-  const canEdit = role === 'ADMINISTRATOR' || role === 'EDITOR'
+  // What the team role allows: folders, and boards on a backend that names no access of its own.
+  const teamWriter = role === 'ADMINISTRATOR' || role === 'EDITOR'
 
   if (boardId)
     return (
@@ -28,10 +29,11 @@ export function TeamBoardsPage({
         key={boardId}
         teamId={teamId}
         boardId={boardId}
-        canEdit={canEdit}
+        currentUserId={currentUserId}
+        teamWriter={teamWriter}
         onBack={() => onOpenBoard('')}
       />
     )
 
-  return <TeamBoardsList teamId={teamId} canEdit={canEdit} onOpenBoard={onOpenBoard} />
+  return <TeamBoardsList teamId={teamId} teamWriter={teamWriter} onOpenBoard={onOpenBoard} />
 }

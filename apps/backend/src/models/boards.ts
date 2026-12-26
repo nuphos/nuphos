@@ -30,9 +30,21 @@ export type BoardRunner = {
   updatedAt: Date
 }
 
+/** Who sees a Board: only whoever holds it, the whole team, or the members it names. */
+export type BoardVisibility = 'private' | 'team' | 'members'
+
+/** A member a Board is shared with, and whether they may change it. */
+export type BoardMember = { userId: string; access: 'view' | 'edit' }
+
 export type Board = {
   _id: ObjectId
   teamId: string
+  /** Absent on boards from before visibility existed: an Administrator holds those. */
+  createdBy?: string
+  /** Absent reads as 'team', which is what every board was before visibility existed. */
+  visibility?: BoardVisibility
+  /** Stored only while `visibility` is 'members'. The holder is never listed. */
+  members?: BoardMember[]
   title: string
   html: string
   botId: string | null

@@ -1,5 +1,9 @@
 // Team Boards (#5413) as the official API returns them.
 
+export type TeamBoardVisibility = 'private' | 'team' | 'members'
+export type TeamBoardAccess = 'view' | 'edit'
+export type TeamBoardMember = { userId: string; access: TeamBoardAccess }
+
 export type TeamBoardSummary = {
   id: string
   title: string
@@ -8,6 +12,25 @@ export type TeamBoardSummary = {
   folderId?: string | null
   createdAt: string
   updatedAt: string
+  /**
+   * Who sees the board and what this member may do with it. A backend from before
+   * Boards had visibility sends none of these: every board is the team's there.
+   */
+  visibility?: TeamBoardVisibility
+  /** The member who holds the board, or null when an Administrator does. */
+  createdBy?: string | null
+  members?: TeamBoardMember[]
+  access?: TeamBoardAccess
+  canShare?: boolean
+  canDelete?: boolean
+}
+
+export type TeamBoardUpdate = {
+  title?: string
+  folderId?: string | null
+  visibility?: TeamBoardVisibility
+  /** The whole list of named members; only goes with `members` visibility. */
+  members?: TeamBoardMember[]
 }
 
 export type TeamBoard = TeamBoardSummary & { html: string }

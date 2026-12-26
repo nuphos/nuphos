@@ -8,9 +8,10 @@ import { AppAlertDialog } from '../components/ui/alert-dialog'
 import { Button } from '../components/ui/button'
 import { IconButton } from '../components/ui/icon-button'
 import { InlineRename } from '../components/ui/inline-rename'
-import { AppSelect } from '../components/ui/select'
 import { t } from '../i18n'
 
+import { canEditBoard } from './teamBoardAccess'
+import { TeamBoardRow } from './TeamBoardRow'
 import {
   isBoardsAccessDenied,
   refreshBoardFolders,
@@ -23,7 +24,8 @@ import type { ReactNode, SubmitEvent } from 'react'
 
 type ListProps = {
   teamId: string
-  canEdit: boolean
+  /** An Editor or Administrator: folders are the team's, whoever a board is shared with. */
+  teamWriter: boolean
   onOpenBoard: (boardId: string) => void
 }
 
@@ -33,7 +35,7 @@ const ignoreWriteError = () => {
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 /** The server owns folder names and placement. Unknown folder IDs stay visible at the top level. */
-export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
+export function TeamBoardsList({ teamId, teamWriter, onOpenBoard }: ListProps) {
   const { data: boards, error, isPending, refetch } = useTeamBoards(teamId)
   const folderQuery = useTeamBoardFolders(teamId)
   const client = useQueryClient()
@@ -41,7 +43,7 @@ export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const folders = folderQuery.data ?? []
-  const editFolders = canEdit && Array.isArray(folderQuery.data)
+  const editFolders = teamWriter && Array.isArray(folderQuery.data)
 
   async function write(action: () => Promise<unknown>) {
     if (busy) return
@@ -94,10 +96,10 @@ export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
   const renderRows = (rows: TeamBoardSummary[]) => (
     <ul className="flex flex-col gap-px">
       {rows.map((board) => (
-        <BoardRow
+        <TeamBoardRow
           key={board.id}
           board={board}
-          folders={editFolders ? folders : []}
+          folders={canEditBoard(board, teamWriter) ? folders : []}
           disabled={busy}
           onOpen={() => onOpenBoard(board.id)}
           onMove={(folderId) => move(board.id, folderId)}
@@ -164,48 +166,6 @@ export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
         />
       )}
     </div>
-  )
-}
-
-function BoardRow({
-  board,
-  folders,
-  disabled,
-  onOpen,
-  onMove,
-}: {
-  board: TeamBoardSummary
-  folders: TeamBoardFolder[]
-  disabled: boolean
-  onOpen: () => void
-  onMove: (folderId: string | null) => void
-}) {
-  return (
-    <li className="flex min-w-0 shrink-0 items-center rounded-lg hover:bg-state-hover">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left"
-      >
-        <span className="truncate text-[13px] text-main">{board.title}</span>
-      </button>
-      {folders.length > 0 && (
-        <AppSelect
-          ariaLabel={t('Move to folder')}
-          size="sm"
-          disabled={disabled}
-          value={
-            folders.some((folder) => folder.id === board.folderId) ? (board.folderId ?? '') : ''
-          }
-          onValueChange={(folderId) => onMove(folderId || null)}
-          className="mr-2 w-28"
-          options={[
-            { value: '', label: t('No folder') },
-            ...folders.map((folder) => ({ value: folder.id, label: folder.name })),
-          ]}
-        />
-      )}
-    </li>
   )
 }
 

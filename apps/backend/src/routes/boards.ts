@@ -1,32 +1,38 @@
-import { randomUUID } from 'node:crypto'
-
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { placeBoard } from '@/lib/agent/board-folder-placement'
-import {
-  createItemSchema,
-  deleteItemSchema,
-  MAX_ITEMS,
-  serializeItem,
-  updateItemSchema,
-} from '@/lib/agent/board-item-schema'
 import { anchorSchema, boardsInScope, moveInOrder } from '@/lib/agent/board-order'
 import { isBot } from '@/lib/agent/db/access'
 import { agentConversations } from '@/lib/agent/db/shared'
+import { creatorInTeam } from '@/lib/boards/holder'
+import { ACCESS_PROJECTION, canReadBoard, readableFilter } from '@/lib/boards/visibility'
+import { currentMemberIds } from '@/lib/dashboards/members'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
-import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
 
+import {
+  assertAnchorReadable,
+  boardFilter,
+  boardNotFound,
+  checkBoard,
+  loadBoard,
+  sharingOf,
+  sharingSchema,
+  sharingUpdate,
+  viewerOf,
+} from './board-access'
+import { boardItemsRoutes } from './board-items'
 import { boardRunnersRoutes } from './board-runners'
 
+import type { BoardContext } from './board-access'
+import type { BoardViewer } from '@/lib/boards/visibility'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Board } from '@/models/boards'
-import type { Context } from 'hono'
 
 const boardSchema = z
   .object({
@@ -39,6 +45,7 @@ const boardSchema = z
       .toLowerCase()
       .nullable()
       .optional(),
+    ...sharingSchema,
   })
   .strict()
 const metadataSchema = boardSchema.partial().refine((input) => Object.keys(input).length > 0)
@@ -46,29 +53,26 @@ const positionSchema = z
   .object({ before: anchorSchema, folderId: anchorSchema.optional() })
   .strict()
 
-const edit = requireTeamRole('ADMINISTRATOR', 'EDITOR')
-
-type BoardContext = Context<{ Variables: TeamAuthVariables }>
-
 export const boardsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 boardsRoutes.use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
+boardsRoutes.route('/:boardId/items', boardItemsRoutes)
 boardsRoutes.route('/:boardId/runners', boardRunnersRoutes)
-
-function boardFilter(c: BoardContext) {
-  return {
-    _id: parseObjectId(c.req.param('boardId') ?? '', 'boardId'),
-    teamId: c.get('teamId'),
-    deletedAt: { $exists: false },
-  }
-}
 
 type BoardSummaryFields = Pick<
   Board,
-  '_id' | 'title' | 'botId' | 'folderId' | 'position' | 'pinnedAt' | 'createdAt' | 'updatedAt'
+  | '_id'
+  | 'title'
+  | 'botId'
+  | 'folderId'
+  | 'position'
+  | 'pinnedAt'
+  | 'createdAt'
+  | 'updatedAt'
+  | keyof typeof ACCESS_PROJECTION
 >
 
-function summary(board: BoardSummaryFields) {
+function summary(board: BoardSummaryFields, viewer: BoardViewer, inTeam: boolean) {
   return {
     id: board._id.toHexString(),
     title: board.title,
@@ -78,19 +82,8 @@ function summary(board: BoardSummaryFields) {
     pinnedAt: board.pinnedAt ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
+    ...sharingOf(board, viewer, inTeam),
   }
-}
-
-function boardNotFound() {
-  return new AppError(404, 'board_not_found', 'Board not found')
-}
-
-async function loadBoard(c: BoardContext) {
-  const board = await boards().findOne(boardFilter(c))
-
-  if (!board) throw boardNotFound()
-
-  return board
 }
 
 async function checkBot(c: BoardContext, botId: string | null | undefined) {
@@ -104,8 +97,11 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 }
 
 boardsRoutes.get('/', async (c) => {
+  const teamId = c.get('teamId')
+  const viewer = viewerOf(c)
+  const admin = viewer.role === 'ADMINISTRATOR'
   const rows = await boards()
-    .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
+    .find({ teamId, deletedAt: { $exists: false }, ...(admin ? {} : readableFilter(viewer)) })
     .project<BoardSummaryFields>({
       title: 1,
       botId: 1,
@@ -114,22 +110,43 @@ boardsRoutes.get('/', async (c) => {
       pinnedAt: 1,
       createdAt: 1,
       updatedAt: 1,
+      ...ACCESS_PROJECTION,
     })
     .sort({ updatedAt: -1 })
     .toArray()
+  // An Administrator holds the boards of those no longer in the team, so only they need the members.
+  const members = admin ? await currentMemberIds(parseObjectId(teamId, 'teamId')) : undefined
+  const listed = await Promise.all(
+    rows.map(async (row) => ({ row, inTeam: await creatorInTeam(teamId, row, viewer, members) })),
+  )
 
-  return c.json({ boards: rows.map(summary) })
+  return c.json({
+    boards: listed
+      .filter(({ row, inTeam }) => canReadBoard(row, viewer, inTeam))
+      .map(({ row, inTeam }) => summary(row, viewer, inTeam)),
+  })
 })
 
-boardsRoutes.post('/', edit, zv('json', boardSchema), async (c) => {
-  const input = c.req.valid('json')
+boardsRoutes.post('/', zv('json', boardSchema), async (c) => {
+  const { visibility = 'team', members, ...input } = c.req.valid('json')
+  const teamId = c.get('teamId')
+  const viewer = viewerOf(c)
+  // A new board is its creator's to share: the team's takes a team write role.
+  const sharing = await sharingUpdate(
+    teamId,
+    { createdBy: viewer.userId },
+    viewer,
+    { visibility, members },
+    true,
+  )
 
   await checkBot(c, input.botId)
   const now = new Date()
   const board: Board = {
     ...input,
+    ...sharing?.set,
     _id: new ObjectId(),
-    teamId: c.get('teamId'),
+    teamId,
     botId: input.botId ?? null,
     items: [],
     createdAt: now,
@@ -140,27 +157,43 @@ boardsRoutes.post('/', edit, zv('json', boardSchema), async (c) => {
     boards().insertOne(board, { session }),
   )
 
-  return c.json({ ...summary(board), html: board.html }, 201)
+  // The caller holds the board they just created.
+  return c.json({ ...summary(board, viewer, true), html: board.html }, 201)
 })
 
 boardsRoutes.get('/:boardId', async (c) => {
-  const board = await loadBoard(c)
+  const { board, viewer, inTeam } = await loadBoard(c)
 
-  return c.json({ ...summary(board), html: board.html })
+  return c.json({ ...summary(board, viewer, inTeam), html: board.html })
 })
 
-boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
-  const input = c.req.valid('json')
+boardsRoutes.patch('/:boardId', zv('json', metadataSchema), async (c) => {
+  const { visibility, members, ...input } = c.req.valid('json')
+  // The title, page, Bot and folder take an editor; who sees the board takes its holder.
+  const { access, viewer, inTeam } = await checkBoard(
+    c,
+    Object.keys(input).length ? 'edit' : 'read',
+  )
+  const filter = boardFilter(c)
+  const sharing = await sharingUpdate(
+    filter.teamId,
+    access,
+    viewer,
+    { visibility, members },
+    inTeam,
+  )
 
   await checkBot(c, input.botId)
-  const filter = boardFilter(c)
+  const unset: { position?: ''; members?: '' } = { ...sharing?.unset }
+
+  // A board moved to another folder joins the end of that folder's order.
+  if ('folderId' in input) unset.position = ''
   const board = await placeBoard(filter.teamId, input.folderId, (session) =>
     boards().findOneAndUpdate(
       filter,
       {
-        $set: input,
-        // A board moved to another folder joins the end of that folder's order.
-        ...('folderId' in input ? { $unset: { position: '' } } : {}),
+        $set: { ...input, ...sharing?.set },
+        ...(Object.keys(unset).length ? { $unset: unset } : {}),
         $currentDate: { updatedAt: true },
       },
       { returnDocument: 'after', session },
@@ -169,10 +202,13 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 
   if (!board) throw boardNotFound()
 
-  return c.json({ ...summary(board), html: board.html })
+  // Whoever just shared the board holds it, so their own membership is not in question.
+  return c.json({ ...summary(board, viewer, Boolean(sharing) || inTeam), html: board.html })
 })
 
-boardsRoutes.delete('/:boardId', edit, async (c) => {
+boardsRoutes.delete('/:boardId', async (c) => {
+  await checkBoard(c, 'delete')
+  // Who could see the board stays, so only they hear that it is gone.
   const result = await boards().updateOne(boardFilter(c), {
     $set: { title: '', html: '', items: [], runners: [], botId: null, folderId: null },
     $unset: { position: '', pinnedAt: '' },
@@ -184,71 +220,12 @@ boardsRoutes.delete('/:boardId', edit, async (c) => {
   return c.body(null, 204)
 })
 
-boardsRoutes.get('/:boardId/items', async (c) => {
-  const { items } = await loadBoard(c)
-
-  return c.json({ items: items.map(serializeItem) })
-})
-
-boardsRoutes.post('/:boardId/items', edit, zv('json', createItemSchema), async (c) => {
-  const item = { id: randomUUID(), version: 1, dataJson: c.req.valid('json').data }
-  const result = await boards().updateOne(
-    { ...boardFilter(c), [`items.${String(MAX_ITEMS - 1)}`]: { $exists: false } },
-    { $push: { items: item }, $currentDate: { updatedAt: true } },
-  )
-
-  if (!result.matchedCount) {
-    await loadBoard(c)
-    throw new AppError(409, 'board_item_limit', 'Board has reached its item limit')
-  }
-
-  return c.json(serializeItem(item), 201)
-})
-
-boardsRoutes.get('/:boardId/items/:itemId', async (c) => {
-  const item = (await loadBoard(c)).items.find(({ id }) => id === c.req.param('itemId'))
-
-  if (!item) throw new AppError(404, 'board_item_not_found', 'Board item not found')
-
-  return c.json(serializeItem(item))
-})
-
-boardsRoutes.patch('/:boardId/items/:itemId', edit, zv('json', updateItemSchema), async (c) => {
-  const id = c.req.param('itemId')
-  const { data, version } = c.req.valid('json')
-  const item = { id, version: version + 1, dataJson: data }
-  const result = await boards().updateOne(
-    { ...boardFilter(c), items: { $elemMatch: { id, version } } },
-    { $set: { 'items.$': item }, $currentDate: { updatedAt: true } },
-  )
-
-  if (!result.matchedCount) {
-    await loadBoard(c)
-    throw new AppError(409, 'board_item_conflict', 'Board item changed or was deleted')
-  }
-
-  return c.json(serializeItem(item))
-})
-
-boardsRoutes.delete('/:boardId/items/:itemId', edit, zv('json', deleteItemSchema), async (c) => {
-  const id = c.req.param('itemId')
-  const { version } = c.req.valid('json')
-  const result = await boards().updateOne(
-    { ...boardFilter(c), items: { $elemMatch: { id, version } } },
-    { $pull: { items: { id, version } }, $currentDate: { updatedAt: true } },
-  )
-
-  if (!result.matchedCount) {
-    await loadBoard(c)
-    throw new AppError(409, 'board_item_conflict', 'Board item changed or was deleted')
-  }
-
-  return c.body(null, 204)
-})
-
-boardsRoutes.put('/:boardId/position', edit, zv('json', positionSchema), async (c) => {
+boardsRoutes.put('/:boardId/position', zv('json', positionSchema), async (c) => {
   const { before, folderId } = c.req.valid('json')
   const filter = boardFilter(c)
+
+  await checkBoard(c, 'edit')
+  await assertAnchorReadable(c, before)
   const current = await boards().findOne(filter, { projection: { folderId: 1 } })
 
   if (!current) throw boardNotFound()
@@ -267,22 +244,27 @@ boardsRoutes.put('/:boardId/position', edit, zv('json', positionSchema), async (
 
     return result.matchedCount > 0
   })
+  const { board, viewer, inTeam } = await loadBoard(c)
 
-  return c.json(summary(await loadBoard(c)))
+  return c.json(summary(board, viewer, inTeam))
 })
 
-boardsRoutes.put('/:boardId/pin', edit, async (c) => {
+boardsRoutes.put('/:boardId/pin', async (c) => {
+  await checkBoard(c, 'edit')
   // Pinning twice keeps the first time, so the pinned list keeps its order.
   await boards().updateOne(
     { ...boardFilter(c), pinnedAt: { $exists: false } },
     { $currentDate: { pinnedAt: true } },
   )
+  const { board, viewer, inTeam } = await loadBoard(c)
 
-  return c.json(summary(await loadBoard(c)))
+  return c.json(summary(board, viewer, inTeam))
 })
 
-boardsRoutes.delete('/:boardId/pin', edit, async (c) => {
+boardsRoutes.delete('/:boardId/pin', async (c) => {
+  await checkBoard(c, 'edit')
   await boards().updateOne(boardFilter(c), { $unset: { pinnedAt: '' } })
+  const { board, viewer, inTeam } = await loadBoard(c)
 
-  return c.json(summary(await loadBoard(c)))
+  return c.json(summary(board, viewer, inTeam))
 })

@@ -255,6 +255,51 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect(jobs).toHaveLength(0)
   })
 
+  test('a runner follows who may edit its board, and its scripts still take a write role', async () => {
+    const board = await createBoard()
+    const runner = await createRunner(board)
+    const grants = (access: string) => ({
+      visibility: 'members',
+      members: [ADMIN, VIEWER].map((user) => ({ userId: user.toHexString(), access })),
+    })
+    const start = (actor = EDITOR) =>
+      request('POST', `${board}/runners/${runner.id}/run`, undefined, actor)
+
+    // A member the board names with view sees the runner, not its script, and cannot run it.
+    expect((await request('PATCH', board, grants('view'))).status).toBe(200)
+    const listed = await request('GET', `${board}/runners`, undefined, ADMIN)
+
+    await expect(listed.json()).resolves.toMatchObject({ runners: [{ id: runner.id, code: '' }] })
+    expect((await start(ADMIN)).status).toBe(403)
+    // Edit lets a Viewer change the page and its items, but a script still takes a write role.
+    expect((await request('PATCH', board, grants('edit'))).status).toBe(200)
+    expect((await request('POST', `${board}/items`, { data: {} }, VIEWER)).status).toBe(201)
+    for (const [method, url, body] of [
+      ['POST', `${board}/runners`, { code: 'emit(1)' }],
+      ['PATCH', `${board}/runners/${runner.id}`, { cadence: null }],
+      ['POST', `${board}/runners/${runner.id}/run`, undefined],
+      ['DELETE', `${board}/runners/${runner.id}`, undefined],
+    ] as const) {
+      expect((await request(method, url, body, VIEWER)).status).toBe(403)
+    }
+    expect((await start(ADMIN)).status).toBe(202)
+    await settled(board)
+    expect(jobs).toHaveLength(1)
+    // The script runs as its author, so it stops once they can no longer edit the board.
+    await boards().updateOne(
+      { 'runners.id': runner.id },
+      { $set: { 'runners.$.authoredBy': ADMIN.toHexString() } },
+    )
+    expect((await request('PATCH', board, { visibility: 'private' })).status).toBe(200)
+    expect((await start(ADMIN)).status).toBe(404)
+    expect((await start()).status).toBe(202)
+    await settled(board)
+    expect((await item(board, runner.id)).data).toMatchObject({
+      error: { kind: 'author_unavailable' },
+    })
+    expect(jobs).toHaveLength(1)
+  })
+
   test('one run at a time, and a deleted item comes back on the next run', async () => {
     const board = await createBoard()
     const runner = await createRunner(board)
