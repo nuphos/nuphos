@@ -153,8 +153,12 @@ export function copilotMcpNames(message) {
     if (update?.sessionUpdate !== 'tool_call' && update?.sessionUpdate !== 'tool_call_update')
       return message
     const id = update.toolCallId
+    const known = mcpCalls.get(id)
     const names = copilotMcpTitles(update.title)
-    if (names.size) {
+    if (known?.size === 1 && (update.title === undefined || names.size > 1)) {
+      // The request, or an earlier title, already told which tool this is.
+      ;[update.title] = known.values()
+    } else if (names.size) {
       // With more than one reading, the title stays until the request names the tool.
       if (names.size === 1) [update.title] = names.values()
       if (typeof id === 'string') {
@@ -170,10 +174,12 @@ export function copilotMcpNames(message) {
       toolCall?.title === undefined && names?.size === 1
         ? names.values().next().value
         : names?.get(toolCall.title)
-    if (name)
+    if (name) {
       // The bare tool name matched what this call was announced as, so Nuphos can go by it. A
       // command is titled with its own text both times, and is not renamed here.
+      if (names.size > 1) mcpCalls.set(toolCall.toolCallId, new Map([[toolCall.title, name]]))
       Object.assign(toolCall, { title: name, name })
+    }
   }
   return message
 }

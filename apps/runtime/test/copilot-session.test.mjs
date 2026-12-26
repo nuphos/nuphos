@@ -207,6 +207,18 @@ test('a Copilot title two servers can start is named by the tool the request giv
   // Neither reading has this tool, or the request does not say which: no name.
   assert.deepEqual(asked('call_5', 'write'), ['write', undefined])
   assert.deepEqual(asked('call_6', undefined), [undefined, undefined])
+
+  // The call keeps the name the request gave it, in the updates that carry its result.
+  const later = (toolCallId, fields) => {
+    const update = { sessionUpdate: 'tool_call_update', toolCallId, ...fields }
+
+    return copilotMcpNames({ method: 'session/update', params: { update } }).params.update.title
+  }
+
+  assert.equal(later('call_3', { title, status: 'in_progress' }), 'mcp__files-team__read')
+  assert.equal(later('call_3', { status: 'completed' }), 'mcp__files-team__read')
+  assert.equal(later('call_4', { status: 'failed' }), 'mcp__files__team-read')
+  assert.equal(later('call_5', { status: 'completed' }), undefined)
 })
 
 test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {
