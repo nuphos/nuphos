@@ -30,11 +30,19 @@ export async function carryOpenTurn(
     .then(parseSessionExecutionState)
     // No answer says nothing about the turn, so what the session reported itself stands.
     .catch(() => ({ state: session.runtimeThreadStatus ?? 'unknown', phase: undefined }))
-  const superseded = await newerTurnStarted()
 
-  if (state === 'active' && !superseded) return
+  if (await newerTurnStarted()) {
+    // It may never have reached the runtime: a reminder starts no turn, and a busy
+    // runtime refuses one. The session keeps its status, so what the old turn still
+    // says opens a run again.
+    session.autonomousTranscriptOpen = false
+    await invokeUpdateHandler(session, { kind: 'complete' })
+
+    return
+  }
+  if (state === 'active') return
   const end: OpenAbSessionUpdate =
-    superseded || state === 'unknown' || phase === 'cancelled'
+    state === 'unknown' || phase === 'cancelled'
       ? { kind: 'complete' }
       : { kind: 'interrupted', reason: 'ended_unattached', message: ENDED_UNATTACHED }
 

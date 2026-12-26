@@ -56,6 +56,7 @@ let sharedStore = false
 const ownGuard = new Map<string, string>()
 let lastUserMessageAt = 0
 let stateRequestFails = false
+let duringStateRequest: (() => void) | undefined
 let runtimePhase: string | undefined
 let restoredOwner = false
 let runtimeState = 'active'
@@ -70,6 +71,7 @@ const client = {
     return { alive: true }
   },
   getSessionExecutionState: async () => {
+    duringStateRequest?.()
     if (stateRequestFails) throw new Error('state request timed out')
 
     return { ...snapshot, state: runtimeState, phase: runtimePhase ?? runtimeState }
@@ -194,6 +196,7 @@ beforeEach(() => {
   ownGuard.clear()
   lastUserMessageAt = 0
   stateRequestFails = false
+  duringStateRequest = undefined
   runtimePhase = undefined
   restoredOwner = false
   runtimeState = 'active'
@@ -612,6 +615,32 @@ for (const record of [{ abandonedStreamId: 'dead-stream' }, { turnOpen: true }])
     expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
   })
 }
+
+for (const newer of ['message', 'run'] as const)
+  test(`a turn still running keeps its text when a newer ${newer} took no turn`, async () => {
+    // A reminder is stored without a turn; a delivery to a busy runtime is refused and queued again.
+    replay = [runtimeSays('active')]
+    duringStateRequest = () => {
+      if (newer === 'message') lastUserMessageAt = Date.now()
+      else {
+        activeStream = 'refused-stream'
+        activeSince = Date.now()
+      }
+    }
+    await adoptRuntimeHandoff({ ...handoff(Date.now() - HANDOFF_SETTLE_MS), turnOpen: true })
+    // Nothing says whose turn is active, so no run is left open waiting for one.
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+
+    activeStream = null
+    emit({ kind: 'text', text: 'The rest of the answer.' })
+    emit(runtimeSays('idle'))
+    await until(() => persisted.length > 0)
+
+    expect(persisted.map((turn) => turn.parts)).toEqual([
+      [{ type: 'text', text: 'The rest of the answer.' }],
+    ])
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+  })
 
 test('a turn its person stopped while no replica was attached gets no notice', async () => {
   runtimeState = 'idle'
