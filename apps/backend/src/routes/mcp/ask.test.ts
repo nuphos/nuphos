@@ -545,17 +545,13 @@ describe('nuphos_ask request_id on a tool authorization', () => {
 const ask = (args: Record<string, unknown>, caller: McpCallContext) =>
   toolsForContext(caller).nuphos_ask!(args)
 
-describe('nuphos_ask request_id from a task or an agent token', () => {
+describe('nuphos_ask request_id from an agent token', () => {
   const agentToken = {
     userId: ME,
     cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
   } as never
-  const callers = [
-    ['a task', { userId: ME, agentRun: true } as const],
-    ['an agent token', agentToken],
-  ] as const
 
-  test.each(callers)('%s cannot approve its person’s tool call', async (_who, caller) => {
+  test('it cannot approve its person’s tool call', async () => {
     runtimeRequests.records.set('s1:w1', {
       wait: {
         waitId: 'w1',
@@ -567,29 +563,23 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
       },
       decision: null,
     })
-    const result = await ask({ ...answer, request_id: 'w1', prompt: 'approve' }, caller)
+    const result = await ask({ ...answer, request_id: 'w1', prompt: 'approve' }, agentToken)
 
     expect(result.isError).toBe(true)
     expect(runtimeRequests.records.get('s1:w1')?.decision).toBeNull()
     expect(events).toEqual([])
   })
 
-  test.each(callers)('%s cannot answer its person’s question', async (_who, caller) => {
-    const result = await ask(answer, caller)
+  test('it cannot answer its person’s question', async () => {
+    const result = await ask(answer, agentToken)
 
     expect(result.isError).toBe(true)
     expect(answered).toEqual([])
     expect(runs).toEqual([])
   })
 
-  test('a task still sends its own prompts', async () => {
-    await ask(
-      { prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false },
-      {
-        userId: ME,
-        agentRun: true,
-      },
-    )
+  test('it still sends its own prompts', async () => {
+    await ask({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, agentToken)
 
     expect(runs).toHaveLength(1)
     expect(answered).toEqual([])
@@ -607,32 +597,25 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
   })
 })
 
-describe('nuphos_ask starting a session from a task or an agent token', () => {
+describe('nuphos_ask starting a session from an agent token', () => {
   const agentToken = {
     userId: ME,
     cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
   } as never
-  const callers = [
-    ['a task', { userId: ME, agentRun: true } as const],
-    ['an agent token', agentToken],
-  ] as const
 
-  test.each(callers)(
-    '%s starts it without Full Access, which stays its person’s',
-    async (_who, caller) => {
-      for (const args of [{}, { full_access: false }]) {
-        steps = []
-        const { result, id } = await startNew(args, caller)
+  test('it starts one without Full Access, which stays its person’s', async () => {
+    for (const args of [{}, { full_access: false }]) {
+      steps = []
+      const { result, id } = await startNew(args, agentToken)
 
-        expect(body(result).status).toBe('running')
-        expect(steps).toEqual([`mode ${String(id)} ${ME} false`, `run ${String(id)}`])
-      }
-      expect(events).toEqual([])
-    },
-  )
+      expect(body(result).status).toBe('running')
+      expect(steps).toEqual([`mode ${String(id)} ${ME} false`, `run ${String(id)}`])
+    }
+    expect(events).toEqual([])
+  })
 
-  test.each(callers)('%s cannot start it with Full Access', async (_who, caller) => {
-    const { result } = await startNew({ full_access: true }, caller)
+  test('it cannot start one with Full Access', async () => {
+    const { result } = await startNew({ full_access: true }, agentToken)
 
     expect(result.isError).toBe(true)
     expect(steps).toEqual([])

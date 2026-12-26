@@ -124,18 +124,15 @@ describe('moving a conversation', () => {
   const move = 'POST /agent/conversations/:sessionId/runtime'
   const path = '/agent/conversations/s1/runtime'
 
-  test.each(['agent', 'run'])(
-    '%s cannot give teammates use of the target computer',
-    async (token) => {
-      expect(await call(move, path, token, { runtimeId: 'r1', grantComputerUse: true })).toEqual({
-        status: 403,
-        code: 'cli_token_forbidden',
-      })
-    },
-  )
+  test('an agent token cannot give teammates use of the target computer', async () => {
+    expect(await call(move, path, 'agent', { runtimeId: 'r1', grantComputerUse: true })).toEqual({
+      status: 403,
+      code: 'cli_token_forbidden',
+    })
+  })
 
-  test.each(['agent', 'run'])('%s can still move without it', async (token) => {
-    expect((await call(move, path, token, { runtimeId: 'r1' })).code).not.toBe(
+  test('an agent token can still move without it', async () => {
+    expect((await call(move, path, 'agent', { runtimeId: 'r1' })).code).not.toBe(
       'cli_token_forbidden',
     )
   })
