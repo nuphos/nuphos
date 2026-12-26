@@ -26,7 +26,19 @@ mock.module('../../api.ts', () => ({
   },
 }))
 
-mock.module('./useTeamDirectory', () => ({ useTeamDirectory: () => {} }))
+const directory = [
+  {
+    id: 'mate',
+    name: 'Lin',
+    email: 'lin@example.com',
+    avatarURL: '',
+    bots: [{ sessionId: 'mate-bot', name: 'Pixel', avatar: '07-ada', public: true }],
+  },
+]
+
+mock.module('./useTeamDirectory', () => ({
+  useTeamDirectory: (_team: string, enabled = true) => (enabled ? directory : undefined),
+}))
 mock.module('../ui/toast', () => ({ toast: { apiError: () => {} } }))
 
 const dom = new Window()
@@ -118,5 +130,41 @@ test('a Bot DM shows only its two Bots and omits the record owner from members a
     assert.ok(!text.includes('Ada'), 'record owner is neither a member nor an invitee')
   } finally {
     await view.unmount()
+  }
+})
+
+test("adding a teammate's Bot from Members tells that its owner can read the chat", async () => {
+  const { queryClient } = await import('../../lib/query/client')
+  const { queryKeys } = await import('../../lib/query/keys')
+  const own = { sessionId: 'own-bot', title: 'Scout', avatar: '05-rembrandt', isOwner: true }
+
+  queryClient.setQueryData(queryKeys.agentSessions('team'), [own])
+  shareable = true
+  participants = []
+  const view = await render({ ownerId: 'owner', agents: [] })
+  const click = (selector: string) =>
+    act(async () => {
+      const button = view.document.querySelector<HTMLButtonElement>(selector)
+
+      assert.ok(button, selector)
+      button.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+  const pick = (title: string) => click(`button[aria-pressed][title="${title}"]`)
+  const noted = () =>
+    (view.document.body.textContent ?? '').includes('The Bot’s owner can view this chat.')
+
+  try {
+    await click('button[title="Members"]')
+    await pick('Lin')
+    await pick('Scout')
+    assert.equal(noted(), false, 'people and your own Bot')
+    await pick('Pixel · Lin')
+    assert.equal(noted(), true, "a teammate's Bot")
+    await pick('Pixel · Lin')
+    assert.equal(noted(), false, 'unpicked again')
+  } finally {
+    await view.unmount()
+    queryClient.clear()
   }
 })
