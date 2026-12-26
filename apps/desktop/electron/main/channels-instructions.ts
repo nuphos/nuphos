@@ -1,6 +1,10 @@
 import * as atlas from '../atlas'
 
-import type { CreateInstructionInput, UpdateInstructionInput } from '../../src/types/instructions'
+import type {
+  CreateInstructionInput,
+  InstructionScope,
+  UpdateInstructionInput,
+} from '../../src/types/instructions'
 
 export const instructionsChannels = {
   'atlas:listInstructions': (_e: unknown, teamId: string) => atlas.listInstructions(teamId),
@@ -12,6 +16,12 @@ export const instructionsChannels = {
     instructionId: string,
     input: UpdateInstructionInput,
   ) => atlas.updateInstruction(teamId, instructionId, input),
+  'atlas:setInstructionScope': (
+    _e: unknown,
+    teamId: string,
+    scope: InstructionScope,
+    enabled: boolean,
+  ) => atlas.setInstructionScope(teamId, scope, enabled),
   'atlas:deleteInstruction': (_e: unknown, teamId: string, instructionId: string) =>
     atlas.deleteInstruction(teamId, instructionId),
 }

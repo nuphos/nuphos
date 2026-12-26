@@ -3387,6 +3387,7 @@
   "Off": "オフ",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "オンにしない限りオフのままです。問題の発見と修正に役立てます。クラッシュレポートには、アプリのバージョン、システムの詳細、クラッシュ時のアプリのメモリのスナップショットが含まれ、アプリの環境変数や画面上のコンテンツの一部が含まれる場合があります。使用状況データには機能の使用状況が含まれます。クラッシュレポートは受信から 7 日後に削除されます。オフにすると、どちらの送信もただちに停止します。オンにした場合、クラッシュレポートは Nuphos の再起動後に送信が始まります。この設定はこのコンピュータにのみ保存されます。",
   "Off until you turn them on": "オンにするまで実行されません",
+  "Off: saved instructions stay, but no Bot or task receives them.": "オフ：保存済みの指示は残りますが、どのBotやタスクにも渡されません。",
   "Official template by {author}": "{author} 公式テンプレート",
   "Offline": "オフライン",
   "On": "オン",

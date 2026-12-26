@@ -391,6 +391,8 @@ describe('what each token kind may call', () => {
       ['PUT', '/agent/devices/d1/share'],
       ['POST', `/teams/${TEAM}/computers/d1/app-update`],
       ['PUT', `/teams/${TEAM}/agent-runtime`],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/team`],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/personal`],
       ['POST', `/teams/${TEAM}/agent-runtimes`],
       ['POST', `/teams/${TEAM}/agent-runtimes/external`],
       ['POST', `/teams/${TEAM}/agent-runtimes/pair`],

@@ -3387,6 +3387,7 @@
   "Off": "關閉",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "除非你開啟，否則維持關閉。協助我們找出並修正問題。當機報告包含 App 版本、系統詳細資料，以及當機時 App 的記憶體快照，其中可能含有 App 的環境變數與部分畫面內容。使用資料涵蓋功能的使用方式。當機報告會在收到 7 天後刪除。關閉後兩者都會立即停止傳送；開啟後，當機報告會在 Nuphos 重新啟動後開始傳送。此設定僅儲存在這台電腦上。",
   "Off until you turn them on": "開啟前不會執行",
+  "Off: saved instructions stay, but no Bot or task receives them.": "已關閉：已儲存的指示仍會保留，但任何 Bot 或任務都不會收到。",
   "Official template by {author}": "{author} 官方範本",
   "Offline": "離線",
   "On": "開啟",

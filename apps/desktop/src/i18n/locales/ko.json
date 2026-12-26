@@ -3387,6 +3387,7 @@
   "Off": "끔",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "직접 켜기 전까지는 꺼져 있습니다. 문제를 찾아 해결하는 데 도움이 됩니다. 오류 보고서에는 앱 버전, 시스템 정보, 오류 발생 당시 앱 메모리의 스냅샷이 포함되며, 여기에는 앱의 환경 변수와 화면 내용 일부가 포함될 수 있습니다. 사용 데이터는 기능 사용 방식에 관한 정보입니다. 오류 보고서는 수신 후 7일이 지나면 삭제됩니다. 이 설정을 끄면 둘 다 즉시 전송이 중단되며, 켜면 Nuphos를 다시 시작한 후부터 오류 보고서가 전송됩니다. 이 컴퓨터에만 저장됩니다.",
   "Off until you turn them on": "켜기 전에는 실행되지 않음",
+  "Off: saved instructions stay, but no Bot or task receives them.": "꺼짐: 저장된 지침은 그대로 남지만 어떤 Bot이나 작업에도 전달되지 않습니다.",
   "Official template by {author}": "{author} 공식 템플릿",
   "Offline": "오프라인",
   "On": "켬",

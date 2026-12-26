@@ -443,6 +443,7 @@ export const teamsRoutes = {
   'teams.instructions.create': { method: 'post', path: "/teams/:teamId/instructions" },
   'teams.instructions.delete': { method: 'delete', path: "/teams/:teamId/instructions/:instructionId" },
   'teams.instructions.update': { method: 'patch', path: "/teams/:teamId/instructions/:instructionId" },
+  'teams.instructions.scopes.put': { method: 'put', path: "/teams/:teamId/instructions/scopes/:scope" },
   'teams.invitations.list': { method: 'get', path: "/teams/:teamId/invitations" },
   'teams.invitations.create': { method: 'post', path: "/teams/:teamId/invitations" },
   'teams.invitations.delete': { method: 'delete', path: "/teams/:teamId/invitations/:invitationId" },

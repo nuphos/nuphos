@@ -3387,6 +3387,7 @@
   "Off": "Nonaktif",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "Nonaktif kecuali Anda mengaktifkannya. Membantu kami menemukan dan memperbaiki masalah. Laporan crash mencakup versi aplikasi, detail sistem, dan cuplikan memori aplikasi saat crash, yang dapat berisi variabel lingkungan aplikasi dan potongan konten di layar. Data penggunaan mencakup cara fitur digunakan. Laporan crash dihapus 7 hari setelah diterima. Menonaktifkan ini langsung menghentikan keduanya; setelah diaktifkan, laporan crash mulai dikirim setelah Nuphos dimulai ulang. Hanya disimpan di komputer ini.",
   "Off until you turn them on": "Nonaktif sampai Anda menyalakannya",
+  "Off: saved instructions stay, but no Bot or task receives them.": "Nonaktif: instruksi yang tersimpan tetap ada, tetapi tidak ada Bot atau tugas yang menerimanya.",
   "Official template by {author}": "Templat resmi dari {author}",
   "Offline": "Offline",
   "On": "Aktif",
