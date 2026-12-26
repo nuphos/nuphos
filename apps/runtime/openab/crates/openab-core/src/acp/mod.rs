@@ -5,6 +5,7 @@ pub mod pool;
 pub mod protocol;
 pub mod session_credentials;
 pub mod session_state;
+mod terminal_output;
 mod startup;
 mod steering;
 

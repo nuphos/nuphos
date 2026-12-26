@@ -2,6 +2,8 @@
 use serde_json::{json, Value};
 use std::sync::Mutex;
 
+use super::terminal_output;
+
 /// Part A of the shells-panel work: neither agent adapter this gateway talks to
 /// (claude-agent-acp 0.74.0, codex-acp 1.1.4) calls the ACP spec's `terminal/*`
 /// RPCs. Both instead report terminal activity inline on ordinary
@@ -59,7 +61,7 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
         .pointer("/_meta/terminal_output")
         .and_then(Value::as_str)
     {
-        terminal.insert("output".into(), json!(output));
+        terminal_output::replace(terminal, output);
     }
     if let Some(delta) = update
         .pointer("/_meta/terminal_output_delta")
@@ -71,7 +73,7 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
             .unwrap_or("")
             .to_string();
         appended.push_str(delta);
-        terminal.insert("output".into(), json!(appended));
+        terminal_output::store(terminal, appended);
     }
     // An exited terminal leaves the snapshot with its tool, so a tracked one is running.
     terminal.insert("status".into(), json!("running"));
