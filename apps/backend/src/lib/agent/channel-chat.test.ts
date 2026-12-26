@@ -1670,7 +1670,7 @@ describe('an agent whose computer is offline', () => {
     await say(
       'Daily report',
       systemSender(
-        'trigger:507f1f77bcf86cd799439011',
+        { kind: 'trigger', triggerId: '507f1f77bcf86cd799439011' },
         'Daily report',
         '/teams/team-1/triggers/507f1f77bcf86cd799439011',
       ),
@@ -1694,8 +1694,11 @@ describe('an agent whose computer is offline', () => {
   })
 
   test('is not woken for non-Trigger system notices when its computer is back', async () => {
-    await say('Owner changed.', systemSender('nuphos:chat', 'Nuphos'))
-    await say('Reminder note', systemSender('reminder:507f1f77bcf86cd799439012', 'Reminder'))
+    await say('Owner changed.', systemSender({ kind: 'nuphos', subkind: 'chat' }, 'Nuphos'))
+    await say(
+      'Reminder note',
+      systemSender({ kind: 'reminder', reminderId: '507f1f77bcf86cd799439012' }, 'Reminder'),
+    )
     await catchUp()
     wakes = []
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
@@ -1821,7 +1824,10 @@ describe('a channel wake cut off by a runtime restart', () => {
     const fire = buildPendingUserMessage({
       renderedText: 'Nightly check',
       source: 'agent.resource',
-      metadata: systemSender(`trigger:${triggerId.toHexString()}`, 'Nightly check'),
+      metadata: systemSender(
+        { kind: 'trigger', triggerId: triggerId.toHexString() },
+        'Nightly check',
+      ),
     })
 
     await cutOff([fire, notice!], 'here')
