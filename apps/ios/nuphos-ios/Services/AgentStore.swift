@@ -93,26 +93,42 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
+        // A chat the device keeps, which is behind the posts its new row previews, is read first,
+        // and the list shows the row as before until that read lands: tapped at once, the chat
+        // has what its preview shows (#5791). It is compared with what it holds, not with the
+        // last list, so a read that failed or never ran is made by the next list read. A read
+        // still running is left to finish.
+        var shown = rows
+        for (index, row) in rows.enumerated() where row.sessionId != polledChannel {
+            let id = row.sessionId
+            if catchUps[id] == nil {
+                guard let kept = openedChannels[id] ?? (LaunchCache.hasChat(id, token: token) ? channel(for: row) : nil),
+                      kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
+                catchUps[id] = Task {
+                    await kept.refresh(force: true) { self.show(row) }
+                    catchUps[id] = nil
+                    // A read that failed still shows its row.
+                    show(row)
+                }
+            }
+            if let before = channels.first(where: { $0.sessionId == id }) { shown[index] = before }
+        }
         // A poll that read what is already shown writes nothing, so the lists do not redraw (#6513).
-        let sortedChannels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
+        let sortedChannels = shown.sorted { $0.lastActiveAt > $1.lastActiveAt }
         if channels != sortedChannels { channels = sortedChannels }
         if bots != botPage.conversations { bots = botPage.conversations }
         // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
         if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if !channelsLoaded { channelsLoaded = true }
-        // A chat the device keeps, which is behind the posts its preview shows, is read now:
-        // opened, it shows them at once, as its preview already does (#5791). It is compared
-        // with what it holds, not with the last list, so a read that failed or never ran is
-        // made by the next list read. A read still running is left to finish.
-        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil {
-            let id = row.sessionId
-            guard let kept = openedChannels[id] ?? (LaunchCache.hasChat(id, token: token) ? channel(for: row) : nil),
-                  kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
-            catchUps[id] = Task {
-                await kept.refresh(force: true)
-                catchUps[id] = nil
-            }
-        }
+    }
+
+    /// Puts a held row in the list, unless the list has since shown a later one.
+    private func show(_ row: AgentConversation) {
+        guard let index = channels.firstIndex(where: { $0.sessionId == row.sessionId }),
+              channels[index].lastActiveAt < row.lastActiveAt else { return }
+        var rows = channels
+        rows[index] = row
+        channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
     }
 
     /// Every chat, all pages of both listings.
