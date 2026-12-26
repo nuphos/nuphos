@@ -41,8 +41,8 @@ function openHeaders(server: TeamMcpServer): { name: string; value: string }[] |
 
 export async function resolveServerHeaders(
   server: TeamMcpServer,
+  staticHeadersAllowed: boolean,
   resolveOAuthToken?: ResolveCustomMcpOAuthToken,
-  staticHeadersAllowed = true,
 ): Promise<{ headers: { name: string; value: string }[] } | { notice: string }> {
   if (mcpServerAuthType(server) === 'oauth') {
     const auth = resolveOAuthToken

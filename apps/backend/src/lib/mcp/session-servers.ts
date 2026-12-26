@@ -54,7 +54,7 @@ export type AssembleMcpServersArgs = {
   proxy?: CustomMcpProxyTarget
   resolveOAuthToken?: ResolveCustomMcpOAuthToken
   /** False leaves out servers with static headers, with a notice. */
-  staticHeadersAllowed?: boolean
+  staticHeadersAllowed: boolean
   /** Classifies the host the way a dial would. Defaults to `resolvePublicTarget`. */
   checkEgress?: (url: string) => Promise<void>
   /** Reads the server's tool declaration. Defaults to a streamable-HTTP `tools/list`. */
@@ -195,8 +195,8 @@ export async function assembleConversationMcpServers(
     }
     const resolved = await resolveServerHeaders(
       server,
-      args.resolveOAuthToken,
       args.staticHeadersAllowed,
+      args.resolveOAuthToken,
     )
 
     if ('notice' in resolved) {
