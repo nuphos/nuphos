@@ -93,7 +93,8 @@ leave the organization.
   Tasks through a shared connection stop updating.
 - **Viewers**: can read through a GitHub connection that is private to them and
   link its pull requests and issues to their Tasks. Agents never get its token
-  for them, so they can't run `git` or `gh` with it.
+  for them, so they can't run `git` or `gh` with it. To let an agent run them, connect your
+  personal GitHub account.
 
 A Bot or Task only reaches GitHub through a connection selected for it, and
 Nuphos checks who can use it again every time access is requested. Destructive or
