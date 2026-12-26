@@ -52,6 +52,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+  // So is handing back a browser the person took over: it tells the agent they are done there.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/browser\/hand-back\/?$/],
   // So is a permission change an agent proposed: approving or rejecting it is the person's call.
   [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
   // So is what a conversation may use, which also answers a credential ask.

@@ -437,6 +437,14 @@ describe('what each token kind may call', () => {
     expect(cliTokenDenied(agent, 'GET', '/agent/auto-mode/bypass')).toBeNull()
   })
 
+  test('only a person or a personal token hands a browser back', () => {
+    const handBack = '/agent/conversations/c1/browser/hand-back'
+
+    expect(cliTokenDenied(personal, 'POST', handBack)).toBeNull()
+    expect(cliTokenDenied(agent, 'POST', handBack)).not.toBeNull()
+    expect(cliTokenDenied(run, 'POST', handBack)).not.toBeNull()
+  })
+
   test('a task reacts as itself with message_react, not through the reactions route', () => {
     const reaction = '/agent/conversations/c1/messages/m1/reactions/%F0%9F%91%8D'
 
