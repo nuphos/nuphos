@@ -23,6 +23,11 @@ mock.module('../../api.ts', () => ({
       participants,
     }),
     atlasListTeamMembers: async () => teamMembers,
+    agentInviteConversationParticipants: async () => {
+      throw new Error('refused')
+    },
+    agentAddChannelAgent: async () => {},
+    agentRemoveChannelAgent: async () => {},
   },
 }))
 
@@ -46,6 +51,7 @@ const dom = new Window()
 const browser: Record<string, unknown> = {
   window: dom,
   navigator: dom.navigator,
+  CustomEvent: dom.CustomEvent,
   IS_REACT_ACT_ENVIRONMENT: true,
 }
 
@@ -62,23 +68,26 @@ async function render(channel?: { agents: ChannelAgent[]; ownerId: string }) {
 
   document.body.append(container)
   const root = createRoot(container)
+  const show = (shown = channel) =>
+    act(() =>
+      root.render(
+        createElement(SessionParticipants, {
+          sessionId: 's',
+          teamId: 'team',
+          currentUserId: 'owner',
+          canManage: true,
+          ...(shown ? { channel: { ...shown, onAgentsChange: () => {} } } : {}),
+        }),
+      ),
+    )
 
-  await act(() =>
-    root.render(
-      createElement(SessionParticipants, {
-        sessionId: 's',
-        teamId: 'team',
-        currentUserId: 'owner',
-        canManage: true,
-        ...(channel ? { channel: { ...channel, onAgentsChange: () => {} } } : {}),
-      }),
-    ),
-  )
+  await show()
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
   return {
     container,
     document,
+    show,
     unmount: async () => {
       await act(() => root.unmount())
       container.remove()
@@ -143,11 +152,13 @@ async function openMembers() {
   shareable = true
   participants = []
   const view = await render({ ownerId: 'owner', agents: [] })
-  const click = (selector: string) =>
+  const click = (selector: string, label = '') =>
     act(async () => {
-      const button = view.document.querySelector<HTMLButtonElement>(selector)
+      const button = [...view.document.querySelectorAll<HTMLButtonElement>(selector)].find((one) =>
+        one.textContent?.includes(label),
+      )
 
-      assert.ok(button, selector)
+      assert.ok(button, `${selector} ${label}`)
       button.click()
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
@@ -156,6 +167,9 @@ async function openMembers() {
 
   return {
     pick: (title: string) => click(`button[aria-pressed][title="${title}"]`),
+    press: (label: string) => click('button', label),
+    /** The chat's Bots as last loaded. */
+    load: (agents: ChannelAgent[]) => view.show({ ownerId: 'owner', agents }),
     shows: (text: string) => (view.document.body.textContent ?? '').includes(text),
     regions: () => [...view.document.body.querySelectorAll('[role="status"][aria-live="polite"]')],
     close: async () => {
@@ -200,6 +214,45 @@ test('Members says approvals wait for you only while your own Bot is picked', as
     assert.equal(shows(APPROVAL_NOTE), true, 'your own Bot')
     await pick('Scout')
     assert.equal(shows(APPROVAL_NOTE), false, 'unpicked again')
+  } finally {
+    await close()
+  }
+})
+
+test("Undo tells a teammate's Bot from your own while the chat still lists it", async () => {
+  for (const [title, bot, own] of [
+    ['Pixel · Lin', { sessionId: 'mate-bot', title: 'Pixel', ownerId: 'mate' }, false],
+    ['Scout', { sessionId: 'own-bot', title: 'Scout', ownerId: 'owner' }, true],
+  ] as const) {
+    const { pick, press, load, shows, close } = await openMembers()
+
+    try {
+      await pick(title)
+      await press('Add 1 person')
+      await load([bot])
+      // The removal lands, and the chat's Bots are not loaded again yet.
+      await press('Undo')
+      assert.equal(shows('Add 1 person'), true, `${title} is picked again`)
+      assert.equal(shows(APPROVAL_NOTE), own, `${title}: approval note`)
+      assert.equal(shows(OWNER_NOTE), !own, `${title}: owner note`)
+    } finally {
+      await close()
+    }
+  }
+})
+
+test("a refused invite still tells a teammate's Bot from your own", async () => {
+  const { pick, press, load, shows, close } = await openMembers()
+
+  try {
+    await pick('Lin')
+    await pick('Pixel · Lin')
+    // The Bot is added, the person is not, and the picks stay.
+    await press('Add 2 people')
+    await load([{ sessionId: 'mate-bot', title: 'Pixel', ownerId: 'mate' }])
+    assert.equal(shows('Add 2 people'), true, 'both are still picked')
+    assert.equal(shows(APPROVAL_NOTE), false, 'approval note')
+    assert.equal(shows(OWNER_NOTE), true, 'owner note')
   } finally {
     await close()
   }

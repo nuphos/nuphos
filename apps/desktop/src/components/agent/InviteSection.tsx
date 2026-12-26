@@ -19,7 +19,6 @@ export function InviteSection({
   members,
   invitable,
   picked,
-  teammateBots,
   onToggle,
   chat,
   pending,
@@ -28,16 +27,14 @@ export function InviteSection({
   members: Pickable[] | null
   invitable: Pickable[]
   picked: Pickable[]
-  teammateBots: Pickable[]
   onToggle: (member: Pickable) => void
   chat: boolean
   pending: string | null
   onInvite: () => void
 }) {
+  const teammateBots = picked.filter((member) => member.agent?.teammate)
   // A teammate's Bot asks its own owner for approval, not whoever adds it.
-  const ownBotPicked = picked.some(
-    (member) => member.agent && !teammateBots.some((bot) => bot.id === member.id),
-  )
+  const ownBotPicked = picked.some((member) => member.agent && !member.agent.teammate)
 
   return (
     <>
