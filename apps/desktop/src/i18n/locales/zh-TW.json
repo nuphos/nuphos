@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "告訴這個 Bot 該如何工作…",
   "Template": "範本",
   "Template labels": "範本標籤",
+  "Temporarily out of quota ({count})": "暫時沒有額度（{count}）",
   "Tenant": "租用戶",
   "Tenant ID": "租用戶 ID",
   "Tenant, client, and subscription ids must all be GUIDs": "租用戶、用戶端和訂閱 ID 都必須是 GUID",

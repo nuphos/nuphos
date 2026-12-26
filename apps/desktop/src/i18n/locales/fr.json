@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "Indiquez à ce Bot comment travailler…",
   "Template": "Modèle",
   "Template labels": "Labels du modèle",
+  "Temporarily out of quota ({count})": "Quota temporairement épuisé ({count})",
   "Tenant": "Tenant",
   "Tenant ID": "ID du tenant",
   "Tenant, client, and subscription ids must all be GUIDs": "Les ID de tenant, de client et d’abonnement doivent tous être des GUID",

@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "บอก Bot นี้ว่าควรทำงานอย่างไร…",
   "Template": "เทมเพลต",
   "Template labels": "ป้ายกำกับของเทมเพลต",
+  "Temporarily out of quota ({count})": "โควตาหมดชั่วคราว ({count})",
   "Tenant": "Tenant",
   "Tenant ID": "Tenant ID",
   "Tenant, client, and subscription ids must all be GUIDs": "Tenant ID, Client ID และ Subscription ID ต้องเป็น GUID ทั้งหมด",

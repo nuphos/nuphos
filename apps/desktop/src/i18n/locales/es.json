@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "Dile a este Bot cómo trabajar…",
   "Template": "Plantilla",
   "Template labels": "Etiquetas de la plantilla",
+  "Temporarily out of quota ({count})": "Sin cuota por ahora ({count})",
   "Tenant": "Tenant",
   "Tenant ID": "ID de tenant",
   "Tenant, client, and subscription ids must all be GUIDs": "Los ID de tenant, cliente y suscripción deben ser GUID",

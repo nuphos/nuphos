@@ -72,6 +72,15 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
 }
 
+/** The line of `quotaRows` that reads when only one fits: the tightest. A window that stays in
+ *  the tooltip (Claude's "Weekly · Opus", say) never picks it. */
+export function tightestQuotaRow(quota: RuntimeQuota | undefined): QuotaRow | undefined {
+  return quotaRows(quota).reduce<QuotaRow | undefined>(
+    (worst, row) => (!worst || row.window.usedPercent > worst.window.usedPercent ? row : worst),
+    undefined,
+  )
+}
+
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
   if (window.usedPercent >= 100) return 'exhausted'
 

@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "この Bot の働き方を伝えてください…",
   "Template": "テンプレート",
   "Template labels": "テンプレートのラベル",
+  "Temporarily out of quota ({count})": "一時的に上限に到達（{count}）",
   "Tenant": "テナント",
   "Tenant ID": "テナント ID",
   "Tenant, client, and subscription ids must all be GUIDs": "テナント ID、クライアント ID、サブスクリプション ID はすべて GUID である必要があります",

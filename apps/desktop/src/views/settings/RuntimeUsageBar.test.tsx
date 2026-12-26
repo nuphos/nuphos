@@ -93,9 +93,7 @@ test('a runtime shows its 5-hour and weekly windows on a line each, with the oth
 })
 
 test('in a box of unknown width the gauge gives way first, then the names, never the reset', async () => {
-  const { container, unmount } = await render(
-    createElement(RuntimeUsageRows, { quota: claude, fluid: true }),
-  )
+  const { container, unmount } = await render(createElement(RuntimeUsageRows, { quota: claude }))
 
   try {
     const grid = container.querySelector('span.grid')?.className ?? ''

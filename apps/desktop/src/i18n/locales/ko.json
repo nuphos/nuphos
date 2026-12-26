@@ -4902,6 +4902,7 @@
   "Tell this Bot how to work…": "이 Bot이 어떻게 일할지 알려 주세요…",
   "Template": "템플릿",
   "Template labels": "템플릿 레이블",
+  "Temporarily out of quota ({count})": "일시적으로 사용량 소진 ({count})",
   "Tenant": "테넌트",
   "Tenant ID": "테넌트 ID",
   "Tenant, client, and subscription ids must all be GUIDs": "테넌트, 클라이언트, 구독 ID는 모두 GUID여야 합니다",
