@@ -69,6 +69,23 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task tree archives and restore
     await closeDb()
   })
 
+  test('a group chat given a parent Bot stays when the Bot is archived, and lists once archived itself (#8187)', async () => {
+    await agentConversations().insertMany([
+      task('bot', undefined, { avatar: '07-ada' }),
+      task('group', 'bot', { kind: 'channel', group: true }),
+    ] as never)
+    const chats = async (options: { archived?: 'exclude'; sort?: 'archived' }) =>
+      names(
+        (await getConversations(OWNER, { teamId: TEAM, channels: true, ...options })).conversations,
+      )
+
+    await setConversationArchived(id('bot'), true, actor)
+    expect(await chats({ archived: 'exclude' })).toEqual(['group'])
+
+    await setConversationArchived(id('group'), true, actor)
+    expect(await chats({ sort: 'archived' })).toEqual(['group'])
+  })
+
   test('a turn to an archived grandchild brings back the Tasks above it, not their other threads', async () => {
     await setConversationArchived(id('root'), true, actor)
     expect((await sidebar(OWNER)).listed).toEqual([])

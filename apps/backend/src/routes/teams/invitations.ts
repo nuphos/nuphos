@@ -13,6 +13,7 @@ import {
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamInvitations } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { TeamInvitation } from '@/models'
@@ -25,7 +26,9 @@ const createInvitationSchema = z.object({
 })
 
 export function registerTeamInvitationRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/invitations', async (c) => {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
+  router.handle('teams.invitations.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const invitations = await teamInvitations()
       .find({ teamId })
@@ -44,8 +47,8 @@ export function registerTeamInvitationRoutes(teamScoped: Hono<{ Variables: TeamA
     })
   })
 
-  teamScoped.post(
-    '/invitations',
+  router.handle(
+    'teams.invitations.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', createInvitationSchema),
     async (c) => {
@@ -125,68 +128,62 @@ export function registerTeamInvitationRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   // Sends a pending invitation's email again, at most once per INVITATION_RESEND_MS.
-  teamScoped.post(
-    '/invitations/:invitationId/resend',
-    requireTeamRole('ADMINISTRATOR'),
-    async (c) => {
-      const invitationId = c.req.param('invitationId')
+  router.handle('teams.invitations.resend.create', requireTeamRole('ADMINISTRATOR'), async (c) => {
+    const invitationId = c.req.param('invitationId')
 
-      if (!ObjectId.isValid(invitationId))
-        throw new AppError(400, 'invalid_id', `Invalid invitationId: ${invitationId}`)
-      const pending = {
-        _id: new ObjectId(invitationId),
-        teamId: parseObjectId(c.get('teamId'), 'teamId'),
-        acceptedAt: { $exists: false },
-        rejectedAt: { $exists: false },
-      }
-      const now = new Date()
-      const cutoff = new Date(now.getTime() - INVITATION_RESEND_MS)
-      // Claimed before sending, so two clicks on two replicas send one email.
-      const invitation = await teamInvitations().findOneAndUpdate(
-        {
-          ...pending,
-          // Unset means no email has gone out yet.
-          $or: [{ lastSentAt: { $exists: false } }, { lastSentAt: { $lt: cutoff } }],
-        },
-        { $set: { lastSentAt: now } },
-        { returnDocument: 'before' },
+    if (!ObjectId.isValid(invitationId))
+      throw new AppError(400, 'invalid_id', `Invalid invitationId: ${invitationId}`)
+    const pending = {
+      _id: new ObjectId(invitationId),
+      teamId: parseObjectId(c.get('teamId'), 'teamId'),
+      acceptedAt: { $exists: false },
+      rejectedAt: { $exists: false },
+    }
+    const now = new Date()
+    const cutoff = new Date(now.getTime() - INVITATION_RESEND_MS)
+    // Claimed before sending, so two clicks on two replicas send one email.
+    const invitation = await teamInvitations().findOneAndUpdate(
+      {
+        ...pending,
+        // Unset means no email has gone out yet.
+        $or: [{ lastSentAt: { $exists: false } }, { lastSentAt: { $lt: cutoff } }],
+      },
+      { $set: { lastSentAt: now } },
+      { returnDocument: 'before' },
+    )
+
+    if (!invitation) {
+      const exists = await teamInvitations().findOne(pending)
+
+      if (!exists) throw new AppError(404, 'invitation_not_found', 'Invitation not found')
+      throw new AppError(
+        429,
+        'resend_too_soon',
+        'This invitation was just sent. Try again in a few minutes.',
+      )
+    }
+    const previousSentAt = invitation.lastSentAt
+    const team = c.get('team').name
+    const emailSent = await sendTeamInvitationEmail({
+      to: invitation.inviteeEmail,
+      teamName: team,
+      inviterName: c.get('userName') ?? '',
+    })
+
+    // No email went out, so nothing was "just sent": the next try is not held back.
+    if (!emailSent)
+      await teamInvitations().updateOne(
+        { _id: invitation._id, lastSentAt: now },
+        previousSentAt ? { $set: { lastSentAt: previousSentAt } } : { $unset: { lastSentAt: '' } },
       )
 
-      if (!invitation) {
-        const exists = await teamInvitations().findOne(pending)
+    return c.json({
+      invitation: serializeTeamInvitation(invitation, undefined, inviteLandingUrl(team)),
+      emailSent,
+    })
+  })
 
-        if (!exists) throw new AppError(404, 'invitation_not_found', 'Invitation not found')
-        throw new AppError(
-          429,
-          'resend_too_soon',
-          'This invitation was just sent. Try again in a few minutes.',
-        )
-      }
-      const previousSentAt = invitation.lastSentAt
-      const team = c.get('team').name
-      const emailSent = await sendTeamInvitationEmail({
-        to: invitation.inviteeEmail,
-        teamName: team,
-        inviterName: c.get('userName') ?? '',
-      })
-
-      // No email went out, so nothing was "just sent": the next try is not held back.
-      if (!emailSent)
-        await teamInvitations().updateOne(
-          { _id: invitation._id, lastSentAt: now },
-          previousSentAt
-            ? { $set: { lastSentAt: previousSentAt } }
-            : { $unset: { lastSentAt: '' } },
-        )
-
-      return c.json({
-        invitation: serializeTeamInvitation(invitation, undefined, inviteLandingUrl(team)),
-        emailSent,
-      })
-    },
-  )
-
-  teamScoped.delete('/invitations/:invitationId', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  router.handle('teams.invitations.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const invitationId = c.req.param('invitationId')
 
     if (!ObjectId.isValid(invitationId)) {

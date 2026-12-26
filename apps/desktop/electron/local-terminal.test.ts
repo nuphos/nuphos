@@ -89,11 +89,18 @@ test(
 
     sessions.input(owner, id, "test -t 0 && printf '%s%s\\n' NUPHOS_ PTY_OK\r")
     await ttyReady
-    sessions.resize(owner, id, 101, 37)
     const resized = waitForOutput(emitter, '37 101')
+    // Before each prompt bash reads the terminal size and writes it back, so a
+    // resize that lands in between is overwritten for good: resize on each ask.
+    const askSize = () => {
+      sessions.resize(owner, id, 101, 37)
+      sessions.input(owner, id, 'stty size\r')
+    }
 
-    sessions.input(owner, id, 'stty size\r')
-    await resized
+    askSize()
+    const askAgain = setInterval(askSize, 500)
+
+    await resized.finally(() => clearInterval(askAgain))
     sessions.input(owner, id, 'sleep 30\r')
     for (let attempt = 0; attempt < 30; attempt++) {
       if (sessions.processes(owner).some((process) => process.name === 'sleep')) break

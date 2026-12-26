@@ -28,7 +28,7 @@ import type { JournalDoc } from '@/lib/journal'
 import type { ComplianceExportBundle } from '@/lib/journal/compliance-export'
 import type { SealStateDoc } from '@/lib/journal/sealer'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 /**
  * Complete compliance evidence export.
@@ -38,8 +38,10 @@ import type { Hono } from 'hono'
  * would break the evidence chain and could make an incomplete export look
  * valid. Limits fail explicitly; this endpoint never silently truncates.
  */
-export function registerAgentJournalExportRoute(agentJournal: Hono<{ Variables: AuthVariables }>) {
-  agentJournal.get('/export', async (c) => {
+export function registerAgentJournalExportRoute(
+  router: Router<'/agent-journal', { Variables: AuthVariables }>,
+) {
+  router.handle('agentJournal.export.list', async (c) => {
     const userId = c.get('userId')
     const scope = c.req.query('scope') === 'team' ? 'team' : 'mine'
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))

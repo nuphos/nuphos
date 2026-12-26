@@ -21,9 +21,11 @@ import { getTeamMembership } from '@/lib/identity'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamMember } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TransferScope } from '@/lib/file-transfer/service'
 import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
 import type { MiddlewareHandler } from 'hono'
 
 export type FileTransferVariables = TeamAuthVariables & {
@@ -46,9 +48,6 @@ const createSchema = z
   })
   .strict()
 
-export const fileTransfersRoutes = new Hono<{ Variables: FileTransferVariables }>()
-fileTransfersRoutes.use('*', requireTeamMember())
-
 function scopeOf(c: {
   get: <K extends keyof FileTransferVariables>(k: K) => FileTransferVariables[K]
 }): TransferScope {
@@ -59,43 +58,74 @@ function scopeOf(c: {
   return { teamId, userId, ...(sessionId ? { sessionId } : {}) }
 }
 
-// Create a transfer group + presigned PUT URLs (producer side).
-fileTransfersRoutes.post('/', zv('json', createSchema), async (c) => {
-  const { direction, files, label } = c.req.valid('json')
-  const result = await createTransfer(scopeOf(c), direction, files, label)
+type FileTransfersPrefix =
+  '/teams/:teamId/file-transfers' | '/agent-sessions/:sessionId/teams/:teamId/file-transfers'
 
-  return c.json(result, 201)
-})
+/** The area of the route ids: the team's own path, or the same routes under a conversation. */
+type FileTransfersArea = 'teams.fileTransfers' | 'agentSessions.teams.fileTransfers'
 
-// List download groups for this scope (e.g. files an agent produced in the
-// conversation). Must be declared before '/:groupId' so "downloads" isn't
-// parsed as a group id.
-fileTransfersRoutes.get('/downloads', async (c) => {
-  const groups = await listTransferGroups(scopeOf(c), 'download')
+function registerFileTransferRoutes(
+  router: Router<FileTransfersPrefix, { Variables: FileTransferVariables }>,
+  area: FileTransfersArea,
+): void {
+  router.use(requireTeamMember())
 
-  return c.json({ groups })
-})
+  // Create a transfer group + presigned PUT URLs (producer side).
+  router.handle(`${area}.create`, zv('json', createSchema), async (c) => {
+    const { direction, files, label } = c.req.valid('json')
+    const result = await createTransfer(scopeOf(c), direction, files, label)
 
-// Confirm produced objects exist; set per-file + group status.
-fileTransfersRoutes.post('/:groupId/finalize', async (c) => {
-  const result = await finalizeTransfer(scopeOf(c), c.req.param('groupId'))
+    return c.json(result, 201)
+  })
 
-  return c.json(result)
-})
+  // List download groups for this scope (e.g. files an agent produced in the
+  // conversation). Must be declared before '/:groupId' so "downloads" isn't
+  // parsed as a group id.
+  router.handle(`${area}.downloads.list`, async (c) => {
+    const groups = await listTransferGroups(scopeOf(c), 'download')
 
-// Group metadata + per-file status (no download URLs).
-fileTransfersRoutes.get('/:groupId', async (c) => {
-  const result = await getTransferGroup(scopeOf(c), c.req.param('groupId'))
+    return c.json({ groups })
+  })
 
-  return c.json(result)
-})
+  // Confirm produced objects exist; set per-file + group status.
+  router.handle(`${area}.finalize.create`, async (c) => {
+    const result = await finalizeTransfer(scopeOf(c), c.req.param('groupId'))
 
-// Presigned GET URLs for every ready file (consumer side).
-fileTransfersRoutes.get('/:groupId/download', async (c) => {
-  const result = await resolveDownloads(scopeOf(c), c.req.param('groupId'))
+    return c.json(result)
+  })
 
-  return c.json(result)
-})
+  // Group metadata + per-file status (no download URLs).
+  router.handle(`${area}.get`, async (c) => {
+    const result = await getTransferGroup(scopeOf(c), c.req.param('groupId'))
+
+    return c.json(result)
+  })
+
+  // Presigned GET URLs for every ready file (consumer side).
+  router.handle(`${area}.download.list`, async (c) => {
+    const result = await resolveDownloads(scopeOf(c), c.req.param('groupId'))
+
+    return c.json(result)
+  })
+}
+
+const teamRouter = createRouter(
+  '/teams/:teamId/file-transfers',
+  new Hono<{ Variables: FileTransferVariables }>(),
+)
+
+registerFileTransferRoutes(teamRouter, 'teams.fileTransfers')
+
+export const fileTransfersRoutes = teamRouter.mount()
+
+const sessionRouter = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/file-transfers',
+  new Hono<{ Variables: FileTransferVariables }>(),
+)
+
+registerFileTransferRoutes(sessionRouter, 'agentSessions.teams.fileTransfers')
+
+export const sessionFileTransfersRoutes = sessionRouter.mount()
 
 // A conversation's file cards for anyone who may read it (#6237). Mounted on
 // the agent-session router ahead of its owner gate, which guards the credential
