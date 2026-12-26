@@ -11,9 +11,10 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy'
+import { PROVIDER_SHAPES } from './provider-shapes'
 import { arriving, atTokenStart } from './token-start'
 
-import type { ArrivingToken } from './token-start'
+import type { Shape, TokenShape } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -23,18 +24,6 @@ export type NuphosRuleOptions = {
   contextual?: boolean
   /** Also report a lone PEM BEGIN line, as key material that was cut off. */
   pemHeaders?: boolean
-}
-
-type Shape = {
-  kind: string
-  pattern: RegExp
-  /** Capture group holding the secret; the rest of the match stays readable. */
-  group?: number
-}
-
-type TokenShape = Shape & {
-  /** How one still arriving ends a text; null when `arriving.ts` looks for it itself. */
-  arriving: ArrivingToken | null
 }
 
 const messages = {
@@ -124,8 +113,11 @@ const TOKEN_SHAPES: TokenShape[] = [
   },
   {
     kind: 'slack-token',
-    pattern: atTokenStart(/xox[baprs]-[A-Za-z0-9-]{10,}\b/dg),
-    arriving: arriving(['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-'], '[A-Za-z0-9-]'),
+    pattern: atTokenStart(/(?:xox[baoprs]|xapp)-[A-Za-z0-9-]{10,}\b/dg),
+    arriving: arriving(
+      ['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-', 'xoxo-', 'xapp-'],
+      '[A-Za-z0-9-]',
+    ),
   },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
   {
@@ -149,6 +141,7 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: SK_ARRIVING,
   },
   { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
+  ...PROVIDER_SHAPES,
 ]
 
 /** How each token shape ends a text it is still arriving in. */
