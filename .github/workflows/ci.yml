@@ -693,22 +693,22 @@ jobs:
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/0
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-0")
           - name: Unit tests (2/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/1
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-1")
           - name: Unit tests (3/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/2
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-2")
           - name: Unit tests (4/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/3
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-3")
           - name: Unit tests (isolated suites)
             working-directory: apps/backend
             env:
@@ -716,7 +716,7 @@ jobs:
             run: |
               for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
                 echo "::group::$suite"
-                bun test "$suite"
+                bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test "$suite"
                 echo "::endgroup::"
               done
           # For the `*.mongo.test.ts` suites, which check what the database itself does
