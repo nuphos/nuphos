@@ -87,6 +87,11 @@ const STEP_UP_ROUTES = [
   'agent.devices.joinTokens.create',
   'auth.cliTokens.create',
   'auth.device.approve.create',
+  // Letting someone else, or another device, in.
+  'teams.invitations.create',
+  'teams.vault.teamKey.recipients.approve.create',
+  'teams.vault.teamKey.recovery.put',
+  'vault.devices.approve.create',
   // The team and the account themselves.
   'auth.accountDeletion.create',
   'teams.delete',
