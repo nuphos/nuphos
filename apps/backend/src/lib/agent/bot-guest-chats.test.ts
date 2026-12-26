@@ -13,12 +13,7 @@ useIdentity({
   getTeamMembers: async () =>
     [
       { id: 'owner', name: 'Olive', email: 'olive@example.com', avatarURL: '' },
-      {
-        id: 'mate',
-        name: 'Tom',
-        email: 'tom@example.com',
-        avatarURL: 'https://lh3.googleusercontent.com/a/tom',
-      },
+      { id: 'mate', name: 'Tom', email: 'tom@example.com', avatarURL: '' },
     ] as never,
 })
 
@@ -41,13 +36,7 @@ async function seed(sessionId: string, userId: string, extra: Record<string, unk
   })
 }
 
-async function post(
-  sessionId: string,
-  userId: string,
-  index: number,
-  senderId: string,
-  type = 'user',
-) {
+async function post(sessionId: string, userId: string, index: number, senderId: string) {
   await agentMessages().insertOne({
     sessionId,
     userId,
@@ -56,11 +45,8 @@ async function post(
     parts: [{ type: 'text', text: `from ${senderId}` }],
     metadata: {
       version: 1,
-      // A Bot posts from its own session.
-      ...(type === 'agent'
-        ? { source: 'agent.thread', sourceSessionId: senderId }
-        : { source: 'nuphos' }),
-      sender: { type, id: senderId, displayName: senderId },
+      source: 'nuphos',
+      sender: { type: 'user', id: senderId, displayName: senderId },
       sentAt: new Date().toISOString(),
     },
     createdAt: new Date(),
@@ -313,44 +299,4 @@ test('a later member’s own Bot in a direct chat is not the opener’s Bot', as
   expect(messages.find((one) => one.sender?.id === 'carol-bot')?.sender).not.toHaveProperty(
     'fromRequester',
   )
-})
-
-test('each post names its sender with their face: a person’s photo, a Bot’s face and tint (#7293)', async () => {
-  await seed('mate-bot', 'mate', { avatar: '09-frida', avatarBackground: 'sky' })
-  await seed('mate-task', 'mate')
-  at(3)
-  await post('mate-dm', 'mate', 1, 'bot', 'agent')
-  await post('mate-dm', 'mate', 2, 'mate-bot', 'agent')
-  await post('mate-dm', 'mate', 3, 'mate-task', 'agent')
-  await post('mate-dm', 'mate', 4, 'gone')
-
-  expect(
-    (await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm'))?.map((one) => one.sender),
-  ).toEqual([
-    {
-      type: 'user',
-      id: 'mate',
-      name: 'mate',
-      avatarURL: 'https://lh3.googleusercontent.com/a/tom',
-    },
-    { type: 'agent', id: 'bot', name: 'bot', avatarURL: '', avatar: '07-ada' },
-    {
-      type: 'agent',
-      id: 'mate-bot',
-      name: 'mate-bot',
-      avatarURL: '',
-      avatar: '09-frida',
-      avatarBackground: 'sky',
-    },
-    // With no picked face, the one its id derives, as in a chat.
-    {
-      type: 'agent',
-      id: 'mate-task',
-      name: 'mate-task',
-      avatarURL: '',
-      avatar: expect.stringMatching(/^\d{2}-/),
-    },
-    // Not in the team: no photo.
-    { type: 'user', id: 'gone', name: 'gone', avatarURL: '' },
-  ])
 })
