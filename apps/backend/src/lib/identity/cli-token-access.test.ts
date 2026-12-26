@@ -4,13 +4,16 @@ import { routes } from '@/generated/route-registry'
 
 import { TOKEN_RULES, cliTokenDenied } from './cli-token-access'
 
-/** Parts that are not a choice between routes: "or the end of the path", and an exception. */
-const NOT_A_CHOICE = /\(\\\/\|\$\)|\(\?!(?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/gu
+/** Parts that are not a choice between routes: "or the end of the path", then an exception. */
+const NOT_A_CHOICE = [/\(\\\/\|\$\)/gu, /\(\?!(?:[^()]|\([^()]*\))*\)/gu]
 
 /** The pattern written out once for each `(a|b)` alternative, and with and without each `(a)?`. */
 function alternatives(pattern: RegExp): string[] {
   const kept: string[] = []
-  const hidden = pattern.source.replace(NOT_A_CHOICE, (part) => `<${String(kept.push(part) - 1)}>`)
+  const hidden = NOT_A_CHOICE.reduce(
+    (source, part) => source.replace(part, (text) => `<${String(kept.push(text) - 1)}>`),
+    pattern.source,
+  )
   const expand = (source: string): string[] => {
     const group = /\(([^()]*)\)(\??)/u.exec(source)
 
@@ -22,8 +25,9 @@ function alternatives(pattern: RegExp): string[] {
     )
   }
 
+  // Last first: an exception may hold an earlier part.
   return [...new Set(expand(hidden))].map((source) =>
-    source.replace(/<(\d+)>/gu, (_, index: string) => kept[Number(index)] ?? ''),
+    kept.reduceRight((text, part, index) => text.replace(`<${String(index)}>`, () => part), source),
   )
 }
 
@@ -45,10 +49,10 @@ function unserved([method, path]: [RegExp, RegExp]): string[] {
  */
 describe('token rules and served routes', () => {
   test('alternatives writes out every choice, nested ones too, and keeps exceptions', () => {
-    expect(alternatives(/^\/x\/(a|(b|c)-d(?!\/(e|f)(\/|$)))(\/|$)/)).toEqual([
-      '^\\/x\\/a(\\/|$)',
-      '^\\/x\\/b-d(?!\\/(e|f)(\\/|$))(\\/|$)',
-      '^\\/x\\/c-d(?!\\/(e|f)(\\/|$))(\\/|$)',
+    expect(alternatives(/^\/x\/(one|(two|three)-d(?!\/(files|login)(\/|$)))(\/|$)/)).toEqual([
+      '^\\/x\\/one(\\/|$)',
+      '^\\/x\\/two-d(?!\\/(files|login)(\\/|$))(\\/|$)',
+      '^\\/x\\/three-d(?!\\/(files|login)(\\/|$))(\\/|$)',
     ])
     expect(alternatives(/^(\/x)?\/y$/)).toEqual(['^\\/x\\/y$', '^\\/y$'])
   })
