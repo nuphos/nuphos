@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "จะให้ Nuphos รายงานไปที่ใด",
   "Where this Bot works. Moving it takes effect right away, without Save.": "ที่ที่ Bot นี้ทำงาน การย้ายมีผลทันที โดยไม่ต้องบันทึก",
   "Where this runtime landed": "ตำแหน่งที่ Pod นี้ทำงานอยู่",
-  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication, and secure the email or social account you use to sign in.": "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก จากนั้นเปิดการยืนยันตัวตนแบบสองขั้นตอน และรักษาความปลอดภัยของอีเมลหรือบัญชีโซเชียลที่คุณใช้ลงชื่อเข้าใช้",
+  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก จากนั้นเปิดการยืนยันตัวตนแบบสองขั้นตอนหากยังปิดอยู่ และรักษาความปลอดภัยของอีเมลหรือบัญชีโซเชียลที่คุณใช้ลงชื่อเข้าใช้",
   "Which runtimes did the work, by share of work time.": "รันไทม์ใดทำงาน ตามสัดส่วนเวลาทำงาน",
   "While local tasks are running": "ขณะที่มีงานในเครื่องทำงานอยู่",
   "While signed in to Nuphos": "ขณะที่ลงชื่อเข้าใช้ Nuphos",

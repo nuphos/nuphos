@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "Nuphos の報告先はどこにしますか？",
   "Where this Bot works. Moving it takes effect right away, without Save.": "この Bot が動作する場所です。移動は保存せずにすぐ反映されます。",
   "Where this runtime landed": "この Pod の実行場所",
-  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication, and secure the email or social account you use to sign in.": "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。その後、二要素認証をオンにし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。",
+  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。その後、二要素認証がオフの場合はオンにし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。",
   "Which runtimes did the work, by share of work time.": "どのランタイムが作業したかを、作業時間の割合で表示します。",
   "While local tasks are running": "ローカルタスクの実行中",
   "While signed in to Nuphos": "Nuphos にサインインしている間",
