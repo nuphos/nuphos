@@ -8,6 +8,6 @@ export {
   resolveParams,
   resolvePanelSnapshots,
 } from './exec/params'
-export { recoverDashboardPanelExecutions } from './exec/scheduler'
+export { startDashboardPanelRecovery } from './exec/recovery'
 
 export type { ExecuteArgs } from './exec/execute'
