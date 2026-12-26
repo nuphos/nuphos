@@ -157,9 +157,18 @@ const endUsers = async (dir, byHome) => {
   if (pids?.length) await new Promise((resolve) => setTimeout(resolve, 200))
   return inUse(dir, byHome)
 }
-const matches = (await fs.readdir(homes).catch(() => []))
+const names = await fs
+  .readdir(homes)
+  .catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))
+const matches = names
   .map((name) => ours.exec(name))
   .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
+// Every removal is tried; a failed one fails the job after the rest are done.
+let failure
+const remove = (dir) =>
+  fs.rm(dir, { recursive: true, force: true }).catch((err) => {
+    failure ??= err
+  })
 const reclaim = async (home) => {
   if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
@@ -175,7 +184,7 @@ const reclaim = async (home) => {
     await fs.rename(aside, home).catch(() => {})
     return 'in_use'
   }
-  await fs.rm(aside, { recursive: true, force: true })
+  await remove(aside)
   return 'removed'
 }
 const results = []
@@ -189,7 +198,8 @@ for (const [name, home, , leftover, ms] of matches) {
   const left = path.join(homes, name)
   const waits =
     !(Date.now() - Number(ms) > 10 * 60_000) || (await inUse(left, path.join(homes, home)))
-  if (!waits) await fs.rm(left, { recursive: true, force: true })
+  if (!waits) await remove(left)
   results.push(waits ? 'in_use' : 'removed')
 }
+if (failure) throw failure
 done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')

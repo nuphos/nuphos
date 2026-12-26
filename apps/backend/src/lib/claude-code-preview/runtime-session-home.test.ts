@@ -485,6 +485,33 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     expect(existsSync(left)).toBe(false)
   })
 
+  test('removes the other leftovers when one cannot be removed', () => {
+    // Matches come in listing order, so every one but one must go whichever is first.
+    const stuck = leftover('archived')
+    const others = [12, 13].map((age) => leftover('archived', Date.now() - age * 60_000))
+
+    chmodSync(stuck, 0o555)
+
+    try {
+      expect(() => reclaim('archived')).toThrow('EACCES')
+      for (const other of others) expect(existsSync(other)).toBe(false)
+    } finally {
+      chmodSync(stuck, 0o755)
+    }
+  })
+
+  test('fails when the session homes cannot be listed', () => {
+    const homes = dirname(home('archived'))
+
+    chmodSync(homes, 0o333)
+
+    try {
+      expect(() => reclaim('archived')).toThrow('EACCES')
+    } finally {
+      chmodSync(homes, 0o755)
+    }
+  })
+
   test('waits when another job sets the home aside first', () => {
     const point = "const fs = await import('node:fs/promises')"
     const raced = RECLAIM_SESSION_HOME_PROGRAM.replace(
@@ -617,8 +644,7 @@ describe('reclaimSessionHomes', () => {
     expect(row.archiveHomePendingEpochs).toEqual([])
   })
 
-  // Two reclaims of one home at once: the second finds it set aside and reports
-  // it absent while the first is still removing it (#4629). The sweep alone owns it.
+  // Two reclaims of one home at once race over one removal (#4629). The sweep alone owns it.
   test('archiving leaves the home to the sweep, which keeps a timed-out one queued', async () => {
     const row = conversation({
       archiveHomePendingEpochs: [{ epoch: 0, runtimeId: LOCAL, provider: 'claude-code' }],
@@ -674,6 +700,26 @@ describe('reclaimSessionHomes', () => {
     expect(jobs.map((job) => [job.runtimeId, JSON.parse(job.stdin).epoch])).toEqual([[LOCAL, 1]])
     expect(row.archiveHomePendingEpochs).toEqual([
       { epoch: 0, runtimeId: off, provider: 'claude-code' },
+    ])
+  })
+
+  test('a generation whose job fails does not hold back the next one', async () => {
+    const other = 'local_owner_other'
+    const row = conversation({
+      archiveHomePendingEpochs: [
+        { epoch: 0, runtimeId: LOCAL, provider: 'claude-code' },
+        { epoch: 1, runtimeId: other, provider: 'claude-code' },
+      ],
+    })
+
+    offered = ['session-homes', 'session-homes-v2']
+    controlRegistry.acquire = (async (_teamId: string, endpoint: { runtimeId: string }) => ({
+      runJob: async () => ({ exitCode: endpoint.runtimeId === LOCAL ? 1 : 0, stdout: report }),
+    })) as never
+
+    expect(await reclaimPendingArchiveHome('conversation', now)).toBe(false)
+    expect(row.archiveHomePendingEpochs).toEqual([
+      { epoch: 0, runtimeId: LOCAL, provider: 'claude-code' },
     ])
   })
 
