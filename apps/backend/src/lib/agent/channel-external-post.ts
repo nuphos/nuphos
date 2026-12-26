@@ -1,3 +1,5 @@
+import { shownText } from '@/lib/secrets/shown-text'
+
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
 
@@ -20,7 +22,7 @@ export async function externalPost(
 
     return await postToTelegram(
       { sessionId: channel.sessionId, userId: channel.userId, senderId: agent.sessionId },
-      text,
+      await shownText(text),
       files,
       quote,
       channel.agentReadIndex?.[agent.sessionId],

@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 
+import { externalPost } from '@/lib/agent/channel-external-post'
 import { closeDb, connectDb, db } from '@/lib/db'
 
 import { createTelegramClient } from './api'
 import { postToTelegram } from './external-chat-post'
 import * as installations from './installations'
 import { withRegistration } from './registration'
+
+import type { AgentConversation } from '@/lib/agent/db'
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
   const sessionId = randomUUID()
@@ -82,6 +85,38 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
       expect(requests[2]).not.toHaveProperty('reply_parameters')
       // A completed send must not suppress another intentional post.
       expect((await send()).id).toBe('tg:-100:104')
+    } finally {
+      factory.mockRestore()
+      await server.stop(true)
+    }
+  })
+
+  test('a post is sent as the transcript stores it, before it is cut into messages', async () => {
+    const texts: unknown[] = []
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      async fetch(req) {
+        texts.push(((await req.json()) as { text: unknown }).text)
+
+        return Response.json({ ok: true, result: { message_id: 200 + texts.length } })
+      },
+    })
+    const client = createTelegramClient({ token: 'fixture', baseUrl: server.url.origin })
+    const factory = spyOn(installations, 'clientForBot').mockReturnValue(client)
+    const channel = { ...record, external: 'telegram' } as unknown as AgentConversation
+    // Fictional.
+    const key = `ghp_${'abcDEF123456'.repeat(3)}`
+    const send = (text: string) =>
+      externalPost(channel, { sessionId: record.senderId }, text, [], undefined)
+
+    try {
+      await send(`run with ${key}`)
+      expect(texts).toEqual(['run with [REDACTED:github-token]'])
+      // The key starts in the first message and would end in the second.
+      await send(`${'x '.repeat(2040)}${key} done`)
+      expect(texts.slice(1).join('')).toContain('[REDACTED:github-token]')
+      expect(texts.join('')).not.toContain('ghp_')
     } finally {
       factory.mockRestore()
       await server.stop(true)

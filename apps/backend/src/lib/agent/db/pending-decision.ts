@@ -1,5 +1,5 @@
-import { shownQuestion } from '@/lib/agent/shown-text'
 import { ownBody, withQuestionsInBody } from '@/lib/agent/tools-skilled/decision-tools'
+import { shownQuestion } from '@/lib/secrets/shown-text'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
 import { closeInputRequest, closeInputRequestsWhere } from './closed-input-requests'
