@@ -159,21 +159,12 @@ test("stops the turns of a person's archive, with what was archived along with i
   expect(stopped).toEqual([['s1', 's1-thread']])
 })
 
-test('leaves a turn running when an agent run archives, or restoring', async () => {
-  moved = { sessionIds: ['s1'] }
-  agentRun = true
-  await archive('s1', true)
-  agentRun = false
-  await archive('s1', false)
-
-  expect(stopped).toEqual([])
-  expect(cleaned).toEqual([['s1']])
-})
-
-test('leaves a turn running when an agent CLI token archives', async () => {
+test('leaves a turn running when an agent token archives, or restoring', async () => {
   moved = { sessionIds: ['s1'] }
   agentToken = true
   await archive('s1', true)
+  agentToken = false
+  await archive('s1', false)
 
   expect(stopped).toEqual([])
   expect(cleaned).toEqual([['s1']])

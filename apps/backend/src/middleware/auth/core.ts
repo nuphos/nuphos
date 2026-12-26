@@ -33,13 +33,11 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
 
   const { user } = result
   const cliToken = 'cliToken' in result ? result.cliToken : undefined
-  const limited =
-    cliToken ?? ('agentRun' in result && result.agentRun ? { kind: 'run' as const } : null)
-  const denied = limited && cliTokenDenied(limited, c.req.method, c.req.path)
+  const denied = cliToken && cliTokenDenied(cliToken, c.req.method, c.req.path)
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
-  // CLI tokens and agent runs are exempt: minting them already took a step-up.
-  if (!limited && isStepUpRequest(c)) {
+  // CLI tokens are exempt: minting them already took a step-up.
+  if (!cliToken && isStepUpRequest(c)) {
     await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
   }
 

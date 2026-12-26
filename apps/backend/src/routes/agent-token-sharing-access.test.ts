@@ -19,7 +19,6 @@ const user = { id: USER, email: 'ada@example.com', name: 'Ada' }
 
 const signedIn: Record<string, Record<string, unknown>> = {
   agent: { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } },
-  run: { agentRun: true },
   personal: { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } },
 }
 
@@ -105,7 +104,7 @@ describe('agent tokens and runs cannot share or link for their person', () => {
     expect(missing).toEqual([])
   })
 
-  for (const token of ['agent', 'run']) {
+  for (const token of ['agent']) {
     test.each([...sharing, ...linking])(`${token}: %s is refused`, async (key, path) => {
       expect(await call(key, path, token)).toEqual({ status: 403, code: 'cli_token_forbidden' })
     })

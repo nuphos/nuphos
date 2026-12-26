@@ -171,7 +171,6 @@ test('a personal token imports a new session with Full Access when it asks for i
 })
 
 const agents: [string, Record<string, unknown>][] = [
-  ['an agent run', { agentRun: true }],
   ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
 ]
 const importWith = (credentialAccess?: unknown) =>

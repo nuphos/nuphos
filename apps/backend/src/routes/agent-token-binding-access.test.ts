@@ -21,7 +21,6 @@ const user = { id: USER, email: 'ada@example.com', name: 'Ada' }
 
 const signedIn: Record<string, Record<string, unknown>> = {
   agent: { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } },
-  run: { agentRun: true },
   personal: { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } },
 }
 
@@ -79,7 +78,7 @@ describe('agent tokens and runs leave a connection’s sharing to its person', (
     expect(accessRoutes).toContain('/teams/:teamId/onprem-clusters/:clusterId/member-access')
   })
 
-  for (const token of ['agent', 'run']) {
+  for (const token of ['agent']) {
     test.each(accessRoutes)(`${token}: PUT %s is refused`, async (route) => {
       expect(await call('PUT', pathOf(route), token)).toEqual(refused)
     })
@@ -95,7 +94,7 @@ describe('agent tokens and runs leave a connection’s sharing to its person', (
 })
 
 describe('agent tokens and runs leave permission changes to their person', () => {
-  for (const token of ['agent', 'run']) {
+  for (const token of ['agent']) {
     test.each(proposals)(`${token}: POST %s is refused`, async (path) => {
       expect(await call('POST', path, token)).toEqual(refused)
     })

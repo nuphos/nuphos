@@ -154,8 +154,8 @@ test.each([
   expect(modes).toEqual([true])
 })
 
-test('an agent run still starts one in Auto Mode', async () => {
-  caller = { agentRun: true }
+test('an agent token still starts one in Auto Mode', async () => {
+  caller = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   await start('agent-auto', 'auto')
 
   expect(modes).toEqual([false])
@@ -164,7 +164,6 @@ test('an agent run still starts one in Auto Mode', async () => {
 // What the conversation picker sends: everything the person may use, computers included.
 const everything = { allCredentials: true, allDevices: true }
 const agents: [string, Record<string, unknown>][] = [
-  ['an agent run', { agentRun: true }],
   ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
 ]
 
