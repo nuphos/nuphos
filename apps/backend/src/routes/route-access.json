@@ -841,6 +841,7 @@
   "POST /auth/password/sign-in": "public",
   "POST /auth/social/:provider/callback": "public",
   "POST /auth/social/device": "public",
+  "POST /auth/social/mfa": "public",
   "POST /desktop/crash-reports": "public",
   "POST /desktop/download-email": "user",
   "POST /discord/interactions": "public",

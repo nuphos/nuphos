@@ -16,7 +16,7 @@ import type { Context } from 'hono'
 /** Where `nuphos login` sends people on a server with its own OIDC provider. */
 export const DEVICE_PAGE_PATH = '/auth/social/device'
 
-const STYLE =
+export const STYLE =
   'body{font:17px system-ui;max-width:400px;margin:12vh auto;padding:24px}a,button,input{display:block;box-sizing:border-box;width:100%;padding:14px;margin:12px 0;border:1px solid;border-radius:8px;font:inherit;color:inherit;background:none;text-decoration:none;text-align:center}code{font-size:20px;letter-spacing:2px}.muted{opacity:.7;font-size:15px}'
 
 export function escapeHtml(text: string) {
@@ -31,6 +31,18 @@ export function providerName(provider: SocialProvider) {
   if (provider === 'oidc') return config.auth.oidc.name
 
   return provider === 'google' ? 'Google' : 'Apple'
+}
+
+/**
+ * For a form that acts on a cookie or a challenge. Sec-Fetch-Site refuses another site, and a
+ * same-site page on another host. Not Origin: under these routes' `Referrer-Policy: no-referrer`
+ * browsers send `Origin: null` even from our own page.
+ */
+export function requireOwnPage(c: Context) {
+  const site = c.req.header('sec-fetch-site')
+
+  if (site && site !== 'same-origin')
+    throw new AppError(403, 'forbidden', 'Submit this from its own page only')
 }
 
 async function signedInUser(c: Context) {
@@ -111,13 +123,8 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
   })
 
   router.handle('auth.social.device.create', async (c) => {
-    // The session cookie is SameSite=Lax, so a cross-site form never carries it; Sec-Fetch-Site
-    // also refuses a same-site page on another host. Not Origin: under this route's
-    // `Referrer-Policy: no-referrer` browsers send `Origin: null` even from this page.
-    const site = c.req.header('sec-fetch-site')
-
-    if (site && site !== 'same-origin')
-      throw new AppError(403, 'forbidden', 'Approve from this page only')
+    // The session cookie is SameSite=Lax, so a cross-site form never carries it either.
+    requireOwnPage(c)
     const user = await signedInUser(c)
 
     if (!user) throw new AppError(401, 'unauthorized', 'Sign in first')
