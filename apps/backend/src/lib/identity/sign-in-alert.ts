@@ -68,7 +68,7 @@ export async function sendNewSignInAlert(user: NuphosUser, source: SignInSource)
 }
 
 const NOT_YOU =
-  "Not you? Open Nuphos, go to Settings → Account → Signed-in devices and sign that device out, then reset your password from the sign-in screen. If this was you, there's nothing to do."
+  "Not you? Open Signed-in devices in your account settings and sign that device out. Then turn on two-factor authentication, and secure the email or social account you use to sign in. If this was you, there's nothing to do."
 
 function alertHtml(rows: [string, string][]): string {
   const table = rows

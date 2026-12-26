@@ -5,12 +5,14 @@ import { ObjectId } from 'mongodb'
 import { errorHandler } from '@/lib/errors'
 import { withCloudflareClientIp } from '@/lib/test/client-peer'
 import { useDb } from '@/lib/test/doubles/db'
+import { useEmail } from '@/lib/test/doubles/email'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useIdentitySessions } from '@/lib/test/doubles/identity-sessions'
 import { FakeCollection } from '@/lib/test/fake-mfa-collection'
 
 import type * as dbActual from '@/lib/db'
+import type { SendEmailInput } from '@/lib/email'
 import type * as identityActual from '@/lib/identity'
 
 // Run with: cd apps/backend && bun test src/lib/identity/mfa.test.ts
@@ -63,6 +65,14 @@ useIdentitySessions({
   },
 })
 useEmailOtp({ verifyEmailOtp: async () => USER })
+const sent: SendEmailInput[] = []
+
+useEmail({
+  isEmailConfigured: () => true,
+  sendEmail: async (input: SendEmailInput) => {
+    sent.push(input)
+  },
+})
 
 const mfa = await import('@/lib/identity/mfa')
 const { base32Decode, base32Encode, totpCode } = await import('@/lib/identity/mfa-codes')
@@ -112,7 +122,51 @@ beforeEach(() => {
   sessionsStarted.length = 0
   revoked.length = 0
   sources.length = 0
+  sent.length = 0
   users().docs.push({ _id: new ObjectId(USER_ID), email: USER.email })
+})
+
+describe('the email about a change', () => {
+  /** The advice of the last email, after the line that says what changed. */
+  const advice = () => sent.at(-1)!.text!.split('\n\n')[1]!
+
+  test('turned on: secure the sign-in and ask support, not turn it on', async () => {
+    await enroll()
+    expect(advice()).toContain('ask support to turn two-factor authentication off')
+    expect(advice()).not.toMatch(/turn (on )?two-factor authentication on|turn on two-factor/)
+  })
+
+  test('turned off: turn it on again', async () => {
+    const { recoveryCodes } = await enroll()
+
+    await mfa.disableMfa(USER_ID, recoveryCodes[0])
+    expect(sent.at(-1)!.subject).toBe('Two-factor authentication turned off')
+    expect(advice()).toContain('turn two-factor authentication on again')
+  })
+
+  test('reset by support: sign in again, since no device is left to sign out', async () => {
+    await enroll()
+    await mfa.resetMfaForSupport(USER_ID)
+    expect(advice()).toStartWith('Not you? Sign in, turn two-factor authentication on again')
+  })
+
+  test('a recovery code was used: make new ones', async () => {
+    const { recoveryCodes } = await enroll()
+
+    await mfa.verifySecondFactor(USER_ID, recoveryCodes[0])
+    expect(advice()).toContain('choose New recovery codes under Two-factor authentication')
+  })
+
+  test('none sends anyone to a password reset', async () => {
+    const { recoveryCodes } = await enroll()
+
+    await mfa.verifySecondFactor(USER_ID, recoveryCodes[0])
+    await mfa.disableMfa(USER_ID, recoveryCodes[1])
+    await enroll()
+    await mfa.resetMfaForSupport(USER_ID)
+    expect(new Set(sent.map((email) => email.subject)).size).toBe(4)
+    for (const { text, html } of sent) expect(`${text} ${html}`).not.toContain('password')
+  })
 })
 
 describe('TOTP', () => {
