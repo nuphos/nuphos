@@ -51,10 +51,31 @@ function relyingParty(host: string, asked: unknown): string {
 }
 
 const BASE64URL = /^[\w-]+$/
+const malformed = () => new PasskeyRefusal('TypeError', 'Malformed passkey request.')
 
-function bytes(value: unknown): string {
-  if (typeof value === 'string' && value.length <= 8192 && BASE64URL.test(value)) return value
-  throw new PasskeyRefusal('TypeError', 'Malformed passkey request.')
+// The native decoder must get something it can decode; a length of 4n+1 is not base64.
+function bytes(value: unknown, maxBytes: number): string {
+  if (
+    typeof value === 'string' &&
+    value.length <= Math.ceil((maxBytes * 4) / 3) &&
+    value.length % 4 !== 1 &&
+    BASE64URL.test(value)
+  )
+    return value
+  throw malformed()
+}
+
+// A lone surrogate has no UTF-8 form, so the native JSON parser would reject the request.
+function text(value: unknown): string {
+  if (typeof value === 'string' && value.length <= 1024 && !/\p{Surrogate}/u.test(value))
+    return value
+  throw malformed()
+}
+
+function list(value: unknown): unknown[] {
+  if (value === undefined) return []
+  if (Array.isArray(value) && value.length <= 256) return value
+  throw malformed()
 }
 
 function oneOf<const T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -69,15 +90,15 @@ export function checkPasskeyRequest(origin: string, raw: unknown): NativePasskey
   const type = oneOf(input.type, ['get', 'create'], 'get')
   const user = input.user as Record<string, unknown> | undefined
 
-  if (type === 'create' && (typeof user?.name !== 'string' || !user.name))
-    throw new PasskeyRefusal('TypeError', 'Malformed passkey request.')
+  if (type === 'create' && !user?.name) throw malformed()
 
   return {
     type,
     origin,
     rpId: relyingParty(host, input.rpId),
-    challenge: bytes(input.challenge),
-    credentialIds: Array.isArray(input.credentialIds) ? input.credentialIds.map(bytes) : [],
+    challenge: bytes(input.challenge, 4096),
+    // 1023 and 64 bytes are WebAuthn's own limits for a credential and a user ID.
+    credentialIds: list(input.credentialIds).map((each) => bytes(each, 1023)),
     userVerification: oneOf(input.userVerification, PREFERENCES, 'preferred'),
     attachment:
       input.attachment === 'platform' || input.attachment === 'cross-platform'
@@ -88,13 +109,11 @@ export function checkPasskeyRequest(origin: string, raw: unknown): NativePasskey
     user:
       type === 'create' && user
         ? {
-            id: bytes(user.id),
-            name: String(user.name),
-            displayName: typeof user.displayName === 'string' ? user.displayName : '',
+            id: bytes(user.id, 64),
+            name: text(user.name),
+            displayName: text(user.displayName ?? ''),
           }
         : undefined,
-    algorithms: Array.isArray(input.algorithms)
-      ? input.algorithms.filter((each): each is number => Number.isSafeInteger(each))
-      : [],
+    algorithms: list(input.algorithms).filter((each): each is number => Number.isSafeInteger(each)),
   }
 }

@@ -36,7 +36,19 @@ static void Fail(NSString* name, NSString* message) {
   Finish(@{@"error" : @{@"name" : name, @"message" : message}});
 }
 
-API_AVAILABLE(macos(13.5))
+static id current;
+
+API_AVAILABLE(macos(14.4))
+static BOOL Roaming(id result) {
+  ASAuthorizationPublicKeyCredentialAttachment attachment = ASAuthorizationPublicKeyCredentialAttachmentPlatform;
+  if ([result isKindOfClass:[ASAuthorizationPlatformPublicKeyCredentialRegistration class]])
+    attachment = static_cast<ASAuthorizationPlatformPublicKeyCredentialRegistration*>(result).attachment;
+  if ([result isKindOfClass:[ASAuthorizationPlatformPublicKeyCredentialAssertion class]])
+    attachment = static_cast<ASAuthorizationPlatformPublicKeyCredentialAssertion*>(result).attachment;
+  return attachment == ASAuthorizationPublicKeyCredentialAttachmentCrossPlatform;
+}
+
+API_AVAILABLE(macos(14.4))
 @interface NuphosPasskeys
     : NSObject <ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding>
 @property(strong) ASAuthorizationController* controller;
@@ -51,7 +63,7 @@ API_AVAILABLE(macos(13.5))
 
 - (void)authorizationController:(ASAuthorizationController*)controller
     didCompleteWithAuthorization:(ASAuthorization*)authorization {
-  if (controller != self.controller) return;
+  if (self != current) return;
   id result = authorization.credential;
   BOOL securityKey =
       [result isKindOfClass:[ASAuthorizationSecurityKeyPublicKeyCredentialRegistration class]] ||
@@ -60,7 +72,8 @@ API_AVAILABLE(macos(13.5))
   NSMutableDictionary* body = [@{
     @"id" : Encode(credential.credentialID),
     @"clientDataJSON" : Encode(credential.rawClientDataJSON),
-    @"attachment" : securityKey ? @"cross-platform" : @"platform",
+    // A passkey used from a phone is a platform credential with a cross-platform attachment.
+    @"attachment" : securityKey || Roaming(result) ? @"cross-platform" : @"platform",
   } mutableCopy];
   if ([result conformsToProtocol:@protocol(ASAuthorizationPublicKeyCredentialRegistration)]) {
     id<ASAuthorizationPublicKeyCredentialRegistration> registration = result;
@@ -76,7 +89,7 @@ API_AVAILABLE(macos(13.5))
 }
 
 - (void)authorizationController:(ASAuthorizationController*)controller didCompleteWithError:(NSError*)error {
-  if (controller != self.controller) return;
+  if (self != current) return;
   // 1006 is ASAuthorizationErrorMatchedExcludedCredential, absent from older SDKs.
   Fail(error.code == 1006 ? @"InvalidStateError" : @"NotAllowedError",
        @"The operation either timed out or was not allowed.");
@@ -84,9 +97,7 @@ API_AVAILABLE(macos(13.5))
 
 @end
 
-static id current;
-
-API_AVAILABLE(macos(13.5))
+API_AVAILABLE(macos(14.4))
 static NSArray<ASAuthorizationRequest*>* Requests(NSDictionary* input) {
   NSString* rpId = input[@"rpId"];
   NSData* challenge = Decode(input[@"challenge"]);
@@ -141,7 +152,7 @@ static NSArray<ASAuthorizationRequest*>* Requests(NSDictionary* input) {
     ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest* request =
         [platform createCredentialRegistrationRequestWithClientData:clientData name:user[@"name"] userID:userID];
     request.userVerificationPreference = input[@"userVerification"];
-    if (@available(macOS 14.4, *)) request.excludedCredentials = platformIds;
+    request.excludedCredentials = platformIds;
     [requests addObject:request];
   }
   if (useKey) {
@@ -156,24 +167,30 @@ static NSArray<ASAuthorizationRequest*>* Requests(NSDictionary* input) {
     request.userVerificationPreference = input[@"userVerification"];
     request.residentKeyPreference = input[@"residentKey"];
     request.attestationPreference = input[@"attestation"];
-    if (@available(macOS 14.4, *)) request.excludedCredentials = keyIds;
+    request.excludedCredentials = keyIds;
     [requests addObject:request];
   }
   return requests;
 }
 
-API_AVAILABLE(macos(13.5))
+API_AVAILABLE(macos(14.4))
 static void Perform(NuphosPasskeys* passkeys, NSDictionary* input) {
   if (current != passkeys) return;
-  NSArray<ASAuthorizationRequest*>* requests = Requests(input);
-  if (!requests.count) {
-    Fail(@"NotSupportedError", @"No supported authenticator for this request.");
-    return;
+  // The request carries a page's values, and an uncaught exception would end the app.
+  @try {
+    NSArray<ASAuthorizationRequest*>* requests = Requests(input);
+    if (!requests.count) {
+      Fail(@"NotSupportedError", @"No supported authenticator for this request.");
+      return;
+    }
+    passkeys.controller = [[ASAuthorizationController alloc] initWithAuthorizationRequests:requests];
+    passkeys.controller.delegate = passkeys;
+    passkeys.controller.presentationContextProvider = passkeys;
+    [passkeys.controller performRequests];
+  } @catch (NSException* exception) {
+    NSLog(@"[passkeys] request failed: %@", exception);
+    Fail(@"NotAllowedError", @"The passkey request failed.");
   }
-  passkeys.controller = [[ASAuthorizationController alloc] initWithAuthorizationRequests:requests];
-  passkeys.controller.delegate = passkeys;
-  passkeys.controller.presentationContextProvider = passkeys;
-  [passkeys.controller performRequests];
 }
 
 static void CallJS(napi_env env, napi_value callback, void*, void* data) {
@@ -189,7 +206,7 @@ static void CallJS(napi_env env, napi_value callback, void*, void* data) {
 
 static napi_value Supported(napi_env env, napi_callback_info) {
   bool supported = false;
-  if (@available(macOS 13.5, *)) {
+  if (@available(macOS 14.4, *)) {
     SecTaskRef task = SecTaskCreateFromSelf(nullptr);
     if (task) {
       CFTypeRef value = SecTaskCopyValueForEntitlement(
@@ -228,8 +245,12 @@ static napi_value Request(napi_env env, napi_callback_info info) {
   if (napi_create_threadsafe_function(env, args[2], nullptr, name, 1, 1, nullptr, nullptr, nullptr, CallJS,
                                       &reply) != napi_ok)
     return nullptr;
+  if (![input isKindOfClass:[NSDictionary class]]) {
+    Fail(@"NotAllowedError", @"The passkey request failed.");
+    return nullptr;
+  }
 
-  if (@available(macOS 13.5, *)) {
+  if (@available(macOS 14.4, *)) {
     NuphosPasskeys* passkeys = [[NuphosPasskeys alloc] init];
     passkeys.window = (*reinterpret_cast<NSView* __unsafe_unretained*>(handle)).window;
     current = passkeys;
@@ -248,13 +269,13 @@ static napi_value Request(napi_env env, napi_callback_info info) {
       Perform(passkeys, input);
     }
   } else {
-    Fail(@"NotSupportedError", @"Passkeys need macOS 13.5 or later.");
+    Fail(@"NotSupportedError", @"Passkeys need macOS 14.4 or later.");
   }
   return nullptr;
 }
 
 static napi_value Cancel(napi_env, napi_callback_info) {
-  if (@available(macOS 13.5, *)) {
+  if (@available(macOS 14.4, *)) {
     ASAuthorizationController* controller = static_cast<NuphosPasskeys*>(current).controller;
     current = nil;
     [controller cancel];

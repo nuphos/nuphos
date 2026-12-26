@@ -15,18 +15,35 @@ function page() {
       return Promise.resolve('chromium')
     }
 
-    create() {
+    create(_options?: unknown) {
       return Promise.resolve('chromium')
     }
   }
   const PublicKeyCredential = function () {}
-  const AuthenticatorAssertionResponse = function () {}
+  // Like the real prototypes, members the reply does not set throw on an object we made.
+  const illegal = () => {
+    throw new TypeError('Illegal invocation')
+  }
+  const native = (...keys: string[]) => {
+    const type = function () {}
+
+    for (const key of keys) Object.defineProperty(type.prototype, key, { get: illegal })
+
+    return type
+  }
+  const AuthenticatorAssertionResponse = native('userHandle')
+  const AuthenticatorAttestationResponse = native(
+    'getAuthenticatorData',
+    'getPublicKey',
+    'getPublicKeyAlgorithm',
+  )
 
   return {
     chromium,
     navigator: { credentials: new Container() },
     PublicKeyCredential,
     AuthenticatorAssertionResponse,
+    AuthenticatorAttestationResponse,
   }
 }
 
@@ -67,6 +84,30 @@ test('an assertion comes back as the credential a page expects', async () => {
   assert.deepEqual([...new Uint8Array(result.response.signature)], [10, 11, 12])
   assert.equal(result.toJSON().response.signature, 'CgsM')
   assert.equal(target.chromium.length, 0)
+})
+
+test('members the reply does not carry read as absent instead of throwing', async () => {
+  const target = page()
+  let credential: Record<string, unknown> = { authenticatorData: 'BwgJ', signature: 'CgsM' }
+
+  bridgeNativePasskeys(
+    () =>
+      Promise.resolve({
+        credential: { id: 'BAUG', attachment: 'platform', clientDataJSON: 'e30', ...credential },
+      }),
+    () => {},
+    target,
+  )
+  const read = async (method: 'get' | 'create') =>
+    ((await target.navigator.credentials[method](options)) as unknown as { response: object })
+      .response as Record<string, unknown>
+
+  assert.equal((await read('get')).userHandle, null)
+  credential = { attestationObject: 'BwgJ' }
+  const registration = await read('create')
+
+  for (const key of ['getAuthenticatorData', 'getPublicKey', 'getPublicKeyAlgorithm'])
+    assert.equal(registration[key], undefined)
 })
 
 test("a refusal rejects with the browser's error, and an abort cancels the sheet", async () => {

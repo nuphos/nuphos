@@ -18,6 +18,6 @@ The script skips compilation on Linux and Windows. At runtime the main-process l
 
 `passkeys.mm` runs the in-app browser's WebAuthn requests through `ASAuthorization`, so pages can use passkeys kept in Apple Passwords. It is built and packaged like the gesture bridge above.
 
-It reports itself as supported only on macOS 13.5 or later **and** when the running app holds Apple's managed `com.apple.developer.web-browser.public-key-credential` entitlement. Without it the browser behaves as before and shows the "waiting for a passkey" notice.
+It reports itself as supported only on macOS 14.4 or later **and** when the running app holds Apple's managed `com.apple.developer.web-browser.public-key-credential` entitlement. Without it the browser behaves as before and shows the "waiting for a passkey" notice.
 
 Enabling the entitlement needs all of the following in one change: the entitlement in `build/entitlements.mac.plist` (never in `entitlements.mac.inherit.plist`, which signs the helper binaries), `com.apple.application-identifier` beside it, and a Developer ID provisioning profile that grants both (`build.mac.provisioningProfile`). Without a matching profile macOS refuses to launch the app.

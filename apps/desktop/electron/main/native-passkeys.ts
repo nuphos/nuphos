@@ -36,7 +36,7 @@ const refused = (name: string, message: string): PasskeyReply => ({ error: { nam
 export function serveNativePasskeys(browserSession: Session, native = load()): void {
   const supported = native?.supported() === true
   // macOS shows one passkey sheet at a time.
-  let pending: { contents: WebContents; id: number } | null = null
+  let pending: { contents: WebContents; id: number; cancel: () => void } | null = null
 
   ipcMain.on('browser-passkey:native', (event) => {
     event.returnValue = supported && event.sender.session === browserSession
@@ -44,7 +44,7 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
   if (!native || !supported) return
 
   ipcMain.on('browser-passkey:native-abort', (event, id: unknown) => {
-    if (pending?.contents === event.sender && pending.id === id) native.cancel()
+    if (pending?.contents === event.sender && pending.id === id) pending.cancel()
   })
   ipcMain.handle('browser-passkey:native-request', (event, id: unknown, raw: unknown) => {
     const contents = event.sender
@@ -56,6 +56,9 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
       return refused('NotAllowedError', 'Passkeys are not available here.')
     if (!frame || frame !== contents.mainFrame)
       return refused('NotAllowedError', 'Passkeys are not available in frames.')
+    // A tab nobody is looking at must not put a system sheet over the window.
+    if (!window.isFocused() || !contents.isFocused())
+      return refused('NotAllowedError', 'The page needs focus to use a passkey.')
     if (pending) return refused('NotAllowedError', 'A passkey request is already pending.')
     let request: string
 
@@ -67,20 +70,28 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
     }
 
     return new Promise<PasskeyReply>((resolve) => {
-      // A page that leaves or closes takes its request with it.
-      const leave = () => native.cancel()
+      let settled = false
       const finish = (reply: PasskeyReply) => {
+        if (settled) return
+        settled = true
         pending = null
-        contents.off('did-navigate', leave)
-        contents.off('destroyed', leave)
+        contents.off('did-navigate', cancel)
+        contents.off('destroyed', cancel)
         resolve(reply)
       }
+      // Settles at once, so the page's next request is not refused while the sheet closes.
+      // A page that leaves or closes takes its request with it.
+      const cancel = () => {
+        native.cancel()
+        finish(refused('NotAllowedError', 'The operation was cancelled.'))
+      }
 
-      pending = { contents, id }
-      contents.on('did-navigate', leave)
-      contents.on('destroyed', leave)
+      pending = { contents, id, cancel }
+      contents.on('did-navigate', cancel)
+      contents.on('destroyed', cancel)
       try {
         native.request(window.getNativeWindowHandle(), request, (reply) => {
+          // A cancelled request answers late; that answer finds it settled.
           finish(JSON.parse(reply) as PasskeyReply)
         })
       } catch (error) {

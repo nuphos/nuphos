@@ -35,6 +35,29 @@ test('a malformed request is refused before it reaches native code', () => {
     assert.throws(() => checkPasskeyRequest('https://example.com', raw), { name: 'TypeError' })
 })
 
+test('values the native module cannot take are refused', () => {
+  const user = { id: 'AQID', name: 'a', displayName: 'A' }
+
+  for (const change of [
+    { challenge: 'A' },
+    { credentialIds: Array.from({ length: 257 }, () => 'AQID') },
+    { user: { ...user, id: 'A'.repeat(87) } },
+    { user: { ...user, name: '\ud800' } },
+    { user: { ...user, displayName: 'a'.repeat(1025) } },
+  ])
+    assert.throws(
+      () =>
+        checkPasskeyRequest('https://example.com', {
+          type: 'create',
+          challenge: 'AQID',
+          user,
+          ...change,
+        }),
+      { name: 'TypeError' },
+      JSON.stringify(change).slice(0, 60),
+    )
+})
+
 test('helper binaries are never signed with a restricted entitlement', () => {
   const inherit = readFileSync(
     new URL('../../build/entitlements.mac.inherit.plist', import.meta.url),

@@ -9,24 +9,8 @@ import { watchPasskeyRequests } from './browser-preload/passkey-requests'
 
 contextBridge.executeInMainWorld({ func: addChromeObject })
 
-// A signed macOS build with Apple's browser entitlement serves passkeys itself.
-const native =
-  process.platform === 'darwin' && ipcRenderer.sendSync('browser-passkey:native') === true
-
-if (native) {
-  contextBridge.executeInMainWorld({
-    func: bridgeNativePasskeys,
-    args: [
-      (id: number, request: unknown) =>
-        ipcRenderer.invoke('browser-passkey:native-request', id, request),
-      (id: number) => {
-        ipcRenderer.send('browser-passkey:native-abort', id)
-      },
-    ],
-  })
-}
 // Windows shows its own passkey window; elsewhere a request waits with nothing on screen.
-else if (process.platform !== 'win32') {
+if (process.platform !== 'win32') {
   const cancel = contextBridge.executeInMainWorld({
     func: watchPasskeyRequests,
     args: [
@@ -38,5 +22,20 @@ else if (process.platform !== 'win32') {
 
   ipcRenderer.on('browser-passkey:cancel', (_event, id: number) => {
     cancel(id)
+  })
+}
+
+// A signed macOS build with Apple's browser entitlement serves passkeys itself. This wraps the
+// watcher above, which still sees the requests left to Chromium.
+if (process.platform === 'darwin' && ipcRenderer.sendSync('browser-passkey:native') === true) {
+  contextBridge.executeInMainWorld({
+    func: bridgeNativePasskeys,
+    args: [
+      (id: number, request: unknown) =>
+        ipcRenderer.invoke('browser-passkey:native-request', id, request),
+      (id: number) => {
+        ipcRenderer.send('browser-passkey:native-abort', id)
+      },
+    ],
   })
 }

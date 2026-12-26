@@ -93,6 +93,14 @@ export function bridgeNativePasskeys(
     const json: Record<string, unknown> = { clientDataJSON: result.clientDataJSON }
     const values: Record<string, unknown> = { clientDataJSON: decode(result.clientDataJSON) }
 
+    const registration = result.attestationObject !== undefined
+
+    // A property left off would reach the prototype's native getter or method, which throws
+    // "Illegal invocation" on an object we made. Shadow what the reply does not carry.
+    if (registration)
+      for (const key of ['getAuthenticatorData', 'getPublicKey', 'getPublicKeyAlgorithm'])
+        values[key] = undefined
+    else values.userHandle = null
     for (const key of [
       'authenticatorData',
       'signature',
@@ -105,8 +113,6 @@ export function bridgeNativePasskeys(
       json[key] = value
       values[key] = decode(value)
     }
-    const registration = result.attestationObject !== undefined
-
     if (registration) {
       json.transports = result.transports ?? []
       values.getTransports = () => [...(result.transports ?? [])]
@@ -160,7 +166,7 @@ export function bridgeNativePasskeys(
       const publicKey = options?.publicKey
 
       // Autofill requests stay with Chromium, as does `appid` (old U2F keys), which the
-      // bridge does not carry.
+      // bridge does not carry; `watchPasskeyRequests`, installed first, covers those.
       if (!publicKey || options.mediation === 'conditional' || publicKey.extensions?.appid)
         return native.call(this, options)
       const signal = options.signal
