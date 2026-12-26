@@ -13,6 +13,7 @@ import { VaultSection } from './VaultSection'
 import { WebhooksSection } from './WebhooksSection'
 
 import type { AtlasTeam, UserInfo } from '../../types'
+import type { InstructionScope } from '../../types/instructions'
 import type { ReactNode } from 'react'
 
 type SectionProps = {
@@ -23,6 +24,8 @@ type SectionProps = {
   onTeamRemoved: (teamId: string) => void
   onSignOut: () => void
   onOpenConversation?: (sessionId: string) => void
+  /** Which Instructions tab opens first. */
+  instructionsScope?: InstructionScope
 }
 
 const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
@@ -34,9 +37,10 @@ const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
       onTeamRemoved={onTeamRemoved}
     />
   ),
-  'workspace.instructions': ({ team }) => <InstructionsSection team={team} scope="team" />,
+  'workspace.instructions': ({ team, instructionsScope }) => (
+    <InstructionsSection team={team} initialScope={instructionsScope} />
+  ),
   'workspace.webhooks': ({ team }) => <WebhooksSection team={team} />,
-  'preferences.instructions': ({ team }) => <InstructionsSection team={team} scope="personal" />,
   'preferences.localSetup': ({ team }) => <LocalSetupSection team={team} />,
   'account.profile': ({ user, onSignOut, onUserUpdated }) => (
     <ProfileSection user={user} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />

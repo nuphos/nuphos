@@ -10,6 +10,7 @@ import { composerScenario } from '../composer-scenario.ts'
 import { fallbackScenarios } from '../fallback-scenarios.ts'
 import { formScenario } from '../form-scenario.ts'
 import { installScenarios } from '../install-scenarios.ts'
+import { instructionsSettingsScenarios } from '../instructions-settings-scenarios.ts'
 import { mcpAgentTokenScenarios } from '../mcp-agent-token-scenarios.ts'
 import { mcpRefusalScenarios } from '../mcp-refusal-scenarios.ts'
 import { mcpScenarios } from '../mcp-scenarios.ts'
@@ -36,6 +37,7 @@ chain('2b', [
   ...mcpScenarios,
   ...mcpRefusalScenarios,
   ...skillScenarios,
+  ...instructionsSettingsScenarios,
   ...approvalFeedbackScenarios,
   approvalInboxScenario,
   threadModeScenario,

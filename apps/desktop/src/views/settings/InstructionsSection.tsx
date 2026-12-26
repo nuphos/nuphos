@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -18,11 +19,10 @@ import type { Instruction, InstructionScope } from '../../types/instructions'
 
 const GROUPS: Record<
   InstructionScope,
-  { title: string; header: string; headerDescription: string; description: string }
+  { title: string; headerDescription: string; description: string }
 > = {
   team: {
     title: t('Team'),
-    header: t('Instructions'),
     headerDescription: t(
       'Standing guidance every new Bot and task in this team follows, like CLAUDE.md or AGENTS.md. Applies to all of them, including Slack, Discord, and trigger runs.',
     ),
@@ -30,7 +30,6 @@ const GROUPS: Record<
   },
   personal: {
     title: t('Personal'),
-    header: t('Personal instructions'),
     headerDescription: t(
       'Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.',
     ),
@@ -40,11 +39,12 @@ const GROUPS: Record<
 
 export function InstructionsSection({
   team,
-  scope,
+  initialScope = 'team',
 }: {
   team: AtlasTeam | undefined
-  scope: InstructionScope
+  initialScope?: InstructionScope
 }) {
+  const [scope, setScope] = useState<InstructionScope>(initialScope)
   const { listing, loading, failed, refresh } = useInstructions(team?.id)
   const admin = useAdminName(team?.id, Boolean(listing && !listing.canManageTeam))
   const [editor, setEditor] = useState<InstructionEditorTarget | null>(null)
@@ -91,7 +91,25 @@ export function InstructionsSection({
 
   return (
     <div>
-      <SectionHeader title={GROUPS[scope].header} description={GROUPS[scope].headerDescription} />
+      <SectionHeader title={t('Instructions')} description={GROUPS[scope].headerDescription} />
+      <div className="mb-4 flex items-center gap-1">
+        {(Object.keys(GROUPS) as InstructionScope[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={scope === option}
+            onClick={() => setScope(option)}
+            className={clsx(
+              'rounded-full px-2.5 py-1 text-[12px] transition-colors',
+              scope === option
+                ? 'bg-surface-sunken text-main'
+                : 'text-tertiary hover:text-secondary',
+            )}
+          >
+            {GROUPS[option].title}
+          </button>
+        ))}
+      </div>
       {loading && !listing && (
         <div aria-busy="true" className="space-y-3">
           <div className="h-16 animate-pulse rounded-xl bg-state-selected" />
