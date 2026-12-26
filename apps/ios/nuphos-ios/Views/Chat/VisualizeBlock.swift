@@ -19,6 +19,8 @@ extension EnvironmentValues {
 /// load or its renderer stops, `fallback` (the code) takes its place.
 struct VisualizeBlock<Fallback: View>: View {
     let html: String
+    /// A link tapped on the page. Absent, Nuphos pages open in the app and anything else leaves.
+    var onLink: ((URL) -> Void)?
     @ViewBuilder let fallback: () -> Fallback
 
     @Environment(\.colorScheme) private var colorScheme
@@ -32,11 +34,15 @@ struct VisualizeBlock<Fallback: View>: View {
             fallback()
         } else {
             VisualizeWebView(html: html, dark: colorScheme == .dark, height: $height, failed: $failed,
-                             onPrompt: { prompt?($0) }, onOpen: { openURL($0) })
+                             onPrompt: { prompt?($0) }, onOpen: { onLink?($0) ?? open(link: $0) })
                 .frame(height: height)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("visualize-block")
         }
+    }
+
+    private func open(link url: URL) {
+        if !PushNotifications.shared.open(url) { openURL(url) }
     }
 }
 

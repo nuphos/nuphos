@@ -98,7 +98,7 @@ struct AssistantMarkdown: View {
     /// A finished page runs in a sandboxed web view; where it cannot, or fails, it stays the code it was.
     @ViewBuilder private func visualization(_ html: String) -> some View {
         #if canImport(UIKit)
-        VisualizeBlock(html: html) { markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0) }
+        VisualizeBlock(html: html, onLink: onLink) { markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0) }
         #else
         markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0)
         #endif
