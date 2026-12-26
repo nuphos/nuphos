@@ -21,17 +21,18 @@ import { Button } from '../../ui/button'
 import {
   openDocxPreview,
   openFilePreview,
+  openPdfPreview,
   openSpreadsheetPreview,
   prefetchFilePreview,
 } from './filePreview'
-import { formatTransferBytes } from './transferDownloads'
+import { formatTransferBytes, viewerKind } from './transferDownloads'
 
 import type { FileTransferGroup } from '../../../types'
 import type { LucideIcon } from 'lucide-react'
 
 // One file: type tile, name, "PDF · 237.9 KB", and its actions. Rows in a group
 // get icon-only buttons so a long list doesn't repeat "Download". An HTML,
-// Markdown or XLSX file opens beside the chat when its row is clicked: the tile
+// Markdown, XLSX, DOCX or PDF file opens beside the chat when its row is clicked: the tile
 // and name are one button whose hit area spans the row, and Download sits above
 // it, so no control is nested in another.
 const PREFETCH_ON_SHOW_BYTES = 256 * 1024
@@ -49,7 +50,7 @@ export function FileRow({
   compact: boolean
   busy: string | null
   onDownload: () => void
-  /** Where the file resolves, to open it in the dock; HTML, Markdown and XLSX files use it. */
+  /** Where the file resolves, to open it in the dock; HTML, Markdown, XLSX, DOCX and PDF files use it. */
   preview?: { teamId: string; groupId: string; channelId?: string }
 }) {
   const [previewing, setPreviewing] = useState(false)
@@ -57,8 +58,9 @@ export function FileRow({
   const ready = !expired && f.status === 'ready' && Boolean(preview)
   const spreadsheet = ready && isXlsxFile(f.fileName, f.contentType)
   const docx = ready && !spreadsheet && isDocxFile(f.fileName, f.contentType)
-  const text = ready && !spreadsheet && !docx && filePreviewKind(f.fileName) !== null
-  const canPreview = text || spreadsheet || docx
+  const pdf = ready && viewerKind(f.fileName, f.contentType) === 'pdf'
+  const text = ready && !spreadsheet && !docx && !pdf && filePreviewKind(f.fileName) !== null
+  const canPreview = text || spreadsheet || docx || pdf
   const source = text && preview ? { ...preview, fileId: f.id } : null
   const prefetch = () => {
     if (source) prefetchFilePreview(source)
@@ -69,6 +71,11 @@ export function FileRow({
     if (!preview || previewing) return
     if (spreadsheet) {
       openSpreadsheetPreview({ ...preview, fileId: f.id, fileName: f.fileName, size: f.size })
+
+      return
+    }
+    if (pdf) {
+      openPdfPreview({ ...preview, fileId: f.id, fileName: f.fileName, size: f.size })
 
       return
     }

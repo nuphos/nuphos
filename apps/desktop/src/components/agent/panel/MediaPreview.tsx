@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { FileText, Play } from 'lucide-react'
+import { FileText, Loader2, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../../api'
@@ -132,7 +132,14 @@ export function VideoThumb({
 }
 
 /** Where a PDF's bytes live: the group's file record, not its presigned link. */
-export type PdfSource = { teamId: string; groupId: string; fileId: string; size: number | null }
+export type PdfSource = {
+  teamId: string
+  groupId: string
+  fileId: string
+  /** Set for a channel's file, so the read resolves through the channel's authorization. */
+  channelId?: string
+  size: number | null
+}
 
 /**
  * A PDF in a frame of its own, over a blob of bytes the main process read.
@@ -149,8 +156,17 @@ export type PdfSource = { teamId: string; groupId: string; fileId: string; size:
  * a file the agent chose. The bytes are wrapped as `application/pdf` so the type
  * is certain whoever wrote them.
  */
-export function PdfFrame({ source, name }: { source: PdfSource; name: string }) {
-  const { teamId, groupId, fileId, size } = source
+export function PdfFrame({
+  source,
+  name,
+  docked = false,
+}: {
+  source: PdfSource
+  name: string
+  /** In the dock, on the page's own background, not in the lightbox over its dark backdrop. */
+  docked?: boolean
+}) {
+  const { teamId, groupId, fileId, channelId, size } = source
   // A size the record already rules out is failed from the start, never read.
   const tooBig = size !== null && size > PDF_PREVIEW_BYTES_MAX
   const [blob, setBlob] = useState<string | null>(null)
@@ -161,7 +177,15 @@ export function PdfFrame({ source, name }: { source: PdfSource; name: string }) 
     let active = true
     let made: string | undefined
 
-    void api.fileTransferReadOne({ teamId, groupId, fileId, maxBytes: PDF_PREVIEW_BYTES_MAX }).then(
+    const read = {
+      teamId,
+      groupId,
+      fileId,
+      ...(channelId ? { channelId } : {}),
+      maxBytes: PDF_PREVIEW_BYTES_MAX,
+    }
+
+    void api.fileTransferReadOne(read).then(
       (bytes) => {
         if (!active) return
         if (!bytes) {
@@ -184,19 +208,40 @@ export function PdfFrame({ source, name }: { source: PdfSource; name: string }) 
       active = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [teamId, groupId, fileId, size, tooBig])
+  }, [teamId, groupId, fileId, channelId, size, tooBig])
 
   if (failed)
     return (
-      <span role="status" className="text-[13px] text-white/80">
+      <span
+        role="status"
+        className={clsx('text-[13px]', docked ? 'p-4 text-tertiary' : 'text-white/80')}
+      >
         {t('Preview unavailable')}
       </span>
     )
 
   if (blob)
     return (
-      <iframe src={blob} title={name} className="h-full w-full rounded-lg bg-white shadow-2xl" />
+      <iframe
+        src={blob}
+        title={name}
+        className={clsx('h-full w-full bg-white', !docked && 'rounded-lg shadow-2xl')}
+      />
     )
 
-  return <span role="status" aria-label={t('Loading {name}', { name })} />
+  // The read can take a while for a large file, so the wait is shown: a spinner
+  // and the file's name, in the colour the failure line above already uses on
+  // each surface (white on the dark lightbox, tertiary on the right panel).
+  return (
+    <span
+      role="status"
+      className={clsx(
+        'flex max-w-full items-center gap-2 text-[13px]',
+        docked ? 'p-4 text-tertiary' : 'text-white/80',
+      )}
+    >
+      <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
+      <span className="truncate">{t('Loading {name}', { name })}</span>
+    </span>
+  )
 }
