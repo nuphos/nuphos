@@ -1,6 +1,6 @@
 import { logEvent } from '@/lib/observability'
 
-/** Runs one step before listening and logs its time, so a slow start names its step. */
+/** Runs one startup step and logs its time, so a slow start names its step. */
 export async function startupStep<T>(step: string, run: () => Promise<T>): Promise<T> {
   const startedAt = performance.now()
   const result = await run()

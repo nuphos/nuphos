@@ -14,10 +14,7 @@ import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import {
-  conversationAutoArchive,
-  restoreStrandedBotChats,
-} from '@/lib/agent/conversation-auto-archive'
+import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -104,7 +101,6 @@ if (cancelledPlans > 0) {
   logEvent('info', 'backend.migration.agent_plans_cancelled', { plans: cancelledPlans })
 }
 
-await startupStep('stranded_bot_chats', restoreStrandedBotChats)
 await startupStep('personal_token_expiry', backfillPersonalTokenExpiry)
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.

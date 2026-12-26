@@ -29,6 +29,8 @@ useDb({
   db: (() => ({
     collection: () => ({
       find: () => ({ toArray: async () => triggers }),
+      countDocuments: async (filter: { _id: ObjectId }) =>
+        triggers.filter(({ _id }) => _id.equals(filter._id)).length,
       findOne: async ({ _id }: { _id: ObjectId }) => {
         fired.add(_id.toString())
 
