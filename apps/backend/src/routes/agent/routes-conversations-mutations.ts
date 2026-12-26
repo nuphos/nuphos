@@ -26,6 +26,7 @@ import { shownTitle } from '@/lib/secrets/shown-text'
 import { isTranscriptSyncBlockedBySlackBinding } from './chat-slack-bound'
 import { hydrateStoredPrefix } from './chat-validate'
 import { credentialAccessResponse } from './credential-access'
+import { requestedCredentialAccess } from './credential-requested'
 import { resolveAgentCredentialAccess } from './credential-resolve'
 import { agent } from './router'
 import {
@@ -245,6 +246,20 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     importing && !existing && instance && requestedWorkspace
       ? { kind: 'folder' as const, path: requestedWorkspace.path, runtimeId: instance.id }
       : undefined
+  // Full Access and more connections are its person's to give: a task or agent token imports a
+  // session without the first, and may only ask for fewer of the second.
+  const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const credentialAccess =
+    importing && !existing
+      ? await requestedCredentialAccess({
+          selection: body.credentialAccess,
+          fromAgent,
+          conversation: existing,
+          ownerUserId: userId,
+          teamId,
+          userId,
+        })
+      : undefined
   const { isNew } = await syncConversationTranscript({
     sessionId,
     userId,
@@ -257,11 +272,10 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     runtimeId: instance?.id,
     runtimeLabel: instance?.label,
     workspace,
+    credentialAccess,
   })
 
   if (importing && isNew && requestedPermissionMode) {
-    // Full Access is its person's to give: a task or agent token imports a session without it.
-    const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
     const bypass = requestedPermissionMode === 'bypass' && !fromAgent
 
     await initializeSessionBypass(sessionId, userId, bypass)
