@@ -52,7 +52,7 @@ export function requestOnce(
         resolve(build())
       } catch (error) {
         request.abort()
-        reject(error as Error)
+        reject(error instanceof Error ? error : new Error(String(error)))
       }
     }
 
