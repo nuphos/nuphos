@@ -49,6 +49,12 @@ export function gcloudCredentials(env: NodeJS.ProcessEnv): string | undefined {
 /** Google Cloud's rules for a project ID, and a location such as `global` or `eu`. */
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u
 const LOCATION = /^[a-z][a-z0-9-]{1,62}$/u
+/** `global` and the `us` and `eu` multi-regions have hosts of their own. */
+const HOSTS = new Map([
+  ['global', 'aiplatform.googleapis.com'],
+  ['us', 'aiplatform.us.rep.googleapis.com'],
+  ['eu', 'aiplatform.eu.rep.googleapis.com'],
+])
 
 /** A project's Gemini Enterprise Agent Platform; its endpoint only names it, `agy` needs none. */
 export type GoogleCloud = {
@@ -63,8 +69,7 @@ export function parseGoogleCloud(value: unknown): GoogleCloud {
   const { project, location } = value as Record<string, unknown>
   const id = typeof project === 'string' ? project.trim() : ''
   const region = (typeof location === 'string' && location.trim()) || 'global'
-  const host =
-    region === 'global' ? 'aiplatform.googleapis.com' : `${region}-aiplatform.googleapis.com`
+  const host = HOSTS.get(region) ?? `${region}-aiplatform.googleapis.com`
 
   if (!PROJECT.test(id)) throw new Error('Enter the Google Cloud project ID, such as my-project.')
   if (!LOCATION.test(region)) throw new Error('Enter a location such as global, us, or eu.')
