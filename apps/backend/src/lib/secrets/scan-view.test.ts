@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, test } from 'bun:test'
 
 import { findSecretBearingContent } from '../agent/memory-native/store/shared'
@@ -11,7 +13,7 @@ import {
   redactTokenShapes,
   redactTokenShapesSync,
 } from './scan'
-import { scanView } from './scan-view'
+import { scanView, withoutHidden } from './scan-view'
 
 // [name, text around the token, token]. The hidden character goes inside the token.
 const TOKENS: [string, string, string][] = [
@@ -120,5 +122,30 @@ describe('text without secrets stays byte-identical', () => {
 
   test('text without hidden characters takes no view', () => {
     expect(scanView('plain ascii and 日本語 😀')).toBeNull()
+  })
+})
+
+// The runtime may cut a running command's output at whitespace or in its `is_break` ranges, before
+// masking sees it. A cut next to a character the view removes could split a key, so no range holds one.
+describe('where the runtime may cut a command’s output', () => {
+  test('no range holds a character the view removes', () => {
+    const source = readFileSync(
+      new URL(
+        '../../../../runtime/openab/crates/openab-core/src/acp/terminal_output.rs',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    const body = /fn is_break\(c: char\) -> bool \{(.*?)\n\}/su.exec(source)?.[1] ?? ''
+    const ranges = [...body.matchAll(/'\\u\{(\w+)\}'\.\.='\\u\{(\w+)\}'/gu)]
+    const removed: string[] = []
+
+    for (const [, from, to] of ranges) {
+      for (let code = parseInt(from!, 16); code <= parseInt(to!, 16); code++) {
+        if (withoutHidden(String.fromCodePoint(code)) === '') removed.push(code.toString(16))
+      }
+    }
+    expect(ranges.length).toBeGreaterThan(0)
+    expect(removed).toEqual([])
   })
 })

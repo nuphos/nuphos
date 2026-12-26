@@ -116,20 +116,145 @@ fn a_key_is_never_left_in_pieces_by_a_cut() {
                 .any(|w| text.contains(std::str::from_utf8(w).unwrap()))
     };
     let total = LIMIT * 2;
-    for filler in ["line\n", "word ", "nobreak_"] {
+    // Masking reads through invisible characters, so none of them is a place to cut.
+    for (hidden, filler) in [
+        "",
+        "\u{AD}",
+        "\u{200B}",
+        "\u{FE0F}",
+        "\u{FEFF}",
+        "\u{110BD}",
+        "\u{1D173}",
+        "\u{E0100}",
+    ]
+    .into_iter()
+    .flat_map(|hidden| ["line\n", "word ", "nobreak_"].map(|filler| (hidden, filler)))
+    {
+        let printed_key = format!("{}{hidden}{}", &key[..16], &key[16..]);
         // Every position at which the key can straddle either cut.
         for around in [HEAD_BYTES, total - TAIL_BYTES] {
-            for at in (around - key.len() - 8..around + 8).step_by(1) {
+            for at in around - printed_key.len() - 8..around + 8 {
                 for around_key in [" ", "_"] {
                     let mut printed = filler.repeat(total / filler.len() + 1);
                     printed.truncate(total);
-                    let held = format!("{around_key}{key}{around_key}");
-                    printed.replace_range(at - 1..at + key.len() + 1, &held);
+                    let held = format!("{around_key}{printed_key}{around_key}");
+                    printed.replace_range(at - 1..at + printed_key.len() + 1, &held);
                     let terminal = run(&[&printed]);
-                    assert!(!pieces_of_it(output(&terminal)), "{filler:?} at {at}");
+                    let shown = output(&terminal).replace(hidden, "");
+                    assert!(!pieces_of_it(&shown), "{hidden:?} {filler:?} at {at}");
                 }
             }
         }
+    }
+}
+
+/// Some secrets are masked only by the name in front of them.
+#[test]
+fn a_value_is_never_left_without_its_name_by_a_cut() {
+    let value = "Fak3Secr3t".repeat(4);
+    let total = LIMIT * 2;
+    let cut = total - TAIL_BYTES;
+    let aws = ["=", "=\n", ": ", "\": \"", " =\n ", "\n= ", " => "]
+        .map(|sep| format!("aws_secret_access_key{sep}"));
+    let others = [
+        "Authorization: Bearer ",
+        "Basic\n",
+        "--token ",
+        "api key ",
+        "password:\n",
+        "\"SecretAccessKey\": \"",
+        "\"SecretAccessKey\" :\"",
+        "{\"Version\":1,\"SecretAccessKey\" = ",
+    ];
+    for name in aws.into_iter().chain(others.map(String::from)) {
+        let named = format!("{name}{value}");
+        for filler in ["line\n", "word "] {
+            // Every position around the cut, and around the end of the kept start.
+            for around in [HEAD_BYTES, cut] {
+                for at in around - named.len() - 8..around + 8 {
+                    let mut printed = filler.repeat(total / filler.len() + 1);
+                    printed.truncate(total);
+                    printed.replace_range(at - 1..at + named.len() + 1, &format!(" {named} "));
+                    let terminal = run(&[&printed]);
+                    let text = output(&terminal);
+                    assert!(
+                        !text.contains(&value) || text.contains(&named),
+                        "{name:?} {filler:?} at {at}: {:?}",
+                        &text[text.find(&value).unwrap_or(0).saturating_sub(60)..][..80],
+                    );
+                    accounts_for(&terminal, &printed);
+                }
+            }
+        }
+    }
+}
+
+/// Just past the limit, what is left out can be the value alone or its name alone.
+#[test]
+fn a_value_just_past_the_limit_stays_with_its_name() {
+    let value = "Fak3Secr3t".repeat(4);
+    let name = "aws_secret_access_key=\n";
+    for before in (HEAD_BYTES - 100..HEAD_BYTES + 8).step_by(1) {
+        let mut printed = "line\n".repeat(before / 5 + 1);
+        printed.truncate(before);
+        printed.push_str(&format!("\n{name}{value}\n"));
+        printed.push_str(&"line\n".repeat((LIMIT + 60 - printed.len()) / 5));
+        let text = run(&[&printed]);
+        let text = output(&text);
+        assert!(
+            !text.contains(&value) || text.contains(&format!("{name}{value}")),
+            "at {before}"
+        );
+    }
+}
+
+#[test]
+fn a_cut_is_kept_outside_a_key_block() {
+    let body = "Qk9EWUJPRFlCT0RZ".repeat(4);
+    let total = LIMIT * 2;
+    for eol in ["\n", "\\n"] {
+        let begin = "-----BEGIN RSA PRIVATE KEY-----";
+        let end = "-----END RSA PRIVATE KEY-----";
+        let block = format!("{begin}{eol}{body}{eol}{body}{eol}{end}");
+        for around in [HEAD_BYTES, total - TAIL_BYTES] {
+            for at in around - block.len() - 8..around + 8 {
+                let mut printed = "word ".repeat(total / 5 + 1);
+                printed.truncate(total);
+                printed.replace_range(at - 1..at + block.len() + 1, &format!(" {block} "));
+                // At once, and in two parts.
+                let split = at + block.len() - 12;
+                for parts in [
+                    vec![&printed[..]],
+                    vec![&printed[..split], &printed[split..]],
+                ] {
+                    let terminal = run(&parts);
+                    let shown = output(&terminal);
+                    assert!(
+                        !shown.contains(&body[..16]) || shown.contains(&block),
+                        "{eol:?} at {at}"
+                    );
+                    accounts_for(&terminal, &printed);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_value_arriving_after_its_name_was_cut_away_is_left_out() {
+    let value = "Fak3Secr3t".repeat(4);
+    for (name, sep) in [
+        ("aws_secret_access_key=", ""),
+        ("aws_secret_access_key=\n", ""),
+        ("aws_secret_access_key: ", ""),
+        ("aws_secret_access_key\n", "= "),
+    ] {
+        let first = format!("start {}{name}", "x".repeat(LIMIT));
+        let second = format!("{sep}{value} done\n");
+        let terminal = run(&[&first, &second]);
+        assert!(!output(&terminal).contains(&value), "{name:?}");
+        assert!(output(&terminal).ends_with("done\n"));
+        accounts_for(&terminal, &format!("{first}{second}"));
     }
 }
 
