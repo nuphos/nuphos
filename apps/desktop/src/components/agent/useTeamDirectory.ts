@@ -8,6 +8,7 @@ import type { TeamDirectoryMember } from '../../api/bot-directory-types'
 export function useTeamDirectory(
   teamId: string,
   enabled = true,
+  refetchOnMount?: 'always',
 ): TeamDirectoryMember[] | undefined {
-  return useQuery({ ...teamDirectoryQuery(teamId), enabled }).data
+  return useQuery({ ...teamDirectoryQuery(teamId), enabled, refetchOnMount }).data
 }

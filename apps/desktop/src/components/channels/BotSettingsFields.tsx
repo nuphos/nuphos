@@ -227,7 +227,8 @@ export function BotSettingsFields({
 /** Whether teammates may add this Bot. Hidden until the directory says, and saved as it changes. */
 function BotPublicSetting({ teamId, bot }: { teamId: string; bot: string }) {
   const viewerId = useCurrentUser()?.id
-  const directory = useTeamDirectory(teamId)
+  // A cached list may predate the Bot, which would leave the setting out.
+  const directory = useTeamDirectory(teamId, true, 'always')
   const saved = directory
     ?.find((member) => member.id === viewerId)
     ?.bots.find((row) => row.sessionId === bot)?.public
