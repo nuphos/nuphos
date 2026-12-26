@@ -70,6 +70,7 @@ async function answerQuestion(
       requestId,
       answer: { text },
       actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+      byAgent: !ctx.principal.person,
       teamId,
     })
     recordAgentEvent({

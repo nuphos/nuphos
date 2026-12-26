@@ -48,6 +48,7 @@ agent.post('/chat', async (c) => {
   const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
   const counted = () => captureHumanChatTurn(c, body, teamId)
 
+  if (fromAgent) delete body.decisionReplyTo // Only its person's message closes a card.
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {
     await startMode(id, userId, requestedStartMode(body, c.get('principal')))
   }
@@ -79,8 +80,7 @@ agent.post('/chat', async (c) => {
   })
   const accessRequested = Object.values(requested).some(Boolean)
   const streamId = body.streamId?.trim() || randomUUID()
-  const runKey = agentRunKey(runOwnerUserId, streamId)
-  const existingRun = agentRuns.get(runKey)
+  const existingRun = agentRuns.get(agentRunKey(runOwnerUserId, streamId))
   const resumeParams = {
     requestId,
     userId,
