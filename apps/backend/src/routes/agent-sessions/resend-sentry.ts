@@ -15,6 +15,7 @@ import {
   requireSentryMemberAccess,
 } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentResendVars, AgentSentryVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
@@ -24,13 +25,16 @@ import type { MiddlewareHandler } from 'hono'
 // being bound to the team is not enough — it must also be enabled for this
 // specific conversation. See requireSelectedResendAgentCredential below and the
 // resendIntegrationIds: [] default in agent.ts.
-export const resendScoped = new Hono<{ Variables: AgentResendVars }>()
+export const resendScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/resend-integrations/:integrationId',
+  new Hono<{ Variables: AgentResendVars }>(),
+)
 
-resendScoped.use('*', requireResendIntegration())
-resendScoped.use('*', requireResendMemberAccess())
-resendScoped.use('*', requireSelectedResendAgentCredential())
+resendScoped.use(requireResendIntegration())
+resendScoped.use(requireResendMemberAccess())
+resendScoped.use(requireSelectedResendAgentCredential())
 
-resendScoped.get('/credentials', (c) => {
+resendScoped.handle('agentSessions.teams.resendIntegrations.credentials.list', (c) => {
   const agent = c.get('agent')
   const binding = c.get('resendBinding')
   const apiKey = apiKeyFromBinding(binding)
@@ -50,13 +54,16 @@ resendScoped.get('/credentials', (c) => {
   })
 })
 
-export const sentryScoped = new Hono<{ Variables: AgentSentryVars }>()
+export const sentryScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/sentry-accounts/:bindingId',
+  new Hono<{ Variables: AgentSentryVars }>(),
+)
 
-sentryScoped.use('*', requireSentryAccount())
-sentryScoped.use('*', requireSentryMemberAccess())
-sentryScoped.use('*', requireSelectedSentryAgentCredential())
+sentryScoped.use(requireSentryAccount())
+sentryScoped.use(requireSentryMemberAccess())
+sentryScoped.use(requireSelectedSentryAgentCredential())
 
-sentryScoped.get('/credentials', async (c) => {
+sentryScoped.handle('agentSessions.teams.sentryAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = c.get('sentryBinding')

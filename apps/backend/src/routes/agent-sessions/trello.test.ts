@@ -101,8 +101,8 @@ function buildApp() {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/teams/:teamId/trello-integrations/:integrationId', trelloScoped)
-  app.route('/trello-integrations/:integrationId', trelloScoped)
+  app.route('/teams/:teamId/trello-integrations/:integrationId', trelloScoped.mount())
+  app.route('/trello-integrations/:integrationId', trelloScoped.mount())
 
   return app
 }

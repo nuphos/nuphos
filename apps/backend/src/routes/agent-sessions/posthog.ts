@@ -7,17 +7,21 @@ import { parseObjectId } from '@/lib/objectid'
 import { requirePosthogIntegration, requirePosthogMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 import { posthogReconnectError } from '@/routes/posthog-integrations/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentPosthogVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
 
-export const posthogScoped = new Hono<{ Variables: AgentPosthogVars }>()
+export const posthogScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/posthog-integrations/:integrationId',
+  new Hono<{ Variables: AgentPosthogVars }>(),
+)
 
-posthogScoped.use('*', requirePosthogIntegration())
-posthogScoped.use('*', requirePosthogMemberAccess())
-posthogScoped.use('*', requireSelectedPosthogAgentCredential())
+posthogScoped.use(requirePosthogIntegration())
+posthogScoped.use(requirePosthogMemberAccess())
+posthogScoped.use(requireSelectedPosthogAgentCredential())
 
-posthogScoped.get('/credentials', async (c) => {
+posthogScoped.handle('agentSessions.teams.posthogIntegrations.credentials.list', async (c) => {
   const binding = c.get('posthogBinding')
   const { token, expiresAt } = await getPosthogAccessToken(
     parseObjectId(c.get('teamId'), 'teamId'),

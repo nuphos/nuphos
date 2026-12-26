@@ -17,17 +17,21 @@ import {
   requireLinodeAccount,
 } from '@/middleware/auth'
 import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CloudflareAccountVariables } from '@/middleware/auth'
 import type { AgentHetznerVars, AgentLinodeVars, AgentVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
 
-export const cloudflareScoped = new Hono<{ Variables: AgentVars & CloudflareAccountVariables }>()
+export const cloudflareScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/cloudflare-accounts/:accountId',
+  new Hono<{ Variables: AgentVars & CloudflareAccountVariables }>(),
+)
 
-cloudflareScoped.use('*', requireCloudflareAccount())
-cloudflareScoped.use('*', requireSelectedCloudflareAgentCredential())
+cloudflareScoped.use(requireCloudflareAccount())
+cloudflareScoped.use(requireSelectedCloudflareAgentCredential())
 
-cloudflareScoped.get('/credentials', async (c) => {
+cloudflareScoped.handle('agentSessions.cloudflareCredentials.get', async (c) => {
   // The agent calls the Cloudflare API directly, so it needs a usable bearer:
   // a short-lived OAuth access token for OAuth bindings, or the decrypted
   // scoped API token for legacy bindings.
@@ -57,12 +61,15 @@ cloudflareScoped.get('/credentials', async (c) => {
   })
 })
 
-export const linodeScoped = new Hono<{ Variables: AgentLinodeVars }>()
+export const linodeScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/linode-accounts/:accountId',
+  new Hono<{ Variables: AgentLinodeVars }>(),
+)
 
-linodeScoped.use('*', requireLinodeAccount())
-linodeScoped.use('*', requireSelectedLinodeAgentCredential())
+linodeScoped.use(requireLinodeAccount())
+linodeScoped.use(requireSelectedLinodeAgentCredential())
 
-linodeScoped.get('/credentials', (c) => {
+linodeScoped.handle('agentSessions.teams.linodeAccounts.credentials.list', (c) => {
   const agent = c.get('agent')
 
   c.header('X-Atlas-Agent', agentSubjectId(agent))
@@ -75,12 +82,15 @@ linodeScoped.get('/credentials', (c) => {
   })
 })
 
-export const hetznerScoped = new Hono<{ Variables: AgentHetznerVars }>()
+export const hetznerScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/hetzner-accounts/:accountId',
+  new Hono<{ Variables: AgentHetznerVars }>(),
+)
 
-hetznerScoped.use('*', requireHetznerAccount())
-hetznerScoped.use('*', requireSelectedHetznerAgentCredential())
+hetznerScoped.use(requireHetznerAccount())
+hetznerScoped.use(requireSelectedHetznerAgentCredential())
 
-hetznerScoped.get('/credentials', (c) => {
+hetznerScoped.handle('agentSessions.teams.hetznerAccounts.credentials.list', (c) => {
   const agent = c.get('agent')
 
   c.header('X-Atlas-Agent', agentSubjectId(agent))

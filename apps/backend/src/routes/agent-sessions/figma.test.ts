@@ -102,8 +102,8 @@ function buildApp() {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/teams/:teamId/figma-integrations/:integrationId', figmaScoped)
-  app.route('/figma-integrations/:integrationId', figmaScoped)
+  app.route('/teams/:teamId/figma-integrations/:integrationId', figmaScoped.mount())
+  app.route('/figma-integrations/:integrationId', figmaScoped.mount())
 
   return app
 }

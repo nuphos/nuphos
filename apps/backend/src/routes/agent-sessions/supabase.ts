@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireSupabaseIntegration, requireSupabaseMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SupabaseIntegrationVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -15,11 +16,14 @@ type AgentSupabaseVars = AgentVars & SupabaseIntegrationVariables
 // The only way an agent reaches Supabase: a curated tool allow-list executed
 // through Composio, after the binding ACL and the session's selection
 // (supabaseIntegrationIds defaults to []). No token leaves the backend.
-export const supabaseScoped = new Hono<{ Variables: AgentSupabaseVars }>()
+export const supabaseScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/supabase-integrations/:integrationId',
+  new Hono<{ Variables: AgentSupabaseVars }>(),
+)
 
-supabaseScoped.use('*', requireSupabaseIntegration())
-supabaseScoped.use('*', requireSupabaseMemberAccess())
-supabaseScoped.use('*', async (c, next) => {
+supabaseScoped.use(requireSupabaseIntegration())
+supabaseScoped.use(requireSupabaseMemberAccess())
+supabaseScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.supabaseIntegrationIds?.includes(c.get('supabaseIntegrationId'))) {
@@ -31,8 +35,8 @@ supabaseScoped.use('*', async (c, next) => {
   }
   await next()
 })
-supabaseScoped.post(
-  '/execute',
+supabaseScoped.handle(
+  'agentSessions.teams.supabaseIntegrations.execute.create',
   zv(
     'json',
     z

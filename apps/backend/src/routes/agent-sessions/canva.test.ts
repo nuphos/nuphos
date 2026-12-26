@@ -106,7 +106,7 @@ function execute(
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/canva-integrations/:integrationId', canvaScoped)
+  app.route('/canva-integrations/:integrationId', canvaScoped.mount())
 
   return app.request(`/canva-integrations/${BINDING.toHexString()}/execute`, {
     method: 'POST',
