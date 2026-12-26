@@ -23,16 +23,25 @@ export function agentLostSession(error: unknown): boolean {
 }
 
 /**
+ * The runtime runs a limited number of prompts per connection, which every conversation on it
+ * shares, and turns down the next one before it reaches the agent.
+ */
+const connectionFull = (error: OpenAbRpcError) =>
+  error.code === -32000 && error.message.startsWith('Too many in-flight prompts')
+
+/**
  * What a failed prompt throws. The runtime's own busy rejection means another turn won the race
- * since admission was checked. A runtime before 0.1.62 keeps prompting a session its agent lost,
- * so every later message would fail the same way: forget it, and the next one opens a new session.
+ * since admission was checked, or its connection has no room for one more. A runtime before 0.1.62
+ * keeps prompting a session its agent lost, so every later message would fail the same way: forget
+ * it, and the next one opens a new session.
  */
 export async function promptFailure(
   error: unknown,
   session: Pick<TeamSession, 'conversationId' | 'teamId' | 'openabSessionId'>,
   defaults?: RuntimeDefaults,
 ): Promise<unknown> {
-  if (error instanceof OpenAbRpcError && error.code === -32001) return refusal(error.message)
+  if (error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error)))
+    return refusal(error.message)
   // A failed write must not replace the agent's error; the next message forgets it again.
   if (agentLostSession(error))
     await forgetConversationPreviewSession(

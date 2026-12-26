@@ -170,6 +170,11 @@ test('the runtime refusing the prompt because another turn won the race is the s
   await expect(run()).rejects.toMatchObject({ status: 409, code: 'runtime_not_accepting_message' })
 })
 
+test('a connection with no room for another prompt is the same refusal, so the queue sends it again', async () => {
+  promptError = new OpenAbRpcError('Too many in-flight prompts (max 32)', -32000)
+  await expect(run()).rejects.toMatchObject({ status: 409, code: 'runtime_not_accepting_message' })
+})
+
 test('re-attaches a continuation parked on a lost output connection instead of leaving it stuck', async () => {
   sendAllowed = false
   phase = 'resume_disconnected'
