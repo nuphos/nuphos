@@ -34,6 +34,8 @@ With it on, every sign-in path ends in `401 mfa_required` instead of a session.
 `error.details.mfaToken` is a single-use challenge valid for five minutes; send
 it with a code to `POST /auth/mfa/verify` for the usual `{ token, user }`. An
 app that predates this shows the error message, which asks the user to update.
+The browser sign-in under `/auth/social` asks for the code on its own page
+instead, which posts it to `POST /auth/social/mfa`.
 
 An authenticator code is accepted once (the last accepted time step is kept),
 a recovery code is spent when used. Every attempt is counted before its code
