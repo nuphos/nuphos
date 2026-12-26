@@ -16,7 +16,8 @@ const SHOWN_CHARS = 64
 // Far above a real key. A longer run is not waited for, so the cost of re-reading it is bounded.
 const MAX_TOKEN_CHARS = 8192
 const MAX_PEM_CHARS = 16_384
-// The longest fixed opening of a token shape.
+// How far in front of a token's own characters its opening may begin. A longer opening is made of
+// those characters itself, so it is found all the same.
 const OPENING_CHARS = 12
 
 type Ending = {

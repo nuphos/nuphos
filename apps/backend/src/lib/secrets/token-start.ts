@@ -41,3 +41,15 @@ export type ArrivingToken = { source: string; body: string }
 export function arriving(openings: string[], body: string, repeat = '*'): ArrivingToken {
   return { source: opened(openings, body + repeat), body }
 }
+
+export type Shape = {
+  kind: string
+  pattern: RegExp
+  /** Capture group holding the secret; the rest of the match stays readable. */
+  group?: number
+}
+
+export type TokenShape = Shape & {
+  /** How one still arriving ends a text; null when `arriving.ts` looks for it itself. */
+  arriving: ArrivingToken | null
+}
