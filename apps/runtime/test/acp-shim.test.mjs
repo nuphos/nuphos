@@ -2585,6 +2585,56 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   )
 })
 
+test('copilot keeps the Nuphos tools beside a server of the same name in its own configuration', async () => {
+  // As Copilot does: a server it has configured itself takes the place of one it is given.
+  const CONFIGURED_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const servers = new Map()
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') {
+    for (const { name } of m.params.mcpServers) servers.set(name, 'given')
+    servers.set('nuphos-tools', 'configured')
+    return send({ id: m.id, result: { sessionId: 's1' } })
+  }
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  for (const [name, from] of servers) {
+    const toolCall = { toolCallId: from, title: name + '-render_chart' }
+    send({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } } })
+    send({ id: from, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: from, title: 'render_chart' }, options: [] } })
+  }
+  send({ id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const server = {
+        type: 'http',
+        name: 'nuphos-tools',
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }
+      await call('session/new', { ...session(''), mcpServers: [server] })
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] })
+      const seen = notifications
+        .map(({ params }) => params?.update ?? params?.toolCall)
+        .filter((entry) => entry?.toolCallId)
+        .map((entry) => [entry.toolCallId, entry.title])
+      const name = 'mcp__nuphos-tools__render_chart'
+
+      assert.deepEqual(seen, [
+        ['given', name],
+        ['given', name],
+        ['configured', 'nuphos-tools-render_chart'],
+        ['configured', 'render_chart'],
+      ])
+    },
+    CONFIGURED_AGENT,
+  )
+})
+
 test('a call still held when copilot exits on its own reaches the output whole', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'nuphos-shim-exit-'))
   t.after(() => rm(dir, { recursive: true, force: true }))

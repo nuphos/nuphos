@@ -239,10 +239,8 @@ export const PROVIDERS = {
     shared: ['.copilot'],
     instruct: null,
     serialPrompts: true,
-    refuse: (message) => {
-      copilotMcpServers(message)
-      return copilotRefusal(message)
-    },
+    refuse: copilotRefusal,
+    mcpServers: (_env, servers) => copilotMcpServers(servers),
     offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
     unsent: copilotHeldCalls,
   },
@@ -1230,7 +1228,8 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
-    spec.mcpServers?.(agentEnvironment, params.mcpServers)
+    // An agent that has another name for a server gets the list the hook returns.
+    params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
