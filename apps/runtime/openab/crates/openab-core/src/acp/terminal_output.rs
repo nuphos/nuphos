@@ -76,15 +76,17 @@ const VALUE_NAMES: [&str; 4] = [
 ];
 /// What may stand between such a name and its value, besides whitespace.
 const BETWEEN: [char; 6] = ['=', ':', '"', '\'', '\\', '>'];
-const LEFT_BYTES: usize = 64;
 
-/// Updates `left`, how the text left out so far ends: its last word, lowercased, and a space once
-/// that word has ended.
+/// Updates `left`, how far the text left out so far ends into one of `VALUE_NAMES`. It only ever
+/// holds a start of one of those names, never the text read, and a space after a whole name that
+/// something may stand between and its value.
 fn note_left_out(left: &mut String, text: &str) {
     for c in text.chars().filter(|c| c.is_ascii() || is_break(*c)) {
         if c.is_whitespace() || BETWEEN.contains(&c) {
-            if !left.is_empty() && !left.ends_with(' ') {
+            if VALUE_NAMES.contains(&left.as_str()) {
                 left.push(' ');
+            } else if !left.ends_with(' ') {
+                left.clear();
             }
             continue;
         }
@@ -92,7 +94,10 @@ fn note_left_out(left: &mut String, text: &str) {
             left.clear();
         }
         left.push(c.to_ascii_lowercase());
-        while left.len() > LEFT_BYTES {
+        while !VALUE_NAMES
+            .iter()
+            .any(|name| name.starts_with(left.as_str()))
+        {
             left.remove(0);
         }
     }

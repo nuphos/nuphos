@@ -432,3 +432,85 @@ fn a_name_arriving_in_pieces_still_takes_its_value() {
     assert!(!output(&terminal).contains(&value));
     assert!(output(&terminal).ends_with("done\n"));
 }
+
+/// The state carries what the next update needs about a cut, and none of the text left out.
+#[test]
+fn the_state_holds_no_output_text() {
+    const VALUE: &str = "Fk9Qz3LmTr7Wb2NxVc5Hd8Jp4Ys6Ga1EuKo0BtRi";
+    fn strings(value: &Value, into: &mut Vec<String>) {
+        match value {
+            Value::String(text) => into.push(text.clone()),
+            Value::Array(items) => items.iter().for_each(|item| strings(item, into)),
+            Value::Object(map) => map.values().for_each(|item| strings(item, into)),
+            _ => {}
+        }
+    }
+    let lower = VALUE.to_ascii_lowercase();
+    let parts: Vec<&str> = (0..lower.len() - 7).map(|i| &lower[i..i + 8]).collect();
+    let name = "aws_secret_access_key=\n";
+    // `before` is how much of the output past the value starts falls ahead of the kept end.
+    for before in [0, 1, VALUE.len() / 2, VALUE.len(), VALUE.len() + 1] {
+        for size in [0, 1, 8, 64, 4096] {
+            let kept = TAIL_BYTES + before - VALUE.len() - 1;
+            let after = "z\n".repeat(kept / 2);
+            let pad = " ".repeat(kept - after.len());
+            let printed = format!("{}{name}{VALUE}\n{pad}{after}", "x\n".repeat(HEAD_BYTES));
+            // Whole, or with the part around the value arriving in updates of `size` bytes.
+            let from = printed.find(VALUE).unwrap() - name.len();
+            let updates = match size {
+                0 => vec![printed.clone()],
+                size => {
+                    let walked = VALUE.len() + name.len() + 32;
+                    let fed = from + TAIL_BYTES - 16;
+                    let fed = fed.min(printed.len() - walked);
+                    let mut updates = vec![printed[..fed].to_string()];
+                    updates.extend(pieces(&printed[fed..], size));
+                    updates
+                }
+            };
+            let state = SessionState::default();
+            let mut arrived = String::new();
+            for (i, update) in updates.iter().enumerate() {
+                arrived.push_str(update);
+                state.observe(Some(
+                    &json!({"update":{"sessionUpdate":"tool_call","toolCallId":"t",
+                    "status":"in_progress","content":[{"type":"terminal","terminalId":"term"}],
+                    "_meta":{"terminal_output_delta":update}}}),
+                ));
+                let snapshot = state.snapshot();
+                let cut = &snapshot["tools"]["t"]["terminal"]["truncated"];
+                let Some(chars) = cut["chars"].as_u64() else {
+                    continue;
+                };
+                if let Some(left) = cut["left"].as_str() {
+                    let left = left.trim_end_matches(' ');
+                    assert!(
+                        VALUE_NAMES.iter().any(|name| name.starts_with(left)),
+                        "expected the start of a name, received {left:?} ({before} {size} {i})"
+                    );
+                }
+                // Once the name is left out, no part of its value is anywhere in the state.
+                let output = snapshot["tools"]["t"]["terminal"]["output"]
+                    .as_str()
+                    .unwrap();
+                if output.contains(&name[..name.len() - 2]) || chars == 0 {
+                    continue;
+                }
+                let mut held = Vec::new();
+                strings(&snapshot, &mut held);
+                let found: Vec<&String> = held
+                    .iter()
+                    .filter(|text| {
+                        let text = text.to_ascii_lowercase();
+                        parts.iter().any(|part| text.contains(part))
+                    })
+                    .collect();
+                assert_eq!(
+                    found,
+                    Vec::<&String>::new(),
+                    "{before} bytes, updates of {size}, update {i}"
+                );
+            }
+        }
+    }
+}
