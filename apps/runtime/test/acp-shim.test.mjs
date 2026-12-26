@@ -2489,6 +2489,52 @@ test('copilot runs `copilot --acp --stdio` with .copilot shared and its own appr
   )
 })
 
+test('copilot announces a call two servers could have made once it asks about it', async () => {
+  const ASKING_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const update = (update) => send({ method: 'session/update', params: { sessionId: 's1', update } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  update({ sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'files-team-read', status: 'pending' })
+  send({ id: 'ask', method: 'session/request_permission', params: {
+    sessionId: 's1', toolCall: { toolCallId: 'c1', title: 'team-read' }, options: [],
+  } })
+  update({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'completed' })
+  send({ id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const servers = ['files', 'files-team'].map((name) => ({
+        type: 'http',
+        name,
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }))
+      await call('session/new', { ...session(''), mcpServers: servers })
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const name = 'mcp__files__team-read'
+      const calls = notifications
+        .map(({ params }) => params?.toolCall ?? params?.update)
+        .filter((entry) => entry?.toolCallId === 'c1')
+      assert.deepEqual(
+        calls.map((entry) => [entry.sessionUpdate, entry.title]),
+        [
+          ['tool_call', name],
+          [undefined, name],
+          ['tool_call_update', name],
+        ],
+      )
+    },
+    ASKING_AGENT,
+  )
+})
+
 test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
   await withShim(
     'omp',

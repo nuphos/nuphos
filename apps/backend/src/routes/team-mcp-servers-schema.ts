@@ -6,7 +6,7 @@ import {
   MCP_SERVER_NAME_PATTERN,
   mcpServerAuthType,
   mcpServerUrlReason,
-  reservedMcpServerName,
+  ownMcpServerName,
 } from '@/lib/mcp/team-servers'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
@@ -34,7 +34,6 @@ const serverName = z
     MCP_SERVER_NAME_PATTERN,
     'Name must start with a letter or digit and use only letters, digits, hyphens, and underscores',
   )
-  .refine((name) => !reservedMcpServerName(name), 'This name is reserved')
 const headerName = z
   .string()
   .regex(/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/, 'Invalid header name')
@@ -58,7 +57,7 @@ const oauthInputSchema = z.object({
 const authTypeSchema = z.enum(['headers', 'oauth'])
 
 export const createMcpServerSchema = z.object({
-  name: serverName,
+  name: serverName.refine((name) => !ownMcpServerName(name), 'This name is reserved'),
   url,
   authType: authTypeSchema.default('headers'),
   headers: headerList.default([]),
@@ -66,6 +65,7 @@ export const createMcpServerSchema = z.object({
 })
 
 export const updateMcpServerSchema = z.object({
+  // The route refuses a reserved name, as it knows the one saved.
   name: serverName.optional(),
   url: url.optional(),
   authType: authTypeSchema.optional(),

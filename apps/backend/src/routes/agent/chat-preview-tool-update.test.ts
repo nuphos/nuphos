@@ -130,6 +130,58 @@ describe('handlePreviewToolUpdate', () => {
       output: { ok: true },
     })
   })
+  test('a Copilot call to a Nuphos tool has one card beside a server named nuphos', async () => {
+    const { copilotMcpNames, copilotMcpServers } = await import(
+      new URL('../../../../runtime/image/copilot-session.mjs', import.meta.url).href
+    )
+    const frames: Record<string, unknown>[] = []
+    const failures: string[] = []
+    const log = toolLog()
+
+    log.fail = (_id, error) => {
+      failures.push(error)
+
+      return error
+    }
+    const send = (method: string, params: Record<string, unknown>) => {
+      for (const message of [copilotMcpNames({ method, params })].flat()) {
+        const update = parseToolUpdate('c1', message.params.update ?? message.params.toolCall)
+
+        if (update.kind === 'tool') handlePreviewToolUpdate((f) => frames.push(f), log, update)
+      }
+    }
+
+    copilotMcpServers({
+      method: 'session/new',
+      params: { mcpServers: [{ name: 'nuphos' }, { name: 'nuphos-tools' }] },
+    })
+    send('session/update', {
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'c1',
+        title: 'nuphos-tools-render_chart',
+        status: 'pending',
+      },
+    })
+    send('session/request_permission', { toolCall: { toolCallId: 'c1', title: 'render_chart' } })
+    // The Nuphos tool shows its own card, so the call's own row stays hidden.
+    expect(frames).toEqual([])
+    expect(log.states.get('c1')?.toolName).toBe('render_chart')
+
+    send('session/update', {
+      update: {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'c1',
+        status: 'completed',
+        rawOutput: {
+          _meta: { 'ai.nuphos/toolPresentation': 'runtime' },
+          isError: true,
+          content: [{ type: 'text', text: 'no data' }],
+        },
+      },
+    })
+    expect(failures).toEqual(['no data'])
+  })
   test('a sub-agent step keeps its spawning call id on the step and live frame', () => {
     const frames: Record<string, unknown>[] = []
     const emit = (frame: Record<string, unknown>) => frames.push(frame)

@@ -140,12 +140,14 @@ export function OAuthAdvancedFields({
 /** The name, with why the backend would refuse it said at the field. */
 export function ServerNameField({
   name,
+  saved,
   onChange,
 }: {
   name: string
+  saved?: string
   onChange: (name: string) => void
 }) {
-  const problem = serverNameProblem(name)
+  const problem = serverNameProblem(name, saved)
 
   return (
     <Field label={t('Name')}>

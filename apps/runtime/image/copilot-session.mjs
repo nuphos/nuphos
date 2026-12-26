@@ -120,9 +120,19 @@ export function copilotOffers(message) {
 
 /** The MCP servers the client gave Copilot's sessions, by name. */
 const mcpServerNames = new Set()
-/** The Claude Code name of each MCP call Copilot announced and has not finished, by its id. */
+/** For each MCP call Copilot announced and has not finished, by its id: the Claude Code name it has
+ *  for each bare tool name its title can be read as. */
 const mcpCalls = new Map()
 const MAX_MCP_CALLS = 500
+/** Announcements held until the request, or the result, for a call whose title has two readings. */
+const heldCalls = new Map()
+
+/** `message`, after the announcement held for the same call. */
+function withHeld(id, message) {
+  const held = heldCalls.get(id)
+  heldCalls.delete(id)
+  return held ? [held, message] : [message]
+}
 
 /** Notes the MCP servers a client message gives Copilot, to tell them in its tool titles. */
 export function copilotMcpServers(message) {
@@ -131,43 +141,70 @@ export function copilotMcpServers(message) {
     if (typeof server?.name === 'string' && server.name) mcpServerNames.add(server.name)
 }
 
-/** `mcp__<server>__<tool>` for Copilot's `<server>-<tool>` title of a known server, else undefined. */
-export function copilotMcpTitle(title, servers = mcpServerNames) {
-  if (typeof title !== 'string') return undefined
-  let found
-  for (const server of servers)
-    if (
-      title.length > server.length + 1 &&
-      title.startsWith(`${server}-`) &&
-      (!found || server.length > found.length)
-    )
-      found = server
-  return found && `mcp__${found}__${title.slice(found.length + 1)}`
+/**
+ * `mcp__<server>__<tool>` for Copilot's `<server>-<tool>` title, by `<tool>`, for each known server
+ * it can start with: `a-b-c` is `c` of `a-b`, or `b-c` of `a`.
+ */
+export function copilotMcpTitles(title, servers = mcpServerNames) {
+  const names = new Map()
+  if (typeof title !== 'string') return names
+  for (const server of servers) {
+    const tool = title.slice(server.length + 1)
+    if (tool && title.startsWith(`${server}-`)) names.set(tool, `mcp__${server}__${tool}`)
+  }
+  return names
 }
 
-/** Renames Copilot's MCP calls, in its tool updates and permission requests, as Claude Code names them. */
+/**
+ * Renames Copilot's MCP calls, in its tool updates and permission requests, as Claude Code names
+ * them. Returns the messages to pass on now: a call its title does not settle is announced once
+ * Copilot asks about it, so the transcript and the approval give it one name. One Copilot never
+ * asks about is announced with its result, under Copilot's own title.
+ */
 export function copilotMcpNames(message) {
   if (message?.method === 'session/update') {
     const update = message.params?.update
     if (update?.sessionUpdate !== 'tool_call' && update?.sessionUpdate !== 'tool_call_update')
-      return message
+      return [message]
     const id = update.toolCallId
-    const name = copilotMcpTitle(update.title)
-    if (name) {
-      update.title = name
+    const known = mcpCalls.get(id)
+    const names = copilotMcpTitles(update.title)
+    if (known?.size === 1 && (update.title === undefined || names.size > 1)) {
+      // The request, or an earlier title, already told which tool this is.
+      ;[update.title] = known.values()
+    } else if (names.size) {
+      if (names.size === 1) [update.title] = names.values()
       if (typeof id === 'string') {
-        if (mcpCalls.size >= MAX_MCP_CALLS) mcpCalls.delete(mcpCalls.keys().next().value)
-        mcpCalls.set(id, name)
+        if (mcpCalls.size >= MAX_MCP_CALLS) {
+          const [oldest] = mcpCalls.keys()
+          mcpCalls.delete(oldest)
+          heldCalls.delete(oldest)
+        }
+        mcpCalls.set(id, names)
+        if (names.size > 1 && update.sessionUpdate === 'tool_call' && update.status === 'pending') {
+          heldCalls.set(id, message)
+          return []
+        }
       }
     }
     if (update.status === 'completed' || update.status === 'failed') mcpCalls.delete(id)
+    return withHeld(id, message)
   } else if (message?.method === 'session/request_permission') {
     const toolCall = message.params?.toolCall
-    const name = mcpCalls.get(toolCall?.toolCallId)
-    if (name && (toolCall.title === undefined || name.endsWith(`__${toolCall.title}`)))
+    const names = mcpCalls.get(toolCall?.toolCallId)
+    const name =
+      toolCall?.title === undefined && names?.size === 1
+        ? names.values().next().value
+        : names?.get(toolCall.title)
+    if (name) {
       // The bare tool name matched what this call was announced as, so Nuphos can go by it. A
       // command is titled with its own text both times, and is not renamed here.
+      if (names.size > 1) mcpCalls.set(toolCall.toolCallId, new Map([[toolCall.title, name]]))
+      const held = heldCalls.get(toolCall.toolCallId)
+      if (held) held.params.update.title = name
       Object.assign(toolCall, { title: name, name })
+    }
+    return withHeld(toolCall?.toolCallId, message)
   }
-  return message
+  return [message]
 }
