@@ -722,6 +722,149 @@
       "hasMore": false
     }
   },
+  "GET /agent/conversations/bot-trip/guest-chats": {
+    "status": 200,
+    "body": {
+      "chats": [
+        {
+          "sessionId": "guest-bots",
+          "group": false,
+          "title": null,
+          "user": {
+            "id": "u-guest-bots",
+            "name": "Mei Chen",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": true,
+          "bots": [
+            "Trip planner",
+            "Budget keeper"
+          ],
+          "own": false
+        },
+        {
+          "sessionId": "guest-group",
+          "group": true,
+          "title": "Offsite planning",
+          "user": {
+            "id": "u-guest-group",
+            "name": "Mei Chen",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": false,
+          "bots": [
+            "Trip planner"
+          ],
+          "own": false
+        },
+        {
+          "sessionId": "guest-leo",
+          "group": false,
+          "title": null,
+          "user": {
+            "id": "u-guest-leo",
+            "name": "Leo Park",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": false,
+          "bots": [
+            "Trip planner"
+          ],
+          "own": false
+        },
+        {
+          "sessionId": "guest-ana",
+          "group": false,
+          "title": null,
+          "user": {
+            "id": "u-guest-ana",
+            "name": "Ana Silva",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": false,
+          "bots": [
+            "Trip planner"
+          ],
+          "own": false
+        },
+        {
+          "sessionId": "guest-sam",
+          "group": false,
+          "title": null,
+          "user": {
+            "id": "u-guest-sam",
+            "name": "Sam Okafor",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": false,
+          "bots": [
+            "Trip planner"
+          ],
+          "own": false
+        },
+        {
+          "sessionId": "guest-ivy",
+          "group": false,
+          "title": null,
+          "user": {
+            "id": "u-guest-ivy",
+            "name": "Ivy Tanaka",
+            "email": null,
+            "avatarURL": null
+          },
+          "lastActiveAt": "2026-11-08T09:00:00Z",
+          "archived": false,
+          "botToBot": false,
+          "bots": [
+            "Trip planner"
+          ],
+          "own": false
+        }
+      ]
+    }
+  },
+  "GET /agent/conversations/bot-trip/guest-chats/guest-bots": {
+    "status": 200,
+    "body": {
+      "messages": [
+        {
+          "index": 0,
+          "sender": {
+            "type": "agent",
+            "id": "bot-budget",
+            "name": "Budget keeper"
+          },
+          "sentAt": "2026-11-08T09:00:00.000Z",
+          "text": "What would two nights in Lisbon cost?"
+        },
+        {
+          "index": 1,
+          "sender": {
+            "type": "agent",
+            "id": "bot-trip",
+            "name": "Trip planner"
+          },
+          "sentAt": "2026-11-08T09:01:00.000Z",
+          "text": "About 420 euros for the hotel, breakfast included."
+        }
+      ]
+    }
+  },
   "GET /agent/conversations/bot-trip": {
     "status": 200,
     "body": {

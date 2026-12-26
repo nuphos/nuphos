@@ -222,4 +222,6 @@
     <string name="chat_bot_edit_instructions_placeholder">告訴這個 Bot 該如何工作…</string>
     <string name="chat_bot_edit_save_failed">無法儲存 Bot</string>
     <string name="chat_link_unopenable">無法開啟連結</string>
+    <string name="chat_guest_chats">隊友的對話</string>
+    <string name="chat_guest_unknown_sender">未知</string>
 </resources>
