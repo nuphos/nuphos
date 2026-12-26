@@ -118,7 +118,7 @@ test(
   },
 )
 
-for (const provider of ['claude-code', 'grok', 'antigravity', 'hermes', 'cursor'] as const)
+for (const provider of ['claude-code', 'grok', 'antigravity', 'hermes', 'cursor', 'omp'] as const)
   test(
     `${provider}'s installer inherits curl timeouts, so a dead download fails instead of hanging`,
     { skip: process.platform === 'win32' },

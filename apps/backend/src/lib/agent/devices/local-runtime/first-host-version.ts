@@ -15,6 +15,8 @@ const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: str
   minimax: { desktop: '0.158.1', cli: '0.37.4' },
   // After 0.178.0 / 0.41.4, the releases current when GitHub Copilot was added.
   copilot: { desktop: '0.178.1', cli: '0.41.5' },
+  // After 0.178.0 / 0.41.4, the releases current when Oh My Pi was added.
+  omp: { desktop: '0.178.1', cli: '0.41.5' },
   // The first that signs in several accounts; an older one refuses every Antigravity create
   // ("shared OS sign-in"). The next release after 0.157.0 / 0.37.2 at the earliest.
   antigravity: { desktop: '0.157.1', cli: '0.37.3' },

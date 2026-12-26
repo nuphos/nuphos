@@ -39,5 +39,10 @@ export const AGENT_INSTALL: Partial<
   codebuddy: { maker: 'npmjs.com', install: 'npm install -g @tencent-ai/codebuddy-code' },
   minimax: { maker: 'npmjs.com', install: 'npm install -g @minimax-ai/code' },
   copilot: { maker: 'npmjs.com', install: 'npm install -g @github/copilot' },
+  omp: {
+    maker: 'omp.sh',
+    install: 'curl -fsSL https://omp.sh/install | bash',
+    windows: 'irm https://omp.sh/install.ps1 | iex',
+  },
   dsh: { maker: 'npmjs.com', install: 'npm install -g @deepseek-ai/dsh@latest' },
 }

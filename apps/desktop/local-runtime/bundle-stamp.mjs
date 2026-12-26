@@ -70,6 +70,7 @@ export const RUNTIME_SOURCES = [
   'minimax-login.mjs',
   'copilot-auth.mjs',
   'copilot-login.mjs',
+  'omp-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',
