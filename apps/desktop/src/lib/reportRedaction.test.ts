@@ -272,3 +272,14 @@ test('a named field is redacted in JSON at any depth of encoding', () => {
     }
   }
 })
+
+test('an assignment inside an already hidden value is still followed to its end', () => {
+  // Fictional values.
+  for (const text of [
+    `token: \\'}=token='\\'hidden99}`,
+    String.raw`token\": "a password="hidden99"`,
+    String.raw`secret_key=\"a token='b\"c hidden99'`,
+  ]) {
+    assert.doesNotMatch(sanitizeReportText(text), /hidden99/)
+  }
+})

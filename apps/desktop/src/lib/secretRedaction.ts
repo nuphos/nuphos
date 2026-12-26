@@ -79,8 +79,6 @@ function redactSecretAssignments(value: string): string {
 
     const valueStart = match.index + match[0].length
 
-    if (valueStart < copiedUntil) continue
-
     OPENING_QUOTE.lastIndex = valueStart
     const opening = OPENING_QUOTE.exec(value)?.[0]
     let valueEnd = valueStart
@@ -96,7 +94,9 @@ function redactSecretAssignments(value: string): string {
       if (valueEnd === valueStart) continue
     }
 
-    output += value.slice(copiedUntil, valueStart) + replacement
+    // An assignment that starts inside what is already hidden can reach past it.
+    if (valueEnd <= copiedUntil) continue
+    if (valueStart >= copiedUntil) output += value.slice(copiedUntil, valueStart) + replacement
     copiedUntil = valueEnd
   }
 
