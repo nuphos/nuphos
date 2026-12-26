@@ -79,7 +79,7 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
       env: { HOME: join(root, 'home') },
     })
 
-    expect(run.exitCode).toBe(0)
+    if (run.exitCode !== 0) throw new Error(run.stderr.toString())
 
     const outcome = JSON.parse(run.stdout.toString()) as { result: string; unreadable?: string }
 
@@ -431,7 +431,8 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
   test('keeps a set-aside home a running job may still hold', () => {
     const left = leftover('archived', Date.now())
 
-    expect(reclaim('archived')).toBe('removed')
+    expect(reclaim('archived')).toBe('in_use')
+    expect(existsSync(home('archived'))).toBe(false)
     expect(existsSync(left)).toBe(true)
   })
 
@@ -444,7 +445,7 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     rmSync(home('archived'), { recursive: true })
 
     try {
-      expect(reclaim('archived')).toBe('absent')
+      expect(reclaim('archived')).toBe('in_use')
       expect(existsSync(left)).toBe(true)
     } finally {
       shell.kill()
@@ -456,23 +457,49 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     const shell = Bun.spawn(['sleep', '30'], { cwd: join(left, '.local') })
 
     try {
-      expect(reclaim('archived')).toBe('removed')
+      expect(reclaim('archived')).toBe('in_use')
       expect(existsSync(left)).toBe(true)
     } finally {
       shell.kill()
     }
   })
 
-  test('still reclaims the home when a leftover cannot be removed', () => {
+  // A read-only directory fails the removal with EACCES, as a root-owned file does.
+  test('fails, never reporting success, while a leftover cannot be removed', () => {
     const left = leftover('archived')
 
     chmodSync(left, 0o555)
 
     try {
-      expect(reclaim('archived')).toBe('removed')
+      // The second run is the retry, with the home already gone.
+      for (const _run of [1, 2]) {
+        expect(() => reclaim('archived')).toThrow('EACCES')
+        expect(existsSync(home('archived'))).toBe(false)
+        expect(existsSync(left)).toBe(true)
+      }
     } finally {
       chmodSync(left, 0o755)
     }
+
+    expect(reclaim('archived')).toBe('removed')
+    expect(existsSync(left)).toBe(false)
+  })
+
+  test('waits when another job sets the home aside first', () => {
+    const point = "const fs = await import('node:fs/promises')"
+    const raced = RECLAIM_SESSION_HOME_PROGRAM.replace(
+      point,
+      `const real = await import('node:fs/promises')
+const fs = {
+  ...real,
+  rename: async (from, to) => {
+    await real.rename(from, from + '.reclaim-' + Date.now() + '-other')
+    return real.rename(from, to)
+  },
+}`,
+    )
+
+    expect(reclaim('archived', raced)).toBe('in_use')
   })
 })
 

@@ -160,27 +160,17 @@ const endUsers = async (dir, byHome) => {
 const matches = (await fs.readdir(homes).catch(() => []))
   .map((name) => ours.exec(name))
   .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
-// A job killed during the rm, or a failed rename back, leaves a home's
-// <home>.reclaim-<ms>-* behind; its next reclaim removes it once nothing uses it.
-// One younger than any job may still belong to a running job, so it waits.
-for (const [name, home, , leftover, ms] of matches) {
-  if (!leftover || !(Date.now() - Number(ms) > 10 * 60_000)) continue
-  const left = path.join(homes, name)
-  if (!(await inUse(left, path.join(homes, home))))
-    await fs.rm(left, { recursive: true, force: true }).catch(() => {})
-}
 const reclaim = async (home) => {
-  if (!(await fs.lstat(home).catch(() => null))) return 'absent'
   if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
   // started during the scan is caught by the second scan and keeps this one.
   const aside = home + '.reclaim-' + Date.now() + '-' + randomUUID()
-  // Gone since the check: another backend replica's sweep took it first.
+  // Gone since it was listed: another job took it and may not have removed it yet.
   const moved = await fs.rename(home, aside).then(
     () => true,
     (err) => (err.code === 'ENOENT' ? false : Promise.reject(err)),
   )
-  if (!moved) return 'absent'
+  if (!moved) return 'in_use'
   if (await inUse(aside, home)) {
     await fs.rename(aside, home).catch(() => {})
     return 'in_use'
@@ -189,6 +179,17 @@ const reclaim = async (home) => {
   return 'removed'
 }
 const results = []
+// Homes first, so a leftover that cannot be removed never keeps one.
 for (const [name, , , leftover] of matches)
   if (!leftover) results.push(await reclaim(path.join(homes, name)))
+// <home>.reclaim-<ms>-* is left by a killed or failed removal. One younger than any job may
+// still be a running job's, so it waits; a removal that fails again fails this job.
+for (const [name, home, , leftover, ms] of matches) {
+  if (!leftover) continue
+  const left = path.join(homes, name)
+  const waits =
+    !(Date.now() - Number(ms) > 10 * 60_000) || (await inUse(left, path.join(homes, home)))
+  if (!waits) await fs.rm(left, { recursive: true, force: true })
+  results.push(waits ? 'in_use' : 'removed')
+}
 done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')
