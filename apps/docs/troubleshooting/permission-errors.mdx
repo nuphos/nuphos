@@ -94,11 +94,11 @@ Each connection is either a personal connector or a shared connector.
   it.
 - A **shared connector** can be used by every team member except Viewers,
   Admins included.
-- A Viewer can use a non-cloud
-  connection that is personal to them (never a shared one, and never GitHub
-  or GitLab), and use their own personal accounts.
+- A Viewer can use a non-cloud connection that is personal to them (never a
+  shared one), and use their own personal accounts.
   A Viewer never receives cloud credentials, kubeconfigs, or GitHub or
-  GitLab tokens.
+  GitLab tokens, so with their own GitHub or GitLab connection an agent can
+  read in Nuphos but can't run `git`, `gh` or `glab`.
 
 In a shared **Task**, two people must both be allowed to use the connection:
 the person who sent the message and the owner of the Task. In a **Group
