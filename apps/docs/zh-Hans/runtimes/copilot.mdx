@@ -59,7 +59,9 @@ Nuphos 通过 GitHub 的设备验证流程登录 GitHub Copilot：Nuphos 会显�
 
 GitHub Copilot 在编辑文件或运行命令前会先询问，Nuphos 会像其他运行环境一样在对话中显示这个请求。开启**完全访问**时，Nuphos 会替你批准。
 
-GitHub Copilot 还有几种不经询问就批准所有操作的方式，Nuphos 会将它们关闭，让每次编辑和命令仍经过对话：
+运行环境的 `.copilot` 文件夹中已保存的规则仍然有效，符合规则的请求不会再询问。
+
+GitHub Copilot 还有几种不经询问就批准所有操作的方式，Nuphos 会将它们关闭：
 
 - 不提供 **Autopilot** 模式，切换到该模式会被拒绝。
 - 不提供 **allow-all** 会话选项，开启它会被拒绝。
