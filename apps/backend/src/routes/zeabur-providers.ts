@@ -2,22 +2,16 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { listZeaburProviderBindings, syncZeaburProviderBindings } from '@/lib/byos/account'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { decryptZeaburToken, encryptZeaburToken } from '@/lib/byos/secrets'
 import { discoverZeaburIdentities, listZeaburProjects, listZeaburServers } from '@/lib/byos/zeabur'
-import {
-  publicZeaburProviders,
-  visibleZeaburBindings,
-  zeaburProvidersFor,
-} from '@/lib/byos/zeabur-provider-view'
+import { publicZeaburProviders } from '@/lib/byos/zeabur-provider-view'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
-import { allowDisconnect, canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
-import { disconnectBinding } from '@/middleware/auth/binding-disconnect'
+import { requireTeamRole } from '@/middleware/auth'
+import { teamByosBindings } from '@/models'
 import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -33,7 +27,6 @@ const ZEABUR_IDENTITY_SYNC_INTERVAL_MS = 5 * 60 * 1000
 const bindSchema = z
   .object({
     token: z.string().trim().min(1),
-    share: bindingShareSchema.optional(),
   })
   .strict()
 
@@ -48,7 +41,7 @@ router.handle('teams.zeaburProviders.list', async (c) => {
     fallbackOnError: true,
   })
 
-  return c.json({ providers: zeaburProvidersFor(bindings, c.get('userId')) })
+  return c.json({ providers: publicZeaburProviders(bindings) })
 })
 
 router.handle(
@@ -66,7 +59,6 @@ router.handle(
     const now = new Date()
     const binding: ZeaburProviderBinding = {
       id: new ObjectId(),
-      access: await newBindingAccess(c, { now }),
       encryptedToken: encryptZeaburToken(token),
       identities,
       createdAt: now,
@@ -96,34 +88,14 @@ function getZeaburIdParam(c: Context<{ Variables: TeamAuthVariables }>) {
   return zeaburId
 }
 
-async function findZeaburBinding(c: Context<{ Variables: TeamAuthVariables }>) {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const zeaburId = getZeaburIdParam(c)
-  const bindings = visibleZeaburBindings(
-    await listZeaburProviderBindings(teamId),
-    zeaburId,
-    c.get('userId'),
+async function getZeaburHandle(teamId: ObjectId, zeaburId: string) {
+  const binding = (await listZeaburProviderBindings(teamId)).find((item) =>
+    item.identities?.some((identity) => identity.zeaburId === zeaburId),
   )
-  const [first] = bindings
-
-  if (!first) {
-    throw new AppError(404, 'zeabur_identity_not_bound', 'Zeabur identity not found')
-  }
-
-  return { teamId, zeaburId, first, bindings }
-}
-
-async function getZeaburHandle(c: Context<{ Variables: TeamAuthVariables }>) {
-  const { zeaburId, bindings } = await findZeaburBinding(c)
-  const binding = bindings.find((item) => canRequestUseBinding(c, item.access))
-  const identity = binding?.identities.find((item) => item.zeaburId === zeaburId)
+  const identity = binding?.identities?.find((item) => item.zeaburId === zeaburId)
 
   if (!binding || !identity) {
-    throw new AppError(
-      403,
-      'zeabur_provider_access_denied',
-      'You are not allowed to use this Zeabur connection',
-    )
+    throw new AppError(404, 'zeabur_identity_not_bound', 'Zeabur identity not found')
   }
 
   return {
@@ -137,7 +109,8 @@ router.handle(
   'teams.zeaburProviders.credentials.list',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   async (c) => {
-    const handle = await getZeaburHandle(c)
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const handle = await getZeaburHandle(teamId, getZeaburIdParam(c))
 
     return c.json({
       zeaburId: handle.zeaburId,
@@ -147,44 +120,41 @@ router.handle(
 )
 
 router.handle('teams.zeaburProjects.list', async (c) => {
-  const projects = await listZeaburProjects(await getZeaburHandle(c))
+  const teamId = parseObjectId(c.get('teamId'), 'teamId')
+  const projects = await listZeaburProjects(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 
   return c.json({ projects })
 })
 
 router.handle('teams.zeaburServers.list', async (c) => {
-  const servers = await listZeaburServers(await getZeaburHandle(c))
+  const teamId = parseObjectId(c.get('teamId'), 'teamId')
+  const servers = await listZeaburServers(await getZeaburHandle(teamId, getZeaburIdParam(c)))
 
   return c.json({ servers })
 })
 
-// The whole connection goes, with every identity its token reaches: an identity
-// left behind would be found again by the next sync.
 router.handle('teams.zeaburProviders.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const { teamId, first } = await findZeaburBinding(c)
+  const zeaburId = getZeaburIdParam(c)
+  const result = await teamByosBindings().updateOne(
+    {
+      _id: parseObjectId(c.get('teamId'), 'teamId'),
+      'zeaburProviders.identities.zeaburId': zeaburId,
+    },
+    {
+      $pull: { 'zeaburProviders.$.identities': { zeaburId } },
+      $set: { updatedAt: new Date() },
+    },
+  )
 
-  allowDisconnect(c, first.access)
-  const result = await disconnectBinding(c, teamId, 'zeaburProviders', { id: first.id })
-
-  if (result.matchedCount === 0) {
+  if (result.modifiedCount === 0) {
     throw new AppError(404, 'zeabur_identity_not_bound', 'Zeabur identity not found')
   }
+  await teamByosBindings().updateOne(
+    { _id: parseObjectId(c.get('teamId'), 'teamId') },
+    { $pull: { zeaburProviders: { identities: { $size: 0 } } } },
+  )
 
   return c.body(null, 204)
 })
-
-const connection = createRouter(
-  '/teams/:teamId/zeabur-providers/:zeaburId',
-  new Hono<{ Variables: TeamAuthVariables }>(),
-)
-
-handleBindingAccess(
-  connection,
-  { get: 'teams.zeaburProviders.access.list', put: 'teams.zeaburProviders.access.put' },
-  'zeaburProviders',
-  async (c) => (await findZeaburBinding(c)).first,
-)
-
-router.include(connection)
 
 export const zeaburProvidersRoutes = router.mount()
