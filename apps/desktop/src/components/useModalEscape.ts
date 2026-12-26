@@ -9,7 +9,7 @@ export function useModalEscape(
   panelRef: RefObject<HTMLElement | null>,
 ) {
   useEffect(() => {
-    if (!open || !onClose) return
+    if (!open) return
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
       // A modal opened over this one (a bind dialog, a confirm over Connectors) takes Escape for
@@ -20,6 +20,8 @@ export function useModalEscape(
       const topmost = dialogs.item(dialogs.length - 1) as Element | null
 
       if (topmost && panelRef.current && topmost !== panelRef.current) return
+      // Tells listeners further out, such as the Settings page, that a dialog took this Escape.
+      e.preventDefault()
       onClose?.()
     }
     document.addEventListener('keydown', onKey)
