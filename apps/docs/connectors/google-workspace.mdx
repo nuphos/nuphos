@@ -75,8 +75,10 @@ own client.
     - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
     - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
 
-    If you self-host Nuphos, replace `https://api.nuphos.ai` with your
-    backend's public URL (`NUPHOS_PUBLIC_BACKEND_URL`).
+    If you self-host Nuphos, use the **Authorized redirect URIs** shown in
+    **Settings → General → Google OAuth client**, which are derived from
+    `NUPHOS_PUBLIC_BACKEND_URL` (the list is empty if
+    `NUPHOS_PUBLIC_BACKEND_URL` is unset or not an HTTPS URL).
   </Step>
   <Step title="Save it in Nuphos">
     Copy the **Client ID** and **Client secret**. In Nuphos, open

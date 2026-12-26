@@ -5,6 +5,7 @@ import { config } from '@/config'
 import { encryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
+import { callbackUrl } from '@/lib/personal-credentials/exchange'
 import { GOOGLE_PROVIDERS } from '@/lib/personal-credentials/google'
 import {
   googleRevokeFailed,
@@ -112,10 +113,15 @@ googleOAuthClientRoutes.get('/', async (c) => {
     { projection: { 'googleOAuthClient.clientId': 1 } },
   )
 
+  const redirectUris = GOOGLE_PROVIDERS.map((provider) => callbackUrl(provider)).filter(
+    (uri): uri is string => uri !== null,
+  )
+
   // Without a client of its own, members can still connect through Composio when it is configured.
   return c.json({
     clientId: doc?.googleOAuthClient?.clientId ?? null,
     composio: Boolean(config.byos.composio.apiKey),
+    redirectUris,
   })
 })
 
