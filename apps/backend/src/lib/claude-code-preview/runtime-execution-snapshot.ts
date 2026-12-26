@@ -116,6 +116,16 @@ function boundTerminalOutput(tools: unknown) {
   for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
 }
 
+// The lengths of the other fields are the runtime's to choose, so a snapshot over
+// this is not taken at all. Terminal output at its limit and every command fit.
+const MAX_SNAPSHOT_CHARS = 512 * 1024
+
+export class OversizedSnapshotError extends Error {
+  constructor(readonly chars: number) {
+    super('Runtime execution snapshot is too large')
+  }
+}
+
 // The list rides on every runtime_state push and in the list cache, so it stays
 // small: at most 100 entries of about 360 characters each.
 const MAX_COMMANDS = 100
@@ -164,6 +174,12 @@ function sanitizeLastOutcome(value: Record<string, unknown>): void {
   if (value.lastOutcome !== undefined) value.lastOutcome = sanitizeOutcomeValue(value.lastOutcome)
 }
 
+function assertSize(snapshot: Record<string, unknown>) {
+  const { length } = JSON.stringify(snapshot)
+
+  if (length > MAX_SNAPSHOT_CHARS) throw new OversizedSnapshotError(length)
+}
+
 export function parseSessionExecutionState(value: Record<string, unknown>): SessionExecutionState {
   if (value.state === 'dormant' && value.schemaVersion !== 2) return { state: 'dormant' }
   if (
@@ -194,6 +210,7 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
 
   if (commands) value.commands = commands
   else delete value.commands
+  assertSize(value)
   sanitizeLastOutcome(value)
 
   // Validate the wire contract, but never reconstruct or own its session state here.

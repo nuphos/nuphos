@@ -319,3 +319,32 @@ test('a very large snapshot is logged by its size, once per quiet period', () =>
     warn.mockRestore()
   }
 })
+
+test('a pushed snapshot too large to take leaves the previous one, and is logged', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const release = holdRuntimeState(connection, 'team-a', 'sess-a', 'conv-a')
+  const report = (value: unknown) =>
+    rememberPushedRuntimeState(connection, {
+      sessionId: 'sess-a',
+      update: { sessionUpdate: 'runtime_state', snapshot: value },
+    })
+
+  // Past the quiet period an earlier test started.
+  setSystemTime(new Date(Date.now() + 60_000))
+  const clock = spyOn(performance, 'now').mockReturnValue(performance.now() + 60_000)
+
+  try {
+    report(snapshot)
+    report({ ...snapshot, revision: 8, label: 'x'.repeat(600_000) })
+
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([snapshot as never])
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toMatchObject([
+      { event: 'agent.runtime_state.large', conversation_id: 'conv-a' },
+    ])
+  } finally {
+    release()
+    clock.mockRestore()
+    warn.mockRestore()
+    setSystemTime()
+  }
+})

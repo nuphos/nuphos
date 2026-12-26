@@ -266,3 +266,29 @@ test('a value whose name is before the cut is still redacted', () => {
   expect(output.slice(-70_000).startsWith(value)).toBe(true)
   expect(shown).not.toContain(value)
 })
+
+const LONG = 'x'.repeat(600_000)
+
+test.each<[string, Record<string, unknown>]>([
+  [
+    'a command',
+    lifecycleSnapshot([
+      { id: 't1', terminal: { ...terminalTool('t1', '').terminal, command: LONG } },
+    ]),
+  ],
+  ['a title', lifecycleSnapshot([{ id: 't1', title: LONG }])],
+  ['a request input', { ...lifecycleSnapshot([]), requests: [{ toolCall: { input: LONG } }] }],
+  ['a field it does not know', { ...lifecycleSnapshot([]), providerDetails: { text: LONG } }],
+  [
+    'a great many tools',
+    lifecycleSnapshot(Array.from({ length: 60_000 }, (_, i) => ({ id: `t${i}` }))),
+  ],
+])('a snapshot too large because of %s is not taken', (_, snapshot) => {
+  expect(() => parseSessionExecutionState(snapshot)).toThrow('too large')
+})
+
+test('long terminal output is cut before the size of the snapshot is judged', () => {
+  const tools = Array.from({ length: 8 }, (_, i) => terminalTool(`t${i}`, 'x'.repeat(2_000_000)))
+
+  expect(parseSessionExecutionState(lifecycleSnapshot(tools)).tools).toHaveLength(8)
+})
