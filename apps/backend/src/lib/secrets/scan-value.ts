@@ -1,26 +1,20 @@
-import { isEnvelope } from '@/lib/identity/encryption'
-
 import { redactTokenShapesSync } from './scan'
 
-function mapStrings(value: unknown, sealed: boolean): unknown {
-  if (typeof value === 'string')
-    return sealed && isEnvelope(value) ? value : redactTokenShapesSync(value)
-  if (Array.isArray(value)) return value.map((item) => mapStrings(item, sealed))
+function mapStrings(value: unknown): unknown {
+  if (typeof value === 'string') return redactTokenShapesSync(value)
+  if (Array.isArray(value)) return value.map(mapStrings)
   if (!value || typeof value !== 'object') return value
 
-  return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, mapStrings(inner, sealed)]),
-  )
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, mapStrings(inner)]))
 }
 
 /**
  * `redactTokenShapesSync` for every string in a JSON value, such as a tool call or a runtime
  * snapshot: an agent may print a key by mistake on a command line or in terminal output.
- * Returns the same object when there is none. In an end-to-end encrypted team (`sealed`), a
- * string that is nothing but ciphertext is kept as it is: rewriting it would destroy it.
+ * Returns the same object when there is none.
  */
-export function redactTokenShapesIn<T extends object>(value: T, sealed = false): T {
+export function redactTokenShapesIn<T extends object>(value: T): T {
   const json = JSON.stringify(value)
 
-  return redactTokenShapesSync(json) === json ? value : (mapStrings(value, sealed) as T)
+  return redactTokenShapesSync(json) === json ? value : (mapStrings(value) as T)
 }
