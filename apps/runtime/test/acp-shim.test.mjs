@@ -2121,6 +2121,48 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
   )
 })
 
+// 2.x refuses the flags, then the start that lost the migration race exits (#8353).
+test('OpenCode starts again when the start without endpoint flags exits before initialize', async () => {
+  const losesOnce = `
+const lost = process.env.HOME + '/lost-the-race'
+if (process.env.FAKE_STATUS_PORT) process.exit(1)
+if (!require('node:fs').existsSync(lost)) {
+  require('node:fs').writeFileSync(lost, '')
+  process.exit(1)
+}
+${FAKE_AGENT}`
+
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      const result = await Promise.race([
+        call('initialize', { protocolVersion: 1 }),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 3000)),
+      ])
+
+      assert.equal(result.result?.seen.method, 'initialize')
+      assert.equal(children.length, 3)
+      assert.deepEqual(exits, [])
+    },
+    losesOnce,
+  )
+})
+
+test('OpenCode that never starts ends the shim after two retries', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [9])
+      assert.equal(children.length, 3)
+    },
+    'process.exit(9)',
+  )
+})
+
 // An OpenCode stand-in whose turn waits, thinks, runs one tool and answers.
 const TIMED_AGENT = `
 const rl = require('node:readline').createInterface({ input: process.stdin })
