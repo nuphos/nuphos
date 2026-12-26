@@ -22,7 +22,7 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
 /**
  * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
  * the user's account, their tokens, their computers, the team's agents (including runtime
- * terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
+ * sign-in, terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
  * what the user owns or link a chat account to them. Other teams are refused by
  * `token-team-scope`, not here.
  */
@@ -35,6 +35,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
   [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(runtime-terminal|runtime-desktop|browser-tabs)(\/|$)/],
+  // Which provider account or endpoint a runtime is signed in to, pending codes included.
+  [/./, /^\/teams\/[^/]+\/(agent|claude-code|codex)-runtimes\/[^/]+\/login(\/|$)/],
   // The team key and encryption: reading them stays open.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(vault|encryption)(\/|$)/],
   [/./, /^\/invitations(\/|$)/],
@@ -44,11 +46,11 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
   // Every write to the team's agents and the user's agent fallback, except a
-  // runtime's files, login and sign-in requests. A new write route is denied
+  // runtime's files and sign-in requests. A new write route is denied
   // until it is listed in the exception.
   [
     /^(POST|PUT|PATCH|DELETE)$/,
-    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
+    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|sign-in-requests)(\/|$)))(\/|$)/,
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
