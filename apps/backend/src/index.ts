@@ -59,6 +59,7 @@ import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
 import { startLiveActivityIdleSweep } from '@/lib/push/live-activity-sweep'
 import { closeRedis } from '@/lib/redis'
+import { startupStep } from '@/lib/startup-step'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
 import { startWhatsAppPoller } from '@/lib/whatsapp/poller'
@@ -94,26 +95,27 @@ await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
-await recoverDashboardPanelExecutions()
-
-await runLegacyBindingMigrations()
+await startupStep('dashboard_panel_recovery', recoverDashboardPanelExecutions)
+await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.
-const cancelledPlans = await cancelOpenAgentPlans()
+const cancelledPlans = await startupStep('agent_plans', cancelOpenAgentPlans)
 
 if (cancelledPlans > 0) {
   logEvent('info', 'backend.migration.agent_plans_cancelled', { plans: cancelledPlans })
 }
 
-await restoreStrandedBotChats()
-await backfillPersonalTokenExpiry()
+await startupStep('stranded_bot_chats', restoreStrandedBotChats)
+await startupStep('personal_token_expiry', backfillPersonalTokenExpiry)
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
 installRuntimeWake((teamId, endpoint) => void wakeOnRuntime(teamId, endpoint))
-await dashboardRefreshScheduler.init()
-if (await initTriggerScheduler()) logEvent('info', 'backend.trigger_scheduler.ready')
+await startupStep('dashboard_refresh', () => dashboardRefreshScheduler.init())
+if (await startupStep('trigger_scheduler', initTriggerScheduler)) {
+  logEvent('info', 'backend.trigger_scheduler.ready')
+}
 
-if (await initJournalSealer()) {
+if (await startupStep('journal_sealer', initJournalSealer)) {
   logEvent('info', 'backend.journal_sealer.ready')
 }
 
@@ -139,7 +141,9 @@ const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
 const stopWhatsAppPoller = startWhatsAppPoller()
 
-if (await initDiscordGateway()) logEvent('info', 'backend.discord_gateway.ready')
+if (await startupStep('discord_gateway', initDiscordGateway)) {
+  logEvent('info', 'backend.discord_gateway.ready')
+}
 startHealthTelemetry()
 startEventLoopStallLog()
 
