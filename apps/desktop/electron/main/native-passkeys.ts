@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { app, BrowserWindow, ipcMain } from 'electron'
 
+import { opensHiddenPopups } from './local-runtime/browser-tabs.ts'
 import { checkPasskeyRequest, PasskeyRefusal } from './passkey-request-check.ts'
 
 import type { Session, WebContents } from 'electron'
@@ -56,9 +57,10 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
       return refused('NotAllowedError', 'Passkeys are not available here.')
     if (!frame || frame !== contents.mainFrame)
       return refused('NotAllowedError', 'Passkeys are not available in frames.')
-    // The preload refuses hidden tabs; this refuses a window in the background.
-    if (!window.isFocused())
-      return refused('NotAllowedError', 'The window needs focus to use a passkey.')
+    // The preload refuses hidden tabs. An agent's tab that is off screen still counts as visible
+    // there, being laid out transparently to keep painting (the check popups use covers it).
+    if (!window.isFocused() || opensHiddenPopups(contents))
+      return refused('NotAllowedError', 'The page needs to be on screen to use a passkey.')
     if (pending) return refused('NotAllowedError', 'A passkey request is already pending.')
     let request: string
 

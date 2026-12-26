@@ -9,6 +9,11 @@ type Listener = (event: unknown, ...args: unknown[]) => unknown
 const handlers = new Map<string, Listener>()
 const listen = (channel: string, listener: Listener) => handlers.set(channel, listener)
 let windowFocused = true
+let agentTabOffScreen = false
+
+mock.module('./local-runtime/browser-tabs.ts', {
+  namedExports: { opensHiddenPopups: () => agentTabOffScreen },
+})
 
 mock.module('electron', {
   namedExports: {
@@ -54,7 +59,7 @@ function setup() {
   return { replies, tab, ask, abort, answer, cancels: () => cancels }
 }
 
-test('only the main frame in a focused window of the browser session reaches macOS', async () => {
+test('only the main frame of a tab on screen of the browser session reaches macOS', async () => {
   const { replies, tab, ask } = setup()
   const event = tab()
   const refused = async (from: unknown) =>
@@ -64,6 +69,10 @@ test('only the main frame in a focused window of the browser session reaches mac
   await refused({ ...event, senderFrame: { origin: 'https://example.com' } })
   windowFocused = false
   await refused(event)
+  windowFocused = true
+  agentTabOffScreen = true
+  await refused(event)
+  agentTabOffScreen = false
   assert.equal(replies.length, 0)
 })
 
