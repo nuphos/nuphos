@@ -49,6 +49,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
     [
+      "**Server Error** (code: -32003)\nRate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok",
+      'Usage limit reached',
+    ],
+    [
       '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
       'The runtime couldn’t start',
     ],

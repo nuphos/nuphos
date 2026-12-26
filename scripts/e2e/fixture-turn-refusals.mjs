@@ -23,6 +23,14 @@ export function refuse(text, outOfUsage, turn) {
       ),
       { code: -32603 },
     )
+  // #8355: Grok Build's spent free allowance, on the first agent only so the turn goes on after fallback.
+  if (text.includes('E2E_GROK_FREE_USAGE') && process.env.E2E_AGENT !== 'second')
+    throw Object.assign(
+      new Error(
+        "Rate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok",
+      ),
+      { code: -32003 },
+    )
   // A computer's own Codex, a broken npm install: codex-acp's startup error, its CLI's stderr.
   if (
     text.includes('E2E_CODEX_BROKEN') ||
