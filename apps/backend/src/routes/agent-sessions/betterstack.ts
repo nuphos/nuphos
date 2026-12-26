@@ -5,32 +5,40 @@ import { decryptBetterStackToken } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { requireBetterStackIntegration, requireBetterStackMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess, requireAgentWriteRole } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentBetterStackVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
 
-export const betterStackScoped = new Hono<{ Variables: AgentBetterStackVars }>()
+export const betterStackScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/betterstack-integrations/:integrationId',
+  new Hono<{ Variables: AgentBetterStackVars }>(),
+)
 
-betterStackScoped.use('*', requireBetterStackIntegration())
-betterStackScoped.use('*', requireBetterStackMemberAccess())
-betterStackScoped.use('*', requireSelectedBetterStackAgentCredential())
+betterStackScoped.use(requireBetterStackIntegration())
+betterStackScoped.use(requireBetterStackMemberAccess())
+betterStackScoped.use(requireSelectedBetterStackAgentCredential())
 
 // The tokens can change monitors, so handing them out is write-level.
-betterStackScoped.get('/credentials', requireAgentWriteRole(), (c) => {
-  const agent = c.get('agent')
-  const uptimeEnvelope = c.get('betterStackEncryptedUptimeApiToken')
-  const telemetryEnvelope = c.get('betterStackEncryptedTelemetryApiToken')
+betterStackScoped.handle(
+  'agentSessions.teams.betterstackIntegrations.credentials.list',
+  requireAgentWriteRole(),
+  (c) => {
+    const agent = c.get('agent')
+    const uptimeEnvelope = c.get('betterStackEncryptedUptimeApiToken')
+    const telemetryEnvelope = c.get('betterStackEncryptedTelemetryApiToken')
 
-  c.header('X-Atlas-Agent', agentSubjectId(agent))
+    c.header('X-Atlas-Agent', agentSubjectId(agent))
 
-  return c.json({
-    integrationId: c.get('betterStackIntegrationId'),
-    label: c.get('betterStackLabel'),
-    uptimeApiToken: uptimeEnvelope ? decryptBetterStackToken(uptimeEnvelope) : null,
-    telemetryApiToken: telemetryEnvelope ? decryptBetterStackToken(telemetryEnvelope) : null,
-    authType: 'api_token',
-  })
-})
+    return c.json({
+      integrationId: c.get('betterStackIntegrationId'),
+      label: c.get('betterStackLabel'),
+      uptimeApiToken: uptimeEnvelope ? decryptBetterStackToken(uptimeEnvelope) : null,
+      telemetryApiToken: telemetryEnvelope ? decryptBetterStackToken(telemetryEnvelope) : null,
+      authType: 'api_token',
+    })
+  },
+)
 
 function requireSelectedBetterStackAgentCredential(): MiddlewareHandler<{
   Variables: AgentBetterStackVars

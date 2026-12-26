@@ -2,13 +2,13 @@ import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import type { AgentVars } from './shared'
-import type { GcpProjectVariables, VerifiedTeamId } from '@/middleware/auth'
-
 import { errorHandler } from '@/lib/errors'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
 import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useModels } from '@/lib/test/doubles/models'
+
+import type { AgentVars } from './shared'
+import type { GcpProjectVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const team = new ObjectId()
 const binding = new ObjectId()
@@ -32,6 +32,13 @@ useAgentSessionsShared({
   getAgentCredentialAccess: async () => ({ gcpServiceAccountIds: [binding.toHexString()] }),
 })
 useByosGcp({
+  getGkeAdminAccess: async () => ({
+    clusterName: 'c',
+    endpoint: 'https://cluster.example.test',
+    caBase64: 'Y2E=',
+    adminToken: 'fixture-token',
+    expiresAt: new Date(),
+  }),
   impersonateSa: async () => ({
     getAccessToken: async () => {
       if (tokenError) throw tokenError
@@ -51,7 +58,7 @@ app.use('*', async (c, next) => {
   c.set('agent', { sessionId: 'fixture' } as never)
   await next()
 })
-app.route('/:projectId', projectScoped)
+app.route('/:projectId', projectScoped.mount())
 
 /** What google-auth-library throws when the connector's service account is gone. */
 const impersonationNotFound = () =>
@@ -91,4 +98,16 @@ test('any other token failure keeps its answer', async () => {
   tokenError = Object.assign(new Error('UNAVAILABLE: try again'), { status: 429 })
 
   expect((await app.request(`/project-a/credentials?serviceAccountId=${binding}`)).status).toBe(503)
+})
+
+test('a cluster answers a kubeconfig and an exec credential on their own paths', async () => {
+  const cluster = `/project-a/clusters/c`
+  const query = `?location=us-central1&serviceAccountId=${binding}`
+
+  const kubeconfig = await app.request(`${cluster}/kubeconfig${query}`)
+  const credential = await app.request(`${cluster}/exec-credential${query}`)
+
+  expect(kubeconfig.headers.get('content-type')).toContain('application/yaml')
+  expect(await kubeconfig.text()).toContain('kind: Config')
+  expect(await credential.json()).toMatchObject({ kind: 'ExecCredential' })
 })

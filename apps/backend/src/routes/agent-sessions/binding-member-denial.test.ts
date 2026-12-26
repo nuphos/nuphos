@@ -78,7 +78,7 @@ async function requestAs(
 // the agent to the credential selector, which cannot help a Viewer.
 describe('a selected shared binding refused by the member gate', () => {
   test('Linode', async () => {
-    expect(await requestAs('VIEWER', linodeScoped as never, 'accountId')).toMatchObject({
+    expect(await requestAs('VIEWER', linodeScoped.mount() as never, 'accountId')).toMatchObject({
       status: 403,
       code: 'linode_account_agent_access_denied',
       message: 'You are not allowed to use this Linode account binding',
@@ -86,7 +86,7 @@ describe('a selected shared binding refused by the member gate', () => {
   })
 
   test('Hetzner', async () => {
-    expect(await requestAs('VIEWER', hetznerScoped as never, 'accountId')).toMatchObject({
+    expect(await requestAs('VIEWER', hetznerScoped.mount() as never, 'accountId')).toMatchObject({
       status: 403,
       code: 'hetzner_account_agent_access_denied',
       message: 'You are not allowed to use this Hetzner account binding',
@@ -94,7 +94,7 @@ describe('a selected shared binding refused by the member gate', () => {
   })
 
   test('Tailscale', async () => {
-    expect(await requestAs('VIEWER', tailscaleScoped as never, 'clientId')).toMatchObject({
+    expect(await requestAs('VIEWER', tailscaleScoped.mount() as never, 'clientId')).toMatchObject({
       status: 403,
       code: 'tailscale_client_agent_access_denied',
       message: 'You are not allowed to use this Tailscale OAuth client binding',
@@ -105,7 +105,7 @@ describe('a selected shared binding refused by the member gate', () => {
 // Another member's private account stays hidden, even when it is selected.
 test("Cloudflare hides a selected account that is another member's private one", async () => {
   expect(
-    await requestAs('EDITOR', cloudflareScoped as never, 'accountId', CLOUDFLARE_ID),
+    await requestAs('EDITOR', cloudflareScoped.mount() as never, 'accountId', CLOUDFLARE_ID),
   ).toMatchObject({
     status: 404,
     code: 'cloudflare_account_not_bound',

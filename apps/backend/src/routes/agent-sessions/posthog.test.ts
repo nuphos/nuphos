@@ -72,7 +72,7 @@ function fetchCredentials() {
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentPosthogVars['agent'])
     await next()
   })
-  outer.route('/posthog-integrations/:integrationId', posthogScoped)
+  outer.route('/posthog-integrations/:integrationId', posthogScoped.mount())
 
   return outer.request(`/posthog-integrations/${BINDING_ID.toHexString()}/credentials`)
 }

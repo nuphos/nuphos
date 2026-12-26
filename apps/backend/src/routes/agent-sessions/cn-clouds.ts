@@ -17,6 +17,7 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { teamByosBindings } from '@/models'
 import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type {
@@ -86,9 +87,12 @@ export function assertCnAgentAccess(
   }
 }
 
-export const cnCloudScoped = new Hono<{ Variables: AgentVars & TeamAuthVariables }>()
+export const cnCloudScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId',
+  new Hono<{ Variables: AgentVars & TeamAuthVariables }>(),
+)
 
-cnCloudScoped.get('/tencent-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.tencentAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<TencentAccountBinding>(
@@ -120,7 +124,7 @@ cnCloudScoped.get('/tencent-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/aliyun-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.aliyunAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<AliyunAccountBinding>(
@@ -152,7 +156,7 @@ cnCloudScoped.get('/aliyun-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/volcengine-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.volcengineAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<VolcengineAccountBinding>(
@@ -183,7 +187,7 @@ cnCloudScoped.get('/volcengine-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/huawei-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.huaweiAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<HuaweiAccountBinding>(
@@ -216,7 +220,7 @@ cnCloudScoped.get('/huawei-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/azure-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.azureAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<AzureAccountBinding>(
