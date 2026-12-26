@@ -77,7 +77,7 @@ Every member has exactly one role (**Admin** is shown as **Administrator** in th
 | Delete team Skills | Yes | No | No |
 | Write team memory and team Instructions | Yes | Yes | No |
 | Create Triggers | Yes | Yes | No |
-| Use a non-cloud connection that is private to them alone (except GitHub and GitLab) | Yes | Yes | Yes |
+| Use a non-cloud connection that is private to them alone | Yes | Yes | Yes (GitHub and GitLab only for reading) |
 | Use a teammate's computer | Only if shared | Only if shared | Only if shared |
 
 In short:
@@ -91,8 +91,9 @@ In short:
 - **Viewer** can see the team's pages and chat with Bots, but
   can't change connections, dashboards or settings. A Viewer can't receive cloud
   credentials, kubeconfigs, or GitHub/GitLab tokens, even on a connection private to
-  them. They can still use other non-cloud connections that are private to them alone
-  (such as Linear or Jira), as well as their own personal accounts.
+  them. They can still use non-cloud connections that are private to them alone (such as
+  Linear or Jira, and GitHub or GitLab only for reading), as well as their own
+  personal accounts.
 
 <Warning>
   Being an Admin doesn't let you use other people's computers. Computer access comes
