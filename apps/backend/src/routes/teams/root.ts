@@ -11,6 +11,7 @@ import {
   joinTeamByEmailDomain,
 } from '@/lib/identity'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
@@ -20,7 +21,9 @@ const createTeamSchema = z.object({
 })
 
 export function registerTeamsRootRoutes(teamsRoutes: Hono<{ Variables: AuthVariables }>) {
-  teamsRoutes.get('/', async (c) => {
+  const router = createRouter('/teams', teamsRoutes)
+
+  router.handle('teams.list', async (c) => {
     const userId = c.get('userId')
     const teams = await getMyTeams(userId)
     const viewerEmailDomainPublic = hasPublicEmailDomain(c.get('userEmail'))
@@ -33,7 +36,7 @@ export function registerTeamsRootRoutes(teamsRoutes: Hono<{ Variables: AuthVaria
     })
   })
 
-  teamsRoutes.post('/', zv('json', createTeamSchema), async (c) => {
+  router.handle('teams.create', zv('json', createTeamSchema), async (c) => {
     const userId = c.get('userId')
     const { name } = c.req.valid('json')
     const team = await createTeamForUser(userId, name)
@@ -60,13 +63,13 @@ export function registerTeamsRootRoutes(teamsRoutes: Hono<{ Variables: AuthVaria
   // Workspace discovery by email domain: teams that list the signed-in user's
   // email domain in allowedEmailDomains and that the user hasn't joined yet.
   // Registered before the `/:teamId` mount so the static segment wins.
-  teamsRoutes.get('/discoverable', async (c) => {
+  router.handle('teams.discoverable.list', async (c) => {
     const teams = await getDiscoverableTeamsForEmail(c.get('userId'), c.get('userEmail'))
 
     return c.json({ teams })
   })
 
-  teamsRoutes.post('/discoverable/:teamId/join', async (c) => {
+  router.handle('teams.discoverable.join.create', async (c) => {
     const teamId = c.req.param('teamId')
 
     if (!ObjectId.isValid(teamId)) {

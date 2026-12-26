@@ -11,6 +11,7 @@ import {
 } from '@/lib/claude-code-preview/session-browser-tabs'
 import { fetchThroughDock, invalidDockFetch } from '@/lib/claude-code-preview/session-dock-proxy'
 import { AppError } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 import type { DockFetchRequest } from '@/lib/claude-code-preview/session-dock-proxy'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -29,15 +30,17 @@ function tabParam(c: Context): string {
 
 /** A conversation's dock browser tabs, listed and brought forward from another screen. */
 export function registerBrowserTabRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
   // `dock` is the whole dock, as the phone mirrors it; `tabs` its browser tabs, for older iPhone builds.
-  teamScoped.get('/browser-tabs/:sessionId', async (c) => {
+  router.handle('teams.browserTabs.get', async (c) => {
     const dock = await sessionDock(c.get('teamId'), c.get('userId'), c.req.param('sessionId'))
 
     return c.json({ tabs: browserTabsOf(dock), dock })
   })
 
   // Opens a page in the dock on the Mac: `{ href }`, an app path of this team, or `{ page }`, a workspace page key.
-  teamScoped.post('/browser-tabs/:sessionId', async (c) => {
+  router.handle('teams.browserTabs.create', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { href?: unknown; page?: unknown } | null
     const target =
       typeof body?.href === 'string'
@@ -58,7 +61,7 @@ export function registerBrowserTabRoutes(teamScoped: Hono<{ Variables: TeamAuthV
   })
 
   // One request of a Mac-only page open on the phone, fetched on the Mac (a dev server on localhost).
-  teamScoped.post('/browser-tabs/:sessionId/fetch', async (c) => {
+  router.handle('teams.browserTabs.fetch.create', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Partial<DockFetchRequest> | null
     const request = {
       url: body?.url,
@@ -81,7 +84,7 @@ export function registerBrowserTabRoutes(teamScoped: Hono<{ Variables: TeamAuthV
     )
   })
 
-  teamScoped.delete('/browser-tabs/:sessionId/:tab', async (c) => {
+  router.handle('teams.browserTabs.delete', async (c) => {
     await closeSessionDockTab(
       c.get('teamId'),
       c.get('userId'),
@@ -92,7 +95,7 @@ export function registerBrowserTabRoutes(teamScoped: Hono<{ Variables: TeamAuthV
     return c.json({ ok: true })
   })
 
-  teamScoped.post('/browser-tabs/:sessionId/:tab/focus', async (c) => {
+  router.handle('teams.browserTabs.focus.create', async (c) => {
     await focusSessionBrowserTab(
       c.get('teamId'),
       c.get('userId'),
@@ -104,7 +107,7 @@ export function registerBrowserTabRoutes(teamScoped: Hono<{ Variables: TeamAuthV
   })
 
   // A phone watching the tab live, as RFB over the desktop viewer's relay; `w`×`h` is its page in CSS pixels.
-  teamScoped.get('/browser-tabs/:sessionId/:tab/view', async (c) => {
+  router.handle('teams.browserTabs.view.list', async (c) => {
     const tab = {
       id: tabParam(c),
       width: Number(c.req.query('w')) || 390,

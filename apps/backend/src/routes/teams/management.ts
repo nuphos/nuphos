@@ -22,6 +22,7 @@ import { setTeamAvatar } from '@/lib/identity/avatar-upload'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { avatarBodyLimit } from '@/routes/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { NuphosTeam } from '@/lib/identity/types'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -48,11 +49,7 @@ const transferOwnershipSchema = z
   })
   .strict()
 
-const updateEmailDomainDiscoverySchema = z
-  .object({
-    enabled: z.boolean(),
-  })
-  .strict()
+const updateEmailDomainDiscoverySchema = z.object({ enabled: z.boolean() }).strict()
 
 const updateAgentRuntimeSchema = z
   .object({
@@ -70,10 +67,12 @@ export function teamJson(c: Context<{ Variables: TeamAuthVariables }>, team: Nup
 }
 
 export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/', (c) => teamJson(c, c.get('team')))
+  const router = createRouter('/teams/:teamId', teamScoped)
 
-  teamScoped.patch(
-    '/',
+  router.handle('teams.get', (c) => teamJson(c, c.get('team')))
+
+  router.handle(
+    'teams.update',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     zv('json', updateTeamSchema),
     async (c) => {
@@ -84,8 +83,8 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     },
   )
 
-  teamScoped.put(
-    '/avatar',
+  router.handle(
+    'teams.avatar.put',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     avatarBodyLimit,
     async (c) => {
@@ -95,14 +94,14 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     },
   )
 
-  teamScoped.delete('/avatar', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
+  router.handle('teams.avatar.delete', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
     const team = await setTeamAvatar(c.get('teamId'), null)
 
     return teamJson(c, team)
   })
 
-  teamScoped.put(
-    '/agent-runtime',
+  router.handle(
+    'teams.agentRuntime.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', updateAgentRuntimeSchema),
     async (c) => {
@@ -113,8 +112,8 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     },
   )
 
-  teamScoped.put(
-    '/allowed-email-domains',
+  router.handle(
+    'teams.allowedEmailDomains.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', updateEmailDomainDiscoverySchema),
     async (c) => {
@@ -145,14 +144,14 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     },
   )
 
-  teamScoped.get('/members', async (c) => {
+  router.handle('teams.members.list', async (c) => {
     const includeRemoved = c.req.query('includeRemoved') === 'true'
     const members = await getTeamMembers(c.get('teamId'), { includeRemoved })
 
     return c.json({ members })
   })
 
-  teamScoped.get('/members/:memberId', async (c) => {
+  router.handle('teams.members.get', async (c) => {
     const includeRemoved = c.req.query('includeRemoved') === 'true'
     const members = await getTeamMembers(c.get('teamId'), { includeRemoved })
     const matches = members.filter((candidate) => candidate.id === c.req.param('memberId'))
@@ -163,8 +162,8 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     return c.json({ member })
   })
 
-  teamScoped.patch(
-    '/members/:memberId',
+  router.handle(
+    'teams.members.update',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', updateTeamMemberRoleSchema),
     async (c) => {
@@ -196,7 +195,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     },
   )
 
-  teamScoped.delete('/members/:memberId', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  router.handle('teams.members.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const memberId = c.req.param('memberId')
 
     if (!ObjectId.isValid(memberId)) {
@@ -230,7 +229,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
 
   // Disband the whole team. Owner-only (enforced inside deleteTeam); the
   // ADMINISTRATOR gate just rejects non-admins early with a clean 403.
-  teamScoped.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  router.handle('teams.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const boxes = await listTeamBoxes(c.get('teamId'))
     const result = await deleteTeam(c.get('teamId'), c.get('userId'))
 
@@ -246,8 +245,8 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
   })
 
   // Owner-only (enforced inside transferTeamOwnership); the role gate rejects non-admins early.
-  teamScoped.post(
-    '/transfer-ownership',
+  router.handle(
+    'teams.transferOwnership.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', transferOwnershipSchema),
     async (c) => {
@@ -270,7 +269,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
 
   // Self-leave: any member removes their own membership. No role gate — the
   // owner and last-admin guards live inside leaveTeam.
-  teamScoped.post('/leave', async (c) => {
+  router.handle('teams.leave.create', async (c) => {
     const result = await leaveTeam(c.get('teamId'), c.get('userId'))
 
     if (result === 'left') {
