@@ -9,6 +9,28 @@ import { redactTokenShapes } from './scan'
  */
 export const shownText = (text: string) => redactTokenShapes(redactSignedTokens(text))
 
+export async function mapStrings(
+  value: unknown,
+  map: (text: string) => Promise<string>,
+): Promise<unknown> {
+  if (typeof value === 'string') return map(value)
+  if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value).map(async ([key, item]) => [
+      key,
+      await mapStrings(item, map),
+    ])
+
+    return Object.fromEntries(await Promise.all(entries))
+  }
+
+  return value
+}
+
+/** `shownText` for every string of a JSON document, such as a chat card. */
+export const shownJson = async (json: string) =>
+  JSON.stringify(await mapStrings(JSON.parse(json), shownText))
+
 /** `shownText` for a title, which an encrypted team sends as ciphertext to keep as it is. */
 export const shownTitle = async (title: string) =>
   isEnvelope(title) ? title : await shownText(title)

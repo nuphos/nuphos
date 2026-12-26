@@ -92,7 +92,34 @@ test.each([
   '//registry.npmjs.org/:_authToken=YOUR_TOKEN_HERE',
   'const line = `_authToken=config.npmToken`',
   'git remote add o https://${GITHUB_TOKEN}:x-oauth-basic@github.com/o/r',
+  '//registry.npmjs.org/:_authToken=${NPM_TOKEN}',
+  'this._authToken=options.token;',
+  'const _authToken=this.sessionTokenFromStore2;',
+  '//registry.npmjs.org/:_authToken=your-npm-token-v2-goes-here',
+  'commit 0123456789abcdef0123456789abcdef01234567: x-oauth-basic',
 ])('leaves text that holds no key as it is (%#)', async (text) => {
   expect(redactTokenShapesSync(text)).toBe(text)
   expect(await findEmbeddedSecret(text)).toBeNull()
+})
+
+test.each([
+  join(hex(8), '-', hex(4), '-', hex(4), '-', hex(4), '-', hex(12)),
+  join(mixed(43), '='),
+])('an .npmrc token is replaced whole or streamed (%#)', async (value) => {
+  for (const quote of ['', '"']) {
+    const name = `//registry.npmjs.org/:_authToken=${quote}`
+    const text = `${name}${value}${quote}\n`
+    const redacted = `${name}[REDACTED:npm]${quote}\n`
+
+    expect(await redactTokenShapes(text)).toBe(redacted)
+    expect(redactTokenShapesSync(text)).toBe(redacted)
+    for (let at = 1; at < text.length; at++) expect(streamed(text, at)).toBe(redacted)
+  }
+})
+
+test('a hex token used as the user of a git URL is redacted', async () => {
+  const url = (user: string) => `https://${user}:x-oauth-basic@github.com/o/r`
+
+  expect(await redactTokenShapes(url(hex(40)))).toBe(url('[REDACTED:github-token]'))
+  expect(redactTokenShapesSync(url(hex(40)))).toBe(url('[REDACTED:github-token]'))
 })

@@ -1,4 +1,5 @@
 import { config } from '@/config'
+import { shownText } from '@/lib/secrets/shown-text'
 
 type DiscordApiErrorBody = { message?: string; code?: number; retry_after?: number }
 
@@ -97,12 +98,15 @@ export async function createDiscordThread(args: {
 }): Promise<DiscordChannel> {
   return await discordApi(`/channels/${args.channelId}/messages/${args.messageId}/threads`, {
     method: 'POST',
-    body: JSON.stringify({ name: args.name.slice(0, 100), auto_archive_duration: 1440 }),
+    body: JSON.stringify({
+      name: (await shownText(args.name)).slice(0, 100),
+      auto_archive_duration: 1440,
+    }),
   })
 }
 
 export async function sendDiscordMessage(channelId: string, content: string): Promise<void> {
-  const chunks = splitDiscordText(content)
+  const chunks = splitDiscordText(await shownText(content))
 
   for (const chunk of chunks) {
     await discordApi(`/channels/${channelId}/messages`, {
@@ -120,7 +124,7 @@ export async function sendDiscordApproval(args: {
   await discordApi(`/channels/${args.channelId}/messages`, {
     method: 'POST',
     body: JSON.stringify({
-      content: args.content.slice(0, 2000),
+      content: (await shownText(args.content)).slice(0, 2000),
       allowed_mentions: { parse: [] },
       components: [
         {
