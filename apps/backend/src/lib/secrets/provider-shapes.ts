@@ -1,8 +1,9 @@
-// The provider key shapes of the secretlint preset, for the scans that cannot await it. Each
-// starts where the preset's does and has no upper length unless the shape can restart inside
-// itself. Kinds are the preset rules' names.
+// The provider key shapes of the secretlint preset, for the scans that cannot await it. The
+// lengths follow the preset's minimums; where a token may begin is decided as for our own
+// shapes. No upper length unless a shape can restart inside itself. Kinds are the preset
+// rules' names.
 
-import { arriving, atTokenStart, opened } from './token-start'
+import { arriving, atTokenStart } from './token-start'
 
 import type { TokenShape } from './token-start'
 
@@ -19,7 +20,6 @@ const ALNUM = '[A-Za-z0-9]'
 const WORD = String.raw`\w`
 const DASHED = String.raw`[\w-]`
 const DOTTED = String.raw`[\w.-]`
-const NPMRC_VALUE = String.raw`[^\s"'\\]`
 
 const PROVIDERS: Provider[] = [
   ['npm', ['npm_'], WORD, /npm_\w{36,}/dg],
@@ -63,28 +63,8 @@ const PROVIDERS: Provider[] = [
   ['github-token', ['ghs_'], DOTTED, /ghs_\d{1,20}_[\w-]{1,1000}\.[\w-]{1,10000}\.[\w-]{1,1000}/dg],
 ]
 
-export const PROVIDER_SHAPES: TokenShape[] = [
-  ...PROVIDERS.map(([kind, openings, body, pattern]) => ({
-    kind,
-    pattern: atTokenStart(pattern),
-    arriving: arriving(openings, body),
-  })),
-  // Two the preset knows by what stands around them: an .npmrc line and a git remote.
-  {
-    kind: 'npm',
-    pattern: /_authToken=(?!\$|\[REDACTED)([^\s"'\\]{8,})/dg,
-    group: 1,
-    // Waited for from `_authT` on: two letters would also hold the end of `_access`.
-    arriving: {
-      source: opened(['_authToken='], `${NPMRC_VALUE}*`, '_authT'.length),
-      body: NPMRC_VALUE,
-    },
-  },
-  {
-    kind: 'github-token',
-    pattern: /https?:\/\/([^\s:@/"'\\[]{1,256}):x-oauth-basic@github\.com/dg,
-    group: 1,
-    // The suffix that marks it comes after it.
-    arriving: null,
-  },
-]
+export const PROVIDER_SHAPES: TokenShape[] = PROVIDERS.map(([kind, openings, body, pattern]) => ({
+  kind,
+  pattern: atTokenStart(pattern),
+  arriving: arriving(openings, body),
+}))
