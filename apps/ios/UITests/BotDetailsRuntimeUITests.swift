@@ -5,7 +5,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, requests: URL? = nil,
-                        fixtureFile: URL? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+                        fixtureFile: URL? = nil, previewPhoto: Bool = false, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -59,6 +59,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         if let requests { app.launchEnvironment["NUPHOS_PREVIEW_REQUESTS"] = requests.path }
+        if previewPhoto { app.launchEnvironment["NUPHOS_PREVIEW_PHOTO"] = "1" }
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
@@ -100,6 +101,42 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/title") && log.contains("Release notes v2"), log)
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/avatar") && log.contains("\"background\":\"sky\"") && log.contains("02-leonardo"), log)
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/instructions") && log.contains("Be brief."), log)
+    }
+
+    /// A picked photo uploads at once and becomes the Bot's face. `NUPHOS_PREVIEW_PHOTO` stands in for
+    /// the system photo library.
+    func testOwnerPicksABotPhoto() throws {
+        let path = "/avatars/507f1f77bcf86cd799439011/" + String(repeating: "a", count: 64) + ".webp"
+        // The square the app crops out of its drawn picture, as the backend would serve it.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let hosted = UIGraphicsImageRenderer(size: CGSize(width: 384, height: 384), format: format).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 384, height: 384))
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 112, y: 70, width: 160, height: 160))
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(x: 0, y: 260, width: 384, height: 124))
+        }
+        let app = try launch(owner: true, previewPhoto: true, responses: { responses in
+            responses["PUT /agent/conversations/bot-plain/avatar/image"] = [
+                "status": 200, "body": ["avatar": "https://api.preview.invalid" + path],
+            ]
+            responses["GET \(path)"] = [
+                "status": 200, "headers": ["Content-Type": "image/png"], "bodyBase64": hosted.base64EncodedString(),
+            ]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let pick = app.buttons["edit-bot-photo"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        XCTAssertEqual(pick.label, "Choose photo")
+        shot("edit-bot-ios-no-photo")
+        pick.tap()
+        let preview = app.descendants(matching: .any)["edit-bot-photo-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "The uploaded photo never showed")
+        XCTAssertEqual(pick.label, "Change photo")
+        shot("edit-bot-ios-photo-picked")
     }
 
     /// Nothing changed, nothing sent.

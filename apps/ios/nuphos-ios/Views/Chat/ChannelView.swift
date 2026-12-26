@@ -138,7 +138,8 @@ struct ChannelView: View {
         .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
             let row = store.bots.first { $0.sessionId == bot.sessionId }
             EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
-                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() }) { name, face, text in
+                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() },
+                         uploadPhoto: { try await store.uploadBotPhoto(bot.sessionId, image: $0) }) { name, face, text in
                 try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
             }
         }

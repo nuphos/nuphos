@@ -175,6 +175,17 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PUT …/avatar/image` — a photo for a Bot's face, as Desktop uploads it. The backend re-encodes
+    /// it to a 256px WebP and answers with the URL it now serves it from.
+    static func uploadAvatar(token: String, teamId: String, sessionId: String, image: Data) async throws -> String {
+        struct Uploaded: Decodable { let avatar: String }
+        let data = try await send(
+            "PUT", "agent/conversations/\(sessionId)/avatar/image",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?, timeout: 60, imageBody: image
+        )
+        return try JSONDecoder().decode(Uploaded.self, from: data).avatar
+    }
+
     /// `GET /agent/bot-faces` — the faces this team can pick, by name without `.svg`.
     static func botFaces(token: String, teamId: String) async throws -> Set<String> {
         struct Faces: Decodable { let faces: [String] }
@@ -602,10 +613,10 @@ enum AgentChatAPI {
     @discardableResult
     static func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
-        timeout: TimeInterval = 30, zipBody: Data? = nil
+        timeout: TimeInterval = 30, zipBody: Data? = nil, imageBody: Data? = nil
     ) async throws -> Data {
         try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody)
+            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
         }
     }
 
@@ -620,7 +631,7 @@ enum AgentChatAPI {
     }
 
     private static func sendOnce<B: Encodable>(
-        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?
+        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?, imageBody: Data?
     ) async throws -> Data {
         guard isSafeRequestPath(path) else { throw URLError(.badURL) }
         var components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: path), resolvingAgainstBaseURL: false)!
@@ -636,6 +647,9 @@ enum AgentChatAPI {
         if let zipBody {
             request.setValue("application/zip", forHTTPHeaderField: "content-type")
             request.httpBody = zipBody
+        } else if let imageBody {
+            request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
+            request.httpBody = imageBody
         } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
             let data = try encoder.encode(body)

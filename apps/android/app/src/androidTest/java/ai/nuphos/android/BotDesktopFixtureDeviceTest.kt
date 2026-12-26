@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import coil3.asImage
 import java.io.File
 
 /** Synthetic Bot chats only: the header's desktop button follows the Bot's runtime. Never touches a live API. */
@@ -75,6 +76,11 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var quotaNeedsSignIn = false
     @Volatile private var sentTitle: String? = null
     @Volatile private var sentAvatar: Pair<String, String>? = null
+    /** Where the backend says the uploaded photo is hosted; the test's image loader answers it, so no network is used. */
+    private val hostedPhoto = "https://lh3.googleusercontent.com/a/synthetic-bot-photo"
+    /** The raw image the Edit Bot photo upload sent, and its content type. */
+    @Volatile private var sentPhoto: ByteArray? = null
+    @Volatile private var sentPhotoType: String? = null
     @Volatile private var sentInstructions: String? = null
     @Volatile private var sentBypass: Boolean? = null
     private val patchPaths = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -167,6 +173,14 @@ class BotDesktopFixtureDeviceTest {
                 sentTitle = next
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"title":"$next"}""".toResponseBody(Http.jsonMedia)).build()
+            }
+            if (request.method == "PUT" && path.endsWith("/agent/conversations/bot-plain/avatar/image")) {
+                patchPaths.add(path)
+                sentPhotoType = request.body?.contentType()?.toString()
+                sentPhoto = okio.Buffer().also { request.body?.writeTo(it) }.readByteArray()
+                val url = hostedPhoto
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                    .body("""{"avatar":"$url"}""".toResponseBody(Http.jsonMedia)).build()
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/avatar")) {
                 patchPaths.add(path)
@@ -1044,6 +1058,109 @@ class BotDesktopFixtureDeviceTest {
         assertEquals("02-leonardo" to "sky", sentAvatar)
         assertEquals("Be brief.", sentInstructions)
         assertEquals(3, patchPaths.size)
+    }
+
+    /**
+     * The owner picks a real photo from the system photo picker: it is uploaded as a JPEG, the preview wears it
+     * over the Bot's chosen scene, and the sheet saves nothing else.
+     */
+    @Test fun ownerPicksAPhotoFromTheSystemPickerAndItUploads() {
+        composerFixture = true
+        val resolver = inst.targetContext.contentResolver
+        val seeded = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "nuphos-e2e-photo-${System.nanoTime()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/nuphos-e2e")
+        }.let { resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it) } ?: error("Could not seed a photo")
+        installHostedPhotoLoader()
+        try {
+            resolver.openOutputStream(seeded)!!.use {
+                Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2F6FDE.toInt()) }
+                    .compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            openPlainDetails()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-edit-entry").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("bot-edit-entry").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-photo").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("edit-bot-bg:winter-grove").performScrollTo().performClick()
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+
+            // The real system picker opens; tap the first photo in it.
+            val deadline = System.currentTimeMillis() + 60_000
+            var picked = false
+            while (!picked && System.currentTimeMillis() < deadline) {
+                picked = tapFirstPhotoInPicker()
+                if (!picked) Thread.sleep(500)
+            }
+            assertTrue("The system photo picker never showed a photo to pick", picked)
+
+            compose.waitUntil(30_000) { sentPhoto != null }
+            val sent = sentPhoto!!
+            // The upload is a raw body, as on Desktop; the server reads the image format from the bytes.
+            assertEquals("application/octet-stream", sentPhotoType)
+            assertTrue("Not a JPEG", sent.size > 3 && sent[0] == 0xFF.toByte() && sent[1] == 0xD8.toByte())
+            assertTrue("Over the 2 MB limit", sent.size <= 2 * 1024 * 1024)
+            val decoded = android.graphics.BitmapFactory.decodeByteArray(sent, 0, sent.size)
+            assertEquals("A centered square", decoded.width, decoded.height)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(inst.targetContext.getString(R.string.profile_edit_change_photo)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("edit-bot-photo-preview").assertIsDisplayed()
+            captureComposer("edit-bot-android-photo-picked")
+            // The photo is already saved; saving the sheet sends nothing more.
+            compose.onNodeWithTag("edit-bot-save").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-sheet").fetchSemanticsNodes().isEmpty() }
+            assertEquals("Only the photo upload was sent: $patchPaths", 1, patchPaths.size)
+            assertTrue(patchPaths.single().contains("/agent/conversations/bot-plain/avatar/image"))
+        } finally {
+            resolver.delete(seeded, null, null)
+            restoreImageLoader()
+        }
+    }
+
+    /**
+     * Swaps the app's avatar image loader for one that answers [hostedPhoto] with a transparent image holding a
+     * magenta disc, so the Bot's scene shows around the photo and nothing reaches the network.
+     */
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
+    private fun installHostedPhotoLoader() {
+        val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also {
+            android.graphics.Canvas(it).drawCircle(32f, 32f, 20f, android.graphics.Paint().apply { color = 0xFFE0457B.toInt() })
+        }
+        val loader = coil3.ImageLoader.Builder(inst.targetContext.applicationContext).components {
+            add(coil3.svg.SvgDecoder.Factory())
+            add(coil3.intercept.Interceptor { chain ->
+                val request = chain.request
+                if (request.data == hostedPhoto) coil3.request.SuccessResult(image.asImage(), request) else chain.proceed()
+            })
+        }.build()
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), loader)
+    }
+
+    private fun restoreImageLoader() {
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), null)
+    }
+
+    private fun agentImagesClass() = Class.forName("ai.nuphos.android.ui.components.AgentImages")
+    private fun agentImagesLoaderField() = agentImagesClass().getDeclaredField("loader")
+    private fun agentImagesInstance() = agentImagesClass().getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+
+    /** Taps the first thumbnail of the system photo picker, found through the accessibility tree. */
+    private fun tapFirstPhotoInPicker(): Boolean {
+        val root = inst.uiAutomation.rootInActiveWindow ?: return false
+        val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.poll()
+            val id = node.viewIdResourceName.orEmpty()
+            val described = node.contentDescription?.toString().orEmpty().startsWith("Photo")
+            if (id.endsWith(":id/icon_thumbnail") || described && node.packageName?.toString() != inst.targetContext.packageName) {
+                var target: android.view.accessibility.AccessibilityNodeInfo? = node
+                while (target != null && !target.isClickable) target = target.parent
+                if (target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
     }
 
     /** Saving Edit Bot without changes sends no PATCH requests. */

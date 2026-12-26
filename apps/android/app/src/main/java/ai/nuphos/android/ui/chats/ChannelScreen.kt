@@ -336,6 +336,9 @@ fun ChannelScreen(
             background = editingBackground,
             instructions = editingRow?.instructions,
             pickable = pickableFaces,
+            onUploadPhoto = { image ->
+                store.uploadBotPhoto(editing.sessionId, image).also { session.refresh(force = true) }
+            },
             onSave = { nextTitle, nextFace, nextInstructions ->
                 store.saveBot(editing.sessionId, nextTitle, nextFace, nextInstructions)
                 session.refresh(force = true)
