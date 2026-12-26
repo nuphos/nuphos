@@ -50,6 +50,13 @@ let replay: OpenAbSessionUpdate[] = []
 let hasAttachment = true
 let attachedRuntimeUrl = endpoint.url
 let activeStream: string | null = null
+let activeSince = 0
+let sharedStore = false
+/** The guard a run opened here fills when no other run holds it. */
+const ownGuard = new Map<string, string>()
+let lastUserMessageAt = 0
+let stateRequestFails = false
+let runtimePhase: string | undefined
 let restoredOwner = false
 let runtimeState = 'active'
 let emit: (update: OpenAbSessionUpdate) => void = noop
@@ -62,7 +69,11 @@ const client = {
 
     return { alive: true }
   },
-  getSessionExecutionState: async () => ({ ...snapshot, state: runtimeState, phase: runtimeState }),
+  getSessionExecutionState: async () => {
+    if (stateRequestFails) throw new Error('state request timed out')
+
+    return { ...snapshot, state: runtimeState, phase: runtimePhase ?? runtimeState }
+  },
   cancel: noop,
   onSessionUpdate: (_session: string, handler: (update: OpenAbSessionUpdate) => void) => {
     emit = handler
@@ -74,13 +85,40 @@ const client = {
   onRetired: () => noop,
 } as unknown as TeamPreviewClient
 
+/** A run's own Redis writes: only what it puts in a free guard is read back. */
+const batch: unknown = new Proxy(
+  {},
+  {
+    get: (_target, name) => {
+      if (name === 'exec') return async () => []
+
+      return (_key: string, field: string, value: string) => {
+        if (name === 'hsetnx' && !ownGuard.has(field)) ownGuard.set(field, value)
+
+        return batch
+      }
+    },
+  },
+)
+
 useRedis({
-  redisEnabled: () => activeStream !== null,
+  redisEnabled: () => sharedStore || activeStream !== null,
+  getSubscriber: () =>
+    ({ subscribe: async () => 1, unsubscribe: async () => 0, on: noop, off: noop }) as never,
   withRedis: (op) =>
     op({
+      multi: () => batch,
+      pipeline: () => batch,
+      expire: async () => 1,
       hgetall: async () => Object.fromEntries(stored),
-      hmget: async () => [activeStream, '0', 'actor'],
-      get: async () => (activeStream || restoredOwner ? 'live-replica' : null),
+      hmget: async (_key: string, ...fields: string[]) =>
+        activeStream
+          ? [activeStream, String(activeSince), 'actor']
+          : fields.map((field) => ownGuard.get(field) ?? null),
+      get: async (key: string) =>
+        !key.endsWith(':cancel') && (activeStream || restoredOwner || ownGuard.size > 0)
+          ? 'live-replica'
+          : null,
       set: async () => 'OK',
       eval: async (_script: string, _count: number, _key: string, ...args: string[]) => {
         const [field = '', raw, next] = args
@@ -111,6 +149,8 @@ useAgentDb({
       : undefined,
   }),
   getConversationPreviewAttachment: async () => attachment,
+  hasUserMessageSince: async (_sessionId: string, since: Date) =>
+    lastUserMessageAt > since.getTime(),
   appendAutonomousConversationTurn: async (data: {
     sessionId: string
     userId: string
@@ -149,6 +189,12 @@ beforeEach(() => {
   hasAttachment = true
   attachedRuntimeUrl = endpoint.url
   activeStream = null
+  activeSince = 0
+  sharedStore = false
+  ownGuard.clear()
+  lastUserMessageAt = 0
+  stateRequestFails = false
+  runtimePhase = undefined
   restoredOwner = false
   runtimeState = 'active'
   loads.length = 0
@@ -505,6 +551,87 @@ for (const record of [{ abandonedStreamId: 'dead-stream' }, { turnOpen: true }])
     expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
   })
 }
+
+const runtimeSays = (state: 'active' | 'idle'): OpenAbSessionUpdate => ({
+  kind: 'agent',
+  update: { kind: 'runtime-state', snapshot: { schemaVersion: 2, state, phase: state } },
+})
+
+for (const record of [{ abandonedStreamId: 'dead-stream' }, { turnOpen: true }]) {
+  const kind = Object.keys(record)[0]
+
+  test(`the run that carries the turn is not taken for a newer one (${kind})`, async () => {
+    sharedStore = true
+    await adoptRuntimeHandoff({ ...handoff(Date.now() - HANDOFF_SETTLE_MS), ...record })
+
+    expect(ownGuard.get('runtimeOwned')).toBe('1')
+    expect(getLocalActiveAgentRun('owner', 'conv')).not.toBeNull()
+    expect(sessionsByConversation.get('team:conv')?.autonomousTranscriptOpen).toBe(true)
+
+    emit(runtimeSays('idle'))
+    await until(() => getLocalActiveAgentRun('owner', 'conv') === null)
+  })
+
+  test(`a newer turn that starts elsewhere during adoption keeps its output (${kind})`, async () => {
+    const from = { ...handoff(Date.now() - HANDOFF_SETTLE_MS), ...record }
+
+    acquire.mockImplementation(async () => {
+      activeStream = 'newer-stream'
+      activeSince = Date.now()
+
+      return client
+    })
+    await adoptRuntimeHandoff(from)
+
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+    expect(sessionsByConversation.get('team:conv')?.autonomousTranscriptOpen).toBeUndefined()
+    expect(persisted).toEqual([])
+  })
+
+  test(`a newer turn that has already finished gets no notice below its answer (${kind})`, async () => {
+    runtimeState = 'idle'
+    lastUserMessageAt = Date.now()
+    await adoptRuntimeHandoff({ ...handoff(Date.now() - HANDOFF_SETTLE_MS), ...record })
+    await Bun.sleep(20)
+
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+    expect(persisted).toEqual([])
+  })
+
+  test(`a failed state request leaves a turn the runtime called active running (${kind})`, async () => {
+    replay = [runtimeSays('active')]
+    stateRequestFails = true
+    await adoptRuntimeHandoff({ ...handoff(Date.now()), ...record })
+    emit({ kind: 'text', text: 'The rest of the answer.' })
+    emit(runtimeSays('idle'))
+    await until(() => persisted.length > 0)
+
+    expect(persisted.map((turn) => turn.parts)).toEqual([
+      [{ type: 'text', text: 'The rest of the answer.' }],
+    ])
+    expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+  })
+}
+
+test('a turn its person stopped while no replica was attached gets no notice', async () => {
+  runtimeState = 'idle'
+  runtimePhase = 'cancelled'
+  await adoptRuntimeHandoff({ ...handoff(Date.now()), turnOpen: true })
+  await Bun.sleep(20)
+
+  expect(getLocalActiveAgentRun('owner', 'conv')).toBeNull()
+  expect(persisted).toEqual([])
+})
+
+test('the guard its own replica has not released yet is no newer turn', async () => {
+  activeStream = 'old-stream'
+  activeSince = Date.now() - 60_000
+  await adoptRuntimeHandoff({ ...handoff(Date.now()), turnOpen: true })
+
+  expect(getLocalActiveAgentRun('owner', 'conv')).not.toBeNull()
+  emit(runtimeSays('idle'))
+  await until(() => getLocalActiveAgentRun('owner', 'conv') === null)
+})
 
 test('an adopted session with no open turn, only background work, opens none', async () => {
   runtimeState = 'idle'

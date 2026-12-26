@@ -1,4 +1,4 @@
-import { getConversationBySessionId } from '@/lib/agent/db'
+import { getConversationBySessionId, hasUserMessageSince } from '@/lib/agent/db'
 import { isBot } from '@/lib/agent/db/read-state'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
@@ -125,6 +125,24 @@ export async function publishRuntimeHandoffs(): Promise<number> {
 }
 
 /**
+ * Whether a turn began after the handoff, running or already over: its replica
+ * owns what the session says now. The guard of the turn handed over can outlive
+ * its release, so a run counts only by when it started, and the run that carries
+ * the rest of that turn is the runtime's own, never a newer one.
+ */
+async function newerTurnStarted({
+  ownerUserId,
+  conversationId,
+  at,
+}: RuntimeHandoff): Promise<boolean> {
+  const run = await getActiveAgentRunForSession(ownerUserId, conversationId)
+
+  if (run && !run.runtimeOwned && Number(run.startedAt) > at) return true
+
+  return hasUserMessageSince(conversationId, new Date(at))
+}
+
+/**
  * Resume the session on this replica. Its observer then carries the rest of
  * the turn: output opens an autonomous run clients attach to, and the runtime
  * going idle persists it as the next assistant message.
@@ -212,7 +230,7 @@ export async function adoptRuntimeHandoff(handoff: RuntimeHandoff): Promise<void
     !session.activeTurn &&
     session.autonomousTranscriptOpen === undefined
   )
-    await carryOpenTurn(session)
+    await carryOpenTurn(session, () => newerTurnStarted(handoff))
 }
 
 export async function adoptRuntimeHandoffs(

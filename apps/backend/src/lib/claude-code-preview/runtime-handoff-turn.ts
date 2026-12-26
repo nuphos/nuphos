@@ -14,19 +14,27 @@ const ENDED_UNATTACHED =
  * Carry a handed-over turn from here on, though it has said nothing yet: its
  * run holds the lease that hands it on if this replica dies too. A turn that
  * ended while no replica was attached sends nothing more, and the runtime does
- * not keep what it said, so the conversation is told.
+ * not keep what it said, so the conversation is told. A newer turn is left to
+ * its own replica, whether it began before the run opens or while the runtime
+ * is asked.
  */
-export async function carryOpenTurn(session: TeamSession): Promise<void> {
+export async function carryOpenTurn(
+  session: TeamSession,
+  newerTurnStarted: () => Promise<boolean>,
+): Promise<void> {
+  if (await newerTurnStarted()) return
   session.autonomousTranscriptOpen = true
   await invokeUpdateHandler(session, { kind: 'adopted' })
-  const state = await session.client
+  const { state, phase } = await session.client
     .getSessionExecutionState(session.openabSessionId)
-    .then((value) => parseSessionExecutionState(value).state)
-    .catch(() => 'unknown')
+    .then(parseSessionExecutionState)
+    // No answer says nothing about the turn, so what the session reported itself stands.
+    .catch(() => ({ state: session.runtimeThreadStatus ?? 'unknown', phase: undefined }))
+  const superseded = await newerTurnStarted()
 
-  if (state === 'active') return
+  if (state === 'active' && !superseded) return
   const end: OpenAbSessionUpdate =
-    state === 'unknown'
+    superseded || state === 'unknown' || phase === 'cancelled'
       ? { kind: 'complete' }
       : { kind: 'interrupted', reason: 'ended_unattached', message: ENDED_UNATTACHED }
 
