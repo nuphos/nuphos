@@ -91,7 +91,7 @@ Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终�
 
 ### 使用自定义提供商或云平台
 
-- **在这台电脑上（桌面版 App）：** 在**设置** → **电脑**打开 Claude Code 的详情，在**自定义提供商**下选择**设置**，输入 gateway 的**基础 URL**、**API 密钥**和可选的模型 ID，然后选择**测试连接**和**保存**。添加 Claude Code 运行环境时，也可以直接在**提供商**中选择**自定义端点**。测试只会跟随同一主机内的重定向，请填写提供商实际响应的 URL。
+- **在这台电脑上（桌面版 App）：** 在**设置** → **电脑**打开 Claude Code 的详情，在**自定义提供商**下选择**设置**，输入 gateway 的**基础 URL**、**API 密钥**和可选的模型 ID，然后选择**测试连接**和**保存**。添加 Claude Code 运行环境时，也可以直接在**提供商**中选择**自定义端点**。测试只会跟随主机和端口都相同的重定向，请填写提供商实际响应的 URL。
 - **终端已配置好时：** 如果 `~/.claude/settings.json`（或 `CLAUDE_CONFIG_DIR`）的 `env` 设置了 gateway，并包含 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`，这台电脑的 Claude Code 会直接沿用该 gateway、token 和模型（`ANTHROPIC_BASE_URL`、`ANTHROPIC_MODEL` 以及 `ANTHROPIC_DEFAULT_*_MODEL`），无需再填一次。只从该文件读取这些变量。你在 Nuphos 中登录过的密钥会单独使用，gateway token 会取代你在 Nuphos 中做的 Claude 账号登录。在 Nuphos 中退出 Claude Code 登录后，不再使用终端的 gateway。
 - **在运行 `nuphos agent` 的服务器或 Docker 上：** 运维人员环境中的标准 Claude Code 环境变量会自动传入，包括：
   - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`

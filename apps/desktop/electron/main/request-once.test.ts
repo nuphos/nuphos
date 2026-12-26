@@ -36,6 +36,9 @@ function fakeNet(answer: (request: EventEmitter) => void) {
   return { net: net as unknown as Requester, sent }
 }
 
+const response = (statusCode: number, statusMessage: string) =>
+  Object.assign(Readable.from([Buffer.from('{"data":[]}')]), { statusCode, statusMessage })
+
 const url = 'https://gw.example/v1/models'
 
 function ask(answer: (request: EventEmitter) => void, signal = new AbortController().signal) {
@@ -59,15 +62,7 @@ test('one request through Chromium answers with the redirect itself', async () =
     { url, method: 'POST', headers: { a: 'b' }, redirect: 'manual', body: '{}', aborted: false },
   ])
 
-  const answered = await ask((request) =>
-    request.emit(
-      'response',
-      Object.assign(Readable.from([Buffer.from('{"data":[]}')]), {
-        statusCode: 200,
-        statusMessage: 'OK',
-      }),
-    ),
-  ).response
+  const answered = await ask((request) => request.emit('response', response(200, 'OK'))).response
 
   assert.deepEqual([answered.status, await answered.json()], [200, { data: [] }])
 
@@ -81,4 +76,19 @@ test('one request through Chromium answers with the redirect itself', async () =
 
   await assert.rejects(slow.response, /stopped/u)
   assert.equal(slow.sent[0]?.aborted, true)
+})
+
+test('an answer Response does not take fails the request and stops it', async () => {
+  const answers: [string, (request: EventEmitter) => void][] = [
+    ['a status', (request) => request.emit('response', response(999, 'Odd'))],
+    ['a reason', (request) => request.emit('response', response(401, '未授权'))],
+    ['an address', (request) => request.emit('redirect', 302, 'GET', 'https://例.example/', {})],
+  ]
+
+  for (const [name, answer] of answers) {
+    const odd = ask(answer)
+
+    await assert.rejects(odd.response, /RangeError|TypeError/u, name)
+    assert.equal(odd.sent[0]?.aborted, true, name)
+  }
 })

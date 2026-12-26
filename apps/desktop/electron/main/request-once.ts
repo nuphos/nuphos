@@ -45,11 +45,22 @@ export function requestOnce(
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
     const request = net.request({ url, method, headers, redirect: 'manual' })
+    // Response takes fewer statuses and reasons than Chromium passes on. Thrown in an event, that
+    // would reach the whole app and leave this request waiting.
+    const answer = (build: () => Response) => {
+      try {
+        resolve(build())
+      } catch (error) {
+        request.abort()
+        reject(error as Error)
+      }
+    }
 
     // Not followed in this event, Chromium cancels the request.
     request.on('redirect', (status, _method, location) =>
-      resolve(
-        new Response(null, { status, statusText: STATUS_CODES[status], headers: { location } }),
+      answer(
+        () =>
+          new Response(null, { status, statusText: STATUS_CODES[status], headers: { location } }),
       ),
     )
     request.on('response', (response) => {
@@ -57,7 +68,7 @@ export function requestOnce(
       const empty = [204, 205, 304].includes(status)
       const stream = Readable.toWeb(response as unknown as Readable) as ReadableStream
 
-      resolve(new Response(empty ? null : stream, { status, statusText }))
+      answer(() => new Response(empty ? null : stream, { status, statusText }))
     })
     request.on('error', reject)
     signal.addEventListener(

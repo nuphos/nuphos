@@ -59,7 +59,7 @@ OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/insta
 - **在這台電腦上（桌面版 App）：** 在**設定** → **電腦**開啟 Codex 的詳細資料，在**自訂供應商**下選擇**設定**，接著擇一：
   - **自訂端點：** 輸入 gateway 的**基礎 URL**、**API 金鑰**與選填的模型 ID。
   - **Azure OpenAI：** 僅輸入 Azure 資源名稱（`https://<resource>.openai.azure.com` 中的 `<resource>`）、**API 金鑰**，以及至少一個部署名稱。
-  選擇**測試連線**，再選擇**儲存**。新增 Codex 執行環境時也可以直接選擇提供者。測試只會跟隨同一主機內的重新導向，請填入供應商實際回應的 URL。
+  選擇**測試連線**，再選擇**儲存**。新增 Codex 執行環境時也可以直接選擇提供者。測試只會跟隨主機與連接埠都相同的重新導向，請填入供應商實際回應的 URL。
 - **已在終端機設定好：** 若 `~/.codex/config.toml`（或 `$CODEX_HOME/config.toml`）在最上層以 `model_provider` 指定了非內建的供應商，這台電腦的 Codex 會直接使用它。Nuphos 只複製 `model_provider`、`model`、`model_catalog_json`（相對路徑依終端機的 Codex 主目錄解析）與該供應商的 `[model_providers.<id>]` 表格及其子表格，例如 `http_headers`（必須包含 `base_url`），你的 MCP 伺服器、profiles 與其他設定都不會帶入。表格中的 `env_http_headers` 不會複製，因為只有 `env_key` 指定的變數會傳給 Codex，所以需要從環境變數取得標頭的閘道不會收到該標頭。若表格指定了 `env_key`，Nuphos 會從這台電腦的環境變數把該變數傳給 Codex；若設定 `requires_openai_auth = true`，金鑰則來自已連結的 `auth.json`。在 Nuphos 的**自訂供應商**儲存的供應商，或 `nuphos agent` 透過 `OPENAI_API_KEY` 設定的供應商優先。以行內表格（`model_providers.<id> = { ... }`）撰寫的供應商不會被讀取。在 Nuphos 登出 Codex 後，就不再使用終端機的供應商。
 - **在執行 `nuphos agent` 的伺服器或 Docker 上：** 在操作者環境中設定 `OPENAI_API_KEY`（以及選填的 `OPENAI_BASE_URL`，包含 Azure OpenAI 的 `/openai/v1` 端點）即可自動設定 Codex。
 

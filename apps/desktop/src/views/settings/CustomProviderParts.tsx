@@ -86,7 +86,7 @@ export function CheckResult({
         )}
       </ul>
       {failure && (
-        <pre className="rounded-md border border-line-control bg-surface px-3 py-1.5 font-mono text-xs text-secondary select-text">
+        <pre className="rounded-md border border-line-control bg-surface px-3 py-1.5 font-mono text-xs wrap-anywhere whitespace-pre-wrap text-secondary select-text">
           {failure.request}
         </pre>
       )}
