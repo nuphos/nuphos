@@ -156,7 +156,7 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
 Google AI Studio API 金鑰僅支援 **Gemini 模型**（無法透過 AI Studio API 金鑰使用 Claude 模型）。Antigravity 讀取的環境變數為 `GEMINI_API_KEY`，而非 `GOOGLE_API_KEY`。
 
 - **從任何用戶端（桌面版、iPhone、iPad 或 Android）為任何線上的電腦設定：** 開啟**登入**（或**登入 Antigravity**），選擇 **Gemini API key**，再選擇 **Google Gemini API** 或 **A gateway that serves it**（輸入自訂 **Base URL**）並貼上金鑰。
-- **透過桌面版自訂供應商：** 在 **設定** → **電腦** 選取 Antigravity 執行環境，在**自訂供應商**下點擊**設定**（或新增執行環境時在**提供者**欄位選擇），選擇**自訂端點**，輸入 **Base URL**（僅允許 `https://`，或限 `localhost` 使用 `http://`；直連 Google 請填 `https://generativelanguage.googleapis.com`）與 API 金鑰，點擊**測試連線** → **儲存**。
+- **透過桌面版自訂供應商：** 在 **設定** → **電腦** 選取 Antigravity 執行環境，在**自訂供應商**下點擊**設定**（或新增執行環境時在**提供者**欄位選擇），選擇**自訂端點**，輸入 **Base URL**（僅允許 `https://`，或限 `localhost` 使用 `http://`；直連 Google 請填 `https://generativelanguage.googleapis.com`）與 API 金鑰，點擊**測試連線** → **儲存**。測試只會跟隨主機與連接埠都相同的重新導向，請填入供應商實際回應的 URL。
 
 <Note>
   在 Nuphos 桌面版 App 中，你在 shell 中設定的 `GEMINI_API_KEY` 不會傳入 Antigravity，請改由**登入**或**自訂供應商**設定金鑰。之後改以 Google 帳號登入並**不會**清除桌面版的**自訂供應商**設定；若要切回 Google 登入，請在**自訂供應商**下點擊**移除**。

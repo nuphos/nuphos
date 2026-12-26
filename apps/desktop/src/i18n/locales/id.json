@@ -5063,6 +5063,7 @@
   "This URL doesn’t answer as an OpenAI-compatible API does. Check the base URL.": "URL ini tidak merespons seperti API yang kompatibel dengan OpenAI. Periksa URL dasar.",
   "This URL doesn’t answer as the Anthropic API does. Check the base URL.": "URL ini tidak menjawab seperti API Anthropic. Periksa URL dasar.",
   "This URL doesn’t answer as the Gemini API does. Check the base URL.": "URL ini tidak merespons seperti API Gemini. Periksa URL dasar.",
+  "This URL redirects to another address. Use the base URL your provider answers at.": "URL ini mengalihkan ke alamat lain. Gunakan URL dasar tempat penyedia Anda menjawab.",
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "ZIP ini berisi percakapan pribadi dan pengetahuan tim. Teks dan skrip dapat menyertakan rahasia yang ditempelkan anggota. Simpan dengan aman. Impor selalu membuat tim baru; akun dan komputer harus dihubungkan kembali.",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "Aplikasi ini tidak memiliki penetapan peran pada langganan. Berikan peran di portal Azure (Kontrol akses → Tambahkan penetapan peran).",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "Aplikasi ini menggunakan backend yang di-host sendiri, jadi hanya memeriksa pembaruan saat Anda memintanya.",
