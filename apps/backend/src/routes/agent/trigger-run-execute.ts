@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { keepFirstSessionPick } from '@/lib/agent/db/conversations-runtime'
 import { startTraceSpan } from '@/lib/agent/tracing'
@@ -130,7 +130,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   attachFrameSink(run)
 
   try {
-    if (fullAccessDefault) await initializeSessionBypass(sessionId, userId, true)
+    if (fullAccessDefault) await startMode(sessionId, userId, 'source-default')
     appendAgentRunPhase(run, 'saving-turn')
     const isNewConversationPromise = persistAcceptedConversationTurn({
       sessionId,

@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { cleanUpArchived, stopArchivedTurns } from '@/lib/agent/archive-cleanup'
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
 import {
   archiveConversationAs,
@@ -276,9 +277,9 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   })
 
   if (importing && isNew && requestedPermissionMode) {
-    const bypass = requestedPermissionMode === 'bypass' && !fromAgent
+    const wanted = requestedPermissionMode === 'bypass'
 
-    await initializeSessionBypass(sessionId, userId, bypass)
+    await startMode(sessionId, userId, wanted ? fullAccessFrom(c.get('principal')) : 'ask')
   }
 
   return c.json({ ok: true })

@@ -1,6 +1,7 @@
 import type { TailscaleBindingAuth } from '@/lib/byos/tailscale-binding'
 import type { NuphosTeamRole, NuphosUser, NuphosTeam } from '@/lib/identity'
 import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
+import type { Principal } from '@/lib/identity/principal'
 import type {
   AwsRoleBinding,
   BindingAccess,
@@ -28,6 +29,8 @@ import type {
 
 export type AuthVariables = {
   userId: string
+  /** What signed in for this request, and the person when it was them. */
+  principal: Principal
   userEmail: string
   userName: string
   user: NuphosUser
