@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { bridgeNativePasskeys } from './native-passkeys.ts'
+
+import type { PasskeyReply } from '../main/native-passkeys.ts'
+
+function page() {
+  const chromium: unknown[] = []
+
+  class Container {
+    get(options?: unknown) {
+      chromium.push(options)
+
+      return Promise.resolve('chromium')
+    }
+
+    create() {
+      return Promise.resolve('chromium')
+    }
+  }
+  const PublicKeyCredential = function () {}
+  const AuthenticatorAssertionResponse = function () {}
+
+  return {
+    chromium,
+    navigator: { credentials: new Container() },
+    PublicKeyCredential,
+    AuthenticatorAssertionResponse,
+  }
+}
+
+const options = { publicKey: { challenge: new Uint8Array([1, 2, 3]), rpId: 'example.com' } }
+
+test('an assertion comes back as the credential a page expects', async () => {
+  const target = page()
+  const sent: unknown[] = []
+  const reply: PasskeyReply = {
+    credential: {
+      id: 'BAUG',
+      attachment: 'platform',
+      clientDataJSON: 'e30',
+      authenticatorData: 'BwgJ',
+      signature: 'CgsM',
+    },
+  }
+
+  bridgeNativePasskeys(
+    (_id, request) => {
+      sent.push(request)
+
+      return Promise.resolve(reply)
+    },
+    () => {},
+    target,
+  )
+  const result = (await target.navigator.credentials.get(options)) as unknown as {
+    rawId: ArrayBuffer
+    response: { signature: ArrayBuffer }
+    toJSON(): { response: { signature: string } }
+  }
+
+  assert.equal((sent[0] as { challenge: string }).challenge, 'AQID')
+  assert.ok(result instanceof target.PublicKeyCredential)
+  assert.ok(result.response instanceof target.AuthenticatorAssertionResponse)
+  assert.deepEqual([...new Uint8Array(result.rawId)], [4, 5, 6])
+  assert.deepEqual([...new Uint8Array(result.response.signature)], [10, 11, 12])
+  assert.equal(result.toJSON().response.signature, 'CgsM')
+  assert.equal(target.chromium.length, 0)
+})
+
+test("a refusal rejects with the browser's error, and an abort cancels the sheet", async () => {
+  const target = page()
+  const aborted: number[] = []
+  let answer: Promise<PasskeyReply> = Promise.resolve({
+    error: { name: 'NotAllowedError', message: 'no' },
+  })
+
+  bridgeNativePasskeys(
+    () => answer,
+    (id) => aborted.push(id),
+    target,
+  )
+  await assert.rejects(target.navigator.credentials.get(options), { name: 'NotAllowedError' })
+
+  answer = new Promise(() => {})
+  const stop = new AbortController()
+  const request = target.navigator.credentials.get({ ...options, signal: stop.signal } as never)
+
+  stop.abort()
+  await assert.rejects(request, { name: 'AbortError' })
+  assert.deepEqual(aborted, [2])
+})
+
+test('autofill and appid requests stay with Chromium', async () => {
+  const target = page()
+
+  bridgeNativePasskeys(
+    () => assert.fail('not bridged'),
+    () => {},
+    target,
+  )
+  await target.navigator.credentials.get({ ...options, mediation: 'conditional' } as never)
+  await target.navigator.credentials.get({
+    publicKey: { ...options.publicKey, extensions: { appid: 'https://example.com' } },
+  } as never)
+  assert.equal(target.chromium.length, 2)
+})

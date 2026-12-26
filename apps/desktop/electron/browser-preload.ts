@@ -4,12 +4,29 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 import { addChromeObject } from './browser-preload/chrome-object'
+import { bridgeNativePasskeys } from './browser-preload/native-passkeys'
 import { watchPasskeyRequests } from './browser-preload/passkey-requests'
 
 contextBridge.executeInMainWorld({ func: addChromeObject })
 
+// A signed macOS build with Apple's browser entitlement serves passkeys itself.
+const native =
+  process.platform === 'darwin' && ipcRenderer.sendSync('browser-passkey:native') === true
+
+if (native) {
+  contextBridge.executeInMainWorld({
+    func: bridgeNativePasskeys,
+    args: [
+      (id: number, request: unknown) =>
+        ipcRenderer.invoke('browser-passkey:native-request', id, request),
+      (id: number) => {
+        ipcRenderer.send('browser-passkey:native-abort', id)
+      },
+    ],
+  })
+}
 // Windows shows its own passkey window; elsewhere a request waits with nothing on screen.
-if (process.platform !== 'win32') {
+else if (process.platform !== 'win32') {
   const cancel = contextBridge.executeInMainWorld({
     func: watchPasskeyRequests,
     args: [

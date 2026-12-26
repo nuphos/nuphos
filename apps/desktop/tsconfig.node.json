@@ -24,7 +24,7 @@
   "include": [
     "vite.config.ts",
     "electron/**/*.ts",
-    "scripts/build-sidebar-gestures.ts",
+    "scripts/build-native.ts",
     "scripts/windows-npm-claude-spawn.ts",
     "scripts/windows-npm-opencode-turn.ts",
     "scripts/windows-npm-codex-update.ts",

@@ -5,11 +5,20 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Node-API is ABI stable across Node and Electron; no V8/Electron headers needed.
-export function buildSidebarGestures() {
+const MODULES = [
+  { name: 'sidebar-gestures', frameworks: ['AppKit'] },
+  { name: 'passkeys', frameworks: ['AppKit', 'AuthenticationServices', 'Security'] },
+]
+
+export function buildNativeModules() {
   if (process.platform !== 'darwin') return
+  for (const each of MODULES) buildModule(each)
+}
+
+function buildModule({ name, frameworks }: (typeof MODULES)[number]) {
   const root = fileURLToPath(new URL('../', import.meta.url))
-  const source = path.join(root, 'native/sidebar-gestures.mm')
-  const output = path.join(root, 'build/native/sidebar-gestures.node')
+  const source = path.join(root, `native/${name}.mm`)
+  const output = path.join(root, `build/native/${name}.node`)
   const manifest = createRequire(import.meta.url).resolve('node-api-headers/package.json')
   const headers = path.join(path.dirname(manifest), 'include')
 
@@ -24,8 +33,8 @@ export function buildSidebarGestures() {
   )
     return
   mkdirSync(path.dirname(output), { recursive: true })
-  const temporary = mkdtempSync(path.join(path.dirname(output), 'sidebar-gestures-'))
-  const compiled = path.join(temporary, 'sidebar-gestures.node')
+  const temporary = mkdtempSync(path.join(path.dirname(output), `${name}-`))
+  const compiled = path.join(temporary, `${name}.node`)
 
   try {
     execFileSync(
@@ -43,8 +52,7 @@ export function buildSidebarGestures() {
         'dynamic_lookup',
         '-fobjc-arc',
         '-fblocks',
-        '-framework',
-        'AppKit',
+        ...frameworks.flatMap((framework) => ['-framework', framework]),
         '-I',
         headers,
         source,
@@ -59,4 +67,4 @@ export function buildSidebarGestures() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) buildSidebarGestures()
+if (process.argv[1] === fileURLToPath(import.meta.url)) buildNativeModules()
