@@ -91,7 +91,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
   try {
-    await run({ call, children, home, notifications, outputs, exits })
+    await run({ call, children, home, input, notifications, outputs, exits })
   } finally {
     for (const { child } of children) child.kill()
     await rm(home, { recursive: true, force: true })
@@ -2141,6 +2141,67 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
       assert.equal(opened.result.sessionId, 's1')
     },
     failsWithFlags,
+  )
+})
+
+// 2.x refuses the flags, then the start that lost the migration race exits (#8353).
+test('OpenCode starts again when the start without endpoint flags exits before initialize', async () => {
+  const losesOnce = `
+const lost = process.env.HOME + '/lost-the-race'
+if (process.env.FAKE_STATUS_PORT) process.exit(1)
+if (!require('node:fs').existsSync(lost)) {
+  require('node:fs').writeFileSync(lost, '')
+  process.exit(1)
+}
+${FAKE_AGENT}`
+
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      const result = await Promise.race([
+        call('initialize', { protocolVersion: 1 }),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 3000)),
+      ])
+
+      assert.equal(result.result?.seen.method, 'initialize')
+      assert.equal(children.length, 3)
+      assert.deepEqual(exits, [])
+    },
+    losesOnce,
+  )
+})
+
+test('OpenCode that never starts ends the shim after two retries', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [9])
+      assert.equal(children.length, 3)
+    },
+    'process.exit(9)',
+  )
+})
+
+test('OpenCode is not started again after the client closes the input', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, input, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      while (!children.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      input.end()
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [0])
+      assert.equal(children.length, 1)
+    },
+    // The timer ends an agent this test failed to stop.
+    `process.stdin.resume().on('end', () => process.exit(0))
+    setTimeout(() => process.exit(1), 5000)`,
   )
 })
 
