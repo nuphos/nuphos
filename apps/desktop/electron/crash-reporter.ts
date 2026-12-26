@@ -122,7 +122,12 @@ export function watchCrashes(): void {
   })
   process.on('unhandledRejection', (reason) => {
     console.error('[unhandledRejection]', reason)
-    captureMainException(reason, { kind: 'unhandled_rejection' })
+    // The same version property auto_updater_error sends, so a rejection can be
+    // tied to the build that raised it.
+    captureMainException(reason, {
+      kind: 'unhandled_rejection',
+      current_version: app.getVersion(),
+    })
   })
   if (isDev) return
   stopLeftoverCrashHandlers()
