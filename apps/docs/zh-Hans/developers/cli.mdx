@@ -224,6 +224,8 @@ sudo loginctl enable-linger "$USER"
 
 在端到端加密的团队里，没有装桌面版 App、只运行 `nuphos agent` 的电脑也能处理团队的对话。先从桌面版 App 把这台电脑加入你的保险库，再请管理员把团队密钥交给它。在那之前，它会拒绝处理团队的对话。
 
+开启双重验证后，如果最近 10 分钟内没有确认过，`nuphos vault approve`、`nuphos vault team approve` 和 `nuphos bots NAME --token` 会要求你输入身份验证器应用的验证码或恢复码。这适用于通过浏览器或桌面版登录的 CLI。如果没有可以输入验证码的终端，命令会停止并告诉你。
+
 **账号与设置**
 
 | 命令 | 用途 |
