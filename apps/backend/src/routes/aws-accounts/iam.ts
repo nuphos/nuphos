@@ -1,12 +1,9 @@
 import { getAwsIamPermissions } from '@/lib/byos/aws-iam'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
-export function registerAwsIamRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.get('/iam-permissions', async (c) => {
+export function registerAwsIamRoutes(router: AwsAccountRouter): void {
+  router.handle('teams.awsAccounts.iamPermissions.list', async (c) => {
     const result = await getAwsIamPermissions(c.get('awsRoleArn'))
 
     return c.json(result)

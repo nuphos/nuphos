@@ -106,7 +106,9 @@ mock.module('../api.ts', {
 mock.module('../components/ui/toast.ts', {
   namedExports: {
     toast: {
-      error() {},
+      error() {
+        errorToasts++
+      },
       apiError() {
         errorToasts++
       },
@@ -390,6 +392,22 @@ test('failed source lookup and missing runtime can retry without remounting', as
   await settle()
   assert.equal(render().source?.runtimeId, 'runtime')
   assert.deepEqual(calls, ['source', 'source', 'source', 'list'])
+})
+
+test('a conversation without a runtime shows the empty pane without toasting on each load', async () => {
+  reset()
+  resolveConversation = async () => ({ runtimeId: '', runtimeLabel: '' })
+  render(true, 0)
+  await settle()
+  render(false, 0)
+  render(true, 1)
+  await settle()
+  const pane = render(true, 1)
+
+  assert.equal(pane.source, null)
+  assert.equal(pane.loading, false)
+  assert.deepEqual(calls, ['source', 'source'])
+  assert.equal(errorToasts, 0)
 })
 
 test('failed root listing can refresh or retry on tab activation', async () => {

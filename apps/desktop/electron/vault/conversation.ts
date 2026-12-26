@@ -88,6 +88,20 @@ export async function sealMessages(
   })
 }
 
+/**
+ * A transcript upload sealed as turns are. A title made from the history is left out, as the
+ * server keeps none in plaintext.
+ */
+export async function sealTranscript<M>(
+  teamId: string | undefined,
+  sessionId: string,
+  transcript: { title: string; messages: M[] },
+) {
+  const messages = (await sealMessages(teamId, sessionId, transcript.messages)) as M[]
+
+  return { title: messages === transcript.messages ? transcript.title : '', messages }
+}
+
 /** A part's conversation text sealed: its own, or a steer's the transcript keeps. */
 function sealPart(part: unknown, seal: (text: string) => string) {
   const { type, text, data } = part as { type?: unknown; text?: unknown; data?: { text?: unknown } }

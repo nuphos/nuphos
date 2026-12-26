@@ -23,7 +23,7 @@ GitLab OAuth access token and wires up git, glab, and curl access:
   - git credential store for the binding's host, so \`git clone <https url>\`
     works without putting the token on the command line
   - ~/.gitlab-token + ~/.gitlab-host (mode 600) for direct API calls:
-      curl -H @<(printf 'Authorization: Bearer %s\\n' "\$(cat ~/.gitlab-token)") \\
+      printf 'Authorization: Bearer %s\\n' "\$(cat ~/.gitlab-token)" | curl -H @- \\
         "\$(cat ~/.gitlab-host)/api/v4/projects?membership=true"
   - glab authentication when the runtime provides the GitLab CLI
 
@@ -52,13 +52,13 @@ if [ -z "${NUPHOS_TOKEN:-}" ]; then
   exit 1
 fi
 
-token_response="$(curl -fsSL \
+token_response="$(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" | curl -fsSL \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 2 \
   --retry-delay 1 \
   --retry-all-errors \
-  -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
+  -H @- \
   "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/teams/$team_id/gitlab-bindings/$binding_id/token")"
 
 token="$(printf '%s' "$token_response" | python3 -c '
@@ -146,4 +146,4 @@ echo "git clone $host_url/<group>/<project>.git now works directly."
 if command -v glab >/dev/null 2>&1; then
   echo "GitLab CLI: glab repo list --member --output json"
 fi
-echo "API: curl -H @<(printf 'Authorization: Bearer %s\\n' \"\$(cat ~/.gitlab-token)\") \"$host_url/api/v4/projects?membership=true\""
+echo "API: printf 'Authorization: Bearer %s\\n' \"\$(cat ~/.gitlab-token)\" | curl -H @- \"$host_url/api/v4/projects?membership=true\""

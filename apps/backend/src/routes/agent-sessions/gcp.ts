@@ -7,20 +7,33 @@ import { renderKubeconfig } from '@/lib/byos/kubeconfig'
 import { AppError } from '@/lib/errors'
 import { canRequestUseBinding, requireGcpMemberAccess, requireGcpProject } from '@/middleware/auth'
 import { execCredentialResponse, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
-import { firebaseRoutes } from '@/routes/gcp-projects/firebase'
+import { handleFirebaseRoutes } from '@/routes/gcp-projects/firebase'
+import { createRouter } from '@/routes/registry/router'
 
 import type { GcpHandle, GkeAdminAccess } from '@/lib/byos/gcp'
 import type { GcpProjectVariables } from '@/middleware/auth'
 import type { AgentGcpVars, AgentVars } from '@/routes/agent-sessions/shared'
 import type { Context, MiddlewareHandler } from 'hono'
 
-export const projectScoped = new Hono<{ Variables: AgentVars & GcpProjectVariables }>()
+export const projectScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/gcp-projects/:projectId',
+  new Hono<{ Variables: AgentVars & GcpProjectVariables }>(),
+)
 
-projectScoped.use('*', requireGcpProject())
-projectScoped.use('*', requireGcpMemberAccess())
-projectScoped.use('*', requireSelectedGcpAgentCredential())
+projectScoped.use(requireGcpProject())
+projectScoped.use(requireGcpMemberAccess())
+projectScoped.use(requireSelectedGcpAgentCredential())
 
-projectScoped.route('/firebase', firebaseRoutes)
+const firebase = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/gcp-projects/:projectId/firebase',
+  new Hono<{ Variables: GcpProjectVariables }>(),
+)
+
+handleFirebaseRoutes(firebase, {
+  project: 'agentSessions.teams.gcpProjects.firebase.project.list',
+  apps: 'agentSessions.teams.gcpProjects.firebase.apps.list',
+})
+projectScoped.include(firebase)
 
 /**
  * The connector can't be used until the team fixes it: its service account is gone,
@@ -45,7 +58,7 @@ function connectorUnusable(error: unknown, serviceAccountEmail: string): AppErro
   return undefined
 }
 
-projectScoped.get('/credentials', async (c) => {
+projectScoped.handle('agentSessions.gcpCredentials.get', async (c) => {
   const agent = c.get('agent')
   const projectId = c.get('projectId')
   const serviceAccountEmail = c.get('serviceAccountEmail')
@@ -105,7 +118,7 @@ async function resolveGkeAccess(
   return access
 }
 
-projectScoped.get('/clusters/:name/kubeconfig', async (c) => {
+projectScoped.handle('agentSessions.teams.gcpProjects.clusters.kubeconfig.list', async (c) => {
   const agent = c.get('agent')
   const access = await resolveGkeAccess(
     gcpHandleFor(c),
@@ -127,7 +140,7 @@ projectScoped.get('/clusters/:name/kubeconfig', async (c) => {
   return c.body(kubeconfig)
 })
 
-projectScoped.get('/clusters/:name/exec-credential', async (c) => {
+projectScoped.handle('agentSessions.teams.gcpProjects.clusters.execCredential.list', async (c) => {
   const agent = c.get('agent')
   const access = await resolveGkeAccess(
     gcpHandleFor(c),

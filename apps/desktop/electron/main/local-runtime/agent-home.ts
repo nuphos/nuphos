@@ -13,6 +13,7 @@ import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
+import { applyOwnerCodexProvider } from './owner-codex-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
 import { importOwnerPi, linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
@@ -57,6 +58,8 @@ export function codexOwnerHome(env: NodeJS.ProcessEnv = process.env): string {
 export function prepareCodexHome(
   userDir: string,
   env: NodeJS.ProcessEnv = process.env,
+  /** False on a Box, whose agents sign in apart from the machine's own users. */
+  shareLogin = true,
 ): string | undefined {
   const ownerHome = codexOwnerHome(env)
   const home = path.join(userDir, 'codex-home')
@@ -102,7 +105,11 @@ export function prepareCodexHome(
           mode: 0o600,
         },
       )
-    applyCodexProvider(config, readCustomProviders(userDir).codex)
+    const saved = readCustomProviders(userDir).codex
+
+    // The terminal's own provider, unless one saved in Nuphos takes its place.
+    applyOwnerCodexProvider(home, ownerHome, shareLogin && !saved)
+    applyCodexProvider(config, saved)
 
     return home
   } catch {
@@ -202,7 +209,7 @@ export function prepareAgentHome(
   /** False on a Box, whose agents sign in apart from the machine's own users. */
   shareLogin = true,
 ): string | undefined {
-  if (provider === 'codex') return prepareCodexHome(userDir, env)
+  if (provider === 'codex') return prepareCodexHome(userDir, env, shareLogin)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
   const home = prepareOwnHome(provider, userDir)
 

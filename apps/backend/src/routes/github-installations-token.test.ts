@@ -48,21 +48,12 @@ useByosSecrets({
   decryptGithubSecret: (envelope: EncryptedSecret) =>
     (envelope as unknown as { plaintext: string }).plaintext,
 })
+let stored: Record<string, unknown>
+
 useModels({
   personalCredentials: () => ({
-    find: () => ({
-      toArray: () =>
-        Promise.resolve([
-          {
-            _id: new ObjectId(),
-            userId: MEMBER,
-            provider: 'github',
-            login: 'octocat',
-            encryptedAccessToken: { plaintext: 'ghu_member' },
-            accessTokenExpiresAt: null,
-          },
-        ]),
-    }),
+    find: () => ({ toArray: () => Promise.resolve([stored]) }),
+    findOne: () => Promise.resolve(stored),
   }),
 })
 
@@ -97,6 +88,14 @@ async function requestToken() {
 
 beforeEach(() => {
   installations = () => Response.json({ installations: [{ id: INSTALLATION }] })
+  stored = {
+    _id: new ObjectId(),
+    userId: MEMBER,
+    provider: 'github',
+    login: 'octocat',
+    encryptedAccessToken: { plaintext: 'ghu_member' },
+    accessTokenExpiresAt: null,
+  }
 })
 
 describe('GET /github-installations/:id/token for a member with a Personal Credential', () => {
@@ -126,5 +125,14 @@ describe('GET /github-installations/:id/token for a member with a Personal Crede
       code: 'github_api_error',
       message: expect.stringContaining('API rate limit exceeded'),
     })
+  })
+
+  test('fails instead of handing out the team App when the account must be reconnected', async () => {
+    stored = { ...stored, reconnectRequiredAt: new Date() }
+
+    const res = await requestToken()
+
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: 'personal_credential_reconnect_required' })
   })
 })

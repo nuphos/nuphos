@@ -1,15 +1,18 @@
 import { ObjectId } from 'mongodb'
 
+import { canMintCredentials } from '@/lib/byos/credential-role'
 import { AppError } from '@/lib/errors'
 import { authenticateToken, getTeamMembership } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
-import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
+import { isStepUpRequest, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
+import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
 
 import type { NuphosTeamRole } from '@/lib/identity'
-import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth/types'
+import type { AuthVariables, TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 import type { MiddlewareHandler } from 'hono'
 
 export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
@@ -36,7 +39,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
   // CLI tokens and agent runs are exempt: minting them already took a step-up.
-  if (!limited && isStepUpRoute(c.req.method, c.req.path)) {
+  if (!limited && isStepUpRequest(c)) {
     await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
   }
 
@@ -64,6 +67,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   }
 
   c.set('userId', user.id)
+  c.set('principal', mintPrincipal(cliToken ? cliTokenKind(cliToken) : 'session', user.id))
   c.set('userEmail', user.email)
   c.set('userName', user.name)
   c.set('user', user)
@@ -91,9 +95,14 @@ export function requireTeamMember(): MiddlewareHandler<{ Variables: TeamAuthVari
       throw new AppError(403, 'forbidden', 'You are not a member of this team')
     }
 
-    c.set('teamId', teamIdParam)
+    c.set('teamId', teamIdParam as VerifiedTeamId)
     c.set('teamRole', membership.role)
     c.set('team', membership.team)
+    const others = bindingAccessPrincipals(c).filter((id) => id !== userId)
+
+    if (others.length > 0) {
+      c.set('conversationMayUseShared', await canMintCredentials(teamIdParam, others))
+    }
     await next()
   }
 }

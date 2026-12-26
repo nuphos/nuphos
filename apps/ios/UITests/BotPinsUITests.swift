@@ -191,7 +191,7 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap()
         let entry = app.buttons["bot-task-entry"]
         XCTAssertTrue(entry.waitForExistence(timeout: 10)); shot("bot-chat-task-entry"); entry.tap()
-        XCTAssertTrue(app.buttons["conversation-trigger-entry"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Task options"].waitForExistence(timeout: 10))
         app.buttons["Task options"].tap()
         shot("bot-task-options")

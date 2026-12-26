@@ -90,7 +90,7 @@ async function agentsResponse(
   const found = channelOrNotFound(channel)
   const viewer = { id: c.get('userId'), acceptLanguage: c.req.header('accept-language') }
 
-  return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
+  return { agents: await withPresence(found, await listChannelAgents(found), viewer) }
 }
 
 channelRoutes.post('/channels', async (c) => {

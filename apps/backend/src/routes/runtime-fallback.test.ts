@@ -7,7 +7,7 @@ import { errorHandler } from '@/lib/errors'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { NuphosTeamRole } from '@/lib/identity'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const TEAM_ID = new ObjectId()
 // The default Claude Code on `laptop`, a computer `owner` owns.
@@ -38,7 +38,7 @@ let teamRole: NuphosTeamRole = 'EDITOR'
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', userId)
   c.set('teamRole', teamRole)
   await next()

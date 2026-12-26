@@ -135,6 +135,19 @@ test('OpenCode loses every provider login and its Bedrock key and OpenRouter ent
   })
 })
 
+test('a reset of OpenCode also clears its data in the gateway home beside it', (t) => {
+  const gateway = 'openab-home-opencode/.local/share/opencode'
+  const { root, left } = home(t, {
+    [`${gateway}/auth.json`]: '{}',
+    [`${gateway}/opencode.db-wal`]: '',
+    'openab-home-opencode/.openab/thread_map.json': '{}',
+    'opencode-home/keep': '',
+  })
+
+  deleteAgentCredentials('opencode', path.join(root, 'opencode-home'))
+  assert.deepEqual(left(), ['openab-home-opencode/.openab/thread_map.json', 'opencode-home/keep'])
+})
+
 test('a config that is not plain JSON, or holds no credential, is left as it is', (t) => {
   const commented = '{\n  // mine\n  "provider": {}\n}\n'
   const plain = '{"theme":"dark"}'

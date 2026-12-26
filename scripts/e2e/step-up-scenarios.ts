@@ -66,21 +66,21 @@ export function signedInAgo(mongoUri: string, email: string, minutes: number): v
   })
 }
 
-/** The short-lived token the backend gives an agent run, signed the way it signs one. */
-function agentRunToken(mongoUri: string, email: string): string {
+/** A run JWT in the format the backend used to sign for agent runs. Nothing signs these any more. */
+function legacyRunToken(mongoUri: string, email: string): string {
   const run = `
     import { MongoClient } from 'mongodb'
-    import { signNuphosToken } from './src/lib/identity/token.ts'
+    import { legacyRunJwt } from './src/lib/test/legacy-run-jwt.ts'
     const [uri, email] = process.argv.slice(1)
     const client = await new MongoClient(uri).connect()
     const user = await client.db('nuphos_e2e').collection('users').findOne({ email })
     await client.close()
-    console.log(signNuphosToken(user._id.toHexString(), 60 * 60))`
+    console.log(legacyRunJwt(user._id.toHexString(), 60 * 60))`
 
   return execFileSync('bun', ['-e', run, mongoUri, email], {
     cwd: BACKEND_DIR,
     timeout: 10_000,
-    // The backend's own config, which signing reads.
+    // The backend's own signing key, so only the format is out of date.
     env: {
       ...process.env,
       MONGODB_URI: mongoUri,
@@ -206,8 +206,9 @@ export const stepUpScenarios: Scenario[] = [
     },
   },
   {
-    name: 'a CLI token and an agent run are never asked for a code',
-    expected: REFUSALS,
+    name: 'a CLI token is never asked for a code, and an old run JWT is refused',
+    // The old run JWT's refusal is logged as a 401.
+    expected: new RegExp(`${REFUSALS.source}|"status":401`, 'u'),
     run: async (_page, stack) => {
       must(account?.agentToken !== undefined, 'the two-factor scenario to have run first')
       const { email, as, teamId, agentToken } = account
@@ -217,7 +218,12 @@ export const stepUpScenarios: Scenario[] = [
       // The session is past its ten minutes, so the same request asks it for a code.
       mustAskForCode(await as('POST', `/teams/${teamId}/grafana-instances`, {}), 'the old session')
       mustNotAsk(await connect(agentToken), 'the CLI token')
-      mustNotAsk(await connect(agentRunToken(stack.mongoUri, email)), 'the agent run')
+      const legacy = await connect(legacyRunToken(stack.mongoUri, email))
+
+      must(
+        legacy.status === 401,
+        `an old run JWT to be refused (401), got ${String(legacy.status)}: ${legacy.text}`,
+      )
     },
   },
   {

@@ -17,7 +17,7 @@ class OnboardingAiTest {
 
     @Test fun listsOnlyTheProvidersThatSignInFromAPhone() {
         assertEquals(listOf("claude-code", "codex", "grok", "codebuddy"), OnboardingAi.providers)
-        assertEquals(setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax"), OnboardingAi.hiddenOnMobile)
+        assertEquals(setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot"), OnboardingAi.hiddenOnMobile)
         assertFalse("opencode" in OnboardingAi.providers)
     }
 

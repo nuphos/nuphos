@@ -1,5 +1,11 @@
-Feature: Remote Control of your computer now uses a faster live connection (WebRTC) and falls back automatically when it is not available.
+Feature: Tables, headings, lists, quotes and code blocks in chat are easier to read. You can select text inside a table, and copy or expand it from the menu.
 
-Feature: Nuphos can read replies aloud with the system voice.
+Feature: Images and videos in a message show as thumbnails. When the text mentions [Image #1], that picture carries the same number, and tapping the mention opens it.
 
-Fix: Shared computers can be operated by everyone they are shared with, and the Copy action stays on the first page of the text selection menu.
+Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app after claiming it, you return to your computer and can go on to create the Bot. You can also skip a Bot that could not be created.
+
+Fix: When updating a command line tool on a computer fails, the app now says why.
+
+Fix: A link to a Nuphos conversation or plan inside an interactive diagram opens in the app.
+
+Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries.

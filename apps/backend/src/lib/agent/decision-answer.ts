@@ -7,6 +7,7 @@ import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
+import { DECISION_SENDER, tellAbout } from './decision-about'
 import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
@@ -17,7 +18,7 @@ import type { Actor, DecisionAnswer } from './decision-channel-reply'
 
 export type { DecisionAnswer }
 
-const SENDER = 'nuphos:decision'
+const SENDER = DECISION_SENDER
 const BODY_EXCERPT = 600
 
 /** "3m 5s": how long someone held a desktop, to the second. */
@@ -139,14 +140,16 @@ export async function answerDecision(args: {
 
   // Only the original conversation may see the full card. Related conversations and
   // the model still receive only the excerpt in the notice.
-  await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who), {
+  await wakeAsker(conversation, asked, teamId, actor, answerNotice(asked, answer, who), {
     body: ownBody(asked.body, asked.questions),
     options: asked.questions?.length
       ? asked.questions.map((q) => q.options ?? [])
       : [asked.options ?? []],
   })
   if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
-  await tellAbout(conversation, asked, answer, who, teamId)
+  await tellAbout(conversation, asked, actor, teamId, (asker) =>
+    answerNotice(asked, answer, who, asker),
+  )
 }
 
 /**
@@ -190,6 +193,7 @@ export async function dismissDecision(args: {
     conversation,
     await placed(conversation, request),
     teamId,
+    actor,
     [
       `Your question (requestId ${request.id}) was dismissed by ${by}: no answer is coming.`,
       ...(reason ? [`Reason: ${JSON.stringify(reason)}`] : []),
@@ -202,12 +206,14 @@ export async function dismissDecision(args: {
 /**
  * Wakes the agent that asked with what became of its question, which is
  * already taken: if the agent cannot be told, now or once its turn comes, the
- * question is open again so it can be retried.
+ * question is open again so it can be retried. The turn runs as the member who
+ * answered: a teammate's answer acts with their access, never the owner's.
  */
 async function wakeAsker(
   conversation: AgentConversation,
   request: InputRequest,
   teamId: string,
+  actor: { id: string },
   notice: string,
   answeredCard?: { body?: string; options: string[][] },
 ) {
@@ -215,6 +221,7 @@ async function wakeAsker(
   const { run } = await startConversationTurn(
     {
       userId: conversation.userId,
+      actorUserId: actor.id,
       teamId,
       targetSessionId: conversation.sessionId,
       messageId: randomUUID(),
@@ -233,56 +240,6 @@ async function wakeAsker(
   run.catch((error: unknown) => {
     logError('agent.decision.answer_turn_failed', error, { session_id: conversation.sessionId })
   })
-}
-
-/**
- * Tells each conversation the question was `about` the answer, as Nuphos, so
- * it need not ask again: only those the asker may message, as when it was
- * asked. The asker already has the answer, so a failure here is only logged.
- */
-async function tellAbout(
-  conversation: AgentConversation,
-  request: InputRequest,
-  answer: DecisionAnswer,
-  who: Answerer,
-  teamId: string,
-) {
-  const linked = new Set(conversation.linkedResources?.map((resource) => resource.id))
-  const refs = (request.about ?? []).filter((ref) => !linked.has(ref))
-
-  if (!refs.length) return
-  const { authorizeThreadDelivery } = await import('./thread-bridge')
-  const { startConversationTurn } = await import('./conversation-turn')
-  const locale = conversation.metadata?.locale ?? 'en-US'
-  const asker = { sessionId: conversation.sessionId, title: conversation.title }
-
-  for (const ref of refs) {
-    try {
-      const { target } = await authorizeThreadDelivery({
-        userId: conversation.userId,
-        teamId,
-        sessionId: conversation.sessionId,
-        locale,
-        targetSessionId: ref,
-      })
-      const { run } = await startConversationTurn(
-        { userId: target.userId, teamId, targetSessionId: ref, messageId: randomUUID(), locale },
-        target,
-        answerNotice(request, answer, who, asker),
-        'agent.resource',
-        systemSender(SENDER, 'Nuphos'),
-      )
-
-      run.catch((error: unknown) => {
-        logError('agent.decision.about_turn_failed', error, { session_id: ref })
-      })
-    } catch (error) {
-      logError('agent.decision.about_notice_failed', error, {
-        session_id: ref,
-        source_session_id: conversation.sessionId,
-      })
-    }
-  }
 }
 
 /**

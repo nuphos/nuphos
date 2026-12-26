@@ -12,7 +12,6 @@ import type { Reminder, ReminderScope } from './reminders'
 export const CONFIRM_WAIT_MS = 15 * 60 * 1000
 
 export const taskMessageId = (reminder: Reminder) => `reminder-task-${reminder._id.toHexString()}`
-export const SCHEDULED_WORK_SENDER = 'scheduled-work:'
 
 export function taskPrompt(reminder: Reminder): string {
   const id = reminder._id.toHexString()
@@ -60,7 +59,7 @@ export async function dispatchTask(reminder: Reminder, now: Date): Promise<void>
     taskPrompt(reminder),
     'agent.resource',
     systemSender(
-      `${SCHEDULED_WORK_SENDER}${reminder._id.toHexString()}`,
+      { kind: 'scheduled-work', reminderId: reminder._id.toHexString() },
       'Scheduled work',
       `/teams/${reminder.teamId}/agent-reminders/${reminder._id.toHexString()}`,
     ),

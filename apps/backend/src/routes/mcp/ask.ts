@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import {
   getConversationBySessionId,
   getConversationWithMessages,
@@ -19,7 +19,7 @@ import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
-import { actsForPerson, runToken } from '@/routes/mcp/bot-scope'
+import { FULL_ACCESS_REFUSED } from '@/routes/mcp/bot-scope'
 import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
@@ -104,6 +104,7 @@ export async function nuphosAsk(
   args: Record<string, unknown>,
   ctx: McpCallContext,
 ): Promise<ToolResult> {
+  if (args.full_access === true && !ctx.principal.person) return toolError(FULL_ACCESS_REFUSED)
   const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : ''
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
@@ -139,7 +140,7 @@ export async function nuphosAsk(
     )
   }
   const ownerUserId = existing?.userId ?? ctx.userId
-  const start = await startChoice(args, existing, teamId, ctx.userId, actsForPerson(ctx))
+  const start = await startChoice(args, existing, teamId, ctx.principal)
 
   if ('refused' in start) return toolError(start.refused)
   const requestId = typeof args.request_id === 'string' ? args.request_id.trim() : ''
@@ -222,20 +223,16 @@ export async function nuphosAsk(
   const run = (async () => {
     try {
       // Before the first prompt, so its first tool call already runs in the chosen mode.
-      if (start.fullAccess !== undefined) {
-        await initializeSessionBypass(sessionId, ctx.userId, start.fullAccess)
-        if (start.fullAccess)
-          recordAgentEvent({
-            conversationId: sessionId,
-            userId: ctx.userId,
-            event: 'auth.bypass_enabled',
-            data: { via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
-          })
-      }
+      if (start.mode && (await startMode(sessionId, ctx.userId, start.mode)))
+        recordAgentEvent({
+          conversationId: sessionId,
+          userId: ctx.userId,
+          event: 'auth.bypass_enabled',
+          data: { via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
+        })
       await runAgentForTrigger({
         userId: ctx.userId,
         conversationOwnerUserId: ownerUserId,
-        nuphosToken: runToken(ctx),
         teamId,
         sessionId,
         messages,

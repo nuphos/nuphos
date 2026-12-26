@@ -18,17 +18,21 @@ import {
 } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 import { handOutLinearToken } from '@/routes/linear-workspaces/graphql'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentAsanaVars, AgentJiraVars, AgentLinearVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
 
-export const linearScoped = new Hono<{ Variables: AgentLinearVars }>()
+export const linearScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/linear-workspaces/:bindingId',
+  new Hono<{ Variables: AgentLinearVars }>(),
+)
 
-linearScoped.use('*', requireLinearWorkspace())
-linearScoped.use('*', requireLinearMemberAccess())
-linearScoped.use('*', requireSelectedLinearAgentCredential())
+linearScoped.use(requireLinearWorkspace())
+linearScoped.use(requireLinearMemberAccess())
+linearScoped.use(requireSelectedLinearAgentCredential())
 
-linearScoped.get('/credentials', async (c) => {
+linearScoped.handle('agentSessions.teams.linearWorkspaces.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = c.get('linearBinding')
@@ -58,13 +62,16 @@ linearScoped.get('/credentials', async (c) => {
   })
 })
 
-export const jiraScoped = new Hono<{ Variables: AgentJiraVars }>()
+export const jiraScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/jira-sites/:bindingId',
+  new Hono<{ Variables: AgentJiraVars }>(),
+)
 
-jiraScoped.use('*', requireJiraSite())
-jiraScoped.use('*', requireJiraMemberAccess())
-jiraScoped.use('*', requireSelectedJiraAgentCredential())
+jiraScoped.use(requireJiraSite())
+jiraScoped.use(requireJiraMemberAccess())
+jiraScoped.use(requireSelectedJiraAgentCredential())
 
-jiraScoped.get('/credentials', async (c) => {
+jiraScoped.handle('agentSessions.teams.jiraSites.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = c.get('jiraBinding')
@@ -88,13 +95,16 @@ jiraScoped.get('/credentials', async (c) => {
   })
 })
 
-export const asanaScoped = new Hono<{ Variables: AgentAsanaVars }>()
+export const asanaScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/asana-accounts/:bindingId',
+  new Hono<{ Variables: AgentAsanaVars }>(),
+)
 
-asanaScoped.use('*', requireAsanaAccount())
-asanaScoped.use('*', requireAsanaMemberAccess())
-asanaScoped.use('*', requireSelectedAsanaAgentCredential())
+asanaScoped.use(requireAsanaAccount())
+asanaScoped.use(requireAsanaMemberAccess())
+asanaScoped.use(requireSelectedAsanaAgentCredential())
 
-asanaScoped.get('/credentials', async (c) => {
+asanaScoped.handle('agentSessions.teams.asanaAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = c.get('asanaBinding')

@@ -133,7 +133,7 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
     `${unansweredNotice(channel)}\n\n${post}`,
     'agent.resource',
     systemSender(
-      `${REMINDER_SENDER_PREFIX}${channelId}`,
+      { kind: 'nuphos', subkind: `channel-reminder:${channelId}` },
       'Nuphos',
       `/teams/${channel.teamId}/agent/${channelId}`,
     ),

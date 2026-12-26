@@ -166,15 +166,31 @@ export function patchAdapter(source, helper, runtime) {
     warning +
       '    if (event.message.startsWith("Codex couldn\'t save diagnostic logs")) return null;\n',
   )
+  // Windows stderr is in the system code page; see stderr-tail.mjs.
+  const stderrTail =
+    '  let stderr = "";\n  codexConnection.process.stderr.addListener("data", (data) => {\n    stderr = (stderr + data.toString()).slice(-maxStderrTailChars);\n  });\n'
+  const stderrRead = ', () => codexConnection.process.exitCode, () => stderr);'
+  if (quiet.split(stderrTail).length !== 2 || quiet.split(stderrRead).length !== 2)
+    throw new Error('Expected one Codex stderr tail and reader')
+  const decoded = quiet
+    .replace(
+      stderrTail,
+      '  const stderr = nuphosStderrTail(maxStderrTailChars);\n  codexConnection.process.stderr.addListener("data", stderr.push);\n',
+    )
+    .replace(stderrRead, stderrRead.replace('() => stderr)', 'stderr.text)'))
   // A prompt can carry changed standing instructions; see nuphosInjectInstructions.
   const turn = '    return await this.codexClient.runTurn({'
-  if (quiet.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
-  const instructed = quiet.replace(
+  if (decoded.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
+  const instructed = decoded.replace(
     turn,
     '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
   )
   // request_user_input asks through Nuphos; see native-question.mjs.
   const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(instructed)))
+  const stderrTailModule = readFileSync(
+    new URL('./stderr-tail.mjs', import.meta.url),
+    'utf8',
+  ).replaceAll(/^export /gmu, '')
   const nativeQuestion = readFileSync(
     new URL('../native-question.mjs', import.meta.url),
     'utf8',
@@ -191,7 +207,7 @@ export function patchAdapter(source, helper, runtime) {
         )
         .replace(
           '// src/index.ts',
-          `${restoreHistory}\n${sessionHome}\n${processDeath}\n${codexDeath}\n${helper}\n${steering}\n${mcpBridge}\n${nativeQuestion}\n// src/index.ts`,
+          `${restoreHistory}\n${sessionHome}\n${processDeath}\n${codexDeath}\n${stderrTailModule}\n${helper}\n${steering}\n${mcpBridge}\n${nativeQuestion}\n// src/index.ts`,
         ),
       'Codex',
       runtime,

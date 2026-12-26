@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+
+import { mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement, useState } from 'react'
+
+// Only the Escape listener is under test; the sections stay out.
+const nothing = () => null
+
+mock.module('./settings/ArchivedChatsSection', () => ({ ArchivedChatsSection: nothing }))
+mock.module('./settings/BillingSection', () => ({ BillingSection: nothing }))
+mock.module('./settings/ComputersSection', () => ({ ComputersSection: nothing }))
+mock.module('./settings/personalSections', () => ({
+  AuditSection: nothing,
+  MembersSection: nothing,
+}))
+mock.module('./settings/SettingsNavPanel', () => ({ SettingsNav: nothing }))
+mock.module('./settings/SettingsSectionBody', () => ({ SettingsSectionBody: nothing }))
+mock.module('./settings/TeamPageSections', () => ({
+  MemoriesSection: nothing,
+  NoTeam: nothing,
+  SkillsSection: nothing,
+}))
+
+const { SettingsPage } = await import('./SettingsPage')
+
+test('Escape closes an open dialog before it leaves Settings', async () => {
+  const dom = new Window()
+
+  for (const [key, value] of Object.entries({
+    window: dom,
+    document: dom.document,
+    navigator: dom.navigator,
+    HTMLElement: dom.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    configurable: true,
+    value: (run: () => void) => setTimeout(run),
+  })
+  Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+    configurable: true,
+    value: clearTimeout,
+  })
+  Object.assign(dom, { api: { pointState: async () => ({ supported: false }) } })
+
+  const { createRoot } = await import('react-dom/client')
+  const { Modal } = await import('../components/Modal')
+
+  // Unmounted by its parent on close, as the Settings dialogs are.
+  function Dialog() {
+    const [open, setOpen] = useState(true)
+
+    return open
+      ? createElement(Modal, {
+          open,
+          onClose: () => setOpen(false),
+          title: 'Share',
+          children: null,
+        })
+      : null
+  }
+  const container = document.createElement('div')
+
+  document.body.append(container)
+  const root = createRoot(container)
+  let closed = 0
+
+  await act(async () =>
+    root.render(
+      createElement(
+        'div',
+        null,
+        createElement(SettingsPage, {
+          onClose: () => closed++,
+          team: undefined,
+          user: { id: 'me' } as never,
+          onUserUpdated: nothing,
+          onTeamUpdated: nothing,
+          onTeamRemoved: nothing,
+          onSignOut: nothing,
+        }),
+        createElement(Dialog),
+      ),
+    ),
+  )
+  const pressEscape = () =>
+    act(async () => {
+      document.body.dispatchEvent(
+        new dom.KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }) as never,
+      )
+    })
+
+  await pressEscape()
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+  assert.equal(closed, 0)
+
+  await pressEscape()
+  assert.equal(closed, 1)
+
+  await act(async () => root.unmount())
+})

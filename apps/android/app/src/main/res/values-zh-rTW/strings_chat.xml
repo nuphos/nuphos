@@ -221,4 +221,5 @@
     <string name="chat_bot_edit_instructions">指示</string>
     <string name="chat_bot_edit_instructions_placeholder">告訴這個 Bot 該如何工作…</string>
     <string name="chat_bot_edit_save_failed">無法儲存 Bot</string>
+    <string name="chat_link_unopenable">無法開啟連結</string>
 </resources>

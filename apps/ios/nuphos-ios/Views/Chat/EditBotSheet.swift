@@ -23,7 +23,7 @@ struct EditBotSheet: View {
         BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
             .filter { (pickable?.contains($0) ?? true) || $0 == avatar }
     }
-    private let tints = ["none"] + BotAvatars.backgrounds.keys.sorted { BotAvatars.backgroundHex($0) < BotAvatars.backgroundHex($1) }
+    private let tints = ["none"] + BotAvatars.backgrounds.keys.sorted { BotAvatars.backgroundHex($0) < BotAvatars.backgroundHex($1) } + BotAvatars.scenes
 
     init(title: String, avatar: String, background: String?, instructions: String?,
          pickableFaces: @escaping () async -> Set<String>?,
@@ -59,7 +59,7 @@ struct EditBotSheet: View {
                                 Button { face = option } label: {
                                     Image(BotAvatars.asset(named: option) ?? "").resizable().scaledToFit()
                                         .padding(3)
-                                        .background(Circle().fill(Theme.avatarBackground(tint)))
+                                        .background(AvatarBackground(name: tint))
                                         .overlay(Circle().stroke(option == face ? Theme.heading : .clear, lineWidth: 2))
                                 }
                                 .buttonStyle(.plain)
@@ -69,10 +69,10 @@ struct EditBotSheet: View {
                         }
                     }
                     field("Background") {
-                        HStack(spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 30, maximum: 30), spacing: 10)], alignment: .leading, spacing: 10) {
                             ForEach(tints, id: \.self) { option in
                                 Button { tint = option } label: {
-                                    Circle().fill(Theme.avatarBackground(option)).frame(width: 30, height: 30)
+                                    AvatarBackground(name: option).frame(width: 30, height: 30)
                                         .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                                         .overlay(Circle().stroke(option == tint ? Theme.heading : .clear, lineWidth: 2).padding(-3))
                                 }
@@ -104,7 +104,7 @@ struct EditBotSheet: View {
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { commit() }.disabled(trimmed.isEmpty || trimmed.count > 120 || saving)
                 }

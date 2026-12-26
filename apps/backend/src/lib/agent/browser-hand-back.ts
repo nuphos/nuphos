@@ -9,8 +9,6 @@ import { systemSender } from './message-metadata'
 
 import type { AgentConversation } from './db'
 
-const SENDER = 'nuphos:browser'
-
 /** The wake event's body: which tab, and what to do with it. */
 export const handBackNotice = (tab: number) =>
   `The person left or closed the browser tab you showed them (tab ${String(tab)}), handing the browser back. ` +
@@ -34,7 +32,7 @@ export async function wakeOnHandBack(
     conversation,
     handBackNotice(tab),
     'agent.resource',
-    systemSender(SENDER, 'Nuphos'),
+    systemSender({ kind: 'nuphos', subkind: 'browser' }, 'Nuphos'),
   )
 
   run.catch((error: unknown) => {

@@ -24,6 +24,7 @@ struct ConversationTriggers: View {
     let teamId: String
     let sessionId: String
     let token: String
+    var readOnly = false
     /// Starts a message asking the agent to change a Trigger; without one, the details say to ask in the conversation.
     var onEdit: ((String) -> Void)? = nil
     /// The Trigger whose details open over the list once it loads: one a post named (#6602).
@@ -62,8 +63,10 @@ struct ConversationTriggers: View {
                             Task { await toggle(trigger, enabled: enabled) }
                         })) { EmptyView() }
                         .labelsHidden()
+                        .tint(Theme.toggleOn)
                         .disabled(trigger.canManage != true || pending.contains(trigger.id))
                         .accessibilityLabel("Enable \(trigger.name)")
+                        .disabled(readOnly)
                     }
                 }
             }
@@ -104,15 +107,17 @@ struct ConversationTriggers: View {
                 Text(trigger.schedule)
                 if let next = nextRunLabel(trigger) { Text(next).foregroundStyle(Theme.muted) }
             }
-            Section {
-                if let onEdit {
-                    Button("Edit") {
-                        onEdit(String(localized: "Edit your trigger “\(trigger.name)”: "))
-                        dismiss()
+            if !readOnly && trigger.canManage == true {
+                Section {
+                    if let onEdit {
+                        Button("Edit") {
+                            onEdit(String(localized: "Edit your trigger “\(trigger.name)”: "))
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("trigger-edit")
+                    } else {
+                        Text("Ask here to change this trigger.").foregroundStyle(Theme.body)
                     }
-                    .accessibilityIdentifier("trigger-edit")
-                } else {
-                    Text("Ask here to change this trigger.").foregroundStyle(Theme.body)
                 }
             }
         }
@@ -133,7 +138,7 @@ struct ConversationTriggers: View {
     }
 
     private func toggle(_ trigger: ConversationTrigger, enabled: Bool) async {
-        guard pending.insert(trigger.id).inserted else { return }
+        guard !readOnly, trigger.canManage == true, pending.insert(trigger.id).inserted else { return }
         defer { pending.remove(trigger.id) }
         do {
             let _: ConversationTrigger = try await WorkspaceAPI.request(

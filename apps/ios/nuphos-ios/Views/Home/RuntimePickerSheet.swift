@@ -167,8 +167,42 @@ struct SelectorBoxHeader: View {
     var offline = false
     /// Controls beside the name, such as the Runtimes page's Update chip and actions menu.
     var accessory: AnyView? = nil
+    /// A lighter header for a computer whose runtimes sit indented beneath it.
+    var compact = false
+    /// With `compact`, a small control at the end of the status line, such as Update.
+    var statusAccessory: AnyView? = nil
     private var metrics: AgentDevice.Metrics? { metricsUnavailable ? nil : box.device?.liveMetrics }
     var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    /// The name on a line of its own with the actions beside it, and one light
+    /// status line below: usage in words, colored only when high.
+    private var compactBody: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // The icon sits in the name's own row, centred on its line, in the same 28pt column
+            // and 10pt gap a runtime row uses, so both names start at the same x.
+            HStack(spacing: 10) {
+                LucideIcon(systemName: box.isComputer ? "laptopcomputer" : "shippingbox")
+                    .font(.system(size: 15, weight: .regular)).frame(width: 28).foregroundStyle(Theme.muted)
+                Text(box.label).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(2)
+                Spacer(minLength: 4)
+                if let accessory { accessory }
+            }
+            HStack(spacing: 8) {
+                if offline { Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted) }
+                else if let metrics { SelectorMetricsLine(metrics: metrics) }
+                Spacer(minLength: 4)
+                if let statusAccessory { statusAccessory }
+            }
+            .padding(.leading, 38)
+        }
+        .frame(minHeight: 32).contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(box.label)
+    }
+
+    private var fullBody: some View {
         HStack(alignment: .top, spacing: 12) {
             LucideIcon(systemName: box.isComputer ? "laptopcomputer" : "shippingbox")
                 .font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
@@ -191,12 +225,7 @@ struct SelectorBoxHeader: View {
                     }
                 }
                 if let metrics {
-                    // A split view's sidebar, such as iPhone Duo's inner display,
-                    // is too narrow for three side by side: stack them instead.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) { meters(metrics) }
-                        VStack(spacing: 8) { meters(metrics) }
-                    }
+                    SelectorMeters(metrics: metrics)
                     if expanded {
                         Text("Memory \(metrics.memory.formatted) · Disk \(metrics.disk.formatted)")
                             .font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.muted)
@@ -214,7 +243,35 @@ struct SelectorBoxHeader: View {
         .accessibilityElement(children: accessory == nil ? .combine : .contain)
         .accessibilityLabel(box.label + (current ? ", current computer" : ""))
     }
-    @ViewBuilder private func meters(_ metrics: AgentDevice.Metrics) -> some View {
+}
+
+/// "CPU 13% · MEM 76% · DISK 88%" on one line; a figure turns amber from 80% and red from 95%.
+struct SelectorMetricsLine: View {
+    let metrics: AgentDevice.Metrics
+    private func part(_ title: String, _ value: Double) -> Text {
+        let tint: Color = value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.muted
+        return Text(verbatim: "\(title) \(Int(value.rounded()))%").foregroundStyle(tint)
+    }
+    var body: some View {
+        (part("CPU", metrics.cpuPercent) + Text(verbatim: "  ·  ").foregroundStyle(Theme.muted)
+            + part("MEM", metrics.memory.percent) + Text(verbatim: "  ·  ").foregroundStyle(Theme.muted)
+            + part("DISK", metrics.disk.percent))
+            .font(.system(size: 12)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+    }
+}
+
+/// A computer's CPU, memory and disk meters.
+struct SelectorMeters: View {
+    let metrics: AgentDevice.Metrics
+    var body: some View {
+        // A split view's sidebar, such as iPhone Duo's inner display,
+        // is too narrow for three side by side: stack them instead.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { meters }
+            VStack(spacing: 8) { meters }
+        }
+    }
+    @ViewBuilder private var meters: some View {
         SelectorMeter(title: "CPU", value: metrics.cpuPercent)
         SelectorMeter(title: "MEM", value: metrics.memory.percent)
         SelectorMeter(title: "DISK", value: metrics.disk.percent)
@@ -251,13 +308,50 @@ struct SelectorAgentRow: View {
     let selected: Bool
     /// Its CLI, or Nuphos on its Box, is restarting for an update: it is back soon, not offline.
     var updating = false
+    /// One line: the name, and its status or quota in small type at the end.
+    var compact = false
+    /// Stands in for the runtime's own name, as a computer's name does when it has only this runtime.
+    private var name: String { SelectorBox.agentName(runtime) }
     @ScaledMetric(relativeTo: .subheadline) private var titleSize = 16.0
     @ScaledMetric(relativeTo: .footnote) private var detailSize = 13.0
     var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    private var compactBody: some View {
+        HStack(spacing: 10) {
+            BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
+            Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+            Spacer(minLength: 6)
+            compactTrailing
+        }
+        .frame(minHeight: 32).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var compactTrailing: some View {
+        if updating {
+            Text("Updating…").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.status != .active {
+            Text("Disabled").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.local?.online == false {
+            Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
+            Text("Signed out").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if let window = quota?.tightest {
+            HStack(spacing: 6) {
+                QuotaGauge(window: window).frame(width: 28)
+                Text([window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", RuntimeQuota.resetsDuration(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
+                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(window.labelTint ?? Theme.muted)
+            }
+        }
+    }
+
+    private var fullBody: some View {
         HStack(spacing: 12) {
             BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 20).frame(width: 28).foregroundStyle(Theme.heading)
             VStack(alignment: .leading, spacing: 5) {
-                Text(SelectorBox.agentName(runtime)).font(.system(size: titleSize, weight: .medium)).foregroundStyle(Theme.heading).fixedSize(horizontal: false, vertical: true)
+                Text(name).font(.system(size: titleSize, weight: .medium)).foregroundStyle(Theme.heading).fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { details }
                     VStack(alignment: .leading, spacing: 2) { details }
@@ -269,7 +363,7 @@ struct SelectorAgentRow: View {
             .accessibilityElement(children: .combine)
     }
     @ViewBuilder private var details: some View {
-        if SelectorBox.agentName(runtime) != runtime.providerName { Text(runtime.providerName).font(.system(size: detailSize)).foregroundStyle(Theme.muted) }
+        if name != runtime.providerName { Text(runtime.providerName).font(.system(size: detailSize)).foregroundStyle(Theme.muted) }
         if updating {
             Text("Updating…").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {

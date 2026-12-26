@@ -45,6 +45,7 @@ export async function probeExternalRuntimeProvider(
     if (adapterVersion?.startsWith('cursor@')) return 'cursor'
     if (adapterVersion?.startsWith('codebuddy@')) return 'codebuddy'
     if (adapterVersion?.startsWith('minimax@')) return 'minimax'
+    if (adapterVersion?.startsWith('copilot@')) return 'copilot'
     if (adapterVersion?.startsWith('custom@')) return 'custom'
 
     return undefined

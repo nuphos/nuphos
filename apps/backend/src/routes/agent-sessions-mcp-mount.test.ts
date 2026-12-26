@@ -7,11 +7,13 @@ describe('agent-sessions runtime mounts', () => {
       new URL('../lib/claude-code-preview/credentials-mcp.ts', import.meta.url),
     ).text()
 
-    expect(source).toContain("teamScoped.post('/mcp', ")
-    expect(source).toContain("teamScoped.post('/mcp-tools', ")
-    expect(source).toContain("teamScoped.get('/mcp-tools', sseUnsupported)")
-    expect(source.indexOf("teamScoped.use('*', requireTeamMember())")).toBeLessThan(
-      source.indexOf("teamScoped.post('/mcp-tools'"),
+    expect(source).toContain("teamScoped.handle('agentSessions.teams.mcp.create', ")
+    expect(source).toContain("teamScoped.handle('agentSessions.teams.mcpTools.create', ")
+    expect(source).toContain(
+      "teamScoped.handle('agentSessions.teams.mcpTools.list', (c) => sseUnsupported(c))",
+    )
+    expect(source.indexOf('teamScoped.use(requireTeamMember())')).toBeLessThan(
+      source.indexOf("teamScoped.handle('agentSessions.teams.mcpTools.create'"),
     )
     expect(servers).toContain("name: 'nuphos-tools',")
     expect(servers).toContain(': `${mount}/mcp-tools`')

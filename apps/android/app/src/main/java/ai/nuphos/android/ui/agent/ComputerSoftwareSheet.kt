@@ -97,10 +97,11 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
     return remember(store) { ComputerSoftwareEntry(chip = { group ->
         val deviceId = group.device?.id
         val update = deviceId?.let { store.updates[it] }
-        if (update != null) ComputerSoftwareChip(update, deviceId in store.restarts, onClick = { open = deviceId },
+        if (update != null) ComputerSoftwareChip(update, group.device?.running == true, deviceId in store.restarts, onClick = { open = deviceId },
             modifier = Modifier.testTag("software-${group.key}"))
     }, refresh = { scope.launch { store.load(latest) } }, restarting = { it in store.restarts },
-        updating = { deviceId, provider -> deviceId in store.restarts || ComputerUpdate.updating(store.updates[deviceId])?.id == provider }) }
+        updating = { deviceId, provider -> deviceId in store.restarts ||
+            runtimes.devices.any { it.id == deviceId && it.running } && ComputerUpdate.updating(store.updates[deviceId])?.id == provider }) }
 }
 
 /**
@@ -108,9 +109,9 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
  * Updating… while it runs, a chevron otherwise. As iOS's Runtimes page draws it.
  */
 @Composable
-internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     when {
-        restarting || ComputerUpdate.updating(update) != null -> TextButton(onClick = onClick, modifier = modifier,
+        restarting || online && ComputerUpdate.updating(update) != null -> TextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
@@ -153,7 +154,13 @@ internal fun ComputerSoftwareSheet(
     var failure by remember { mutableStateOf<String?>(null) }
     /** The CLI updated on its own here, once it is back. */
     var updated by remember { mutableStateOf<String?>(null) }
-    val rows = update?.let(ComputerUpdate::rows).orEmpty()
+    /** A computer away reports nothing, so its last read can still say installing (#8080). */
+    val online = device?.running == true
+    val rows = update?.let(ComputerUpdate::rows).orEmpty().map {
+        // A CLI's Update sent and not answered yet shows as underway.
+        val sent = it.id == requesting && it.id != ComputerUpdate.RUNTIME
+        it.copy(updating = online && (it.updating || sent))
+    }
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
@@ -206,7 +213,7 @@ internal fun ComputerSoftwareSheet(
                                 restarting && row.id == ComputerUpdate.RUNTIME -> SoftwareButton(stringResource(R.string.software_updating), row.id, enabled = false) {}
                                 mayUpdate && ComputerUpdate.individually(update, row.id) && (row.error != null || row.newer) ->
                                     SoftwareButton(stringResource(if (row.error != null) R.string.software_retry else R.string.software_update), row.id,
-                                        enabled = !busy && device?.running == true) { confirming = row.id }
+                                        enabled = !busy && online) { confirming = row.id }
                                 !row.newer && row.current != null -> Icon(Icons.Outlined.CheckCircle, stringResource(R.string.software_up_to_date),
                                     tint = IosColor.success, modifier = Modifier.size(20.dp))
                             }
@@ -216,10 +223,13 @@ internal fun ComputerSoftwareSheet(
             }
             val failed = rows.firstOrNull { it.error != null }
             val done = updated?.let { id -> rows.firstOrNull { it.id == id } }
+            val underway = rows.firstOrNull { it.updating }
             when {
                 restarting -> SoftwareState(null, stringResource(R.string.software_restarting_nuphos), stringResource(R.string.software_restarting_nuphos_body, label))
-                running != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(running.id)),
-                    stringResource(R.string.software_restarting_cli_body, name(running.id), label))
+                !online -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.agent_computer_offline),
+                    stringResource(R.string.shell_desktop_unreachable))
+                underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
+                    stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
                 failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
                     stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { errorHandler, AppError } from '@/lib/errors'
+import { mintPrincipal } from '@/lib/identity/principal'
 import { requireTeamMember } from '@/middleware/auth'
 
 import type { CloudConnectorProvider, ConnectorKind } from './connector-kinds'
@@ -80,6 +81,8 @@ export async function connectorRequest(
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
     c.set('userId', actor.userId)
+    // The agent's own tool call, not its person's.
+    c.set('principal', mintPrincipal('conversation', actor.userId))
     await next()
   })
   app.use('/teams/:teamId/*', requireTeamMember())

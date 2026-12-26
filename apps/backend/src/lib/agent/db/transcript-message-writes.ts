@@ -1,7 +1,8 @@
 import { BSON } from 'mongodb'
 
-import { redactSignedTokens } from '@/lib/claude-code-preview/mcp-token'
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
+import { mapStrings } from '@/lib/secrets/shown-text'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
 import { withoutToolOutputs } from './transcript-tool-output'
@@ -38,37 +39,28 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
   )
 }
 
-// Agent output arrives in chunks that can split a token, so redact once the
-// message is assembled. Token characters are never JSON-escaped. Well-known
-// key shapes are a safety net for a secret an agent printed by mistake.
+// Chunks can split a token, so redact once the message is assembled. Well-known key shapes, a net
+// for a secret printed by mistake, are looked for in the decoded strings: the provider rules cannot
+// tell where a token starts after a JSON escape.
 async function redacted(parts: unknown[]): Promise<unknown[]> {
   const json = JSON.stringify(parts)
   const clean = redactSignedTokens(json)
 
-  if (clean === json && (await findSecrets(json, 'tokenShapes')).length === 0) {
-    return parts
+  if (clean === json) {
+    const decoded = stringsIn(parts).join('\n')
+
+    if ((await findSecrets(decoded, 'tokenShapes')).length === 0) return parts
   }
 
   // Per string, so a match can never span two JSON values.
   return (await mapStrings(JSON.parse(clean), redactTokenShapes)) as unknown[]
 }
 
-async function mapStrings(
-  value: unknown,
-  map: (text: string) => Promise<string>,
-): Promise<unknown> {
-  if (typeof value === 'string') return map(value)
-  if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
-      await mapStrings(item, map),
-    ])
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (!value || typeof value !== 'object') return []
 
-    return Object.fromEntries(await Promise.all(entries))
-  }
-
-  return value
+  return Object.values(value).flatMap(stringsIn)
 }
 
 /**

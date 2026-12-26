@@ -298,6 +298,107 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     })
   })
 
+  test('says why when the server refuses to register Nuphos as a client', async () => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'AllowListedOnly',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const refusing: OAuth21Fetch = async (url, init) =>
+      url.endsWith('/oauth/register')
+        ? new Response(JSON.stringify({ error: 'invalid_redirect_uri' }), { status: 400 })
+        : upstream.fetch(url, init)
+
+    const callback = 'https://api.nuphos.test/personal-credentials/custom-mcp/callback'
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), refusing),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'oauth_registration_failed',
+      message: expect.stringContaining(`allow ${callback} and try again`),
+      details: { httpStatus: 400, oauthError: 'invalid_redirect_uri', redirectUri: callback },
+    })
+  })
+
+  test('names the redirect URL to register when there is no client registration', async () => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'ManualOnly',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const noRegistration: OAuth21Fetch = async (url, init) => {
+      const res = await upstream.fetch(url, init)
+
+      if (!url.endsWith('/.well-known/oauth-authorization-server')) return res
+      const metadata = (await res.json()) as Record<string, unknown>
+
+      delete metadata.registration_endpoint
+
+      return new Response(JSON.stringify(metadata), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), noRegistration),
+    ).rejects.toMatchObject({
+      code: 'oauth_client_id_required',
+      message: expect.stringContaining(
+        'register https://api.nuphos.test/personal-credentials/custom-mcp/callback as its redirect URL',
+      ),
+    })
+  })
+
+  test.each([
+    ['is rate limited', async () => new Response('{}', { status: 429 }), '(HTTP 429). Try again.'],
+    [
+      'cannot be reached',
+      async (): Promise<Response> => {
+        throw new TypeError('connection refused')
+      },
+      'with this MCP server. Try again.',
+    ],
+  ])('asks to try again when registration %s', async (_name, register, message) => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'Flaky',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const failing: OAuth21Fetch = async (url, init) =>
+      url.endsWith('/oauth/register') ? register() : upstream.fetch(url, init)
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), failing),
+    ).rejects.toMatchObject({
+      status: 503,
+      code: 'oauth_registration_unavailable',
+      message: expect.stringContaining(message),
+    })
+  })
+
   test('supports manual clientId/clientSecret fallback and rejects callback if server URL changed', async () => {
     const serverId = new ObjectId()
 

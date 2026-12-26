@@ -35,7 +35,7 @@ test('passes a provider error through without completing', async () => {
   assert.deepEqual(result, { provider: 'linear', error: 'access_denied' })
 })
 
-test('reports the backend error code of a failed claim', async () => {
+test('reports the backend error code and reason of a failed claim', async () => {
   const err = new Error(
     `__ATLAS_API_ERROR__${JSON.stringify({ message: 'gone', code: 'oauth_not_ready' })}`,
   )
@@ -44,7 +44,16 @@ test('reports the backend error code of a failed claim', async () => {
     () => Promise.reject(err),
   )
 
-  assert.deepEqual(result, { provider: 'github', error: 'oauth_not_ready' })
+  assert.deepEqual(result, { provider: 'github', error: 'oauth_not_ready', reason: 'gone' })
+})
+
+test('gives no reason for a claim that failed before the backend answered', async () => {
+  const result = await completePersonalCredentialUrl(
+    'nuphos://personal-credential?provider=github&state=s&code=c',
+    () => Promise.reject(new TypeError('fetch failed')),
+  )
+
+  assert.deepEqual(result, { provider: 'github', error: 'complete_failed' })
 })
 
 test('claims a custom-mcp grant and returns serverId and teamId', async () => {

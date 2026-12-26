@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../../../api'
 import { t } from '../../../i18n'
 
+import { formatDuration } from './attachmentRefs'
 import { MEDIA_BOX, MEDIA_FRAME, PDF_PREVIEW_BYTES_MAX } from './transferDownloads'
 
-import type { ViewerKind } from './transferDownloads'
 import type { FileTransferFile } from '../../../types'
+import type { ViewerKind } from './transferDownloads'
 
 /**
  * A file the agent sent, shown in place as what it is: an image, a video or a
@@ -90,6 +91,8 @@ export function VideoThumb({
   onOpen: () => void
   onError?: () => void
 }) {
+  const [seconds, setSeconds] = useState<number | null>(null)
+
   return (
     <button
       type="button"
@@ -98,7 +101,7 @@ export function VideoThumb({
       aria-label={t('Play {name}', { name })}
       className={clsx(
         MEDIA_BOX,
-        'relative flex-shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-line-control',
+        'attachment-tile relative flex-shrink-0 cursor-zoom-in overflow-hidden',
         audio ? 'bg-surface-sheet' : 'bg-black',
       )}
     >
@@ -112,8 +115,12 @@ export function VideoThumb({
           preload="metadata"
           muted
           onError={onError}
+          onLoadedMetadata={(e) => setSeconds(e.currentTarget.duration)}
           className="h-full w-full object-cover"
         />
+      )}
+      {seconds !== null && Number.isFinite(seconds) && (
+        <span className="attachment-duration">{formatDuration(seconds)}</span>
       )}
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">

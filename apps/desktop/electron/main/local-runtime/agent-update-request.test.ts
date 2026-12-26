@@ -44,6 +44,7 @@ function host(over: { file?: string | null; install?: () => Promise<void> } = {}
       calls.changes++
       if (!status().agentUpdate.updating) finish()
     },
+    latest: async () => null,
   })
   const [status, handle] = updates.wrap(
     () => ({ cliVersion: '1.0.0' }),
@@ -195,3 +196,46 @@ test(
     }
   },
 )
+
+/** Updates a Codex installed at 1.0.0, whose install leaves `installed` there. */
+async function updateCodex(installed: string, latest: string | null) {
+  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-update-version-'))
+  const root = path.join(prefix, 'lib', 'node_modules', '@openai', 'codex')
+  const manifest = path.join(root, 'package.json')
+
+  mkdirSync(root, { recursive: true })
+  writeFileSync(manifest, '{"version":"1.0.0"}')
+  const { promise: done, resolve: finish } = resolvers()
+  const [status, handle] = agentUpdate({
+    locate: async () => path.join(root, 'bin', 'codex.js'),
+    // npm exits 0 whether or not it installed anything newer.
+    install: async () => writeFileSync(manifest, JSON.stringify({ version: installed })),
+    restart: async () => {},
+    changed: () => {
+      if (!status().agentUpdate.updating) finish()
+    },
+    latest: async () => latest,
+  }).wrap(() => ({}))
+
+  try {
+    await handle({ method: 'agentUpdate', provider: 'codex' })
+    await done
+
+    return status().agentUpdate
+  } finally {
+    rmSync(prefix, { recursive: true, force: true })
+  }
+}
+
+test('an update that leaves a CLI behind the newest release says why, not that it worked', async () => {
+  const { error } = await updateCodex('1.0.0', '1.1.0')
+
+  assert.match(error?.message ?? '', /Codex is still 1\.0\.0/u)
+  assert.deepEqual(await updateCodex('1.1.0', '1.1.0'), {})
+})
+
+// A status read before a terminal update, or an old screen on a second device, offers Update again.
+test('a CLI already on the newest release is not a failed update', async () => {
+  assert.deepEqual(await updateCodex('1.0.0', '1.0.0'), {})
+  assert.deepEqual(await updateCodex('1.0.0', null), {})
+})

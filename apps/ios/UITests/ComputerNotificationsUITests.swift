@@ -13,10 +13,10 @@ final class ComputerNotificationsUITests: XCTestCase {
         let account = app.buttons["Account"]
         XCTAssertTrue(account.waitForExistence(timeout: 15))
         account.tap()
-        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["account.current"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Computer notifications"].exists)
         capture("01-account-opens-first")
-        let notifications = app.buttons["Computer notifications"]
+        let notifications = app.buttons["Notifications"]
         for _ in 0..<5 {
             if notifications.isHittable { break }
             app.swipeUp()
@@ -36,11 +36,11 @@ final class ComputerNotificationsUITests: XCTestCase {
         capture("03-only-selected-computer-on")
         laptop.tap()
         XCTAssertTrue(waitForValue("0", on: laptop))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+        app.tapAccountBack()
+        XCTAssertTrue(app.buttons["account.current"].waitForExistence(timeout: 5))
         app.buttons["Close account"].tap()
         account.tap()
-        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["account.current"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Computer notifications"].exists)
         capture("04-reopening-account-does-not-jump")
     }

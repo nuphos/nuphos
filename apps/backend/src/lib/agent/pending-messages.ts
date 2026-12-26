@@ -31,14 +31,6 @@ export const QUEUED_SESSIONS_KEY = 'atlas:agentrun-pending-sessions'
 // Never fall back here on Redis errors: another replica may own the run.
 export const localQueues = new Map<string, PendingUserMessage[]>()
 
-function takeLocal(key: string): PendingUserMessage[] {
-  const queue = localQueues.get(key) ?? []
-
-  localQueues.delete(key)
-
-  return queue
-}
-
 // withRedis already swallows operation failures, but a client that is missing
 // or misbehaving throws before it gets that far. Losing the user's message —
 // or failing the bridge handler carrying it — is the one outcome this module
@@ -72,6 +64,8 @@ export function buildPendingUserMessage(args: {
   }
 }
 
+const seenKey = (messageId: string) => `atlas:agentrun-pending-seen:${messageId}`
+
 /** False when the message could not be parked anywhere — the caller must not
  *  report it as queued. */
 export async function enqueuePendingUserMessage(
@@ -98,6 +92,7 @@ export async function enqueuePendingUserMessage(
     c.eval(
       `
         redis.call('SADD', KEYS[2], ARGV[3])
+        redis.call('SET', KEYS[3], 1, 'EX', 600)
         for _, raw in ipairs(ARGV[2] ~= '' and redis.call('LRANGE', KEYS[1], 0, -1) or {}) do
           local ok, item = pcall(cjson.decode, raw)
           if ok and type(item) == 'table' and (item.source == 'app' and 'app ' .. tostring(item.id)
@@ -109,9 +104,10 @@ export async function enqueuePendingUserMessage(
         redis.call('RPUSH', KEYS[1], ARGV[1])
         return 1
       `,
-      2,
+      3,
       key,
       QUEUED_SESSIONS_KEY,
+      seenKey(message.id),
       JSON.stringify(message),
       wakeUp,
       queuedSession(userId, sessionId),
@@ -119,6 +115,11 @@ export async function enqueuePendingUserMessage(
   )
 
   if (stored === 1) return true
+  // No reply is not "not stored": the push may still land, and Redis runs the withdraw after
+  // it. Gone but seen means a turn already took it, so it will run.
+  const withdrawn = await removePendingUserMessage(userId, sessionId, message.id)
+
+  if (!withdrawn && (await tryRedis((c) => c.exists(seenKey(message.id)))) === 1) return true
   logEvent('error', 'agent.pending_messages.enqueue_failed', {
     user_id: userId,
     session_id: sessionId,
@@ -168,86 +169,85 @@ export async function removePendingUserMessage(
   return removedLocal || removedRedis === 1
 }
 
-/** Takes everything queued and empties the queue in one atomic step, so two
- *  drains racing (a step boundary and the round boundary) cannot both deliver
- *  the same message. */
+export function parsePending(raw: unknown): PendingUserMessage | null {
+  if (typeof raw !== 'string') return null
+  try {
+    const parsed = JSON.parse(raw) as PendingUserMessage
+
+    return typeof parsed?.renderedText === 'string' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/** Everything queued for a session, oldest first. */
+export async function listPendingUserMessages(
+  userId: string,
+  sessionId: string,
+): Promise<PendingUserMessage[]> {
+  const key = pendingKey(userId, sessionId)
+  const raw = await tryRedis((c) => c.lrange(key, 0, -1))
+  const stored = (Array.isArray(raw) ? raw : []).map(parsePending).filter((m) => m !== null)
+
+  return [...(localQueues.get(key) ?? []), ...stored]
+}
+
+/**
+ * Remove exactly these messages. Each stored entry is removed by its own value,
+ * so of two drains racing for one message only one gets it.
+ */
+export async function takePendingUserMessages(
+  userId: string,
+  sessionId: string,
+  messages: readonly PendingUserMessage[],
+): Promise<PendingUserMessage[]> {
+  if (messages.length === 0) return []
+  const key = pendingKey(userId, sessionId)
+  const ids = new Set(messages.map((message) => message.id))
+  const taken = new Set<string>()
+  const local = localQueues.get(key) ?? []
+  const remaining = local.filter((message) => !ids.has(message.id))
+
+  for (const message of local) if (ids.has(message.id)) taken.add(message.id)
+  if (remaining.length > 0) localQueues.set(key, remaining)
+  else localQueues.delete(key)
+  const raw = await tryRedis((c) => c.lrange(key, 0, -1))
+
+  for (const value of Array.isArray(raw) ? raw : []) {
+    const id = parsePending(value)?.id
+
+    if (!id || !ids.has(id) || taken.has(id)) continue
+    const removed = await tryRedis((c) => c.lrem(key, 1, value))
+
+    // No reply is not "not removed": the command may still land. Redis runs a
+    // connection's commands in order, so asking again tells; taken unless it is
+    // confirmed still queued.
+    if (removed === 1 || (removed === null && (await tryRedis((c) => c.lpos(key, value))) === null))
+      taken.add(id)
+  }
+
+  return messages.filter((message) => taken.has(message.id))
+}
+
+/**
+ * Takes what a turn carries and removes it from the queue. Without an actor that
+ * is everything; with one, what that person sent, from the listed sources. Each
+ * message is removed by its own value, so two drains racing (a step boundary and
+ * the round boundary) cannot both deliver the same message.
+ */
 export async function drainPendingUserMessages(
   userId: string,
   sessionId: string,
   actorUserId?: string,
   sources?: readonly string[],
 ): Promise<PendingUserMessage[]> {
-  const key = pendingKey(userId, sessionId)
-  const allowActorless = actorUserId === userId
-  const result = await tryRedis((c) =>
-    actorUserId
-      ? c.eval(
-          `
-            local items = redis.call('LRANGE', KEYS[1], 0, -1)
-            redis.call('DEL', KEYS[1])
-            local selected = {}
-            local sources = ARGV[3] ~= '' and cjson.decode(ARGV[3]) or nil
-            for _, raw in ipairs(items) do
-              local ok, item = pcall(cjson.decode, raw)
-              local matches = ok and (
-                item.actorUserId == ARGV[1] or
-                (item.actorUserId == nil and ARGV[2] == '1')
-              )
-              if matches and sources then
-                local listed = false
-                for _, source in ipairs(sources) do
-                  if item.source == source then listed = true end
-                end
-                matches = listed
-              end
-              if matches then
-                table.insert(selected, raw)
-              else
-                redis.call('RPUSH', KEYS[1], raw)
-              end
-            end
-            return selected
-          `,
-          1,
-          key,
-          actorUserId,
-          allowActorless ? '1' : '0',
-          sources ? JSON.stringify(sources) : '',
-        )
-      : c.eval(
-          `
-            local items = redis.call('LRANGE', KEYS[1], 0, -1)
-            redis.call('DEL', KEYS[1])
-            return items
-          `,
-          1,
-          key,
-        ),
+  const queue = await listPendingUserMessages(userId, sessionId)
+
+  return takePendingUserMessages(
+    userId,
+    sessionId,
+    actorUserId ? queue.filter(parkedFor(userId, actorUserId, sources)) : queue,
   )
-  const local = actorUserId ? (localQueues.get(key) ?? []) : takeLocal(key)
-  const selectedLocal = actorUserId ? local.filter(parkedFor(userId, actorUserId, sources)) : local
-
-  if (actorUserId) {
-    const selected = new Set(selectedLocal.map((message) => message.id))
-    const remaining = local.filter((message) => !selected.has(message.id))
-
-    if (remaining.length > 0) localQueues.set(key, remaining)
-    else localQueues.delete(key)
-  }
-  const messages: PendingUserMessage[] = []
-
-  for (const raw of Array.isArray(result) ? result : []) {
-    if (typeof raw !== 'string') continue
-    try {
-      const parsed = JSON.parse(raw) as PendingUserMessage
-
-      if (typeof parsed?.renderedText === 'string') messages.push(parsed)
-    } catch {
-      // A single unreadable entry must not swallow the rest of the queue.
-    }
-  }
-
-  return [...selectedLocal, ...messages]
 }
 
 export async function hasPendingUserMessages(

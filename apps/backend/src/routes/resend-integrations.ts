@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { ResendApiError, verifyResendApiKey } from '@/lib/byos/resend'
 import { encryptResendSecret } from '@/lib/byos/secrets'
@@ -17,11 +17,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { ResendIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { ResendIntegrationBinding } from '@/models'
 
-export const resendIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/resend-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Resend binds with a static API key (Dashboard → API Keys → Create API Key,
 // "re_…"). No OAuth. The key's permission level — full access vs sending-only —
@@ -44,7 +48,7 @@ export function publicView(binding: ResendIntegrationBinding) {
   }
 }
 
-resendIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.resendIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -56,8 +60,8 @@ resendIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-resendIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.resendIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -117,17 +121,25 @@ resendIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: ResendIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/resend-integrations/:integrationId',
+  new Hono<{ Variables: ResendIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireResendIntegration())
-registerBindingAccessRoutes(integrationScoped, 'resendIntegrations', (c) => c.get('resendBinding'))
+integrationRouter.use(requireResendIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.resendIntegrations.access.list', put: 'teams.resendIntegrations.access.put' },
+  'resendIntegrations',
+  (c) => c.get('resendBinding'),
+)
 
-integrationScoped.get('/', (c) => {
+integrationRouter.handle('teams.resendIntegrations.get', (c) => {
   return c.json(publicView(c.get('resendBinding')))
 })
 
-integrationScoped.delete(
-  '/',
+integrationRouter.handle(
+  'teams.resendIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('resendAccess'),
   async (c) => {
@@ -151,4 +163,6 @@ integrationScoped.delete(
 // only by the session-scoped route in agent-sessions.ts, which additionally
 // enforces requireSelectedResendAgentCredential().
 
-resendIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const resendIntegrationsRoutes = router.mount()

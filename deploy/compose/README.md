@@ -36,7 +36,7 @@ Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with th
 
 The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.114-claude-code`), then run `docker compose up -d runtime`.
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.120-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
@@ -184,10 +184,11 @@ docker compose exec runtime curl -s -o /dev/null -w '%{http_code}\n' http://nuph
 
 ## Live voice calls (optional)
 
-Desktop can hold a live voice call with a conversation's agent. The call's audio
-goes from Desktop straight to the [Gemini Live API](https://ai.google.dev/gemini-api/docs/live),
-on a short-lived token your backend issues with your Gemini API key. The key
-itself never leaves the backend. Calls are off until a key is set:
+Desktop, the iOS app and the Android app can hold a live voice call with a
+conversation's agent. The call's audio goes from the app straight to the
+[Gemini Live API](https://ai.google.dev/gemini-api/docs/live), on a short-lived
+token your backend issues with your Gemini API key. The key itself never leaves
+the backend. Calls are off until a key is set:
 
 ```sh
 echo 'GEMINI_API_KEY=<key>' >> .env

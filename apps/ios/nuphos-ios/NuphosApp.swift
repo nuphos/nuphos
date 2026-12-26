@@ -32,6 +32,12 @@ struct NuphosApp: App {
 
     var body: some Scene {
         WindowGroup {
+            content.modifier(AppThemeModifier())
+        }
+        .commands { NewChatCommand() }
+    }
+
+    @ViewBuilder private var content: some View {
             #if DEBUG && os(iOS)
             if CommandLine.arguments.contains("-consent-debug") {
                 AIConsentView(user: .preview, previewAgree: {}).environment(session)
@@ -55,8 +61,6 @@ struct NuphosApp: App {
             RootView()
                 .environment(session)
             #endif
-        }
-        .commands { NewChatCommand() }
     }
 }
 

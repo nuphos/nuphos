@@ -185,18 +185,25 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New Task"].waitForExistence(timeout: 5))
         let composer = app.textViews.firstMatch
         composer.tap()
-        composer.typeText("Summarize the release checklist")
+        let prompt = "Summarize the release checklist"
+        composer.typeText(prompt)
         let send = app.buttons["Send"].firstMatch
         XCTAssertTrue(send.isEnabled)
         send.tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["conversation-trigger-entry"].waitForExistence(timeout: 10), "Submission must open the conversation after the sheet closes")
+        // This offline fixture has no chat endpoint. The draft still opens in the new
+        // conversation, but there is no saved task to summarize yet.
+        let transcript = app.collectionViews["chat.transcript"]
+        // The message renderer can append a paragraph break to the accessibility label.
+        let message = transcript.staticTexts.matching(NSPredicate(format: "label IN %@", [prompt, prompt + "\n"])).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 10),
+                      "The conversation must show the submitted prompt after the sheet closes")
         shot("new-task-submitted")
     }
 
     /// #3433: on iPhone Duo's folded cover screen Account hung past the screen's edge. On every
     /// device the three actions sit in the header at the top of the screen, whole and tappable.
-    func testHomeActionsStayInTopHeader() throws {
+    func testHomeActionsStayInTheSystemToolbar() throws {
         let app = XCUIApplication()
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
@@ -207,11 +214,19 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
         let window = app.windows.firstMatch.frame
         let account = app.buttons["Account"].firstMatch.frame
+        // The Duo cover exposes the tabs in the side rail.
+        let tasks = app.buttons["Tasks"].firstMatch
+        let bots = app.buttons["Bots"].firstMatch
+        let vertical = tasks.exists && bots.exists && abs(tasks.frame.midY - bots.frame.midY) > 8
         for name in ["New Task", "Computers & runtimes", "Account"] {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.isHittable, "\(name) must be tappable")
             XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) must be inside \(window)")
-            XCTAssertLessThan(abs(button.frame.midY - account.midY), 8, "\(name) at \(button.frame) must sit in the header row with Account at \(account)")
+            if vertical {
+                XCTAssertLessThan(abs(button.frame.midX - account.midX), 8, "\(name) must share the side toolbar with Account")
+            } else {
+                XCTAssertLessThan(abs(button.frame.midY - account.midY), 8, "\(name) must share the header row with Account")
+            }
         }
         shot("home-actions-in-top-header")
     }

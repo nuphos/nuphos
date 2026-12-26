@@ -83,6 +83,8 @@ export function getToolInputDescription(input: unknown): string | null {
 export type AgentSetupRequiredInfo = {
   message: string
   reason?: 'reauthentication'
+  /** Where a lapsed plan is renewed, named in `message`. */
+  renewUrl?: string
 }
 
 export type Tab = {

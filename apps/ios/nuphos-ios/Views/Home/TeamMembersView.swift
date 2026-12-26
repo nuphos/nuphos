@@ -74,8 +74,10 @@ struct TeamMembersSheet: View {
             .navigationTitle("Team members")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.disabled(leavePending)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { LucideIcon("x") }
+                        .accessibilityLabel("Close")
+                        .disabled(leavePending)
                 }
             }
             .overlay { if !loaded { ProgressView() } }
@@ -115,7 +117,6 @@ struct TeamMembersSheet: View {
             }
         }
         .interactiveDismissDisabled(leavePending)
-        .presentationDragIndicator(.visible)
     }
 
     private func memberRow(_ member: TeamMember) -> some View {
@@ -297,7 +298,7 @@ private struct InviteByEmailSheet: View {
             .navigationTitle("Invite by email")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(sending) }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() }.disabled(sending) }
                 ToolbarItem(placement: .confirmationAction) {
                     if sending {
                         ProgressView()

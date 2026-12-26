@@ -191,6 +191,7 @@ export function createClaudeCodeAutonomousUpdateHandler(deps: AutonomousTurnDeps
       }
       const turn = openTurn(update)
 
+      if (update.update.kind === 'adopted') return
       if (update.update.kind === 'text') {
         turn.text += update.update.text
         if (turn.orderedParts.appendText(update.update.text, update.update)) {

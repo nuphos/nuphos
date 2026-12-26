@@ -33,6 +33,7 @@ import { removal } from './removalPresentation'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { computerBadge } from './thisComputerPresentation'
 import { useComputerOwner } from './useComputerOwner'
+import { useComputerSoftware } from './useComputerSoftware'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
@@ -122,8 +123,13 @@ export function BoxRow({
   const hostAgent = cloud && state === 'running' && !restart ? agents[0]?.id : undefined
   const running = state === 'running' && !restart
   const hostUpdate = useComputerUpdate(teamId, device, { cloud, thisComputer, running, hostAgent })
-  const updateVersion = hostUpdate.version
-  const [confirmUpdate, setConfirmUpdate] = useState(false)
+  const software = useComputerSoftware({
+    teamId,
+    label: device.label,
+    runtimeId: hostAgent,
+    software: hostUpdate.software,
+    onUpdated: changed,
+  })
   const update = () =>
     act(t('Could not update computer'), async (deviceId, team) => {
       await hostUpdate.request(deviceId, team)
@@ -189,12 +195,13 @@ export function BoxRow({
             )}
             {hostUpdate.label && (
               <MenuItem
-                disabled={updateVersion === undefined}
-                onClick={() => setConfirmUpdate(true)}
+                disabled={hostUpdate.version === undefined}
+                onClick={() => software.setConfirmingHost(true)}
               >
                 {hostUpdate.label}
               </MenuItem>
             )}
+            {software.menuItem}
             {computerSettings.menuItem}
             {!thisComputer && addToVault.menuItem}
             {own && <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>}
@@ -232,16 +239,13 @@ export function BoxRow({
         </span>
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />
-        {updateVersion !== undefined && (
-          <BoxHostUpdate
-            confirm={hostUpdate.confirm(updateVersion, device.label)}
-            version={updateVersion}
-            busy={busy}
-            confirming={confirmUpdate}
-            onConfirmingChange={setConfirmUpdate}
-            onUpdate={update}
-          />
-        )}
+        <BoxHostUpdate
+          label={device.label}
+          host={hostUpdate}
+          software={software}
+          busy={busy}
+          onUpdate={update}
+        />
       </div>
       <OwnerLine device={device} owner={owner} />
       <ComputerNotices teamId={teamId} device={device} here={thisComputer} running={running} />
@@ -269,6 +273,7 @@ export function BoxRow({
           }}
         />
       )}
+      {software.dialog}
       {computerSettings.dialog}
       {addToVault.dialog}
       {sharing && (

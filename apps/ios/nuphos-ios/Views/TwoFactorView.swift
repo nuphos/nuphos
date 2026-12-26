@@ -114,7 +114,7 @@ struct TwoFactorView: View {
                 .padding(24)
                 .navigationTitle(confirm.title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { confirming = nil } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { confirming = nil } } }
             }
             .presentationDetents([.medium])
         }

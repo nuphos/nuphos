@@ -8,6 +8,8 @@ struct CredentialPickerSheet: View {
     var scope: CredentialScope = .credentials
     /// An integration question's providers: only the credentials that answer it are offered.
     var providers: [String]? = nil
+    /// A pushed picker uses the parent sheet's Back and Done actions.
+    var pushed = false
 
     private var title: String { scope == .devices ? String(localized: "Computers") : String(localized: "Credentials") }
     private var symbol: String { scope == .devices ? "laptopcomputer" : "key" }
@@ -23,6 +25,7 @@ struct CredentialPickerSheet: View {
             ))
             .font(.system(size: 15))
             .foregroundStyle(Theme.heading)
+            .tint(Theme.toggleOn)
         } footer: {
             Text(scope == .devices ? "Includes computers added later." : "Includes credentials added later.")
         }
@@ -30,7 +33,7 @@ struct CredentialPickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if let catalog {
                     if catalog.isEmpty {
@@ -39,6 +42,18 @@ struct CredentialPickerSheet: View {
                         List {
                             // An integration question picks one credential to connect: no All there.
                             if providers == nil { allSwitch(in: catalog) }
+                            if !listHidden {
+                                // Bulk selection lives in the list, so the toolbar keeps to close and Done.
+                                Section {
+                                    if selection.containsAll(in: catalog) {
+                                        Button("Clear all") { selection.clearAll(scope: scope) }
+                                    } else {
+                                        Button("Select all") { selection.selectAll(in: catalog) }
+                                    }
+                                }
+                                .font(.system(size: 15))
+                                .listRowBackground(Theme.surface)
+                            }
                             ForEach(listHidden ? [] : catalog.sections, id: \.provider.id) { section in
                                 Section {
                                     ForEach(section.items.filter { !$0.offline || selection.contains($0) }) { item in
@@ -95,40 +110,34 @@ struct CredentialPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if let catalog, !catalog.isEmpty, !listHidden {
-                        if selection.containsAll(in: catalog) {
-                            Button("Clear all") { selection.clearAll(scope: scope) }
-                        } else {
-                            Button("Select all") { selection.selectAll(in: catalog) }
-                        }
+                if !pushed {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
                     }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             // Always ask the server: a connector unbound and rebound since launch
             // must not be offered under its old id.
             .task { await store.loadCredentialOptions(force: true) }
             .refreshable { await store.loadCredentialOptions(force: true) }
         }
+        .inNavigationStack(!pushed)
         .tint(Theme.heading)
     }
 }
 
-/// The composer's settings: one chip that opens a popover of the runtime, model, effort,
-/// fast, permissions, credentials and computers. Bound to the store on the home page
-/// (defaults for new chats) or to a session.
+/// One settings sheet for both new tasks and open conversations.
 struct ComposerControls: View {
     @Environment(AgentStore.self) private var store
     @Binding var selection: CredentialSelection
     @Binding var mode: PermissionMode
     /// The open conversation; nil on the home composer (a new chat).
     var session: ChatSession?
-    /// Opens the open conversation's runtime switcher; nil leaves its runtime row out.
-    var switchRuntime: (() -> Void)? = nil
-    enum Sheet: String, Identifiable { case runtimes, model, credentials, devices; var id: String { rawValue } }
+    var onMove: (RuntimeInstance) -> Void = { _ in }
+    private enum Destination: Hashable { case runtimes, model, credentials, devices }
     @State private var showSettings = false
-    @State private var sheet: Sheet?
+    @State private var destination: Destination?
 
     private var isOpen: Bool { session?.isNew == false }
     private var config: SessionConfigState? { isOpen ? session?.sessionConfig : store.newModelConfig }
@@ -144,17 +153,34 @@ struct ComposerControls: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Composer settings")
         .accessibilityValue(summary)
-        .popover(isPresented: $showSettings) {
-            settings.presentationCompactAdaptation(.popover)
-        }
-        // The popover closes before the sheet of a row opens.
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .runtimes: RuntimePickerSheet()
-            case .model: ModelSettingsSheet(session: isOpen ? session : nil).presentationDetents([.medium, .large])
-            case .credentials: CredentialPickerSheet(selection: $selection).presentationDetents([.medium, .large])
-            case .devices: CredentialPickerSheet(selection: $selection, scope: .devices).presentationDetents([.medium, .large])
+        .sheet(isPresented: $showSettings, onDismiss: { destination = nil }) {
+            NavigationStack {
+                ScrollView {
+                    settings
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
+                .background(Theme.canvas)
+                .navigationTitle("Composer settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { showSettings = false } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                    }
+                }
+                .navigationDestination(item: $destination) { page in
+                    picker(page)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showSettings = false }
+                            }
+                        }
+                }
             }
+            .tint(Theme.heading)
+            .presentationDetents(destination == nil ? [.height(settingsHeight), .large] : [.large])
+            .presentationDragIndicator(.visible)
         }
         .task { await store.loadRuntimes() }
         .task(id: session?.sessionId) {
@@ -172,13 +198,38 @@ struct ComposerControls: View {
         }
     }
 
+    private var options: [SessionConfigState.Option] {
+        hasModel ? (config?.options ?? []).filter { $0.kind != .model } : []
+    }
+
+    /// Allow for the navigation bar and padding as well as the visible rows.
+    private var settingsHeight: CGFloat {
+        let rows = 1 + (hasModel ? 1 : 0) + options.count + (ownsSelection ? 3 : 0)
+        return 92 + CGFloat(rows) * 44
+    }
+
+    @ViewBuilder
+    private func picker(_ page: Destination) -> some View {
+        switch page {
+        case .runtimes:
+            RuntimePicker(session: isOpen ? session : nil, onMove: { runtime in
+                showSettings = false
+                onMove(runtime)
+            }, detent: .constant(.large), pushed: true)
+        case .model:
+            ModelSettingsSheet(session: isOpen ? session : nil, pushed: true)
+        case .credentials, .devices:
+            CredentialPickerSheet(selection: $selection, scope: page == .devices ? .devices : .credentials, pushed: true)
+        }
+    }
+
     private var settings: some View {
         VStack(spacing: 0) {
-            row("Runtime", value: runtimeTitle, open: isOpen ? switchRuntime : { sheet = .runtimes })
+            row("Runtime", value: runtimeTitle, page: .runtimes)
                 .disabled(session?.isStreaming == true)
             if hasModel {
-                row("Model", value: modelTitle, open: { sheet = .model })
-                ForEach((config?.options ?? []).filter { $0.kind != .model }) { option in
+                row("Model", value: modelTitle, page: .model)
+                ForEach(options) { option in
                     optionRow(option)
                 }
             }
@@ -193,12 +244,11 @@ struct ComposerControls: View {
                     .tint(Theme.muted)
                 }
                 .padding(.horizontal, 16).frame(minHeight: 44)
-                row("Credentials", value: credentialsTitle, open: { sheet = .credentials })
-                row("Computers", value: deviceTitle, open: { sheet = .devices })
+                row("Credentials", value: credentialsTitle, page: .credentials)
+                row("Computers", value: deviceTitle, page: .devices)
             }
         }
         .padding(.vertical, 6)
-        .frame(width: 300)
     }
 
     /// Effort and fast: the choices the runtime reports, set in place.
@@ -226,13 +276,8 @@ struct ComposerControls: View {
         .padding(.horizontal, 16).frame(minHeight: 44)
     }
 
-    private func row(_ title: String, value: String, open: (() -> Void)?) -> some View {
-        Button {
-            guard let open else { return }
-            showSettings = false
-            // A sheet cannot present while the popover is still leaving.
-            Task { try? await Task.sleep(for: .milliseconds(350)); open() }
-        } label: {
+    private func row(_ title: String, value: String, page: Destination) -> some View {
+        Button { destination = page } label: {
             HStack(spacing: 8) {
                 Text(LocalizedStringKey(title)).font(.system(size: 15)).foregroundStyle(Theme.heading)
                 Spacer(minLength: 12)
@@ -244,7 +289,6 @@ struct ComposerControls: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("composer.setting.\(title)")
-        .opacity(open == nil ? 0.4 : 1)
     }
 
     /// What the chip shows: the runtime, and the model once there is one.
@@ -311,12 +355,13 @@ struct PermissionModeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                }
             }
         }
         .tint(Theme.heading)
         .presentationDetents([.height(260)])
-        .presentationDragIndicator(.visible)
     }
 }
 

@@ -9,30 +9,39 @@ import { registerAwsEc2Routes } from '@/routes/aws-accounts/ec2'
 import { registerAwsIamRoutes } from '@/routes/aws-accounts/iam'
 import { registerAwsObservabilityRoutes } from '@/routes/aws-accounts/observability'
 import { registerAwsResourceRoutes } from '@/routes/aws-accounts/resources'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, AwsAccountVariables } from '@/middleware/auth'
 
 export { awsAccountsView } from '@/routes/aws-accounts/bind'
 
-export const awsAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/aws-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-registerAwsBindRoutes(awsAccountsRoutes)
+registerAwsBindRoutes(router)
 
-const accountScoped = new Hono<{ Variables: AwsAccountVariables }>()
+const account = createRouter(
+  '/teams/:teamId/aws-accounts/:accountId',
+  new Hono<{ Variables: AwsAccountVariables }>(),
+)
 
-accountScoped.use('*', requireAwsAccount())
+account.use(requireAwsAccount())
 
-registerAwsAccessRoutes(accountScoped)
+registerAwsAccessRoutes(account)
 // Administrator-only, and registered before the member-access gate for the same
 // reason /access is: managing a binding is not using it.
 
-accountScoped.use('*', requireAwsMemberAccess())
+account.use(requireAwsMemberAccess())
 
-registerAwsEc2Routes(accountScoped)
-registerAwsCredentialRoutes(accountScoped)
-registerAwsComputeRoutes(accountScoped)
-registerAwsObservabilityRoutes(accountScoped)
-registerAwsResourceRoutes(accountScoped)
-registerAwsIamRoutes(accountScoped)
+registerAwsEc2Routes(account)
+registerAwsCredentialRoutes(account)
+registerAwsComputeRoutes(account)
+registerAwsObservabilityRoutes(account)
+registerAwsResourceRoutes(account)
+registerAwsIamRoutes(account)
 
-awsAccountsRoutes.route('/:accountId', accountScoped)
+router.include(account)
+
+export const awsAccountsRoutes = router.mount()

@@ -30,6 +30,19 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',
     ],
+    // As the backend's plain-failure.ts reads them (#7846): a region block, MiniMax and CC Switch.
+    [
+      'Internal error: This model is not available in your country\n> {"errorName":"APIError","service":"session"}',
+      'The model isn’t available',
+    ],
+    [
+      "Internal error: invalid params, code: 2013, msg: invalid params, unknown model 'example-model' (2013)",
+      'The model isn’t available',
+    ],
+    [
+      "Internal error: Model example-model isn't included in OpenCode Go. See the models it includes at https://opencode.ai/console/go.",
+      'The model isn’t available',
+    ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
     [
       '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
@@ -75,7 +88,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     // Claude Code signed in with a Claude subscription it can no longer use.
     [
       '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
-      'The API key or sign-in was rejected',
+      'The Claude plan has ended or has a payment past due',
     ],
     // Anything else is not guessed at, and its text stays out of the chat.
     ['upstream request req_123 failed at https://proxy.internal', 'Something went wrong'],

@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
+import { parseRuntimeFrame } from './runtime-frame'
 import { mintRuntimeSkillsToken } from './runtime-skills-token'
+import { redactSignedTokens } from './signed-token-redaction'
 import {
   mintPreviewMcpToken,
   personalCredentialSubject,
-  redactSignedTokens,
   scopedPathAllowed,
   verifyPreviewMcpToken,
 } from './mcp-token'
@@ -135,10 +136,21 @@ describe('personalCredentialSubject', () => {
       humanTurn,
     })
 
-  test('is the sender on a member’s own turn and the session owner otherwise', async () => {
+  test('is the sender on a member’s own turn and the session owner on the owner’s automated turns', async () => {
     expect(personalCredentialSubject(`Bearer ${await mint(true)}`)).toBe('actor-2')
-    expect(personalCredentialSubject(`Bearer ${await mint(false)}`)).toBe('owner-1')
-    expect(personalCredentialSubject(`Bearer ${await mint()}`)).toBe('owner-1')
+    const automated = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+
+    expect(personalCredentialSubject(`Bearer ${automated}`)).toBe('owner-1')
+  })
+
+  test('is nobody on a turn acting for someone other than the owner without being their own', async () => {
+    expect(personalCredentialSubject(`Bearer ${await mint(false)}`)).toBeNull()
+    expect(personalCredentialSubject(`Bearer ${await mint()}`)).toBeNull()
   })
 
   test('is nobody when the agent asks for the team identity', async () => {
@@ -172,6 +184,70 @@ describe('redactSignedTokens', () => {
     expect(JSON.parse(redactSignedTokens(frame))).toEqual({
       text: 'NUPHOS_TOKEN=[redacted]\nBearer [redacted]\tS=[redacted]',
     })
+  })
+
+  test.each(['\n', '\r\n', '\t'])('replaces a token right after %j in raw JSON', async (before) => {
+    const token = await mintPreviewMcpToken({
+      userId: 'user-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+    const skills = mintRuntimeSkillsToken('team-1', 'user-1')
+    const frame = JSON.stringify({ text: `a${before}${token}${before}${skills}${before}b` })
+
+    expect(JSON.parse(redactSignedTokens(frame))).toEqual({
+      text: `a${before}[redacted]${before}[redacted]${before}b`,
+    })
+    expect(redactSignedTokens(`?next=%3D${token}%26c`)).toBe('?next=%3D[redacted]%26c')
+  })
+
+  test('replaces a run of tokens whatever is mixed into it', async () => {
+    const token = await mintPreviewMcpToken({
+      userId: 'user-1',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+    })
+    const skills = mintRuntimeSkillsToken('team-1', 'user-1')
+    const foreign = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+    const runs = [
+      [skills + skills + skills, '[redacted]'],
+      [skills + token + skills, '[redacted]'],
+      [token + skills + token, '[redacted]'],
+      [`${foreign}-${skills}`, `${foreign}-[redacted]`],
+      [`eyJa.b.${skills}`, 'eyJa.b.[redacted]'],
+      [`eyJa.b.${token}`, 'eyJa.b.[redacted]'],
+      [`${skills}x${token}`, '[redacted]'],
+      [`${skills}eyJa${token}`, '[redacted]'],
+      [`${skills}nuphos-${token}_1`, '[redacted]'],
+      [`${skills},x${token}, b`, '[redacted], b'],
+      [`${skills}/x${skills}，完成`, '[redacted]，完成'],
+      [`nuphos-runtime-skills-v1.:x${token}`, '[redacted]'],
+      [skills + foreign, '[redacted]'],
+      [`${token}.${skills}${token}/x${token}`, '[redacted].[redacted]'],
+      [`${skills}.${token}.${skills}/_${token},eyJa${token}`, '[redacted]'],
+      [`${token}..${skills}${foreign},x${skills}:x${token}。`, '[redacted]..[redacted]。'],
+      [`${token}.`, '[redacted].'],
+    ] as const
+
+    for (const [run, expected] of runs) {
+      const safe = redactSignedTokens(`a ${run} b`)
+
+      // A signature may end in `-`, where the next token gets a marker of its own.
+      expect(safe.replaceAll(/(?:\[redacted\])+/gu, '[redacted]')).toBe(`a ${expected} b`)
+      expect(parseRuntimeFrame(JSON.stringify({ title: `a ${run} b` }))).toEqual({ title: safe })
+    }
+  })
+
+  test.each([
+    `eyJabc.${'eyJ-'.repeat(50_000)}.${'A'.repeat(43)}`,
+    'nuphos-runtime-skills-v1./'.repeat(10_000),
+  ])('stays quick on long text that only looks like tokens', (long) => {
+    const started = performance.now()
+
+    expect(redactSignedTokens(long)).toBe(long)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 
   test('keeps JWTs it did not sign and plain text', async () => {

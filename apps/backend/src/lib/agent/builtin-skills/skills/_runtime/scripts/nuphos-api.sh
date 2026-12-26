@@ -81,13 +81,13 @@ body_file="$request_dir/body.json"
   printf 'silent\nshow-error\nconnect-timeout = 10\nmax-time = 300\n'
   printf 'header = "Authorization: Bearer %s"\n' "$NUPHOS_TOKEN"
   printf 'header = "Accept: application/json"\n'
-  printf 'output = "%s"\n' "$response"
   printf 'write-out = "%%{http_code}"\n'
 } >"$config"
 chmod 600 "$config"
 
 curl_args=(
   --config "$config"
+  --output "$response" # Git Bash converts MSYS paths in arguments, not inside the config file
   --proto '=http,https'
   --max-redirs 0
   --request "$method"

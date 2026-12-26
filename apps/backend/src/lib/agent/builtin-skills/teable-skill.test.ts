@@ -51,7 +51,7 @@ afterAll(() => {
 })
 
 function extractHelperCode(markdown: string): string {
-  const match = markdown.match(/tb\(\)\s*\{[\s\S]*?\n\}\n\ntb_write\(\)\s*\{[\s\S]*?\n\}/)
+  const match = markdown.match(/tb\(\) \(\n[\s\S]*?\n\)\n\ntb_write\(\) \(\n[\s\S]*?\n\)/)
 
   if (!match) {
     throw new Error('Could not find tb() and tb_write() helper definitions in teable SKILL.md')

@@ -56,7 +56,7 @@ internal class DesktopSession(
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
     @Volatile private var noRtc = false
-    /** Set when that reconnection, the app's own doing, must take back the control the person held. */
+    /** Set when a connection ended while the person held control, without them stopping it: the next one takes it back. */
     @Volatile private var resumeControl = false
     /** A picture was shown on this connection, or on an earlier one since the session started. */
     @Volatile private var shown = false
@@ -87,7 +87,7 @@ internal class DesktopSession(
                 val withRtc=!noRtc
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; /* A refusal ends a desktop that never showed; one that was live counts it against its retries, its computer may be coming back (a 404 meanwhile). */ if(e is IllegalArgumentException && !wasLive) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
@@ -309,7 +309,7 @@ internal class DesktopSession(
                 }
                 override fun lost() {
                     // As Nuphos Desktop does: once it showed the desktop, the next connection is the WebSocket alone.
-                    if(active(owner) && live.get()) { noRtc=true; resumeControl=controlling; webSocket.cancel() }
+                    if(active(owner) && live.get()) { noRtc=true; webSocket.cancel() }
                 }
             }
             // Without the native library, or with servers it cannot use, the WebSocket keeps the desktop.
@@ -382,7 +382,7 @@ internal class DesktopSession(
             }
         } finally {
             refresh.cancel(); viewer.getAndSet(null)?.let { if(rtc===it) rtc=null; it.close() }; if(active(owner)) ws.cancel() else ws.close(1000,null); chunks.cancel()
-            if(active(owner)) { cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
+            if(active(owner)) { if(controlling) resumeControl=true; cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
         }
     }
     private fun ensureCurrent(owner: Int) { if(!active(owner)) throw CancellationException() }

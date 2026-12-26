@@ -2,6 +2,7 @@ import {
   attr,
   BetterStackApiError,
   betterStackPaginatedRequest,
+  betterStackRequest,
   TELEMETRY_API_V1,
   TELEMETRY_API_V2,
 } from './betterstack-core'
@@ -17,7 +18,8 @@ import type {
 export async function verifyBetterStackTelemetryToken(
   handle: BetterStackTelemetryHandle,
 ): Promise<void> {
-  await listBetterStackSources(handle, { perPage: 1 })
+  // First page only, for the same reason as the Uptime check.
+  await betterStackRequest(TELEMETRY_API_V1, handle.telemetryApiToken, '/sources?page=1&per_page=1')
 }
 
 export async function listBetterStackDashboards(

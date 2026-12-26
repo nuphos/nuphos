@@ -15,11 +15,10 @@ import { resetMfaForSupport } from '@/lib/identity/mfa'
 import { logEvent } from '@/lib/observability'
 import { cleanQuery, parseLimit, splitIdList } from '@/routes/admin/helpers'
 
-import type { AdminVars } from '@/routes/admin/auth'
-import type { Hono } from 'hono'
+import type { AdminRouter } from '@/routes/admin/auth'
 
-export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
-  adminRoutes.get('/directory/users', async (c) => {
+export function registerAdminDirectoryRoutes(router: AdminRouter) {
+  router.handle('admin.directory.users.list', async (c) => {
     return c.json(
       await listUsersForAdmin({
         limit: parseLimit(c.req.query('limit')),
@@ -29,7 +28,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     )
   })
 
-  adminRoutes.get('/directory/teams', async (c) => {
+  router.handle('admin.directory.teams.list', async (c) => {
     return c.json(
       await listTeamsForAdmin({
         limit: parseLimit(c.req.query('limit')),
@@ -39,7 +38,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     )
   })
 
-  adminRoutes.get('/directory/users/:id', async (c) => {
+  router.handle('admin.directory.users.get', async (c) => {
     const result = await getUserForAdmin(c.req.param('id'))
 
     if (!result) throw new AppError(404, 'not_found', 'User not found')
@@ -47,7 +46,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     return c.json(result)
   })
 
-  adminRoutes.get('/directory/teams/:id', async (c) => {
+  router.handle('admin.directory.teams.get', async (c) => {
     const result = await getTeamForAdmin(c.req.param('id'))
 
     if (!result) throw new AppError(404, 'not_found', 'Team not found')
@@ -57,7 +56,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
 
   // Support, after confirming who is asking: the user lost both their
   // authenticator and their recovery codes.
-  adminRoutes.post('/directory/users/:id/mfa-reset', async (c) => {
+  router.handle('admin.directory.users.mfaReset.create', async (c) => {
     const userId = c.req.param('id')
 
     if (!ObjectId.isValid(userId)) throw new AppError(404, 'not_found', 'User not found')
@@ -72,7 +71,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     return c.json({ reset })
   })
 
-  adminRoutes.delete('/directory/teams/:id', async (c) => {
+  router.handle('admin.directory.teams.delete', async (c) => {
     const teamId = c.req.param('id')
     const result = await deleteTeamForAdmin(teamId)
 
@@ -87,7 +86,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     return c.body(null, 204)
   })
 
-  adminRoutes.get('/agent/directory/search', async (c) => {
+  router.handle('admin.agent.directory.search.list', async (c) => {
     const type = c.req.query('type') === 'team' ? 'team' : 'user'
     const q = cleanQuery(c.req.query('q'))
 
@@ -97,7 +96,7 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
     return c.json({ type, results })
   })
 
-  adminRoutes.get('/agent/directory', async (c) => {
+  router.handle('admin.agent.directory.list', async (c) => {
     const userIds = splitIdList(c.req.query('userIds'))
     const teamIds = splitIdList(c.req.query('teamIds'))
     const [users, teams] = await Promise.all([

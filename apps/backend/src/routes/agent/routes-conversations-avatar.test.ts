@@ -322,16 +322,30 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
   ])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s creates a Bot without Full Access, which stays its person’s', async (_who, as) => {
-  signedInAs = as
+test('an agent token creates a Bot without Full Access, which stays its person’s', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await createBot()
   const { sessionId } = (await response.json()) as { sessionId: string }
 
   expect(response.status).toBe(201)
   expect(bypass.get(`${caller}:${sessionId}`)).toBe(false)
+})
+
+test('an agent token cannot create a public Bot, which is its person’s to share', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  const response = await createBot({ public: true })
+
+  expect(response.status).toBe(403)
+  expect(shells).toEqual([])
+})
+
+test('a personal token can still create a public Bot', async () => {
+  signedInAs = { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } }
+
+  expect((await createBot({ public: true })).status).toBe(201)
+  expect(shells).toEqual([
+    expect.objectContaining({ bot: expect.objectContaining({ public: true }) }),
+  ])
 })
 
 test('a personal token creates a Bot in Full Access, as its person does', async () => {

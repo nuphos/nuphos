@@ -16,12 +16,12 @@ import { isSlackOAuthConfigured } from '@/lib/slack/oauth'
 
 import type { SlackJoinedChannel } from '@/lib/slack/destinations'
 import type { TeamAuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 export function registerSlackInstallationStatusRoutes(
-  slackInstallationsRoutes: Hono<{ Variables: TeamAuthVariables }>,
+  router: Router<'/teams/:teamId/slack-installations', { Variables: TeamAuthVariables }>,
 ): void {
-  slackInstallationsRoutes.get('/status', async (c) => {
+  router.handle('teams.slackInstallations.status.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await getSlackBindingForTeam(teamId)
 
@@ -104,7 +104,7 @@ export function registerSlackInstallationStatusRoutes(
     })
   })
 
-  slackInstallationsRoutes.get('/channels', async (c) => {
+  router.handle('teams.slackInstallations.channels.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await getSlackBindingForTeam(teamId)
     const channels: (SlackJoinedChannel & { slackWorkspaceId: string })[] = []

@@ -23,6 +23,8 @@ description: "浏览并操作你的托管和自建 Kubernetes 集群：工作负
 
 如果集群的 API 服务器没有 Nuphos 可路由到的地址，就会通过**中继**连接：你在集群内安装一个小型代理程序，由它主动向外连接到 Nuphos，无需开放任何入站连接。注册流程刻意以隧道为先：你会先安装隧道并看到它连上，**之后**才交出任何凭据。
 
+更换中继的连接令牌只能由你在 App 中进行，[Agent 令牌](/zh-Hans/developers/cli)无法更换它。
+
 ## 连接到集群
 
 从账号中打开集群，Nuphos 就会为你配置访问权限，无需手动处理 `kubeconfig`。云访问权限取决于连接的身份；集群令牌和 kubeconfig 则有各自的有效期和 RBAC 权限。云 IAM 授权不一定等于集群内的授权。请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。

@@ -131,7 +131,7 @@ struct StepUpSheet: View {
             .navigationTitle("Confirm it’s you")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { prompt.cancel() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { prompt.cancel() } }
             }
         }
         .presentationDetents([.medium])

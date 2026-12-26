@@ -3,7 +3,7 @@ import { VncStream } from './vnc-stream.ts'
 
 import type { Instances } from './app-update-request.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
-import type { Peer } from './vnc-stream.ts'
+import type { Peer } from './rtc-host.ts'
 
 /**
  * What the tunnel gets from a Linux computer's desktop pool: opening, viewing, and the status.

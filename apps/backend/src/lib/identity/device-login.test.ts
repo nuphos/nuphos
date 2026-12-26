@@ -447,6 +447,47 @@ describe('what each token kind may call', () => {
     }
   })
 
+  const teamAccess: [string, string][] = [
+    ['GET', `/teams/${TEAM}/runtime-terminal/s1`],
+    ['GET', `/teams/${TEAM}/runtime-desktop/s1`],
+    ['POST', `/teams/${TEAM}/runtime-desktop/s1`],
+    ['GET', `/teams/${TEAM}/runtime-desktop/runtimes/r1`],
+    ['POST', `/teams/${TEAM}/runtime-desktop/runtimes/r1`],
+    ['GET', `/teams/${TEAM}/browser-tabs/s1`],
+    ['POST', `/teams/${TEAM}/browser-tabs/s1`],
+    ['DELETE', `/teams/${TEAM}/browser-tabs/s1/t1`],
+    ['POST', `/teams/${TEAM}/browser-tabs/s1/t1/focus`],
+    ['POST', `/teams/${TEAM}/encryption`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recipients`],
+    ['DELETE', `/teams/${TEAM}/vault/team-key/recipients/x1`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recipients/x1/approve`],
+    ['PUT', `/teams/${TEAM}/vault/team-key/recovery`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recovery/verify`],
+    ['POST', `/teams/${TEAM}/vault/team-key/versions`],
+  ]
+
+  test('runtime screens, browser tabs and team encryption take a person or a personal token', async () => {
+    const { requireAuth } = await import('@/middleware/auth')
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.all('/teams/:teamId/*', requireAuth, (c) => c.json({ ok: true }))
+    const mint = async (kind: 'agent' | 'personal') =>
+      (await mintCliToken({ kind, userId: USER.id, teamId: TEAM, name: kind })).token
+    const [bot, own] = [await mint('agent'), await mint('personal')]
+    const status = async (token: string, method: string, path: string) =>
+      (await app.request(path, { method, headers: { authorization: `Bearer ${token}` } })).status
+
+    for (const [method, path] of teamAccess) {
+      expect([method, path, await status(bot, method, path)]).toEqual([method, path, 403])
+      expect([method, path, await status(own, method, path)]).toEqual([method, path, 200])
+      expect(cliTokenDenied(run, method, path)).not.toBeNull()
+    }
+    // Reading the team key stays open.
+    expect(await status(bot, 'GET', `/teams/${TEAM}/vault/team-key`)).toBe(200)
+    expect(await status(bot, 'GET', `/teams/${TEAM}/vault/team-key/recovery`)).toBe(200)
+  })
+
   test('a bot or task does the work its user can', () => {
     for (const [method, path] of [
       ['GET', '/auth/me'],
@@ -639,6 +680,51 @@ describe('an agent edits its own profile, and nothing else', () => {
       status: 404,
     })
     expect(snapshot()).toBe(before)
+  })
+
+  test('removing a token’s picture keeps the token; deleting the token ends it', async () => {
+    const minted = await mintCliToken({
+      kind: 'agent',
+      userId: USER.id,
+      teamId: TEAM,
+      name: 'Grok Bot',
+      avatarUrl: 'https://lh3.googleusercontent.com/x',
+    })
+    const path = `/cli-tokens/${minted.principal.id}`
+
+    expect(minted.principal.avatarUrl).toBeDefined()
+    const cleared = await call('session', 'DELETE', `${path}/avatar`)
+
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toEqual({
+      cliToken: { id: minted.principal.id, kind: 'agent', name: 'Grok Bot', teamId: TEAM },
+    })
+    expect(await authenticateCliToken(minted.token)).not.toBeNull()
+
+    const deleted = await call('session', 'DELETE', path)
+
+    expect(deleted.status).toBe(200)
+    expect(await deleted.json()).toEqual({ ok: true })
+    expect(await authenticateCliToken(minted.token)).toBeNull()
+  })
+
+  test('reading a sign-in request leaves it waiting; only posting a decision settles it', async () => {
+    const started = await startDeviceLogin({ clientName: 'laptop', requesterIp: '203.0.113.7' })
+    const read = await call('session', 'GET', `/device/approve?userCode=${started.userCode}`)
+
+    expect(read.status).toBe(200)
+    expect(await read.json()).toMatchObject({ clientName: 'laptop' })
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'pending' })
+
+    const decided = await call('session', 'POST', '/device/approve', {
+      userCode: started.userCode,
+      decision: 'personal',
+    })
+
+    expect(decided.status).toBe(200)
+    expect(await decided.json()).toEqual({ ok: true })
+    advance(10)
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'approved' })
   })
 
   test('the new name is what the next message is attributed to', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
@@ -106,7 +106,6 @@ let departed = new Set<string>()
 useIdentity({
   getTeamMembership: async (userId) =>
     departed.has(userId) ? null : ({ role: 'MEMBER' } as never),
-  signNuphosToken: () => 'test-token',
   getTeamMembers: async () =>
     [
       ...['owner', 'agent-a-owner', 'mei'].map((id) => ({
@@ -1608,6 +1607,23 @@ describe('an agent whose computer is offline', () => {
     expect(wakes).toEqual([])
   })
 
+  test('waking after a reconnect logs how much it read and how long it took', async () => {
+    await say('anyone there?')
+    await clearPendingUserMessages('agent-a-owner', 'agent-a')
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+
+    try {
+      await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+      const line = log.mock.calls
+        .map(([first]) => String(first))
+        .find((text) => text.includes('"agent.channel.missed_wake"'))
+
+      expect(JSON.parse(line!)).toMatchObject({ channels: 1, channel_reads: 1, woken: 1 })
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   test('is not woken for an answer to a question card when its computer is back', async () => {
     await say('us-east', cardAnswer)
     await catchUp()
@@ -1671,7 +1687,7 @@ describe('an agent whose computer is offline', () => {
     await say(
       'Daily report',
       systemSender(
-        'trigger:507f1f77bcf86cd799439011',
+        { kind: 'trigger', triggerId: '507f1f77bcf86cd799439011' },
         'Daily report',
         '/teams/team-1/triggers/507f1f77bcf86cd799439011',
       ),
@@ -1695,8 +1711,11 @@ describe('an agent whose computer is offline', () => {
   })
 
   test('is not woken for non-Trigger system notices when its computer is back', async () => {
-    await say('Owner changed.', systemSender('nuphos:chat', 'Nuphos'))
-    await say('Reminder note', systemSender('reminder:507f1f77bcf86cd799439012', 'Reminder'))
+    await say('Owner changed.', systemSender({ kind: 'nuphos', subkind: 'chat' }, 'Nuphos'))
+    await say(
+      'Reminder note',
+      systemSender({ kind: 'reminder', reminderId: '507f1f77bcf86cd799439012' }, 'Reminder'),
+    )
     await catchUp()
     wakes = []
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
@@ -1822,7 +1841,10 @@ describe('a channel wake cut off by a runtime restart', () => {
     const fire = buildPendingUserMessage({
       renderedText: 'Nightly check',
       source: 'agent.resource',
-      metadata: systemSender(`trigger:${triggerId.toHexString()}`, 'Nightly check'),
+      metadata: systemSender(
+        { kind: 'trigger', triggerId: triggerId.toHexString() },
+        'Nightly check',
+      ),
     })
 
     await cutOff([fire, notice!], 'here')

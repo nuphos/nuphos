@@ -45,7 +45,6 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import * as failedRuns from './trigger-failed-runs'
-import { TRIGGER_SENDER_PREFIX } from './trigger-missed-runs'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -89,7 +88,6 @@ useRedis({
 })
 
 useIdentity({
-  signNuphosToken: () => 'test-token',
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
 useAgentDb({
@@ -741,7 +739,11 @@ test("a Trigger's fire that outwaits its computer's grace is recorded as a misse
     renderedText: 'scheduled',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender(`${TRIGGER_SENDER_PREFIX}6a0000000000000000000001`, 'Nightly', '/t'),
+    metadata: systemSender(
+      { kind: 'trigger', triggerId: '6a0000000000000000000001' },
+      'Nightly',
+      '/t',
+    ),
   })
 
   runtimeDetached = true
@@ -899,21 +901,15 @@ test('with Redis, the backstop finds a waiting queue without scanning the keyspa
   const commands: string[] = []
   const members = (key: string) => sets.get(key) ?? sets.set(key, new Set()).get(key)!
   const store: Record<string, (...args: never[]) => Promise<unknown>> = {
-    // The enqueue script: KEYS = queue, index; ARGV = message, wake-up key, index entry.
-    eval: async (
-      script: string,
-      _keys: number,
-      key: string,
-      index: string,
-      raw: string,
-      _wakeUp: string,
-      member: string,
-    ) => {
+    // The enqueue script:
+    eval: async (script: string, _keys: number, key: string, index: string, ...rest: string[]) => {
       // The backstop drops the entry of a queue that is gone: ARGV = index entry.
       if (script.startsWith("if redis.call('EXISTS'"))
-        return lists.has(key) ? 0 : Number(members(index).delete(raw))
-      members(index).add(member)
-      lists.set(key, [...(lists.get(key) ?? []), raw])
+        return lists.has(key) ? 0 : Number(members(index).delete(rest[0]!))
+      const [, raw, , member] = rest // KEYS[3] = seen id
+
+      members(index).add(member!)
+      lists.set(key, [...(lists.get(key) ?? []), raw!])
 
       return 1
     },
@@ -1414,7 +1410,7 @@ test('a queued turn whose agent is out of usage waits for its reset, at most an 
 
     // One try, then the head waits for the reset the runtime reports: no quick retries.
     expect((await listPendingUserMessages(OWNER, session))[0]?.retryAfter).toBe(resetsAt)
-    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1')
+    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1', undefined)
     // Neither the quick retries, the refusal's own releases nor the backstop try again.
     await startQueuedTurn(OWNER, session)
     await new Promise((resolve) => setTimeout(resolve, 5_100))

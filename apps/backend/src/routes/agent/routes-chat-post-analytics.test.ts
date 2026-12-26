@@ -22,7 +22,6 @@ import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 
 const USER = '64b5f1c2e4b0a1d2c3e4f5a6'
 const state = {
-  agentRun: false,
   token: undefined as CliTokenPrincipal | undefined,
   queued: false,
   staleTail: false,
@@ -38,7 +37,6 @@ usePosthog({
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)
-    if (state.agentRun) c.set('agentRun', true)
     if (state.token) c.set('cliToken', state.token)
     await next()
   },
@@ -114,7 +112,7 @@ async function runsStarted(count: number) {
 beforeEach(() => {
   events = []
   started = 0
-  Object.assign(state, { agentRun: false, token: undefined, queued: false })
+  Object.assign(state, { token: undefined, queued: false })
   state.staleTail = false
   installQueueTurn({
     admitQueueableChat: () =>
@@ -160,10 +158,9 @@ test('a personal CLI token is a person on the CLI platform', async () => {
   expect(events[0]?.properties).toMatchObject({ surface: 'chat', platform: 'cli' })
 })
 
-test('an agent run and an agent token start turns for agents, not people', async () => {
-  state.agentRun = true
+test('an agent token starts turns for agents, not people', async () => {
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
   await post()
-  state.agentRun = false
   state.token = { id: 't', kind: 'agent', name: 'Bot', teamId: 'team-1', botSessionId: 'bot-a' }
   await post()
   await runsStarted(2)

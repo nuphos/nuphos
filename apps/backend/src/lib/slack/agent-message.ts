@@ -1,6 +1,7 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { AppError } from '@/lib/errors'
+import { shownText } from '@/lib/secrets/shown-text'
 import { postSlackMessage } from '@/lib/slack/api'
 import { resolveSlackBotForWorkspace } from '@/lib/slack/installations'
 import { escapeSlackMrkdwn } from '@/lib/slack/mrkdwn'
@@ -33,7 +34,7 @@ export async function postAgentSlackMessage(args: {
   from: { sessionId: string; slackWorkspaceId: string }
 }): Promise<SlackApiResponse> {
   const { from, ...message } = args
-  const text = toSlackMrkdwn(args.text)
+  const text = toSlackMrkdwn(await shownText(args.text))
   const self = await getConversationBySessionId(from.sessionId)
   const bot = self && (await speakingBot(self).catch(() => null))
 
