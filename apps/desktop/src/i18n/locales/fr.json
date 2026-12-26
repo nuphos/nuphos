@@ -1,4 +1,5 @@
 {
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "Tous les utilisateurs et équipes Zeabur accessibles avec le même jeton d’API sont également déconnectés. Vous pourrez le reconnecter plus tard.",
   "\"{domain}\" will stop serving this Pages project.": "« {domain} » ne servira plus ce projet Pages.",
   "\"{key}\" will be permanently deleted.": "« {key} » sera définitivement supprimé.",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "« {name} » et tous ses panneaux, instantanés et alertes seront définitivement supprimés.",

@@ -197,6 +197,14 @@ for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
   })
 }
 
+test('disconnecting one identity removes the whole connection, so a sync cannot bring it back', async () => {
+  const id = source(1).id
+
+  expect((await app.request('/design-team', { method: 'DELETE' })).status).toBe(204)
+  expect(updates).toHaveLength(1)
+  expect(updates[0]?.[1]).toMatchObject({ $pull: { zeaburProviders: { id } } })
+})
+
 const other = new ObjectId().toHexString()
 
 function personalTo(owner: string) {

@@ -1,4 +1,5 @@
 {
+  "Every Zeabur user and team reached by the same API token is disconnected too. You can connect it again later.": "同一個 API 權杖可存取的所有 Zeabur 使用者與團隊也會一併中斷連接。你可以稍後重新連接。",
   "\"{domain}\" will stop serving this Pages project.": "「{domain}」將不再提供此 Pages 專案的服務。",
   "\"{key}\" will be permanently deleted.": "「{key}」將被永久刪除。",
   "\"{name}\" and all of its panels, snapshots, and alerts will be permanently deleted.": "「{name}」及其所有面板、快照與警示將被永久刪除。",

@@ -2,8 +2,8 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { listZeaburProviderBindings, syncZeaburProviderBindings } from '@/lib/byos/account'
 import { handleBindingAccess } from '@/lib/byos/access-routes'
+import { listZeaburProviderBindings, syncZeaburProviderBindings } from '@/lib/byos/account'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { decryptZeaburToken, encryptZeaburToken } from '@/lib/byos/secrets'
@@ -17,7 +17,7 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { allowDisconnect, canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
-import { teamByosBindings } from '@/models'
+import { disconnectBinding } from '@/middleware/auth/binding-disconnect'
 import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -158,35 +158,17 @@ router.handle('teams.zeaburServers.list', async (c) => {
   return c.json({ servers })
 })
 
+// The whole connection goes, with every identity its token reaches: an identity
+// left behind would be found again by the next sync.
 router.handle('teams.zeaburProviders.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const { teamId, zeaburId, first } = await findZeaburBinding(c)
+  const { teamId, first } = await findZeaburBinding(c)
 
   allowDisconnect(c, first.access)
-  // Removed only while its access is still the one allowed above.
-  const result = await teamByosBindings().updateOne(
-    {
-      _id: teamId,
-      zeaburProviders: {
-        $elemMatch: {
-          id: first.id,
-          'identities.zeaburId': zeaburId,
-          'access.updatedAt': first.access?.updatedAt ?? null,
-        },
-      },
-    },
-    {
-      $pull: { 'zeaburProviders.$.identities': { zeaburId } },
-      $set: { updatedAt: new Date() },
-    },
-  )
+  const result = await disconnectBinding(c, teamId, 'zeaburProviders', { id: first.id })
 
-  if (result.modifiedCount === 0) {
+  if (result.matchedCount === 0) {
     throw new AppError(404, 'zeabur_identity_not_bound', 'Zeabur identity not found')
   }
-  await teamByosBindings().updateOne(
-    { _id: teamId },
-    { $pull: { zeaburProviders: { identities: { $size: 0 } } } },
-  )
 
   return c.body(null, 204)
 })
