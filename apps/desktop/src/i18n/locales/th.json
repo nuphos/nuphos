@@ -2028,6 +2028,7 @@
   "Failed to load team members": "โหลดสมาชิกทีมไม่สำเร็จ",
   "Failed to load variable options": "โหลดตัวเลือกตัวแปรไม่สำเร็จ",
   "Failed to open Slack thread": "เปิดเธรด Slack ไม่สำเร็จ",
+  "Failed to open chat": "เปิดแชตไม่สำเร็จ",
   "Failed to open design": "เปิดดีไซน์ไม่สำเร็จ",
   "Failed to open diagram": "เปิดไดอะแกรมไม่สำเร็จ",
   "Failed to open link": "เปิดลิงก์ไม่สำเร็จ",

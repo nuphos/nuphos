@@ -2028,6 +2028,7 @@
   "Failed to load team members": "팀 멤버를 불러오지 못했습니다",
   "Failed to load variable options": "변수 옵션을 불러오지 못했습니다",
   "Failed to open Slack thread": "Slack 스레드를 열지 못했습니다",
+  "Failed to open chat": "채팅을 열지 못했습니다",
   "Failed to open design": "디자인을 열지 못했습니다",
   "Failed to open diagram": "다이어그램을 열지 못했습니다",
   "Failed to open link": "링크를 열지 못했습니다",
