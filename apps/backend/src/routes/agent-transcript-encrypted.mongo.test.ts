@@ -62,7 +62,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
       { _id: PLAIN, ...team },
       { _id: ENCRYPTED, ...team, encryption: { state: 'on', since: now } },
     ] as never[])
-    await users().insertOne({ _id: USER, email: 'fictional@example.test', name: 'Test', createdAt: new Date() } as never)
+    await users().insertOne({
+      _id: USER,
+      email: 'fictional@example.test',
+      name: 'Test',
+      createdAt: new Date(),
+    } as never)
     token = (await mintCliToken({ kind: 'personal', userId: USER.toHexString(), name: 'test' }))
       .token
   })
