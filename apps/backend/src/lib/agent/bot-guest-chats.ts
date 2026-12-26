@@ -145,7 +145,7 @@ export async function botGuestChats(
   })
 }
 
-/** One such chat as it was written, oldest first; null when it is not one of them. */
+/** One such chat's newest messages, oldest first; null when it is not one of them. */
 export async function botGuestChatMessages(
   botId: string,
   ownerId: string,
@@ -172,9 +172,11 @@ export async function botGuestChatMessages(
             })),
           }),
     })
-    .sort({ index: 1 })
+    .sort({ index: -1 })
     .limit(MAX_MESSAGES)
     .toArray()
+
+  docs.reverse()
 
   return docs.map((doc) => {
     const metadata = parseMessageMetadata(doc.metadata)

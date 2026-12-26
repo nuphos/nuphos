@@ -300,3 +300,13 @@ test('a later member’s own Bot in a direct chat is not the opener’s Bot', as
     'fromRequester',
   )
 })
+
+test('a chat over the cap keeps its newest messages, oldest first (#8252)', async () => {
+  for (let index = 1; index <= 1000; index += 1) await post('mate-dm', 'mate', index, `m${index}`)
+
+  const texts = await readable('mate-dm')
+
+  expect(texts).toHaveLength(1000)
+  expect(texts?.[0]).toBe('from m1')
+  expect(texts?.at(-1)).toBe('from m1000')
+})
