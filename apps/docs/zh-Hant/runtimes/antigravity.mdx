@@ -73,7 +73,7 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
   </Step>
 </Steps>
 
-當新增執行環境顯示 **Antigravity runtime added** 與 **Done** 按鈕，或重新驗證顯示提示 **Antigravity is now signed in.**，且 Antigravity 圖示恢復彩色並在詳細面板顯示**線上**時，就代表登入成功。
+當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**按鈕，或重新驗證顯示提示 **Antigravity 已登入**，且 Antigravity 圖示恢復彩色並在詳細面板顯示**線上**時，就代表登入成功。
 
 ### 方式二：Google Workspace 與 Gemini Team 方案
 
@@ -149,14 +149,14 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
   </Step>
 </Steps>
 
-當新增執行環境顯示 **Antigravity runtime added** 與 **Done**（或重新驗證顯示 **Antigravity is now signed in.**），且 Antigravity 圖示恢復彩色並顯示**線上**時，就代表登入成功。
+當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**（或重新驗證顯示 **Antigravity 已登入**），且 Antigravity 圖示恢復彩色並顯示**線上**時，就代表登入成功。
 
 ### 方式四：Gemini API 金鑰（或自訂 gateway）
 
 Google AI Studio API 金鑰僅支援 **Gemini 模型**（無法透過 AI Studio API 金鑰使用 Claude 模型）。Antigravity 讀取的環境變數為 `GEMINI_API_KEY`，而非 `GOOGLE_API_KEY`。
 
 - **從任何用戶端（桌面版、iPhone、iPad 或 Android）為任何線上的電腦設定：** 開啟**登入**（或**登入 Antigravity**），選擇 **Gemini API key**，再選擇 **Google Gemini API** 或 **A gateway that serves it**（輸入自訂 **Base URL**）並貼上金鑰。
-- **透過桌面版自訂供應商：** 在 **設定** → **電腦** 選取 Antigravity 執行環境，在**自訂供應商**下點擊**設定**（或新增執行環境時在**提供者**欄位選擇），選擇**自訂端點**，輸入 **Base URL**（僅允許 `https://`，或限 `localhost` 使用 `http://`；直連 Google 請填 `https://generativelanguage.googleapis.com`）與 API 金鑰，點擊**測試連線** → **儲存**。測試只會跟隨主機與連接埠都相同的重新導向，請填入供應商實際回應的 URL。
+- **透過桌面版自訂供應商：** 在 **設定** → **電腦** 選取 Antigravity 執行環境，在**自訂供應商**下點擊**設定**（或新增執行環境時在**提供者**欄位選擇），選擇**自訂端點**，輸入**基礎 URL**（僅允許 `https://`，或限 `localhost` 使用 `http://`；直連 Google 請填 `https://generativelanguage.googleapis.com`）與 API 金鑰，點擊**測試連線** → **儲存**。測試只會跟隨主機與連接埠都相同的重新導向，請填入供應商實際回應的 URL。
 
 <Note>
   在 Nuphos 桌面版 App 中，你在 shell 中設定的 `GEMINI_API_KEY` 不會傳入 Antigravity，請改由**登入**或**自訂供應商**設定金鑰。之後改以 Google 帳號登入並**不會**清除桌面版的**自訂供應商**設定；若要切回 Google 登入，請在**自訂供應商**下點擊**移除**。
@@ -172,11 +172,11 @@ Google AI Studio API 金鑰僅支援 **Gemini 模型**（無法透過 AI Studio 
 - 已啟用 `aiplatform.googleapis.com`。
 - 呼叫身分（使用者或服務帳戶）具備 `roles/aiplatform.user` 角色（或 `aiplatform.endpoints.predict` 權限）。
 - 若需使用 Claude 模型，請先在 Google Cloud Model Garden 啟用。
-- **位置（Location）** 必須為 **`global`**、**`us`** 或 **`eu`**，**不可**使用 `us-central1`；預覽模型與圖片生成必須使用 **`global`**。
+- **位置**必須為 **`global`**、**`us`** 或 **`eu`**，**不可**使用 `us-central1`；預覽模型與圖片生成必須使用 **`global`**。
 
 **在 Nuphos 中設定：**
 
-- **透過登入流程（任何用戶端、任何線上電腦）：** 選擇 **Google Cloud**，輸入 **Google Cloud project ID** 與 **Location**（`global`、`us` 或 `eu`），再選擇**這台電腦的 gcloud 登入**（Application Default Credentials）或貼上單行 **Service account key (JSON on one line)**。
+- **透過登入流程（任何用戶端、任何線上電腦）：** 選擇 **Google Cloud**，輸入 **Google Cloud project ID** 與 **Location**（`global`、`us` 或 `eu`），再選擇 **This computer's gcloud sign-in**，或選擇 **A service account key** 並貼上單行 JSON 金鑰。
 - **透過桌面版自訂供應商：** 在**自訂供應商**選擇 **Google Cloud**，輸入**專案 ID** 與**位置**，點擊**測試連線** → **儲存**。使用前請先在該電腦建立 Application Default Credentials：
 
 ```bash
@@ -200,7 +200,7 @@ gcloud auth application-default login --project <PROJECT_ID>
 
 你可以從手機為任何線上的電腦登入 Antigravity 執行環境（開啟**電腦與執行環境** → 點一下 Antigravity 執行環境 → 點擊**登入**）：
 
-- **Google account**（個人 Google 帳號）：在 iOS 點擊**開啟登入頁面**（Android 為 **Open sign-in page**），在瀏覽器核准存取後貼上驗證碼完成連接。
+- **Google account**（個人 Google 帳號）：點擊**開啟登入頁面**，在瀏覽器核准存取後貼上驗證碼完成連接。
 - **Gemini API key** 與 **Google Cloud**（支援貼上單行服務帳戶 JSON 金鑰）。
 - 手機端不提供**在終端機中登入**；Google Workspace 與 Gemini Enterprise 請從本機 Nuphos 桌面版或遠端機器的終端機完成登入。
 
@@ -249,7 +249,7 @@ docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
     **不要**點擊 **Continue with Google**。請在互動式 `agy` 精靈中改選 **Use Advanced SSO**，並輸入管理員提供的正確 Workforce Identity Federation URL 或 provider 路徑；同時確認你的 Workforce Pool 身分在目標 Google Cloud 專案上具備 `roles/discoveryengine.agentspaceUser`。
   </Accordion>
   <Accordion title="出現 aiplatform.endpoints.predict 權限錯誤或不支援的區域">
-    請確認專案已啟用 `aiplatform.googleapis.com`，且使用者或服務帳戶具備 `roles/aiplatform.user`（或 `aiplatform.endpoints.predict`）。**位置（Location）** 必須設為 `global`、`us` 或 `eu`，不可使用 `us-central1`；預覽模型與圖片生成請設為 `global`。
+    請確認專案已啟用 `aiplatform.googleapis.com`，且使用者或服務帳戶具備 `roles/aiplatform.user`（或 `aiplatform.endpoints.predict`）。**位置**必須設為 `global`、`us` 或 `eu`，不可使用 `us-central1`；預覽模型與圖片生成請設為 `global`。
   </Accordion>
   <Accordion title="清單中看不到 Claude 模型">
     Google AI Studio API 金鑰與透過 Gemini Admin Console 管理的 Gemini Enterprise 不提供 Claude 模型。請改用透過 **Google Cloud console** 管理的 Gemini Enterprise（並啟用 `aiplatform.googleapis.com`）、具備預付額度的 **Workspace PAYG**，或在 **Google Cloud（Gemini Platform API）** 的 Model Garden 啟用 Claude。
