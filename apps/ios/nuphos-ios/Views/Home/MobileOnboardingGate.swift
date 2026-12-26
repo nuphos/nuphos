@@ -12,17 +12,31 @@ import Foundation
 enum MobileOnboardingGate {
     enum Decision: Equatable {
         case onboard
+        /// Back to the free computer: its claim made the team, but the first Bot is still missing.
+        case resume
         /// `settle`: the account never needs asking again (it already has a workspace).
         case home(settle: Bool)
     }
 
-    /// `teams` and `pendingInvitations` are nil when they could not be read.
-    static func decide(teams: [Team]?, pendingInvitations: Int?) -> Decision {
+    /// `teams`, `pendingInvitations` and `hasBot` are nil when they could not be read. `claiming`:
+    /// this device started claiming the account's free computer and never finished the onboarding.
+    static func decide(teams: [Team]?, pendingInvitations: Int?, claiming: Bool = false,
+                       hasBot: Bool? = nil) -> Decision {
         guard let teams else { return .home(settle: false) }
-        guard teams.isEmpty else { return .home(settle: true) }
+        guard teams.isEmpty else {
+            guard claiming, claimedTeam(in: teams) != nil else { return .home(settle: true) }
+            // Ask again next launch when the Bots could not be read.
+            guard let hasBot else { return .home(settle: false) }
+            return hasBot ? .home(settle: true) : .resume
+        }
         // An invitation is answered on Home. Ask again next launch, in case it is declined.
         guard (pendingInvitations ?? 0) == 0 else { return .home(settle: false) }
         return .onboard
+    }
+
+    /// The team the free computer belongs to: the first one the account owns.
+    static func claimedTeam(in teams: [Team]) -> Team? {
+        teams.first { $0.isOwner == true }
     }
 
     /// The free computer exists only on Nuphos Cloud, so the onboarding is for that server alone.
@@ -65,6 +79,18 @@ enum MobileOnboardingGate {
     }
 
     private static let settledKey = "mobileOnboarding.settled"
+    private static let claimingKey = "mobileOnboarding.claiming"
+
+    /// The account started claiming its free computer. That makes its team, so from here on having
+    /// a team no longer means the onboarding is done. `settle` ends it.
+    static func isClaiming(_ account: String, defaults: UserDefaults = .standard) -> Bool {
+        defaults.stringArray(forKey: claimingKey)?.contains(account) == true
+    }
+
+    static func beginClaim(_ account: String, defaults: UserDefaults = .standard) {
+        guard !isClaiming(account, defaults: defaults) else { return }
+        defaults.set((defaults.stringArray(forKey: claimingKey) ?? []) + [account], forKey: claimingKey)
+    }
 
     /// The account finished or skipped the onboarding, or was found to have a workspace.
     static func isSettled(_ account: String, defaults: UserDefaults = .standard) -> Bool {
@@ -72,6 +98,9 @@ enum MobileOnboardingGate {
     }
 
     static func settle(_ account: String, defaults: UserDefaults = .standard) {
+        if let claiming = defaults.stringArray(forKey: claimingKey), claiming.contains(account) {
+            defaults.set(claiming.filter { $0 != account }, forKey: claimingKey)
+        }
         var accounts = defaults.stringArray(forKey: settledKey) ?? []
         guard !accounts.contains(account) else { return }
         accounts.append(account)
