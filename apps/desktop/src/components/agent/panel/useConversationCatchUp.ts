@@ -13,6 +13,7 @@ import {
 } from './conversationCatchUp.ts'
 import { listsRuntimeState } from './listedRuntimeState.ts'
 import { fromPersistedMessages, transcriptSignature } from './persistence.ts'
+import { keepRefusedSend } from './queuedAutoSend.ts'
 import { CONVERSATION_TAIL_LIMIT } from './taskTranscript.ts'
 import { getAgentLocale } from './textUtils.ts'
 import { TIMELINE_CHANGED_EVENT } from './timelineEvents.ts'
@@ -130,7 +131,7 @@ export function useConversationCatchUp(acc: Acc): void {
             tabs.map((tab) =>
               tab.sessionId === sessionId
                 ? {
-                    ...tab,
+                    ...keepRefusedSend(tab),
                     streaming: true,
                     connected: false,
                     streamId: activeRun.streamId,
@@ -237,7 +238,7 @@ export function useConversationCatchUp(acc: Acc): void {
               revisions.current.set(sessionId, detail.transcriptUpdatedAt)
             lastSyncedRef.current.set(sessionId, transcriptSignature(next))
 
-            return adoptStoredTranscript(tab, {
+            return adoptStoredTranscript(keepRefusedSend(tab), {
               messages: next.messages,
               historyBaseIndex: next.historyBaseIndex,
             })
