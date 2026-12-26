@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 
 import {
+  copilotHeldCalls,
   copilotMcpNames,
   copilotMcpServers,
   copilotMcpTitles,
@@ -208,7 +209,8 @@ test('a Copilot title two servers can start is named by the tool the request giv
       update: { sessionUpdate: 'tool_call_update', toolCallId, ...fields },
     })
 
-  // The announcement waits for the request, and the updates with the result keep its name.
+  // The announcement waits for the request, and a later title keeps its name. An update without
+  // a title stays without one, so the step keeps the description it was announced with.
   for (const [id, tool, name] of [
     ['call_3', 'render_chart', 'mcp__nuphos-tools__render_chart'],
     ['call_4', 'tools-render_chart', 'mcp__nuphos__tools-render_chart'],
@@ -216,7 +218,7 @@ test('a Copilot title two servers can start is named by the tool the request giv
     assert.deepEqual(announce(id), [])
     assert.deepEqual(ask(id, tool), [[name], [name, name]])
     assert.deepEqual(later(id, { title, status: 'in_progress' }), [[name]])
-    assert.deepEqual(later(id, { status: 'completed' }), [[name]])
+    assert.deepEqual(later(id, { status: 'completed' }), [[undefined]])
   }
   // Neither reading has this tool, or the request does not say which: no name.
   assert.deepEqual(announce('call_5'), [])
@@ -227,6 +229,74 @@ test('a Copilot title two servers can start is named by the tool the request giv
   // A call Copilot never asks about is announced with its result, under Copilot's title.
   assert.deepEqual(announce('call_7'), [])
   assert.deepEqual(later('call_7', { status: 'completed' }), [[title], [undefined]])
+})
+
+test('a Copilot call two servers could have made is announced even if Copilot never asks', () => {
+  copilotMcpServers({
+    method: 'session/new',
+    params: { cwd: '/w', mcpServers: [{ name: 'files' }, { name: 'files-team' }] },
+  })
+  const announcement = (toolCallId) => ({
+    method: 'session/update',
+    params: {
+      sessionId: 's',
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        title: 'files-team-read',
+        status: 'pending',
+        rawInput: { path: 'a' },
+      },
+    },
+  })
+  const seen = []
+  const later = (message) => seen.push(message)
+  const announce = (toolCallId) =>
+    assert.deepEqual(copilotMcpNames(announcement(toolCallId), later), [])
+
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    // While it runs: after a moment, under Copilot's own title, and only once.
+    announce('wait_1')
+    mock.timers.tick(999)
+    assert.deepEqual(seen, [])
+    mock.timers.tick(1)
+    assert.deepEqual(seen, [announcement('wait_1')])
+    const done = {
+      method: 'session/update',
+      params: { update: { sessionUpdate: 'tool_call_update', toolCallId: 'wait_1' } },
+    }
+    assert.deepEqual(copilotMcpNames(done, later), [done])
+
+    // Asked about after that, it still gets the name the request settles.
+    announce('wait_2')
+    mock.timers.tick(1000)
+    const [asked, ...rest] = copilotMcpNames({
+      method: 'session/request_permission',
+      params: { toolCall: { toolCallId: 'wait_2', title: 'read' } },
+    })
+    assert.equal(asked.params.toolCall.title, 'mcp__files-team__read')
+    assert.deepEqual(rest, [])
+
+    // The turn finishes, is cancelled or fails first: before the prompt's answer.
+    seen.length = 0
+    for (const answer of [
+      { id: 1, result: { stopReason: 'end_turn' } },
+      { id: 2, result: { stopReason: 'cancelled' } },
+      { id: 3, error: { code: -32603, message: 'failed' } },
+    ]) {
+      announce(`end_${answer.id}`)
+      assert.deepEqual(copilotMcpNames(answer, later), [announcement(`end_${answer.id}`), answer])
+    }
+    // Copilot itself ends.
+    announce('exit')
+    assert.deepEqual(copilotHeldCalls(), [announcement('exit')])
+    assert.deepEqual(copilotHeldCalls(), [])
+    mock.timers.tick(5000)
+    assert.deepEqual(seen, [])
+  } finally {
+    mock.timers.reset()
+  }
 })
 
 test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {

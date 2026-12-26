@@ -124,14 +124,23 @@ const mcpServerNames = new Set()
  *  for each bare tool name its title can be read as. */
 const mcpCalls = new Map()
 const MAX_MCP_CALLS = 500
-/** Announcements held until the request, or the result, for a call whose title has two readings. */
+/** Announcements held for the request that names the call, when its title has two readings. */
 const heldCalls = new Map()
+/** How long one is held: Copilot asks right after it announces a call, if it asks at all. */
+const HOLD_MS = 1000
 
-/** `message`, after the announcement held for the same call. */
-function withHeld(id, message) {
+/** The announcement held for a call, now to be passed on. */
+function takeHeld(id) {
   const held = heldCalls.get(id)
+  if (!held) return []
+  clearTimeout(held.timer)
   heldCalls.delete(id)
-  return held ? [held, message] : [message]
+  return [held.message]
+}
+
+/** Every announcement still held, for when the turn or Copilot itself ends. */
+export function copilotHeldCalls() {
+  return [...heldCalls.keys()].flatMap(takeHeld)
 }
 
 /** Notes the MCP servers a client message gives Copilot, to tell them in its tool titles. */
@@ -158,10 +167,14 @@ export function copilotMcpTitles(title, servers = mcpServerNames) {
 /**
  * Renames Copilot's MCP calls, in its tool updates and permission requests, as Claude Code names
  * them. Returns the messages to pass on now: a call its title does not settle is announced once
- * Copilot asks about it, so the transcript and the approval give it one name. One Copilot never
- * asks about is announced with its result, under Copilot's own title.
+ * Copilot asks about it, so the transcript and the approval give it one name. One Copilot does not
+ * ask about is announced under Copilot's own title: by `later` after a moment, or before its next
+ * update or the end of the turn if that comes first.
  */
-export function copilotMcpNames(message) {
+export function copilotMcpNames(message, later) {
+  // The answer to a prompt, whether the turn finished, was cancelled or failed.
+  if (message?.method === undefined && (message?.result?.stopReason || message?.error))
+    return [...copilotHeldCalls(), message]
   if (message?.method === 'session/update') {
     const update = message.params?.update
     if (update?.sessionUpdate !== 'tool_call' && update?.sessionUpdate !== 'tool_call_update')
@@ -169,8 +182,8 @@ export function copilotMcpNames(message) {
     const id = update.toolCallId
     const known = mcpCalls.get(id)
     const names = copilotMcpTitles(update.title)
-    if (known?.size === 1 && (update.title === undefined || names.size > 1)) {
-      // The request, or an earlier title, already told which tool this is.
+    if (known?.size === 1 && names.size > 1) {
+      // The request already told which tool this is.
       ;[update.title] = known.values()
     } else if (names.size) {
       if (names.size === 1) [update.title] = names.values()
@@ -178,17 +191,17 @@ export function copilotMcpNames(message) {
         if (mcpCalls.size >= MAX_MCP_CALLS) {
           const [oldest] = mcpCalls.keys()
           mcpCalls.delete(oldest)
-          heldCalls.delete(oldest)
         }
         mcpCalls.set(id, names)
         if (names.size > 1 && update.sessionUpdate === 'tool_call' && update.status === 'pending') {
-          heldCalls.set(id, message)
+          const timer = setTimeout(() => takeHeld(id).forEach(later), HOLD_MS)
+          heldCalls.set(id, { message, timer })
           return []
         }
       }
     }
     if (update.status === 'completed' || update.status === 'failed') mcpCalls.delete(id)
-    return withHeld(id, message)
+    return [...takeHeld(id), message]
   } else if (message?.method === 'session/request_permission') {
     const toolCall = message.params?.toolCall
     const names = mcpCalls.get(toolCall?.toolCallId)
@@ -201,10 +214,10 @@ export function copilotMcpNames(message) {
       // command is titled with its own text both times, and is not renamed here.
       if (names.size > 1) mcpCalls.set(toolCall.toolCallId, new Map([[toolCall.title, name]]))
       const held = heldCalls.get(toolCall.toolCallId)
-      if (held) held.params.update.title = name
+      if (held) held.message.params.update.title = name
       Object.assign(toolCall, { title: name, name })
     }
-    return withHeld(toolCall?.toolCallId, message)
+    return [...takeHeld(toolCall?.toolCallId), message]
   }
   return [message]
 }

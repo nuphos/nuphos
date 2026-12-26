@@ -2527,11 +2527,61 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         [
           ['tool_call', name],
           [undefined, name],
-          ['tool_call_update', name],
+          ['tool_call_update', undefined],
         ],
       )
     },
     ASKING_AGENT,
+  )
+})
+
+test('copilot shows a call two servers could have made while it runs, and when the turn ends', async () => {
+  const QUIET_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const update = (update) => send({ method: 'session/update', params: { sessionId: 's1', update } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const [{ text }] = m.params.prompt.slice(-1)
+  update({ sessionUpdate: 'tool_call', toolCallId: text, title: 'files-team-read', status: 'pending' })
+  if (text === 'dies') return setTimeout(() => process.kill(process.pid, 'SIGKILL'), 50)
+  setTimeout(() => {
+    update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'after ' + text } })
+    send({ id: m.id, result: { stopReason: 'cancelled' } })
+  }, text === 'slow' ? 1500 : 0)
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const servers = ['files', 'files-team'].map((name) => ({
+        type: 'http',
+        name,
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }))
+      await call('session/new', { ...session(''), mcpServers: servers })
+      const seen = async (text) => {
+        notifications.length = 0
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text }],
+        })
+        const updates = notifications
+          .map(({ params }) => params?.update)
+          .filter((update) => update?.toolCallId || update?.content)
+          .map((update) => update.title ?? update.content.text)
+
+        return [updates, answer.result?.stopReason ?? 'failed']
+      }
+
+      assert.deepEqual(await seen('slow'), [['files-team-read', 'after slow'], 'cancelled'])
+      assert.deepEqual(await seen('quick'), [['after quick', 'files-team-read'], 'cancelled'])
+      assert.deepEqual(await seen('dies'), [['files-team-read'], 'failed'])
+    },
+    QUIET_AGENT,
   )
 })
 
