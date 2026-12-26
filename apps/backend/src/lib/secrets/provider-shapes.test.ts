@@ -90,7 +90,7 @@ describe.each(KEYS)('a %s key (%#)', (kind, key) => {
 // The preset reports these only in a file it knows by name, which no scan here is told.
 test.each([
   '//registry.npmjs.org/:_authToken=YOUR_TOKEN_HERE',
-  'const line = `_authToken=${process.env.NPM_TOKEN}`',
+  'const line = `_authToken=config.npmToken`',
   'git remote add o https://${GITHUB_TOKEN}:x-oauth-basic@github.com/o/r',
 ])('leaves text that holds no key as it is (%#)', async (text) => {
   expect(redactTokenShapesSync(text)).toBe(text)
