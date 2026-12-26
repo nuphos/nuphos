@@ -85,6 +85,19 @@ Authorization: Bearer <your Nuphos token>
 Keep the token in your client's settings, never in a prompt or a repository.
 See [agent tokens](/developers/cli#agent-tokens) for how to create one.
 
+## Sign an app out
+
+An app you connected by signing in has its own sign-in. It isn't on your
+**Signed-in devices** list, and signing out a device, or all other devices,
+doesn't disconnect it. To sign it out, run one of these on the computer where
+the app runs. This clears the sign-in stored on that computer.
+
+- Claude Code: `claude mcp logout nuphos`, in the folder where you added the server
+- Codex: `codex mcp logout nuphos`
+
+In another MCP client, use the client's own sign-out. If your client sends a
+Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-revoke).
+
 ## What your AI tool can do
 
 Everything your AI tool does through Nuphos happens as you:
