@@ -69,6 +69,10 @@ final class OnboardingEvents {
     func completed(_ step: Step) { send("onboarding_step_completed", step) }
     func skipped(_ step: Step) { send("onboarding_step_skipped", step) }
 
+    /// Leaving the free computer's screen. While naming the Bot the claim is already completed,
+    /// so only the Bot is skipped.
+    func left(naming: Bool) { skipped(naming ? .createBot : .claim) }
+
     func failed(_ step: Step, _ reason: Reason) {
         send("onboarding_step_failed", step, ["reason": reason.rawValue])
     }

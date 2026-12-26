@@ -147,8 +147,9 @@ text, attachment names/content, access tokens or backend URLs are recorded.
   `onboarding_step_failed`: the steps between sign-in and the first Bot. `step` is
   `ai_consent`, `bots`, `computer`, `tools`, `notifications`, `claim` or `create_bot`.
   A view counts once per run of the consent page or the tour. Skipping covers Not
-  now, Skip, Later, the person's own computer, and continuing while the computer
-  still starts. Failures add `reason`: `no_computer`, `network`, `unauthorized`
+  now, Skip, Later, the person's own computer, continuing while the computer
+  still starts (`claim`), and leaving after the first Bot failed (`create_bot`).
+  Failures add `reason`: `no_computer`, `network`, `unauthorized`
   (401, a fresh sign-in or code is needed, or any 403 on a `NuphosAPI` read),
   `rejected` (any other 4xx), `server_error` (5xx), `invalid_response` or `other`.
 - `onboarding_completed`: the first Bot is created.
@@ -161,6 +162,7 @@ agent response. A steering send is recorded only after the server accepts it.
 Onboarding events never carry Bot names, faces, picked tools, workspace names or
 error text. `ai_consent` is also shown to an existing account when the notice
 changes or after it withdraws permission, so start a new-account funnel at `bots`.
+Reopening an unfinished claim is a new run that starts at `claim`.
 A step can be skipped or fail more than once, so count persons, not events.
 
 For iOS DAU, count unique persons per day for `$screen`, filtered to

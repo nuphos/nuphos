@@ -175,6 +175,14 @@ enum AgentChatAPI {
         OnboardingEvents().viewed(.bots)
         precondition(sdk.events.last?.name == "onboarding_step_viewed", "A new run counts its views again")
 
+        // Before naming the Bot, leaving skips the claim. After it, only the Bot: the claim is completed.
+        for (naming, step) in [(false, "claim"), (true, "create_bot")] {
+            let before = sdk.events.count
+            events.left(naming: naming)
+            precondition(sdk.events.count == before + 1 && sdk.events.last?.name == "onboarding_step_skipped", "Leaving is one skip")
+            precondition(sdk.events.last?.properties["step"] as? String == step, "Leaving skips \(step)")
+        }
+
         let unreadable = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Private"))
         func conflict(_ status: Int) -> any Error { AgentChatAPI.Conflict.other(code: "private", message: "Private", status: status) }
         let reasons: [(any Error, String)] = [
