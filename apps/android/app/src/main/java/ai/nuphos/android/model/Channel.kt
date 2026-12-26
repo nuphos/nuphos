@@ -15,7 +15,9 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     /** The tint its face sits on; null for none. */
     val avatarBackground: String? = null,
     /** Whether it can reply now, as the server works it out. */
-    val presence: BotPresence? = null) {
+    val presence: BotPresence? = null,
+    /** Only that it is in a turn and which chat the turn answers, for members who cannot read the Bot's own Task. */
+    val runtimeState: JsonValue? = null) {
     companion object {
         /**
          * The strip above the composer while a Bot's own chat has its computer offline, in the Task's words,
