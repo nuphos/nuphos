@@ -635,7 +635,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -829,7 +829,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: steps.plan.outputs.run == 'true'
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so the headless Chrome the
@@ -1101,7 +1101,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1179,7 +1179,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1239,7 +1239,7 @@ jobs:
       # ESLint's plugin set needs `Set.prototype.union` (Node 22+).
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1302,7 +1302,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1346,7 +1346,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1402,7 +1402,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1436,7 +1436,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1486,7 +1486,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Test the phone runtime
         working-directory: apps/android/runtime/phone
         run: node --test --experimental-strip-types test/*.test.ts
@@ -1597,7 +1597,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '22'
+          node-version: '26'
       # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
       # Compose file, the backend's Dockerfile and the Railway test use.
       - name: Pull the Docker Hub images
@@ -1702,7 +1702,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'npm' || '' }}
           cache-dependency-path: apps/docs/package-lock.json
       - run: npm ci --ignore-scripts
@@ -1725,7 +1725,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Test the image's helpers, defaults and release gate
         run: npm test
       - name: Install the pinned Codex ACP adapter
@@ -1778,7 +1778,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
       - name: Install Rust
         run: rustup toolchain install 1.99.0 --profile minimal
@@ -1867,7 +1867,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -1947,7 +1947,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && (inputs.nightly || inputs.ref || needs.changes.outputs.windows_screen == 'true') && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
 

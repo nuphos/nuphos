@@ -45,7 +45,7 @@
     "@tanstack/react-virtual": "^3.14.2",
     "@types/archiver": "^8.0.0",
     "@types/canvas-confetti": "^1.9.0",
-    "@types/node": "^24.12.2",
+    "@types/node": "^26.0.0",
     "@types/novnc__novnc": "1.7.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
