@@ -50,7 +50,7 @@ let turns: unknown[][] = []
 /** What the conversation turn fails with, when a test makes it fail. */
 let turnError: Error | undefined
 
-useIdentity({ getTeamMembership: async () => (membership ? { role: 'MEMBER' } : null) })
+useIdentity({ getTeamMembership: async () => (membership ? { role: 'EDITOR' } : null) })
 useByosAccount({
   findGithubInstallation: async () => (connected ? { installationId: 12 } : null),
 })

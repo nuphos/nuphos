@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
@@ -12,7 +12,19 @@ import type { BindingAccess } from '@/models'
 
 let access: BindingAccess | undefined
 
-useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
+const roles = new Map<string, 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER'>()
+
+beforeEach(() => {
+  roles.clear()
+  roles.set('owner', 'EDITOR').set('teammate', 'EDITOR')
+})
+useIdentity({
+  getTeamMembership: async (userId: string) => {
+    const role = roles.get(userId)
+
+    return role ? { role } : null
+  },
+} as never)
 // Every other kind of credential is offered as none.
 const offered = new Proxy(
   { githubInstallations: [{ installationId: '7' }] } as Record<string, unknown>,
@@ -54,6 +66,24 @@ test('a GitHub installation is refused unless both the sender and the owner may 
   expect(await allowed('owner')).toBe(false)
   access = listOf(['*'])
   expect(await allowed('teammate')).toBe(true)
+})
+
+test('a shared installation needs the sender and the owner to be Admin or Editor', async () => {
+  access = listOf(['*'])
+  roles.set('teammate', 'VIEWER')
+  expect(await allowed('teammate')).toBe(false)
+  expect(await allowed('owner')).toBe(true)
+  roles.set('teammate', 'ADMINISTRATOR').set('owner', 'VIEWER')
+  expect(await allowed('teammate')).toBe(false)
+  expect(await allowed('owner')).toBe(false)
+  access = undefined
+  expect(await allowed('owner')).toBe(false)
+})
+
+test('a personal installation still works for its owner, whatever their role', async () => {
+  access = listOf(['owner'])
+  roles.set('owner', 'VIEWER')
+  expect(await allowed('owner')).toBe(true)
 })
 
 test('an installation added after an All selection was stored is still selected', async () => {

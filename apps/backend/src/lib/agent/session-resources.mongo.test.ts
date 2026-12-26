@@ -26,7 +26,7 @@ import { updateLinkedPull } from './resource-updates'
 import { linkedConversations } from './session-resource-lookup'
 import { bindSessionResource, unlinkSessionResource } from './session-resources'
 
-useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
+useIdentity({ getTeamMembership: async () => ({ role: 'EDITOR' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
 // Every other kind of credential is offered as none.
 const offered = new Proxy(

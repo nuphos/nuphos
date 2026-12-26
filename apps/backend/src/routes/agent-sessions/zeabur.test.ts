@@ -92,6 +92,28 @@ for (const [sender, owner] of [
   })
 }
 
+for (const path of ['/projects', '/servers']) {
+  for (const [sender, owner] of [
+    ['viewer', 'viewer'],
+    ['viewer', 'admin'],
+    ['admin', 'viewer'],
+    ['missing', 'editor'],
+  ] as const) {
+    test(`refuses ${path} for sender ${sender} and owner ${owner}`, async () => {
+      const upstream = spyOn(globalThis, 'fetch').mockImplementation((async () =>
+        Response.json({ data: { projects: { edges: [] }, servers: [] } })) as never)
+
+      try {
+        expect((await request(sender, owner, path)).status).toBe(403)
+        expect(upstream).not.toHaveBeenCalled()
+        expect(decrypted).toBe(0)
+      } finally {
+        upstream.mockRestore()
+      }
+    })
+  }
+}
+
 test('refuses an unselected provider before decrypting', async () => {
   selected = []
   expect((await request()).status).toBe(403)
