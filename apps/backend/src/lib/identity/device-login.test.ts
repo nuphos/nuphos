@@ -422,11 +422,14 @@ describe('what each token kind may call', () => {
     }
   })
 
-  test('only a person or a personal token answers a question card', () => {
-    const answer = '/agent/conversations/c1/decisions/q1/answer'
+  test('only a person or a personal token answers or snoozes a question card', () => {
+    for (const action of ['answer', 'resolve', 'snooze']) {
+      const path = `/agent/conversations/c1/decisions/q1/${action}`
 
-    expect(cliTokenDenied(personal, 'POST', answer)).toBeNull()
-    expect(cliTokenDenied(run, 'POST', '/agent/conversations/c1/decisions/q1/snooze')).toBeNull()
+      expect(cliTokenDenied(personal, 'POST', path)).toBeNull()
+      expect(cliTokenDenied(agent, 'POST', path)).not.toBeNull()
+      expect(cliTokenDenied(run, 'POST', path)).not.toBeNull()
+    }
   })
 
   test('only a person or a personal token approves a tool call or changes Full Access', () => {
