@@ -181,11 +181,19 @@ call its tools.
     headers** with an API token.
   </Step>
   <Step title="Save">
-    Click **Save**.
+    Click **Save**. With **Browser sign-in**, the same dialog then offers
+    **Sign in**, so you can check the server works right away. Choose **Later**
+    to skip it. If sign-in is refused, the dialog says why where it can and you
+    can **Try again**. When the refusal is about the Client ID, secret or
+    scopes, or the server has no browser sign-in, **Edit server** takes you back
+    to the form of the server you just saved.
   </Step>
 </Steps>
 
-You'll know it worked when you see **MCP server saved**. Saved header values and
+You'll know it worked when you see **MCP server saved**, or, for browser
+sign-in, the **Sign in to \<server\>** step. Changing the URL or Client ID of a
+browser sign-in server signs everyone out of it, and the dialog warns you before
+you save. Saved header values and
 client secrets stay hidden; leave them blank when editing the server to keep
 them. Switching an existing server's **Authentication** type removes the saved
 headers (when moving to **Browser sign-in**) or removes everyone's sign-ins

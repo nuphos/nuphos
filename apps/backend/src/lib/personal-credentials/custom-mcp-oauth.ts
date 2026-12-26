@@ -136,6 +136,17 @@ export async function startCustomMcpOAuth(
   }
 }
 
+/** The server a pending sign-in is for, so that a refused callback can name it. Read it before
+ *  staging, which consumes the pending sign-in even when it then fails. */
+export async function customMcpServerOfState(state: string): Promise<string | undefined> {
+  const pending = await personalCredentialPendingOAuth().findOne({
+    _id: state,
+    provider: CUSTOM_MCP_PROVIDER,
+  })
+
+  return pending?.customMcpServerId
+}
+
 /** Browser callback: exchanges the code and stages the personal grant for deep-link claim. */
 export async function stageCustomMcpOAuth(
   state: string,

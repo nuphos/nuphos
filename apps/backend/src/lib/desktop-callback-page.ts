@@ -24,7 +24,31 @@ const PAGE_STYLE = `<style>
   .btn{display:inline-block;padding:10px 18px;border-radius:6px;background:#7d36ec;box-shadow:inset 0 -2px 0 #5621aa;color:#fff;font-size:14px;font-weight:500;text-decoration:none}
 </style>`
 
+const FAILURES: Record<string, string> = {
+  access_denied: 'Access was denied on the sign-in page.',
+  exchange_failed: 'The provider did not issue a token.',
+  invalid_client: 'The provider refused the Client ID or secret.',
+  invalid_scope: 'The provider refused the requested scopes.',
+  invalid_state: 'This sign-in request expired or was already used.',
+  mcp_server_url_changed: 'The MCP server URL changed.',
+}
+
+// The reason can come straight from the provider's query string, so only a
+// spec-shaped code is ever repeated, which also keeps the note markup-free.
+function failureReason(code: string): string {
+  if (Object.hasOwn(FAILURES, code)) return `${FAILURES[code]} `
+  const shaped = /^[a-z_]{1,64}$/u.exec(code)?.[0]
+
+  return shaped ? `The error was ${shaped}. ` : ''
+}
+
 export function desktopCallbackPage(deepLink: string): string {
+  const failure = URL.parse(deepLink)?.searchParams.get('error') ?? null
+  const heading = failure === null ? 'Returning to Nuphos&hellip;' : 'Sign-in didn&rsquo;t finish'
+  const note =
+    failure === null
+      ? "You can close this window. If the app didn't open, use the button below."
+      : `${failureReason(failure)}Return to Nuphos to try again. If the app didn't open, use the button below.`
   const href = escapeHtml(deepLink)
   const js = JSON.stringify(deepLink).replaceAll('<', '\\u003c')
 
@@ -34,8 +58,8 @@ export function desktopCallbackPage(deepLink: string): string {
 <link rel="icon" href="https://nuphos.ai/favicon.svg" type="image/svg+xml" />
 ${PAGE_STYLE}</head>
 <body><div class="card">
-  <h1>Returning to Nuphos&hellip;</h1>
-  <p class="sub">You can close this window. If the app didn't open, use the button below.</p>
+  <h1>${heading}</h1>
+  <p class="sub">${note}</p>
   <a class="btn" href="${href}">Open Nuphos</a>
 </div>
 <script>location.href = ${js}</script>

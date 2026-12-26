@@ -6,7 +6,11 @@ import { personalCredentialsChanged } from '../../lib/query/account'
 import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
-import { customMcpRegistrationToast, customMcpSignInFailureReason } from './customMcpSignInError'
+import {
+  customMcpCallbackFailureReason,
+  customMcpRegistrationToast,
+  customMcpSignInFailureReason,
+} from './customMcpSignInError'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
@@ -172,17 +176,25 @@ async function copyRedirectUrl(redirectUri: string): Promise<void> {
 }
 
 /** Starts browser sign-in for a team's OAuth custom MCP server. */
-export type CustomMcpSignInResult = { ok: true } | { ok: false; reason?: string }
+export type CustomMcpSignInResult =
+  | { ok: true }
+  | {
+      ok: false
+      code?: string
+      reason?: string
+      registration?: { description: string; redirectUri: string }
+    }
 
 export async function connectCustomMcpServer(
   teamId: string,
   serverId: string,
-  options?: { silent?: boolean },
+  options?: { silent?: boolean; cancelled?: () => boolean },
 ): Promise<CustomMcpSignInResult> {
   try {
     const { authorizeUrl } = await api.atlasStartMcpServerOAuth(teamId, serverId)
 
-    await api.appOpenExternal(authorizeUrl)
+    // Whoever stopped waiting does not want a browser window a few seconds later.
+    if (!options?.cancelled?.()) await api.appOpenExternal(authorizeUrl)
 
     return { ok: true }
   } catch (err) {
@@ -190,7 +202,12 @@ export async function connectCustomMcpServer(
 
     if (!options?.silent) toastSignInFailure(err, reason)
 
-    return { ok: false, reason }
+    return {
+      ok: false,
+      code: parseAtlasError(err).code,
+      reason,
+      registration: customMcpRegistrationToast(err),
+    }
   }
 }
 
@@ -206,7 +223,9 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
 
     window.dispatchEvent(event)
     if (error) {
-      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+      if (!event.defaultPrevented) {
+        toast.error(t("Sign-in didn't finish. Try again."), customMcpCallbackFailureReason(error))
+      }
 
       return
     }
