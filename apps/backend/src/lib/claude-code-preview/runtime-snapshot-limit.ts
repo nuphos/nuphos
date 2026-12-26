@@ -9,8 +9,9 @@ export const CUT_MARGIN = 20_000
 // doing and what it is asking, and loses the rest. Its requests are shortened
 // only when they do not fit on their own.
 const MAX_SNAPSHOT_CHARS = 512 * 1024
-// What a shortened list may keep, so it stays bounded however JSON escapes it.
-const MAX_KEPT_REQUESTS = 20
+// Ten requests at these sizes, with the commands, stay under the snapshot limit
+// however JSON escapes them.
+const MAX_KEPT_REQUESTS = 10
 const MAX_KEPT_TEXT = 200
 const MAX_KEPT_TITLE = 500
 const MAX_KEPT_INPUT = 2_000
@@ -22,7 +23,8 @@ const short = (value: unknown) =>
 // part nothing matches. A wider cut has that key whole, so only what the two
 // redact alike is kept.
 function startOf(value: unknown, limit = MAX_KEPT_TEXT) {
-  if (typeof value !== 'string' || value.length <= limit) return short(value)
+  if (typeof value !== 'string') return
+  if (value.length <= limit) return value
   const end = limit + CUT_MARGIN
   const redacted = redactTokenShapesSync(value.slice(0, end))
   const wider =
@@ -40,7 +42,7 @@ const asText = (value: unknown): string =>
 // A person approves by what they see. A long input is shown from its start, its
 // shortest fields first, so a long body does not hide the command or the path.
 function keptInput(input: unknown) {
-  if (input === undefined || JSON.stringify(input).length <= MAX_KEPT_INPUT) return input
+  if (input === undefined) return input
   const fields: [string, unknown][] =
     input && typeof input === 'object' ? Object.entries(input) : [['input', input]]
   const text = fields
@@ -49,7 +51,7 @@ function keptInput(input: unknown) {
     .map(([name, value]) => `${name}: ${value}`)
     .join('\n')
 
-  return { truncated: startOf(text, MAX_KEPT_INPUT) }
+  return text.length <= MAX_KEPT_INPUT ? input : { truncated: startOf(text, MAX_KEPT_INPUT) }
 }
 
 // A client runs the call from this, so its input is whole or left out, never cut.

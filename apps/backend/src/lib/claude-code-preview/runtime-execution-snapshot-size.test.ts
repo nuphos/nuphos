@@ -148,3 +148,54 @@ test('a long field that is mostly a secret does not empty what an approval shows
     expect(shown).not.toContain('A1b2')
   }
 })
+
+test('a shortened request keeps whole what is within its limit', () => {
+  const title = 't'.repeat(300)
+  const input = { command: 'echo "ok"\n'.repeat(180) }
+  const request = { waitId: 'w', kind: 'permission', createdAt: 1, toolCall: { title, input } }
+  const other = {
+    waitId: 'o',
+    kind: 'permission',
+    createdAt: 2,
+    toolCall: { input: 'x'.repeat(600_000) },
+  }
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    requests: [request, other],
+  })
+
+  expect(parsed.requests![0]).toEqual(request)
+})
+
+test('the largest shortened snapshot stays under the limit', () => {
+  const big = '\u0001'.repeat(3_000)
+  const request = {
+    waitId: big,
+    kind: big,
+    label: big,
+    ref: big,
+    createdAt: 1,
+    clientTool: { toolName: big, streamId: big, input: 'x'.repeat(1_990) },
+    toolCall: { title: big, input: big },
+  }
+  const parsed = parseSessionExecutionState({
+    epoch: big,
+    revision: 1,
+    state: 'active',
+    phase: big,
+    label: big,
+    providerState: big,
+    providerEpoch: big,
+    operation: big,
+    commands: Array.from({ length: 100 }, (_, i) => ({
+      name: `c${i}`,
+      description: big,
+      hint: big,
+    })),
+    requests: Array.from({ length: 100 }, () => request),
+  })
+
+  expect(JSON.stringify(parsed).length).toBeLessThan(512 * 1024)
+})
