@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
@@ -1605,6 +1605,23 @@ describe('an agent whose computer is offline', () => {
     wakes = []
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
     expect(wakes).toEqual([])
+  })
+
+  test('waking after a reconnect logs how much it read and how long it took', async () => {
+    await say('anyone there?')
+    await clearPendingUserMessages('agent-a-owner', 'agent-a')
+    const log = spyOn(console, 'log').mockImplementation(() => {})
+
+    try {
+      await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+      const line = log.mock.calls
+        .map(([first]) => String(first))
+        .find((text) => text.includes('"agent.channel.missed_wake"'))
+
+      expect(JSON.parse(line!)).toMatchObject({ channels: 1, channel_reads: 1, woken: 1 })
+    } finally {
+      log.mockRestore()
+    }
   })
 
   test('is not woken for an answer to a question card when its computer is back', async () => {
