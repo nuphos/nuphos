@@ -66,7 +66,7 @@ GitHub Copilot also has its own ways to approve everything without asking. Nupho
 - The `/allow-all`, `/yolo`, `/autopilot`, `/permissions`, and `/escalate` commands are not offered. A message that starts with one of them ends the turn without being sent to GitHub Copilot.
 - `COPILOT_ALLOW_ALL` is cleared from GitHub Copilot's environment.
 
-When you choose **Always allow** for a tool, GitHub Copilot saves that rule in the runtime's `.copilot` folder, and later requests that match it run without asking.
+Nuphos only approves one request at a time, so there is no **Always allow** choice for GitHub Copilot's requests. In the Desktop, iPhone, iPad, and Android apps, choose **Approve once** or **Deny**. In Slack and Discord, the buttons are **Allow once** and **Reject**. In the CLI, press `y` or `n`.
 
 ## Models, usage, and limits
 
