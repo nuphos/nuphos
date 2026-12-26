@@ -121,9 +121,12 @@ unless you explicitly ask the agent to confirm first. See
 Tool approvals have buttons in Slack only when you talk to the Nuphos app
 itself: in a direct message, or when you @mention it in the thread under a
 notification it posted. In Auto Mode, **Allow once** and **Reject** appear there,
-and only the person whose message started the turn can use them. A Bot in a
-connected channel doesn't post these buttons, so answer its tool approvals in
-Nuphos.
+and only the person whose message started the turn can use them.
+
+When a message in a connected channel wakes a Bot in Auto Mode, nobody is asked.
+A step that needs approval isn't run, and the Bot is told so it can say what it
+skipped. To run that step, ask the Bot in its chat in Nuphos, where you can
+approve it.
 
 Files and screenshots posted in the channel reach the Bot with the message,
 up to 25 MB each and 50 MB per message.
