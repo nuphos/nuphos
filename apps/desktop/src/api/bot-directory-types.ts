@@ -27,7 +27,18 @@ export type BotGuestChat = {
 
 export type BotGuestMessage = {
   index: number
-  sender: { type: string; id: string; name: string } | null
+  /**
+   * `avatarURL` is a person's photo; `avatar` and `avatarBackground` a Bot's face and tint.
+   * A backend from before #7293 sends none of them.
+   */
+  sender: {
+    type: string
+    id: string
+    name: string
+    avatarURL?: string
+    avatar?: string
+    avatarBackground?: string
+  } | null
   sentAt: string | null
   text: string
 }
