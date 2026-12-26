@@ -166,6 +166,7 @@ test('serverNameProblem agrees with the backend name rule', () => {
   }
   // A server that already has such a name is saved with it, not with another one.
   assert.equal(serverNameProblem('nuphos', 'nuphos'), null)
+  assert.equal(serverNameProblem('nuphos-tools_x', 'nuphos-tools_x'), null)
   assert.equal(serverNameProblem('nuphos_tools', 'nuphos'), 'reserved')
   // The form mirrors these two expressions; a backend change must change both.
   const backend = readFileSync(

@@ -410,15 +410,15 @@ describe('team MCP server routes', () => {
     expect(stored().name).toBe('Homelab')
   })
 
-  test('a server saved with a name now reserved is still edited under it', async () => {
+  test.each(['nuphos', 'nuphos-tools_x'])('a server saved as %s is still edited', async (name) => {
     const { id } = await create()
 
-    stored().name = 'nuphos'
+    stored().name = name
     const url = 'https://mcp.example.com/v2/mcp'
-    const edited = await call('PATCH', `/${id}`, { name: 'nuphos', url })
+    const edited = await call('PATCH', `/${id}`, { name, url })
 
     expect(edited.status).toBe(200)
-    expect(stored()).toMatchObject({ name: 'nuphos', url })
+    expect(stored()).toMatchObject({ name, url })
     expect((await call('PATCH', `/${id}`, { name: 'nuphos_tools' })).status).toBe(400)
     expect((await call('PATCH', `/${id}`, { name: 'nuphos-toolbox' })).status).toBe(200)
   })

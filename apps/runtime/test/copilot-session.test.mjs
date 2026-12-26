@@ -152,7 +152,7 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
       },
     },
   }
-  assert.equal(copilotMcpNames(call).params.update.title, 'mcp__nuphos-tools__channel_post')
+  assert.equal(copilotMcpNames(call)[0].params.update.title, 'mcp__nuphos-tools__channel_post')
   const ask = () => ({
     jsonrpc: '2.0',
     id: 4,
@@ -163,7 +163,7 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
       options: [],
     },
   })
-  const asked = copilotMcpNames(ask()).params.toolCall
+  const asked = copilotMcpNames(ask())[0].params.toolCall
 
   // Its real name goes beside the title, which is what Nuphos decides approvals by.
   assert.equal(asked.title, 'mcp__nuphos-tools__channel_post')
@@ -176,7 +176,7 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
       update: { sessionUpdate: 'tool_call_update', toolCallId: 'call_1', status: 'completed' },
     },
   })
-  assert.equal(copilotMcpNames(ask()).params.toolCall.title, 'channel_post')
+  assert.equal(copilotMcpNames(ask())[0].params.toolCall.title, 'channel_post')
   assert.equal(copilotMcpTitles('Create file').size, 0)
   assert.equal(copilotMcpTitles('other-server-tool').size, 0)
   assert.equal(copilotMcpTitles('a-', ['a']).size, 0)
@@ -186,39 +186,47 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
 test('a Copilot title two servers can start is named by the tool the request gives', () => {
   copilotMcpServers({
     method: 'session/new',
-    params: { cwd: '/w', mcpServers: [{ name: 'files' }, { name: 'files-team' }] },
+    params: { cwd: '/w', mcpServers: [{ name: 'nuphos' }, { name: 'nuphos-tools' }] },
   })
-  // Copilot 1.0.129 announces `read` of `files-team` and `team-read` of `files` alike.
-  const title = 'files-team-read'
-  const asked = (toolCallId, tool) => {
-    const update = { sessionUpdate: 'tool_call', toolCallId, title }
+  // What is passed on for each message, as [title, name] of the call.
+  const passed = (method, params) =>
+    copilotMcpNames({ method, params }).map((message) => {
+      const { title, name } = message.params.update ?? message.params.toolCall
+      return name ? [title, name] : [title]
+    })
+  // Copilot 1.0.129 announces `render_chart` of `nuphos-tools` and `tools-render_chart` of
+  // `nuphos` alike.
+  const title = 'nuphos-tools-render_chart'
+  const announce = (toolCallId) =>
+    passed('session/update', {
+      update: { sessionUpdate: 'tool_call', toolCallId, title, status: 'pending' },
+    })
+  const ask = (toolCallId, tool) =>
+    passed('session/request_permission', { toolCall: { toolCallId, title: tool } })
+  const later = (toolCallId, fields) =>
+    passed('session/update', {
+      update: { sessionUpdate: 'tool_call_update', toolCallId, ...fields },
+    })
 
-    copilotMcpNames({ method: 'session/update', params: { update } })
-    assert.equal(update.title, title)
-    const toolCall = { toolCallId, title: tool }
-
-    copilotMcpNames({ method: 'session/request_permission', params: { toolCall } })
-    return [toolCall.title, toolCall.name]
+  // The announcement waits for the request, and the updates with the result keep its name.
+  for (const [id, tool, name] of [
+    ['call_3', 'render_chart', 'mcp__nuphos-tools__render_chart'],
+    ['call_4', 'tools-render_chart', 'mcp__nuphos__tools-render_chart'],
+  ]) {
+    assert.deepEqual(announce(id), [])
+    assert.deepEqual(ask(id, tool), [[name], [name, name]])
+    assert.deepEqual(later(id, { title, status: 'in_progress' }), [[name]])
+    assert.deepEqual(later(id, { status: 'completed' }), [[name]])
   }
-  const named = (name) => [name, name]
-
-  assert.deepEqual(asked('call_3', 'read'), named('mcp__files-team__read'))
-  assert.deepEqual(asked('call_4', 'team-read'), named('mcp__files__team-read'))
   // Neither reading has this tool, or the request does not say which: no name.
-  assert.deepEqual(asked('call_5', 'write'), ['write', undefined])
-  assert.deepEqual(asked('call_6', undefined), [undefined, undefined])
+  assert.deepEqual(announce('call_5'), [])
+  assert.deepEqual(ask('call_5', 'write'), [[title], ['write']])
+  assert.deepEqual(announce('call_6'), [])
+  assert.deepEqual(ask('call_6', undefined), [[title], [undefined]])
 
-  // The call keeps the name the request gave it, in the updates that carry its result.
-  const later = (toolCallId, fields) => {
-    const update = { sessionUpdate: 'tool_call_update', toolCallId, ...fields }
-
-    return copilotMcpNames({ method: 'session/update', params: { update } }).params.update.title
-  }
-
-  assert.equal(later('call_3', { title, status: 'in_progress' }), 'mcp__files-team__read')
-  assert.equal(later('call_3', { status: 'completed' }), 'mcp__files-team__read')
-  assert.equal(later('call_4', { status: 'failed' }), 'mcp__files__team-read')
-  assert.equal(later('call_5', { status: 'completed' }), undefined)
+  // A call Copilot never asks about is announced with its result, under Copilot's title.
+  assert.deepEqual(announce('call_7'), [])
+  assert.deepEqual(later('call_7', { status: 'completed' }), [[title], [undefined]])
 })
 
 test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {
@@ -233,10 +241,10 @@ test('a Copilot shell command that reads like an MCP call is asked about without
     method: 'session/update',
     params: { update: { sessionUpdate: 'tool_call', toolCallId: 'call_2', title } },
   })
-  const { toolCall } = copilotMcpNames({
+  const [{ params }] = copilotMcpNames({
     method: 'session/request_permission',
     params: { sessionId: 's', toolCall: { toolCallId: 'call_2', title }, options: [] },
-  }).params
+  })
 
-  assert.deepEqual(toolCall, { toolCallId: 'call_2', title })
+  assert.deepEqual(params.toolCall, { toolCallId: 'call_2', title })
 })
