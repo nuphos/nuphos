@@ -9,16 +9,15 @@ struct NewGroupChatSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var members: [TeamMember]?
+    @State private var directory: [TeamDirectoryMember] = []
     @State private var picked: Set<String> = []
     @State private var search = ""
     @State private var creating = false
     @State private var failure: String?
 
-    /// The viewer's own Bots: only a Bot's owner may add it.
-    private var bots: [AgentConversation] {
-        let query = search.trimmingCharacters(in: .whitespaces)
-        return store.bots.addable(to: []).filter { query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query) }
-    }
+    /// The viewer's own Bots.
+    private var bots: [AgentConversation] { store.bots.addable(to: []).filter { InviteRows.matches(search, $0.displayTitle) } }
+    private var teammateBots: [TeammateBot] { directory.teammateBots(viewerId: store.userId, notIn: []) }
     private var nobody: Bool {
         store.bots.addable(to: []).isEmpty && members?.contains { $0.id != store.userId && !$0.isRemoved } == false
     }
@@ -43,22 +42,16 @@ struct NewGroupChatSheet: View {
                 } else {
                     if !bots.isEmpty {
                         Section {
-                            ForEach(bots) { bot in
-                                Button { toggle(bot.sessionId) } label: {
-                                    HStack(spacing: 12) {
-                                        AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 28)
-                                        Text(bot.displayTitle).foregroundStyle(Theme.heading).lineLimit(1)
-                                        Spacer(minLength: 8)
-                                        PickMark(on: picked.contains(bot.sessionId))
-                                    }
-                                }
-                                .accessibilityAddTraits(picked.contains(bot.sessionId) ? .isSelected : [])
-                            }
+                            ForEach(bots) { botRow($0.sessionId, name: $0.displayTitle, runtime: $0.agentRuntime) }
                         } header: {
                             Text("Your Bots")
                         } footer: {
                             Text("Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.")
                         }
+                    }
+                    let teammateBots = teammateBots.filter { InviteRows.matches(search, $0.name, $0.email) }
+                    if !teammateBots.isEmpty {
+                        Section { ForEach(teammateBots) { botRow($0.id, name: $0.name) } }
                     }
                     Section {
                         if let members {
@@ -92,6 +85,11 @@ struct NewGroupChatSheet: View {
                 guard members == nil, let team = store.selectedTeam?.id else { return }
                 members = (try? await NuphosAPI.teamMembers(token: store.token, teamId: team, includeRemoved: false)) ?? []
             }
+            // Without it the viewer's own Bots can still be picked.
+            .task {
+                guard directory.isEmpty, let team = store.selectedTeam?.id else { return }
+                directory = (try? await AgentChatAPI.teamDirectory(token: store.token, teamId: team)) ?? []
+            }
         }
         // Gone mid-create, the chat it makes would open after some later sheet instead.
         .interactiveDismissDisabled(creating)
@@ -99,12 +97,24 @@ struct NewGroupChatSheet: View {
         .presentationSizing(.form)
     }
 
+    private func botRow(_ id: String, name: String, runtime: String? = nil) -> some View {
+        Button { toggle(id) } label: {
+            HStack(spacing: 12) {
+                AgentAvatar(agentId: id, runtime: runtime, size: 28)
+                Text(name).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer(minLength: 8)
+                PickMark(on: picked.contains(id))
+            }
+        }
+        .accessibilityAddTraits(picked.contains(id) ? .isSelected : [])
+    }
+
     private func toggle(_ id: String) {
         if picked.remove(id) == nil { picked.insert(id) }
     }
 
     private func create() {
-        let botIds = Set(store.bots.map(\.sessionId))
+        let botIds = Set(store.bots.map(\.sessionId) + teammateBots.map(\.id))
         creating = true
         Task {
             defer { creating = false }

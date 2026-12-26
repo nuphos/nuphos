@@ -182,6 +182,15 @@ enum AgentChatAPI {
         return Set(try JSONDecoder().decode(Faces.self, from: data).faces)
     }
 
+    /// `GET /agent/team-directory` — the team's people, each with their Bots, public or not.
+    static func teamDirectory(token: String, teamId: String) async throws -> [TeamDirectoryMember] {
+        struct Directory: Decodable { let members: [TeamDirectoryMember] }
+        let data = try await send("GET", "agent/team-directory", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?)
+        let members = try JSONDecoder().decode(Directory.self, from: data).members
+        await BotFaces.shared.learn(members)
+        return members
+    }
+
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
     static func setBotInstructions(token: String, teamId: String, sessionId: String, instructions: String) async throws -> String {
         struct Body: Codable { let instructions: String }

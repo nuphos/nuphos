@@ -252,9 +252,45 @@ enum ChannelLeave: Equatable {
 }
 
 extension [AgentConversation] {
-    /// The viewer's own Bots not in the chat yet: only a Bot's owner may add it.
+    /// The viewer's own Bots not in the chat yet; teammates' public ones are `teammateBots`.
     func addable(to agents: [ChannelAgent]) -> [AgentConversation] {
         let here = Set(agents.map(\.sessionId))
         return filter { $0.isBot && !here.contains($0.sessionId) }
+    }
+}
+
+/// A teammate and their Bots (`GET /agent/team-directory`).
+struct TeamDirectoryMember: Decodable, Equatable, Sendable {
+    struct Bot: Decodable, Equatable, Sendable {
+        let sessionId: String
+        let name: String
+        let avatar: String?
+        let `public`: Bool
+    }
+
+    let id: String
+    let name: String
+    let email: String
+    let bots: [Bot]
+}
+
+/// A teammate's public Bot, which anyone on the team may add to a chat.
+struct TeammateBot: Equatable, Identifiable, Sendable {
+    let id: String
+    /// Named with its owner, as on Desktop: "Atlas · Riley Chen".
+    let name: String
+    /// Its owner's, to search by and not shown.
+    let email: String
+}
+
+extension [TeamDirectoryMember] {
+    /// Teammates' public Bots not in the chat yet, as Desktop's `teammateBots`. A private Bot is never listed.
+    func teammateBots(viewerId: String?, notIn agents: [ChannelAgent]) -> [TeammateBot] {
+        guard let viewerId else { return [] }
+        let here = Set(agents.map(\.sessionId))
+        return filter { $0.id != viewerId }.flatMap { member in
+            member.bots.filter { $0.public && !here.contains($0.sessionId) }
+                .map { TeammateBot(id: $0.sessionId, name: "\($0.name) · \(member.name)", email: member.email) }
+        }
     }
 }
