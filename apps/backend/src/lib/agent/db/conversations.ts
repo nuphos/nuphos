@@ -2,7 +2,7 @@
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
 import { isEnvelope } from '@/lib/identity/encryption'
-import { shownTextSync, shownTitle } from '@/lib/secrets/shown-text'
+import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
@@ -38,14 +38,14 @@ export async function upsertConversationShell(
   const now = new Date()
   // An E2EE team's first message is not kept or named after, and a title given stays ciphertext.
   const { serverTitles: titles } = await teamCapabilities(data.teamId)
-  const title = titles || isEnvelope(data.title) ? data.title && shownTitle(data.title) : undefined
-  const firstMessage = titles ? shownTextSync(data.firstMessage) : ''
+  const title =
+    titles || isEnvelope(data.title) ? data.title && (await shownTitle(data.title)) : undefined
+  const firstMessage = titles ? await shownText(data.firstMessage) : ''
   // MongoDB rejects a field in both $setOnInsert and $set (code 40): default only an empty title.
   const setOnInsert: Record<string, unknown> = {
     sessionId: data.sessionId,
     userId: data.userId,
-    // Immutable memory-backend stamp (SPI decision 4 / A3): lives ONLY in
-    // $setOnInsert so later upserts can never re-route a running session.
+    // Memory-backend stamp (SPI decision 4 / A3): insert-only, so no upsert re-routes a session.
     memoryProvider: resolveForNewSession({ teamId: data.teamId ?? null }).providerId,
     firstMessage: firstMessage.slice(0, 500),
     messageCount: 0,

@@ -11,8 +11,14 @@ let memory = portabilityDb()
 const nudges: { body?: string }[] = []
 const posted: unknown[] = []
 // Fictional.
-const KEY = `ghp_${'abcDEF123456'.repeat(3)}`
+const BODY = 'abcDEF123456'.repeat(3)
+const KEY = `ghp_${BODY}`
 const MESSAGE = `use ${KEY} to deploy`
+// The second shape only the preset recognizes.
+const SHAPES = [
+  ['github-token', KEY],
+  ['npm', `npm_${BODY}`],
+]
 
 // The shared fixture writes no batches and matches no whole array, as the owner's chat is found.
 const collection = (name: string) => {
@@ -66,20 +72,27 @@ const conversation = {
   agentRuntime: 'claude-code' as const,
 }
 
-test('a new conversation stores its first message and title like the transcript', async () => {
-  await upsertConversationShell({ ...conversation, title: '' })
-  expect(await stored('s')).toContain('[REDACTED:github-token]')
-  expect(await stored('s')).not.toContain(KEY)
-})
+test.each(SHAPES)(
+  'a new conversation stores its first message and title like the transcript (%s)',
+  async (kind, value) => {
+    await upsertConversationShell({ ...conversation, firstMessage: `use ${value}`, title: '' })
+    expect(await stored('s')).toContain(`[REDACTED:${kind}]`)
+    expect(await stored('s')).not.toContain(value)
+  },
+)
 
-test('a synced transcript stores its first message and title the same way', async () => {
-  const messages = [{ id: 'm', role: 'user' as const, parts: [{ type: 'text', text: MESSAGE }] }]
+test.each(SHAPES)(
+  'a synced transcript stores its first message and title the same way (%s)',
+  async (_kind, value) => {
+    const text = `use ${value}`
+    const messages = [{ id: 'm', role: 'user' as const, parts: [{ type: 'text', text }] }]
 
-  for (const title of ['', MESSAGE]) {
-    await syncConversationTranscript({ ...conversation, title, messages })
-    expect(await stored('s')).not.toContain(KEY)
-  }
-})
+    for (const title of ['', text]) {
+      await syncConversationTranscript({ ...conversation, firstMessage: text, title, messages })
+      expect(await stored('s')).not.toContain(value)
+    }
+  },
+)
 
 test("a Bot's question notification uses the transcript text", async () => {
   await askInChannel(

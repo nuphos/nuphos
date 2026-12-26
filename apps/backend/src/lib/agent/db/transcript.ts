@@ -1,5 +1,5 @@
 import { isEnvelope } from '@/lib/identity/encryption'
-import { shownTextSync, shownTitle } from '@/lib/secrets/shown-text'
+import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { fallbackTitle } from '../title-fallback'
@@ -61,7 +61,7 @@ async function recordTranscript(
   setFirstMessage = true,
 ) {
   const { serverTitles: titles } = await teamCapabilities(data.teamId) // See upsertConversationShell.
-  const firstMessage = titles ? shownTextSync(data.firstMessage) : ''
+  const firstMessage = titles ? await shownText(data.firstMessage) : ''
   const set: Record<string, unknown> = {
     ...(setFirstMessage ? { firstMessage: firstMessage.slice(0, 500) } : {}),
     messageCount: count,
@@ -73,7 +73,7 @@ async function recordTranscript(
   }
 
   if (!data.preserveTitle && (titles || isEnvelope(data.title)))
-    set.title = shownTitle(data.title || fallbackTitle(firstMessage))
+    set.title = await shownTitle(data.title || fallbackTitle(firstMessage))
 
   await agentConversations().updateOne(
     withTeamScope({ sessionId: data.sessionId, userId: data.userId }, data.teamId),
