@@ -39,9 +39,14 @@ export async function promptFailure(
   error: unknown,
   session: Pick<TeamSession, 'conversationId' | 'teamId' | 'openabSessionId'>,
   defaults?: RuntimeDefaults,
+  putBack: (() => Promise<unknown>)[] = [],
 ): Promise<unknown> {
-  if (error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error)))
+  if (error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))) {
+    // The prompt never reached the agent: its resend still needs what this turn used up.
+    await Promise.all(putBack.map((restore) => restore()))
+
     return refusal(error.message)
+  }
   // A failed write must not replace the agent's error; the next message forgets it again.
   if (agentLostSession(error))
     await forgetConversationPreviewSession(
