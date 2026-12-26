@@ -137,7 +137,10 @@ beforeEach(() => {
 
 describe.each(ways)('when %s', (_name, act) => {
   test('a selection of only a personal account stays as it was', async () => {
-    const chosen = { awsRoleIds: [], personalCredentialIds: ['github'] } as AgentCredentialAccess
+    const chosen = {
+      awsRoleIds: [],
+      personalCredentialIds: ['github'],
+    } as unknown as AgentCredentialAccess
 
     stored = structuredClone(chosen)
     await act()
