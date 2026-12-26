@@ -5119,6 +5119,7 @@
   "This request is closed. Ask for the secret again in the chat.": "Cette demande est close. Redemandez le secret dans le chat.",
   "This request is no longer pending.": "Cette demande n’est plus en attente.",
   "This resource doesn’t answer as Azure OpenAI does. Check the resource name.": "Cette ressource ne répond pas comme Azure OpenAI. Vérifiez le nom de la ressource.",
+  "This resource redirects to another address. Check the resource name.": "Cette ressource redirige vers une autre adresse. Vérifiez le nom de la ressource.",
   "This restarts Nuphos on {boxLabel} now to install the latest version available (expected v{version}).": "Cela redémarre Nuphos sur {boxLabel} maintenant pour installer la dernière version disponible (v{version} attendue).",
   "This restarts Nuphos on {boxLabel} now to install the latest version available.": "Cela redémarre Nuphos sur {boxLabel} maintenant pour installer la dernière version disponible.",
   "This restarts Nuphos on {label} now to install v{version}.": "Cela redémarre Nuphos sur {label} maintenant pour installer la v{version}.",

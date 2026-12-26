@@ -56,6 +56,10 @@ export function CheckResult({
         : provider === 'antigravity'
           ? t('This URL doesn’t answer as the Gemini API does. Check the base URL.')
           : t('This URL doesn’t answer as the Anthropic API does. Check the base URL.')
+  // Azure has no base URL field, only the resource name.
+  const redirected = azure
+    ? t('This resource redirects to another address. Check the resource name.')
+    : t('This URL redirects to another address. Use the base URL your provider answers at.')
 
   return (
     <div
@@ -70,11 +74,7 @@ export function CheckResult({
           <Line ok={false}>{t('The provider turned down this key.')}</Line>
         )}
         {failure?.reason === 'api' && <Line ok={false}>{wrongApi}</Line>}
-        {failure?.reason === 'redirect' && (
-          <Line ok={false}>
-            {t('This URL redirects to another address. Use the base URL your provider answers at.')}
-          </Line>
-        )}
+        {failure?.reason === 'redirect' && <Line ok={false}>{redirected}</Line>}
         {!failure && <Line ok>{t('Key accepted')}</Line>}
         {models && (
           <Line ok={models.answered === models.total}>

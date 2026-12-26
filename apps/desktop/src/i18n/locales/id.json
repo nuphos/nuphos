@@ -5119,6 +5119,7 @@
   "This request is closed. Ask for the secret again in the chat.": "Permintaan ini sudah ditutup. Minta rahasia ini lagi di obrolan.",
   "This request is no longer pending.": "Pertanyaan ini tidak lagi menunggu jawaban.",
   "This resource doesn’t answer as Azure OpenAI does. Check the resource name.": "Resource ini tidak merespons seperti Azure OpenAI. Periksa nama resource.",
+  "This resource redirects to another address. Check the resource name.": "Resource ini mengalihkan ke alamat lain. Periksa nama resource.",
   "This restarts Nuphos on {boxLabel} now to install the latest version available (expected v{version}).": "Ini memulai ulang Nuphos di {boxLabel} sekarang untuk memasang versi terbaru yang tersedia (diperkirakan v{version}).",
   "This restarts Nuphos on {boxLabel} now to install the latest version available.": "Ini memulai ulang Nuphos di {boxLabel} sekarang untuk memasang versi terbaru yang tersedia.",
   "This restarts Nuphos on {label} now to install v{version}.": "Ini memulai ulang Nuphos di {label} sekarang untuk memasang v{version}.",

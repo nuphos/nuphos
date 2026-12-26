@@ -324,3 +324,32 @@ test('the form checks the URL as it is typed, tests it, and keeps a refusal in p
     await unmount()
   }
 })
+
+test('a redirect from an Azure resource points at the resource name, not a base URL', async () => {
+  const baseUrl = 'https://acme-openai.openai.azure.com'
+
+  broadcast({
+    ...HERE,
+    customProviders: { codex: { baseUrl, models: ['gpt-deployment'], type: 'azure' } },
+  })
+  const { container, unmount } = await render(codex({}))
+
+  try {
+    await act(async () => button(container, 'Edit')?.click())
+    check = {
+      host: 'acme-openai.openai.azure.com',
+      reached: true,
+      ms: 212,
+      failure: { reason: 'redirect', request: 'GET /openai/v1/models → 302 Found' },
+    }
+    await act(async () => button(container, 'Test connection')?.click())
+    assert.ok(
+      container.textContent?.includes(
+        'This resource redirects to another address. Check the resource name.',
+      ),
+    )
+    assert.equal(container.textContent?.includes('This URL redirects'), false)
+  } finally {
+    await unmount()
+  }
+})
