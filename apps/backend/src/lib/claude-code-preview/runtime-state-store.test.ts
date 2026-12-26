@@ -256,7 +256,7 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
   test('an open tab probing an unchanged session keeps its entry past the TTL', async () => {
     rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
     await settle()
-    const stored = 'agent:runtime-state:team-a:sess-a'
+    const stored = 'agent:runtime-state:v2:team-a:sess-a'
 
     // Stand in for most of the TTL having passed: one second left.
     await real?.expire(stored, 1)
@@ -274,5 +274,16 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
     await Bun.sleep(1_200)
 
     expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
+  })
+
+  test('an entry an older backend stored is not read, whoever keeps the session open', async () => {
+    const old = { ...snapshot, label: `watch --token ${KEY}` }
+
+    await real?.set('agent:runtime-state:team-a:sess-a', JSON.stringify(old), 'EX', 600)
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
+
+    rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
+    await settle()
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([snapshot as never])
   })
 })
