@@ -21,6 +21,8 @@ useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async
 
 type Doc = Record<string, unknown>
 
+const USER = '64b0000000000000000000aa'
+
 const fakeSeal = (plaintext: string) => ({ plaintext }) as unknown as EncryptedSecret
 const grant = (userId: string, provider: string, token: string): Doc => ({
   userId,
@@ -48,6 +50,10 @@ useByosSecrets({
   decryptGithubSecret: (envelope: EncryptedSecret) => (envelope as never as Doc).plaintext,
 })
 useIdentity({
+  authenticateToken: async (token: string) =>
+    token === 'signed-in'
+      ? { user: { id: USER, name: 'Owner', email: 'owner@example.com' } }
+      : null,
   getNuphosUserById: async () => ({ name: 'Owner', email: 'owner@example.com' }),
   // Membership has its own suite: the owner and the teammate are both members.
   getTeamMembership: async (_userId: string, teamId: string) => ({
@@ -70,9 +76,12 @@ useAgentsIdentity({
 // The owner has connected GitHub; every other kind of credential is offered as none.
 useCredentialOptions({
   getAgentCredentialOptions: async () =>
-    new Proxy({ personalCredentials: [{ provider: 'github' }] } as Record<string, unknown>, {
-      get: (target, key: string) => target[key] ?? [],
-    }) as never,
+    new Proxy<Record<string, unknown>>(
+      { personalCredentials: [{ provider: 'github' }] },
+      {
+        get: (target, key: string) => target[key] ?? [],
+      },
+    ),
 })
 
 let conversation: { userId: string; credentialAccess?: Doc } | null = null
@@ -139,4 +148,10 @@ describe('Personal credentials on the agent-session mount', () => {
     expect((await vend(await turn('owner', { sessionId: 'conv-2' }))).status).toBe(403)
     expect((await vend(await turn('owner', { teamId: OTHER_TEAM }))).status).toBe(403)
   })
+})
+
+test('the conversation path answers which conversation and user it is for', async () => {
+  const response = await vend('signed-in', '/conv-1')
+
+  expect(await response.json()).toMatchObject({ sessionId: 'conv-1', userId: USER })
 })

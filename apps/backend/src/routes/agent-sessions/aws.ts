@@ -13,19 +13,23 @@ import { renderKubeconfig } from '@/lib/byos/kubeconfig'
 import { AppError } from '@/lib/errors'
 import { canRequestUseBinding, requireAwsAccount, requireAwsMemberAccess } from '@/middleware/auth'
 import { execCredentialResponse, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { EksAccessActor, EksAdminAccess } from '@/lib/byos/aws'
 import type { AwsAccountVariables } from '@/middleware/auth'
 import type { AgentAwsVars, AgentVars } from '@/routes/agent-sessions/shared'
 import type { Context, MiddlewareHandler } from 'hono'
 
-export const accountScoped = new Hono<{ Variables: AgentVars & AwsAccountVariables }>()
+export const accountScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/aws-accounts/:accountId',
+  new Hono<{ Variables: AgentVars & AwsAccountVariables }>(),
+)
 
-accountScoped.use('*', requireAwsAccount())
-accountScoped.use('*', requireAwsMemberAccess())
-accountScoped.use('*', requireSelectedAwsAgentCredential())
+accountScoped.use(requireAwsAccount())
+accountScoped.use(requireAwsMemberAccess())
+accountScoped.use(requireSelectedAwsAgentCredential())
 
-accountScoped.get('/credentials', async (c) => {
+accountScoped.handle('agentSessions.awsCredentials.get', async (c) => {
   const agent = c.get('agent')
   const roleArn = c.get('awsRoleArn')
 
@@ -88,7 +92,7 @@ async function resolveEksAccess(
   return { access, expiresAt: new Date(Date.now() + EKS_TOKEN_TTL_MS) }
 }
 
-accountScoped.get('/clusters/:name/kubeconfig', async (c) => {
+accountScoped.handle('agentSessions.teams.awsAccounts.clusters.kubeconfig.list', async (c) => {
   const agent = c.get('agent')
   const { access, expiresAt } = await resolveEksAccess(
     c.get('awsRoleArn'),
@@ -114,7 +118,7 @@ accountScoped.get('/clusters/:name/kubeconfig', async (c) => {
 // ExecCredential endpoint for the sandbox's kubeconfig exec plugin
 // (get-credential.sh): same credential power as the kubeconfig route, but in
 // the shape kubectl consumes directly, with an expiry the plugin can cache on.
-accountScoped.get('/clusters/:name/exec-credential', async (c) => {
+accountScoped.handle('agentSessions.teams.awsAccounts.clusters.execCredential.list', async (c) => {
   const agent = c.get('agent')
   const { access, expiresAt } = await resolveEksAccess(
     c.get('awsRoleArn'),

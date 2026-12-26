@@ -111,8 +111,8 @@ function buildApp() {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/teams/:teamId/supabase-integrations/:integrationId', supabaseScoped)
-  app.route('/supabase-integrations/:integrationId', supabaseScoped)
+  app.route('/teams/:teamId/supabase-integrations/:integrationId', supabaseScoped.mount())
+  app.route('/supabase-integrations/:integrationId', supabaseScoped.mount())
 
   return app
 }

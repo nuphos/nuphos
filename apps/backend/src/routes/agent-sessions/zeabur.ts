@@ -1,8 +1,5 @@
 import { Hono } from 'hono'
 
-import type { AgentZeaburVars } from '@/routes/agent-sessions/shared'
-import type { Context, MiddlewareHandler } from 'hono'
-
 import { agentSubjectId } from '@/lib/agents/identity'
 import { canMintCredentials } from '@/lib/byos/credential-role'
 import { decryptZeaburToken } from '@/lib/byos/secrets'
@@ -10,14 +7,21 @@ import { listZeaburProjects, listZeaburServers } from '@/lib/byos/zeabur'
 import { AppError } from '@/lib/errors'
 import { requireZeaburProvider } from '@/middleware/auth'
 import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
-export const zeaburScoped = new Hono<{ Variables: AgentZeaburVars }>()
+import type { AgentZeaburVars } from '@/routes/agent-sessions/shared'
+import type { Context, MiddlewareHandler } from 'hono'
 
-zeaburScoped.use('*', requireZeaburProvider())
-zeaburScoped.use('*', requireSelectedZeaburAgentCredential())
+export const zeaburScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId',
+  new Hono<{ Variables: AgentZeaburVars }>(),
+)
+
+zeaburScoped.use(requireZeaburProvider())
+zeaburScoped.use(requireSelectedZeaburAgentCredential())
 
 // Credential use is editor-level; connector management remains administrator-only.
-zeaburScoped.get('/credentials', async (c) => {
+zeaburScoped.handle('agentSessions.teams.zeaburProviders.credentials.list', async (c) => {
   if (!(await canMintCredentials(c.get('teamId'), agentPrincipals(c)))) {
     throw new AppError(403, 'forbidden', 'Requires one of: ADMINISTRATOR, EDITOR')
   }
@@ -44,13 +48,13 @@ function handle(c: Context<{ Variables: AgentZeaburVars }>) {
   }
 }
 
-zeaburScoped.get('/projects', async (c) => {
+zeaburScoped.handle('agentSessions.teams.zeaburProviders.projects.list', async (c) => {
   const projects = await listZeaburProjects(handle(c))
 
   return c.json({ projects })
 })
 
-zeaburScoped.get('/servers', async (c) => {
+zeaburScoped.handle('agentSessions.teams.zeaburProviders.servers.list', async (c) => {
   const servers = await listZeaburServers(handle(c))
 
   return c.json({ servers })
