@@ -5119,6 +5119,7 @@
   "This request is closed. Ask for the secret again in the chat.": "คำขอนี้ปิดแล้ว ขอข้อมูลลับนี้อีกครั้งในแชท",
   "This request is no longer pending.": "คำถามนี้ไม่ได้รอคำตอบแล้ว",
   "This resource doesn’t answer as Azure OpenAI does. Check the resource name.": "ทรัพยากรนี้ไม่ตอบสนองแบบ Azure OpenAI โปรดตรวจสอบชื่อทรัพยากร",
+  "This resource redirects to another address. Check the resource name.": "ทรัพยากรนี้เปลี่ยนเส้นทางไปยังที่อยู่อื่น โปรดตรวจสอบชื่อทรัพยากร",
   "This restarts Nuphos on {boxLabel} now to install the latest version available (expected v{version}).": "การดำเนินการนี้จะรีสตาร์ท Nuphos บน {boxLabel} ทันทีเพื่อติดตั้งเวอร์ชันล่าสุดที่มีอยู่ (คาดว่าเป็น v{version})",
   "This restarts Nuphos on {boxLabel} now to install the latest version available.": "การดำเนินการนี้จะรีสตาร์ท Nuphos บน {boxLabel} ทันทีเพื่อติดตั้งเวอร์ชันล่าสุดที่มีอยู่",
   "This restarts Nuphos on {label} now to install v{version}.": "การดำเนินการนี้จะรีสตาร์ท Nuphos บน {label} ทันทีเพื่อติดตั้ง v{version}",
