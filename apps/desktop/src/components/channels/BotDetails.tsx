@@ -9,6 +9,7 @@ import {
   setBotDetailsNarrow,
   setBotDetailsOpen,
   useBotDetailsOpen,
+  useBotSettingsAsk,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
 import { botGuestChatsQuery } from '../../lib/query/team'
@@ -30,6 +31,7 @@ import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
+import { BotSettingsMore } from './BotSettingsMore'
 import { ChatHeaderIcon } from './channelParts'
 import { canChangeGroupPhoto } from './canChangeGroupPhoto'
 import { GroupPhotoButton } from './GroupPhotoButton'
@@ -186,7 +188,7 @@ export function BotDetailsPanel({
   /** The owner's control of the Bot's runtime, for its Runtime section. */
   runtime: RuntimeControl | undefined
 }) {
-  const frameRef = useRef<HTMLSpanElement>(null)
+  const frameRef = useRef<HTMLSpanElement>(null) // Spans the chat: do the details fit beside?
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
   const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
@@ -197,15 +199,15 @@ export function BotDetailsPanel({
     avatar: listed?.avatar,
     provider: listed?.agentRuntime,
   }
-
   const open = useBotDetailsOpen(bot)
-
+  const settingsAsk = useBotSettingsAsk()
   const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
 
   useLayoutEffect(() => {
     if (narrow === undefined) return
     setBotDetailsNarrow(bot, narrow)
+    if (settingsAsk === bot) setBotDetailsOpen(bot, true)
     // The first width may be stale; the measure that follows it in the same frame corrects it.
     if (asked && (handled.current !== asked || settling.current)) {
       handled.current = asked
@@ -215,12 +217,11 @@ export function BotDetailsPanel({
         settling.current = false
       })
     }
-  }, [bot, narrow, asked])
+  }, [bot, narrow, asked, settingsAsk])
   useEffect(() => () => setBotDetailsNarrow(bot, false), [bot])
 
   return (
     <>
-      {/* Fills the area under the header, open or closed, to tell whether the details fit beside. */}
       <span ref={frameRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <ChatSummaryPanel
         // Closed until measured, so a narrow window does not show them beside first.
@@ -249,12 +250,26 @@ export function BotDetailsPanel({
             <BotGuestChatsSection teamId={teamId} bot={bot} chats={guestChats} />
           ) : undefined
         }
+        afterRequests={
+          owned && listed ? (
+            <BotSettingsMore
+              key={bot}
+              teamId={teamId}
+              bot={bot}
+              title={title}
+              instructions={listed.instructions ?? ''}
+              onEdited={onEdited}
+              onEditTrigger={onEditTrigger}
+            />
+          ) : null
+        }
         access={
           <BotAccessSection credentials={credentials} bypassControl={bypassControl} owned={owned} />
         }
         lead={
           <>
             <BotDetailsCard
+              key={bot}
               teamId={teamId}
               bot={bot}
               title={title}
@@ -267,8 +282,6 @@ export function BotDetailsPanel({
                 true
               }
               onEdited={onEdited}
-              onEditTrigger={onEditTrigger}
-              runtime={runtime}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
             <BotRuntimeSection

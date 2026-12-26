@@ -1,20 +1,19 @@
 import { clsx } from 'clsx'
-import { Monitor, Pencil, X } from 'lucide-react'
-import { useState } from 'react'
+import { Monitor, X } from 'lucide-react'
 
 import { api } from '../../api'
 import { openSessionDesktop } from '../../app/workspace/openSessionDesktop'
 import { t } from '../../i18n'
 import { AgentAvatar } from '../agent/AgentAvatar'
-import { EditBotDialog } from '../agent/EditBotDialog'
 import { AgentProviderIcon } from '../agent/panel/icons'
 import { sectionClass } from '../agent/summary/ChatSummaryRows'
 import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
 import { toast } from '../ui/toast'
 
+import { BotSettingsFields } from './BotSettingsFields'
+
 import type { AgentFace } from '../../api/agent-types'
-import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
 /** The Bot itself, first in its chat's details: who it is, and its Task and Desktop. */
 export function BotDetailsCard({
@@ -27,8 +26,6 @@ export function BotDetailsCard({
   onOpenTask,
   canOpenDesktop,
   onEdited,
-  onEditTrigger,
-  runtime,
   onClose,
 }: {
   teamId: string
@@ -40,15 +37,9 @@ export function BotDetailsCard({
   onOpenTask?: () => void
   canOpenDesktop: boolean
   onEdited: () => void
-  /** Starts this message to the Bot in the chat's composer. */
-  onEditTrigger?: (message: string) => void
-  /** The owner's control of the Bot's runtime, changed in Edit Bot. */
-  runtime?: RuntimeControl
   /** Hides the details; the chat's heading opens them again. */
   onClose?: () => void
 }) {
-  const [editing, setEditing] = useState(false)
-
   if (loading)
     return (
       <section
@@ -60,21 +51,32 @@ export function BotDetailsCard({
       </section>
     )
 
+  const close = onClose && (
+    <IconButton label={t('Close')} shortcut="mod+i" icon={<X />} onClick={onClose} />
+  )
+
+  if (owned)
+    return (
+      <section aria-label={title} className="relative">
+        {close && <div className="absolute top-1.5 right-1.5 z-10">{close}</div>}
+        <BotSettingsFields
+          teamId={teamId}
+          bot={bot}
+          title={title}
+          agent={agent}
+          onOpenTask={onOpenTask}
+          canOpenDesktop={canOpenDesktop}
+          onEdited={onEdited}
+        />
+      </section>
+    )
+
   return (
     <section
       aria-label={title}
       className={clsx(sectionClass, 'relative flex flex-col items-center pt-5 text-center')}
     >
-      {(owned || onClose) && (
-        <div className="absolute top-2 right-2 flex items-center gap-0.5">
-          {owned && (
-            <IconButton label={t('Edit Bot')} icon={<Pencil />} onClick={() => setEditing(true)} />
-          )}
-          {onClose && (
-            <IconButton label={t('Close')} shortcut="mod+i" icon={<X />} onClick={onClose} />
-          )}
-        </div>
-      )}
+      {close && <div className="absolute top-2 right-2">{close}</div>}
       <AgentAvatar agentId={bot} avatar={agent?.avatar} provider={agent?.provider} size={56} />
       <p className="mt-2.5 max-w-full truncate px-16 text-[15px] font-semibold text-main">
         {title}
@@ -102,19 +104,6 @@ export function BotDetailsCard({
             </Button>
           )}
         </div>
-      )}
-      {editing && (
-        <EditBotDialog
-          sessionId={bot}
-          teamId={teamId}
-          title={title}
-          onEditTrigger={onEditTrigger}
-          runtime={runtime}
-          onClose={() => {
-            setEditing(false)
-            onEdited()
-          }}
-        />
       )}
     </section>
   )

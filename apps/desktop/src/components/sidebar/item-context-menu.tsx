@@ -18,7 +18,7 @@ import {
 import { api } from '../../api'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
-import { openChangeBotAvatar } from '../../lib/changeBotAvatar'
+import { askBotFace } from '../../lib/botDetailsPanel'
 import { copyLinkWithFeedback } from '../../lib/copyLink'
 import { leaveSession } from '../agent/channelPeople'
 import { agentSessionUrl } from '../agent/sessionUrl'
@@ -45,6 +45,7 @@ export function SidebarItemContextMenu({
   unlinkChat,
   renameChat,
   changeGroupPhoto,
+  editBot,
 }: {
   menu: ItemMenuRequest
   teamId: string
@@ -53,6 +54,7 @@ export function SidebarItemContextMenu({
   favoriteMatch: (item: Item) => SidebarFavorite | undefined
   toggleFavorite: (item: Item) => void
   renameChat: (sessionId: string, title: string) => void
+  editBot: (botId: string) => void
   archiveChat: (sessionId: string) => Promise<void>
   confirmArchiveBot: (sessionId: string) => void
   confirmLeaveTask: (sessionId: string) => void
@@ -122,8 +124,9 @@ export function SidebarItemContextMenu({
                       key: 'rename',
                       label: RENAME[noun](),
                       icon: Pencil,
-                      // A Bot's chat is named after the Bot, so its Rename names the Bot.
-                      onSelect: () => renameChat(botId, menu.item.label),
+                      // A Bot's chat is named after the Bot, so Edit opens that Bot's settings.
+                      onSelect: () =>
+                        noun === 'bot' ? editBot(botId) : renameChat(botId, menu.item.label),
                     },
                     // A Bot's chat wears the Bot's face, so its row changes the Bot's.
                     ...(noun === 'bot'
@@ -132,12 +135,10 @@ export function SidebarItemContextMenu({
                             key: 'change-avatar',
                             label: t('Change avatar'),
                             icon: SmilePlus,
-                            onSelect: () =>
-                              openChangeBotAvatar({
-                                teamId,
-                                botId,
-                                title: menu.item.label,
-                              }),
+                            onSelect: () => {
+                              askBotFace(botId)
+                              editBot(botId)
+                            },
                           },
                         ]
                       : []),
