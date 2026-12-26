@@ -1,7 +1,7 @@
 import { notifyLiveActivities } from '@/lib/push/live-activities'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
-import { parseSessionExecutionState } from './runtime-execution-snapshot'
+import { parseShownExecutionState } from './runtime-execution-snapshot'
 
 import type { SessionExecutionState } from './runtime-execution-snapshot'
 
@@ -135,7 +135,7 @@ export function rememberPushedRuntimeState(connection: object, params: unknown) 
     rememberRuntimeState(
       holder.teamId,
       sessionId,
-      parseSessionExecutionState(update.snapshot as Record<string, unknown>),
+      parseShownExecutionState(update.snapshot as Record<string, unknown>),
       holder.conversationId,
     )
   } catch {

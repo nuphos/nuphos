@@ -1,5 +1,5 @@
 import { endsSealed } from '@/lib/identity/encryption'
-import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { previewTextMetadata } from './preview-text-metadata'
 import {
@@ -175,22 +175,6 @@ function withoutKeys(emit: EmitText) {
   }
 }
 
-function mapStrings(value: unknown): unknown {
-  if (typeof value === 'string') return redactTokenShapesSync(value)
-  if (Array.isArray(value)) return value.map(mapStrings)
-  if (!value || typeof value !== 'object') return value
-
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, mapStrings(inner)]))
-}
-
-// Tool calls and runtime snapshots carry command lines and terminal output,
-// where an agent may print a key by mistake. Each update arrives whole.
-function withoutKeyShapes(update: OpenAbSessionUpdate): OpenAbSessionUpdate {
-  const json = JSON.stringify(update)
-
-  return redactTokenShapesSync(json) === json ? update : (mapStrings(update) as OpenAbSessionUpdate)
-}
-
 const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
 function snapshotEnds(update: OpenAbSessionUpdate): boolean {
@@ -237,7 +221,8 @@ export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => 
         if (turnEnds(update)) flush()
         text.boundary()
         thought.boundary()
-        handler(withoutKeyShapes(update))
+        // Every other update arrives whole.
+        handler(redactTokenShapesIn(update))
       }
     },
     flush,

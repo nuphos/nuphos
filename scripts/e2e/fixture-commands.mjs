@@ -2,12 +2,14 @@
 import { randomUUID } from 'node:crypto'
 
 import { toolsServer } from './fixture-mcp.mjs'
+import { shellKey } from './fixture-shell-key.mjs'
 
 export function scriptedUpdates({ send, sessionId, text }) {
   if (text.includes('E2E_COMMANDS')) listCommands({ send, sessionId })
   if (text.includes('E2E_LONG')) longReply({ send, sessionId })
   if (text.includes('E2E_TOOLS')) toolCards({ send, sessionId })
   if (text.includes('E2E_PRINTED_KEY')) printedKey({ send, sessionId })
+  if (text.includes('E2E_SHELL_KEY')) shellKey({ send, sessionId })
   const trigger = /E2E_TRIGGER_CARD:([\da-f]{24})/.exec(text)?.[1]
 
   if (trigger) triggerCard({ send, sessionId, trigger })
