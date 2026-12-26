@@ -6,7 +6,7 @@ import { authenticateToken, getTeamMembership } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
-import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up'
+import { isStepUpRequest, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
 
@@ -38,7 +38,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
   // CLI tokens and agent runs are exempt: minting them already took a step-up.
-  if (!limited && isStepUpRoute(c.req.method, c.req.path)) {
+  if (!limited && isStepUpRequest(c)) {
     await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
   }
 
