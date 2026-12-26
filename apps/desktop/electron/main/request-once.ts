@@ -52,7 +52,12 @@ function answerHeaders(received: Headerish): Headers {
       }
     }
   }
-  if (headers.get('content-encoding')?.split(',').every((coding) => DECODED.test(coding))) {
+  if (
+    headers
+      .get('content-encoding')
+      ?.split(',')
+      .every((coding) => DECODED.test(coding))
+  ) {
     headers.delete('content-encoding')
     headers.delete('content-length')
   }

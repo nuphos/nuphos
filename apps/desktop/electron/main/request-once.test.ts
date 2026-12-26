@@ -113,9 +113,8 @@ test('the response headers are carried over', async () => {
     // A byte that is not UTF-8 arrives as this, which Headers does not take.
     'x-odd': 'caf\uFFFD',
   }
-  const answered = await ask((request) =>
-    request.emit('response', response(200, 'OK', headers)),
-  ).response
+  const answered = await ask((request) => request.emit('response', response(200, 'OK', headers)))
+    .response
 
   assert.equal(answered.headers.get('content-type'), 'application/json')
   assert.equal(answered.headers.get('content-length'), '11')
