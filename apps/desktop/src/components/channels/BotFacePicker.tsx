@@ -56,7 +56,7 @@ export function BotFacePicker({
   const [crop, setCrop] = useState<File | null>(null)
   const [picked, setPicked] = useState<BotAvatarFile>()
   const [draftBackground, setDraftBackground] = useState(background)
-  const [seenRequest, setSeenRequest] = useState(requestedOpen)
+  const [seenRequest, setSeenRequest] = useState(0)
 
   if (requestedOpen !== seenRequest) {
     setSeenRequest(requestedOpen)

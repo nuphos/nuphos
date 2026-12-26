@@ -14,7 +14,7 @@ import {
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { botAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
-import { takeBotFaceAsk, useBotFaceAsks } from '../../lib/botDetailsPanel'
+import { takeBotFaceAsk, useBotFaceAsk } from '../../lib/botDetailsPanel'
 import { queryClient } from '../../lib/query/client'
 import { queryKeys } from '../../lib/query/keys'
 import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
@@ -62,13 +62,12 @@ export function BotSettingsFields({
   const nameRef = useRef<HTMLInputElement>(null)
   const skipNameSave = useRef(false)
   const enqueue = useSaveQueue()
-  const faceAsks = useBotFaceAsks()
-  const [faceRequest, setFaceRequest] = useState(0)
+  const faceRequest = useBotFaceAsk(bot)
 
-  // After mount too: the menu asks before the details it opens are there.
+  // The picker has opened by now; dropping the ask keeps a later mount from opening it again.
   useEffect(() => {
-    if (takeBotFaceAsk(bot)) setFaceRequest(faceAsks)
-  }, [bot, faceAsks])
+    if (faceRequest) takeBotFaceAsk(bot)
+  }, [bot, faceRequest])
 
   useEffect(() => {
     if (!editingName) return

@@ -102,6 +102,7 @@ export function askBotFace(bot: string): void {
 export function takeBotFaceAsk(bot: string): boolean {
   if (faceAsk !== bot) return false
   faceAsk = null
+  notify()
 
   return true
 }
@@ -212,10 +213,11 @@ export function useBotSettingsAsk(): string | null {
   )
 }
 
-export function useBotFaceAsks(): number {
+/** A value for each face edit still waiting on this Bot's panel, else 0. */
+export function useBotFaceAsk(bot: string): number {
   return useSyncExternalStore(
     subscribe,
-    () => faceAsks,
+    () => (faceAsk === bot ? faceAsks : 0),
     () => 0,
   )
 }
