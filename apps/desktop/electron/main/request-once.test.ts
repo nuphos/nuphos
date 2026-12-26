@@ -3,17 +3,18 @@ import { EventEmitter } from 'node:events'
 import { Readable } from 'node:stream'
 import { test } from 'node:test'
 
-import { requestOnce } from './chromium-fetch.ts'
+import { requestOnce } from './request-once.ts'
 
-import type { ClientRequestConstructorOptions, Net } from 'electron'
+import type { Requester } from './request-once.ts'
 
-type Sent = ClientRequestConstructorOptions & { body: string; aborted: boolean }
+type Options = Parameters<Requester['request']>[0]
+type Sent = Options & { body: string; aborted: boolean }
 
 /** `net` whose request answers as `answer` says once it is sent. */
 function fakeNet(answer: (request: EventEmitter) => void) {
   const sent: Sent[] = []
   const net = {
-    request: (options: ClientRequestConstructorOptions) => {
+    request: (options: Options) => {
       const one: Sent = { ...options, body: '', aborted: false }
 
       sent.push(one)
@@ -32,7 +33,7 @@ function fakeNet(answer: (request: EventEmitter) => void) {
     },
   }
 
-  return { net: net as unknown as Net, sent }
+  return { net: net as unknown as Requester, sent }
 }
 
 const url = 'https://gw.example/v1/models'

@@ -1,7 +1,7 @@
 // One request to a custom provider, the one each CLI's API answers without running a model:
 // what Save checks for Codex, and what Test connection reports.
 
-import { fetchWithoutRedirect } from '../chromium-fetch.ts'
+import { fetchWithoutRedirect } from '../request-once.ts'
 
 type Agent = 'claude-code' | 'codex' | 'opencode' | 'antigravity'
 
