@@ -166,35 +166,27 @@ const scenario: Scenario = {
     const card = details(page).getByRole('region', { name: 'E2E Bot' })
 
     await card.waitFor()
-    for (const moved of ['Bot instructions', 'Triggers'])
-      await details(page).getByText(moved, { exact: true }).waitFor({ state: 'detached' })
+    // Instructions and Triggers live in the panel now, not in a separate dialog.
+    await details(page).getByRole('heading', { name: 'Instructions', exact: true }).waitFor()
+    await details(page).getByRole('group', { name: 'Triggers' }).waitFor()
     await shoot(page, 'owner-wide-open')
     // Replying: the transcript runs under the reply bar, beside the details.
     await replyAndScroll(page)
     await shoot(page, 'owner-wide-replying')
     await page.getByRole('button', { name: 'Cancel reply' }).click()
-    // Its owner renames the Bot in Edit Bot, the dialog the title bar's rename opened.
-    await card.getByRole('button', { name: 'Edit Bot' }).click()
-    const name = page.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true })
+    // The name stays text until its pencil is clicked.
+    await card.getByRole('button', { name: 'Edit', exact: true }).click()
+    const name = card.getByRole('textbox', { name: 'Name', exact: true })
 
-    if ((await name.inputValue()) !== 'E2E Bot') throw new Error('Edit Bot has no name to change')
-    await shoot(page, 'owner-edit-bot')
-    await page.keyboard.press('Escape')
-    await page.getByRole('dialog').waitFor({ state: 'detached' })
-
-    // Closing Edit Bot hands focus back to its pencil without opening the pencil's tooltip
-    // (#3961), so one Esc inside the panel closes it and hands focus back to the name.
-    const edit = card.getByRole('button', { name: 'Edit Bot' })
-
-    if (!(await edit.evaluate((button) => button === document.activeElement)))
-      throw new Error('Closing Edit Bot did not hand focus back to its button')
-    // Longer than the tooltip's 300 ms delay, so a tooltip that would open has opened.
-    await page.waitForTimeout(600)
-    if ((await edit.getAttribute('data-popup-open')) !== null)
-      throw new Error('Focus handed back to Edit Bot opened its tooltip (#3961)')
+    if ((await name.inputValue()) !== 'E2E Bot')
+      throw new Error('The name field has nothing to change')
+    await shoot(page, 'owner-edit-name')
+    // Escape cancels the draft. The field is in the panel, so the same key closes the panel
+    // and hands focus back to the name.
     await page.keyboard.press('Escape')
     await details(page).waitFor({ state: 'detached' })
     await expectOpen(page, false, 'After Esc')
+    await botDetailsToggle(page).getByText('E2E Bot', { exact: true }).waitFor()
     if (!(await botDetailsToggle(page).evaluate((toggle) => toggle === document.activeElement)))
       throw new Error('Esc did not hand focus back to the name')
     // ⌘I opens it again.
@@ -209,11 +201,12 @@ const scenario: Scenario = {
     await details(page)
       .getByText(/^Claude Code(?: · Unavailable)?$/)
       .waitFor()
-    // Renaming in Edit Bot renames the Bot, its chat and the name button.
-    await details(page).getByRole('button', { name: 'Edit Bot' }).click()
-    await page.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true }).fill(RENAMED)
-    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    // Enter in the name field renames the Bot, its chat and the name button.
+    const renaming = details(page).getByRole('region', { name: SECOND })
+
+    await renaming.getByRole('button', { name: 'Edit', exact: true }).click()
+    await renaming.getByRole('textbox', { name: 'Name', exact: true }).fill(RENAMED)
+    await page.keyboard.press('Enter')
     await details(page).getByRole('region', { name: RENAMED }).waitFor()
     await botDetailsToggle(page).getByText(RENAMED).waitFor()
     const banners = await page.context().newCDPSession(page)
@@ -226,13 +219,15 @@ const scenario: Scenario = {
     if ((await botDetailsToggle(page).count()) > 0) throw new Error('A group chat has Bot details')
     await shoot(page, 'group-wide')
 
-    // A Bot someone else owns: no Edit Bot, and the rest as before.
+    // A Bot someone else owns: no name pencil, no instructions, and the rest as before.
     handOver(stack, second.sessionId, mate.id)
     await page.reload()
     await openChat(page, RENAMED)
     await details(page).getByRole('region', { name: RENAMED }).waitFor()
-    if ((await details(page).getByRole('button', { name: 'Edit Bot' }).count()) > 0)
-      throw new Error("A teammate's Bot offers Edit Bot")
+    if ((await details(page).getByRole('button', { name: 'Edit', exact: true }).count()) > 0)
+      throw new Error("A teammate's Bot offers Edit")
+    if ((await details(page).getByRole('textbox', { name: 'Instructions' }).count()) > 0)
+      throw new Error("A teammate's Bot shows its instructions")
     // The Task's empty note is not the Bot's: its card already fills the panel.
     if ((await details(page).getByText('Nothing here yet').count()) > 0)
       throw new Error("A teammate's Bot says its Task has nothing yet")

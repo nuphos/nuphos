@@ -1,4 +1,4 @@
-// A Bot's background, picked in Change avatar and saved through the real backend.
+// A Bot's background, picked in the face picker and saved through the real backend when it closes.
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 
@@ -57,14 +57,17 @@ export const avatarBackgroundScenarios: Scenario[] = [
       await shootBothThemes(page, 'none-sidebar')
       await row.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Change avatar' }).click()
-      const background = page.getByRole('radiogroup', { name: 'Background' })
+      const picker = page.getByRole('dialog', { name: 'Change avatar' })
+      const background = picker.getByRole('radiogroup', { name: 'Background' })
 
       await background.getByRole('radio', { name: 'White', checked: true }).waitFor()
-      await shootBothThemes(page, 'none-dialog')
+      await shootBothThemes(page, 'none-picker')
 
       await background.getByRole('radio', { name: 'Sky' }).click()
-      await page.screenshot({ path: `${artifacts}/avatar-background-dialog.png` })
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.screenshot({ path: `${artifacts}/avatar-background-picker.png` })
+      // The tint stays a draft until the picker closes, which writes it once.
+      await page.keyboard.press('Escape')
+      await picker.waitFor({ state: 'detached' })
       await row.locator('[data-avatar-background="sky"]').waitFor({ timeout: 10_000 })
       await row.screenshot({ path: `${artifacts}/avatar-background-sidebar.png` })
       await shootBothThemes(page, 'sky-sidebar')

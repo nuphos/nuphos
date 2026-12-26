@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { t } from '../../../i18n'
 import { useAgentUnreadSessions } from '../../../lib/agentUnreadSessions'
+import { openBotSettingsInApp } from '../../channels/botChannel'
 import { ContextMenu } from '../../ContextMenu'
 
 import { RenameConversationDialog } from './ConversationTitleEditor'
@@ -159,7 +160,14 @@ export function HistoryPageList({
                     label: rowMenu.conversation.avatar ? t('Edit Bot') : t('Rename task'),
                     icon: Pencil,
                     disabled: !teamId,
-                    onSelect: () => setRenameTarget(rowMenu.conversation),
+                    onSelect: () => {
+                      if (rowMenu.conversation.avatar && teamId) {
+                        void openBotSettingsInApp(teamId, rowMenu.conversation.sessionId)
+
+                        return
+                      }
+                      setRenameTarget(rowMenu.conversation)
+                    },
                   },
                   {
                     key: 'slack-pickup',

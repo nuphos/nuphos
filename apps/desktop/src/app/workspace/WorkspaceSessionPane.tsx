@@ -1,11 +1,14 @@
 import { clsx } from 'clsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
+import { botOfChannel } from '../../components/channels/botChannel'
 import { useIsChannel } from '../../components/channels/channelKind'
 import { ChannelPane } from '../../components/channels/ChannelPane'
+import { listedConversation } from '../../components/channels/channelShared'
 import { usePrefetchRecentChannels } from '../../components/channels/useChannel'
 import { useAgentSessions } from '../../components/sidebar/agentSessions'
 import { useSidebarMode } from '../../components/sidebar/useSidebarMode'
+import { noteVisibleChat } from '../../lib/botDetailsPanel'
 
 import { CORNER_TITLEBAR_CLASS, CornerSidebarToggle } from './CornerSidebarToggle'
 import { SplitPaneCloseButton } from './PaneCloseButton'
@@ -47,7 +50,8 @@ function TeamSessionPane({
   usePrefetchRecentChannels(teamId, bots.data)
   const sessionId = ws.selectedSessionId
   const channel = useIsChannel(teamId, sessionId)
-  const cornerPane = useWorkspacePane()?.cornerPane ?? false
+  const pane = useWorkspacePane()
+  const cornerPane = pane?.cornerPane ?? false
 
   const [retained, setRetained] = useState<RetainedSessionViews>({ teamId })
   const views = retainSessionViews(retained, {
@@ -62,6 +66,34 @@ function TeamSessionPane({
   const botsStart = mode === 0 && !sessionId && !ws.mainPageOpen
   const agentVisible = channel === false && !botsStart
   const channelVisible = channel === true
+
+  // An edit asked for a Bot expires once this pane is showing some other chat.
+  useEffect(() => {
+    if (pane?.active === false) return
+    if (workspaceExpanded || ws.mainPageOpen) {
+      noteVisibleChat(null, null)
+
+      return
+    }
+    if (channel === undefined) return
+    if (!channelVisible || !sessionId) {
+      noteVisibleChat(sessionId, null)
+
+      return
+    }
+    const row = listedConversation(teamId, sessionId)
+
+    noteVisibleChat(sessionId, row ? (botOfChannel(row) ?? null) : undefined)
+  }, [
+    pane?.active,
+    workspaceExpanded,
+    ws.mainPageOpen,
+    channel,
+    channelVisible,
+    sessionId,
+    teamId,
+    bots.data,
+  ])
 
   return (
     <>
