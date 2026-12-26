@@ -66,7 +66,7 @@ GitHub Copilot 另有幾種不經詢問就核准所有操作的方式，Nuphos �
 - 不提供 `/allow-all`、`/yolo`、`/autopilot`、`/permissions` 與 `/escalate` 指令。以這些指令開頭的訊息會直接結束該輪，不會送給 GitHub Copilot。
 - 會從 GitHub Copilot 的環境中清除 `COPILOT_ALLOW_ALL`。
 
-當你對某個工具選擇**一律允許**時，GitHub Copilot 會把這條規則存在執行環境的 `.copilot` 資料夾中，之後符合規則的請求就不會再詢問。
+Nuphos 每次只核准一個請求，因此 GitHub Copilot 的請求沒有「一律允許」的選項。在桌面版、iPhone、iPad 與 Android App 中，請選擇**核准一次**或**拒絕**。在 Slack 與 Discord 中，按鈕是 **Allow once** 與 **Reject**。在 CLI 中，請按 `y` 或 `n`。
 
 ## 模型、用量與限制
 
