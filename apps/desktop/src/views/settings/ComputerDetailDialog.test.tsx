@@ -36,7 +36,11 @@ const account = (
     local: { online: true, signedIn: true, ...(extra.local as object) },
   }) as unknown as RuntimeInstance
 
-async function mount(agents: RuntimeInstance[], calls: string[]) {
+async function mount(
+  agents: RuntimeInstance[],
+  calls: string[],
+  update?: { version?: string; updating: boolean; open: () => void },
+) {
   const dom = new Window()
   const values = {
     window: dom,
@@ -62,6 +66,7 @@ async function mount(agents: RuntimeInstance[], calls: string[]) {
         on: true,
         device,
         agents,
+        update,
         onSelect: (id: string) => calls.push(`select ${id}`),
         onSignIn: (id: string) => calls.push(`signIn ${id}`),
         onClose: () => {},
@@ -130,6 +135,42 @@ test('a computer without readings says why instead of showing empty bars as live
 
   try {
     assert.match(text(container), /Waiting for metrics/)
+  } finally {
+    await unmount()
+  }
+})
+
+for (const [name, version, label] of [
+  ['a Nuphos update', '2.0.0', 'Update to v2.0.0'],
+  ['a CLI-only update', undefined, 'Software…'],
+] as const) {
+  test(`${name} is offered as a button that opens it`, async () => {
+    const calls: string[] = []
+    const { container, unmount } = await mount([], calls, {
+      version,
+      updating: false,
+      open: () => calls.push('open'),
+    })
+
+    try {
+      const button = [...container.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent === label,
+      )
+
+      assert.match(text(container), /Update available/)
+      await act(() => button?.click())
+      assert.deepEqual(calls, ['open'])
+    } finally {
+      await unmount()
+    }
+  })
+}
+
+test('a computer with nothing to update offers no update', async () => {
+  const { container, unmount } = await mount([], [])
+
+  try {
+    assert.doesNotMatch(text(container), /Update|Software/)
   } finally {
     await unmount()
   }
