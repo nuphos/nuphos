@@ -21,12 +21,8 @@ struct CloudOnboardingTour<More: View>: View {
     @State private var started = false
     @State private var deviceTopInset: CGFloat = 60
     @State private var landscape = false
-    @State private var recorded = OnboardingEvents()
     @AppStorage("onboarding.toolPicks") private var toolPicks = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The offline tour sends nothing.
-    private var events: OnboardingEvents? { session == nil ? nil : recorded }
 
     init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in }) {
         self.more = more
@@ -65,46 +61,31 @@ struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder private var tour: some View {
         if claimed {
             NavigationStack {
-                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks, events: events)
+                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
                     .modifier(TourChrome(more: more))
             }
         } else {
             NavigationStack(path: $path) {
-                tourPage(.bots) { animate, done in
-                    AppDemoPage(animate: animate, done: done) {
-                        events?.completed(.bots)
-                        path.append(.computer)
-                    }
+                tourPage(0) { animate, done in
+                    AppDemoPage(animate: animate, done: done) { path.append(.computer) }
                 }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .computer:
-                        tourPage(.computer) { animate, done in
-                            ComputerPage(animate: animate, done: done) {
-                                events?.completed(.computer)
-                                path.append(.tools)
-                            }
+                        tourPage(1) { animate, done in
+                            ComputerPage(animate: animate, done: done) { path.append(.tools) }
                         }
                     case .tools:
-                        tourPage(.tools) { animate, done in
-                            ToolsPage(animate: animate, done: done, picks: $toolPicks) {
-                                if toolPicks.isEmpty { events?.skipped(.tools) } else { events?.completed(.tools) }
-                                path.append(.notifications)
-                            }
+                        tourPage(2) { animate, done in
+                            ToolsPage(animate: animate, done: done, picks: $toolPicks) { path.append(.notifications) }
                         }
                     case .notifications:
-                        tourPage(.notifications) { animate, done in
-                            NotificationsPage(animate: animate, done: done, later: {
-                                events?.skipped(.notifications)
-                                path.append(.claim)
-                            }) {
-                                events?.completed(.notifications)
-                                path.append(.claim)
-                            }
+                        tourPage(3) { animate, done in
+                            NotificationsPage(animate: animate, done: done) { path.append(.claim) }
                         }
                     case .claim:
-                        tourPage(.claim) { animate, done in
-                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks, events: events)
+                        tourPage(4) { animate, done in
+                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
                         }
                     }
                 }
@@ -114,11 +95,10 @@ struct CloudOnboardingTour<More: View>: View {
 
     /// A page plays its animation every time it is shown, coming back to it included.
     private func tourPage<Content: View>(
-        _ step: OnboardingEvents.Step, @ViewBuilder content: (Bool, @escaping () -> Void) -> Content
+        _ index: Int, @ViewBuilder content: (Bool, @escaping () -> Void) -> Content
     ) -> some View {
         Replay(content: content(!reduceMotion, {}))
             .modifier(TourChrome(more: more))
-            .onAppear { events?.viewed(step) }
     }
 }
 
@@ -981,7 +961,6 @@ private struct NotificationsPage: View {
 
     let animate: Bool
     let done: () -> Void
-    let later: () -> Void
     let next: () -> Void
 
     @State private var activity = false
@@ -1045,7 +1024,7 @@ private struct NotificationsPage: View {
                             .multilineTextAlignment(.center)
                     }
                     HStack(spacing: 12) {
-                        Button(action: later) {
+                        Button(action: next) {
                             Text("Later").font(.body.weight(.semibold)).frame(width: 96, height: 48)
                                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
                                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).strokeBorder(Theme.muted.opacity(0.2)))
@@ -1233,7 +1212,6 @@ private struct ClaimFlow: View {
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
     var toolPicks = ""
-    var events: OnboardingEvents?
 
     @State private var face = ""
     @State private var displayedSticker = ""
@@ -1409,8 +1387,6 @@ private struct ClaimFlow: View {
             // Still starting: into the app, and the computer keeps starting there.
             if slow && !ready { leave(); return }
             picking?.cancel()
-            events?.completed(.claim)
-            events?.viewed(.createBot)
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 leaving = false
                 slapped = true
@@ -1423,7 +1399,6 @@ private struct ClaimFlow: View {
     /// Skip never creates a workspace or a Bot.
     private func leave() {
         provisionTask?.cancel()
-        events?.skipped(.claim)
         skip()
     }
 
@@ -1655,7 +1630,6 @@ private struct ClaimFlow: View {
         } catch {
             guard !Task.isCancelled else { return }
             claimError = error.localizedDescription
-            events?.failed(.claim, error is ClaimFailure ? .noComputer : .init(error))
         }
     }
 
@@ -1720,17 +1694,12 @@ private struct ClaimFlow: View {
                     connectors: connectors
                 )
                 try Task.checkCancellation()
-                if session?.token == token {
-                    events?.completed(.createBot)
-                    events?.finished()
-                }
                 onOpenBot(target)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
                 createError = error.localizedDescription
-                if session?.token == token { events?.failed(.createBot, .init(error)) }
             }
         }
     }
