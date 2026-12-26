@@ -36,7 +36,7 @@ export type AgentHttpProductEvent =
   | AgentSetupRequiredEvent
   | { type: 'conversation-busy'; message: string }
   | { type: 'runtime-not-ready'; message: string }
-  | { type: 'queued'; message: string; waitingFor?: string }
+  | { type: 'queued' }
 
 // Setup and busy states have dedicated UI; other failures retain diagnostics.
 export function agentHttpProductEvent(error: {
@@ -65,9 +65,9 @@ export function agentHttpProductEvent(error: {
   if (code === 'runtime_not_accepting_message') {
     return { type: 'runtime-not-ready', message }
   }
-  // The runtime refused the start and the server put the message back in its queue.
+  // The message waits in the server queue. No text goes with it: that would announce an approval.
   if (code === 'message_queued') {
-    return { type: 'queued', message }
+    return { type: 'queued' }
   }
 
   return null

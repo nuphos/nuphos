@@ -159,6 +159,30 @@ test('a runtime refusal in an error frame parks the message like the HTTP refusa
   ])
 })
 
+test('a resume that finds its message queued shows it in the queue, without a notice', async () => {
+  const emitted: unknown[] = []
+  const result = await consumeChatStream(
+    {
+      streamId: 'stream-1',
+      sessionId: 'session-1',
+      explicitResume: false,
+      signal: new AbortController().signal,
+      state: createChatStreamState(0),
+      emit: (event) => emitted.push(event),
+      noteFirstFrame: () => {},
+    },
+    sse({
+      type: 'error',
+      errorCode: 'message_queued',
+      errorText: 'Your message waits for the turn ahead',
+    }),
+    true,
+  )
+
+  assert.deepEqual(result, { kind: 'stop' })
+  assert.deepEqual(emitted, [{ type: 'queued' }])
+})
+
 test('ordinary internal errors remain eligible for the existing fresh-retry policy', async () => {
   const result = await consumeChatStream(
     {
