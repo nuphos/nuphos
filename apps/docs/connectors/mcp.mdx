@@ -198,9 +198,9 @@ or **Browser sign-in** (there is no stdio transport):
   see or select static-header servers; an Admin's Task with **All** selected in
   its **Credentials** picker can use them right away. Both the person who sends
   the message and the owner of the conversation must be Admins. This is checked
-  each time the server is used. If either is not an Admin, the server does not
-  work in that conversation. You may not see a notice, so if its tools are
-  missing, check both people's roles.
+  each time the server is used; if either is not an Admin, the agent cannot use
+  the server. You may not see a notice, so if its tools are missing or refused,
+  check both people's roles.
 - **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
   URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
   Registration, with optional **Advanced** Client ID, Client secret, and
