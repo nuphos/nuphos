@@ -6,6 +6,7 @@ import { act, createElement } from 'react'
 
 const PHOTO = 'https://lh3.googleusercontent.com/a/photo'
 const faces: unknown[][] = []
+const renames: unknown[][] = []
 let refuse = false
 let cropErrors = 0
 
@@ -20,7 +21,11 @@ mock.module('../../api', () => ({
 
       return { avatar: PHOTO }
     },
-    agentRenameConversation: async (...args: unknown[]) => ({ title: args[1] }),
+    agentRenameConversation: async (...args: unknown[]) => {
+      renames.push(args)
+
+      return { title: args[1] }
+    },
     openSessionDesktop: async () => {},
   },
 }))
@@ -202,6 +207,38 @@ test('a failed upload is left to the crop dialog, and a good one is applied', as
     await press('#save-photo')
     assert.equal(find('#save-photo'), null)
     assert.equal(agentAvatarPick('upload'), PHOTO)
+  } finally {
+    await unmount()
+  }
+})
+
+test('renaming a photo Bot keeps its photo', async () => {
+  receiveAgentAvatars([{ sessionId: 'renamed', avatar: PHOTO }], Date.now())
+  const unmount = await mount('renamed')
+
+  try {
+    await press('[aria-label="Edit"]')
+    const input = find('input[aria-label="Name"]') as HTMLInputElement | null
+
+    assert.ok(input)
+    const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set
+
+    await act(async () => {
+      input.focus()
+      setValue?.call(input, 'Dot')
+      input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
+      await settle()
+    })
+    await act(async () => {
+      input.blur()
+      await settle()
+    })
+
+    assert.equal(renames.length, 1)
+    assert.ok(renames[0]?.includes('Dot'))
+    assert.deepEqual(faces, [])
+    assert.equal(agentAvatarPick('renamed'), PHOTO)
+    assert.ok(find(`img[src="${PHOTO}"]`))
   } finally {
     await unmount()
   }
