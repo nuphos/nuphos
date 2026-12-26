@@ -50,9 +50,6 @@ export type Shape = {
 }
 
 export type TokenShape = Shape & {
-  /**
-   * How one still arriving ends a text; null when `arriving.ts` looks for it itself, or when only
-   * what follows the token tells it apart.
-   */
+  /** How one still arriving ends a text; null when `arriving.ts` looks for it itself. */
   arriving: ArrivingToken | null
 }

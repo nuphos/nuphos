@@ -67,6 +67,20 @@ function streamed(text: string, at: number): string {
   return shown
 }
 
+/** What comes out of `text` streamed `size` characters at a time. */
+function chunked(text: string, size: number): string {
+  let shown = ''
+  const live = redactStreamedUpdates((update: OpenAbSessionUpdate) => {
+    if (update.kind === 'text') shown += update.text
+  })
+
+  for (let at = 0; at < text.length; at += size)
+    live.deliver({ kind: 'text', text: text.slice(at, at + size) })
+  live.flush()
+
+  return shown
+}
+
 describe.each(KEYS)('a %s key (%#)', (kind, key) => {
   const text = `use ${key} now`
   const redacted = `use [REDACTED:${kind}] now`
@@ -122,4 +136,10 @@ test('a hex token used as the user of a git URL is redacted', async () => {
 
   expect(await redactTokenShapes(url(hex(40)))).toBe(url('[REDACTED:github-token]'))
   expect(redactTokenShapesSync(url(hex(40)))).toBe(url('[REDACTED:github-token]'))
+
+  const text = `see ${url(hex(40))} now`
+  const redacted = `see ${url('[REDACTED:github-token]')} now`
+
+  for (let at = 1; at < text.length; at++) expect(streamed(text, at)).toBe(redacted)
+  for (let size = 1; size <= 8; size++) expect(chunked(text, size)).toBe(redacted)
 })

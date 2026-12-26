@@ -93,6 +93,10 @@ export const PROVIDER_SHAPES: TokenShape[] = [
   {
     kind: 'github-token',
     pattern: atTokenStart(/[0-9a-f]{40}(?=:x-oauth-basic@)/dg),
-    arriving: null,
+    // Hex right after `://` is held until what follows shows whether it is one.
+    arriving: {
+      source: `(?<=://)(?:[0-9a-f]{40}(?:${opened([':x-oauth-basic'], '', 1)})?|[0-9a-f]{1,39})`,
+      body: '[0-9a-z:-]',
+    },
   },
 ]
