@@ -233,14 +233,15 @@ async function promptTurn(args: {
 
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
+    const putBack: (() => Promise<unknown>)[] = []
     // The lead ends with the current message's header, nearest its words.
     const lead = [
       attachments.length
         ? 'Attached files are already on this runtime. Use your native image/file reading tools to inspect them before answering.'
         : '',
-      await retractedPrompt(session, fresh),
+      await retractedPrompt(session, fresh, putBack),
       session.endpoint.provider === 'codex' ? '' : update.text,
-      await backgroundWorkPrompt(session, fresh, args),
+      await backgroundWorkPrompt(session, fresh, args, putBack),
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -283,11 +284,9 @@ async function promptTurn(args: {
         lead,
       )
       .catch(async (error: unknown) => {
-        throw await promptFailure(error, session, nextContext.runtime.defaults)
+        throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })
-      .finally(() => {
-        text.flush()
-      })
+      .finally(() => text.flush())
 
     return { stopReason: await settledTurn(client, session, result, text.last()) }
   } finally {
