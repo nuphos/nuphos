@@ -8,6 +8,8 @@ import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.CredentialCatalog
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
+import ai.nuphos.android.model.TeamDirectoryEnvelope
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.model.TeamMembersEnvelope
 import ai.nuphos.android.model.TeamsEnvelope
@@ -74,6 +76,10 @@ object NuphosApi {
         val query = if (includeRemoved) listOf("includeRemoved" to "true") else emptyList()
         return get<TeamMembersEnvelope>("teams/$teamId/members", token, query, timeoutSeconds = 20).members
     }
+
+    /** The team's people with the Bots they may be reached through; a teammate's private Bot is not in it. */
+    suspend fun teamDirectory(token: String, teamId: String): List<TeamDirectoryMember> =
+        get<TeamDirectoryEnvelope>("agent/team-directory", token, listOf("teamId" to teamId), timeoutSeconds = 20).members
 
     suspend fun conversations(
         token: String,

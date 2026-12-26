@@ -6,10 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ai.nuphos.android.R
 import ai.nuphos.android.data.BotActions
+import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.SessionAccess
 import ai.nuphos.android.data.SessionSharingApi
 import ai.nuphos.android.data.SharingTransport
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
+import ai.nuphos.android.model.TeammateBot
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -19,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 class ChannelMembers(private val transport: Transport, private val viewerId: String?, private val ownerId: () -> String? = { null }) {
     /** The chat's sharing routes, and its Bots'. */
     interface Transport : SharingTransport {
+        suspend fun directory(): List<TeamDirectoryMember>
         suspend fun addBot(botId: String)
         suspend fun removeBot(botId: String)
     }
@@ -26,6 +30,7 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
     /** The real routes; a Bot added or removed is read back into the open chat. */
     class Api(private val token: String, private val team: String, private val session: ChannelSession) :
         Transport, SharingTransport by SessionSharingApi(token, team, session.channelId) {
+        override suspend fun directory() = NuphosApi.teamDirectory(token, team)
         override suspend fun addBot(botId: String) { BotActions.addBot(token, team, session.channelId, botId); session.refresh(force = true) }
         override suspend fun removeBot(botId: String) { BotActions.removeBot(token, team, session.channelId, botId); session.refresh(force = true) }
     }
@@ -41,6 +46,8 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
     val heir get() = if (isOwner) people.firstOrNull { !it.isOwner } else null
     /** Nobody else is in it, so leaving archives it. */
     val last get() = people.none { it.id != viewerId }
+    /** Teammates' public Bots, whether or not they are in the chat already. */
+    var teammateBots by mutableStateOf<List<TeammateBot>>(emptyList()); private set
     var failure by mutableStateOf<Failure?>(null); private set
     var busy by mutableStateOf(false); private set
     var left by mutableStateOf(false); private set
@@ -51,6 +58,9 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
         sharing.load()
         failure = if (sharing.access == null) Failure(R.string.chats_members_load_failed) { load() } else null
     }
+
+    /** Read each time Members opens; a failed read keeps the last one, and the viewer's own Bots can still be added. */
+    suspend fun loadTeammateBots() { TeammateBot.read(viewerId, transport::directory)?.let { teammateBots = it } }
 
     suspend fun addBot(botId: String): Unit = attempt(R.string.chats_members_add_bot_failed, { addBot(botId) }) { transport.addBot(botId); true }
     suspend fun removeBot(botId: String): Unit = attempt(R.string.chats_members_remove_failed, { removeBot(botId) }) { transport.removeBot(botId); true }
