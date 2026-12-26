@@ -21369,7 +21369,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加载两步验证。%@"
+            "value" : "无法加载双重验证。%@"
           }
         },
         "zh-Hant" : {
@@ -25497,7 +25497,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入你在开启两步验证时保存的任一恢复码。"
+            "value" : "输入你在开启双重验证时保存的任一恢复码。"
           }
         },
         "zh-Hant" : {
