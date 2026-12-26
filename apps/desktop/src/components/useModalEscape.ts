@@ -9,9 +9,12 @@ export function useModalEscape(
   panelRef: RefObject<HTMLElement | null>,
 ) {
   useEffect(() => {
-    if (!open || !onClose) return
+    if (!open) return
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
+      // Tells listeners further out, such as the Settings page, that a dialog takes this Escape,
+      // also while a closing dialog is still on top.
+      e.preventDefault()
       // A modal opened over this one (a bind dialog, a confirm over Connectors) takes Escape for
       // itself; only the topmost layer closes. Toasts are non-modal alert dialogs and don't count.
       const dialogs = document.querySelectorAll(
