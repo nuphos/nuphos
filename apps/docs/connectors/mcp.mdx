@@ -139,6 +139,9 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | `nuphos_capabilities` | Shows what the team's runtime and Nuphos can do. |
 | `nuphos_webhooks` | Lists, creates, changes, deletes or tests team webhooks. Admins only. |
 
+In an end-to-end encrypted team, Nuphos refuses a prompt sent with
+`nuphos_ask`, because MCP clients don't encrypt it.
+
 To follow a long Task without waiting on one request:
 
 1. Call `nuphos_list_runtimes` and pick one that's available.
