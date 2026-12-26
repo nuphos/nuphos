@@ -72,6 +72,14 @@ function scanQuoted(value: string, start: number, opening: string) {
   return { end, closed: false }
 }
 
+function unquotedEnd(value: string, start: number) {
+  let end = start
+
+  while (end < value.length && !/[\s"',;&}\]]/.test(value[end])) end += 1
+
+  return end
+}
+
 function redactSecretAssignments(value: string): string {
   let output = ''
   let copiedUntil = 0
@@ -86,7 +94,7 @@ function redactSecretAssignments(value: string): string {
 
     OPENING_QUOTE.lastIndex = valueStart
     const opening = OPENING_QUOTE.exec(value)?.[0]
-    let valueEnd = valueStart
+    let valueEnd: number
     let replacement = '[redacted]'
 
     if (opening) {
@@ -95,7 +103,10 @@ function redactSecretAssignments(value: string): string {
       valueEnd = quoted.end
       replacement = `${opening}[redacted]${quoted.closed ? opening : ''}`
     } else {
-      while (valueEnd < value.length && !/[\s"',;&}\]]/.test(value[valueEnd])) valueEnd += 1
+      // An unquoted value stops at a quote or a space, so inside hidden text it adds
+      // nothing, and reading it again would take quadratic time.
+      if (valueStart < copiedUntil) continue
+      valueEnd = unquotedEnd(value, valueStart)
       if (valueEnd === valueStart) continue
     }
 

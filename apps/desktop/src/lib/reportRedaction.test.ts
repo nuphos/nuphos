@@ -296,3 +296,10 @@ test('a cut off encoded value ends where the string around it ends', () => {
     )
   }
 })
+
+test('a long run of assignments is redacted in linear time', () => {
+  const started = performance.now()
+
+  assert.equal(sanitizeReportText('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
+  assert.ok(performance.now() - started < 2_000)
+})
