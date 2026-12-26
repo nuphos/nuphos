@@ -28,6 +28,7 @@ const tab = (): Tab =>
 function sideSend(ev: Record<string, unknown>): Tab {
   let tabs = [tab()]
   const ctx = {
+    streamOwnersRef: { current: new Map() },
     tabsRef: { current: tabs },
     setTabs: (next: Tab[] | ((prev: Tab[]) => Tab[])) => {
       tabs = typeof next === 'function' ? next(tabs) : next
@@ -51,7 +52,7 @@ test('a refused side send stays in the strip with the reason', () => {
 })
 
 // #8240: the tab sent it as its own turn, then attached to another client's turn.
-test('a queued message leaves the transcript of a tab that now shows another turn', () => {
+function leftSend(ev: Record<string, unknown>, shownBefore = false): Tab[] {
   const shown = {
     ...tab(),
     messages: [{ id: 'earlier' }, { id: 'mine' }],
@@ -59,6 +60,9 @@ test('a queued message leaves the transcript of a tab that now shows another tur
   } as unknown as Tab
   let tabs = [shown, { ...tab(), id: 'tab-2' }]
   const ctx = {
+    streamOwnersRef: {
+      current: new Map(shownBefore ? [['left', { sessionId: 'session-1' }]] : []),
+    },
     tabsRef: { current: tabs },
     setTabs: (next: (prev: Tab[]) => Tab[]) => {
       tabs = next(tabs)
@@ -66,18 +70,45 @@ test('a queued message leaves the transcript of a tab that now shows another tur
   }
 
   rememberDispatchedDraft('left', { id: 'mine', text: 'Check the logs', filePaths: [] })
-  followSideSend(ctx as never, 'left', { type: 'queued' })
+  followSideSend(ctx as never, 'left', ev)
 
-  assert.deepEqual(
-    waitingMessages(tabs[0]).map((item) => item.text),
-    ['Check the logs'],
-  )
-  assert.deepEqual(
-    tabs[0].messages.map((message) => message.id),
-    ['earlier'],
-  )
   assert.equal(tabs[0].streamId, 'running')
   assert.deepEqual(tabs[1], { ...tab(), id: 'tab-2' })
+
+  return tabs
+}
+
+const messageIds = (t: Tab) => t.messages.map((message) => message.id)
+
+test('a queued message leaves the transcript of a tab that now shows another turn', () => {
+  const [shown] = leftSend({ type: 'queued' })
+
+  assert.deepEqual(waitingMessages(shown), [{ id: 'mine', text: 'Check the logs', filePaths: [] }])
+  assert.deepEqual(messageIds(shown), ['earlier'])
+})
+
+for (const [ev, reason] of [
+  [{ type: 'error', error: 'Message is too large' }, 'Message is too large'],
+  [{ type: 'agent-setup-required', message: 'Sign the agent in first' }, 'Sign the agent in first'],
+  [{ type: 'runtime-not-ready' }, "The runtime isn't ready yet"],
+  [{ type: 'aborted' }, 'Your message was not sent'],
+] as const) {
+  test(`a send refused with ${ev.type} is kept with the reason behind another turn`, () => {
+    const [shown] = leftSend(ev)
+
+    assert.deepEqual(
+      waitingMessages(shown).map((item) => [item.text, item.failed]),
+      [['Check the logs', reason]],
+    )
+    assert.deepEqual(messageIds(shown), ['earlier'])
+  })
+}
+
+test('a message whose turn already ran is not marked as not sent', () => {
+  const [shown] = leftSend({ type: 'error', error: 'Connection lost' }, true)
+
+  assert.deepEqual(waitingMessages(shown), [])
+  assert.deepEqual(messageIds(shown), ['earlier', 'mine'])
 })
 
 test('a side send that is not ready still names a reason', () => {
