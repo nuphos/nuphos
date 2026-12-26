@@ -1,3 +1,1 @@
-Feature: Team switching now lives in the Account sheet, and your avatar sits at the top left of the home screen.
-
-Fix: Two-factor sign-in shows a clear error for a wrong code and explains what to type for a recovery code.
+Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries. If no picture arrives, it says the computer isn't responding, and you can try again.

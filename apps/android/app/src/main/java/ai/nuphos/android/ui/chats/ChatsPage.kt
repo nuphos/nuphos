@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ChatFace
@@ -99,11 +101,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         pinRetry = row to pinned
         scope.launch { store.setPinned(row, pinned) }
     }
-    if (store.pinActionFailed) AlertDialog(
+    if (store.pinActionFailed) NuphosAlertDialog(
         onDismissRequest = store::clearPinActionError,
         text = { Text(stringResource(R.string.shell_action_failed)) },
-        dismissButton = { TextButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
-        confirmButton = { TextButton(onClick = {
+        dismissButton = { NuphosDialogButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
+        confirmButton = { NuphosDialogButton(onClick = {
             store.clearPinActionError()
             pinRetry?.let { (row, pinned) -> pin(row, pinned) }
         }) { Text(stringResource(R.string.try_again)) } },
@@ -125,10 +127,10 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         scope.launch { store.unlinkParent(bot); if (store.unlinkError != null) unlinkFailed = bot }
     }
     unlinkFailed?.let { target ->
-        AlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
+        NuphosAlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
             title = { Text(stringResource(R.string.agent_action_failed)) }, text = { Text(store.unlinkError.orEmpty()) },
-            dismissButton = { TextButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
+            dismissButton = { NuphosDialogButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
     }
     val labels = BotActionLabels(
         archive = stringResource(R.string.agent_archive), turnIntoTask = stringResource(R.string.agent_turn_into_task),
@@ -156,11 +158,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         }
     }
     store.botChatError?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { store.clearBotChatError() },
             text = { Text(message) },
-            dismissButton = { TextButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = {
+            dismissButton = { NuphosDialogButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = {
                 val botId = store.botChatFailedId
                 store.clearBotChatError()
                 botId?.let(::openBot)

@@ -7,7 +7,7 @@ import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useByosGcpWif } from '@/lib/test/doubles/byos-gcp-wif'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 useByosGcp({
   impersonateSa: async () => ({ getAccessToken: async () => ({ token: 'test-token' }) }),
@@ -41,7 +41,7 @@ const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', 'admin-user')
   c.set('teamRole', 'ADMINISTRATOR')
   await next()

@@ -1,9 +1,9 @@
-import { BOT_AVATARS, botAvatarName } from '../../../lib/botAvatars'
+import { DERIVED_BOT_AVATARS, botAvatarName, botAvatarSrc } from '../../../lib/botAvatars'
 
-/** Every face, by name ("09-frida"), in the order the picker shows them. */
-export const FACES = BOT_AVATARS.map(botAvatarName)
+/** The faces a Bot can start with, by name ("09-frida"). */
+export const FACES = DERIVED_BOT_AVATARS.map(botAvatarName)
 
-export const faceSrc = (face: string) => `/bot-avatars/${face}.svg`
+export const faceSrc = (face: string) => botAvatarSrc(`${face}.svg`)
 
 /** A face for anyone who did not pick one; only for looks, so any spread will do. */
 export function randomFace(): string {

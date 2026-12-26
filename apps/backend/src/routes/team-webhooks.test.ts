@@ -128,11 +128,15 @@ describe('team webhooks routes', () => {
     const listed = (await (await call('GET', '')).json()) as {
       webhooks: Doc[]
       events: string[]
+      allEvents: string[]
     }
 
     expect(listed.webhooks[0]).toMatchObject({ headers: ['Authorization'], enabled: true })
     expect(JSON.stringify(listed)).not.toContain('s3cret')
     expect(listed.events).toContain('task.reported')
+    // Desktop v0.177.0 and older crash on an event they have no label for.
+    expect(listed.events).not.toContain('session.started')
+    expect(listed.allEvents).toContain('session.started')
   })
 
   test.each([
@@ -144,6 +148,17 @@ describe('team webhooks routes', () => {
     ['an unknown event', { events: ['session.created'] }],
   ])('rejects %s', async (_label, patch) => {
     expect((await call('POST', '', { ...valid, ...patch })).status).toBe(400)
+  })
+
+  test('an update can subscribe to session.started, which the listed `events` omit', async () => {
+    const id = await create()
+
+    expect((await call('PATCH', `/${id}`, { events: ['session.started'] })).status).toBe(200)
+    expect(stored().events).toEqual(['session.started'])
+
+    const listed = (await (await call('GET', '')).json()) as { webhooks: Doc[] }
+
+    expect(listed.webhooks[0]).toMatchObject({ events: ['session.started'] })
   })
 
   test('an update keeps a header value that was not re-entered', async () => {

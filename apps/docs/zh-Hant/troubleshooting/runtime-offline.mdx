@@ -111,7 +111,12 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
 
 <AccordionGroup>
   <Accordion title="在你的筆電上">
-    Nuphos App 會從你終端機的 shell 讀取這些設定。把它們加進 shell 的啟動檔，例如 `~/.zshrc`：
+    Nuphos App 會使用系統設定裡的 HTTP 或 HTTPS proxy，不必再設定一次。遇到下列情況才需要自己設定 proxy：
+
+    - 系統設定用的是 SOCKS proxy，這裡不支援。
+    - Nuphos 工具要走另一個 proxy。只要 shell 設了 proxy，就會改用 shell 的，不用系統設定的。
+
+    App 會從你終端機的 shell 讀取這些變數。把需要的加進 shell 的啟動檔，例如 `~/.zshrc`：
 
     ```bash
     export HTTPS_PROXY=http://proxy.example.com:3128

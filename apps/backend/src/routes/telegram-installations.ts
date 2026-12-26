@@ -22,13 +22,14 @@ import {
 import { withRegistration } from '@/lib/telegram/registration'
 import { telegramBots, telegramChats } from '@/lib/telegram/store'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TelegramChat } from '@/lib/telegram/store'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { MiddlewareHandler } from 'hono'
 
 // A team binds one Telegram bot, made with @BotFather, and connects its group chats.
-export const telegramInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter('/teams/:teamId/telegram', new Hono<{ Variables: TeamAuthVariables }>())
 
 // A bot token looks like 123456789:AA… (numeric id, colon, 35 URL-safe characters).
 const TOKEN_RE = /^\d{5,}:[\w-]{30,}$/
@@ -49,7 +50,7 @@ function chatIdParam(raw: string): TelegramChat['_id'] {
   return parseObjectId(raw, 'chatId')
 }
 
-telegramInstallationsRoutes.get('/', async (c) => {
+router.handle('teams.telegram.list', async (c) => {
   const teamId = c.get('teamId')
   const bot = await getTelegramBotForTeam(teamId)
 
@@ -64,8 +65,8 @@ const serializeRegistration: MiddlewareHandler<{ Variables: TeamAuthVariables }>
 
 // Bind (or replace) the team's bot with a BotFather token. Telegram proves the
 // token by answering getMe; the webhook secret is made here and never shown.
-telegramInstallationsRoutes.put(
-  '/',
+router.handle(
+  'teams.telegram.put',
   requireTeamRole('ADMINISTRATOR'),
   serializeRegistration,
   async (c) => {
@@ -149,8 +150,8 @@ telegramInstallationsRoutes.put(
   },
 )
 
-telegramInstallationsRoutes.delete(
-  '/',
+router.handle(
+  'teams.telegram.delete',
   requireTeamRole('ADMINISTRATOR'),
   serializeRegistration,
   async (c) => {
@@ -176,8 +177,8 @@ async function dropTelegramChats(botId: string): Promise<void> {
 
 // Connect a chat the bot was added to: its Bots then read and post there. A forum
 // topic is connected on its own with `threadId`; without it the whole chat is.
-telegramInstallationsRoutes.put(
-  '/chats/:chatId',
+router.handle(
+  'teams.telegram.chats.put',
   requireTeamRole('ADMINISTRATOR'),
   serializeRegistration,
   async (c) => {
@@ -194,8 +195,8 @@ telegramInstallationsRoutes.put(
   },
 )
 
-telegramInstallationsRoutes.delete(
-  '/chats/:chatId',
+router.handle(
+  'teams.telegram.chats.delete',
   requireTeamRole('ADMINISTRATOR'),
   serializeRegistration,
   async (c) => {
@@ -217,7 +218,7 @@ telegramInstallationsRoutes.delete(
 )
 
 // A connected chat answers with one Bot, its owner's choice (as a Slack channel does).
-telegramInstallationsRoutes.post('/chats/:chatId/bots', serializeRegistration, async (c) => {
+router.handle('teams.telegram.chats.bots.create', serializeRegistration, async (c) => {
   const teamId = c.get('teamId')
   const userId = c.get('userId')
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
@@ -239,3 +240,5 @@ telegramInstallationsRoutes.post('/chats/:chatId/bots', serializeRegistration, a
 
   return c.json({ chat: chatView(chat) })
 })
+
+export const telegramInstallationsRoutes = router.mount()

@@ -26,7 +26,8 @@ import { teamByosBindings } from '@/models'
 import { mapSonarqubeError, sonarqubePublicView } from '@/routes/sonarqube-integrations/shared'
 
 import type { SonarqubeIntegrationVariables } from '@/middleware/auth'
-import type { Context, Hono } from 'hono'
+import type { SonarqubeIntegrationRouter } from '@/routes/sonarqube-integrations/router'
+import type { Context } from 'hono'
 
 const projectKey = z.string().trim().min(1).max(400)
 const scopeShape = {
@@ -48,15 +49,13 @@ const pageSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(500).default(100),
 })
 
-export function registerSonarqubeScopedRoutes(
-  scoped: Hono<{ Variables: SonarqubeIntegrationVariables }>,
-) {
-  scoped.get('/', requireSonarqubeMemberAccess(), (c) =>
+export function registerSonarqubeScopedRoutes(router: SonarqubeIntegrationRouter): void {
+  router.handle('teams.sonarqubeIntegrations.get', requireSonarqubeMemberAccess(), (c) =>
     c.json(sonarqubePublicView(c.get('sonarqubeBinding'), c)),
   )
 
-  scoped.delete(
-    '/',
+  router.handle(
+    'teams.sonarqubeIntegrations.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('sonarqubeAccess'),
     async (c) => {
@@ -79,8 +78,8 @@ export function registerSonarqubeScopedRoutes(
     },
   )
 
-  scoped.get(
-    '/projects',
+  router.handle(
+    'teams.sonarqubeIntegrations.projects.list',
     requireSonarqubeMemberAccess(),
     zv(
       'query',
@@ -103,8 +102,8 @@ export function registerSonarqubeScopedRoutes(
     },
   )
 
-  scoped.get(
-    '/issues',
+  router.handle(
+    'teams.sonarqubeIntegrations.issues.list',
     requireSonarqubeMemberAccess(),
     zv(
       'query',
@@ -131,8 +130,8 @@ export function registerSonarqubeScopedRoutes(
     },
   )
 
-  scoped.get(
-    '/hotspots',
+  router.handle(
+    'teams.sonarqubeIntegrations.hotspots.list',
     requireSonarqubeMemberAccess(),
     zv(
       'query',
@@ -157,30 +156,38 @@ export function registerSonarqubeScopedRoutes(
     },
   )
 
-  scoped.get('/quality-gate', requireSonarqubeMemberAccess(), zv('query', scopeSchema), async (c) =>
-    c.json(
-      await getSonarqubeQualityGate(
-        credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
-        c.req.valid('query'),
-      ).catch((err: unknown) => {
-        throw mapSonarqubeError(err)
-      }),
-    ),
+  router.handle(
+    'teams.sonarqubeIntegrations.qualityGate.list',
+    requireSonarqubeMemberAccess(),
+    zv('query', scopeSchema),
+    async (c) =>
+      c.json(
+        await getSonarqubeQualityGate(
+          credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
+          c.req.valid('query'),
+        ).catch((err: unknown) => {
+          throw mapSonarqubeError(err)
+        }),
+      ),
   )
 
-  scoped.get('/measures', requireSonarqubeMemberAccess(), zv('query', scopeSchema), async (c) =>
-    c.json(
-      await getSonarqubeMeasures(
-        credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
-        c.req.valid('query'),
-      ).catch((err: unknown) => {
-        throw mapSonarqubeError(err)
-      }),
-    ),
+  router.handle(
+    'teams.sonarqubeIntegrations.measures.list',
+    requireSonarqubeMemberAccess(),
+    zv('query', scopeSchema),
+    async (c) =>
+      c.json(
+        await getSonarqubeMeasures(
+          credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
+          c.req.valid('query'),
+        ).catch((err: unknown) => {
+          throw mapSonarqubeError(err)
+        }),
+      ),
   )
 
-  scoped.get(
-    '/analyses',
+  router.handle(
+    'teams.sonarqubeIntegrations.analyses.list',
     requireSonarqubeMemberAccess(),
     zv(
       'query',
@@ -203,32 +210,40 @@ export function registerSonarqubeScopedRoutes(
       ),
   )
 
-  scoped.get('/report', requireSonarqubeMemberAccess(), zv('query', scopeSchema), async (c) =>
-    c.json(
-      await getSonarqubeProjectReport(
-        credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
-        c.req.valid('query'),
-      ).catch((err: unknown) => {
-        throw mapSonarqubeError(err)
-      }),
-    ),
+  router.handle(
+    'teams.sonarqubeIntegrations.report.list',
+    requireSonarqubeMemberAccess(),
+    zv('query', scopeSchema),
+    async (c) =>
+      c.json(
+        await getSonarqubeProjectReport(
+          credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
+          c.req.valid('query'),
+        ).catch((err: unknown) => {
+          throw mapSonarqubeError(err)
+        }),
+      ),
   )
 
-  scoped.get('/tasks/:taskId', requireSonarqubeMemberAccess(), async (c) => {
-    const taskId = c.req.param('taskId')?.trim()
+  router.handle(
+    'teams.sonarqubeIntegrations.tasks.get',
+    requireSonarqubeMemberAccess(),
+    async (c) => {
+      const taskId = c.req.param('taskId')?.trim()
 
-    if (!taskId || taskId.length > 200)
-      throw new AppError(400, 'invalid_task_id', 'taskId is required')
+      if (!taskId || taskId.length > 200)
+        throw new AppError(400, 'invalid_task_id', 'taskId is required')
 
-    return c.json(
-      await getSonarqubeTask(
-        credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
-        taskId,
-      ).catch((err: unknown) => {
-        throw mapSonarqubeError(err)
-      }),
-    )
-  })
+      return c.json(
+        await getSonarqubeTask(
+          credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')),
+          taskId,
+        ).catch((err: unknown) => {
+          throw mapSonarqubeError(err)
+        }),
+      )
+    },
+  )
 
   const handleProxy = async (c: Context<{ Variables: SonarqubeIntegrationVariables }>) => {
     const pathname = new URL(c.req.url).pathname
@@ -256,11 +271,13 @@ export function registerSonarqubeScopedRoutes(
     })
   }
 
-  scoped.get('/proxy/*', requireSonarqubeMemberAccess(), handleProxy)
-  scoped.post(
-    '/proxy/*',
+  router.handle('teams.sonarqubeIntegrations.proxy.any.list', requireSonarqubeMemberAccess(), (c) =>
+    handleProxy(c),
+  )
+  router.handle(
+    'teams.sonarqubeIntegrations.proxy.any.create',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireSonarqubeMemberAccess(),
-    handleProxy,
+    (c) => handleProxy(c),
   )
 }

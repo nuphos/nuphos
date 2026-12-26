@@ -6,11 +6,15 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { userTeamSidebarFavorites } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { UserTeamSidebarFavorites } from '@/models'
 
-export const sidebarFavoritesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/favorites',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const favoriteSchema = z
   .object({
@@ -54,7 +58,7 @@ function serializeFavorites(doc: UserTeamSidebarFavorites | null) {
   }
 }
 
-sidebarFavoritesRoutes.get('/', async (c) => {
+router.handle('teams.favorites.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const userId = c.get('userId')
   const doc = await userTeamSidebarFavorites().findOne({ teamId, userId })
@@ -62,7 +66,7 @@ sidebarFavoritesRoutes.get('/', async (c) => {
   return c.json(serializeFavorites(doc))
 })
 
-sidebarFavoritesRoutes.put('/', zv('json', replaceSchema), async (c) => {
+router.handle('teams.favorites.put', zv('json', replaceSchema), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const userId = c.get('userId')
   const { entries, expectedRevision } = c.req.valid('json')
@@ -111,3 +115,5 @@ sidebarFavoritesRoutes.put('/', zv('json', replaceSchema), async (c) => {
 
   return c.json(serializeFavorites(saved))
 })
+
+export const sidebarFavoritesRoutes = router.mount()

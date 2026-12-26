@@ -28,9 +28,8 @@ import { loadDashboard, viewerOf, visibilityUpdate, WRITE_ROLES } from './access
 import { serializeDashboard, serializePanel } from './serialize'
 import { dashboardForView, dashboardViewSchema } from './view-range'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { DashboardsArea, DashboardsRouter } from './router'
 import type { NuphosDashboard, DashboardTimeRange } from '@/models'
-import type { Hono } from 'hono'
 
 // ---------------------------------------------------------------------------
 // Dashboards
@@ -97,10 +96,8 @@ const updateDashboardSchema = z.object({
     .optional(),
 })
 
-export function registerDashboardRoutes(
-  nuphosDashboardsRoutes: Hono<{ Variables: TeamAuthVariables }>,
-): void {
-  nuphosDashboardsRoutes.get('/', async (c) => {
+export function registerDashboardRoutes(router: DashboardsRouter, area: DashboardsArea): void {
+  router.handle(`teams.${area}.list`, async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const viewer = viewerOf(c)
     const admin = viewer.role === 'ADMINISTRATOR'
@@ -124,7 +121,7 @@ export function registerDashboardRoutes(
     })
   })
 
-  nuphosDashboardsRoutes.post('/', zv('json', createDashboardSchema), async (c) => {
+  router.handle(`teams.${area}.create`, zv('json', createDashboardSchema), async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const input = c.req.valid('json')
     const visibility = input.visibility ?? 'team'
@@ -151,7 +148,7 @@ export function registerDashboardRoutes(
     return c.json(serializeDashboard(doc), 201)
   })
 
-  nuphosDashboardsRoutes.get('/:dashboardId', zv('query', dashboardViewSchema), async (c) => {
+  router.handle(`teams.${area}.get`, zv('query', dashboardViewSchema), async (c) => {
     const viewer = viewerOf(c)
     const { teamId, dashboard, inTeam } = await loadDashboard(
       c.get('teamId'),
@@ -185,7 +182,7 @@ export function registerDashboardRoutes(
     })
   })
 
-  nuphosDashboardsRoutes.put('/:dashboardId', zv('json', updateDashboardSchema), async (c) => {
+  router.handle(`teams.${area}.put`, zv('json', updateDashboardSchema), async (c) => {
     const viewer = viewerOf(c)
     const { teamId, dashboard, inTeam } = await loadDashboard(
       c.get('teamId'),
@@ -245,7 +242,7 @@ export function registerDashboardRoutes(
     return c.json(serializeDashboard(updated))
   })
 
-  nuphosDashboardsRoutes.delete('/:dashboardId', async (c) => {
+  router.handle(`teams.${area}.delete`, async (c) => {
     const { teamId, dashboard } = await loadDashboard(
       c.get('teamId'),
       c.req.param('dashboardId'),

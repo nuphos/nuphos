@@ -396,6 +396,27 @@ test('a refused change keeps the backend’s reason through the read-back, and t
   assert.equal(sync.getSnapshot().data?.options[0].currentValue, 'high')
 })
 
+test('a runtime that turns the pick down shows the next step, not a server error', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const sync = new SessionConfigSync({
+    read: async () => ready('actual'),
+    write: async () => {
+      // The code picks the translated line; the backend's English is not shown as is.
+      throw backendRefusal('runtime_config_rejected', 'Sent in English by the backend.')
+    },
+  })
+
+  t.after(sync.start())
+  await flush()
+  await sync.select({ configId: 'model', value: 'other' })
+  await flush()
+  assert.equal(sync.getSnapshot().data?.options[0].currentValue, 'actual')
+  assert.equal(
+    sync.getSnapshot().writeError,
+    'The runtime did not accept this model setting. Check its model provider or start a new chat.',
+  )
+})
+
 test('a change that fails without a backend reason keeps the generic note', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const sync = new SessionConfigSync({

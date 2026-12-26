@@ -9,12 +9,13 @@ import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { allowDisconnect, disconnectBinding } from '@/middleware/auth/binding-disconnect'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
-import { registerBindingAccessRoutes } from './access-routes'
+import { handleBindingAccess } from './access-routes'
 import { disconnectDepartedMemberBindings } from './departing-member'
 import { appendCheckedBinding } from './environment-bindings'
 
-import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 import type { BindingAccess } from '@/models'
 import type { Context } from 'hono'
 
@@ -66,7 +67,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
   })
 
   test('a disconnect removes the binding while its list is the one it was allowed against', async () => {
-    const shared = role(listOf(['owner', 'teammate']))
+    const shared = role(listOf(['*']))
     const legacy = role()
     const team = await teamWith([shared, legacy])
 
@@ -82,7 +83,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
   })
 
   test('a disconnect is refused when its owner made the binding private in between', async () => {
-    const binding = role(listOf(['owner', 'teammate']))
+    const binding = role(listOf(['*']))
     const team = await teamWith([binding])
     const c = adminContext(team)
 
@@ -104,13 +105,24 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
     const app = new Hono<{ Variables: TeamAuthVariables }>()
 
     app.use('*', async (c, next) => {
-      c.set('teamId', team.toHexString())
+      c.set('teamId', team.toHexString() as VerifiedTeamId)
       c.set('userId', 'owner')
       c.set('teamRole', 'EDITOR')
       await next()
     })
     // The owner's edit was allowed against the shared list it read first.
-    registerBindingAccessRoutes(app, 'awsRoles', () => binding)
+    const router = createRouter(
+      '/teams/:teamId/aws-accounts/:accountId',
+      new Hono<{ Variables: TeamAuthVariables }>(),
+    )
+
+    handleBindingAccess(
+      router,
+      { get: 'teams.awsAccounts.access.list', put: 'teams.awsAccounts.access.put' },
+      'awsRoles',
+      () => binding,
+    )
+    app.route('/', router.mount())
     app.onError(errorHandler)
     await teamByosBindings().updateOne(
       { _id: team, 'awsRoles.id': binding.id },
@@ -166,6 +178,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
 
   test("a departing member's private bindings are disconnected, and nothing else", async () => {
     const theirs = role(listOf(['owner']))
+    // An older list naming others is private until retire-binding-member-lists
+    // shares it with the team, so it is left for that script, not disconnected.
     const sharedByThem = role(listOf(['owner', 'teammate']))
     const someoneElses = role(listOf(['teammate'], 'teammate'))
     const team = await teamWith([theirs, sharedByThem, someoneElses])

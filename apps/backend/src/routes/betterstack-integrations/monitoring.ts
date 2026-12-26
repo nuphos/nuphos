@@ -24,25 +24,26 @@ import {
 } from '@/routes/betterstack-integrations/shared'
 
 import type { BetterStackMonitorInput } from '@/lib/byos/betterstack'
-import type { BetterStackIntegrationVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { BetterStackIntegrationRouter } from '@/routes/betterstack-integrations/router'
 
-export function registerBetterStackMonitoringRoutes(
-  integrationScoped: Hono<{ Variables: BetterStackIntegrationVariables }>,
-) {
-  integrationScoped.get('/uptime/monitors', requireBetterStackMemberAccess(), async (c) => {
-    const uptimeApiToken = betterStackUptimeToken(c)
-    const monitors = await listBetterStackMonitors({
-      uptimeApiToken: requireUptimeToken(uptimeApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack monitors')
-    })
+export function registerBetterStackMonitoringRoutes(router: BetterStackIntegrationRouter): void {
+  router.handle(
+    'teams.betterstackIntegrations.uptime.monitors.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const uptimeApiToken = betterStackUptimeToken(c)
+      const monitors = await listBetterStackMonitors({
+        uptimeApiToken: requireUptimeToken(uptimeApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack monitors')
+      })
 
-    return c.json({ monitors })
-  })
+      return c.json({ monitors })
+    },
+  )
 
-  integrationScoped.post(
-    '/uptime/monitors',
+  router.handle(
+    'teams.betterstackIntegrations.uptime.monitors.create',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireBetterStackMemberAccess(),
     zv('json', createMonitorSchema),
@@ -59,8 +60,8 @@ export function registerBetterStackMonitoringRoutes(
     },
   )
 
-  integrationScoped.patch(
-    '/uptime/monitors/:monitorId',
+  router.handle(
+    'teams.betterstackIntegrations.uptime.monitors.update',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireBetterStackMemberAccess(),
     zv('json', monitorInputSchema),
@@ -78,8 +79,8 @@ export function registerBetterStackMonitoringRoutes(
     },
   )
 
-  integrationScoped.delete(
-    '/uptime/monitors/:monitorId',
+  router.handle(
+    'teams.betterstackIntegrations.uptime.monitors.delete',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireBetterStackMemberAccess(),
     async (c) => {
@@ -96,8 +97,8 @@ export function registerBetterStackMonitoringRoutes(
     },
   )
 
-  integrationScoped.delete(
-    '/uptime/heartbeats/:heartbeatId',
+  router.handle(
+    'teams.betterstackIntegrations.uptime.heartbeats.delete',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireBetterStackMemberAccess(),
     async (c) => {
@@ -114,63 +115,83 @@ export function registerBetterStackMonitoringRoutes(
     },
   )
 
-  integrationScoped.get('/uptime/heartbeats', requireBetterStackMemberAccess(), async (c) => {
-    const uptimeApiToken = betterStackUptimeToken(c)
-    const heartbeats = await listBetterStackHeartbeats({
-      uptimeApiToken: requireUptimeToken(uptimeApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack heartbeats')
-    })
+  router.handle(
+    'teams.betterstackIntegrations.uptime.heartbeats.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const uptimeApiToken = betterStackUptimeToken(c)
+      const heartbeats = await listBetterStackHeartbeats({
+        uptimeApiToken: requireUptimeToken(uptimeApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack heartbeats')
+      })
 
-    return c.json({ heartbeats })
-  })
+      return c.json({ heartbeats })
+    },
+  )
 
-  integrationScoped.get('/uptime/incidents', requireBetterStackMemberAccess(), async (c) => {
-    const uptimeApiToken = betterStackUptimeToken(c)
-    const incidents = await listBetterStackIncidents({
-      uptimeApiToken: requireUptimeToken(uptimeApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack incidents')
-    })
+  router.handle(
+    'teams.betterstackIntegrations.uptime.incidents.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const uptimeApiToken = betterStackUptimeToken(c)
+      const incidents = await listBetterStackIncidents({
+        uptimeApiToken: requireUptimeToken(uptimeApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack incidents')
+      })
 
-    return c.json({ incidents })
-  })
+      return c.json({ incidents })
+    },
+  )
 
-  integrationScoped.get('/telemetry/dashboards', requireBetterStackMemberAccess(), async (c) => {
-    const telemetryApiToken = betterStackTelemetryToken(c)
-    const dashboards = await listBetterStackDashboards({
-      telemetryApiToken: requireTelemetryToken(telemetryApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack dashboards')
-    })
+  router.handle(
+    'teams.betterstackIntegrations.telemetry.dashboards.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const telemetryApiToken = betterStackTelemetryToken(c)
+      const dashboards = await listBetterStackDashboards({
+        telemetryApiToken: requireTelemetryToken(telemetryApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack dashboards')
+      })
 
-    return c.json({ dashboards })
-  })
+      return c.json({ dashboards })
+    },
+  )
 
-  integrationScoped.get('/telemetry/sources', requireBetterStackMemberAccess(), async (c) => {
-    const telemetryApiToken = betterStackTelemetryToken(c)
-    const sources = await listBetterStackSources({
-      telemetryApiToken: requireTelemetryToken(telemetryApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack sources')
-    })
+  router.handle(
+    'teams.betterstackIntegrations.telemetry.sources.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const telemetryApiToken = betterStackTelemetryToken(c)
+      const sources = await listBetterStackSources({
+        telemetryApiToken: requireTelemetryToken(telemetryApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack sources')
+      })
 
-    return c.json({ sources })
-  })
+      return c.json({ sources })
+    },
+  )
 
-  integrationScoped.get('/telemetry/collectors', requireBetterStackMemberAccess(), async (c) => {
-    const telemetryApiToken = betterStackTelemetryToken(c)
-    const collectors = await listBetterStackCollectors({
-      telemetryApiToken: requireTelemetryToken(telemetryApiToken),
-    }).catch((err: unknown) => {
-      throw betterStackError(err, 'Could not list Better Stack collectors')
-    })
+  router.handle(
+    'teams.betterstackIntegrations.telemetry.collectors.list',
+    requireBetterStackMemberAccess(),
+    async (c) => {
+      const telemetryApiToken = betterStackTelemetryToken(c)
+      const collectors = await listBetterStackCollectors({
+        telemetryApiToken: requireTelemetryToken(telemetryApiToken),
+      }).catch((err: unknown) => {
+        throw betterStackError(err, 'Could not list Better Stack collectors')
+      })
 
-    return c.json({ collectors })
-  })
+      return c.json({ collectors })
+    },
+  )
 
-  integrationScoped.get(
-    '/telemetry/sources/:sourceId/metrics',
+  router.handle(
+    'teams.betterstackIntegrations.telemetry.sources.metrics.list',
     requireBetterStackMemberAccess(),
     async (c) => {
       const telemetryApiToken = betterStackTelemetryToken(c)

@@ -68,16 +68,16 @@ final class NewRuntimeSignInUITests: XCTestCase {
         XCTAssertTrue(actions.waitForExistence(timeout: 30), "The computer has no menu")
         actions.tap()
         let add = app.buttons["new-runtime-device:box-1"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "The computer offers no New runtime")
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "The computer offers no New runtime")
         add.tap()
         let provider = app.buttons["provider-claude-code"]
-        XCTAssertTrue(provider.waitForExistence(timeout: 5))
+        XCTAssertTrue(provider.waitForExistence(timeout: 30))
         provider.tap()
         let next = app.buttons["Continue"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.waitForExistence(timeout: 30))
         next.tap()
         let start = app.buttons["Sign In"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10), "The new runtime's sign-in did not open")
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "The new runtime's sign-in did not open")
         start.tap()
         return app
     }

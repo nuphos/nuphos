@@ -68,10 +68,14 @@ async function connect(
     const message = JSON.parse(raw) as HolderMessage
 
     if (message.t === 'open') streamId = message.s
-    if (message.t === 'open')
-      openTimer = setTimeout(() => {
+    if (message.t === 'open') {
+      const opened = () =>
         void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
-      }, openAfter)
+
+      // A timer here, even at 0 ms, can fire after the test's own sleep on a stalled runner.
+      if (openAfter > 0) openTimer = setTimeout(opened, openAfter)
+      else opened()
+    }
     if (message.t === 'data') toHost.push(message.d)
   })
   const events = runtimeDesktopEvents(

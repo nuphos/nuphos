@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { config } from '@/config'
 import { teamVcpuLimit } from '@/lib/agent/devices/box-instabox-limit'
 import { AppError } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -12,11 +13,14 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 /**
  * Voice input from the mobile apps: the recording is transcribed by OpenAI
- * Whisper with the deployment's key. It is part of a subscription, so a team
+ * with the deployment's key. It is part of a subscription, so a team
  * without one is refused; a deployment with no billing service has no plans
  * and lets every team use it.
  */
-export const voiceTranscriptionsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/voice-transcriptions',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 /** Refuses a team that cannot use voice input, as both routes answer it. */
 async function assertVoiceAccess(teamId: string) {
@@ -33,14 +37,14 @@ async function assertVoiceAccess(teamId: string) {
 }
 
 // Asked before recording, so an app does not record a take the team cannot send.
-voiceTranscriptionsRoutes.get('/access', async (c) => {
+router.handle('teams.voiceTranscriptions.access.list', async (c) => {
   await assertVoiceAccess(c.get('teamId'))
 
   return c.body(null, 204)
 })
 
-voiceTranscriptionsRoutes.post(
-  '/',
+router.handle(
+  'teams.voiceTranscriptions.create',
   bodyLimit({
     maxSize: MAX_AUDIO_BYTES + 64 * 1024,
     onError: () => {
@@ -56,9 +60,7 @@ voiceTranscriptionsRoutes.post(
 
     const form = new FormData()
 
-    form.append('model', 'whisper-1')
-    // verbose_json reports the language, which the apps use to pick a Chinese script.
-    form.append('response_format', 'verbose_json')
+    form.append('model', 'gpt-transcribe')
     if (typeof body.prompt === 'string' && body.prompt.trim()) form.append('prompt', body.prompt)
     form.append('file', body.file)
 
@@ -70,16 +72,18 @@ voiceTranscriptionsRoutes.post(
     }).catch(() => null)
     const reply = (await res?.json().catch(() => null)) as {
       text?: unknown
-      language?: unknown
+      languages?: { code?: unknown }[]
     } | null
 
     if (!res?.ok || typeof reply?.text !== 'string') {
       throw new AppError(503, 'transcription_failed', "The recording couldn't be transcribed.")
     }
 
-    return c.json({
-      text: reply.text,
-      language: typeof reply.language === 'string' ? reply.language : null,
-    })
+    // The apps read Whisper's language name to pick a Chinese script.
+    const code = Array.isArray(reply.languages) ? reply.languages[0]?.code : undefined
+
+    return c.json({ text: reply.text, language: code === 'zh' ? 'chinese' : null })
   },
 )
+
+export const voiceTranscriptionsRoutes = router.mount()

@@ -15,7 +15,7 @@ import { teamByosBindings } from '@/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { GcpServiceAccountBinding } from '@/models'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 /**
  * The IAM principal the customer grants Service Account Token Creator to — the
@@ -60,13 +60,13 @@ export async function gcpProjectsView(
 }
 
 export function registerGcpBindingRoutes(
-  gcpProjectsRoutes: Hono<{ Variables: TeamAuthVariables }>,
+  router: Router<'/teams/:teamId/gcp-projects', { Variables: TeamAuthVariables }>,
 ): void {
-  gcpProjectsRoutes.get('/wif-info', (c) => {
+  router.handle('teams.gcpProjects.wifInfo.list', (c) => {
     return c.json(gcpWifInfo(c.get('teamId')))
   })
 
-  gcpProjectsRoutes.get('/', async (c) => {
+  router.handle('teams.gcpProjects.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne(
       { _id: teamId },
@@ -83,8 +83,8 @@ export function registerGcpBindingRoutes(
     })
   })
 
-  gcpProjectsRoutes.post(
-    '/',
+  router.handle(
+    'teams.gcpProjects.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', gcpConnectorSchema),
     async (c) => {

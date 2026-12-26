@@ -9,7 +9,7 @@ import { inBotScope } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
 import { admitMcpSubscription } from '@/routes/mcp/subscription-limit'
 
-import type { AuthVariables } from '@/middleware/auth'
+import type { McpVariables } from '@/routes/mcp/types'
 import type { Context } from 'hono'
 
 /** A resumable current-state notification, rebuilt from stored answers and Task reports. */
@@ -47,7 +47,7 @@ export async function sessionNotification(sessionId: string, userId: string) {
   return { id, notification: { jsonrpc: '2.0', method: 'notifications/nuphos/session', params } }
 }
 
-export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables }>) {
+export async function subscribeMcpSession(c: Context<{ Variables: McpVariables }>) {
   const sessionId = c.req.query('session_id')?.trim()
   const after = c.req.header('Last-Event-ID')
 

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, test, spyOn } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -211,4 +211,32 @@ test('an agent’s reaction wakes no other agent and posts nothing', async () =>
   // Unlike a post, it leaves nothing to wake the channel with when the turn ends.
   expect(self?.channelWakes).toBeUndefined()
   expect(await agentMessages().countDocuments({ sessionId: CHANNEL })).toBe(2)
+})
+
+test('a refused reaction logs who called and why', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+  try {
+    await tool('agent-a')({
+      label: 'x',
+      channelId: OTHER_CHANNEL,
+      messageId: 'post-other',
+      emoji: '✅',
+      action: 'add',
+    })
+
+    expect(
+      warn.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>),
+    ).toContainEqual(
+      expect.objectContaining({
+        event: 'agent.channel.refused',
+        reason: 'non_member',
+        session_id: 'agent-a',
+        team_id: 'team',
+        channel_id: OTHER_CHANNEL,
+      }),
+    )
+  } finally {
+    warn.mockRestore()
+  }
 })

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 
-import { answerCustomMcpSignInAsks } from '@/lib/agent/credential-asks'
+import { answerCustomMcpSignInAsks, answerOwnSignInAsks } from '@/lib/agent/credential-asks'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
@@ -75,14 +75,17 @@ personalCredentialRoutes.post('/:provider/complete', requireAuth, async (c) => {
     return c.json(claimed)
   }
 
-  return c.json(
-    await claimPersonalCredential(
-      c.get('userId'),
-      providerParam(rawProvider),
-      body.state,
-      body.code,
-    ),
+  const claimed = await claimPersonalCredential(
+    c.get('userId'),
+    providerParam(rawProvider),
+    body.state,
+    body.code,
   )
+
+  // Awaited: a client that reloads its questions once signed in must see them gone.
+  await answerOwnSignInAsks(c.get('userId'), claimed.provider)
+
+  return c.json(claimed)
 })
 
 personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {

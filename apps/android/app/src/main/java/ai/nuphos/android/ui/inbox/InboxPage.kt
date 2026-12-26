@@ -5,6 +5,7 @@ import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
 import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.ui.chat.rememberLinkHandler
 import ai.nuphos.android.ui.chats.BotQuestionCard
 import ai.nuphos.android.ui.chats.rememberQuestionConnect
 import ai.nuphos.android.ui.components.AgentAvatar
@@ -43,7 +44,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +78,7 @@ import java.time.Instant
 @Composable
 fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean, onDetail: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    val openLink = rememberLinkHandler(nav)
     val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
     val detailsState = key(inbox?.workspaceId) { rememberSaveableStateHolder() }
     var selectedId by rememberSaveable(inbox?.workspaceId) { mutableStateOf<String?>(null) }
@@ -129,6 +130,7 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                     failure = inbox.failures[selected.id],
                     onBack = { selectedId = null },
                     onOpen = { nav.navigate("conversation/${selected.sessionId}") },
+                    onLink = openLink,
                     onAnswer = { answer -> if (allowed()) {
                         advance()
                         inbox.answer(selected, answer, scope, inInbox = true)

@@ -22,21 +22,15 @@ import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/g
 import { isTeamScoped } from '@/lib/personal-credentials/team-scoped'
 import { zv } from '@/lib/validate'
 import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
+import { createRouter } from '@/routes/registry/router'
 
 import type { PersonalCredentialProvider } from '@/models'
+import type { Router } from '@/routes/registry/router'
+import type { BlankEnv } from 'hono/types'
 
 // The handouts of a member's own grants to an agent conversation. They check the
 // conversation token themselves and import no auth middleware, so mounting them in
 // the agent-session router does not load personal-credentials.ts with the real one.
-
-// Mounted under /teams/:teamId for conversation tokens: the agent's handout of a
-// member's own grant. It is always the session owner's own, and a teammate's
-// message in that session gets none: a shared session may run on someone else's
-// runtime, so the grant never leaves its owner's sessions. Every one follows the
-// conversation's selection (personalCredentialIds) as connectors do; Google grants are
-// also issued by this team's OAuth client (or Composio), GitHub and Linear need
-// no team binding.
-export const personalCredentialTokenRoutes = new Hono()
 
 /** The conversation token's claims, when its owner is asking and selected `provider`. */
 async function ownerClaims(authorization: string, provider: PersonalCredentialProvider) {
@@ -52,7 +46,9 @@ async function ownerClaims(authorization: string, provider: PersonalCredentialPr
   if (claims.lim) {
     throw new AppError(403, 'forbidden', 'This token is limited to other credentials')
   }
-  if (claims.hum && claims.sub !== claims.own) {
+  // Only a turn the owner started acts as the owner: one acting for anyone else,
+  // such as a teammate's message or answer, gets none of the owner's grants.
+  if (claims.sub !== claims.own) {
     throw new AppError(
       403,
       'personal_credential_owner_only',
@@ -88,71 +84,102 @@ const handedOut = (personal: { token: string; expiresAt: Date | null; login: str
   login: personal.login,
 })
 
-personalCredentialTokenRoutes.get('/:provider/token', async (c) => {
-  const provider = c.req.param('provider')
-  const authorization = c.req.header('Authorization') ?? ''
+// Mounted under /teams/:teamId for conversation tokens: the agent's handout of a
+// member's own grant. It is always the session owner's own, and a teammate's
+// message in that session gets none: a shared session may run on someone else's
+// runtime, so the grant never leaves its owner's sessions. Every one follows the
+// conversation's selection (personalCredentialIds) as connectors do; Google grants are
+// also issued by this team's OAuth client (or Composio), GitHub and Linear need
+// no team binding.
+function registerTokenRoute(
+  router: Router<
+    | '/teams/:teamId/personal-credentials'
+    | '/agent-sessions/:sessionId/teams/:teamId/personal-credentials',
+    BlankEnv
+  >,
+  id: 'teams.personalCredentials.token.list' | 'agentSessions.teams.personalCredentials.token.list',
+): void {
+  router.handle(id, async (c) => {
+    const provider = c.req.param('provider')
+    const authorization = c.req.header('Authorization') ?? ''
 
-  if (provider === 'github' || provider === 'linear') {
+    if (provider === 'github' || provider === 'linear') {
+      const claims = await ownerClaims(authorization, provider)
+      const personal = await personalOwnToken(claims.own, provider, c.req.query('connectionId'))
+
+      if (!personal) throw notConnected(NAMES[provider])
+      // In the shape each skill's setup script already reads for the team handout.
+      if (provider === 'linear')
+        return c.json({ ...handedOut(personal), accessToken: personal.token })
+      const owner = await getNuphosUserById(claims.own)
+
+      return c.json({
+        ...handedOut(personal),
+        accountLogin: personal.login,
+        actor: { kind: 'personal', login: personal.login },
+        commitCoAuthor: owner ? { name: owner.name, email: owner.email } : null,
+      })
+    }
+    if (!isTeamScoped(provider)) {
+      throw new AppError(404, 'not_found', 'Unknown Personal Credential provider')
+    }
     const claims = await ownerClaims(authorization, provider)
-    const personal = await personalOwnToken(claims.own, provider, c.req.query('connectionId'))
+    // The conversation token is only valid under its own /teams/:teamId.
+    const teamId = claims.tid
+
+    // Microsoft accounts have no Google OAuth client to check.
+    if (
+      isGoogleProvider(provider) &&
+      !config.byos.composio.apiKey &&
+      !(await teamGoogleClient(teamId))
+    ) {
+      throw new AppError(
+        409,
+        'google_oauth_client_not_configured',
+        'This team has not added a Google OAuth client. An administrator can add one in Team settings.',
+      )
+    }
+    const credential = await teamCredentialFor(
+      claims.own,
+      provider,
+      teamId,
+      c.req.query('connectionId'),
+    )
+
+    if (credential?.composioAccountId) {
+      throw new AppError(
+        409,
+        'personal_credential_via_composio',
+        'This member connected through Composio: run its tools with POST /teams/:teamId/composio/execute',
+      )
+    }
+    const personal = credential && (await personalGoogleTokenOf(credential))
 
     if (!personal) throw notConnected(NAMES[provider])
-    // In the shape each skill's setup script already reads for the team handout.
-    if (provider === 'linear')
-      return c.json({ ...handedOut(personal), accessToken: personal.token })
-    const owner = await getNuphosUserById(claims.own)
 
-    return c.json({
-      ...handedOut(personal),
-      accountLogin: personal.login,
-      actor: { kind: 'personal', login: personal.login },
-      commitCoAuthor: owner ? { name: owner.name, email: owner.email } : null,
-    })
-  }
-  if (!isTeamScoped(provider)) {
-    throw new AppError(404, 'not_found', 'Unknown Personal Credential provider')
-  }
-  const claims = await ownerClaims(authorization, provider)
-  // The conversation token is only valid under its own /teams/:teamId.
-  const teamId = claims.tid
+    return c.json(handedOut(personal))
+  })
+}
 
-  // Microsoft accounts have no Google OAuth client to check.
-  if (
-    isGoogleProvider(provider) &&
-    !config.byos.composio.apiKey &&
-    !(await teamGoogleClient(teamId))
-  ) {
-    throw new AppError(
-      409,
-      'google_oauth_client_not_configured',
-      'This team has not added a Google OAuth client. An administrator can add one in Team settings.',
-    )
-  }
-  const credential = await teamCredentialFor(
-    claims.own,
-    provider,
-    teamId,
-    c.req.query('connectionId'),
-  )
+const teamTokenRouter = createRouter('/teams/:teamId/personal-credentials', new Hono())
 
-  if (credential?.composioAccountId) {
-    throw new AppError(
-      409,
-      'personal_credential_via_composio',
-      'This member connected through Composio: run its tools with POST /teams/:teamId/composio/execute',
-    )
-  }
-  const personal = credential && (await personalGoogleTokenOf(credential))
+registerTokenRoute(teamTokenRouter, 'teams.personalCredentials.token.list')
 
-  if (!personal) throw notConnected(NAMES[provider])
+export const personalCredentialTokenRoutes = teamTokenRouter.mount()
 
-  return c.json(handedOut(personal))
-})
+const sessionTokenRouter = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/personal-credentials',
+  new Hono(),
+)
+
+registerTokenRoute(sessionTokenRouter, 'agentSessions.teams.personalCredentials.token.list')
+
+export const sessionPersonalCredentialTokenRoutes = sessionTokenRouter.mount()
 
 // Mounted under /teams/:teamId for conversation tokens: runs one Gmail or
 // Google Drive tool through the session owner's own Composio connection in
 // this team. The Composio API key never leaves the backend.
-export const composioRoutes = new Hono()
+const composioRouter = createRouter('/teams/:teamId/composio', new Hono())
 
 const executeSchema = z
   .object({
@@ -163,7 +190,7 @@ const executeSchema = z
   })
   .strict()
 
-composioRoutes.post('/execute', zv('json', executeSchema), async (c) => {
+composioRouter.handle('teams.composio.execute.create', zv('json', executeSchema), async (c) => {
   const { tool, arguments: args, connectionId } = c.req.valid('json')
   const provider = composioToolProvider(tool)
 
@@ -190,3 +217,5 @@ composioRoutes.post('/execute', zv('json', executeSchema), async (c) => {
     }),
   )
 })
+
+export const composioRoutes = composioRouter.mount()

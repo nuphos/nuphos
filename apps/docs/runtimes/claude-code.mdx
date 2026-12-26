@@ -33,7 +33,7 @@ irm https://claude.ai/install.ps1 | iex
 
 </CodeGroup>
 
-Anthropic also offers Homebrew (`brew install --cask claude-code`) and npm (`npm install -g @anthropic-ai/claude-code`). Nuphos checks your `PATH`, `~/.local/bin`, `~/.claude/local`, standard Homebrew/system folders, and the CLI bundled inside the Claude desktop app (including Microsoft Store installs on Windows). If `claude` lives elsewhere, choose **Locate…** next to Claude Code under **Not installed** during setup.
+Anthropic also offers Homebrew (`brew install --cask claude-code`) and npm (`npm install -g @anthropic-ai/claude-code`). Nuphos checks your `PATH`, `~/.local/bin`, `~/.claude/local`, bun's global bin (`$BUN_INSTALL/bin`, by default `~/.bun/bin`, for `bun install -g`), standard Homebrew/system folders, and the CLI bundled inside the Claude desktop app (including Microsoft Store installs on Windows). If `claude` lives elsewhere, choose **Locate…** next to Claude Code under **Not installed** during setup.
 
 ## Choose how to sign in
 
@@ -92,6 +92,7 @@ You'll know it worked when Claude Code shows **Online** and lists the Vault item
 ### Use a custom provider or cloud platform
 
 - **On this computer (desktop app):** Open Claude Code's details under **Settings** → **Computers**, choose **Set up** under **Custom provider**, enter your gateway's **Base URL**, **API key**, and optional **Model IDs**, then choose **Test connection** and **Save**. You can also choose **Custom endpoint** in **Provider** when adding a new Claude Code runtime.
+- **Already set up in your terminal:** if `~/.claude/settings.json` (or `CLAUDE_CONFIG_DIR`) sets a gateway under `env` with `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`, this computer's Claude Code starts with that gateway, token and model (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL` and the `ANTHROPIC_DEFAULT_*_MODEL` variables), so you do not enter them again. Only these variables are read from that file. A key you signed in with in Nuphos is used alone, and a gateway token takes the place of a Claude account sign-in made in Nuphos. After you sign Claude Code out in Nuphos, the terminal's gateway is no longer used.
 - **On a server or Docker running `nuphos agent`:** Standard Claude Code environment variables set in the operator's environment are passed through automatically, including:
   - Anthropic API / gateway: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`
   - Amazon Bedrock: `CLAUDE_CODE_USE_BEDROCK=1` with `AWS_REGION` and AWS credentials/profile

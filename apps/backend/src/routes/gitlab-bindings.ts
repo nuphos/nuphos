@@ -29,12 +29,16 @@ import {
   registerGitlabBindingScopedRoutes,
 } from '@/routes/gitlab-bindings/binding-scoped'
 import { handleGitlabError, publicView } from '@/routes/gitlab-bindings/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, GitlabBindingVariables } from '@/middleware/auth'
 
 export { publicView } from '@/routes/gitlab-bindings/shared'
 
-export const gitlabBindingsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/gitlab-bindings',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const ALLOWED_SCOPES = [
   'read_api',
@@ -68,7 +72,7 @@ function resolveGitlabScopeParam(selected?: string[], legacyScope?: string): str
   return Array.from(set).join(' ')
 }
 
-gitlabBindingsRoutes.get('/', async (c) => {
+router.handle('teams.gitlabBindings.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -99,8 +103,8 @@ const startOAuthSchema = z
     path: ['clientSecret'],
   })
 
-gitlabBindingsRoutes.post(
-  '/start-oauth',
+router.handle(
+  'teams.gitlabBindings.startOauth.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', startOAuthSchema),
   async (c) => {
@@ -170,40 +174,47 @@ gitlabBindingsRoutes.post(
   },
 )
 
-gitlabBindingsRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  // Allow the desktop to cancel a pending grant if the user closes the
-  // dialog before authorising in the browser. Idempotent.
-  const state = c.req.param('state')
+router.handle(
+  'teams.gitlabBindings.startOauth.delete',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    // Allow the desktop to cancel a pending grant if the user closes the
+    // dialog before authorising in the browser. Idempotent.
+    const state = c.req.param('state')
 
-  if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
-    throw new AppError(400, 'invalid_state', 'Invalid state token')
-  }
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
+      throw new AppError(400, 'invalid_state', 'Invalid state token')
+    }
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
-  await gitlabPendingOAuth().deleteOne({ _id: state, teamId })
+    await gitlabPendingOAuth().deleteOne({ _id: state, teamId })
 
-  return c.body(null, 204)
-})
+    return c.body(null, 204)
+  },
+)
 
-const bindingScoped = new Hono<{ Variables: GitlabBindingVariables }>()
+const bindingRouter = createRouter(
+  '/teams/:teamId/gitlab-bindings/:bindingId',
+  new Hono<{ Variables: GitlabBindingVariables }>(),
+)
 
-bindingScoped.use('*', requireGitlabBinding())
-registerGitlabBindingAdminRoutes(bindingScoped)
+bindingRouter.use(requireGitlabBinding())
+registerGitlabBindingAdminRoutes(bindingRouter)
 // Registered after the admin routes, so it guards only the routes below,
 // which all act with the binding's token.
-bindingScoped.use('*', requireGitlabMemberAccess())
-registerGitlabBindingScopedRoutes(bindingScoped)
+bindingRouter.use(requireGitlabMemberAccess())
+registerGitlabBindingScopedRoutes(bindingRouter)
 
 // Flat view across every binding — one call for the sidebar to render all
 // groups/personal namespaces, mirroring how GitHub installations flatten.
 // Registered before the /:bindingId mount so the literal path wins.
-gitlabBindingsRoutes.get('/namespaces', async (c) => {
+router.handle('teams.byTeamId.gitlabBindings.namespaces.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { gitlabAccounts: 1 } },
   )
-  // The same rule as each binding's own routes, admin exception included.
+  // The same rule as each binding's own routes.
   const bindings = (doc?.gitlabAccounts ?? []).filter((b) => canRequestUseBinding(c, b.access))
   const results = await Promise.all(
     bindings.map(async (b) => {
@@ -223,7 +234,9 @@ gitlabBindingsRoutes.get('/namespaces', async (c) => {
   return c.json({ bindings: results })
 })
 
-gitlabBindingsRoutes.route('/:bindingId', bindingScoped)
+router.include(bindingRouter)
+
+export const gitlabBindingsRoutes = router.mount()
 
 // Re-exported so the public /gitlab-app/setup route (which is not team-scoped
 // and can't reach gitlabBindingsRoutes' middleware) can ack the bind from a

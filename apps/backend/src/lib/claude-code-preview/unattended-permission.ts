@@ -1,7 +1,9 @@
 // What an automatic turn may run when nobody is there to approve it (#4147).
-import { nuphosToolName, parseToolUpdate, prettifyToolTitle } from './preview-agent-update'
+import { parseToolUpdate, prettifyToolTitle } from './preview-agent-update'
+import { requestedNuphosTool } from './requested-nuphos-tool'
 
 import type { OpenAbPermissionRequest } from './openab-acp-session'
+import type { KnownTool } from './requested-nuphos-tool'
 
 /** The tools an unattended turn may use on a channel that woke it: read it, and answer or react there. */
 const WAKING_CHANNEL_TOOLS = new Set(['channel_read', 'channel_post', 'message_react'])
@@ -14,15 +16,9 @@ const WAKING_CHANNEL_TOOLS = new Set(['channel_read', 'channel_post', 'message_r
 export function allowedUnattended(
   toolCall: OpenAbPermissionRequest['toolCall'],
   wokenChannelIds: readonly string[],
-  // codex-acp asks about an MCP call by its id alone; the call's own update named it (#5133).
   known?: KnownTool,
 ): boolean {
-  const update = parseToolUpdate(toolCall.toolCallId, { ...toolCall })
-
-  if (update.kind !== 'tool') return false
-  const tool = nuphosToolName(update.mcpToolId) ?? known?.mcpToolName ?? null
-  const input = update.rawInput ?? known?.input
-
+  const { tool, input } = requestedNuphosTool(toolCall, known)
   const channelId = (input as { channelId?: unknown } | undefined)?.channelId
 
   return (
@@ -44,9 +40,6 @@ export function unattendedDeniedText(call: { title: string; rawInput?: unknown }
     "when you're in the conversation."
   )
 }
-
-/** A call as its own tool update described it: the Nuphos tool it runs, and its input. */
-export type KnownTool = { mcpToolName?: string; input?: unknown }
 
 /** The run a turn's permission requests come from, as far as unattended rules go. */
 export type UnattendedRun = {

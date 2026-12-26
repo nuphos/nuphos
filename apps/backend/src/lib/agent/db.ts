@@ -28,6 +28,7 @@ export {
   clearConversationPreviewTurn,
   consumeConversationRetracted,
   consumeConversationWorkLost,
+  markConversationRetracted,
   forgetConversationPreviewSession,
   getConversationPreviewAttachment,
   isConversationArchived,

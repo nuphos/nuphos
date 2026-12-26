@@ -32,6 +32,7 @@ const detailOf = (value: unknown) =>
 const DEVICE_VERIFICATION_URIS = new Set([
   'https://auth.openai.com/codex/device',
   'https://accounts.x.ai/oauth2/device',
+  'https://github.com/login/device',
 ])
 
 /**

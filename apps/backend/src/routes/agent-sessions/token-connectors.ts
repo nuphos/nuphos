@@ -7,7 +7,7 @@ import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentr
 import { supabaseScoped } from '@/routes/agent-sessions/supabase'
 import { trelloScoped } from '@/routes/agent-sessions/trello'
 import { vercelScoped } from '@/routes/agent-sessions/vercel'
-import { personalCredentialTokenRoutes } from '@/routes/personal-credential-handouts'
+import { sessionPersonalCredentialTokenRoutes } from '@/routes/personal-credential-handouts'
 import { canvaScoped } from '@/routes/agent-sessions/canva'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -30,5 +30,5 @@ sessionScopedConnectors.route('/vercel-integrations/:integrationId', vercelScope
 // `personal-credentials/:provider/token`, and get_credential vends that path under
 // the session's team mount, so the handout is mounted here as well as under
 // /teams/:teamId. The route itself checks the conversation token and its selection.
-sessionScopedConnectors.route('/personal-credentials', personalCredentialTokenRoutes)
+sessionScopedConnectors.route('/personal-credentials', sessionPersonalCredentialTokenRoutes)
 sessionScopedConnectors.route('/canva-integrations/:integrationId', canvaScoped)

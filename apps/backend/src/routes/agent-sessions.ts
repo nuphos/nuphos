@@ -37,7 +37,7 @@ import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
 import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
 import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
-import { fileTransfersRoutes, readerDownloads } from '@/routes/file-transfers'
+import { readerDownloads, sessionFileTransfersRoutes } from '@/routes/file-transfers'
 import { conversationTeamApiPathAllowed } from '@/routes/teams/conversation-api-routes'
 
 import type { AgentRef } from '@/lib/agents/identity'
@@ -255,7 +255,7 @@ fileTransferScoped.use('*', async (c, next) => {
   c.set('transferSessionId', c.get('agent').sessionId)
   await next()
 })
-fileTransferScoped.route('/', fileTransfersRoutes)
+fileTransferScoped.route('/', sessionFileTransfersRoutes)
 teamScoped.route('/file-transfers', fileTransferScoped)
 
 agentSessions.route('/:sessionId/teams/:teamId', teamScoped)

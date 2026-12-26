@@ -18,12 +18,18 @@ import {
 
 import type { TriggerType } from '@/lib/agent/trigger-db'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
-export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables: AuthVariables }>) {
+/** The area of the route ids: the user's own path, or the same routes under a team. */
+export type TriggersArea = 'agent.triggers' | 'teams.agentTriggers'
+
+export function registerTriggerItemRoutes(
+  router: Router<'/agent/triggers' | '/teams/:teamId/agent-triggers', { Variables: AuthVariables }>,
+  area: TriggersArea,
+): void {
   // Get trigger. Team membership controls visibility; the desktop additionally
   // keeps secret reveal/copy controls restricted to trigger managers.
-  agentTriggersRoutes.get('/:triggerId', async (c) => {
+  router.handle(`${area}.get`, async (c) => {
     const { triggerId } = c.req.param()
 
     return c.json(await getTrigger(triggerId, await triggerActor(c, c.req.query('teamId'))))
@@ -32,7 +38,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
   // What this trigger's fires spent over the last seven days. Reading it needs
   // no more than reading the trigger itself; a runtime that reported nothing
   // leaves the totals at zero rather than an estimate.
-  agentTriggersRoutes.get('/:triggerId/usage', async (c) => {
+  router.handle(`${area}.usage.list`, async (c) => {
     const { triggerId } = c.req.param()
     const actor = await triggerActor(c, c.req.query('teamId'))
 
@@ -42,7 +48,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
   })
 
   // Create trigger
-  agentTriggersRoutes.post('/', async (c) => {
+  router.handle(`${area}.create`, async (c) => {
     const body = await jsonObjectBody(c)
 
     if (typeof body.name !== 'string')
@@ -98,7 +104,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
   })
 
   // Update trigger (name, enabled, messageTemplate, cronExpression, expiresAt)
-  agentTriggersRoutes.patch('/:triggerId', async (c) => {
+  router.handle(`${area}.update`, async (c) => {
     const { triggerId } = c.req.param()
     const body = await jsonObjectBody(c)
     const actor = withClient(c, await triggerActor(c, body.teamId ?? c.req.query('teamId')))
@@ -137,7 +143,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
     return c.json(updated)
   })
 
-  agentTriggersRoutes.delete('/:triggerId', async (c) => {
+  router.handle(`${area}.delete`, async (c) => {
     const { triggerId } = c.req.param()
 
     await deleteTrigger(triggerId, withClient(c, await triggerActor(c, c.req.query('teamId'))))
@@ -146,7 +152,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
   })
 
   // A new webhook secret, shown once here; the old one is refused from the next delivery on.
-  agentTriggersRoutes.post('/:triggerId/rotate-secret', async (c) => {
+  router.handle(`${area}.rotateSecret.create`, async (c) => {
     const { triggerId } = c.req.param()
     const actor = withClient(c, await triggerActor(c, c.req.query('teamId')))
     const webhookSecret = await rotateTriggerSecret(triggerId, actor)
@@ -160,7 +166,7 @@ export function registerTriggerItemRoutes(agentTriggersRoutes: Hono<{ Variables:
 
   // Queue one fire into the Trigger's bound Task, with an optional payload
   // override standing in for the webhook body.
-  agentTriggersRoutes.post('/:triggerId/test-fire', async (c) => {
+  router.handle(`${area}.testFire.create`, async (c) => {
     const { triggerId } = c.req.param()
     const actor = await triggerActor(c, c.req.query('teamId'))
 

@@ -54,9 +54,42 @@ let origin = ''
 /** A url_private the stub serves SLACK_SCREENSHOT at. */
 export const slackFileUrl = (name: string) => `${origin}/files-pri/${name}`
 
+type SlackUpload = {
+  fileId: string
+  fileName: string
+  bytes: number
+  channel?: string
+  threadTs?: string
+}
+const uploads: SlackUpload[] = []
+
+/** What the backend uploaded with files.getUploadURLExternal and completed into a channel, oldest first. */
+export const slackUploads = () => uploads.filter((upload) => upload.channel)
+
 const METHODS: Record<string, (params: Record<string, string>) => object> = {
   'users.info': (params) => usersInfo(params.user ?? ''),
   'chat.postMessage': postMessage,
+  'files.getUploadURLExternal': (params) => {
+    const fileId = `FUP${String(uploads.length + 1)}`
+
+    uploads.push({ fileId, fileName: params.filename ?? '', bytes: 0 })
+
+    return { ok: true, file_id: fileId, upload_url: `${origin}/upload/${fileId}` }
+  },
+  'files.completeUploadExternal': (params) => {
+    for (const { id } of (params as { files?: { id: string }[] }).files ?? []) {
+      const upload = uploads.find((candidate) => candidate.fileId === id)
+
+      if (upload) Object.assign(upload, { channel: params.channel_id, threadTs: params.thread_ts })
+    }
+
+    return { ok: true }
+  },
+  // A Slack Connect file the app may read; Slack refuses any other.
+  'files.info': (params) =>
+    params.file === 'FE2ECONNECT'
+      ? { ok: true, file: { url_private: slackFileUrl('TE2E-FE2ECONNECT/connect.png') } }
+      : { ok: false, error: 'access_denied' },
   // The connected channel, as the settings describe it.
   'conversations.info': (params) => ({
     ok: true,
@@ -82,6 +115,16 @@ export async function startSlackStub(): Promise<Record<string, string>> {
 
     request.on('data', (chunk: Buffer) => chunks.push(chunk))
     request.on('end', () => {
+      // The bytes of an upload the backend was granted a URL for.
+      if (url.pathname.startsWith('/upload/')) {
+        const upload = uploads.find((candidate) => candidate.fileId === method)
+
+        if (upload) upload.bytes = Buffer.concat(chunks).length
+        response.writeHead(200)
+        response.end('OK')
+
+        return
+      }
       const body = chunks.length > 0 ? (JSON.parse(Buffer.concat(chunks).toString()) as object) : {}
       const params = { ...Object.fromEntries(url.searchParams), ...body } as Record<string, string>
 

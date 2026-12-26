@@ -7,16 +7,14 @@ import '@/otel/bootstrap'
 
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
+import { seedBotFaces } from '@/lib/agent/bot-faces'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
 import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import {
-  conversationAutoArchive,
-  restoreStrandedBotChats,
-} from '@/lib/agent/conversation-auto-archive'
+import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -41,7 +39,7 @@ import {
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
 import { startCrashReportCleanup } from '@/lib/crash-reports'
-import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
+import { startDashboardPanelRecovery } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
 import { watchDevLauncher } from '@/lib/dev-launcher-watchdog'
@@ -58,6 +56,7 @@ import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
 import { startLiveActivityIdleSweep } from '@/lib/push/live-activity-sweep'
 import { closeRedis } from '@/lib/redis'
+import { startupStep } from '@/lib/startup-step'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
 import { startWhatsAppPoller } from '@/lib/whatsapp/poller'
@@ -90,28 +89,28 @@ assertRegistryInvariants()
 // duplicate records in on a fresh deploy. Index-spec conflicts (Mongo 85/86) are tolerated per
 // group (see tolerateIndexConflict); anything else fails the boot.
 await setupIndexes()
+await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
-await recoverDashboardPanelExecutions()
-
-await runLegacyBindingMigrations()
+await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.
-const cancelledPlans = await cancelOpenAgentPlans()
+const cancelledPlans = await startupStep('agent_plans', cancelOpenAgentPlans)
 
 if (cancelledPlans > 0) {
   logEvent('info', 'backend.migration.agent_plans_cancelled', { plans: cancelledPlans })
 }
 
-await restoreStrandedBotChats()
-await backfillPersonalTokenExpiry()
+await startupStep('personal_token_expiry', backfillPersonalTokenExpiry)
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
 installRuntimeWake((teamId, endpoint) => void wakeOnRuntime(teamId, endpoint))
-await dashboardRefreshScheduler.init()
-if (await initTriggerScheduler()) logEvent('info', 'backend.trigger_scheduler.ready')
+await startupStep('dashboard_refresh', () => dashboardRefreshScheduler.init())
+if (await startupStep('trigger_scheduler', initTriggerScheduler)) {
+  logEvent('info', 'backend.trigger_scheduler.ready')
+}
 
-if (await initJournalSealer()) {
+if (await startupStep('journal_sealer', initJournalSealer)) {
   logEvent('info', 'backend.journal_sealer.ready')
 }
 
@@ -137,7 +136,9 @@ const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
 const stopWhatsAppPoller = startWhatsAppPoller()
 
-if (await initDiscordGateway()) logEvent('info', 'backend.discord_gateway.ready')
+if (await startupStep('discord_gateway', initDiscordGateway)) {
+  logEvent('info', 'backend.discord_gateway.ready')
+}
 startHealthTelemetry()
 startEventLoopStallLog()
 
@@ -175,6 +176,7 @@ logEvent('info', 'backend.server.listening', {
 
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
+startDashboardPanelRecovery()
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({

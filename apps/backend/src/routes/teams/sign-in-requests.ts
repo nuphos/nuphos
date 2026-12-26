@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { nudge } from '@/lib/agent/sign-in-request'
 import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { requireLoginRole } from './runtime-login'
 
@@ -13,9 +14,9 @@ const body = z.object({ sessionId: z.string().min(1).max(128) }).strict()
 
 /** Asking whoever can sign a conversation's agent in: the people who can act, never the requester. */
 export function registerSignInRequestRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  const path = '/agent-runtimes/:runtimeId/sign-in-requests'
+  const router = createRouter('/teams/:teamId', teamScoped)
 
-  teamScoped.post(path, zv('json', body), async (c) =>
+  router.handle('teams.agentRuntimes.signInRequests.create', zv('json', body), async (c) =>
     c.json(
       await nudge(
         'signInRequest',
@@ -30,7 +31,7 @@ export function registerSignInRequestRoutes(teamScoped: Hono<{ Variables: TeamAu
     ),
   )
   // A computer's agent signed in through its own CLI: no runtime sign-in saw it connect.
-  teamScoped.delete(path, requireLoginRole, async (c) => {
+  router.handle('teams.agentRuntimes.signInRequests.delete', requireLoginRole, async (c) => {
     await settleSignInRequests(c.get('teamId'), c.req.param('runtimeId'))
 
     return c.body(null, 204)

@@ -108,24 +108,39 @@ function routeOwnerDsh(home: string): void {
   }
 }
 
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
 const readJson = (file: string): Record<string, unknown> => {
+  try {
+    return asRecord(JSON.parse(readFileSync(file, 'utf8')))
+  } catch {
+    return {}
+  }
+}
+
+/** The JSON object a file holds, {} when it is missing, undefined when it is anything else. */
+function ownJson(file: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
 
     return value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
-      : {}
-  } catch {
-    return {}
+      : undefined
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? {} : undefined
   }
 }
 
 /**
  * Starts the computer's own Pi with what the user set up in their terminal's Pi: its custom
  * providers (models.json), its default model, and its API keys. Pi's OAuth logins stay out:
- * each conversation copies this home's auth.json, which would spend their refresh token. Each
- * file is written only when this home has none, so nothing set up in Nuphos is replaced, and a
- * home signed out from Nuphos takes nothing back.
+ * each conversation copies this home's auth.json, which would spend their refresh token. An entry
+ * this home already has is kept and the rest is added, so nothing set up in Nuphos is replaced, and a
+ * home signed out from Nuphos takes nothing back. This runs on every start, so an entry removed from
+ * this home comes back from the terminal until the home is signed out from Nuphos.
  */
 export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   const from = env.PI_CODING_AGENT_DIR ?? path.join(env.HOME ?? os.homedir(), '.pi', 'agent')
@@ -149,14 +164,69 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   }
 
   for (const [name, value] of Object.entries(files)) {
-    const file = path.join(to, name)
-
     if (!Object.keys(value).length) continue
+    const file = path.join(to, name)
+    const own = ownJson(file)
+
+    // A file in this home that is not a plain JSON object is left as it is.
+    if (!own) continue
+    // The default provider and model are one choice: take the terminal's pair only when this
+    // home has neither, or it could end up on one provider with the other's model.
+    const taken =
+      name === 'settings.json' && ('defaultProvider' in own || 'defaultModel' in own) ? {} : value
+    // Every file is a map of providers or settings: an entry this home has stays, the rest is added.
+    const merged =
+      name === 'models.json'
+        ? {
+            ...taken,
+            ...own,
+            providers: { ...asRecord(taken.providers), ...asRecord(own.providers) },
+          }
+        : { ...taken, ...own }
+
     try {
       mkdirSync(to, { recursive: true, mode: 0o700 })
-      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+      writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, { mode: 0o600 })
     } catch {
-      // Already in this home (wx), or not writable: Pi still runs, asking for a sign-in.
+      // Not writable: Pi still runs, asking for a sign-in.
     }
   }
+}
+
+/** What Claude Code's settings `env` sets to send its requests to a gateway, and the model it asks for. */
+const CLAUDE_ENDPOINT_ENV = [
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL',
+  'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL',
+] as const
+
+/** The gateway variables a Claude Code settings file sets; only strings, the rest is not ours. */
+export function claudeEndpointEnv(file: string): Record<string, string> {
+  const env = (readJson(file).env ?? {}) as Record<string, unknown>
+
+  return Object.fromEntries(
+    CLAUDE_ENDPOINT_ENV.flatMap((key) =>
+      typeof env[key] === 'string' && env[key] ? [[key, env[key]]] : [],
+    ),
+  )
+}
+
+export const hasClaudeCredential = (env: Record<string, string>): boolean =>
+  Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN)
+
+/**
+ * The gateway the user's terminal Claude Code already uses, for the computer's own Claude Code
+ * to start with: its settings.json `env`, but only with a key or token in it (an address alone
+ * would send the account login to the gateway). A home signed out from
+ * Nuphos takes nothing. The terminal's account login is never read.
+ */
+export function ownerClaudeEnv(home: string, ownerDir: string): Record<string, string> {
+  if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return {}
+  const owner = claudeEndpointEnv(path.join(ownerDir, 'settings.json'))
+
+  return hasClaudeCredential(owner) ? owner : {}
 }

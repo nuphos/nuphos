@@ -8,7 +8,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 
 import { grafanaInstancesRoutes } from './grafana-instances'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const instanceId = new ObjectId().toHexString()
 const access = {
@@ -32,7 +32,7 @@ function app(userId: string, role: 'ADMINISTRATOR' | 'EDITOR') {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', role)
     await next()

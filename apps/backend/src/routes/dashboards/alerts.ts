@@ -8,9 +8,8 @@ import { dashboardPanelAlerts } from '@/models'
 
 import { loadPanel, viewerOf } from './access'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { DashboardsArea, DashboardsRouter } from './router'
 import type { DashboardPanelAlert } from '@/models'
-import type { Hono } from 'hono'
 
 // ---------------------------------------------------------------------------
 // Alerts (per-panel, Grafana-style; evaluated after each complete snapshot)
@@ -82,10 +81,8 @@ const alertSchema = z.object({
   channels: z.array(alertChannelSchema).min(1).max(10),
 })
 
-export function registerDashboardAlertRoutes(
-  nuphosDashboardsRoutes: Hono<{ Variables: TeamAuthVariables }>,
-): void {
-  nuphosDashboardsRoutes.get('/:dashboardId/panels/:panelId/alert', async (c) => {
+export function registerDashboardAlertRoutes(router: DashboardsRouter, area: DashboardsArea): void {
+  router.handle(`teams.${area}.panels.alert.list`, async (c) => {
     const viewer = viewerOf(c)
     const { teamId, dashboard, panel, inTeam } = await loadPanel(
       c.get('teamId'),
@@ -101,41 +98,37 @@ export function registerDashboardAlertRoutes(
     return c.json({ alert: alert ? serializeAlert(alert, redact) : null })
   })
 
-  nuphosDashboardsRoutes.put(
-    '/:dashboardId/panels/:panelId/alert',
-    zv('json', alertSchema),
-    async (c) => {
-      const { teamId, panel } = await loadPanel(
-        c.get('teamId'),
-        c.req.param('dashboardId'),
-        c.req.param('panelId'),
-        viewerOf(c),
-        'edit',
-      )
-      const input = c.req.valid('json')
-      const now = new Date()
-      const alert = await dashboardPanelAlerts().findOneAndUpdate(
-        { teamId, panelId: panel._id },
-        {
-          $set: {
-            enabled: input.enabled,
-            metric: input.metric,
-            condition: input.condition,
-            channels: input.channels,
-            updatedAt: now,
-          },
-          $setOnInsert: { _id: new ObjectId(), teamId, panelId: panel._id, createdAt: now },
+  router.handle(`teams.${area}.panels.alert.put`, zv('json', alertSchema), async (c) => {
+    const { teamId, panel } = await loadPanel(
+      c.get('teamId'),
+      c.req.param('dashboardId'),
+      c.req.param('panelId'),
+      viewerOf(c),
+      'edit',
+    )
+    const input = c.req.valid('json')
+    const now = new Date()
+    const alert = await dashboardPanelAlerts().findOneAndUpdate(
+      { teamId, panelId: panel._id },
+      {
+        $set: {
+          enabled: input.enabled,
+          metric: input.metric,
+          condition: input.condition,
+          channels: input.channels,
+          updatedAt: now,
         },
-        { upsert: true, returnDocument: 'after' },
-      )
+        $setOnInsert: { _id: new ObjectId(), teamId, panelId: panel._id, createdAt: now },
+      },
+      { upsert: true, returnDocument: 'after' },
+    )
 
-      if (!alert) throw new AppError(500, 'alert_save_failed', 'Alert could not be saved')
+    if (!alert) throw new AppError(500, 'alert_save_failed', 'Alert could not be saved')
 
-      return c.json(serializeAlert(alert))
-    },
-  )
+    return c.json(serializeAlert(alert))
+  })
 
-  nuphosDashboardsRoutes.delete('/:dashboardId/panels/:panelId/alert', async (c) => {
+  router.handle(`teams.${area}.panels.alert.delete`, async (c) => {
     const { teamId, panel } = await loadPanel(
       c.get('teamId'),
       c.req.param('dashboardId'),

@@ -216,12 +216,19 @@ async function googleLogin({ executable, env, home, emit, signal, hooks }) {
     env: {
       ...networkEnv(env),
       ...Object.fromEntries(
-        ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
-          env[key] ? [[key, env[key]]] : [],
-        ),
+        [
+          'PATH',
+          'SystemRoot',
+          'AGY_CLI_FORCE_FILE_TOKEN_STORAGE',
+          'APPDATA',
+          'LOCALAPPDATA',
+        ].flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
       ),
       HOME: home,
       USERPROFILE: home,
+      // Nuphos presents the authorize URL from its own UI; a browser launched by `agy`
+      // would inherit this isolated HOME/USERPROFILE and stay running after `agy` exits.
+      SSH_CLIENT: 'nuphos',
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   })

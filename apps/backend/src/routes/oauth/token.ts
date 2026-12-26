@@ -14,7 +14,9 @@ import {
 import { signAccessToken, verifyPkceS256 } from '@/lib/oauth/tokens'
 import { ACCESS_TOKEN_TTL_SEC, baseUrl } from '@/routes/oauth/shared'
 
-import type { Context, Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { Context } from 'hono'
+import type { BlankEnv } from 'hono/types'
 
 // ─── Token endpoint ─────────────────────────────────────────────────────────
 
@@ -22,8 +24,8 @@ function tokenError(c: Context, error: string, description: string) {
   return c.json({ error, error_description: description }, 400)
 }
 
-export function registerOauthTokenRoute(oauthRoutes: Hono) {
-  oauthRoutes.post('/token', async (c) => {
+export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
+  router.handle('oauth.tokenExchange', async (c) => {
     // RFC 6749 §5.1: responses carrying tokens must not be cached.
     c.header('Cache-Control', 'no-store')
     c.header('Pragma', 'no-cache')

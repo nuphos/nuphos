@@ -1,4 +1,4 @@
-import { canPrincipalsUseAllowList, canUseBinding, isPrivateAccess } from '@/lib/byos/access'
+import { canPrincipalsUseAccess, canUseBinding, isPrivateAccess } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
 
 import type { AgentRef } from '@/lib/agents/identity'
@@ -29,8 +29,8 @@ export function bindingAccessPrincipals(c: Context): string[] {
 
 /**
  * Whether this request may use a binding. A member acting in the app follows
- * `canUseBinding`; a conversation token never gets the admin exception, so
- * every principal it acts for must be on the list.
+ * `canUseBinding`; with a conversation token, every principal it acts for
+ * must be allowed to use it.
  */
 export function canRequestUseBinding(c: Context, access: BindingAccess | undefined): boolean {
   const vars = c.var as unknown as PrincipalVariables
@@ -41,7 +41,7 @@ export function canRequestUseBinding(c: Context, access: BindingAccess | undefin
     return canUseBinding(access, vars.userId, vars.teamRole)
   }
 
-  return canPrincipalsUseAllowList(access?.memberAllowList, bindingAccessPrincipals(c))
+  return canPrincipalsUseAccess(access, bindingAccessPrincipals(c))
 }
 
 /** Refuses the request unless `canRequestUseBinding` allows it. */

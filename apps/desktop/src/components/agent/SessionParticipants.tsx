@@ -65,7 +65,7 @@ export function SessionParticipants({
   const sharing = useComputerSharing({ sessionId, teamId, apply, onOpenComputers }, channel)
   const [members, setMembers] = useState<TeamMember[] | null>(null)
   // Teammates' public Bots may join a chat too, like the viewer's own.
-  const addable = useJoinableBots(teamId, currentUserId, channel?.agents ?? [], Boolean(channel))
+  const bots = useJoinableBots(teamId, currentUserId, channel?.agents ?? [], Boolean(channel))
   const [picked, setPicked] = useState<Pickable[]>([])
   // Set once an invite lands: the card shows its receipt instead of the picker.
   const [added, setAdded] = useState<Pickable[] | null>(null)
@@ -206,9 +206,9 @@ export function SessionParticipants({
   const listed = (id: string) => id === channel?.ownerId || participants.some((p) => p.id === id)
   const invitable: Pickable[] = [
     ...(canInvite ? (members ?? []).filter((m) => !listed(m.id)) : []),
-    ...addable,
+    ...bots.all,
   ]
-  const canPick = canInvite || addable.length > 0
+  const canPick = canInvite || bots.all.length > 0
 
   return (
     <Popover.Root onOpenChange={onOpenChange}>
@@ -278,6 +278,7 @@ export function SessionParticipants({
                     members={members}
                     invitable={invitable}
                     picked={picked}
+                    teammateBots={bots.teammates}
                     onToggle={togglePicked}
                     chat={channel !== undefined}
                     pending={pending}

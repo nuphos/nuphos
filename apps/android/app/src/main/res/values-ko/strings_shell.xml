@@ -153,6 +153,7 @@
     <string name="shell_desktop">데스크톱</string>
     <string name="shell_desktop_decode_failed">이 데스크톱을 디코딩할 수 없습니다. 다시 시도하여 새로 연결하세요.</string>
     <string name="shell_desktop_failed">데스크톱 연결에 실패했습니다.</string>
+    <string name="shell_desktop_unreachable">이 컴퓨터가 응답하지 않습니다. 오프라인일 수 있습니다. 전원을 켜거나 다시 연결한 뒤 다시 시도하세요.</string>
     <string name="shell_desktop_closed">데스크톱이 닫혔습니다.</string>
     <string name="shell_desktop_hand_back">반환</string>
     <string name="shell_desktop_take_over">인수</string>

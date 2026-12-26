@@ -8,7 +8,7 @@ import { resolveSlackBotForWorkspace } from '@/lib/slack/installations'
 import { buildPickupCommandResponse } from '@/routes/slack/pickup'
 
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 const USAGE_MESSAGE = [
   '*Nuphos commands*',
@@ -60,8 +60,10 @@ async function respondToSlashCommand(args: {
   await postSlackResponseUrl(args.responseUrl, response)
 }
 
-export function registerSlackCommandRoutes(slackRoutes: Hono<{ Variables: AuthVariables }>): void {
-  slackRoutes.post('/commands', async (c) => {
+export function registerSlackCommandRoutes(
+  router: Router<'/slack', { Variables: AuthVariables }>,
+): void {
+  router.handle('slack.commands.create', async (c) => {
     if (!canVerifySlackRequests()) {
       throw new AppError(503, 'slack_not_configured', 'SLACK_SIGNING_SECRET is not configured')
     }

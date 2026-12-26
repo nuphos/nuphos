@@ -10,6 +10,8 @@ export const PROVIDER_UNREACHABLE_MESSAGE =
   "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
 export const AGENT_CLI_UNSTARTABLE_MESSAGE =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
+export const COMPACTION_THRASH_MESSAGE =
+  'The agent stopped because its context kept filling up again right after being summarized, usually because of very large files or tool results. Ask it to read them in smaller parts, or start a new Task.'
 const OPENCODE_START_COLLISION_MESSAGE =
   "OpenCode couldn't start, usually because several OpenCode sessions on this computer started at once and collided while preparing its local data. Resend your message; it usually works the second time. If it keeps failing, update OpenCode on that computer or switch this Bot to another runtime."
 
@@ -20,9 +22,15 @@ const OPENCODE_START_COLLISION_MESSAGE =
  */
 const CONTEXT_TOO_LONG =
   /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|conversation history too large to compact/iu
-/** How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI. */
+/**
+ * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
+ * OpenCode Go's region block (`This model is not available in your country`, relayed by
+ * OpenCode with no status and by Codex as a 403 RegionError); MiniMax's code 2013 (`unknown
+ * model 'gpt-…'`); and a model outside an OpenCode Go plan (`Model gpt-… isn't included in
+ * OpenCode Go`, also through the CC Switch proxy).
+ */
 const MODEL_UNAVAILABLE =
-  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist/iu
+  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
  * API (<code>)` for a TLS failure, a reset or a timeout, which the computer's own network,
@@ -38,6 +46,11 @@ const PROVIDER_UNREACHABLE = /\bUnable to connect to API \((?:EPROTO|ECONNRESET|
  */
 const AGENT_CLI_UNSTARTABLE =
   /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
+/**
+ * Claude Code giving up after three compactions that refilled at once. Its own advice names
+ * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which Nuphos sets and the user cannot.
+ */
+const COMPACTION_THRASH = /\bAutocompact is thrashing\b/u
 /**
  * OpenCode 2.x's `opencode acp` when the server it starts first exits before it is ready. Its
  * stderr, the real cause, is dropped; the usual one is several OpenCode processes on one data
@@ -84,6 +97,7 @@ export function plainTurnFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
 
   if (setup) return USER_SETUP_MESSAGE[setup]
+  if (said(error, COMPACTION_THRASH)) return COMPACTION_THRASH_MESSAGE
   if (said(error, OPENCODE_START_COLLISION)) return OPENCODE_START_COLLISION_MESSAGE
 
   // attachmentFailure's message already names the file and what to change.

@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.data.ComputerUpdate
 import ai.nuphos.android.data.RuntimeDevice
@@ -91,10 +97,11 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
     return remember(store) { ComputerSoftwareEntry(chip = { group ->
         val deviceId = group.device?.id
         val update = deviceId?.let { store.updates[it] }
-        if (update != null) ComputerSoftwareChip(update, deviceId in store.restarts, onClick = { open = deviceId },
+        if (update != null) ComputerSoftwareChip(update, group.device?.running == true, deviceId in store.restarts, onClick = { open = deviceId },
             modifier = Modifier.testTag("software-${group.key}"))
     }, refresh = { scope.launch { store.load(latest) } }, restarting = { it in store.restarts },
-        updating = { deviceId, provider -> deviceId in store.restarts || ComputerUpdate.updating(store.updates[deviceId])?.id == provider }) }
+        updating = { deviceId, provider -> deviceId in store.restarts ||
+            runtimes.devices.any { it.id == deviceId && it.running } && ComputerUpdate.updating(store.updates[deviceId])?.id == provider }) }
 }
 
 /**
@@ -102,9 +109,9 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
  * Updating… while it runs, a chevron otherwise. As iOS's Runtimes page draws it.
  */
 @Composable
-internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     when {
-        restarting || ComputerUpdate.updating(update) != null -> TextButton(onClick = onClick, modifier = modifier,
+        restarting || online && ComputerUpdate.updating(update) != null -> TextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
@@ -147,7 +154,13 @@ internal fun ComputerSoftwareSheet(
     var failure by remember { mutableStateOf<String?>(null) }
     /** The CLI updated on its own here, once it is back. */
     var updated by remember { mutableStateOf<String?>(null) }
-    val rows = update?.let(ComputerUpdate::rows).orEmpty()
+    /** A computer away reports nothing, so its last read can still say installing (#8080). */
+    val online = device?.running == true
+    val rows = update?.let(ComputerUpdate::rows).orEmpty().map {
+        // A CLI's Update sent and not answered yet shows as underway.
+        val sent = it.id == requesting && it.id != ComputerUpdate.RUNTIME
+        it.copy(updating = online && (it.updating || sent))
+    }
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
@@ -185,8 +198,8 @@ internal fun ComputerSoftwareSheet(
         containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("software-sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NuphosSheetHeader(label, modifier = Modifier.outsetHorizontally(20.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.software_on_this_computer), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -200,7 +213,7 @@ internal fun ComputerSoftwareSheet(
                                 restarting && row.id == ComputerUpdate.RUNTIME -> SoftwareButton(stringResource(R.string.software_updating), row.id, enabled = false) {}
                                 mayUpdate && ComputerUpdate.individually(update, row.id) && (row.error != null || row.newer) ->
                                     SoftwareButton(stringResource(if (row.error != null) R.string.software_retry else R.string.software_update), row.id,
-                                        enabled = !busy && device?.running == true) { confirming = row.id }
+                                        enabled = !busy && online) { confirming = row.id }
                                 !row.newer && row.current != null -> Icon(Icons.Outlined.CheckCircle, stringResource(R.string.software_up_to_date),
                                     tint = IosColor.success, modifier = Modifier.size(20.dp))
                             }
@@ -210,10 +223,13 @@ internal fun ComputerSoftwareSheet(
             }
             val failed = rows.firstOrNull { it.error != null }
             val done = updated?.let { id -> rows.firstOrNull { it.id == id } }
+            val underway = rows.firstOrNull { it.updating }
             when {
                 restarting -> SoftwareState(null, stringResource(R.string.software_restarting_nuphos), stringResource(R.string.software_restarting_nuphos_body, label))
-                running != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(running.id)),
-                    stringResource(R.string.software_restarting_cli_body, name(running.id), label))
+                !online -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.agent_computer_offline),
+                    stringResource(R.string.shell_desktop_unreachable))
+                underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
+                    stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
                 failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
                     stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),
@@ -237,22 +253,22 @@ internal fun ComputerSoftwareSheet(
 
     confirming?.let { target ->
         val latest = rows.firstOrNull { it.id == target }?.latest ?: ""
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(if (target == ComputerUpdate.RUNTIME) stringResource(R.string.software_confirm_runtime_title) else stringResource(R.string.software_confirm_title, name(target))) },
             text = { Text(if (target == ComputerUpdate.RUNTIME) stringResource(R.string.software_confirm_runtime, label, latest)
                 else stringResource(R.string.software_confirm_cli, name(target), label, latest, name(target))) },
-            confirmButton = { TextButton(onClick = { confirming = null; start(target) }, modifier = Modifier.testTag("software-confirm")) {
+            confirmButton = { NuphosDialogButton(onClick = { confirming = null; start(target) }, modifier = Modifier.testTag("software-confirm")) {
                 Text(stringResource(R.string.software_update_and_restart)) } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     failure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.software_couldnt_update)) },
             text = if (message.isNotBlank()) ({ Text(message) }) else null,
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
 }

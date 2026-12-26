@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { invalidatePosthogAccessToken } from '@/lib/byos/posthog-tokens'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -21,21 +21,27 @@ import {
   posthogPublicView,
   projectIdsSchema,
 } from '@/routes/posthog-integrations/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { PosthogIntegrationVariables } from '@/middleware/auth'
 
-export const posthogIntegrationScoped = new Hono<{ Variables: PosthogIntegrationVariables }>()
+export const posthogIntegrationRouter = createRouter(
+  '/teams/:teamId/posthog-integrations/:integrationId',
+  new Hono<{ Variables: PosthogIntegrationVariables }>(),
+)
 
-posthogIntegrationScoped.use('*', requirePosthogIntegration())
+posthogIntegrationRouter.use(requirePosthogIntegration())
 
 function notBound(): AppError {
   return new AppError(404, 'posthog_integration_not_bound', 'PostHog integration not found')
 }
 
-posthogIntegrationScoped.get('/', (c) => c.json(posthogPublicView(c.get('posthogBinding'))))
+posthogIntegrationRouter.handle('teams.posthogIntegrations.get', (c) =>
+  c.json(posthogPublicView(c.get('posthogBinding'))),
+)
 
-posthogIntegrationScoped.delete(
-  '/',
+posthogIntegrationRouter.handle(
+  'teams.posthogIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('posthogAccess'),
   async (c) => {
@@ -50,12 +56,15 @@ posthogIntegrationScoped.delete(
   },
 )
 
-registerBindingAccessRoutes(posthogIntegrationScoped, 'posthogIntegrations', (c) =>
-  c.get('posthogBinding'),
+handleBindingAccess(
+  posthogIntegrationRouter,
+  { get: 'teams.posthogIntegrations.access.list', put: 'teams.posthogIntegrations.access.put' },
+  'posthogIntegrations',
+  (c) => c.get('posthogBinding'),
 )
 
-posthogIntegrationScoped.get(
-  '/available-projects',
+posthogIntegrationRouter.handle(
+  'teams.posthogIntegrations.availableProjects.list',
   requireTeamRole('ADMINISTRATOR'),
   requirePosthogMemberAccess(),
   async (c) => {
@@ -66,8 +75,8 @@ posthogIntegrationScoped.get(
   },
 )
 
-posthogIntegrationScoped.put(
-  '/projects',
+posthogIntegrationRouter.handle(
+  'teams.posthogIntegrations.projects.put',
   requireTeamRole('ADMINISTRATOR'),
   requirePosthogMemberAccess(),
   zv('json', z.object({ projectIds: projectIdsSchema }).strict()),

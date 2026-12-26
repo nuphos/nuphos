@@ -74,6 +74,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     selection: SessionConfigSelection,
   ): Promise<SessionConfigState>
   agentStart(args: AgentStartArgs): Promise<void>
+  agentSetVisibleSessions(sessionIds: string[]): Promise<void>
   agentNotifyStopped(args: {
     title: string
     body: string

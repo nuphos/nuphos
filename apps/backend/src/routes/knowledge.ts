@@ -5,10 +5,14 @@ import { z } from 'zod'
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const knowledgeRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/knowledge',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const searchSchema = z.object({
   query: z.string().min(1),
@@ -33,14 +37,16 @@ function context(c: { get(key: 'authToken'): string }) {
   return createZeaburContext(c.get('authToken'), undefined, config.agent.ragApiKey)
 }
 
-knowledgeRoutes.post('/search', zv('json', searchSchema), async (c) =>
+router.handle('teams.knowledge.search.create', zv('json', searchSchema), async (c) =>
   c.json(await zeaburTools.queryZeaburKnowledgeBase(c.req.valid('json'), context(c))),
 )
 
-knowledgeRoutes.post('/issues', zv('json', issueSchema), async (c) =>
+router.handle('teams.knowledge.issues.create', zv('json', issueSchema), async (c) =>
   c.json(await zeaburTools.reportKnowledgeIssue(c.req.valid('json'), context(c))),
 )
 
-knowledgeRoutes.post('/contributions', zv('json', contributionSchema), async (c) =>
+router.handle('teams.knowledge.contributions.create', zv('json', contributionSchema), async (c) =>
   c.json(await zeaburTools.contributeNewKnowledge(c.req.valid('json'), context(c))),
 )
+
+export const knowledgeRoutes = router.mount()

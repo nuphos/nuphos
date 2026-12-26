@@ -7,7 +7,9 @@ import { act, createElement } from 'react'
 import type { ConnectCardContextValue } from './connectCardContext'
 
 const personalCredentials = await import('../../../views/settings/personalCredentials')
-const connectCustomMcpServer = mock(async () => true)
+const connectCustomMcpServer = mock(
+  async (): Promise<{ ok: true } | { ok: false; reason?: string }> => ({ ok: true }),
+)
 
 mock.module('../../../views/settings/personalCredentials', () => ({
   ...personalCredentials,
@@ -198,6 +200,72 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
   // Once options reload with the connected status and selected id, card shows done state.
   await act(() => renderCard(makeAccess('connected', [SERVER_ID])))
   assert.ok(container.textContent?.includes('Connected'), container.textContent)
+
+  await act(() => root.unmount())
+})
+
+test('CustomMcpConnectCard shows why starting sign-in failed and clears it on retry', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const access = {
+    value: { ...allCredentialAccess({}), mcpServerIds: [] },
+    options: {
+      mcpServers: [
+        {
+          id: SERVER_ID,
+          name: 'Ads MCP',
+          url: 'https://mcp.ads.example/ads',
+          authType: 'oauth' as const,
+          oauthStatus: 'not_signed_in' as const,
+        },
+      ],
+    },
+    onChange: mock(),
+    onOpen: mock(),
+  } as unknown as NonNullable<ConnectCardContextValue['credentials']>
+
+  await act(() =>
+    root.render(
+      createElement(
+        ConnectCardContext.Provider,
+        { value: { send: () => true, credentials: access } },
+        createElement(CustomMcpConnectCard, {
+          toolCallId: 'call-mcp-reason',
+          teamId: 'team-1',
+          serverIds: [SERVER_ID],
+          reason: 'Need Ads MCP',
+          state: 'open',
+        }),
+      ),
+    ),
+  )
+  const signIn = () =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Sign in') as
+      HTMLElement | undefined
+
+  connectCustomMcpServer.mockImplementationOnce(async () => ({
+    ok: false,
+    reason: 'Could not discover OAuth 2.1 authorization metadata for this MCP server.',
+  }))
+  await act(() => signIn()?.click())
+  assert.ok(
+    container.textContent?.includes(
+      "Sign-in didn't finish: Could not discover OAuth 2.1 authorization metadata for this MCP server.",
+    ),
+    container.textContent,
+  )
+
+  connectCustomMcpServer.mockImplementationOnce(async () => ({ ok: false }))
+  await act(() => signIn()?.click())
+  assert.ok(
+    container.textContent?.includes("Sign-in didn't finish. Try again."),
+    container.textContent,
+  )
+  assert.ok(!container.textContent?.includes('Could not discover'), container.textContent)
 
   await act(() => root.unmount())
 })

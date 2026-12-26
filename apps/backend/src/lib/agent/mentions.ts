@@ -1,9 +1,11 @@
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { notificationIdentity } from '@/lib/push/notification-identity'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
+import { redactTokenShapes } from '@/lib/secrets/scan'
 
 import { chatName } from './db/archive'
 import { isBotDm } from './db/bot-dm'
@@ -62,6 +64,9 @@ async function textMentions(teamId: string, text: string): Promise<string[]> {
   })
 }
 
+/** A message as the transcript stores it, keys redacted: a push shows no more than the chat does. */
+const shownText = (text: string) => redactTokenShapes(redactSignedTokens(text))
+
 type Mentioning = { id: string; text: string; metadata: MessageMetadata }
 
 /**
@@ -115,7 +120,7 @@ export async function noteMentions(
     sessionId: conversation.sessionId,
     teamId: conversation.teamId,
     title: `${senderLabel(sender)} mentioned you${where}`,
-    body: message.text.slice(0, PUSH_BODY_CHARS),
+    body: (await shownText(message.text)).slice(0, PUSH_BODY_CHARS),
   })
 }
 
@@ -148,7 +153,7 @@ export async function notePost(
       teamId: channel.teamId,
       title: senderLabel(post.metadata.sender),
       ...(chatName(channel) ? { subtitle: chatName(channel) } : {}),
-      body: truncate(plainText(post.text)) || 'File',
+      body: truncate(plainText(await shownText(post.text))) || 'File',
       ...botFace(bot),
     })
   } catch (error) {

@@ -23,6 +23,7 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -30,7 +31,7 @@ import type { Context, MiddlewareHandler } from 'hono'
 
 type TeamSkillsVariables = TeamAuthVariables & { requestId?: string }
 
-export const teamSkillsRoutes = new Hono<{ Variables: TeamSkillsVariables }>()
+const router = createRouter('/teams/:teamId/skills', new Hono<{ Variables: TeamSkillsVariables }>())
 
 const objectKeyQuerySchema = z.object({
   key: z.string().trim().min(1),
@@ -109,26 +110,26 @@ function mutationContext(c: {
   }
 }
 
-teamSkillsRoutes.get('/manifest', async (c) => {
+router.handle('teams.skills.manifest.list', async (c) => {
   const manifest = await getSkillManifest(resolveScope(c))
 
   return c.json(manifest)
 })
 
-teamSkillsRoutes.get('/objects', async (c) => {
+router.handle('teams.skills.objects.list', async (c) => {
   const listing = await listSkillObjects(resolveScope(c))
 
   return c.json(listing)
 })
 
-teamSkillsRoutes.get('/object', zv('query', objectKeyQuerySchema), async (c) => {
+router.handle('teams.skills.object.list', zv('query', objectKeyQuerySchema), async (c) => {
   const { key } = c.req.valid('query')
   const detail = await getSkillObject(resolveScope(c), key)
 
   return c.json(detail)
 })
 
-teamSkillsRoutes.get('/history', zv('query', skillHistoryQuerySchema), async (c) => {
+router.handle('teams.skills.history.list', zv('query', skillHistoryQuerySchema), async (c) => {
   const { name, limit } = c.req.valid('query')
   const scope = resolveScope(c)
   const [metadata, events, origin] = await Promise.all([
@@ -140,8 +141,8 @@ teamSkillsRoutes.get('/history', zv('query', skillHistoryQuerySchema), async (c)
   return c.json({ scope, name, metadata, events, origin })
 })
 
-teamSkillsRoutes.post(
-  '/object',
+router.handle(
+  'teams.skills.object.create',
   requireTeamSkillRole('ADMINISTRATOR', 'EDITOR'),
   skillUploadBodyLimit,
   async (c) => {
@@ -176,8 +177,8 @@ teamSkillsRoutes.post(
   },
 )
 
-teamSkillsRoutes.delete(
-  '/object',
+router.handle(
+  'teams.skills.object.delete',
   requireTeamSkillRole('ADMINISTRATOR'),
   zv('query', objectKeyQuerySchema),
   async (c) => {
@@ -189,8 +190,8 @@ teamSkillsRoutes.delete(
   },
 )
 
-teamSkillsRoutes.delete(
-  '/skill',
+router.handle(
+  'teams.skills.skill.delete',
   requireTeamSkillRole('ADMINISTRATOR'),
   zv('query', skillNameQuerySchema),
   async (c) => {
@@ -202,8 +203,8 @@ teamSkillsRoutes.delete(
 )
 
 /** Lists the skills a public GitHub repository offers; it downloads, so it is gated like a write. */
-teamSkillsRoutes.post(
-  '/github/preview',
+router.handle(
+  'teams.skills.github.preview.create',
   requireTeamSkillRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', githubSourceSchema),
   async (c) => {
@@ -213,8 +214,8 @@ teamSkillsRoutes.post(
   },
 )
 
-teamSkillsRoutes.post(
-  '/github/install',
+router.handle(
+  'teams.skills.github.install.create',
   requireTeamSkillRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', githubInstallSchema),
   async (c) => {
@@ -230,14 +231,14 @@ teamSkillsRoutes.post(
 )
 
 /** Compares every skill installed from GitHub with its source; downloads, so gated like a write. */
-teamSkillsRoutes.post(
-  '/github/updates',
+router.handle(
+  'teams.skills.github.updates.create',
   requireTeamSkillRole('ADMINISTRATOR', 'EDITOR'),
   async (c) => c.json({ updates: await checkGithubSkillUpdates(resolveScope(c)) }),
 )
 
-teamSkillsRoutes.post(
-  '/github/update',
+router.handle(
+  'teams.skills.github.update.create',
   requireTeamSkillRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', githubUpdateSchema),
   async (c) => {
@@ -252,8 +253,8 @@ teamSkillsRoutes.post(
 )
 
 /** Move one of the caller's personal skills into the team store. */
-teamSkillsRoutes.post(
-  '/promote',
+router.handle(
+  'teams.skills.promote.create',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   zv('query', skillNameQuerySchema),
   async (c) => {
@@ -270,3 +271,5 @@ teamSkillsRoutes.post(
     return c.json({ scope: teamSkillsScope(teamId), name, objects })
   },
 )
+
+export const teamSkillsRoutes = router.mount()

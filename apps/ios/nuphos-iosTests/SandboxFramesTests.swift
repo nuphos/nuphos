@@ -44,17 +44,36 @@ enum SandboxFramesTests {
         """
     }
 
-    private final class Collector: NSObject, WKScriptMessageHandler {
+    private final class Collector: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var seen: [String] = []
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if let text = message.body as? String { seen.append(text) }
         }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            seen.append("web_content_process_terminated")
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            seen.append("navigation_failed: \(error)")
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            seen.append("navigation_failed: \(error)")
+        }
     }
 
-    /// What the page and its children reported. A fresh web content process can take seconds to start on a busy
-    /// runner, so this waits for the page's own "ready" report (up to a deadline) instead of a fixed time, then
-    /// gives the children a moment to finish.
+    /// What the page and its children reported. On a simulator that has only just booted, the first web content
+    /// processes can hang and never run the page, while a later web view works, so a page that reports no "ready"
+    /// is loaded again in a new web view. A death or a failed navigation is kept in what this returns.
     private static func run(_ document: String) async -> [String] {
+        var seen: [String] = []
+        let giveUp = ContinuousClock.now + .seconds(360)
+        repeat {
+            seen += await attempt(document)
+        } while !seen.contains("ready=yes") && ContinuousClock.now < giveUp
+        return seen
+    }
+
+    /// One web view: waits up to 30 s for the page's own "ready" report, then gives the children a moment to finish.
+    private static func attempt(_ document: String) async -> [String] {
         let collector = Collector()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -65,6 +84,7 @@ enum SandboxFramesTests {
             source: "addEventListener('message',function(e){if(typeof e.data==='string')webkit.messageHandlers.probe.postMessage(e.data)})",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
+        view.navigationDelegate = collector
         view.loadHTMLString(document, baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(30)
         while !collector.seen.contains("ready=yes"), ContinuousClock.now < deadline {

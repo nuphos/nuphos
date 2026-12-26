@@ -18,6 +18,8 @@ export function useBotPersona(
   setInstructions: (instructions: string) => void,
 ) {
   const [persona, setPersona] = useState<BotPersonaValue | null>(null)
+  // Characters each personality would put past the instructions limit; absent or 0 fits.
+  const [overBy, setOverBy] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -29,7 +31,10 @@ export function useBotPersona(
       try {
         const result = await api.agentResolveBotPersona(instructions, undefined, teamId)
 
-        if (live) setPersona(result.current as BotPersonaValue | null)
+        if (live) {
+          setPersona(result.current as BotPersonaValue | null)
+          setOverBy(result.overBy ?? {})
+        }
       } catch {
         // The field stays empty; the instructions themselves are still editable.
       }
@@ -54,5 +59,5 @@ export function useBotPersona(
     }
   }
 
-  return { persona, busy, choose }
+  return { persona, overBy, busy, choose }
 }

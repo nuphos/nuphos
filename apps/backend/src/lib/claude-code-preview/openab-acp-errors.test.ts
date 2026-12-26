@@ -311,6 +311,24 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('auth')
     expect(isRuntimeAuthRequired(refused)).toBe(true)
   })
+
+  test('Claude Code that can no longer use its Claude subscription waits for its agent', () => {
+    // As claude-agent-acp 0.74.0 relayed it.
+    const ended = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+      -32603,
+    )
+    // Reworded, the adapter's errorKind still names it; without errorKind, the wording does.
+    const reworded = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Your plan has ended\n> {"errorKind":"oauth_org_not_allowed"}',
+      -32603,
+    )
+
+    expect(turnFailureCause(ended)).toBe('auth')
+    expect(isRuntimeAuthRequired(ended)).toBe(true)
+    expect(turnFailureCause(reworded)).toBe('auth')
+    expect(turnFailureCause(wrapped('Claude Code can’t use your Claude subscription'))).toBe('auth')
+  })
 })
 
 describe('the adapter error behind the gateway', () => {
@@ -348,6 +366,20 @@ describe('the adapter error behind the gateway', () => {
     expect(isRuntimeAuthRequired(authRequired)).toBe(true)
     expect(claudeNotice(notice)).toBe("You've hit your weekly limit")
     expect(turnFailureCause(notice)).toBe('usage_limit')
+  })
+
+  test('reads errorKind from error.data, whatever the display text says', () => {
+    const ended = rejected({
+      code: -32603,
+      message: 'The agent failed',
+      data: {
+        code: -32603,
+        message: 'Internal error: Your plan has ended\n> {"errorKind":"oauth_org_not_allowed"}',
+      },
+    })
+
+    expect(isRuntimeAuthRequired(ended)).toBe(true)
+    expect(turnFailureCause(ended)).toBe('auth')
   })
 
   test('falls back to the display wrapper from runtimes before v0.1.50', () => {

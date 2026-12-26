@@ -11,9 +11,11 @@ struct AgentSummaryPanel: View {
     var lead: AnyView?
     /// Under the Bot's questions: what it may use, as Desktop's Bot details has it.
     var access: AnyView?
+    var editTrigger: ((String) -> Void)? = nil
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var questions: OpenQuestions?
     @State private var triggers: [ConversationTrigger] = []
     @State private var triggersFailed = false
@@ -121,7 +123,8 @@ struct AgentSummaryPanel: View {
                         ForEach(triggers) { trigger in
                             Button { showTriggers = true } label: {
                                 summaryRow(trigger.name, subtitle: trigger.enabled ? trigger.schedule : "Paused", icon: "clock")
-                            }.buttonStyle(.plain).disabled(!session.canManage)
+                            }.buttonStyle(.plain)
+                            .accessibilityIdentifier("summary-trigger-\(trigger.id)")
                         }
                     }
                 }
@@ -169,12 +172,9 @@ struct AgentSummaryPanel: View {
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 if sizeClass != .regular {
-                    if isBotDetails {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-                    } else {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(action: close) { LucideIcon("x") }.accessibilityLabel("Close summary")
-                        }
+                    // Closing is at the top left with an X, as the Account sheet does.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: close) { LucideIcon("x") }.accessibilityLabel(isBotDetails ? "Close details" : "Close summary")
                     }
                 }
             }
@@ -197,7 +197,8 @@ struct AgentSummaryPanel: View {
                             onOpen: { selectedQuestion = nil; openQuestion(question) },
                             teamId: session.teamId, questions: questions,
                             onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } })
+                            onDismiss: { Task { await questions.dismiss(question) } },
+                            onLink: open(link:))
                             .padding()
                         }
                     }
@@ -205,7 +206,7 @@ struct AgentSummaryPanel: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar(.visible, for: .navigationBar)
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(placement: .cancellationAction) {
                             Button { selectedQuestion = nil } label: { LucideIcon("x") }
                                 .accessibilityLabel("Close question")
                         }
@@ -213,7 +214,8 @@ struct AgentSummaryPanel: View {
                 }
             }
             .sheet(isPresented: $showTriggers) {
-                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token)
+                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                     readOnly: !session.canManage, onEdit: editTrigger)
             }
         }
     }
@@ -239,6 +241,14 @@ struct AgentSummaryPanel: View {
     private func openQuestion(_ question: BotQuestion) {
         if let child = children.first(where: { $0.sessionId == question.sessionId }) { openSession(child) }
         else { close() }
+    }
+
+    /// Nuphos pages open in the app, as a conversation's links do, with the question and the summary
+    /// closed over them; anything else leaves.
+    private func open(link url: URL) {
+        guard PushNotifications.shared.open(url) else { openURL(url); return }
+        selectedQuestion = nil
+        close()
     }
 
     private func refresh(reloadSession: Bool = false) async {

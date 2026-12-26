@@ -1,3 +1,5 @@
+// Must stay first: a packaged build quits on a debugging switch before anything else runs.
+import './launch-guard.ts'
 import { app } from 'electron'
 
 import { APP_NAME } from './env.ts'

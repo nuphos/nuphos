@@ -9,6 +9,7 @@ struct AgentPage: View {
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
     var insetSelection = false
+    var dismissDrawer: (() -> Void)?
 
     /// Whether the keyboard on screen is this page's composer's.
     @State private var ownsKeyboard = false
@@ -78,7 +79,7 @@ struct AgentPage: View {
             .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
             .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
-                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
+                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }, pickableFaces: { await store.pickableFaces() }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
                     await openBotChat(bot)
                 }
@@ -529,9 +530,15 @@ struct AgentPage: View {
     /// The list's selection is the open chat's id; picking a row opens it.
     private var selection: Binding<String?> {
         Binding {
-            openChat?.id
+            // The row draws its own highlight. Let List report a fresh pick
+            // even for the current conversation when it is in a drawer.
+            dismissDrawer == nil ? openChat?.id : nil
         } set: { id in
-            guard id != openChat?.id else { return }
+            if dismissDrawer != nil && id == nil { return }
+            guard id != openChat?.id else {
+                dismissDrawer?()
+                return
+            }
             endEditing()
             if let channel = store.channels.first(where: { $0.sessionId == id }) {
                 openChat = OpenChat(channel: store.channel(for: channel))
@@ -548,11 +555,12 @@ struct AgentPage: View {
                 Section {
                 } header: {
                     PinShelf(pins: store.pins) { row in
-                        if row.isChannel { openChat = OpenChat(channel: store.channel(for: row)) }
+                        if row.sessionId == openChat?.id, let dismissDrawer { dismissDrawer() }
+                        else if row.isChannel { openChat = OpenChat(channel: store.channel(for: row)) }
                         else { Task { await openBotChat(row.sessionId) } }
                     }
                     .textCase(nil)
-                    .padding(.vertical, 12)
+                    .padding(.bottom, 12)
                 }
                 .listRowInsets(EdgeInsets())
             }

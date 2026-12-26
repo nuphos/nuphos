@@ -6,13 +6,14 @@ import { evaluatePanelAlert } from '@/lib/dashboards/alert-service'
 import { panelSnapshotKey, resolveParams } from '@/lib/dashboards/exec-service'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerDashboardRoutes } from './dashboards'
 import { registerDashboardExecutionRoutes } from './execution'
 import { dashboardForView, dashboardViewSchema } from './view-range'
 
 import type { serializePanel } from './serialize'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { NuphosDashboard, DashboardPanel, DashboardPanelSnapshot } from '@/models'
 
 const teamId = new ObjectId()
@@ -120,10 +121,10 @@ function readDashboard(query: string) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', teamId.toHexString())
+    c.set('teamId', teamId.toHexString() as VerifiedTeamId)
     await next()
   })
-  registerDashboardRoutes(app)
+  registerDashboardRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
 
   return app.request(`/${dashboard._id.toHexString()}${query}`)
 }
@@ -206,11 +207,11 @@ for (const action of ['refresh', `panels/${panel._id.toHexString()}/execute`]) {
       const app = new Hono<{ Variables: TeamAuthVariables }>()
 
       app.use('*', async (c, next) => {
-        c.set('teamId', teamId.toHexString())
+        c.set('teamId', teamId.toHexString() as VerifiedTeamId)
         c.set('teamRole', 'EDITOR')
         await next()
       })
-      registerDashboardExecutionRoutes(app)
+      registerDashboardExecutionRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
       const response = await app.request(`/${dashboard._id.toHexString()}/${action}${query}`, {
         method: 'POST',
       })
@@ -238,11 +239,11 @@ for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
       c.json({ error: err.message }, err instanceof AppError ? err.status : 500),
     )
     app.use('*', async (c, next) => {
-      c.set('teamId', teamId.toHexString())
+      c.set('teamId', teamId.toHexString() as VerifiedTeamId)
       c.set('teamRole', role)
       await next()
     })
-    registerDashboardRoutes(app)
+    registerDashboardRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
     const path = `/${dashboard._id.toHexString()}`
     const viewed = await app.request(`${path}?preset=last7`)
     const detail = (await viewed.json()) as { canEdit: boolean }

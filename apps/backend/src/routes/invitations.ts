@@ -10,6 +10,7 @@ import {
 } from '@/lib/team-invitations'
 import { requireAuth } from '@/middleware/auth'
 import { teamInvitations } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { NuphosTeamRole } from '@/lib/identity/types'
 import type { AuthVariables } from '@/middleware/auth'
@@ -28,10 +29,11 @@ async function roleOnAccept(invitation: TeamInvitation): Promise<NuphosTeamRole>
   return inviter?.role === 'ADMINISTRATOR' ? role : 'EDITOR'
 }
 
-export const invitationsRoutes = new Hono<{ Variables: AuthVariables }>()
-invitationsRoutes.use('*', requireAuth)
+const router = createRouter('/invitations', new Hono<{ Variables: AuthVariables }>())
 
-invitationsRoutes.get('/', async (c) => {
+router.use(requireAuth)
+
+router.handle('invitations.list', async (c) => {
   const inviteeEmail = normalizeInviteeEmail(c.get('userEmail'))
   const invitations = await teamInvitations()
     .find({ inviteeEmail })
@@ -49,7 +51,7 @@ invitationsRoutes.get('/', async (c) => {
   })
 })
 
-invitationsRoutes.post('/:invitationId/accept', async (c) => {
+router.handle('invitations.accept.create', async (c) => {
   const invitationId = c.req.param('invitationId')
 
   if (!ObjectId.isValid(invitationId)) {
@@ -120,7 +122,7 @@ invitationsRoutes.post('/:invitationId/accept', async (c) => {
   })
 })
 
-invitationsRoutes.post('/:invitationId/reject', async (c) => {
+router.handle('invitations.reject.create', async (c) => {
   const invitationId = c.req.param('invitationId')
 
   if (!ObjectId.isValid(invitationId)) {
@@ -148,3 +150,5 @@ invitationsRoutes.post('/:invitationId/reject', async (c) => {
     invitation: serializeTeamInvitation(invitation),
   })
 })
+
+export const invitationsRoutes = router.mount()

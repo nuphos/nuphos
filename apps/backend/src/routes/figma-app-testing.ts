@@ -11,7 +11,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { figmaAppRoutes } from './figma-app'
 import { figmaIntegrationsRoutes } from './figma-integrations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { FigmaIntegrationBinding } from '@/models'
 
 // Shared harness for the Figma route tests: in-memory models and a fake
@@ -203,7 +203,7 @@ export function app() {
 
   outer.onError(errorHandler)
   outer.use('/figma-integrations/*', async (c, next) => {
-    c.set('teamId', TEAM.toHexString())
+    c.set('teamId', TEAM.toHexString() as VerifiedTeamId)
     c.set('userId', MEMBER)
     c.set('teamRole', s.role)
     await next()

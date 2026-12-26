@@ -120,7 +120,9 @@ function computerSwitches(
   status: LocalRuntimeStatus | undefined,
   recorded: { autoInstall?: boolean; memoryProtection?: MemoryProtectionSetting },
 ) {
-  const autoInstall = status?.autoInstall ?? recorded.autoInstall
+  // An online host that leaves the switch out has none (a read-only install, a host without
+  // self-update), so the record only stands in while it is offline.
+  const autoInstall = status ? status.autoInstall : recorded.autoInstall
   const memoryProtection = status?.memoryProtection ?? recorded.memoryProtection
 
   return {

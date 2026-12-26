@@ -18,6 +18,9 @@ enum Theme {
     static let body = adaptive(light: 0x5C5852, dark: 0xB8B4AD)
     static let muted = adaptive(light: 0x69645D, dark: 0xA09C95)
     static let link = adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
+    /// A switch's on color. The app tints with `heading`, which is near-white in dark
+    /// and blends into the white knob, so switches take the success green instead.
+    static let toggleOn = success
     static let success = adaptive(light: 0x2B7346, dark: 0x5FB57E)
     static let attention = adaptive(light: 0xB83A0A, dark: 0xF47A3F)
     /// The Bot widget's card: `sunken`, a step lighter in the dark so it stands off the Home Screen.
@@ -33,6 +36,11 @@ enum Theme {
     // Compatibility names keep existing controls on the shared palette.
     static let chatCanvas = surface
     static let bubble = sunken
+    /// The viewer's own message. Light: the brand fill, as the primary
+    /// button. Dark: the Bot widget's bubble color (the brand there is
+    /// near-white), so the white text keeps 12:1 contrast.
+    static let sentBubble = adaptive(light: 0x1C1A17, dark: 0x383633)
+    static let onSentBubble = adaptive(light: 0xFCFBF9, dark: 0xFFFFFF)
     static let brand = heading
     static let brandText = link
     static let violet500 = body
@@ -272,5 +280,79 @@ struct PageEmptyState<Actions: View>: View {
 extension PageEmptyState where Actions == EmptyView {
     init(image: String, title: LocalizedStringKey, message: LocalizedStringKey, identifier: String = "page.empty") {
         self.init(image: image, title: title, message: message, identifier: identifier) { EmptyView() }
+    }
+}
+
+/// The viewer's choice of light or dark. System follows the device.
+enum AppTheme: String, CaseIterable, Identifiable {
+    case system, light, dark
+    static let storageKey = "appTheme"
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self { case .system: "System"; case .light: "Light"; case .dark: "Dark" }
+    }
+    /// nil lets the device decide.
+    var colorScheme: ColorScheme? {
+        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+    }
+}
+
+/// Applies the saved theme to everything under it, sheets included.
+///
+/// On iOS the window's `overrideUserInterfaceStyle` is set directly: SwiftUI's
+/// `preferredColorScheme` applied Light but then ignored a later switch back to Dark.
+struct AppThemeModifier: ViewModifier {
+    @AppStorage(AppTheme.storageKey) private var theme = AppTheme.system.rawValue
+
+    func body(content: Content) -> some View {
+        #if canImport(UIKit)
+        content.background(WindowStyleSetter(style: Self.style(theme)))
+        #else
+        content.preferredColorScheme((AppTheme(rawValue: theme) ?? .system).colorScheme)
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private static func style(_ raw: String) -> UIUserInterfaceStyle {
+        switch AppTheme(rawValue: raw) ?? .system {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+    #endif
+}
+
+#if canImport(UIKit)
+/// Reaches the hosting window and sets its interface style whenever `style` changes.
+private struct WindowStyleSetter: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        // The view has no window until it is installed, so set on the next turn.
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            for w in window.windowScene?.windows ?? [window] { w.overrideUserInterfaceStyle = style }
+        }
+    }
+}
+#endif
+
+/// The disc behind a Bot's character: its scene when it picked one, else its tint.
+struct AvatarBackground: View {
+    let name: String?
+
+    var body: some View {
+        if let scene = BotAvatars.scene(name) {
+            Image(scene).resizable().scaledToFill().clipShape(Circle())
+        } else {
+            Circle().fill(Theme.avatarBackground(name))
+        }
     }
 }

@@ -1,12 +1,11 @@
 import { AppError } from '@/lib/errors'
 import { setTelemetryEnabled, telemetryStatus } from '@/lib/telemetry/report'
 
-import type { AdminVars } from '@/routes/admin/auth'
-import type { Hono } from 'hono'
+import type { AdminRouter } from '@/routes/admin/auth'
 
-export function registerAdminTelemetryRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
-  adminRoutes.get('/telemetry', async (c) => c.json(await telemetryStatus()))
-  adminRoutes.put('/telemetry', async (c) => {
+export function registerAdminTelemetryRoutes(router: AdminRouter) {
+  router.handle('admin.telemetry.list', async (c) => c.json(await telemetryStatus()))
+  router.handle('admin.telemetry.put', async (c) => {
     const body: unknown = await c.req.json().catch(() => null)
     const enabled = (body as { enabled?: unknown } | null)?.enabled
 

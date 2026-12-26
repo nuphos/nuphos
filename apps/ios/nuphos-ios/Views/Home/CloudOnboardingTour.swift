@@ -13,6 +13,10 @@ struct CloudOnboardingTour<More: View>: View {
     var onFinish: () -> Void = {}
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    /// Opens at the free computer, already claimed: the last run stopped before the first Bot.
+    var resuming = false
+    /// The claim is starting, which makes the account's team.
+    var onClaim: () -> Void = {}
 
     enum Page: Int, Hashable { case computer = 1, tools, notifications, claim }
 
@@ -24,17 +28,21 @@ struct CloudOnboardingTour<More: View>: View {
     @AppStorage("onboarding.toolPicks") private var toolPicks = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in }) {
+    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in },
+         resuming: Bool = false, onClaim: @escaping () -> Void = {}) {
         self.more = more
         self.onFinish = onFinish
         self.session = session
         self.onOpenBot = onOpenBot
+        self.resuming = resuming
+        self.onClaim = onClaim
+        _claimed = State(initialValue: resuming)
         #if DEBUG
         let start = UserDefaults.standard.integer(forKey: "cloudTourPage")
         if start > 0 {
             _path = State(initialValue: (1...min(start, 4)).compactMap(Page.init(rawValue:)))
         }
-        _claimed = State(initialValue: UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
+        _claimed = State(initialValue: resuming || UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
         #endif
     }
 
@@ -48,11 +56,11 @@ struct CloudOnboardingTour<More: View>: View {
             // phone's cover): the pages set their copy beside the art instead.
             .environment(\.tourLandscape, landscape)
             .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
-            // A new run of the tour starts with nothing picked.
+            // A new run of the tour starts with nothing picked; a resumed one keeps its picks.
             .onAppear {
                 guard !started else { return }
                 started = true
-                toolPicks = ""
+                if !resuming { toolPicks = "" }
             }
             // Pages keep their layout under the keyboard; a field sits high enough to stay in view.
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -61,7 +69,7 @@ struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder private var tour: some View {
         if claimed {
             NavigationStack {
-                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks)
                     .modifier(TourChrome(more: more))
             }
         } else {
@@ -85,7 +93,7 @@ struct CloudOnboardingTour<More: View>: View {
                         }
                     case .claim:
                         tourPage(4) { animate, done in
-                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks)
                         }
                     }
                 }
@@ -1211,6 +1219,7 @@ private struct ClaimFlow: View {
     let onFinish: () -> Void
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    var onClaim: () -> Void = {}
     var toolPicks = ""
 
     @State private var face = ""
@@ -1321,12 +1330,16 @@ private struct ClaimFlow: View {
                 primaryButton(buttonTitle, action: primaryAction)
                     .disabled(creating
                               || (claimError != nil && !naming && !created))
-                Button("I’ll use my own computer", action: leave)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minHeight: 44)
-                    .opacity(showSkip ? 1 : 0)
-                    .disabled(!showSkip)
+                // Added when it shows, not faded in: after a second failure, UI tests found the
+                // faded-in button but could not press it.
+                ZStack {
+                    if showSkip {
+                        Button(skipTitle, action: leave)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .frame(minHeight: 44)
             }
         }
         .navigationBarBackButtonHidden(claimed)
@@ -1369,8 +1382,13 @@ private struct ClaimFlow: View {
         return claimed ? "Continue" : "Claim my computer"
     }
 
-    /// The skip row stays in the layout. It comes back after the computer fails to appear.
-    private var showSkip: Bool { !claimed || claimError != nil }
+    /// The skip row stays in the layout. It comes back when the computer or the first Bot fails.
+    private var showSkip: Bool {
+        FreeComputerClaim.canSkip(claimed: claimed, claimFailed: claimError != nil, createFailed: createError != nil)
+    }
+
+    /// While naming the Bot the computer is already theirs, so leaving is only skipping the Bot.
+    private var skipTitle: LocalizedStringKey { naming ? "Skip" : "I’ll use my own computer" }
 
     /// Shown with the buttons when the status line is not on screen.
     private var actionError: String? {
@@ -1566,6 +1584,7 @@ private struct ClaimFlow: View {
         name = ""
         claimError = nil
         if let token = session?.token {
+            onClaim()
             provisionTask = Task { await startComputer(token: token) }
         }
         Task {
@@ -1635,7 +1654,7 @@ private struct ClaimFlow: View {
 
     private func resolveTeam(token: String) async throws -> Team {
         let teams = try await NuphosAPI.teams(token: token)
-        if let owned = teams.first(where: { $0.isOwner == true }) { return owned }
+        if let owned = MobileOnboardingGate.claimedTeam(in: teams) { return owned }
         let created: WorkspaceAPI.TeamEnvelope = try await WorkspaceAPI.request(
             "teams", token: token, method: "POST",
             body: .object(["name": .string("My workspace")])

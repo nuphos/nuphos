@@ -56,3 +56,32 @@ test('any other handler failure still cancels the request and is logged as an er
   ])
   expect(logged(error).join()).toContain('agent.openab_permission.handler_failed')
 })
+
+test("a request reaches its handler with the tool's name beside the title", async () => {
+  const seen: unknown[] = []
+  const toolCall = {
+    toolCallId: 't',
+    title: 'mcp__nuphos-tools__local_exec',
+    name: 'Bash',
+    rawInput: { command: 'uname -a' },
+  }
+
+  for (const call of [toolCall, { toolCallId: 't', name: 7 }]) {
+    await answerPermissionRequest({
+      params: { sessionId: 's', toolCall: call, options: [] },
+      targets: [
+        {
+          sessionId: 's',
+          onPermissionRequest: (request) => {
+            seen.push(request.toolCall)
+
+            return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+          },
+        },
+      ],
+      send: () => {},
+    })
+  }
+
+  expect(seen).toEqual([toolCall, { toolCallId: 't', title: 'OpenAB tool request' }])
+})

@@ -5,13 +5,14 @@ import { handleRecallEvent } from '@/lib/meetings/meetings'
 import { recallConfig } from '@/lib/meetings/recall'
 import { logError } from '@/lib/observability'
 import { verifyStandardWebhook } from '@/lib/standard-webhooks'
+import { createRouter } from '@/routes/registry/router'
 
 import type { RecallEvent } from '@/lib/meetings/meetings'
 
-export const meetingsRoutes = new Hono()
+const router = createRouter('/meetings', new Hono())
 
 // Recall retries a slow answer, so the speech is posted after the 200.
-meetingsRoutes.post('/recall/webhook', async (c) => {
+router.handle('meetings.recall.webhook.create', async (c) => {
   const { webhookSecret } = recallConfig()
   const body = await c.req.text()
   const id = c.req.header('webhook-id')
@@ -40,3 +41,5 @@ meetingsRoutes.post('/recall/webhook', async (c) => {
 
   return c.body(null, 200)
 })
+
+export const meetingsRoutes = router.mount()

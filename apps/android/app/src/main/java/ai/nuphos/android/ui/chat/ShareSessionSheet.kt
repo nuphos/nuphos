@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -143,8 +145,8 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
         }
     }
     ComputerUseDialog(state) { scope.launch { state.confirmComputer() } }
-    state.error?.let { message -> AlertDialog(onDismissRequest = state::clearError, title = { Text(stringResource(R.string.chat_share_update_failed)) }, text = { Text(message) },
-        confirmButton = { TextButton(onClick = state::clearError) { Text(stringResource(R.string.chat_ok)) } }) }
+    state.error?.let { message -> NuphosAlertDialog(onDismissRequest = state::clearError, title = { Text(stringResource(R.string.chat_share_update_failed)) }, text = { Text(message) },
+        confirmButton = { NuphosDialogButton(onClick = state::clearError) { Text(stringResource(R.string.chat_ok)) } }) }
 }
 
 /** A card of one row is as round as it is tall, as iOS 26 draws an inset-grouped section of one row. */
@@ -154,10 +156,10 @@ private val SingleRow = RoundedCornerShape(24.dp)
 @Composable
 internal fun ComputerUseDialog(state: SharingState, onConfirm: () -> Unit) {
     if (state.needsComputer == null) return
-    AlertDialog(onDismissRequest = state::cancelComputer, title = { Text(stringResource(R.string.chat_share_computer_title)) },
+    NuphosAlertDialog(onDismissRequest = state::cancelComputer, title = { Text(stringResource(R.string.chat_share_computer_title)) },
         text = { Text(stringResource(R.string.chat_share_computer_body)) },
-        confirmButton = { TextButton(enabled = state.canInvite, onClick = onConfirm) { Text(stringResource(R.string.chat_continue)) } },
-        dismissButton = { TextButton(onClick = state::cancelComputer) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(enabled = state.canInvite, onClick = onConfirm) { Text(stringResource(R.string.chat_continue)) } },
+        dismissButton = { NuphosDialogButton(onClick = state::cancelComputer) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** iOS's `Picker("Team access")` as a menu: the label, and the value with its up-down chevrons; a plain value for anyone but the owner. */

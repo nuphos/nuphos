@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { t } from '../../i18n'
 import { Button } from '../ui/button'
 
+import { BotOwnerNote } from './BotOwnerNote'
 import { TeammatePicker } from './TeammatePicker'
 
 import type { Pickable } from './PersonFace'
@@ -18,6 +19,7 @@ export function InviteSection({
   members,
   invitable,
   picked,
+  teammateBots,
   onToggle,
   chat,
   pending,
@@ -26,6 +28,7 @@ export function InviteSection({
   members: Pickable[] | null
   invitable: Pickable[]
   picked: Pickable[]
+  teammateBots: Pickable[]
   onToggle: (member: Pickable) => void
   chat: boolean
   pending: string | null
@@ -40,6 +43,7 @@ export function InviteSection({
         disabled={pending !== null}
         onToggle={onToggle}
       />
+      <BotOwnerNote picked={picked} teammateBots={teammateBots} />
       <Button
         variant="neutral"
         size="sm"

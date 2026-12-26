@@ -26,9 +26,18 @@ struct ComputerSoftwareSheet: View {
 
     private var device: AgentDevice? { store.agentDevices.first { $0.deviceId == deviceId } }
     private var label: String { device?.label ?? "" }
+    /// A computer away reports nothing: an update last read as underway may not be.
+    private var online: Bool { device?.running == true }
     /// Nuphos on the computer restarts for the runtime's Update.
     private var restarting: Bool { restart != nil || requesting == ComputerUpdate.runtime }
-    private var rows: [ComputerUpdate.Row] { update.map { ComputerUpdate.rows($0) } ?? [] }
+    private var rows: [ComputerUpdate.Row] {
+        (update.map { ComputerUpdate.rows($0) } ?? []).map { row in
+            var row = row
+            // A CLI's Update sent and not answered yet shows as underway.
+            if row.id == requesting, row.id != ComputerUpdate.runtime { row.updating = true }
+            return row
+        }
+    }
     private var running: ComputerUpdate.Row? { ComputerUpdate.updating(update) }
     private var busy: Bool { requesting != nil || restarting || running != nil }
     private var mayUpdate: Bool { device != nil }
@@ -41,6 +50,10 @@ struct ComputerSoftwareSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label).font(.title2.weight(.semibold)).foregroundStyle(Theme.heading)
                     Text("Software on this computer").font(.subheadline).foregroundStyle(Theme.muted)
+                    if let metrics = device?.liveMetrics {
+                        Text("Memory \(metrics.memory.formatted) · Disk \(metrics.disk.formatted)")
+                            .font(.footnote.monospacedDigit()).foregroundStyle(Theme.muted)
+                    }
                 }
                 .padding(.horizontal, 4)
                 VStack(spacing: 0) {
@@ -112,7 +125,7 @@ struct ComputerSoftwareSheet: View {
     }
 
     @ViewBuilder private func caption(_ row: ComputerUpdate.Row) -> some View {
-        if row.updating, let latest = row.latest {
+        if row.updating, online, let latest = row.latest {
             Text("Installing \(latest)…").foregroundStyle(Theme.link)
         } else if row.error != nil {
             Text("Couldn't update").foregroundStyle(Theme.attention)
@@ -130,7 +143,7 @@ struct ComputerSoftwareSheet: View {
     }
 
     @ViewBuilder private func trailing(_ row: ComputerUpdate.Row) -> some View {
-        if row.updating {
+        if row.updating, online {
             ProgressView().controlSize(.small).tint(Theme.muted)
         } else if restarting, row.id == ComputerUpdate.runtime {
             capsule("Updating…", target: row.id)
@@ -147,7 +160,7 @@ struct ComputerSoftwareSheet: View {
 
     private func capsule(_ title: LocalizedStringKey, target: String) -> some View {
         Button(title) { confirming = target }
-            .buttonStyle(CapsuleButtonStyle()).disabled(busy || device?.running != true)
+            .buttonStyle(CapsuleButtonStyle()).disabled(busy || !online)
             .accessibilityIdentifier("update-\(target)")
     }
 
@@ -158,15 +171,24 @@ struct ComputerSoftwareSheet: View {
         if restarting {
             return AnyView(StateLine(icon: .spinner, title: String(localized: "Updating, restarting…"), text: String(localized: "Tasks on \(label) wait until it reconnects.")))
         }
-        if let running {
-            let cli = name(running.id)
+        if !online {
+            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "\(label) is offline"),
+                                     text: String(localized: "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again.")))
+        }
+        if let sent = rows.first(where: \.updating) {
+            let cli = name(sent.id)
             return AnyView(StateLine(icon: .spinner, title: String(localized: "Restarting \(cli)…"),
                                      text: String(localized: "\(cli) Tasks on \(label) wait until it is back. Other Tasks are not interrupted.")))
         }
         if let failed = rows.first(where: { $0.error != nil }) {
-            let cli = name(failed.id)
-            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "Couldn't update \(cli)"),
-                                     text: String(localized: "\(cli) is still \(failed.current ?? "—"). Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")))
+            let cli = name(failed.id), current = failed.current ?? "—"
+            // The computer's own words come first, as it sent them; trying again may not be what fixes it (#8193).
+            let text = if let reason = failed.error, !reason.isEmpty {
+                reason + "\n" + String(localized: "\(cli) is still \(current). Other CLIs, Nuphos and Tasks on other CLIs were not affected.")
+            } else {
+                String(localized: "\(cli) is still \(current). Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")
+            }
+            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "Couldn't update \(cli)"), text: text))
         }
         if let updated, let row = rows.first(where: { $0.id == updated }) {
             let cli = name(updated)

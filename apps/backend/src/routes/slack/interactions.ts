@@ -17,8 +17,8 @@ import {
 import { handleToolApprovalInteraction } from '@/routes/slack/tool-approval-decide'
 
 import type { AuthVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
 import type { SlackInteractionPayload } from '@/routes/slack/types'
-import type { Hono } from 'hono'
 
 // 👍/👎 feedback buttons are no longer attached to new replies, but messages
 // posted before their removal still carry live buttons — the /interactions
@@ -203,9 +203,9 @@ async function handleSlackInteraction(
 }
 
 export function registerSlackInteractionRoutes(
-  slackRoutes: Hono<{ Variables: AuthVariables }>,
+  router: Router<'/slack', { Variables: AuthVariables }>,
 ): void {
-  slackRoutes.post('/interactions', async (c) => {
+  router.handle('slack.interactions.create', async (c) => {
     if (!canVerifySlackRequests()) {
       throw new AppError(503, 'slack_not_configured', 'SLACK_SIGNING_SECRET is not configured')
     }

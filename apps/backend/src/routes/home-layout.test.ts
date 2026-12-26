@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 import { errorHandler } from '@/lib/errors'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { HomeLayout } from '@/models'
 
 const TEAM_ID = new ObjectId()
@@ -39,7 +39,7 @@ let role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' = 'VIEWER'
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', userId)
   c.set('teamRole', role)
   await next()

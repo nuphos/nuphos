@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -35,20 +36,22 @@ function collection(name: string) {
 }
 
 useDb({
-  db: () => ({ collection }) as never,
+  db: () => ({ collection }),
   withTransaction: (body: (session: never) => Promise<void>) => body({} as never),
 })
 
 const { registerTriggerItemRoutes } = await import('./items')
 
 const app = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/agent/triggers', new Hono<{ Variables: AuthVariables }>())
 
 app.use(async (c, next) => {
   c.set('userId', OWNER)
   await next()
 })
 app.onError((err, c) => c.json({ error: err.message }, err instanceof AppError ? 400 : 500))
-registerTriggerItemRoutes(app)
+registerTriggerItemRoutes(router, 'agent.triggers')
+app.route('/', router.mount())
 
 const patch = (body: Record<string, unknown>) =>
   app.request(`/${triggerId.toHexString()}`, {

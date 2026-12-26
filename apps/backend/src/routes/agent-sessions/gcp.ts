@@ -7,7 +7,8 @@ import { renderKubeconfig } from '@/lib/byos/kubeconfig'
 import { AppError } from '@/lib/errors'
 import { canRequestUseBinding, requireGcpMemberAccess, requireGcpProject } from '@/middleware/auth'
 import { execCredentialResponse, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
-import { firebaseRoutes } from '@/routes/gcp-projects/firebase'
+import { handleFirebaseRoutes } from '@/routes/gcp-projects/firebase'
+import { createRouter } from '@/routes/registry/router'
 
 import type { GcpHandle, GkeAdminAccess } from '@/lib/byos/gcp'
 import type { GcpProjectVariables } from '@/middleware/auth'
@@ -20,7 +21,16 @@ projectScoped.use('*', requireGcpProject())
 projectScoped.use('*', requireGcpMemberAccess())
 projectScoped.use('*', requireSelectedGcpAgentCredential())
 
-projectScoped.route('/firebase', firebaseRoutes)
+const firebase = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/gcp-projects/:projectId/firebase',
+  new Hono<{ Variables: GcpProjectVariables }>(),
+)
+
+handleFirebaseRoutes(firebase, {
+  project: 'agentSessions.teams.gcpProjects.firebase.project.list',
+  apps: 'agentSessions.teams.gcpProjects.firebase.apps.list',
+})
+projectScoped.route('/firebase', firebase.mount())
 
 /**
  * The connector can't be used until the team fixes it: its service account is gone,

@@ -28,6 +28,8 @@ afterAll(() => real?.disconnect())
 
 const connection = {}
 const intruder = {}
+// Fictional.
+const KEY = `ghp_${'abcDEF123456'.repeat(3)}`
 
 beforeEach(async () => {
   redisOn = false
@@ -158,6 +160,48 @@ function cases() {
     await settle()
 
     expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
+  })
+
+  test('a pushed snapshot is stored with the keys its tools show redacted', async () => {
+    const release = holdRuntimeState(connection, 'team-a', 'sess-a', 'conv-a')
+
+    push(connection, 'sess-a', {
+      ...snapshot,
+      tools: [
+        {
+          id: 'shell',
+          status: 'in_progress',
+          title: `watch --token ${KEY}`,
+          terminal: {
+            terminalId: 'term-1',
+            status: 'running',
+            command: `watch --token ${KEY}`,
+            output: `signed in with\n${KEY}\nwatching`,
+          },
+        },
+      ],
+    })
+    await settle()
+    release()
+
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([
+      {
+        ...snapshot,
+        tools: [
+          {
+            id: 'shell',
+            status: 'in_progress',
+            title: 'watch --token [REDACTED:github-token]',
+            terminal: {
+              terminalId: 'term-1',
+              status: 'running',
+              command: 'watch --token [REDACTED:github-token]',
+              output: 'signed in with\n[REDACTED:github-token]\nwatching',
+            },
+          },
+        ],
+      } as never,
+    ])
   })
 
   test('an invalid snapshot is not stored', async () => {

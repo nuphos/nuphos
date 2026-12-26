@@ -18,18 +18,19 @@ import {
 import { autoLinkInstaller, sendSlackInstallWelcomeDm } from '@/lib/slack/onboarding'
 import { withBridgesAllowed } from '@/lib/team-encryption'
 import { slackPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SlackWorkspaceBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const slackAppRoutes = new Hono()
+const router = createRouter('/slack-app', new Hono())
 
 const DESKTOP_CALLBACK = 'nuphos://slack-callback'
 
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-slackAppRoutes.get('/setup', async (c) => {
+router.handle('slackApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -268,7 +269,7 @@ export async function persistSlackBinding(
 }
 
 // Health check for Slack app configuration (no auth).
-slackAppRoutes.get('/configured', (c) => {
+router.handle('slackApp.configured.list', (c) => {
   return c.json({
     oauthConfigured: isSlackOAuthConfigured(),
     signingSecretConfigured: Boolean(config.slack.signingSecret),
@@ -278,3 +279,5 @@ slackAppRoutes.get('/configured', (c) => {
 export async function getTeamSlackInstallation(teamId: ObjectId) {
   return await getSlackBindingForTeam(teamId)
 }
+
+export const slackAppRoutes = router.mount()

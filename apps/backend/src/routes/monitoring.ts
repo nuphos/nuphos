@@ -9,13 +9,18 @@ import { Hono } from 'hono'
 import { aggregateMonitoringOverview } from '@/lib/monitoring/overview'
 import { parseObjectId } from '@/lib/objectid'
 import { canRequestUseBinding, requireTeamMember } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const monitoringRoutes = new Hono<{ Variables: TeamAuthVariables }>()
-monitoringRoutes.use('*', requireTeamMember())
+const router = createRouter(
+  '/teams/:teamId/monitoring',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-monitoringRoutes.get('/overview', async (c) => {
+router.use(requireTeamMember())
+
+router.handle('teams.monitoring.overview.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const overview = await aggregateMonitoringOverview(teamId, (access) =>
     canRequestUseBinding(c, access),
@@ -23,3 +28,5 @@ monitoringRoutes.get('/overview', async (c) => {
 
   return c.json(overview)
 })
+
+export const monitoringRoutes = router.mount()

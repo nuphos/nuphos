@@ -52,8 +52,8 @@ keyfile="${state_dir}/authkey"
 cleanup() { rm -f "$response" "$keyfile"; }
 trap cleanup EXIT
 
-status="$(curl -sS -X POST -w '%{http_code}' -o "$response" \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+status="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sS -X POST -w '%{http_code}' -o "$response" \
+  -H @- \
   -H 'Content-Type: application/json' \
   "$url" || true)"
 
@@ -66,7 +66,9 @@ Common causes:
   403 tailscale_sandbox_access_disabled — an admin has not enabled private
       network access for this binding in Nuphos.
   403 tailscale_client_agent_access_denied — the binding is not selected in
-      this session's credential selector.
+      this session's credential selector, it is another member's personal
+      connector, or your team role is Viewer, which cannot use shared
+      connectors.
   403 tailscale_auth_key_denied — the customer's OAuth client lacks the
       auth_keys scope, or does not own the configured tag.
 HINT

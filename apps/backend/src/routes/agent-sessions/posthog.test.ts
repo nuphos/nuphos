@@ -7,6 +7,7 @@ import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
+import type { VerifiedTeamId } from '@/middleware/auth'
 import type { AgentPosthogVars } from '@/routes/agent-sessions/shared'
 
 const TEAM_ID = new ObjectId()
@@ -66,7 +67,7 @@ function fetchCredentials() {
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', USER_ID)
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentPosthogVars['agent'])
     await next()
@@ -108,14 +109,14 @@ describe('GET posthog-integrations/:id/credentials (session)', () => {
     })
   })
 
-  test('refuses a member outside the binding allow-list even when selected', async () => {
+  test("hides another member's private binding even when selected", async () => {
     selected = [BINDING_ID.toHexString()]
-    allowList = [new ObjectId().toHexString(), new ObjectId().toHexString()]
+    allowList = [new ObjectId().toHexString()]
 
     const res = await fetchCredentials()
 
-    expect(res.status).toBe(403)
-    expect(await res.json()).toMatchObject({ error: { code: 'posthog_integration_access_denied' } })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: { code: 'posthog_integration_not_bound' } })
   })
 
   test('answers 409 when the grant needs a reconnect', async () => {

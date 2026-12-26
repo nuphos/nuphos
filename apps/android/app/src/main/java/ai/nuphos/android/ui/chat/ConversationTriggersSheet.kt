@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosSwitch
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -69,8 +74,8 @@ fun ConversationTriggersSheet(
         val openedTrigger = triggers.firstOrNull { it.id == opened }
         BackHandler(enabled = openedTrigger != null) { opened = null }
         if (openedTrigger != null) TriggerDetails(openedTrigger, onBack = { opened = null }, onEdit = onEdit?.let { edit -> { draft: String -> edit(draft); onDismiss() } })
-        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.chat_triggers_title), style = MaterialTheme.typography.titleLarge)
+        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NuphosSheetHeader(stringResource(R.string.chat_triggers_title), modifier = Modifier.outsetHorizontally(24.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             if (loading) CircularProgressIndicator()
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!loading && triggers.isEmpty() && failure == null) Text(stringResource(R.string.chat_triggers_empty))
@@ -84,7 +89,7 @@ fun ConversationTriggersSheet(
                         nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     val enableLabel = stringResource(R.string.chat_trigger_enable, trigger.name)
-                    Switch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
+                    NuphosSwitch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
                         modifier = Modifier.semantics { contentDescription = enableLabel },
                         onCheckedChange = { enabled ->
                             if (trigger.id !in pending) {

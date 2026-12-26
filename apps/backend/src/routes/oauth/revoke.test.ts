@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 
 import { mintPreviewMcpToken, verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerOauthRevokeRoute } from './revoke'
 
@@ -16,9 +17,11 @@ useTokenRevocation({
   },
 })
 
-const app = new Hono()
+const router = createRouter('/oauth', new Hono())
 
-registerOauthRevokeRoute(app)
+registerOauthRevokeRoute(router)
+
+const app = router.mount()
 
 beforeEach(() => {
   revoked.length = 0

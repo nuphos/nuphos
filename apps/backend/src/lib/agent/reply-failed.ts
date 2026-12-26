@@ -1,3 +1,7 @@
+import {
+  subscriptionRenewNotice,
+  subscriptionRenewUrl,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { withOutdatedHint } from '@/lib/claude-code-preview/host-minimum-version'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
@@ -6,7 +10,7 @@ import { notifyNudge } from '@/lib/push/notify'
 
 import { getConversationBySessionId } from './db'
 import { clearReplyFailed, pushTimelineEvent } from './db/participants'
-import { agentConversations } from './db/shared'
+import { agentConversations, conversationModel } from './db/shared'
 
 import type { AgentConversation } from './db'
 import type { Collection } from 'mongodb'
@@ -42,6 +46,20 @@ async function tellOwnerSignedOut(
   )
 
   if (claimed.modifiedCount === 0) return
+  const name = agent.title || 'Nuphos agent'
+  const renewUrl = subscriptionRenewUrl(error)
+
+  // #7807: signed in, but on a Claude plan that has lapsed; signing in again does not help.
+  if (renewUrl) {
+    notify([agent.userId], {
+      sessionId: agent.sessionId,
+      teamId: agent.teamId,
+      title: 'Bot’s Claude plan ended',
+      body: `${name} could not reply in a channel. ${subscriptionRenewNotice(renewUrl)}`,
+    })
+
+    return
+  }
   const label = agent.agentRuntime ? `${runtimeLabel(agent.agentRuntime)} ` : ''
   const reason = withOutdatedHint(`its ${label}sign-in is no longer valid.`, error)
 
@@ -49,19 +67,22 @@ async function tellOwnerSignedOut(
     sessionId: agent.sessionId,
     teamId: agent.teamId,
     title: 'Bot signed out',
-    body: `${agent.title || 'Nuphos agent'} could not reply in a channel: ${reason ?? ''} Sign the agent in again.`,
+    body: `${name} could not reply in a channel: ${reason ?? ''} Sign the agent in again.`,
   })
 }
 
 /** When the agent's spent usage is back, if its runtime reports it. */
 export async function usageResetsAtOf(
-  agent: Pick<AgentConversation, 'teamId' | 'userId' | 'runtimeId'>,
+  agent: Pick<
+    AgentConversation,
+    'teamId' | 'userId' | 'runtimeId' | 'claudeCodePreview' | 'initialSessionConfig'
+  >,
 ): Promise<string | undefined> {
   if (!agent.teamId || !agent.runtimeId) return undefined
   // Lazy so importing this does not pull in the runtime graph.
   const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
 
-  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId)
+  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId, conversationModel(agent))
 }
 
 /** How long after such a failure a post does not wake the agent: another try then finds it fixed or fails once more. */

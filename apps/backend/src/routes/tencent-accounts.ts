@@ -11,17 +11,21 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { assertMayBindRole, canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { tencentAccountScoped } from '@/routes/tencent-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
+import { tencentAccountRouter } from '@/routes/tencent-accounts-scoped'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { TencentAccountBinding } from '@/models'
 
-export const tencentAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/tencent-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as a CAM OIDC
 // identity provider and pin their role's trust policy: issuer URL, audience
 // (client id), and this team's subject claim. Team-scoped; safe to expose.
-tencentAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.tencentAccounts.oidcInfo.list', (c) => {
   return c.json(tencentOidcInfo(c.get('teamId')))
 })
 
@@ -47,7 +51,7 @@ export function tencentAccountsView(
   }))
 }
 
-tencentAccountsRoutes.get('/', async (c) => {
+router.handle('teams.tencentAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -59,8 +63,8 @@ tencentAccountsRoutes.get('/', async (c) => {
   })
 })
 
-tencentAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.tencentAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', tencentConnectorSchema),
   async (c) => {
@@ -123,4 +127,6 @@ tencentAccountsRoutes.post(
   },
 )
 
-tencentAccountsRoutes.route('/:accountId', tencentAccountScoped)
+router.include(tencentAccountRouter)
+
+export const tencentAccountsRoutes = router.mount()

@@ -8,20 +8,25 @@ import { locale, t } from '../../i18n'
 import { joinNames } from '../agent/joinNames'
 import { Tooltip } from '../ui/tooltip'
 
-import { emojiDataResolver, emojiLocale } from './emojiData'
+import { emojiDataResolver, emojiLocale, loadEmojiData } from './emojiData'
 import {
   reactedBy,
   recentReactions,
   rememberReaction,
   setReaction,
+  shownReactions,
   useShownReactions,
 } from './reactionStore'
 
 import type { ReactionTarget } from './reactionStore'
 import type { AgentMessageReaction } from '../../api'
+import type { EmojiPickerListProps } from 'frimousse'
 import type { RefObject } from 'react'
 
 const resolveEmojiData = emojiDataResolver(locale)
+// Start the bundled locale import before the popup mounts. A failed import
+// evicts itself from the cache so opening the picker can retry.
+const warmPicker = () => void loadEmojiData(locale).catch(() => {})
 
 type ReactedMessage = { id: string; reactions?: AgentMessageReaction[] }
 
@@ -74,13 +79,11 @@ export function ReactionChips({
                   names: joinNames(names),
                   emoji: group.emoji,
                 })}
-                onClick={() =>
-                  target && void setReaction(target, messageId, reactions, group.emoji, !mine)
-                }
+                onClick={() => target && void setReaction(target, messageId, group.emoji, !mine)}
                 className={clsx(
-                  'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] tabular-nums transition-colors outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
+                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-2.5 text-[12px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
                   mine
-                    ? 'border-line-focus/70 bg-state-selected text-main'
+                    ? 'border-transparent bg-data-1/10 text-link'
                     : 'border-line-control/60 text-secondary',
                   target && !mine && 'hover:bg-state-hover',
                 )}
@@ -88,16 +91,12 @@ export function ReactionChips({
             }
           >
             <span className="text-[14px] leading-none">{group.emoji}</span>
-            <span>{group.by.length}</span>
+            <span className="min-w-[2ch] text-center">{group.by.length}</span>
           </Tooltip>
         )
       })}
       {target && (
-        <AddReactionButton
-          target={target}
-          message={message}
-          className="h-6 w-6 rounded-full border border-line-control/60"
-        />
+        <AddReactionButton target={target} message={message} className="size-7 rounded-md" />
       )}
     </div>
   )
@@ -117,20 +116,21 @@ export function AddReactionButton({
   const [open, setOpen] = useState(false)
   // Opens on the search, so typing finds an emoji at once.
   const search = useRef<HTMLInputElement>(null)
-  const shown = useShownReactions(target.sessionId, messageId, reactions)
   const pick = (emoji: string) => {
     setOpen(false)
     rememberReaction(emoji)
+    const shown = shownReactions(target.sessionId, messageId, reactions)
     const group = shown.find((other) => other.emoji === emoji)
 
     // Picking one the viewer already gave keeps it: the chip takes it back.
-    if (!group || !reactedBy(group, target.viewer))
-      void setReaction(target, messageId, reactions, emoji, true)
+    if (!group || !reactedBy(group, target.viewer)) void setReaction(target, messageId, emoji, true)
   }
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
+        onPointerEnter={warmPicker}
+        onFocus={warmPicker}
         title={t('Add reaction')}
         aria-label={t('Add reaction')}
         className={clsx(
@@ -174,7 +174,7 @@ function ReactionPicker({
             type="button"
             title={emoji}
             onClick={() => onPick(emoji)}
-            className="flex size-8 items-center justify-center rounded-md text-lg hover:bg-state-hover"
+            className="flex size-7 items-center justify-center rounded-md text-base hover:bg-state-hover"
           >
             {emoji}
           </button>
@@ -199,34 +199,31 @@ function ReactionPicker({
           <EmojiPicker.Empty className="absolute inset-0 flex items-center justify-center text-[12px] text-tertiary">
             {t('No emoji found')}
           </EmojiPicker.Empty>
-          <EmojiPicker.List
-            className="select-none pb-1.5"
-            components={{
-              CategoryHeader: ({ category, ...props }) => (
-                <div
-                  className="bg-main px-3 pt-2.5 pb-1 text-[11px] font-medium text-tertiary"
-                  {...props}
-                >
-                  {category.label}
-                </div>
-              ),
-              Row: ({ children, ...props }) => (
-                <div className="scroll-my-1.5 px-1.5" {...props}>
-                  {children}
-                </div>
-              ),
-              Emoji: ({ emoji, ...props }) => (
-                <button
-                  className="flex size-8 items-center justify-center rounded-md text-lg data-[active]:bg-state-hover"
-                  {...props}
-                >
-                  {emoji.emoji}
-                </button>
-              ),
-            }}
-          />
+          <EmojiPicker.List className="select-none pb-1.5" components={pickerComponents} />
         </EmojiPicker.Viewport>
       </EmojiPicker.Root>
     </div>
   )
+}
+
+// Stable component types keep visible rows mounted when the message refreshes.
+const pickerComponents: EmojiPickerListProps['components'] = {
+  CategoryHeader: ({ category, ...props }) => (
+    <div className="bg-main px-3 pt-2.5 pb-1 text-[11px] font-medium text-tertiary" {...props}>
+      {category.label}
+    </div>
+  ),
+  Row: ({ children, ...props }) => (
+    <div className="scroll-my-1.5 px-1.5" {...props}>
+      {children}
+    </div>
+  ),
+  Emoji: ({ emoji, ...props }) => (
+    <button
+      className="flex size-8 items-center justify-center rounded-md text-lg data-[active]:bg-state-hover"
+      {...props}
+    >
+      {emoji.emoji}
+    </button>
+  ),
 }
