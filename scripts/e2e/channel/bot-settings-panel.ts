@@ -1,7 +1,7 @@
 // A Bot's owner edits it in its details, opened with Edit Bot from another Bot's chat, and every
 // change is still there after a reload. The captures are for review, in light and dark.
 import { artifacts, until } from '../processes.ts'
-import { openComputers, setBotDetails } from '../ui.ts'
+import { setBotDetails } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -209,7 +209,8 @@ const scenario: Scenario = {
       await reloadedCard.waitFor()
 
       // A page covers the chat of this same Bot: Edit Bot has to bring the chat back.
-      await openComputers(page)
+      await page.getByRole('button', { name: 'Stats', exact: true }).click()
+      await page.locator(`[aria-placeholder="Message ${RENAMED}"]`).waitFor({ state: 'hidden' })
       await page
         .locator('aside [data-sidebar-row]')
         .filter({ hasText: RENAMED })
