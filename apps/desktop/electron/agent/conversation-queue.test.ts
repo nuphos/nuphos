@@ -16,7 +16,17 @@ mock.module('../account-request.ts', {
   namedExports: { signedIn: async () => ({ signal: new AbortController().signal }) },
 })
 mock.module('../atlas/client.ts', { namedExports: { call: async () => ({}) } })
-mock.module('../vault/team.ts', { namedExports: { teamKeys: async () => new Map([[1, key]]) } })
+let keyLoads = true
+
+mock.module('../vault/team.ts', {
+  namedExports: {
+    teamKeys: async () => {
+      if (!keyLoads) throw new Error('offline')
+
+      return new Map([[1, key]])
+    },
+  },
+})
 mock.module('./http.ts', {
   namedExports: {
     teamQuery: () => '',
@@ -28,6 +38,19 @@ mock.module('./http.ts', {
 })
 
 const { listConversationQueue, unqueueMessage } = await import('./conversation-queue.ts')
+
+test('a message that cannot be opened is marked, and opens on a later read', async () => {
+  keyLoads = false
+  const failed = (await listConversationQueue('s1', TEAM)).messages[0]
+
+  assert.equal(failed.unreadable, true)
+
+  keyLoads = true
+  const read = (await listConversationQueue('s1', TEAM)).messages[0]
+
+  assert.equal(read.unreadable, undefined)
+  assert.equal(read.text, 'run the report')
+})
 
 test('a sealed waiting message is listed and taken back as its text', async () => {
   const queue = await listConversationQueue('s1', TEAM)

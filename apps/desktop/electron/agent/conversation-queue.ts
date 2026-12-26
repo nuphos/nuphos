@@ -1,4 +1,4 @@
-import { openConversation } from '../vault/conversation.ts'
+import { UNREADABLE, openConversation } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -8,6 +8,8 @@ export type QueuedConversationMessage = {
   senderUserId: string
   mine: boolean
   text: string
+  /** `text` says why it could not be opened on this device; it is not the message. */
+  unreadable?: boolean
   receivedAt: string
   streamId?: string
 }
@@ -25,7 +27,14 @@ export async function listConversationQueue(
     `/agent/conversations/${encodeURIComponent(sessionId)}/queue${teamQuery(teamId)}`,
   )
 
-  return openConversation(teamId, sessionId, queue)
+  const opened = await openConversation(teamId, sessionId, queue)
+  const messages = opened.messages.map((message, index) =>
+    message.text !== queue.messages[index]!.text && message.text.includes(UNREADABLE)
+      ? { ...message, unreadable: true }
+      : message,
+  )
+
+  return { ...opened, messages }
 }
 
 /** Run the sender's own waiting messages in this order, in the places they hold. */
