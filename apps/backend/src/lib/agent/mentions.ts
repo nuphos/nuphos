@@ -1,11 +1,9 @@
-import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { notificationIdentity } from '@/lib/push/notification-identity'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
-import { redactTokenShapes } from '@/lib/secrets/scan'
 
 import { chatName } from './db/archive'
 import { isBotDm } from './db/bot-dm'
@@ -13,6 +11,7 @@ import { inviteConversationParticipants } from './db/participants'
 import { agentConversations } from './db/shared'
 import { canReplyIn } from './devices/conversation-computer'
 import { senderLabel } from './message-metadata'
+import { shownText } from './shown-text'
 
 import type { AgentConversation } from './db'
 import type { MessageMention, MessageMetadata } from './message-metadata'
@@ -63,9 +62,6 @@ async function textMentions(teamId: string, text: string): Promise<string[]> {
     return name && text.includes(`@${name}`) ? [member.id] : []
   })
 }
-
-/** A message as the transcript stores it, keys redacted: a push shows no more than the chat does. */
-const shownText = (text: string) => redactTokenShapes(redactSignedTokens(text))
 
 type Mentioning = { id: string; text: string; metadata: MessageMetadata }
 

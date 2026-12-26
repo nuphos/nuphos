@@ -104,6 +104,30 @@ describe('input requests', () => {
     ])
   })
 
+  test('a key in a question is kept as the card shows it, in every part', async () => {
+    const key = `ghp_${'aB3dE6gH9jK2'.repeat(3)}`
+    const shown = '[REDACTED:github-token]'
+    const asked = (word: string) => ({
+      question: `Rotate ${word}?`,
+      body: `Found\n${word} in the log.`,
+      options: [`Rotate ${word}`, 'Keep it'],
+      questions: [{ question: `When does ${word} go?`, options: ['Now', `After ${word}`] }],
+    })
+
+    await addInputRequest('s1', 'owner', { ...request, ...asked(key) })
+    expect(updates[0]?.update).toEqual({
+      $push: {
+        inputRequests: { $each: [{ ...request, ...asked(shown), status: 'open' }] },
+      },
+    })
+
+    await updateInputRequest('s1', 'owner', 'nuphos-1', { question: `Drop ${key}?` })
+    const set = updates.at(-1)?.update.$set as Doc
+
+    expect(set['inputRequests.$.question']).toBe(`Drop ${shown}?`)
+    expect(set).not.toHaveProperty('inputRequests.$.body')
+  })
+
   test('open requests are never dropped, however many there are', async () => {
     const owned: Doc = {
       sessionId: 's1',

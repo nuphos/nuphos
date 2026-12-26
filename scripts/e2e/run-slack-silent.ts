@@ -2,11 +2,12 @@
 // lists nowhere and opens for no one, even after a restart. Real backend, MongoDB and OpenAB; Slack and APNs
 // are stubbed. Run with: bun scripts/e2e/run-slack-silent.ts
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { artifacts, stopAll, until } from './processes.ts'
-import { addSlackUser, sealSlackToken, sendSlackEvent } from './slack-stub.ts'
+import { addSlackUser, sealSlackToken, sendSlackEvent, slackPosts } from './slack-stub.ts'
 import { startStack } from './stack.ts'
 
 const WORKSPACE = 'TE2E'
@@ -37,7 +38,10 @@ try {
 
     assert(response.ok, `${method} ${path}: ${response.status} ${await response.clone().text()}`)
 
-    return (await response.json()) as T
+    const text = await response.text()
+
+    // A turn answers as an event stream.
+    return (text[0] === '{' ? JSON.parse(text) : text) as T
   }
   const { MongoClient, ObjectId } = await import(
     resolve(import.meta.dirname, '../../apps/backend/node_modules/mongodb/lib/index.js')
@@ -153,6 +157,22 @@ try {
   assert.equal(unread.count, 0, 'the hidden record counts as unread')
   assert.equal(evidence.listed, false, 'the hidden record is listed')
   assert.equal(opened.status, 404, 'an old push or deep link still opens the hidden record')
+
+  // A key the Bot quotes in a post is redacted in Slack, as it is in the record.
+  const key = `ghp_${'e2eFakeSlak0'.repeat(3)}`
+  const call = { label: 'Post', channelId: chatId, text: `rotated: ${key} done` }
+  const text = `E2E_CALL channel_post ${JSON.stringify(call)} E2E_DELIVERY:slack-key`
+
+  await api('POST', '/agent/chat', {
+    id: bot.sessionId,
+    messages: [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] }],
+  })
+  const posted = () => slackPosts().filter((post) => JSON.stringify(post).includes('rotated:'))
+
+  await until('the post in Slack', async () => posted().length > 0)
+  console.log(JSON.stringify(posted()))
+  assert(!JSON.stringify(posted()).includes(key), 'the key is in the Slack post')
+  assert(JSON.stringify(posted()).includes('REDACTED:github-token'), 'the Slack post has no marker')
   await client.close()
   console.log('PASS')
 } finally {
