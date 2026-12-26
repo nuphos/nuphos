@@ -1,10 +1,16 @@
 // Client for the Telegram Bot API. The bot token is part of every URL path, so it
 // is only ever used to build the request: it never reaches a log line or an error.
 import { config } from '@/config'
+import { readBoundedBody } from '@/lib/agent/inbound-files'
 
 const BASE_URL = config.byos.telegram.apiBaseUrl ?? 'https://api.telegram.org'
 
 export const MAX_TEXT = 4096
+/** What the Bot API lets a bot download, and send as a photo or as a document. */
+export const MAX_DOWNLOAD_BYTES = 20_000_000
+export const MAX_PHOTO_BYTES = 10_000_000
+export const MAX_DOCUMENT_BYTES = 50_000_000
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export type TelegramFailure =
   | 'invalid_token' // 401 / 404: the token is wrong or revoked.
@@ -62,15 +68,21 @@ export function splitText(text: string): string[] {
 export function createTelegramClient(options: TelegramClientOptions) {
   const { token, baseUrl = BASE_URL, fetch: doFetch = fetch } = options
 
-  async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  async function call<T>(
+    method: string,
+    params: Record<string, unknown> | FormData = {},
+    timeoutMs = 15_000,
+  ): Promise<T> {
     let res: Response
 
     try {
       res = await doFetch(`${baseUrl}/bot${token}/${method}`, {
         method: 'POST',
-        signal: AbortSignal.timeout(15_000),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
+        signal: AbortSignal.timeout(timeoutMs),
+        // A form sets its own multipart boundary.
+        ...(params instanceof FormData
+          ? { body: params }
+          : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) }),
       })
     } catch {
       // The cause may carry the URL, and the URL carries the token.
@@ -142,6 +154,87 @@ export function createTelegramClient(options: TelegramClientOptions) {
       }
 
       return ids
+    },
+
+    /** Where a file a person sent lives, or null when it is too large for a bot to read. */
+    async getFile(fileId: string): Promise<{ path: string } | null> {
+      const file = await call<{ file_path?: string; file_size?: number }>('getFile', {
+        file_id: fileId,
+      })
+
+      if (!file.file_path || (file.file_size ?? 0) > MAX_DOWNLOAD_BYTES) return null
+
+      return { path: file.file_path }
+    },
+
+    /** The file's bytes, or null when it is empty or over the cap. The URL carries the token. */
+    async downloadFile(path: string): Promise<Uint8Array | null> {
+      let res: Response
+
+      try {
+        res = await doFetch(`${baseUrl}/file/bot${token}/${path}`, {
+          signal: AbortSignal.timeout(60_000),
+        })
+      } catch {
+        throw new TelegramError('unavailable')
+      }
+      if (!res.ok) throw new TelegramError(failureOf(res.status), res.status)
+
+      return await readBoundedBody(res, MAX_DOWNLOAD_BYTES)
+    },
+
+    /**
+     * One file as a photo (a small jpeg, png or webp, so it previews) or as a document.
+     * Returns the message id.
+     */
+    async sendFile(args: {
+      chatId: string
+      fileName: string
+      contentType?: string | null
+      bytes: Uint8Array
+      threadId?: number
+      replyToMessageId?: number
+    }): Promise<number> {
+      const type = args.contentType?.split(';')[0]?.trim().toLowerCase() ?? ''
+      const asPhoto = PHOTO_TYPES.has(type) && args.bytes.byteLength <= MAX_PHOTO_BYTES
+
+      if (args.bytes.byteLength > MAX_DOCUMENT_BYTES)
+        throw new TelegramError('rejected', 413, 'File is too large for a bot to send')
+      const build = (field: 'photo' | 'document') => {
+        const form = new FormData()
+
+        form.set('chat_id', args.chatId)
+        if (args.threadId) form.set('message_thread_id', String(args.threadId))
+        if (args.replyToMessageId)
+          form.set(
+            'reply_parameters',
+            JSON.stringify({
+              message_id: args.replyToMessageId,
+              allow_sending_without_reply: true,
+            }),
+          )
+        form.set(
+          field,
+          new Blob([args.bytes.slice().buffer as ArrayBuffer], type ? { type } : {}),
+          args.fileName,
+        )
+
+        return form
+      }
+      const document = () =>
+        call<{ message_id: number }>('sendDocument', build('document'), 120_000)
+      // A photo is also refused for its dimensions (their sum over 10,000 or a ratio over 20),
+      // which are not read here: the same bytes then go as a document.
+      const sent = asPhoto
+        ? await call<{ message_id: number }>('sendPhoto', build('photo'), 120_000).catch(
+            (error: unknown) => {
+              if (error instanceof TelegramError && error.failure === 'rejected') return document()
+              throw error
+            },
+          )
+        : await document()
+
+      return sent.message_id
     },
   }
 }

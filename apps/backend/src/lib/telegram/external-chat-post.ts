@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 
+import { ObjectId } from 'mongodb'
+
 import { agentMessages } from '@/lib/agent/db'
+import { readBoundedBody } from '@/lib/agent/inbound-files'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
+import { resolveDownloads } from '@/lib/file-transfer/service'
 
-import { MAX_TEXT } from './api'
+import { MAX_DOCUMENT_BYTES, MAX_TEXT } from './api'
 import { clientForBot } from './installations'
 import { withRegistration } from './registration'
 import { partialDeliveries, telegramBots, telegramChats } from './store'
@@ -30,7 +34,6 @@ export async function postToTelegram(
   replyTo: MessageMetadata['replyTo'],
   readThrough?: number,
 ): Promise<{ id: string; telegramThreadId?: number }> {
-  if (files.length > 0) throw new Error('Files cannot be posted to a Telegram chat yet.')
   const chat = await telegramChats().findOne({ externalChatId: record.sessionId })
   const bot = chat && (await telegramBots().findOne({ botId: chat.botId }))
 
@@ -48,9 +51,12 @@ export async function postToTelegram(
     ...(threadId ? { threadId } : {}),
     ...(replyToMessageId && Number.isSafeInteger(replyToMessageId) ? { replyToMessageId } : {}),
   }
+  // Read every file before sending anything, so a file that cannot be read sends nothing.
+  const attachments = await loadFiles(chat.teamId, record.userId, files)
   // Retry the same post, not a similar answer to a different message or from another Bot.
-  const ids =
-    text.length <= MAX_TEXT
+  const ids = !text
+    ? []
+    : text.length <= MAX_TEXT
       ? await client.sendText(args)
       : await resumeDelivery(
           [
@@ -65,6 +71,16 @@ export async function postToTelegram(
           (progress) => client.sendText(args, progress),
         )
 
+  // The answer's reply applies to its first message only.
+  for (const [i, file] of attachments.entries())
+    ids.push(
+      await client.sendFile({
+        ...file,
+        chatId: chat.chatId,
+        ...(threadId ? { threadId } : {}),
+        ...(replyToMessageId && ids.length === 0 && i === 0 ? { replyToMessageId } : {}),
+      }),
+    )
   const [first] = ids
 
   if (first === undefined) throw new AppError(502, 'telegram_api_error', 'Telegram sent nothing')
@@ -73,6 +89,38 @@ export async function postToTelegram(
     id: telegramPostId(chat.chatId, first),
     ...(threadId ? { telegramThreadId: threadId } : {}),
   }
+}
+
+type Attachment = { fileName: string; contentType: string | null; bytes: Uint8Array }
+
+/** The bytes of the finished file groups a Bot posts, read from the store as the chat's own. */
+async function loadFiles(teamId: string, userId: string, parts: object[]): Promise<Attachment[]> {
+  const groupIds = parts.flatMap((part) => {
+    const { type, groupId } = part as { type?: unknown; groupId?: unknown }
+
+    return type === 'transfer-download' && typeof groupId === 'string' ? [groupId] : []
+  })
+  const scope = { teamId: new ObjectId(teamId), userId }
+  const groups = await Promise.all(groupIds.map((id) => resolveDownloads(scope, id)))
+  const out: Attachment[] = []
+
+  // One at a time: whole files are held in memory on their way to Telegram.
+  for (const file of groups.flatMap((group) => group.files)) {
+    const response = file.downloadUrl
+      ? await fetch(file.downloadUrl, { signal: AbortSignal.timeout(120_000) }).catch(() => null)
+      : null
+    const bytes = response?.ok ? await readBoundedBody(response, MAX_DOCUMENT_BYTES) : null
+
+    if (!bytes)
+      throw new AppError(
+        502,
+        'telegram_file_unreadable',
+        `${file.fileName} could not be read, or is too large for Telegram.`,
+      )
+    out.push({ fileName: file.fileName, contentType: file.contentType ?? null, bytes })
+  }
+
+  return out
 }
 
 // Keep only confirmed message IDs, never the text. Once the final part lands,

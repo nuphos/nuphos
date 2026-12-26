@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { isAddressed, pickMapping } from './inbound'
+import { attachmentOf, isAddressed, pickMapping } from './inbound'
 
 import type { TgMessage } from './inbound'
 
@@ -87,5 +87,57 @@ describe('pickMapping', () => {
 
   test('without a topic the chat row is used as is', async () => {
     expect(await pickMapping(whole, 0, () => Promise.reject(new Error('unused')))).toBe(whole)
+  })
+})
+
+describe('attachmentOf', () => {
+  test('a message with only text carries nothing', () => {
+    expect(attachmentOf(group({}))).toBeUndefined()
+  })
+
+  test('the largest photo is the one, named after the message', () => {
+    const file = attachmentOf(
+      group({
+        photo: [
+          { file_id: 'small', file_size: 10 },
+          { file_id: 'large', file_size: 900 },
+          { file_id: 'medium', file_size: 100 },
+        ],
+      }),
+    )
+
+    expect(file).toEqual({ fileId: 'large', fileName: 'photo-10.jpg', contentType: 'image/jpeg' })
+  })
+
+  test('a document keeps its own name and type', () => {
+    const file = attachmentOf(
+      group({ document: { file_id: 'd', file_name: 'report.pdf', mime_type: 'application/pdf' } }),
+    )
+
+    expect(file).toEqual({ fileId: 'd', fileName: 'report.pdf', contentType: 'application/pdf' })
+  })
+
+  test('a document with no name or type still gets both', () => {
+    expect(attachmentOf(group({ document: { file_id: 'd' } }))).toEqual({
+      fileId: 'd',
+      fileName: 'document-10',
+      contentType: 'application/octet-stream',
+    })
+  })
+
+  test('a caption that mentions the bot addresses a photo', () => {
+    const caption = '@Nuphos_Bot what is this?'
+
+    expect(
+      isAddressed(
+        group({
+          text: undefined,
+          caption,
+          caption_entities: [{ type: 'mention', offset: 0, length: 11 }],
+          photo: [{ file_id: 'p' }],
+        }),
+        bot,
+      ),
+    ).toBe(true)
   })
 })
