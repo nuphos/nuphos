@@ -2,10 +2,13 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import * as entityRefs from '@/lib/agent/entity-refs'
 import * as externalChat from '@/lib/agent/channel-external-post'
 import * as transfers from '@/lib/file-transfer/service'
+import * as observability from '@/lib/observability'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
+import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -642,6 +645,30 @@ async function steered(act: () => unknown) {
     steer.mockRestore()
   }
 }
+
+test('a turn that cannot take a membership notice is not logged as an error', async () => {
+  await seed('alice-public', { userId: 'alice' })
+  let failure: Error = new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+  const steer = spyOn(executionState, 'steerConversationRuntime').mockImplementation(async () => {
+    throw failure
+  })
+  const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+  const tell = () =>
+    steerMembershipNotice('alice-public', 'team', { sessionId: CHANNEL, external: undefined }, true)
+
+  try {
+    await tell()
+    expect(steer).toHaveBeenCalledTimes(1)
+    expect(logged).not.toHaveBeenCalled()
+
+    failure = new Error('Conversation runtime changed')
+    await tell()
+    expect(logged).toHaveBeenCalledTimes(1)
+  } finally {
+    steer.mockRestore()
+    logged.mockRestore()
+  }
+})
 
 test('channel_invite tells a running Bot it joined, and no one already there', async () => {
   await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
