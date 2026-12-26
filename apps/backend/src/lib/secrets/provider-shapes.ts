@@ -3,7 +3,7 @@
 // shapes. No upper length unless a shape can restart inside itself. Kinds are the preset
 // rules' names.
 
-import { arriving, atTokenStart } from './token-start'
+import { arriving, atTokenStart, opened } from './token-start'
 
 import type { TokenShape } from './token-start'
 
@@ -63,8 +63,40 @@ const PROVIDERS: Provider[] = [
   ['github-token', ['ghs_'], DOTTED, /ghs_\d{1,20}_[\w-]{1,1000}\.[\w-]{1,10000}\.[\w-]{1,1000}/dg],
 ]
 
-export const PROVIDER_SHAPES: TokenShape[] = PROVIDERS.map(([kind, openings, body, pattern]) => ({
-  kind,
-  pattern: atTokenStart(pattern),
-  arriving: arriving(openings, body),
-}))
+// npm registry tokens without the `npm_` prefix: a UUID or base64 under .npmrc's name for it.
+// What reads as a variable, a member or a placeholder is left alone.
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+// Both a letter and a digit.
+const BASE64 = String.raw`(?=[A-Za-z+/]*\d)(?=[\d+/]*[A-Za-z])[A-Za-z0-9+/]{20,}={0,2}`
+const NPMRC_TOKEN = new RegExp(
+  String.raw`_authToken=["']?(${UUID}|${BASE64})(?![\w+/([-]|\.\w)`,
+  'dg',
+)
+
+export const PROVIDER_SHAPES: TokenShape[] = [
+  ...PROVIDERS.map(([kind, openings, body, pattern]) => ({
+    kind,
+    pattern: atTokenStart(pattern),
+    arriving: arriving(openings, body),
+  })),
+  {
+    kind: 'npm',
+    pattern: NPMRC_TOKEN,
+    group: 1,
+    // Held from `_authTok` on: fewer characters also begin names such as `_access_key`.
+    arriving: {
+      source: opened(['_authToken=', '_authToken="'], String.raw`[\w+/=-]*`, 8),
+      body: String.raw`[\w+/=-]`,
+    },
+  },
+  // GitHub over HTTPS also takes a hex token as the user name, told apart only by what follows.
+  {
+    kind: 'github-token',
+    pattern: atTokenStart(/[0-9a-f]{40}(?=:x-oauth-basic@)/dg),
+    // Hex right after `://` is held until what follows shows whether it is one.
+    arriving: {
+      source: `(?<=://)(?:[0-9a-f]{40}(?:${opened([':x-oauth-basic'], '', 1)})?|[0-9a-f]{1,39})`,
+      body: '[0-9a-z:-]',
+    },
+  },
+]

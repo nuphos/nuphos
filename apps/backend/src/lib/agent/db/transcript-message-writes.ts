@@ -2,6 +2,7 @@ import { BSON } from 'mongodb'
 
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
+import { mapStrings } from '@/lib/secrets/shown-text'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
 import { withoutToolOutputs } from './transcript-tool-output'
@@ -60,24 +61,6 @@ function stringsIn(value: unknown): string[] {
   if (!value || typeof value !== 'object') return []
 
   return Object.values(value).flatMap(stringsIn)
-}
-
-async function mapStrings(
-  value: unknown,
-  map: (text: string) => Promise<string>,
-): Promise<unknown> {
-  if (typeof value === 'string') return map(value)
-  if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
-      await mapStrings(item, map),
-    ])
-
-    return Object.fromEntries(await Promise.all(entries))
-  }
-
-  return value
 }
 
 /**
