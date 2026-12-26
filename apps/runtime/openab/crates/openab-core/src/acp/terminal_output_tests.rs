@@ -157,11 +157,10 @@ fn a_value_is_never_left_without_its_name_by_a_cut() {
     let aws = ["=", "=\n", ": ", "\": \"", " =\n ", "\n= ", " => "]
         .map(|sep| format!("aws_secret_access_key{sep}"));
     let others = [
-        "Authorization: Bearer ",
-        "Basic\n",
-        "--token ",
-        "api key ",
-        "password:\n",
+        "aws_session_token ",
+        "sessionToken:\n",
+        "AWS_SECRET_ACCESS_KEY\n:\n'",
+        "\\\"SecretAccessKey\\\": \\\"",
         "\"SecretAccessKey\": \"",
         "\"SecretAccessKey\" :\"",
         "{\"Version\":1,\"SecretAccessKey\" = ",
@@ -329,4 +328,107 @@ fn a_running_command_is_capped_in_the_snapshot_and_its_update_is_not() {
         "_meta":{"terminal_output":printed,"terminal_exit":{"exitCode":0}}}}),
     ));
     assert_eq!(state.snapshot()["tools"], json!({}));
+}
+
+#[test]
+fn a_label_before_wide_text_does_not_drop_the_end() {
+    for line in ["⚠️ warning: 長い出力 🚀\n", "錯誤: 找不到 token: 已過期\n"] {
+        let chunk = line.repeat(4096 / line.len());
+        let whole = chunk.repeat(40);
+        for parts in [vec![&whole[..]], vec![&chunk[..]; 40]] {
+            let shown = output(&run(&parts)).len();
+            assert!(
+                shown > 60 * 1024,
+                "{line:?}: expected over 61440 bytes, received {shown}"
+            );
+            assert!(output(&run(&parts)).ends_with(line), "{line:?}");
+        }
+    }
+}
+
+#[test]
+fn a_cut_is_kept_outside_a_key_block_with_invisible_characters() {
+    let body = "Qk9EWUJPRFlCT0RZ".repeat(4);
+    let total = LIMIT * 2;
+    for hidden in ["\u{200B}", "\u{AD}", "\u{FE0F}", "\u{E0100}"] {
+        let begin = format!("--{hidden}---BE{hidden}GIN RSA PRIVATE KEY-----");
+        let end = format!("-----E{hidden}ND RSA PRIVATE KEY---{hidden}--");
+        let block = format!("{begin}\n{body}\n{body}\n{end}");
+        for around in [HEAD_BYTES, total - TAIL_BYTES] {
+            for at in around - block.len() - 8..around + 8 {
+                let mut printed = "word ".repeat(total / 5 + 1);
+                printed.truncate(total);
+                printed.replace_range(at - 1..at + block.len() + 1, &format!(" {block} "));
+                // In one piece, between the lines, and inside each delimiter line.
+                for inside in [0, 7, block.find("\nQ").unwrap(), block.len() - 9] {
+                    let mut split = at + inside;
+                    while !printed.is_char_boundary(split) {
+                        split += 1;
+                    }
+                    let parts = if inside == 0 {
+                        vec![&printed[..]]
+                    } else {
+                        vec![&printed[..split], &printed[split..]]
+                    };
+                    let terminal = run(&parts);
+                    let shown = output(&terminal);
+                    assert!(
+                        !shown.contains(&body[..16]) || shown.contains(&block),
+                        "part of the block is shown: {hidden:?} at {at}"
+                    );
+                    accounts_for(&terminal, &printed);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_kept_end_stays_full_whatever_the_text_and_the_size_of_the_updates() {
+    let mut short = Vec::new();
+    for line in [
+        "  \"id\": 12345,\n",
+        "⚠️ warning: 長い出力 🚀\n",
+        "錯誤: 找不到 token: 已過期\n",
+        "🚀✨🎉 ",
+        "漢字かな交じり文。\n",
+        "password: the key is 長い and auth: basic\n",
+        "src/auth/key.ts\n",
+        "a: ",
+    ] {
+        let primed = line.repeat(LIMIT / line.len() + 100);
+        let more = line.repeat(4 * 1024 / line.len());
+        let big = line.repeat(2 * 104 * 1024 / line.len());
+        for size in [0, 1, 8, 64, 4096] {
+            let (terminal, printed) = if size == 0 {
+                (run(&[&big]), big.clone())
+            } else {
+                let updates = pieces(&more, size);
+                let mut parts = vec![primed.as_str()];
+                parts.extend(updates.iter().map(String::as_str));
+                (run(&parts), format!("{primed}{more}"))
+            };
+            let shown = output(&terminal).len();
+            if shown <= LIMIT - 512 {
+                short.push(format!("{line:?} size {size}: {shown}"));
+            }
+            accounts_for(&terminal, &printed);
+        }
+    }
+    assert!(
+        short.is_empty(),
+        "expected over {} bytes, received:\n{}",
+        LIMIT - 512,
+        short.join("\n")
+    );
+}
+
+#[test]
+fn a_name_arriving_in_pieces_still_takes_its_value() {
+    let value = "Fak3Secr3t".repeat(4);
+    let first = format!("{}aws_secret_acc", "x".repeat(LIMIT + 1024));
+    let last = format!(" {value} done\n");
+    let terminal = run(&[&first, "ess_key=", &last]);
+    assert!(!output(&terminal).contains(&value));
+    assert!(output(&terminal).ends_with("done\n"));
 }

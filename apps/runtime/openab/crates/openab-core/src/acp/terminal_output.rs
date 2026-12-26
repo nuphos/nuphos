@@ -6,11 +6,47 @@
 //! whole or left out, and the value after a name that is left out goes with it: masking downstream
 //! still recognises what is kept.
 use serde_json::{json, Map, Value};
+use std::borrow::Cow;
 
 const HEAD_BYTES: usize = 16 * 1024;
 const TAIL_BYTES: usize = 48 * 1024;
 /// How far a cut moves to reach a line break before it settles for another break.
 const LINE_SEARCH_BYTES: usize = 4 * 1024;
+
+/// `text` with every non-ASCII character that is not a break skipped, so a delimiter line is found
+/// however masking reads it, with the way back to a place in `text`.
+struct Seen<'a> {
+    text: Cow<'a, str>,
+    /// Where in the view something was skipped, and how many bytes were skipped up to there.
+    gaps: Vec<(usize, usize)>,
+}
+
+impl<'a> Seen<'a> {
+    fn new(text: &'a str) -> Self {
+        let skipped = |c: char| !c.is_ascii() && !is_break(c);
+        let mut gaps = Vec::new();
+        let mut removed = 0;
+        if !text.is_ascii() {
+            for (i, c) in text.char_indices().filter(|(_, c)| skipped(*c)) {
+                let at = i - removed;
+                removed += c.len_utf8();
+                gaps.push((at, removed));
+            }
+        }
+        let text = if gaps.is_empty() {
+            Cow::Borrowed(text)
+        } else {
+            Cow::Owned(text.chars().filter(|c| !skipped(*c)).collect())
+        };
+        Seen { text, gaps }
+    }
+
+    /// The place in the original text of the byte at `at` in the view.
+    fn original(&self, at: usize) -> usize {
+        let before = self.gaps.partition_point(|gap| gap.0 <= at);
+        at + before.checked_sub(1).map_or(0, |i| self.gaps[i].1)
+    }
+}
 
 fn marker(chars: u64) -> String {
     format!("\n[… {chars} characters truncated …]\n")
@@ -30,57 +66,56 @@ fn is_break(c: char) -> bool {
             | '\u{20000}'..='\u{3FFFF}')
 }
 
-/// Whether what follows `word` may be its value: it ends in a separator, or it names a secret
-/// and holds no value of its own. None for quotes and the like, which change nothing.
-fn names_a_value(word: &str) -> Option<bool> {
-    const NAMES: [&str; 10] = [
-        "secret",
-        "token",
-        "password",
-        "passwd",
-        "pwd",
-        "key",
-        "credential",
-        "auth",
-        "bearer",
-        "basic",
-    ];
-    let word: String = word
-        .chars()
-        .filter(|c| c.is_ascii_graphic() && !matches!(c, '"' | '\'' | '\\'))
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
-    if word.is_empty() {
-        return None;
-    }
-    // What the word ends on, so `{"a":1,"token"` names a value and `token=abc` holds its own.
-    let last = word.rsplit(['=', ':', ',']).next().unwrap_or_default();
-    Some(
-        word.ends_with(['=', ':'])
-            || word.ends_with("=>")
-            || NAMES.iter().any(|name| last.contains(name)),
-    )
-}
+/// The names masking knows a value by when it has no shape of its own: `aws-secret` in the
+/// backend's nuphos-rule.ts.
+const VALUE_NAMES: [&str; 4] = [
+    "aws_secret_access_key",
+    "secretaccesskey",
+    "aws_session_token",
+    "sessiontoken",
+];
+/// What may stand between such a name and its value, besides whitespace.
+const BETWEEN: [char; 6] = ['=', ':', '"', '\'', '\\', '>'];
+const LEFT_BYTES: usize = 64;
 
-/// Updates `owed`, whether a value is still to be left out, for `text` having been left out.
-fn note_left_out(owed: &mut bool, text: &str) {
-    if let Some(names) = text.split_whitespace().rev().find_map(names_a_value) {
-        *owed = names;
+/// Updates `left`, how the text left out so far ends: its last word, lowercased, and a space once
+/// that word has ended.
+fn note_left_out(left: &mut String, text: &str) {
+    for c in text.chars().filter(|c| c.is_ascii() || is_break(*c)) {
+        if c.is_whitespace() || BETWEEN.contains(&c) {
+            if !left.is_empty() && !left.ends_with(' ') {
+                left.push(' ');
+            }
+            continue;
+        }
+        if left.ends_with(' ') {
+            left.clear();
+        }
+        left.push(c.to_ascii_lowercase());
+        while left.len() > LEFT_BYTES {
+            left.remove(0);
+        }
     }
 }
 
-/// Leaves out of the start of `tail` the words that follow a name left out ahead of it. Returns
-/// how much, and whether the last of them may still be arriving.
-fn value_len(tail: &str, owed: &mut bool) -> (usize, bool) {
+fn owes_a_value(left: &str) -> bool {
+    let word = left.trim_end();
+    VALUE_NAMES.iter().any(|name| word.ends_with(name))
+}
+
+/// Leaves out of the start of `tail` the value of a name left out ahead of it. Returns how much,
+/// and whether the last word left out may still be arriving.
+fn value_len(tail: &str, left: &mut String) -> (usize, bool) {
     let mut at = 0;
-    while *owed {
+    while owes_a_value(left) {
         let rest = tail[at..].trim_start();
         let start = tail.len() - rest.len();
         let end = rest.find(char::is_whitespace);
-        note_left_out(owed, &rest[..end.unwrap_or(rest.len())]);
-        match end {
-            Some(end) => at = start + end,
-            None => return (tail.len(), !rest.is_empty()),
+        let next = end.map_or(tail.len(), |end| start + end);
+        note_left_out(left, &tail[at..next]);
+        at = next;
+        if end.is_none() {
+            return (at, !rest.is_empty());
         }
     }
     (at, false)
@@ -110,8 +145,9 @@ fn head_end(text: &str) -> usize {
             .map_or(0, |(i, c)| i + c.len_utf8()),
     };
     // A private key block the cut would leave open is left out whole.
-    match window[..end].rfind("-----BEGIN ") {
-        Some(begin) if !has_end_line(&window[begin..end]) => begin,
+    let seen = Seen::new(&window[..end]);
+    match seen.text.rfind("-----BEGIN ") {
+        Some(begin) if !has_end_line(&seen.text[begin..]) => seen.original(begin),
         _ => end,
     }
 }
@@ -149,16 +185,17 @@ fn tail_start(text: &str) -> (usize, bool) {
 
 /// How much of the kept end closes a private key block whose start is left out.
 fn orphaned_key_len(tail: &str) -> usize {
-    let Some(end) = tail.find("-----END ") else {
+    let seen = Seen::new(tail);
+    let Some(end) = seen.text.find("-----END ") else {
         return 0;
     };
-    if tail[..end].contains("-----BEGIN ") {
+    if seen.text[..end].contains("-----BEGIN ") {
         return 0;
     }
     let after = end + "-----END ".len();
-    tail[after..]
+    seen.text[after..]
         .find("-----")
-        .map_or(tail.len(), |i| after + i + "-----".len())
+        .map_or(tail.len(), |i| seen.original(after + i + "-----".len()))
 }
 
 /// Stores `output` on a tool's `terminal`, cut once it passes the limit. `terminal.truncated`
@@ -169,16 +206,16 @@ pub(super) fn store(terminal: &mut Map<String, Value>, output: String) {
             cut["at"].as_u64().unwrap_or(0) as usize,
             cut["chars"].as_u64().unwrap_or(0),
             cut["midWord"] == true,
-            cut["owed"] == true,
+            cut["left"].as_str().unwrap_or("").to_string(),
         )
     });
-    let (head, mut tail, mut chars, mid_word, mut owed) = match cut {
-        Some((at, chars, mid_word, owed)) => (
+    let (head, mut tail, mut chars, mid_word, mut left) = match cut {
+        Some((at, chars, mid_word, left)) => (
             &output[..at],
             &output[at + marker(chars).len()..],
             chars,
             mid_word,
-            owed,
+            left,
         ),
         None if output.len() <= HEAD_BYTES + TAIL_BYTES => {
             terminal.insert("output".into(), Value::String(output));
@@ -186,9 +223,9 @@ pub(super) fn store(terminal: &mut Map<String, Value>, output: String) {
         }
         None => {
             let end = head_end(&output);
-            let mut owed = false;
-            note_left_out(&mut owed, &output[..end]);
-            (&output[..end], &output[end..], 0, false, owed)
+            let mut left = String::new();
+            note_left_out(&mut left, &output[..end]);
+            (&output[..end], &output[end..], 0, false, left)
         }
     };
     let mut still_mid_word = false;
@@ -197,35 +234,30 @@ pub(super) fn store(terminal: &mut Map<String, Value>, output: String) {
         still_mid_word = skipped.is_none();
         let skipped = skipped.unwrap_or(tail.len());
         chars += tail[..skipped].chars().count() as u64;
-        note_left_out(&mut owed, &tail[..skipped]);
+        note_left_out(&mut left, &tail[..skipped]);
         tail = &tail[skipped..];
     }
     if tail.len() > TAIL_BYTES {
         let (start, mid) = tail_start(tail);
         chars += tail[..start].chars().count() as u64;
-        note_left_out(&mut owed, &tail[..start]);
+        note_left_out(&mut left, &tail[..start]);
         tail = &tail[start..];
         still_mid_word = mid;
     }
-    // The first kept word may be the second of a two-word name, such as `api key`.
-    let first = tail
-        .split_whitespace()
-        .next()
-        .filter(|word| word.len() <= 16);
-    owed |= first.and_then(names_a_value) == Some(true);
     // A kept value would lose the name that masking knows it by.
-    let (skipped, arriving) = value_len(tail, &mut owed);
+    let (skipped, arriving) = value_len(tail, &mut left);
     chars += tail[..skipped].chars().count() as u64;
     tail = &tail[skipped..];
     still_mid_word |= arriving;
     // Checked on every change: the block's last line can arrive long after the cut.
     let orphaned = orphaned_key_len(tail);
     chars += tail[..orphaned].chars().count() as u64;
+    note_left_out(&mut left, &tail[..orphaned]);
     tail = &tail[orphaned..];
     let capped = format!("{head}{}{tail}", marker(chars));
     terminal.insert(
         "truncated".into(),
-        json!({"at": head.len(), "chars": chars, "midWord": still_mid_word, "owed": owed}),
+        json!({"at": head.len(), "chars": chars, "midWord": still_mid_word, "left": left}),
     );
     terminal.insert("output".into(), Value::String(capped));
 }
