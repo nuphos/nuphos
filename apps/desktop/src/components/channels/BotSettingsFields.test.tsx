@@ -205,6 +205,7 @@ test('instructions still waiting are saved for their Bot when it changes or the 
   const root = createRoot(container as unknown as HTMLElement)
   const more = (bot: string, text: string) =>
     createElement(BotSettingsMore, {
+      key: bot,
       teamId: 'team-1',
       bot,
       title: 'Pip',

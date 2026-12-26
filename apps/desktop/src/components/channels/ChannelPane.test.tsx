@@ -44,6 +44,8 @@ const pending = new Proxy(
     get:
       (_target, key) =>
       (...args: unknown[]) => {
+        // Faces in Bot details read the API's address as they draw.
+        if (key === 'apiUrlSync') return 'https://api.test'
         if (key === 'agentListTriggers') {
           triggerQueries.push(args)
 

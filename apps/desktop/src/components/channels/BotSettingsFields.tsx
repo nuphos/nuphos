@@ -5,7 +5,12 @@ import { api } from '../../api'
 import { openSessionDesktop } from '../../app/workspace/openSessionDesktop'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
-import { agentAvatarBackground, useAgentAvatarPick } from '../../lib/agentAvatarChoices'
+import {
+  agentAvatarBackground,
+  agentAvatarPick,
+  useAgentAvatarBackground,
+  useAgentAvatarPick,
+} from '../../lib/agentAvatarChoices'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { botAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
@@ -50,33 +55,20 @@ export function BotSettingsFields({
 }) {
   const currentAvatar = useAgentAvatarPick(bot)
   const photo = trustedAvatarURL(currentAvatar)
-  const storedAvatar = photo ? undefined : botAvatarFile(bot, currentAvatar)
-  const storedBackground = botAvatarBackground(agentAvatarBackground(bot))
-  const [picked, setPicked] = useState<BotAvatarFile | undefined>()
-  const [background, setBackground] = useState<BotAvatarBackground | undefined>()
-  const [forBot, setForBot] = useState(bot)
+  const file = botAvatarFile(bot, currentAvatar)
+  const background = botAvatarBackground(useAgentAvatarBackground(bot))
   const [name, setName] = useState(title)
   const [editingName, setEditingName] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
   const skipNameSave = useRef(false)
   const enqueue = useSaveQueue()
   const faceAsks = useBotFaceAsks()
-  const [seenFaceAsks, setSeenFaceAsks] = useState(faceAsks)
   const [faceRequest, setFaceRequest] = useState(0)
 
-  if (faceAsks !== seenFaceAsks) {
-    setSeenFaceAsks(faceAsks)
+  // After mount too: the menu asks before the details it opens are there.
+  useEffect(() => {
     if (takeBotFaceAsk(bot)) setFaceRequest(faceAsks)
-  }
-
-  // A different Bot must not keep the previous one's unsaved face or name.
-  if (forBot !== bot) {
-    setForBot(bot)
-    setPicked(undefined)
-    setBackground(undefined)
-    setName(title)
-    setEditingName(false)
-  }
+  }, [bot, faceAsks])
 
   useEffect(() => {
     if (!editingName) return
@@ -84,18 +76,7 @@ export function BotSettingsFields({
     nameRef.current?.select()
   }, [editingName])
 
-  const avatar = picked ?? storedAvatar
-  const tint = background ?? storedBackground
-  const carousel = avatar ?? botAvatarFile(bot, currentAvatar)
-  const faces = usePickableBotFaces(teamId, [
-    botAvatarName(storedAvatar ?? botAvatarFile(bot, currentAvatar)),
-  ])
-
-  function faceNow() {
-    const avatarName = photo || !storedAvatar ? currentAvatar : botAvatarName(storedAvatar)
-
-    return { avatar: avatarName, background: storedBackground }
-  }
+  const faces = usePickableBotFaces(teamId, [botAvatarName(file)])
 
   function fail(error: unknown) {
     toast.apiError(t('Could not save Bot'), error)
@@ -120,11 +101,17 @@ export function BotSettingsFields({
     })
   }
 
-  function saveFace(nextAvatar: BotAvatarFile | undefined, nextBackground: BotAvatarBackground) {
-    if (!nextAvatar) return
+  function saveFace(nextAvatar: BotAvatarFile, nextBackground: BotAvatarBackground) {
     void enqueue(async () => {
+      // Read when the save starts, after any save queued before it.
+      const worn = agentAvatarPick(bot)
+      const current = {
+        avatar: trustedAvatarURL(worn) ? worn : botAvatarName(botAvatarFile(bot, worn)),
+        background: botAvatarBackground(agentAvatarBackground(bot)),
+      }
+
       try {
-        await saveBotFace({ teamId, id: bot }, faceNow(), {
+        await saveBotFace({ teamId, id: bot }, current, {
           avatar: nextAvatar,
           background: nextBackground,
         })
@@ -135,14 +122,10 @@ export function BotSettingsFields({
     })
   }
 
+  // A failure is the crop dialog's to show, with the crop still there to retry.
   async function upload(image: Uint8Array) {
-    try {
-      await uploadBotAvatar(bot, image, teamId)
-      setPicked(undefined)
-      onEdited()
-    } catch (error) {
-      fail(error)
-    }
+    await uploadBotAvatar(bot, image, teamId)
+    onEdited()
   }
 
   return (
@@ -150,16 +133,12 @@ export function BotSettingsFields({
       <div className={`${sectionClass} flex flex-col gap-3`}>
         <div className="flex items-center gap-2.5 pr-7">
           <BotFacePicker
-            file={carousel}
-            photo={picked ? undefined : photo}
-            background={tint}
+            file={file}
+            photo={photo}
+            background={background}
             faces={faces}
             requestedOpen={faceRequest}
-            onPick={(next, nextBackground) => {
-              setPicked(next)
-              setBackground(nextBackground)
-              saveFace(next, nextBackground)
-            }}
+            onPick={saveFace}
             onUpload={upload}
           />
           <div className="group/name flex min-w-0 flex-1 items-center gap-1">
@@ -250,13 +229,7 @@ function BotPublicSetting({ teamId, bot }: { teamId: string; bot: string }) {
   const saved = directory
     ?.find((member) => member.id === viewerId)
     ?.bots.find((row) => row.sessionId === bot)?.public
-  const [forBot, setForBot] = useState(bot)
   const [draft, setDraft] = useState<boolean | undefined>()
-
-  if (forBot !== bot) {
-    setForBot(bot)
-    setDraft(undefined)
-  }
 
   const shown = draft ?? saved
 

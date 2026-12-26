@@ -162,7 +162,11 @@ export function FaceCarousel({
                     tabIndex={distance === 0 ? 0 : -1}
                     aria-label={botAvatarLabel(avatar)}
                     aria-current={distance === 0 ? 'true' : undefined}
-                    onClick={distance === 1 ? () => go(place > 0 ? 1 : -1) : undefined}
+                    onClick={() => {
+                      // The centred face is a pick too: a photo Bot has not chosen it yet.
+                      if (distance === 0) onPick(avatar)
+                      else if (distance === 1) go(place > 0 ? 1 : -1)
+                    }}
                     className="block size-full overflow-hidden p-0 outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
                     style={{
                       borderRadius: '50%',

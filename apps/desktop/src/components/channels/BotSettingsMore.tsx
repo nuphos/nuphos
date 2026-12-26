@@ -51,44 +51,37 @@ export function BotSettingsMore({
   const [draft, setDraft] = useState(instructions)
   const [seen, setSeen] = useState(instructions)
   const [dirty, setDirty] = useState(false)
-  const [forBot, setForBot] = useState(bot)
   const enqueue = useSaveQueue()
-  // The latest text for this Bot, read when the Bot changes or the panel goes away.
-  const committed = useRef({ teamId, bot, draft, dirty, seen })
-  const enqueueRef = useRef(enqueue)
-  const onEditedRef = useRef(onEdited)
+  // The text on its way to the server, if any.
+  const queued = useRef<string | null>(null)
+  // The latest render, read after a save lands and when the panel goes away.
+  const latest = useRef({ teamId, bot, draft, dirty, instructions, enqueue, onEdited })
 
-  if (forBot !== bot) {
-    setForBot(bot)
-    setDraft(instructions)
-    setSeen(instructions)
-    setDirty(false)
-  } else if (seen !== instructions && !dirty) {
+  if (seen !== instructions && !dirty) {
     setSeen(instructions)
     setDraft(instructions)
   }
 
   useLayoutEffect(() => {
-    return () => {
-      const snap = committed.current
+    latest.current = { teamId, bot, draft, dirty, instructions, enqueue, onEdited }
+  })
 
-      if (!snap.dirty || snap.draft === snap.seen) return
-      void enqueueRef.current(async () => {
+  useLayoutEffect(
+    () => () => {
+      const last = latest.current
+
+      if (!last.dirty || last.draft === (queued.current ?? last.instructions)) return
+      void last.enqueue(async () => {
         try {
-          await saveBotInstructionText(snap.teamId, snap.bot, snap.draft)
-          onEditedRef.current()
+          await saveBotInstructionText(last.teamId, last.bot, last.draft)
+          last.onEdited()
         } catch (error) {
           toast.apiError(t('Could not save Bot'), error)
         }
       })
-    }
-  }, [bot])
-
-  useLayoutEffect(() => {
-    committed.current = { teamId, bot: forBot, draft, dirty, seen }
-    enqueueRef.current = enqueue
-    onEditedRef.current = onEdited
-  })
+    },
+    [],
+  )
 
   // Read only while nothing is being typed; picking a style saves at once, like leaving the box.
   const personality = useBotPersona(teamId, !dirty, draft, (next) => {
@@ -98,23 +91,24 @@ export function BotSettingsMore({
   })
 
   async function save(next: string) {
-    if (next === instructions) {
-      setDirty(false)
+    if (next === (queued.current ?? instructions)) {
+      if (queued.current === null) setDirty(false)
 
       return
     }
 
-    // The panel may go away in the same turn as blur; the snapshot must not save it again.
-    committed.current = { ...committed.current, dirty: false, draft: next }
+    queued.current = next
     await enqueue(async () => {
       try {
         await saveBotInstructionText(teamId, bot, next)
-        setDirty(false)
         onEdited()
+        // Text typed since is still unsaved: leave it in the box.
+        if (queued.current === next && latest.current.draft === next) setDirty(false)
       } catch (error) {
-        committed.current = { ...committed.current, dirty: true }
         setDirty(true)
         toast.apiError(t('Could not save Bot'), error)
+      } finally {
+        if (queued.current === next) queued.current = null
       }
     })
   }

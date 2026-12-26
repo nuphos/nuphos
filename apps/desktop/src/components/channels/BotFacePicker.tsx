@@ -54,18 +54,21 @@ export function BotFacePicker({
 }) {
   const [open, setOpen] = useState(false)
   const [crop, setCrop] = useState<File | null>(null)
-  const [draftFile, setDraftFile] = useState(file)
+  const [picked, setPicked] = useState<BotAvatarFile>()
   const [draftBackground, setDraftBackground] = useState(background)
   const [seenRequest, setSeenRequest] = useState(requestedOpen)
 
   if (requestedOpen !== seenRequest) {
     setSeenRequest(requestedOpen)
     if (requestedOpen) {
-      setDraftFile(file)
+      setPicked(undefined)
       setDraftBackground(background)
       setOpen(true)
     }
   }
+  const draftFile = picked ?? file
+  // A photo stays until a character is picked: a tint alone would replace it.
+  const tintable = !photo || picked !== undefined
 
   useEffect(() => {
     if (!open) return
@@ -95,13 +98,15 @@ export function BotFacePicker({
 
   function onOpenChange(next: boolean) {
     if (next) {
-      setDraftFile(file)
+      setPicked(undefined)
       setDraftBackground(background)
       setOpen(true)
 
       return
     }
-    const changed = draftFile !== file || draftBackground !== background
+    const changed = photo
+      ? picked !== undefined
+      : draftFile !== file || draftBackground !== background
 
     setOpen(false)
     if (changed) onPick(draftFile, draftBackground)
@@ -141,16 +146,18 @@ export function BotFacePicker({
                 file={draftFile}
                 background={draftBackground}
                 faces={faces}
-                onPick={setDraftFile}
+                onPick={setPicked}
               />
-              <div className="mt-3">
-                <AvatarBackgroundPicker
-                  value={draftBackground}
-                  dots
-                  start
-                  onChange={setDraftBackground}
-                />
-              </div>
+              {tintable && (
+                <div className="mt-3">
+                  <AvatarBackgroundPicker
+                    value={draftBackground}
+                    dots
+                    start
+                    onChange={setDraftBackground}
+                  />
+                </div>
+              )}
               <label className="mt-3 flex cursor-pointer items-center gap-1.5 text-[12px] text-tertiary hover:text-secondary">
                 <ImagePlus className="size-3.5 shrink-0" />
                 {t('Upload photo')}

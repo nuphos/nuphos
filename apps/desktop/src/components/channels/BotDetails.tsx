@@ -193,7 +193,6 @@ export function BotDetailsPanel({
   const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
   const { data: guestChats } = useQuery({ ...botGuestChatsQuery(teamId, bot), enabled: owned })
-  // The sidebar's row of the Bot stands in until the chat loads.
   const listed = useAgentSessions(teamId).data?.find((row) => row.sessionId === bot)
   const agent = agents.find((face) => face.sessionId === bot) ?? {
     avatar: listed?.avatar,
@@ -223,7 +222,6 @@ export function BotDetailsPanel({
 
   return (
     <>
-      {/* Fills the area under the header, open or closed, to tell whether the details fit beside. */}
       <span ref={frameRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <ChatSummaryPanel
         // Closed until measured, so a narrow window does not show them beside first.
@@ -253,12 +251,13 @@ export function BotDetailsPanel({
           ) : undefined
         }
         afterRequests={
-          owned ? (
+          owned && listed ? (
             <BotSettingsMore
+              key={bot}
               teamId={teamId}
               bot={bot}
               title={title}
-              instructions={listed?.instructions ?? ''}
+              instructions={listed.instructions ?? ''}
               onEdited={onEdited}
               onEditTrigger={onEditTrigger}
             />
@@ -270,6 +269,7 @@ export function BotDetailsPanel({
         lead={
           <>
             <BotDetailsCard
+              key={bot}
               teamId={teamId}
               bot={bot}
               title={title}

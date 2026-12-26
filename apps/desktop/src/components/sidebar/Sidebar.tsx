@@ -282,7 +282,7 @@ export const Sidebar = memo(function Sidebar({
         menu={itemMenu}
         setMenu={setItemMenu}
         teamId={teamId}
-        sessionId={agentSessionId}
+        sessionId={chatShown ? agentSessionId : null}
         items={chatItems}
         onSelect={onSelect}
         onRename={(sessionId, title) => setRenameTarget({ sessionId, title })}
