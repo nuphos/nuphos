@@ -77,7 +77,7 @@ jobs:
   format:
     name: Format (prettier --check)
     if: github.event_name == 'pull_request' || github.event_name == 'push' || (inputs.nightly || inputs.ref)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,7 +98,7 @@ jobs:
   dco:
     name: DCO
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Skip in the merge queue
         if: github.event_name == 'merge_group'
@@ -124,7 +124,7 @@ jobs:
   changes:
     name: Detect changed apps
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       # A version-only diff (a release PR) skips these; see the step below.
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.bump.outputs.version_only != 'true' }}
@@ -471,7 +471,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.cli == 'true') }}
     # The image ships rustup and a stable toolchain.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     defaults:
       run:
@@ -583,7 +583,7 @@ jobs:
     name: openab (clippy + test)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.openab == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     defaults:
       run:
@@ -615,7 +615,7 @@ jobs:
     name: Backend (typecheck + test + docker build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
     # only against a real Redis (TEST_REDIS_URL below). Images come from Google's Docker Hub
@@ -792,7 +792,7 @@ jobs:
     # (#5695). Not on main after a merge: the nightly run and the run before each release cover
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
@@ -1090,7 +1090,7 @@ jobs:
     name: Desktop (typecheck, tests, build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1229,7 +1229,7 @@ jobs:
     needs: changes
     # On push, changes is skipped, so !cancelled() keeps this job from skipping with it.
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1291,7 +1291,7 @@ jobs:
     name: Desktop lint
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1338,7 +1338,7 @@ jobs:
     name: Dev scripts
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1391,7 +1391,7 @@ jobs:
     name: Lint config integrity
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.lint_config == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1428,7 +1428,7 @@ jobs:
     name: Import cycles
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.import_cycles == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1461,7 +1461,7 @@ jobs:
     # In the merge queue too, so a pull request cannot merge beside one that broke it on main,
     # such as a locale missing the strings another one added (#5708).
     if: ${{ !cancelled() && (inputs.nightly || needs.changes.outputs.android == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1511,7 +1511,7 @@ jobs:
     name: Android (device tests on an emulator)
     needs: changes
     if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1588,7 +1588,7 @@ jobs:
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1690,7 +1690,7 @@ jobs:
     name: Docs (MDX, navigation, links)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.docs == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
       run:
@@ -1713,7 +1713,7 @@ jobs:
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     defaults:
       run:
@@ -1805,7 +1805,7 @@ jobs:
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       max-parallel: 2
@@ -1855,7 +1855,7 @@ jobs:
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.desktop_update == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1904,7 +1904,11 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           # Only loopback in this network namespace, so nothing the apps call reaches Nuphos Cloud.
-          sudo --preserve-env env PATH="$PATH" unshare -n sh -c \
+          # sudo-rs (Ubuntu 26.04) cannot keep the whole environment with --preserve-env, so
+          # the step's exported variables go through env instead, as GNU sudo -E kept them.
+          vars=()
+          while read -r name; do vars+=("$name=${!name}"); done < <(compgen -e)
+          sudo env "${vars[@]}" unshare -n sh -c \
             'ip link set lo up && exec setpriv --reuid="$1" --regid="$2" --init-groups xvfb-run --auto-servernum bun scripts/e2e/run-desktop-update.ts' \
             sh "$(id -u)" "$(id -g)"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -2083,7 +2087,7 @@ jobs:
   ios-ui-gate:
     name: iOS UI tests passed
     if: github.event_name == 'merge_group'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       actions: read
@@ -2156,7 +2160,7 @@ jobs:
     if: always()
     # It only reads the results of the jobs it waits for.
     timeout-minutes: 5
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check the results
         env:
