@@ -27,6 +27,7 @@ import * as authMiddleware from '@/middleware/auth' // per request: see auth.lat
 import { authAIConsent } from '@/routes/auth-ai-consent'
 import { authMfa } from '@/routes/auth-mfa'
 import { authSessions } from '@/routes/auth-sessions'
+import { createRouter } from '@/routes/registry/router'
 
 import { socialAuth } from './auth-social'
 
@@ -35,27 +36,28 @@ import type { AuthVariables } from '@/middleware/auth'
 
 const requireAuth: typeof authMiddleware.requireAuth = (c, n) => authMiddleware.requireAuth(c, n)
 
-export const auth = new Hono<{ Variables: AuthVariables }>()
-auth.route('/social', socialAuth)
-auth.route('/sessions', authSessions)
-auth.route('/mfa', authMfa)
-auth.route('/ai-consent', authAIConsent)
+const router = createRouter('/auth', new Hono<{ Variables: AuthVariables }>())
 
-auth.get('/me', requireAuth, (c) => {
+router.include(socialAuth)
+router.include(authSessions)
+router.include(authMfa)
+router.include(authAIConsent)
+
+router.handle('auth.me.list', requireAuth, (c) => {
   const cliToken = c.get('cliToken')
 
   return c.json({ ...c.get('user'), ...(cliToken ? { cliToken } : {}) })
 })
 
-auth.get('/account-deletion', requireAuth, async (c) =>
+router.handle('auth.accountDeletion.list', requireAuth, async (c) =>
   c.json(await getDeletionRequest(c.get('userId'))),
 )
 
-auth.post('/account-deletion', requireAuth, async (c) =>
+router.handle('auth.accountDeletion.create', requireAuth, async (c) =>
   c.json(await requestAccountDeletion(c.get('user'), await c.req.json().catch(() => null)), 202),
 )
 
-auth.patch('/me', requireAuth, async (c) =>
+router.handle('auth.me.update', requireAuth, async (c) =>
   c.json(await updateProfile(c.get('userId'), await c.req.json())),
 )
 
@@ -74,17 +76,19 @@ export const avatarBodyLimit = bodyLimit({
     ),
 })
 
-auth.put('/me/avatar', requireAuth, avatarBodyLimit, async (c) =>
+router.handle('auth.me.avatar.put', requireAuth, avatarBodyLimit, async (c) =>
   c.json(await uploadAvatar(c.get('userId'), new Uint8Array(await c.req.arrayBuffer()))),
 )
 
-auth.delete('/me/avatar', requireAuth, async (c) => c.json(await removeAvatar(c.get('userId'))))
+router.handle('auth.me.avatar.delete', requireAuth, async (c) =>
+  c.json(await removeAvatar(c.get('userId'))),
+)
 
-auth.post('/password/sign-in', async (c) =>
+router.handle('auth.password.signIn.create', async (c) =>
   c.json(await startSession(c, await signInFromRequest(c))),
 )
 
-auth.post('/password/set', async (c) => {
+router.handle('auth.password.set.create', async (c) => {
   // Creates the account when the email is new.
   const user = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
 
@@ -96,7 +100,7 @@ auth.post('/password/set', async (c) => {
 // Email OTP sign-in/sign-up for teams not on Google Workspace. Errors follow
 // the AppError envelope (unlike /google/sign-in, whose GraphQL-ish shape is
 // what the external web login page expects).
-auth.post('/email/request-code', async (c) => {
+router.handle('auth.email.requestCode.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null
   const email = typeof body?.email === 'string' ? body.email : ''
 
@@ -105,7 +109,7 @@ auth.post('/email/request-code', async (c) => {
   return c.json({ ok: true })
 })
 
-auth.post('/email/verify-code', async (c) => {
+router.handle('auth.email.verifyCode.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     email?: unknown
     code?: unknown
@@ -123,7 +127,7 @@ auth.post('/email/verify-code', async (c) => {
 // ── Native-app sign-in (RFC 8252). These endpoints are unauthenticated by
 // necessity — see lib/native-auth.ts for why that is safe. ──
 
-auth.post('/native/session', async (c) => {
+router.handle('auth.native.session.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const { handle, expiresInSec } = await registerNativeSession({
     redirectUri: body?.redirectUri,
@@ -138,7 +142,7 @@ auth.post('/native/session', async (c) => {
 // Strictly less powerful than redeem — see findNativeDeliveryTarget for the
 // invariants that keep it that way. POST, and the handle in the body rather
 // than the path, so it stays out of access logs and Referer headers.
-auth.post('/native/session/delivery', async (c) => {
+router.handle('auth.native.session.delivery.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const delivery = await findNativeDeliveryTarget(body?.handle)
 
@@ -149,7 +153,7 @@ auth.post('/native/session/delivery', async (c) => {
   return c.json(delivery)
 })
 
-auth.post('/native/session/redeem', async (c) => {
+router.handle('auth.native.session.redeem.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const user = await redeemNativeSession(body?.handle, body?.codeVerifier, body?.code)
 
@@ -165,7 +169,7 @@ const deviceJoinSchema = z.object({
   model: z.string().trim().min(1).max(64).optional(),
 })
 
-auth.post('/devices/join', zv('json', deviceJoinSchema), async (c) => {
+router.handle('auth.devices.join.create', zv('json', deviceJoinSchema), async (c) => {
   const { token, ...device } = c.req.valid('json')
   const joined = await redeemDeviceJoinToken(token, device)
 
@@ -175,7 +179,7 @@ auth.post('/devices/join', zv('json', deviceJoinSchema), async (c) => {
   return c.json(joined, 201)
 })
 
-auth.post('/google/sign-in', async (c) => {
+router.handle('auth.google.signIn.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     code?: unknown
     redirectUri?: unknown
@@ -289,3 +293,5 @@ auth.post('/google/sign-in', async (c) => {
     )
   }
 })
+
+export const auth = router.mount()

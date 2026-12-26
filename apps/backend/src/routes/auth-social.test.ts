@@ -16,7 +16,7 @@ import { createCliAuthRoutes } from '@/routes/cli-auth'
 import { createDeviceApproval } from '@/routes/device-approval'
 
 type Doc = Record<string, unknown>
-const app = new Hono().onError(errorHandler).route('/', socialAuth)
+const app = new Hono().onError(errorHandler).route('/', socialAuth.mount())
 const docs = new Map<string, Doc[]>()
 const matches = (doc: Doc, filter: Doc) =>
   Object.entries(filter).every(([key, value]) => {
@@ -385,7 +385,7 @@ test('device page counts every code lookup and decision against the approval quo
       keys.push(key)
 
       return allow
-    }),
+    }).mount(),
   )
   const { user } = await signInSocial('google', {
     sub: 'google-sub',

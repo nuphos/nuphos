@@ -20,11 +20,16 @@ import {
 } from '@/lib/native-auth'
 import { generateOpaqueToken, hashToken, safeEqualStr } from '@/lib/oauth/tokens'
 import { deviceApproval, escapeHtml, providerName, safeNext } from '@/routes/device-approval'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SocialProvider } from '@/lib/identity/social'
+import type { Context, Env } from 'hono'
 
-export const socialAuth = new Hono()
-socialAuth.use('*', async (c, next) => {
+const router = createRouter('/auth/social', new Hono())
+
+export { router as socialAuth }
+
+router.use(async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
@@ -34,7 +39,7 @@ socialAuth.use('*', async (c, next) => {
   await next()
 })
 
-socialAuth.get('/login', async (c) => {
+router.handle('auth.social.login.list', async (c) => {
   const handle = c.req.query('handle')
 
   if (handle && !(await findPendingNativeSession(handle)))
@@ -58,9 +63,9 @@ socialAuth.get('/login', async (c) => {
   )
 })
 
-socialAuth.route('/device', deviceApproval)
+router.include(deviceApproval)
 
-socialAuth.get('/session', async (c) => {
+router.handle('auth.social.session.list', async (c) => {
   const token = getCookie(c, '__Host-nuphos-social')
   const identity = token ? await authenticateSession(token) : null
 
@@ -69,7 +74,7 @@ socialAuth.get('/session', async (c) => {
   return c.json({ user: identity.user })
 })
 
-socialAuth.get('/:provider/start', async (c) => {
+router.handle('auth.social.start.list', async (c) => {
   const provider = parseProvider(c.req.param('provider'))
   const settings = await providerSettings(provider)
   const handle = c.req.query('handle')
@@ -117,7 +122,7 @@ socialAuth.get('/:provider/start', async (c) => {
 
 // The callback is a browser navigation, so a failure must read as a page, not as raw JSON.
 // `c.error` still goes through the app's error handler first, which logs it.
-socialAuth.use('/:provider/callback', async (c, next) => {
+router.use('/:provider/callback', async (c, next) => {
   await next()
   if (!(c.error instanceof AppError)) return
   const { status, message } = c.error
@@ -128,7 +133,7 @@ socialAuth.use('/:provider/callback', async (c, next) => {
   )
 })
 
-socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
+const finishSignIn = async (c: Context<Env, '/:provider/callback'>) => {
   const provider = parseProvider(c.req.param('provider'))
   const input = c.req.method === 'POST' ? await c.req.parseBody() : c.req.query()
   const state = input.state
@@ -199,7 +204,10 @@ socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
       'Sign-in failed. Use your existing account method or try again.',
     )
   }
-})
+}
+
+router.handle('auth.social.callback.list', (c) => finishSignIn(c))
+router.handle('auth.social.callback.create', (c) => finishSignIn(c))
 
 async function configuredProviders(): Promise<SocialProvider[]> {
   const offered = await Promise.all(

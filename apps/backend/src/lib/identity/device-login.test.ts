@@ -641,6 +641,51 @@ describe('an agent edits its own profile, and nothing else', () => {
     expect(snapshot()).toBe(before)
   })
 
+  test('removing a token’s picture keeps the token; deleting the token ends it', async () => {
+    const minted = await mintCliToken({
+      kind: 'agent',
+      userId: USER.id,
+      teamId: TEAM,
+      name: 'Grok Bot',
+      avatarUrl: 'https://lh3.googleusercontent.com/x',
+    })
+    const path = `/cli-tokens/${minted.principal.id}`
+
+    expect(minted.principal.avatarUrl).toBeDefined()
+    const cleared = await call('session', 'DELETE', `${path}/avatar`)
+
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toEqual({
+      cliToken: { id: minted.principal.id, kind: 'agent', name: 'Grok Bot', teamId: TEAM },
+    })
+    expect(await authenticateCliToken(minted.token)).not.toBeNull()
+
+    const deleted = await call('session', 'DELETE', path)
+
+    expect(deleted.status).toBe(200)
+    expect(await deleted.json()).toEqual({ ok: true })
+    expect(await authenticateCliToken(minted.token)).toBeNull()
+  })
+
+  test('reading a sign-in request leaves it waiting; only posting a decision settles it', async () => {
+    const started = await startDeviceLogin({ clientName: 'laptop', requesterIp: '203.0.113.7' })
+    const read = await call('session', 'GET', `/device/approve?userCode=${started.userCode}`)
+
+    expect(read.status).toBe(200)
+    expect(await read.json()).toMatchObject({ clientName: 'laptop' })
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'pending' })
+
+    const decided = await call('session', 'POST', '/device/approve', {
+      userCode: started.userCode,
+      decision: 'personal',
+    })
+
+    expect(decided.status).toBe(200)
+    expect(await decided.json()).toEqual({ ok: true })
+    advance(10)
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'approved' })
+  })
+
   test('the new name is what the next message is attributed to', async () => {
     const { self } = await mintAll()
 
