@@ -33,7 +33,10 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   ],
   // OpenCode's server exiting before it was ready (the backend's OPENCODE_START_COLLISION).
   ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
-  ['provider_unreachable', /\bUnable to connect to API \((?:EPROTO|ECONNRESET|ETIMEDOUT)\)/u],
+  [
+    'provider_unreachable',
+    /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u,
+  ],
   [
     'usage_limit',
     new RegExp(

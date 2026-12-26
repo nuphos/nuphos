@@ -1,11 +1,14 @@
 import type { AgentClientMeta } from '@/lib/agent/db'
 import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
+import type { Principal } from '@/lib/identity/principal'
 import type { AuthVariables } from '@/middleware/auth'
 
 export type McpVariables = AuthVariables & { mcpOauthClientId: string | undefined }
 
 export type McpCallContext = {
   userId: string
+  /** What signed in, and the person when it was them. */
+  principal: Principal
   // Who is calling: the OAuth client registration (Claude Code, Codex, …) when
   // the caller came through the OAuth flow, else just the HTTP User-Agent.
   client?: AgentClientMeta

@@ -133,8 +133,13 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (_, __, env, session) => ({
+    home: (providerHome, sessionHome, env, session) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
+      // link in a conversation's home is often longer, so name the file it leads to (#8349).
+      ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
+        ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
+        : {}),
       ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
     }),
     // The hidden skills are read when OpenCode starts: another list needs another process.
@@ -749,7 +754,7 @@ export function runShim({
   let warmSession
   let warming
 
-  const start = async (env, withoutStatus = false) => {
+  const start = async (env, failedStarts = 0) => {
     const previous = agent
 
     agent = undefined
@@ -757,7 +762,7 @@ export function runShim({
     for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
-    if (provider === 'opencode' && !withoutStatus) {
+    if (provider === 'opencode' && !failedStarts) {
       try {
         endpoint = await openCodeEndpoint()
       } catch {
@@ -796,10 +801,12 @@ export function runShim({
     let initialized = false
     child.on('exit', (code, signal) => {
       if (agent !== child) return
-      if (endpoint && !initialized) {
+      // The first retry drops the endpoint flags, which OpenCode 2.x refuses. The second is for
+      // starts that ran the database's migrations at the same time: all but one exit (#8353).
+      if (provider === 'opencode' && !initialized && failedStarts < 2 && !input.readableEnded) {
         const retry = pendingInitialize
 
-        restarting = start(originalEnv, true).then(() => {
+        restarting = start(originalEnv, failedStarts + 1).then(() => {
           if (retry && pendingInitialize === retry) send(retry)
         })
         void restarting.catch(() => onExit(code ?? 1))

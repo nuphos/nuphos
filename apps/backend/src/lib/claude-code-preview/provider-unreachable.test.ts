@@ -26,3 +26,16 @@ test('a computer that cannot reach the model API is one plain sentence, live and
 test('the network error code never reaches the user', () => {
   expect(formatAgentStreamError(unreachable('EPROTO'))).not.toContain('EPROTO')
 })
+
+test('OpenCode’s own words for a reset connection are the same sentence', () => {
+  const said =
+    'Internal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()'
+  const error = new OpenAbRpcError(
+    `**Internal Error** (code: -32603)\n${said}\n> {"errorName":"APIError","service":"session"}`,
+    -32603,
+    { code: -32603, message: said },
+  )
+
+  expect(formatAgentStreamError(error)).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+  expect(classifyPreviewInterruption(error, false).message).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+})

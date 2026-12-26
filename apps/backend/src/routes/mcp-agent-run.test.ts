@@ -45,8 +45,10 @@ useDb({
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useAutoModeStore({
   getSessionBypass: async () => fullAccessOn,
-  setSessionBypass: async (_session, _user, enabled) => {
+  setFullAccess: async (_session, _person, enabled) => {
     fullAccessOn = enabled
+
+    return true
   },
   modeSource: async (session) => session,
 })

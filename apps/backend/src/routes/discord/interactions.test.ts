@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
+import { PersonActor } from '@/lib/identity/principal'
+
 import { dispatchDiscordInteraction, processDiscordInteraction } from './interactions'
 import { handleDiscordModeCommand } from './mode-command'
 
@@ -159,8 +161,8 @@ describe('Discord thread mode commands', () => {
       discordChannelMappings: () => ({ findOne: async () => ({}) }),
       discordUserMappings: () => ({ findOne: async () => ({ nuphosUserId: 'actor' }) }),
       getTeamMembership: async () => ({ role: 'MEMBER' }),
-      setSessionBypass: async (...args: unknown[]) => {
-        changes.push(args)
+      setFullAccess: async (conversation: unknown, person: PersonActor, enabled: boolean) => {
+        changes.push([conversation, PersonActor.read(person), enabled])
       },
     } as unknown as DiscordModeDependencies
 
@@ -170,9 +172,12 @@ describe('Discord thread mode commands', () => {
         dependencies,
       )
     }
+    const conversation = { sessionId: 'session', ownerUserId: 'owner' }
+    const actor = { userId: 'actor', via: 'chat' }
+
     expect(changes).toEqual([
-      ['session', 'actor', true],
-      ['session', 'actor', false],
+      [conversation, actor, true],
+      [conversation, actor, false],
     ])
   })
 })

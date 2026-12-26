@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { captureHumanChatTurn } from '@/lib/agent/human-interaction'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
@@ -10,7 +10,7 @@ import { logEvent } from '@/lib/observability'
 
 import { buildChatCtx } from './chat-context'
 import { resolveChatConversation } from './chat-conversation'
-import { shouldInitializePermissionMode } from './chat-permission-mode'
+import { requestedStartMode, shouldInitializePermissionMode } from './chat-permission-mode'
 import { launchAcceptedChatTurn, persistAppTurn } from './chat-post-run'
 import { awaitAdoptedPreviewRun, resolvePreviewWaitFromChat } from './chat-preview-resume'
 import { handleExistingRun, resumeFromRedisOrThrow } from './chat-resume'
@@ -49,7 +49,7 @@ agent.post('/chat', async (c) => {
   const counted = () => captureHumanChatTurn(c, body, teamId)
 
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {
-    await initializeSessionBypass(id, userId, body.permissionMode === 'bypass' && !fromAgent)
+    await startMode(id, userId, requestedStartMode(body, c.get('principal')))
   }
   const readOnlyResume = body.resume === true && runOwnerUserId !== userId
   const clientView = await acceptClientTail(

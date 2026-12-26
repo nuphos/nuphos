@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 
+import { useStableCallback } from '../hooks/useStableCallback'
+
 import type { RefObject } from 'react'
 
 /** Escape closes the modal, but only while it is the topmost dialog. */
@@ -8,6 +10,10 @@ export function useModalEscape(
   onClose: (() => void) | undefined,
   panelRef: RefObject<HTMLElement | null>,
 ) {
+  // Subscribed once per open. A listener added again while its key is being dispatched is
+  // skipped, and whatever is behind the dialog then takes the same Escape.
+  const dismiss = useStableCallback(() => onClose?.())
+
   useEffect(() => {
     if (!open) return
     function onKey(e: KeyboardEvent) {
@@ -23,10 +29,10 @@ export function useModalEscape(
       const topmost = dialogs.item(dialogs.length - 1) as Element | null
 
       if (topmost && panelRef.current && topmost !== panelRef.current) return
-      onClose?.()
+      dismiss()
     }
     document.addEventListener('keydown', onKey)
 
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose, panelRef])
+  }, [open, dismiss, panelRef])
 }

@@ -45,12 +45,40 @@ test('Escape closes an open dialog before it leaves Settings', async () => {
   })
   Object.assign(dom, { api: { pointState: async () => ({ supported: false }) } })
 
+  const { flushSync } = await import('react-dom')
   const { createRoot } = await import('react-dom/client')
   const { Modal } = await import('../components/Modal')
+
+  // Browsers skip a listener removed during the dispatch; happy-dom still calls it.
+  const add = document.addEventListener.bind(document)
+  const remove = document.removeEventListener.bind(document)
+  const subscribed = new Map<EventListener, EventListener>()
+
+  document.addEventListener = (type: string, listener: EventListener) => {
+    const call = (event: Event) => {
+      if (subscribed.get(listener) === call) listener(event)
+    }
+
+    subscribed.set(listener, call)
+    add(type, call)
+  }
+  document.removeEventListener = (type: string, listener: EventListener) => {
+    remove(type, subscribed.get(listener) ?? listener)
+    subscribed.delete(listener)
+  }
+
+  // A chart's tooltip listens on the document from before the dialog opens, and renders on
+  // Escape while the key is still being dispatched, taking a pending render of the host with it.
+  let rerenderHost: () => void
+
+  document.addEventListener('keydown', () => flushSync(() => rerenderHost()))
 
   // Unmounted by its parent on close, as the Settings dialogs are.
   function Dialog() {
     const [open, setOpen] = useState(true)
+    const [, setRender] = useState(0)
+
+    rerenderHost = () => setRender((count) => count + 1)
 
     return open
       ? createElement(Modal, {
