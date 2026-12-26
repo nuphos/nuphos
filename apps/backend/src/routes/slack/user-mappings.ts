@@ -23,15 +23,15 @@ import {
 } from '@/routes/slack/shared'
 
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 export function registerSlackUserMappingRoutes(
-  slackRoutes: Hono<{ Variables: AuthVariables }>,
+  router: Router<'/slack', { Variables: AuthVariables }>,
 ): void {
-  slackRoutes.use('/user-mappings', requireAuth)
-  slackRoutes.use('/user-mappings/*', requireAuth)
+  router.use('/user-mappings', requireAuth)
+  router.use('/user-mappings/*', requireAuth)
 
-  slackRoutes.get('/user-mappings/me', async (c) => {
+  router.handle('slack.userMappings.me.list', async (c) => {
     const userId = c.get('userId')
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))
 
@@ -104,9 +104,9 @@ export function registerSlackUserMappingRoutes(
     return c.json({ mapping: null })
   })
 
-  slackRoutes.put('/user-mappings/self', async (c) => {
+  router.handle('slack.userMappings.self.put', async (c) => {
     const userId = c.get('userId')
-    const body = (await c.req.json()) as Record<string, unknown>
+    const body = await c.req.json<Record<string, unknown>>()
     const teamId = await resolveVerifiedTeamId(
       c,
       typeof body.teamId === 'string' ? body.teamId : undefined,
@@ -148,9 +148,9 @@ export function registerSlackUserMappingRoutes(
     return c.json({ mapping: serializeUserMapping(mapping) })
   })
 
-  slackRoutes.put('/user-mappings', async (c) => {
+  router.handle('slack.userMappings.put', async (c) => {
     const userId = c.get('userId')
-    const body = (await c.req.json()) as Record<string, unknown>
+    const body = await c.req.json<Record<string, unknown>>()
     const teamId = await resolveVerifiedTeamId(
       c,
       typeof body.teamId === 'string' ? body.teamId : undefined,
@@ -188,7 +188,7 @@ export function registerSlackUserMappingRoutes(
     return c.json({ mapping: serializeUserMapping(mapping) })
   })
 
-  slackRoutes.delete('/user-mappings/:workspaceId/:slackUserId', async (c) => {
+  router.handle('slack.userMappings.delete', async (c) => {
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))
 
     if (!teamId) throw new AppError(400, 'invalid_request', 'Valid teamId is required')

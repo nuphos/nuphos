@@ -17,15 +17,19 @@ import { deleteSlackWorkspaceMappings, revokeSlackBotAccess } from '@/lib/slack/
 import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 import { slackPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { registerSlackInstallationStatusRoutes } from '@/routes/slack-installations/status-channels'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const slackInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/slack-installations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000
 
-slackInstallationsRoutes.get('/', async (c) => {
+router.handle('teams.slackInstallations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = await getSlackBindingForTeam(teamId)
 
@@ -35,61 +39,65 @@ slackInstallationsRoutes.get('/', async (c) => {
   })
 })
 
-slackInstallationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  await assertBridgesAllowed(c.get('teamId'))
-  if (!isSlackOAuthConfigured()) {
-    throw new AppError(
-      503,
-      'slack_oauth_not_configured',
-      'Slack OAuth is not configured on the server (set SLACK_OAUTH_CLIENT_ID/SECRET, SLACK_OAUTH_SETUP_REDIRECT, SLACK_TOKEN_ENCRYPTION_KEY)',
-    )
-  }
-  const credentials = getDefaultClientCredentials()
-  const setupRedirect = getSetupRedirect()
+router.handle(
+  'teams.slackInstallations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    await assertBridgesAllowed(c.get('teamId'))
+    if (!isSlackOAuthConfigured()) {
+      throw new AppError(
+        503,
+        'slack_oauth_not_configured',
+        'Slack OAuth is not configured on the server (set SLACK_OAUTH_CLIENT_ID/SECRET, SLACK_OAUTH_SETUP_REDIRECT, SLACK_TOKEN_ENCRYPTION_KEY)',
+      )
+    }
+    const credentials = getDefaultClientCredentials()
+    const setupRedirect = getSetupRedirect()
 
-  if (!credentials || !setupRedirect) {
-    throw new AppError(503, 'slack_oauth_not_configured', 'Slack OAuth is not fully configured')
-  }
+    if (!credentials || !setupRedirect) {
+      throw new AppError(503, 'slack_oauth_not_configured', 'Slack OAuth is not fully configured')
+    }
 
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = crypto.randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = crypto.randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
-  // On reinstall the team already has a binding. Pin Slack's authorize picker
-  // to that workspace AND record it on the pending record so the setup callback
-  // can reject approval of a different workspace. The `team` param only
-  // pre-selects the workspace (it is not enforced by Slack), and binding a
-  // different workspace would append a second slackWorkspaces entry that
-  // getSlackBindingForTeam() (which reads only the first) never surfaces,
-  // stranding the original install on stale scopes. Fresh installs have no
-  // binding, so any workspace is accepted.
-  const existingBinding = await getSlackBindingForTeam(teamId)
+    // On reinstall the team already has a binding. Pin Slack's authorize picker
+    // to that workspace AND record it on the pending record so the setup callback
+    // can reject approval of a different workspace. The `team` param only
+    // pre-selects the workspace (it is not enforced by Slack), and binding a
+    // different workspace would append a second slackWorkspaces entry that
+    // getSlackBindingForTeam() (which reads only the first) never surfaces,
+    // stranding the original install on stale scopes. Fresh installs have no
+    // binding, so any workspace is accepted.
+    const existingBinding = await getSlackBindingForTeam(teamId)
 
-  await slackPendingOAuth().insertOne({
-    _id: state,
-    teamId,
-    requesterUserId,
-    ...(existingBinding ? { expectedSlackTeamId: existingBinding.slackTeamId } : {}),
-    expiresAt,
-  })
+    await slackPendingOAuth().insertOne({
+      _id: state,
+      teamId,
+      requesterUserId,
+      ...(existingBinding ? { expectedSlackTeamId: existingBinding.slackTeamId } : {}),
+      expiresAt,
+    })
 
-  const authorizeUrl = buildAuthorizeUrl({
-    clientId: credentials.clientId,
-    redirectUri: setupRedirect,
-    state,
-    team: existingBinding?.slackTeamId ?? null,
-  })
+    const authorizeUrl = buildAuthorizeUrl({
+      clientId: credentials.clientId,
+      redirectUri: setupRedirect,
+      state,
+      team: existingBinding?.slackTeamId ?? null,
+    })
 
-  return c.json({
-    authorizeUrl,
-    state,
-    expiresAt: expiresAt.toISOString(),
-  })
-})
+    return c.json({
+      authorizeUrl,
+      state,
+      expiresAt: expiresAt.toISOString(),
+    })
+  },
+)
 
-slackInstallationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.slackInstallations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const state = c.req.param('state')
@@ -105,7 +113,7 @@ slackInstallationsRoutes.delete(
   },
 )
 
-slackInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.slackInstallations.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   // Revoke the bot token on Slack's side first (best-effort) so an uninstall
   // actually invalidates the credential instead of just forgetting it. Only
@@ -132,12 +140,13 @@ slackInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c)
     }
     if (botToken) {
       await revokeSlackBotAccess(botToken, {
-        onFailure: (step, err) =>
+        onFailure: (step, err) => {
           logEvent('warn', `slack.uninstall.${step}_failed`, {
             team_id: teamId.toHexString(),
             slack_team_id: binding.slackTeamId,
             error: err instanceof Error ? err.message : String(err),
-          }),
+          })
+        },
       })
     }
   }
@@ -161,4 +170,6 @@ slackInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c)
   return c.body(null, 204)
 })
 
-registerSlackInstallationStatusRoutes(slackInstallationsRoutes)
+registerSlackInstallationStatusRoutes(router)
+
+export const slackInstallationsRoutes = router.mount()

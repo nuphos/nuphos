@@ -4,6 +4,7 @@ import { splitDiscordText } from '@/lib/discord/api'
 import { discordAgentThreads } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
+import { createRouter } from '@/routes/registry/router'
 
 import {
   discord,
@@ -20,15 +21,16 @@ import type { RawMessage } from './discord/agent-access'
 import type { DiscordChannel } from '@/lib/discord/api'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-auth'
+import type { MiddlewareHandler } from 'hono'
+
+type DiscordAgentEnv = { Variables: TeamAuthVariables & ConversationTeamAuthVariables }
 
 // What an agent may do in the team's Discord server. The bot token stays here;
 // agent-access confines every route to the channels enabled for Nuphos.
-export const discordAgentRoutes = new Hono<{
-  Variables: TeamAuthVariables & ConversationTeamAuthVariables
-}>()
+const router = createRouter('/teams/:teamId/discord', new Hono<DiscordAgentEnv>())
 
 // Where this conversation lives in Discord, and which channels it may reach.
-discordAgentRoutes.get('/', async (c) => {
+router.handle('teams.discord.list', async (c) => {
   const teamId = c.get('teamId')
   const installation = await requireInstallation(teamId)
   const sessionId = c.get('conversationAgent')?.sessionId
@@ -51,7 +53,7 @@ discordAgentRoutes.get('/', async (c) => {
   })
 })
 
-discordAgentRoutes.get('/channels/:channelId/messages', async (c) => {
+router.handle('teams.discord.channels.messages.list', async (c) => {
   const { channel } = await resolveDiscordChannel(c.get('teamId'), c.req.param('channelId'))
   const query = new URLSearchParams({ limit: String(limitOf(c.req.query('limit'), 100)) })
 
@@ -68,7 +70,7 @@ discordAgentRoutes.get('/channels/:channelId/messages', async (c) => {
   return c.json({ messages: messages.map(discordMessageView).reverse() })
 })
 
-discordAgentRoutes.get('/channels/:channelId/messages/:messageId', async (c) => {
+router.handle('teams.discord.channels.messages.get', async (c) => {
   const { channel } = await resolveDiscordChannel(c.get('teamId'), c.req.param('channelId'))
   const messageId = snowflake(c.req.param('messageId'), 'messageId')
 
@@ -79,7 +81,7 @@ discordAgentRoutes.get('/channels/:channelId/messages/:messageId', async (c) => 
   )
 })
 
-discordAgentRoutes.get('/channels/:channelId/pins', async (c) => {
+router.handle('teams.discord.channels.pins.list', async (c) => {
   const { channel } = await resolveDiscordChannel(c.get('teamId'), c.req.param('channelId'))
   const pins = await discord<{ items: { message: RawMessage }[] }>(
     `/channels/${channel.id}/messages/pins`,
@@ -88,7 +90,7 @@ discordAgentRoutes.get('/channels/:channelId/pins', async (c) => {
   return c.json({ messages: pins.items.map((pin) => discordMessageView(pin.message)) })
 })
 
-discordAgentRoutes.get('/channels/:channelId/threads', async (c) => {
+router.handle('teams.discord.channels.threads.list', async (c) => {
   const { guildId, channel } = await resolveDiscordChannel(
     c.get('teamId'),
     c.req.param('channelId'),
@@ -102,7 +104,7 @@ discordAgentRoutes.get('/channels/:channelId/threads', async (c) => {
   })
 })
 
-discordAgentRoutes.get('/search', async (c) => {
+router.handle('teams.discord.search.list', async (c) => {
   const teamId = c.get('teamId')
   const content = c.req.query('content')?.trim()
   const channelId = c.req.query('channelId')
@@ -136,7 +138,7 @@ discordAgentRoutes.get('/search', async (c) => {
   })
 })
 
-discordAgentRoutes.get('/members', async (c) => {
+router.handle('teams.discord.members.list', async (c) => {
   const installation = await requireInstallation(c.get('teamId'))
   const name = c.req.query('query')?.trim()
 
@@ -164,14 +166,17 @@ discordAgentRoutes.get('/members', async (c) => {
 
 // The bot speaks for the agent, so only an agent conversation may make it:
 // a member's own session has no business posting under the bot's name.
-discordAgentRoutes.on(['POST', 'PUT'], '/channels/*', async (c, next) => {
+const requireAgentConversation: MiddlewareHandler<DiscordAgentEnv> = async (c, next) => {
   if (!c.get('conversationAgent')) {
     throw new AppError(403, 'forbidden', 'Only an agent conversation may post to Discord')
   }
   await next()
-})
+}
 
-discordAgentRoutes.post('/channels/:channelId/messages', async (c) => {
+router.handle('teams.discord.channels.any.create', (c, next) => requireAgentConversation(c, next))
+router.handle('teams.discord.channels.any.put', (c, next) => requireAgentConversation(c, next))
+
+router.handle('teams.discord.channels.messages.create', async (c) => {
   const teamId = c.get('teamId')
   const { channel } = await resolveDiscordChannel(teamId, c.req.param('channelId'))
   const body = (await c.req.json().catch(() => ({}))) as { content?: unknown; replyTo?: unknown }
@@ -203,7 +208,7 @@ discordAgentRoutes.post('/channels/:channelId/messages', async (c) => {
   return c.json({ messageIds }, 201)
 })
 
-discordAgentRoutes.put('/channels/:channelId/messages/:messageId/reactions/:emoji', async (c) => {
+router.handle('teams.discord.channels.messages.reactions.put', async (c) => {
   const { channel } = await resolveDiscordChannel(c.get('teamId'), c.req.param('channelId'))
   const messageId = snowflake(c.req.param('messageId'), 'messageId')
 
@@ -214,3 +219,5 @@ discordAgentRoutes.put('/channels/:channelId/messages/:messageId/reactions/:emoj
 
   return c.body(null, 204)
 })
+
+export const discordAgentRoutes = router.mount()

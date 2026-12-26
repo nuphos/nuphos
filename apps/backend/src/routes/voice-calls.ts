@@ -7,6 +7,7 @@ import { isChannel } from '@/lib/agent/db/channels'
 import { AppError } from '@/lib/errors'
 import { endVoiceCall, renewVoiceCall, startVoiceCall, voiceUsageView } from '@/lib/voice-calls'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -32,9 +33,12 @@ async function assertCallableConversation(conversation: AgentConversation) {
  * Gemini Live token for the next stretch of the call. When the deployment has a billing
  * service, a team needs the voice minutes billing sets on it.
  */
-export const voiceCallsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/voice-calls',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-voiceCallsRoutes.post('/', async (c) => {
+router.handle('teams.voiceCalls.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { sessionId?: unknown } | null
   const sessionId = typeof body?.sessionId === 'string' ? body.sessionId.trim() : ''
   const teamId = c.get('teamId')
@@ -50,11 +54,11 @@ voiceCallsRoutes.post('/', async (c) => {
   return c.json(await startVoiceCall(teamId, userId, sessionId), 201)
 })
 
-voiceCallsRoutes.post('/:callId/renew', async (c) =>
+router.handle('teams.voiceCalls.renew.create', async (c) =>
   c.json(await renewVoiceCall(c.get('teamId'), c.get('userId'), c.req.param('callId'))),
 )
 
-voiceCallsRoutes.post('/:callId/end', async (c) => {
+router.handle('teams.voiceCalls.end.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { usage?: unknown } | null
 
   return c.json(
@@ -80,6 +84,15 @@ function usageTotals(value: unknown): Record<string, number> | undefined {
 }
 
 /** This month's live voice use against the team's limit. */
-export const voiceUsageRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const usageRouter = createRouter(
+  '/teams/:teamId/voice-usage',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-voiceUsageRoutes.get('/', async (c) => c.json(await voiceUsageView(c.get('teamId'))))
+usageRouter.handle('teams.voiceUsage.list', async (c) =>
+  c.json(await voiceUsageView(c.get('teamId'))),
+)
+
+export const voiceCallsRoutes = router.mount()
+
+export const voiceUsageRoutes = usageRouter.mount()
