@@ -176,6 +176,25 @@ test('single-binding POST projection is compatible and unknown credentials remai
 })
 
 for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
+  test(`${role} listing through a shared connector follows the credential roles`, async () => {
+    teamRole = role
+    const realFetch = globalThis.fetch
+
+    globalThis.fetch = (async () => Response.json({ data: {} })) as unknown as typeof fetch
+    try {
+      for (const list of ['projects', 'servers']) {
+        const res = await app.request(`/shared-team/${list}`)
+
+        expect(res.status).toBe(role === 'VIEWER' ? 403 : 200)
+      }
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    if (role === 'VIEWER') expect(decrypted).toEqual([])
+  })
+}
+
+for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
   test(`${role} credential use is separate from connector management`, async () => {
     teamRole = role
     const credentials = await app.request('/shared-team/credentials')
