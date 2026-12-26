@@ -808,7 +808,8 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      if (!signal) return onExit(code ?? 1)
+      // Exiting drops what the output pipe has not taken yet.
+      if (!signal) return void output.write('', () => onExit(code ?? 1))
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)

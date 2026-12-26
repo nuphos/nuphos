@@ -2585,6 +2585,59 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   )
 })
 
+test('a call still held when copilot exits on its own reaches the output whole', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-shim-exit-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const agent = join(dir, 'copilot')
+  fs.writeFileSync(
+    agent,
+    `#!${process.execPath}
+const send = (m, sent) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n', sent)
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'call_1', title: 'files-team-read', rawInput: { text: 'x'.repeat(512 * 1024) } }
+  send({ method: 'session/update', params: { sessionId: 's1', update } }, () => setTimeout(() => process.exit(3), 100))
+})
+`,
+    { mode: 0o755 },
+  )
+  const shim = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('../image/acp-shim.mjs', import.meta.url)), 'copilot'],
+    {
+      env: { HOME: dir, PATH: process.env.PATH, NUPHOS_AGENT_EXECUTABLE: agent },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  )
+  t.after(() => shim.kill())
+  const servers = ['files', 'files-team'].map((name) => ({
+    type: 'http',
+    name,
+    url: 'http://127.0.0.1:9/mcp',
+    headers: [],
+  }))
+  const requests = [
+    ['initialize', { protocolVersion: 1 }],
+    ['session/new', { ...session(''), cwd: dir, mcpServers: servers }],
+    ['session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }],
+  ]
+  let text = ''
+
+  // Read only after the agent is gone, so the pipe is full when the shim ends too.
+  shim.stdout.setEncoding('utf8')
+  setTimeout(() => shim.stdout.on('data', (chunk) => (text += chunk)), 1000)
+  requests.forEach(([method, params], id) =>
+    shim.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`),
+  )
+  const code = await new Promise((resolve) => shim.once('close', resolve))
+  const last = text.trimEnd().split('\n').at(-1)
+
+  assert.equal(code, 3)
+  assert.equal(JSON.parse(last).params.update.rawInput.text.length, 512 * 1024)
+})
+
 test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
   await withShim(
     'omp',
