@@ -729,6 +729,8 @@ export const teamsPolicies = {
   'teams.zeaburProviders.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' } },
   'teams.zeaburProviders.create': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.zeaburProviders.delete': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.zeaburProviders.access.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.zeaburProviders.access.put': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.zeaburProviders.credentials.list': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'session', panel: 'session' } },
   'teams.zeaburProjects.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'session', panel: 'session' } },
   'teams.zeaburServers.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'session', panel: 'session' } },
