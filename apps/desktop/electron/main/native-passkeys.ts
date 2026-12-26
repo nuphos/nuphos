@@ -4,7 +4,6 @@ import path from 'node:path'
 
 import { app, BrowserWindow, ipcMain } from 'electron'
 
-import { opensHiddenPopups } from './local-runtime/browser-tabs.ts'
 import { checkPasskeyRequest, PasskeyRefusal } from './passkey-request-check.ts'
 
 import type { Session, WebContents } from 'electron'
@@ -34,6 +33,33 @@ function load(): NativePasskeys | null {
 
 const refused = (name: string, message: string): PasskeyReply => ({ error: { name, message } })
 
+// The page cannot tell this itself: a Dock tab kept painting off screen is laid out fully
+// transparent, so it counts as visible there. Its host page knows. No answer means no.
+async function onScreen(contents: WebContents): Promise<boolean> {
+  const host = contents.hostWebContents
+
+  if (!host) return true
+  const script = `[...document.querySelectorAll('webview')].some((view) => {
+    try {
+      return view.getWebContentsId() === ${contents.id} && view.checkVisibility({ opacityProperty: true })
+    } catch {
+      return false
+    }
+  })`
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const silent = new Promise<false>((resolve) => {
+    timer = setTimeout(resolve, 2000, false)
+  })
+
+  try {
+    return (await Promise.race([host.executeJavaScript(script), silent])) === true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function serveNativePasskeys(browserSession: Session, native = load()): void {
   const supported = native?.supported() === true
   // macOS shows one passkey sheet at a time.
@@ -57,9 +83,7 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
       return refused('NotAllowedError', 'Passkeys are not available here.')
     if (!frame || frame !== contents.mainFrame)
       return refused('NotAllowedError', 'Passkeys are not available in frames.')
-    // The preload refuses hidden tabs. An agent's tab that is off screen still counts as visible
-    // there, being laid out transparently to keep painting (the check popups use covers it).
-    if (!window.isFocused() || opensHiddenPopups(contents))
+    if (!window.isFocused())
       return refused('NotAllowedError', 'The page needs to be on screen to use a passkey.')
     if (pending) return refused('NotAllowedError', 'A passkey request is already pending.')
     let request: string
@@ -91,15 +115,24 @@ export function serveNativePasskeys(browserSession: Session, native = load()): v
       pending = { contents, id, cancel }
       contents.on('did-navigate', cancel)
       contents.on('destroyed', cancel)
-      try {
-        native.request(window.getNativeWindowHandle(), request, (reply) => {
-          // A cancelled request answers late; that answer finds it settled.
-          finish(JSON.parse(reply) as PasskeyReply)
-        })
-      } catch (error) {
-        console.warn('[passkeys] request failed:', error)
-        finish(refused('NotAllowedError', 'The passkey request failed.'))
-      }
+      // The slot is claimed first, so nothing else starts while the host page answers.
+      void onScreen(contents).then((shown) => {
+        // Aborted, navigated away or closed while we asked.
+        if (settled) return
+        if (!shown)
+          return finish(
+            refused('NotAllowedError', 'The page needs to be on screen to use a passkey.'),
+          )
+        try {
+          native.request(window.getNativeWindowHandle(), request, (reply) => {
+            // A cancelled request answers late; that answer finds it settled.
+            finish(JSON.parse(reply) as PasskeyReply)
+          })
+        } catch (error) {
+          console.warn('[passkeys] request failed:', error)
+          finish(refused('NotAllowedError', 'The passkey request failed.'))
+        }
+      })
     })
   })
 }

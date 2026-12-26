@@ -4,16 +4,13 @@ import { mock, test } from 'node:test'
 
 import type { NativePasskeys, PasskeyReply } from './native-passkeys.ts'
 
+const settled = () => new Promise((resolve) => setImmediate(resolve))
+
 type Listener = (event: unknown, ...args: unknown[]) => unknown
 
 const handlers = new Map<string, Listener>()
 const listen = (channel: string, listener: Listener) => handlers.set(channel, listener)
 let windowFocused = true
-let agentTabOffScreen = false
-
-mock.module('./local-runtime/browser-tabs.ts', {
-  namedExports: { opensHiddenPopups: () => agentTabOffScreen },
-})
 
 mock.module('electron', {
   namedExports: {
@@ -70,9 +67,6 @@ test('only the main frame of a tab on screen of the browser session reaches macO
   windowFocused = false
   await refused(event)
   windowFocused = true
-  agentTabOffScreen = true
-  await refused(event)
-  agentTabOffScreen = false
   assert.equal(replies.length, 0)
 })
 
@@ -84,8 +78,11 @@ test('one request at a time, and an abort frees the slot at once', async () => {
   assert.match((await ask(tab(), 1)).error!.message, /already pending/)
   abort(tab(), 1)
   assert.equal(cancels(), 0)
+  await settled()
   abort(event, 1)
   const second = ask(event, 2)
+
+  await settled()
 
   assert.equal((await first).error?.name, 'NotAllowedError')
   // The cancelled request's late answer must not finish the new one.
@@ -107,4 +104,58 @@ test('navigating away or closing the tab cancels the request', async () => {
     assert.equal(event.sender.listenerCount(gone), 0)
   }
   assert.equal(cancels(), 2)
+})
+
+test('a tab its host page does not show is refused, and holds the slot while it is asked', async () => {
+  const { replies, tab, ask, abort } = setup()
+  const guest = (answer: () => Promise<unknown>) => {
+    const event = tab()
+
+    Object.assign(event.sender, { id: 7, hostWebContents: { executeJavaScript: answer } })
+
+    return event
+  }
+
+  for (const answer of [() => Promise.resolve(false), () => Promise.reject(new Error('gone'))])
+    assert.match((await ask(guest(answer), 1)).error!.message, /on screen/)
+
+  let show: (shown: boolean) => void = () => {}
+  const slow = guest(
+    () =>
+      new Promise((resolve) => {
+        show = resolve
+      }),
+  )
+  const first = ask(slow, 1)
+
+  assert.match((await ask(tab(), 1)).error!.message, /already pending/)
+  abort(slow, 1)
+  show(true)
+  assert.equal((await first).error?.name, 'NotAllowedError')
+  await settled()
+  assert.equal(replies.length, 0)
+
+  void ask(
+    guest(() => Promise.resolve(true)),
+    2,
+  )
+  await settled()
+  assert.equal(replies.length, 1)
+})
+
+test('a host page that never answers refuses the tab', async () => {
+  const { replies, tab, ask } = setup()
+  const event = tab()
+
+  Object.assign(event.sender, {
+    id: 7,
+    hostWebContents: { executeJavaScript: () => new Promise(() => {}) },
+  })
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const request = ask(event, 1)
+
+  mock.timers.tick(2000)
+  assert.match((await request).error!.message, /on screen/)
+  assert.equal(replies.length, 0)
+  mock.timers.reset()
 })
