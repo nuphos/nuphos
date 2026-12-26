@@ -90,6 +90,12 @@ const post = (path: string, body: unknown, token?: string) =>
     body: JSON.stringify(body),
   })
 
+/** One two-factor route as the signed-in user, answered as text. */
+const send = async (path: string, code?: string) =>
+  (await post(`/auth/mfa/${path}`, { code }, 'session-token')).text()
+const status = async () =>
+  (await app().request('/auth/mfa', { headers: { authorization: 'Bearer session-token' } })).json()
+
 const step = (offset = 0) => Math.floor(Date.now() / 30_000) + offset
 const codeAt = (secret: string, s: number) => totpCode(base32Decode(secret), s)
 
@@ -359,6 +365,30 @@ describe('step-up', () => {
 
     session().createdAt = new Date(Date.now() - 2 * MINUTE)
     expect((await post('/auth/mfa/totp/setup', {}, 'session-token')).status).toBe(200)
+  })
+
+  test('each two-factor route does its own step, from setup to turning it off', async () => {
+    signedIn(2)
+    const { secret } = JSON.parse(await send('totp/setup')) as { secret: string }
+
+    expect(await status()).toMatchObject({ enabled: false })
+
+    const first = JSON.parse(await send('totp/confirm', codeAt(secret, step()))) as {
+      recoveryCodes: string[]
+    }
+
+    expect(await status()).toMatchObject({ enabled: true, recoveryCodesRemaining: 10 })
+
+    const fresh = JSON.parse(await send('recovery-codes', first.recoveryCodes[0])) as {
+      recoveryCodes: string[]
+    }
+
+    expect(fresh.recoveryCodes).toHaveLength(10)
+    expect(fresh.recoveryCodes).not.toContain(first.recoveryCodes[1])
+    expect(await status()).toMatchObject({ enabled: true })
+
+    expect(await send('disable', fresh.recoveryCodes[0])).toBe('')
+    expect(await status()).toMatchObject({ enabled: false })
   })
 
   test('without MFA, other checks pass however old the sign-in', async () => {

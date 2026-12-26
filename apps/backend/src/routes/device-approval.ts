@@ -136,7 +136,7 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
     )
   })
 
-  return router.mount()
+  return router
 }
 
 export const deviceApproval = createDeviceApproval()
