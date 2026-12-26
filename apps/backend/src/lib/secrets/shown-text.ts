@@ -3,7 +3,7 @@ import { isEnvelope } from '@/lib/identity/encryption'
 
 import { redactTokenShapes } from './scan'
 
-import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
+import type { InputRequest } from '@/lib/agent/db/pending-decision'
 
 /**
  * Text as the transcript stores it, for anything derived from it. Apply before cutting the text,
@@ -15,13 +15,19 @@ export const shownText = (text: string) => redactTokenShapes(redactSignedTokens(
 export const shownTitle = async (title: string) =>
   isEnvelope(title) ? title : await shownText(title)
 
+type QuestionWords = Partial<
+  Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>
+>
+
 /** The words of a question as its card in the transcript shows them; the answer goes by these. */
 export async function shownQuestion({
   question,
   body,
   options,
   questions,
-}: Partial<ExplicitUserDecision>): Promise<Partial<ExplicitUserDecision>> {
+  fields,
+  desktop,
+}: QuestionWords): Promise<QuestionWords> {
   return {
     ...(question !== undefined && { question: await shownText(question) }),
     ...(body !== undefined && { body: await shownText(body) }),
@@ -31,5 +37,11 @@ export async function shownQuestion({
         questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked)) })),
       ),
     }),
+    ...(fields && {
+      fields: await Promise.all(
+        fields.map(async (field) => ({ ...field, label: await shownText(field.label) })),
+      ),
+    }),
+    ...(desktop && { desktop: { ...desktop, title: await shownText(desktop.title) } }),
   }
 }
