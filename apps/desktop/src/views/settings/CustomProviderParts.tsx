@@ -70,6 +70,11 @@ export function CheckResult({
           <Line ok={false}>{t('The provider turned down this key.')}</Line>
         )}
         {failure?.reason === 'api' && <Line ok={false}>{wrongApi}</Line>}
+        {failure?.reason === 'redirect' && (
+          <Line ok={false}>
+            {t('This URL redirects to another address. Use the base URL your provider answers at.')}
+          </Line>
+        )}
         {!failure && <Line ok>{t('Key accepted')}</Line>}
         {models && (
           <Line ok={models.answered === models.total}>

@@ -307,6 +307,13 @@ test('the form checks the URL as it is typed, tests it, and keeps a refusal in p
     await act(async () => button(container, 'Test connection')?.click())
     assert.ok(container.textContent?.includes('Reached gw.example in 212 ms'))
     assert.ok(container.querySelector('pre')?.textContent?.includes('404 Not Found'))
+    const request = 'POST /responses → 302 Found → https://other.example'
+
+    check = { ...check, failure: { reason: 'redirect', request } }
+    await act(async () => button(container, 'Test connection')?.click())
+    assert.ok(container.textContent?.includes('This URL redirects to another address.'))
+    assert.equal(container.textContent?.includes('Key accepted'), false)
+    assert.equal(container.querySelector('pre')?.textContent, request)
     refusal = Object.assign(new Error('No credential store.'), {
       code: 'custom_provider_not_saved',
     })

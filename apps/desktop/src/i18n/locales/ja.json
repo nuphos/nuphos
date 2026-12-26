@@ -5063,6 +5063,7 @@
   "This URL doesn’t answer as an OpenAI-compatible API does. Check the base URL.": "この URL は OpenAI 互換 API として応答しません。ベース URL を確認してください。",
   "This URL doesn’t answer as the Anthropic API does. Check the base URL.": "この URL は Anthropic API として応答しません。ベース URL を確認してください。",
   "This URL doesn’t answer as the Gemini API does. Check the base URL.": "この URL は Gemini API として応答しません。ベース URL を確認してください。",
+  "This URL redirects to another address. Use the base URL your provider answers at.": "この URL は別のアドレスにリダイレクトします。プロバイダーが応答するベース URL を使用してください。",
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "この ZIP には非公開のチーム会話とナレッジが含まれます。テキストやスクリプトにはメンバーが貼り付けた機密情報が含まれる可能性があります。安全に保管してください。インポートでは必ず新しいチームが作成されます。アカウントとコンピューターは再接続が必要です。",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "このアプリにはサブスクリプションのロール割り当てがありません。Azure portal でロールを付与してください（アクセス制御 → ロールの割り当ての追加）。",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "このアプリはセルフホストのバックエンドを使用しているため、アップデートは確認を求めたときだけ行います。",
