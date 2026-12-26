@@ -108,6 +108,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     [{ type: 'text', text: 'fictional words' }],
     [{ type: 'reasoning', text: 'fictional words' }],
     [{ type: 'data-steering', data: { text: 'fictional words' } }],
+    [{ type: 'data-steering', data: { note: 'fictional words' } }],
+    [{ type: 'text', content: 'fictional words' }],
+    [{ type: ['step-start'] }],
     [{ type: 'data-steering', data: { text: SEALED, upload: { files: ['fictional.txt'] } } }],
     [{ type: 'file', mediaType: 'text/plain', filename: 'fictional.txt', url: 'data:,x' }],
     [{ type: 'data-attachment', data: { filename: 'fictional.txt' } }],
@@ -124,6 +127,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     const sealed = [
       { type: 'step-start' },
       { type: 'text', text: SEALED },
+      { type: 'tool', toolName: 'Bash', toolCallId: 'b', state: 'output-available', input: {} },
       { type: 'tool-Bash', toolCallId: 'c', state: 'output-available', input: {}, output: 'x' },
       { type: 'memory-provenance', id: 'p', personalIds: [], teamIds: [] },
     ]

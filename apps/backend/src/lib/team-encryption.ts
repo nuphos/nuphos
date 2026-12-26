@@ -86,7 +86,7 @@ export async function plaintextRefused(
 }
 
 /** Part types that carry no words, or whose words the server wrote or already holds. */
-const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool-.+)$/
+const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool(-.+)?)$/
 
 /**
  * What an uploaded part says, which an encrypted team takes only sealed. Any other kind of part,
@@ -99,11 +99,11 @@ const unsealedContent = (part: unknown) => {
     data?: { text?: unknown; upload?: unknown }
   }
 
-  if (type === 'text' || type === 'reasoning') return text
+  if (type === 'text' || type === 'reasoning') return text ?? part
 
-  if (type === 'data-steering') return data?.upload ? part : data?.text
+  if (type === 'data-steering') return data?.upload ? part : (data?.text ?? part)
 
-  return WORDLESS.test(String(type)) ? undefined : part
+  return typeof type === 'string' && WORDLESS.test(type) ? undefined : part
 }
 
 /** An end-to-end encrypted team takes an uploaded transcript only with its content sealed. */
