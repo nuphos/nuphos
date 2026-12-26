@@ -45,6 +45,10 @@ export const channelsApi = {
     ipcRenderer.invoke('agent:resolveEntityRefs', teamId, refs),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
+  agentListBotPinnedBoards: (botId: string, teamId: string) =>
+    ipcRenderer.invoke('agent:listBotPinnedBoards', botId, teamId),
+  agentSetBotPinnedBoard: (botId: string, teamId: string, boardId: string, pinned: boolean) =>
+    ipcRenderer.invoke('agent:setBotPinnedBoard', botId, teamId, boardId, pinned),
   agentListBotGuestChats: (botId: string, teamId: string) =>
     ipcRenderer.invoke('agent:listBotGuestChats', botId, teamId),
   agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>

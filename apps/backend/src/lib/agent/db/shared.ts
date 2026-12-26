@@ -83,6 +83,8 @@ export type AgentConversation = ConversationTaskState & {
   avatarBackground?: string
   /** A Bot any teammate may find and bring into a chat. Absent = private, as Bots made before #5683 are. */
   public?: boolean
+  /** Boards the owner pinned to a Bot's details, in the order pinned. Absent = none. */
+  pinnedBoardIds?: string[]
   botTemplate?: {
     templateId: string
     version: string
