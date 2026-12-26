@@ -845,13 +845,13 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      spec.offers?.(message)
+      const messages = spec.offers?.(message) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
         pendingInitialize = undefined
       }
-      fromAgent(message)
+      messages.forEach(fromAgent)
     })
   }
   const forward = (message) => {
