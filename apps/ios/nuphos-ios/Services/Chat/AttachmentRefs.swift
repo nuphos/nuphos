@@ -118,24 +118,21 @@ struct AttachmentRefs: Equatable, Sendable {
     /// `text` split into code (fences and inline spans, markers included) and the rest.
     private static func chunks(of text: String) -> [(Substring, Bool)] {
         var chunks: [(Substring, Bool)] = []
-        var fence: (mark: Character, length: Int)?
+        var fence: MarkdownFence?
         var proseStart = text.startIndex
         var lineStart = text.startIndex
         while lineStart < text.endIndex {
             let newline = text[lineStart...].firstIndex(where: \.isNewline)
             let next = newline.map { text.index(after: $0) } ?? text.endIndex
-            let line = text[lineStart..<next].drop(while: { $0 == " " })
-            let mark = line.first
-            let length = line.prefix(while: { $0 == mark }).count
+            let line = text[lineStart..<next]
             if let open = fence {
-                chunks.append((text[lineStart..<next], true))
-                if mark == open.mark, length >= open.length,
-                   line.dropFirst(length).allSatisfy(\.isWhitespace) { fence = nil }
+                chunks.append((line, true))
+                if open.isClosed(by: line) { fence = nil }
                 proseStart = next
-            } else if let mark, mark == "`" || mark == "~", length >= 3 {
+            } else if let opened = MarkdownFence(opening: line) {
                 chunks += inline(text[proseStart..<lineStart])
-                chunks.append((text[lineStart..<next], true))
-                fence = (mark, length)
+                chunks.append((line, true))
+                fence = opened
                 proseStart = next
             }
             lineStart = next

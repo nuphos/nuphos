@@ -12,7 +12,7 @@ enum MarkdownTables {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         var blocks: [Block] = []
         var pending: [Substring] = []
-        var fence: Substring?
+        var fence: MarkdownFence?
         var index = 0
 
         func flush() {
@@ -23,11 +23,10 @@ enum MarkdownTables {
 
         while index < lines.count {
             let line = lines[index]
-            let trimmed = line.drop(while: { $0 == " " })
             if let open = fence {
-                if trimmed.hasPrefix(open) { fence = nil }
-            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                fence = trimmed.prefix(3)
+                if open.isClosed(by: line) { fence = nil }
+            } else if let opened = MarkdownFence(opening: line) {
+                fence = opened
             } else if index + 1 < lines.count, isRow(line), isDelimiter(lines[index + 1]),
                       cells(line).count == cells(lines[index + 1]).count {
                 var end = index + 2

@@ -2,4 +2,22 @@
 
 [Lakr233/MarkdownView](https://github.com/Lakr233/MarkdownView) 4.8.5, MIT (see `LICENSE`), with only the `MarkdownView` and `MarkdownParser` targets.
 
-Local changes, all behind `MarkdownTheme` options: tables without a title bar (Copy and Expand on long press), column width limits and a header style; heading levels; a filled blockquote; a thematic break without a line; numbered list markers as text; code blocks without line numbers.
+Local changes. Keep this list when updating from upstream.
+
+Behind `MarkdownTheme` options:
+
+- Tables: no title bar (Copy Table and Expand move to the selection's edit menu,
+  a long press outside a cell's text, and VoiceOver actions), column width
+  limits, a header style, tabular figures, a trailing overflow fade, and no
+  stretching of columns.
+- Code blocks: corner radius, hiding the Expand button, no line numbers.
+- Heading levels; heading, list marker and quote text colours.
+- A filled blockquote, a thematic break without a line, numbered list markers
+  as text, and underlined links.
+
+Always on:
+
+- List markers: indent 20 (upstream 24), size 14 (16), spacing 6 (8).
+- Bullets: radius 2.5 (3); depth 2 and deeper draw a ring, not a filled square.
+- Inline code corner radius 6 (5).
+- The quote bar is drawn behind the text.

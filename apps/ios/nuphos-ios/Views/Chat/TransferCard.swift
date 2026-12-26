@@ -86,11 +86,9 @@ struct TransferCard: View {
             fetched = groups.flatMap(\.readyFiles)
         }
         .task(id: files.map(\.id)) { await loadThumbnails() }
-        .onChange(of: references?.opening.wrappedValue) { _, ref in
-            guard let ref, let file = files.first(where: { numbered[$0.id] == ref }) else { return }
-            references?.opening.wrappedValue = nil
-            Task { await open(file) }
-        }
+        // Also on the files arriving: a chip can be tapped before they load.
+        .onChange(of: references?.opening.wrappedValue) { openReferenced() }
+        .onChange(of: files.map(\.id), initial: true) { openReferenced() }
         .quickLookPreview($preview, in: previewItems)
         #if os(iOS)
         .fullScreenCover(isPresented: Binding(get: { pagerStart != nil }, set: { if !$0 { pagerStart = nil } })) {
@@ -243,6 +241,13 @@ struct TransferCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Theme.sunken, in: AttachmentTileShape.shape)
+    }
+
+    private func openReferenced() {
+        guard let ref = references?.opening.wrappedValue,
+              let file = files.first(where: { numbered[$0.id] == ref }) else { return }
+        references?.opening.wrappedValue = nil
+        Task { await open(file) }
     }
 
     private func open(_ file: TransferDownloadGroup.File) async {

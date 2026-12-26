@@ -125,7 +125,15 @@ extension TableView: TextSelectionGroupDelegate {
                 guard let markdown = self?.selectedMarkdown() else { return }
                 UIPasteboard.general.string = markdown
             }
-            return UIMenu(children: suggestedActions + [copyAsMarkdown])
+            return UIMenu(children: suggestedActions + [copyAsMarkdown] + (offersMenu ? tableActions() : []))
+        }
+
+        /// What the title bar would hold, for a table drawn without one.
+        func tableActions() -> [UIAction] {
+            [
+                UIAction(title: TableTitleText.copyTable, image: UIImage(systemName: TableSymbol.copy)) { [weak self] _ in self?.copyTable() },
+                UIAction(title: TableTitleText.expand, image: UIImage(systemName: TableSymbol.expand)) { [weak self] _ in self?.openFullTable() },
+            ]
         }
 
     #elseif canImport(AppKit)

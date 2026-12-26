@@ -531,6 +531,25 @@ final class TableView: PlatformView {
         }
     }
 
+    /// Keeps Copy Table and Expand within VoiceOver's reach without a title bar.
+    private func updateAccessibilityActions() {
+        #if canImport(UIKit)
+            let actions = offersMenu ? [
+                UIAccessibilityCustomAction(name: TableTitleText.copyTable) { [weak self] _ in
+                    self?.copyTable()
+                    return true
+                },
+                UIAccessibilityCustomAction(name: TableTitleText.expand) { [weak self] _ in
+                    self?.openFullTable()
+                    return true
+                },
+            ] : nil
+            for cell in cellViews {
+                cell.accessibilityCustomActions = actions
+            }
+        #endif
+    }
+
     // MARK: - Content Size
 
     var intrinsicContentHeight: CGFloat {
@@ -564,10 +583,7 @@ final class TableView: PlatformView {
             metrics: layoutMetrics,
         )
         updateSelectionGroup()
-        // A long press opens the table's menu, so it cannot also select.
-        for cell in cellManager.cells {
-            cell.isSelectable = !offersMenu
-        }
+        updateAccessibilityActions()
 
         widths = cellManager.widths
         heights = cellManager.heights
@@ -753,12 +769,11 @@ private extension RawTableRow {
     }
 
     extension TableView: UIContextMenuInteractionDelegate {
-        func contextMenuInteraction(_: UIContextMenuInteraction, configurationForMenuAtLocation _: CGPoint) -> UIContextMenuConfiguration? {
-            UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-                UIMenu(children: [
-                    UIAction(title: TableTitleText.copy, image: UIImage(systemName: TableSymbol.copy)) { _ in self?.copyTable() },
-                    UIAction(title: TableTitleText.expand, image: UIImage(systemName: TableSymbol.expand)) { _ in self?.openFullTable() },
-                ])
+        func contextMenuInteraction(_: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+            // A press on a cell's text selects the word; its edit menu holds these actions.
+            guard !cellViews.contains(where: { $0.bounds.contains($0.convert(location, from: self)) }) else { return nil }
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                UIMenu(children: self?.tableActions() ?? [])
             }
         }
     }

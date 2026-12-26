@@ -13,6 +13,10 @@ import Foundation
 
 /// The text of a table's title bar and of its buttons.
 enum TableTitleText {
+    static var copyTable: String {
+        String(localized: "Copy Table", bundle: .module, comment: "Menu command that copies the whole table.")
+    }
+
     static var table: String {
         String(localized: "Table", bundle: .module, comment: "Title of a table's bar.")
     }

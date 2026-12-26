@@ -16,6 +16,11 @@ enum MarkdownTablesTests {
         }
         check(MarkdownTables.blocks(of: "| a \\| b |\n|---|") == [.table("| a \\| b |\n|---|")], "an escaped pipe is text")
         check(MarkdownTables.blocks(of: "\(table)\n\n\(table)") == [.table(table), .table(table)], "two tables")
+        for code in ["````\n```\n\(table)\n````", "```\n```js\n\(table)\n```"] {
+            check(MarkdownTables.blocks(of: code) == [.text(code)], "a fence closed early: \(code)")
+        }
+        let inline = "```code``` first\n\n\(table)"
+        check(MarkdownTables.blocks(of: inline) == [.text("```code``` first"), .table(table)], "an inline span is no fence")
         print("MarkdownTablesTests passed")
     }
 }

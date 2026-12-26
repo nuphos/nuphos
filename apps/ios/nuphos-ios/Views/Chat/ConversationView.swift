@@ -721,13 +721,24 @@ struct UserBubble: View {
         AttachmentRefs(inlineImages: images.count, groups: transfers.map { $0.files.map(\.fileName) })
     }
 
+    #if canImport(UIKit)
+    private static let thumbnailCache = NSCache<NSString, UIImage>()
+    #endif
+
     /// Photos sent in the message itself are on hand: their chips need no loading.
     private func inlineThumbnails(_ referenced: Set<AttachmentRefs.Ref>) -> [AttachmentRefs.Ref: AttachmentImage] {
         var found: [AttachmentRefs.Ref: AttachmentImage] = [:]
         #if canImport(UIKit)
         for ref in referenced where ref.kind == .image && ref.number <= images.count {
-            found[ref] = Self.data(images[ref.number - 1]).flatMap(UIImage.init(data:))?
-                .preparingThumbnail(of: CGSize(width: 42, height: 42))
+            let url = images[ref.number - 1]
+            // Decoding on every body evaluation would repeat while scrolling.
+            if let cached = Self.thumbnailCache.object(forKey: url as NSString) {
+                found[ref] = cached
+            } else if let thumbnail = Self.data(url).flatMap(UIImage.init(data:))?
+                .preparingThumbnail(of: CGSize(width: 42, height: 42)) {
+                Self.thumbnailCache.setObject(thumbnail, forKey: url as NSString)
+                found[ref] = thumbnail
+            }
         }
         #endif
         return found
