@@ -44,6 +44,12 @@ test.skipIf(!process.env.TEST_MONGODB_URI)(
       row('chat', { kind: 'channel', agentSessionIds: ['bot'], archivedAt: new Date() }),
     ])
     await restoreExternalChats()
+    const rows = () => agentConversations().find({ teamId: 't' }).sort({ sessionId: 1 }).toArray()
+    const once = await rows()
+
+    await restoreExternalChats()
+
+    expect(await rows()).toEqual(once)
 
     const archived = await agentConversations()
       .find({ teamId: 't', archivedAt: { $exists: true } })

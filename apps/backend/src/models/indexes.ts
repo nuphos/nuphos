@@ -49,7 +49,7 @@ import { logEvent } from '@/lib/observability'
 import { setupPushDeviceIndexes } from '@/lib/push/devices'
 import { setupLiveActivityIndexes } from '@/lib/push/live-activity-store'
 import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
-import { restoreExternalChats, unwatchExternalChats } from '@/lib/slack/external-chats'
+import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupVaultTeamIndexes } from '@/lib/vault-team'
 import { setupVoiceCallIndexes } from '@/lib/voice-calls'
@@ -164,7 +164,6 @@ export async function setupIndexes(): Promise<void> {
     ['team-webhooks', setupWebhookIndexes],
     // Idempotent cleanup, not an index; remove once every deployment ran it.
     ['slack-external-chats-unwatched', unwatchExternalChats],
-    ['external-chats-restored', restoreExternalChats],
   ]
 
   // Build every group in parallel. The groups are independent, and on a
