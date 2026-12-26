@@ -12,11 +12,12 @@ import { finishConnectorOAuth, reboundAccess } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { sentryPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BindingAccess, SentryAccountBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const sentryAppRoutes = new Hono()
+const router = createRouter('/sentry-app', new Hono())
 
 // The Electron deep-link target. Matches asana-callback — same scheme,
 // different hostname so the desktop can route by it.
@@ -25,7 +26,7 @@ const DESKTOP_CALLBACK = 'nuphos://sentry-callback'
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-sentryAppRoutes.get('/setup', async (c) => {
+router.handle('sentryApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -187,3 +188,5 @@ export async function persistSentryBinding(
     account_name: accountLabel,
   }
 }
+
+export const sentryAppRoutes = router.mount()

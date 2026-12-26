@@ -7,6 +7,7 @@ import { authenticateSession } from '@/lib/identity/auth'
 import { decideDeviceLogin, findPendingDeviceLogin } from '@/lib/identity/device-login'
 import { deviceGuessQuota, redisQuota } from '@/lib/identity/device-login-quota'
 import { providerSettings, SOCIAL_PROVIDERS } from '@/lib/identity/social'
+import { createRouter } from '@/routes/registry/router'
 
 import type { Quota } from '@/lib/identity/device-login-quota'
 import type { SocialProvider } from '@/lib/identity/social'
@@ -73,9 +74,9 @@ const showEmail = (email: string) => `<!--email_off-->${escapeHtml(email)}<!--/e
 
 /** Approves personal sign-ins only; agent tokens are approved through `/auth/device/approve`. */
 export function createDeviceApproval(quota: Quota = redisQuota) {
-  const routes = new Hono()
+  const router = createRouter('/auth/social/device', new Hono())
 
-  routes.get('/', async (c) => {
+  router.handle('auth.social.device.list', async (c) => {
     const code = c.req.query('code')?.trim() ?? ''
     const user = await signedInUser(c)
     const next = code ? `${DEVICE_PAGE_PATH}?code=${encodeURIComponent(code)}` : DEVICE_PAGE_PATH
@@ -109,7 +110,7 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
     )
   })
 
-  routes.post('/', async (c) => {
+  router.handle('auth.social.device.create', async (c) => {
     // The session cookie is SameSite=Lax, so a cross-site form never carries it; Sec-Fetch-Site
     // also refuses a same-site page on another host. Not Origin: under this route's
     // `Referrer-Policy: no-referrer` browsers send `Origin: null` even from this page.
@@ -135,7 +136,7 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
     )
   })
 
-  return routes
+  return router.mount()
 }
 
 export const deviceApproval = createDeviceApproval()

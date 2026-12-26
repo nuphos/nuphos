@@ -12,8 +12,8 @@ import { getTeamUsageSeries } from '@/lib/agent/usage-summary'
 import { QUOTA_HISTORY_RANGES } from '@/lib/claude-code-preview/runtime-quota-history'
 import { zv } from '@/lib/validate'
 import { requireTeamMember } from '@/middleware/auth'
-import { agentRemindersRoutes } from '@/routes/agent-reminders'
-import { agentTriggersRoutes } from '@/routes/agent-triggers'
+import { teamAgentRemindersRoutes } from '@/routes/agent-reminders'
+import { teamAgentTriggersRoutes } from '@/routes/agent-triggers'
 import { aliyunAccountsRoutes } from '@/routes/aliyun-accounts'
 import { architectureDiagramsRoutes } from '@/routes/architecture-diagrams'
 import { asanaAccountsRoutes } from '@/routes/asana-accounts'
@@ -250,8 +250,8 @@ teamScoped.route('/boards', boardsRoutes)
 teamScoped.route('/dashboards', nuphosDashboardsRoutes)
 // Alias for desktop builds that predate the Dashboards rename.
 teamScoped.route('/cost-dashboards', costDashboardsRoutes)
-teamScoped.route('/agent-triggers', agentTriggersRoutes)
-teamScoped.route('/agent-reminders', agentRemindersRoutes)
+teamScoped.route('/agent-triggers', teamAgentTriggersRoutes)
+teamScoped.route('/agent-reminders', teamAgentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
 teamScoped.route('/monid', monidRoutes)
 teamScoped.route('/meetings', teamMeetingsRoutes)

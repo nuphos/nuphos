@@ -1,11 +1,13 @@
 import { Hono } from 'hono'
 
 import { nativeSkillBundle, personalSkillBundle } from '@/lib/claude-code-preview/native-skills'
-import type { SkillBundle } from '@/lib/claude-code-preview/native-skills'
 import { verifyRuntimeSkillsToken } from '@/lib/claude-code-preview/runtime-skills-token'
 import { AppError } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
-export const claudeCodeRuntimeSkills = new Hono()
+import type { SkillBundle } from '@/lib/claude-code-preview/native-skills'
+
+const router = createRouter('/internal/claude-code-runtime-skills', new Hono())
 
 function skillBundle(teamId: string, personal: boolean, userId?: string): Promise<SkillBundle> {
   if (!personal) return nativeSkillBundle(teamId)
@@ -19,7 +21,7 @@ function skillBundle(teamId: string, personal: boolean, userId?: string): Promis
   return personalSkillBundle(teamId, userId)
 }
 
-claudeCodeRuntimeSkills.get('/:teamId', async (c) => {
+router.handle('internal.claudeCodeRuntimeSkills.get', async (c) => {
   const authorization = c.req.header('Authorization') ?? ''
   const token = authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : ''
   const teamId = c.req.param('teamId')
@@ -49,3 +51,5 @@ claudeCodeRuntimeSkills.get('/:teamId', async (c) => {
 
   return c.json(personal ? { scope: 'personal', ...body } : body)
 })
+
+export const claudeCodeRuntimeSkills = router.mount()

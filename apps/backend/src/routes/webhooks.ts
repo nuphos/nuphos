@@ -14,22 +14,23 @@ import {
 } from '@/lib/aws/sns-webhook'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
-import { composioWebhookRoutes } from '@/routes/webhooks-composio'
+import { createRouter } from '@/routes/registry/router'
 import { deliverToTrigger, deliveryResponse } from '@/routes/webhook-delivery'
+import { composioWebhookRoutes } from '@/routes/webhooks-composio'
 
 import type { AwsSnsEnvelope, NormalizedCloudWatchSnsPayload } from '@/lib/aws/sns-webhook'
 
-export const webhooksRoutes = new Hono()
+const router = createRouter('/webhooks', new Hono())
 
 // Before /:triggerId, which would read `composio` as a Trigger id.
-webhooksRoutes.route('/composio', composioWebhookRoutes)
+router.include(composioWebhookRoutes)
 
 // Public endpoint — no auth middleware. Auth is the shared secret passed in
 // the `X-Webhook-Secret` header (bearer-token style), compared in constant
 // time against trigger.webhookSecret. Static-header auth was chosen over HMAC
 // body signing for compatibility with senders that don't natively sign
 // (Grafana, Linear, Vercel, ad-hoc curl).
-webhooksRoutes.post('/:triggerId', async (c) => {
+router.handle('webhooks.create', async (c) => {
   const { triggerId } = c.req.param()
 
   if (!ObjectId.isValid(triggerId)) throw new AppError(404, 'not_found', 'Unknown trigger')
@@ -139,3 +140,5 @@ function cloudWatchAlarm(envelope: AwsSnsEnvelope): NormalizedCloudWatchSnsPaylo
     throw error
   }
 }
+
+export const webhooksRoutes = router.mount()
