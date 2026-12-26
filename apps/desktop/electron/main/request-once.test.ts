@@ -36,8 +36,8 @@ function fakeNet(answer: (request: EventEmitter) => void) {
   return { net: net as unknown as Requester, sent }
 }
 
-const response = (statusCode: number, statusMessage: string) =>
-  Object.assign(Readable.from([Buffer.from('{"data":[]}')]), { statusCode, statusMessage })
+const response = (statusCode: number, statusMessage: string, headers = {}) =>
+  Object.assign(Readable.from([Buffer.from('{"data":[]}')]), { statusCode, statusMessage, headers })
 
 const url = 'https://gw.example/v1/models'
 
@@ -91,4 +91,65 @@ test('an answer Response does not take fails the request and stops it', async ()
     await assert.rejects(odd.response, /RangeError|TypeError/u, name)
     assert.equal(odd.sent[0]?.aborted, true, name)
   }
+})
+
+test('a signal that has already aborted fails the request before it is made', async () => {
+  const stop = new AbortController()
+
+  stop.abort(new Error('closed'))
+  const late = ask(() => {}, stop.signal)
+
+  await assert.rejects(late.response, /closed/u)
+  assert.equal(late.sent.length, 0)
+})
+
+test('the response headers are carried over', async () => {
+  // As Electron gives them: a repeat joined into one string, except Set-Cookie.
+  const headers = {
+    'content-type': 'application/json',
+    'content-length': '11',
+    vary: 'a, b',
+    'set-cookie': ['a=1', 'b=2'],
+    // A byte that is not UTF-8 arrives as this, which Headers does not take.
+    'x-odd': 'caf\uFFFD',
+  }
+  const answered = await ask((request) =>
+    request.emit('response', response(200, 'OK', headers)),
+  ).response
+
+  assert.equal(answered.headers.get('content-type'), 'application/json')
+  assert.equal(answered.headers.get('content-length'), '11')
+  assert.equal(answered.headers.get('vary'), 'a, b')
+  assert.deepEqual(answered.headers.getSetCookie(), ['a=1', 'b=2'])
+  assert.equal(answered.headers.has('x-odd'), false)
+  assert.deepEqual(await answered.json(), { data: [] })
+})
+
+test('headers of an encoding Chromium already decoded are left out', async () => {
+  const read = async (encoding: string) => {
+    const headers = { 'content-encoding': encoding, 'content-length': '29' }
+    const { response: answered } = ask((request) =>
+      request.emit('response', response(200, 'OK', headers)),
+    )
+
+    return [...(await answered).headers.keys()]
+  }
+
+  for (const decoded of ['gzip', 'X-GZIP', 'br', 'deflate', 'zstd', 'gzip, br'])
+    assert.deepEqual(await read(decoded), [], decoded)
+  // With one it does not know, Chromium passes the body through as sent.
+  for (const kept of ['identity', 'compress', 'gzip, made-up'])
+    assert.deepEqual(await read(kept), ['content-encoding', 'content-length'], kept)
+})
+
+test('a redirect keeps its headers, with where it leads resolved', async () => {
+  const headers = { location: ['/x'], 'retry-after': ['5'], 'content-length': ['9'] }
+  const redirect = await ask((request) =>
+    request.emit('redirect', 307, 'POST', 'https://gw.example/x', headers),
+  ).response
+
+  assert.deepEqual(Object.fromEntries(redirect.headers), {
+    location: 'https://gw.example/x',
+    'retry-after': '5',
+  })
 })

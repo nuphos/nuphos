@@ -1,6 +1,8 @@
 import { STATUS_CODES } from 'node:http'
 import { Readable } from 'node:stream'
 
+type Headerish = Record<string, string | string[]>
+
 type OneRequest = {
   method: string
   headers: Record<string, string>
@@ -17,10 +19,13 @@ export type Requester = {
     redirect: 'manual'
   }) => {
     on: {
-      (event: 'redirect', on: (status: number, method: string, location: string) => void): unknown
+      (
+        event: 'redirect',
+        on: (status: number, method: string, location: string, headers: Headerish) => void,
+      ): unknown
       (
         event: 'response',
-        on: (answer: { statusCode: number; statusMessage: string }) => void,
+        on: (answer: { statusCode: number; statusMessage: string; headers: Headerish }) => void,
       ): unknown
       (event: 'error', on: (error: Error) => void): unknown
     }
@@ -31,6 +36,29 @@ export type Requester = {
 }
 
 let chromium: Requester | undefined
+
+/** What Chromium decodes, leaving the headers that describe the encoded body. */
+const DECODED = /^\s*(?:(?:x-)?gzip|deflate|br|zstd)\s*$/iu
+
+function answerHeaders(received: Headerish): Headers {
+  const headers = new Headers()
+
+  for (const [name, value] of Object.entries(received)) {
+    for (const one of [value].flat()) {
+      try {
+        headers.append(name, one)
+      } catch {
+        // Bytes Headers cannot hold: leave that one out rather than fail the request.
+      }
+    }
+  }
+  if (headers.get('content-encoding')?.split(',').every((coding) => DECODED.test(coding))) {
+    headers.delete('content-encoding')
+    headers.delete('content-length')
+  }
+
+  return headers
+}
 
 /** Sends these requests through Chromium from here on. */
 export function requestThrough(net: Requester): void {
@@ -44,6 +72,7 @@ export function requestOnce(
   { method, headers, body, signal }: OneRequest,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
     const request = net.request({ url, method, headers, redirect: 'manual' })
     // Response takes fewer statuses and reasons than Chromium passes on. Thrown in an event, that
     // would reach the whole app and leave this request waiting.
@@ -57,18 +86,26 @@ export function requestOnce(
     }
 
     // Not followed in this event, Chromium cancels the request.
-    request.on('redirect', (status, _method, location) =>
-      answer(
-        () =>
-          new Response(null, { status, statusText: STATUS_CODES[status], headers: { location } }),
-      ),
+    request.on('redirect', (status, _method, location, received) =>
+      answer(() => {
+        const headers = answerHeaders(received)
+
+        // A redirect is handed on with no body, and with where it leads resolved.
+        headers.delete('content-encoding')
+        headers.delete('content-length')
+        headers.set('location', location)
+
+        return new Response(null, { status, statusText: STATUS_CODES[status], headers })
+      }),
     )
     request.on('response', (response) => {
       const { statusCode: status, statusMessage: statusText } = response
       const empty = [204, 205, 304].includes(status)
       const stream = Readable.toWeb(response as unknown as Readable) as ReadableStream
 
-      answer(() => new Response(empty ? null : stream, { status, statusText }))
+      const headers = answerHeaders(response.headers)
+
+      answer(() => new Response(empty ? null : stream, { status, statusText, headers }))
     })
     request.on('error', reject)
     signal.addEventListener(
