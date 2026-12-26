@@ -5,6 +5,7 @@ import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -77,6 +78,8 @@ object NuphosTopBarDefaults {
  * width of the wider side, and an 8 gap, kept free on both ends, so with one button each side it
  * is 70 from the screen's edge, and it shrinks (never overlaps a button) when there are more
  * actions. It is a heading for a screen reader and is cut off with an ellipsis when it is too long.
+ * With [onTitleClick] the title can be tapped, without a highlight, as iOS's status bar takes a page
+ * back to its top; without it the title does nothing.
  */
 @Composable
 fun NuphosTopBar(
@@ -87,6 +90,7 @@ fun NuphosTopBar(
     background: Color = NuphosTheme.colors.canvas,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
+    onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     NuphosTopBar(
@@ -104,7 +108,8 @@ fun NuphosTopBar(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }
+                .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitleClick) else Modifier),
         )
     }
 }
