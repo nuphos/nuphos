@@ -5119,6 +5119,7 @@
   "This request is closed. Ask for the secret again in the chat.": "このリクエストは終了しています。チャットでもう一度シークレットを依頼してください。",
   "This request is no longer pending.": "この質問はもう回答待ちではありません。",
   "This resource doesn’t answer as Azure OpenAI does. Check the resource name.": "このリソースは Azure OpenAI として応答しません。リソース名を確認してください。",
+  "This resource redirects to another address. Check the resource name.": "このリソースは別のアドレスにリダイレクトします。リソース名を確認してください。",
   "This restarts Nuphos on {boxLabel} now to install the latest version available (expected v{version}).": "{boxLabel} の Nuphos をすぐに再起動し、現在利用できる最新バージョン（v{version} の予定）をインストールします。",
   "This restarts Nuphos on {boxLabel} now to install the latest version available.": "{boxLabel} の Nuphos をすぐに再起動し、現在利用できる最新バージョンをインストールします。",
   "This restarts Nuphos on {label} now to install v{version}.": "{label} の Nuphos をすぐに再起動して v{version} をインストールします。",
