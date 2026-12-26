@@ -39,7 +39,7 @@ import {
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
 import { startCrashReportCleanup } from '@/lib/crash-reports'
-import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
+import { startDashboardPanelRecovery } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
 import { watchDevLauncher } from '@/lib/dev-launcher-watchdog'
@@ -92,7 +92,6 @@ await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
-await startupStep('dashboard_panel_recovery', recoverDashboardPanelExecutions)
 await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.
 const cancelledPlans = await startupStep('agent_plans', cancelOpenAgentPlans)
@@ -177,6 +176,7 @@ logEvent('info', 'backend.server.listening', {
 
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
+startDashboardPanelRecovery()
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({
