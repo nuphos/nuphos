@@ -190,11 +190,12 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
     value.tools = value.tools.map((tool) => sanitizeToolTerminal(tool as Record<string, unknown>))
   }
   boundTerminalOutput(value.tools)
-  const snapshot = withinLimit(value)
-  const commands = sanitizeCommands(snapshot.commands)
+  const commands = sanitizeCommands(value.commands)
 
-  if (commands) snapshot.commands = commands
-  else delete snapshot.commands
+  if (commands) value.commands = commands
+  else delete value.commands
+  const snapshot = withinLimit(value)
+
   sanitizeLastOutcome(snapshot)
 
   // Validate the wire contract, but never reconstruct or own its session state here.

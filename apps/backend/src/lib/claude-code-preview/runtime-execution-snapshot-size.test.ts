@@ -76,3 +76,59 @@ test('the cut of a long input does not leave part of a key', () => {
   expect(JSON.stringify(shown)).toContain('a a a')
   expect(JSON.stringify(shown)).not.toContain('AKIA')
 })
+
+test('requests that fit without the rest are kept as they are', () => {
+  const requests = [
+    {
+      waitId: 'c',
+      kind: 'client-tool',
+      createdAt: 1,
+      clientTool: { toolName: 'port_forward_start', streamId: 's', input: { port: 80 } },
+    },
+    {
+      waitId: 'p',
+      kind: 'permission',
+      createdAt: 2,
+      toolCall: { title: 'run', input: { command: 'y'.repeat(5_000) } },
+    },
+  ]
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    providerDetails: { text: 'x'.repeat(600_000) },
+    requests,
+  })
+
+  expect(parsed.cutFrom).toBeGreaterThan(600_000)
+  expect(parsed.requests).toEqual(requests)
+})
+
+test('a shortened client tool request keeps what says who runs it, and no partial input', () => {
+  const request = (waitId: string, input: unknown) => ({
+    waitId,
+    kind: 'client-tool',
+    createdAt: 1,
+    clientTool: { toolName: 'port_forward_start', streamId: 's', input },
+  })
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    requests: [request('small', { port: 80 }), request('large', { body: 'x'.repeat(600_000) })],
+  })
+
+  expect(parsed.requests![0]).toEqual(request('small', { port: 80 }))
+  expect(parsed.requests![1]!.clientTool).toEqual({ toolName: 'port_forward_start', streamId: 's' })
+})
+
+test('only the parser says a snapshot was cut', () => {
+  const parsed = parseSessionExecutionState({
+    epoch: 'runtime',
+    revision: 1,
+    state: 'active',
+    cutFrom: 'from the runtime',
+  })
+
+  expect(parsed.cutFrom).toBeUndefined()
+})

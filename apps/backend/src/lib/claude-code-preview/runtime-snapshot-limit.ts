@@ -6,9 +6,10 @@ export const CUT_MARGIN = 20_000
 
 // The runtime chooses how long its own text is, and a snapshot is redacted,
 // stored and listed whole. One over this keeps what says what the session is
-// doing and what it is asking, and loses the rest.
+// doing and what it is asking, and loses the rest. Its requests are shortened
+// only when they do not fit on their own.
 const MAX_SNAPSHOT_CHARS = 512 * 1024
-// Twenty requests at these sizes stay under the snapshot limit, however JSON escapes them.
+// What a shortened list may keep, so it stays bounded however JSON escapes it.
 const MAX_KEPT_REQUESTS = 20
 const MAX_KEPT_TEXT = 200
 const MAX_KEPT_TITLE = 500
@@ -46,8 +47,19 @@ function keptInput(input: unknown) {
   return { truncated: startOf(text, MAX_KEPT_INPUT) }
 }
 
+// A client runs the call from this, so its input is whole or left out, never cut.
+function keptClientTool(value: unknown) {
+  const { toolName, streamId, input } = value as Record<string, unknown>
+  const whole = input !== undefined && JSON.stringify(input).length <= MAX_KEPT_INPUT
+
+  return { toolName: short(toolName), streamId: short(streamId), ...(whole ? { input } : {}) }
+}
+
 function keptRequest(value: unknown) {
-  const { waitId, kind, label, ref, createdAt, toolCall } = (value ?? {}) as Record<string, unknown>
+  const { waitId, kind, label, ref, createdAt, clientTool, toolCall } = (value ?? {}) as Record<
+    string,
+    unknown
+  >
   const call = toolCall as { title?: unknown; input?: unknown } | undefined
 
   return {
@@ -56,6 +68,7 @@ function keptRequest(value: unknown) {
     label: startOf(label),
     ref: short(ref),
     createdAt: Number(createdAt) || 0,
+    ...(clientTool ? { clientTool: keptClientTool(clientTool) } : {}),
     ...(call
       ? {
           toolCall: {
@@ -68,12 +81,15 @@ function keptRequest(value: unknown) {
 }
 
 export function withinLimit(snapshot: Record<string, unknown>): Record<string, unknown> {
+  // Only this says a snapshot was cut.
+  delete snapshot.cutFrom
   const { length } = JSON.stringify(snapshot)
 
   if (length <= MAX_SNAPSHOT_CHARS) return snapshot
   const actions = snapshot.actions as Record<string, unknown> | undefined
 
-  return {
+  const requests = Array.isArray(snapshot.requests) ? snapshot.requests : undefined
+  const cut = {
     schemaVersion: snapshot.schemaVersion === 2 ? 2 : undefined,
     state: snapshot.state,
     epoch: short(snapshot.epoch),
@@ -90,11 +106,13 @@ export function withinLimit(snapshot: Record<string, unknown>): Record<string, u
       steer: actions.steer === true,
       reply: typeof actions.reply === 'boolean' ? actions.reply : undefined,
     },
-    requests: Array.isArray(snapshot.requests)
-      ? snapshot.requests.slice(0, MAX_KEPT_REQUESTS).map(keptRequest)
-      : undefined,
+    requests,
     tools: [],
     commands: snapshot.commands,
     cutFrom: length,
   }
+
+  if (!requests || JSON.stringify(cut).length <= MAX_SNAPSHOT_CHARS) return cut
+
+  return { ...cut, requests: requests.slice(0, MAX_KEPT_REQUESTS).map(keptRequest) }
 }
