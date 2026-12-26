@@ -75,13 +75,16 @@ An action that needs a recent check answers `403 reauth_required` otherwise;
 `error.details.method` is `mfa` (ask for a code, call `/auth/mfa/reauth`, then
 retry) or `sign_in` (the account has no MFA, so sign in again).
 
-For an account with MFA on, these need a recent check (`isStepUpRoute` in
-`lib/identity/step-up.ts`): connecting or changing a tool or cloud credential
+For an account with MFA on, these need a recent check (`STEP_UP_ROUTES` in
+`lib/identity/step-up.ts`): connecting or changing a tool, chat app or cloud credential
 (including starting its OAuth flow and completing a connector or personal
 credential), creating a CLI token, approving a device sign-in, creating a device
 join token, deleting a team, changing a member's role, transferring ownership and
 deleting the account. CLI tokens and agent runs are exempt: minting one already
-took a check, and they cannot answer a prompt.
+took a check, and they cannot answer a prompt. The two pages the server renders
+itself, the sign-in approval page (`/auth/social/device`) and the one-click MCP
+consent (`/oauth/authorize`), ask for the code in place and then finish what the
+person started.
 
 MFA is optional, and accounts without it are not asked, except to turn MFA on:
 `POST /auth/mfa/totp/setup` needs a sign-in in the last 10 minutes from every

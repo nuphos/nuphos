@@ -80,6 +80,10 @@ Open the address the CLI prints on your laptop or phone (on Nuphos Cloud,
 - On a **self-hosted server**, the approval page signs the terminal in as you
   only (agent tokens are not offered on `/auth/social/device`).
 
+If you have two-factor turned on and haven't confirmed it in the last 10
+minutes, the page asks for a code from your authenticator app or a recovery
+code before it approves.
+
 The CLI finishes signing in by itself. The code expires after 10 minutes and
 works once.
 
