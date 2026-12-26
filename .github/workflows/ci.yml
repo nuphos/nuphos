@@ -1256,6 +1256,14 @@ jobs:
           else
             node scripts/check-route-lint-baseline.mjs
           fi
+      # Route ids are public operation ids. One may change only when route-id-changes.json says so.
+      - name: Check that route ids keep their method and path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        if: env.BASE != ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node scripts/check-route-ids.mjs FETCH_HEAD
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1378,6 +1386,8 @@ jobs:
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
       - name: Test the route lint baseline check
         run: node --test scripts/check-route-lint-baseline.test.mjs
+      - name: Test the route id check
+        run: node --test scripts/check-route-ids.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
