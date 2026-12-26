@@ -124,7 +124,8 @@ const mcpServerNames = new Set()
  *  for each bare tool name its title can be read as. */
 const mcpCalls = new Map()
 const MAX_MCP_CALLS = 500
-/** Announcements held for the request that names the call, when its title has two readings. */
+/** Announcements held for the request that names the call, when its title has two readings. One
+ *  passed on before that stays here, to be corrected if Copilot still asks. */
 const heldCalls = new Map()
 /** How long one is held: Copilot asks right after it announces a call, if it asks at all. */
 const HOLD_MS = 1000
@@ -132,15 +133,34 @@ const HOLD_MS = 1000
 /** The announcement held for a call, now to be passed on. */
 function takeHeld(id) {
   const held = heldCalls.get(id)
+  if (!held || held.passed) return []
+  clearTimeout(held.timer)
+  held.passed = true
+  return [held.message]
+}
+
+/** What to pass on for a held call once the request named it: its announcement under that name, or
+ *  an update that gives the name when the announcement is already passed on. */
+function namedCall(id, title) {
+  const held = heldCalls.get(id)
   if (!held) return []
+  const { message, passed } = held
   clearTimeout(held.timer)
   heldCalls.delete(id)
-  return [held.message]
+  const update = { ...message.params.update, title }
+  if (passed) {
+    // The call may be running by now.
+    update.sessionUpdate = 'tool_call_update'
+    delete update.status
+  }
+  return [{ ...message, params: { ...message.params, update } }]
 }
 
 /** Every announcement still held, for when the turn or Copilot itself ends. */
 export function copilotHeldCalls() {
-  return [...heldCalls.keys()].flatMap(takeHeld)
+  const messages = [...heldCalls.keys()].flatMap(takeHeld)
+  heldCalls.clear()
+  return messages
 }
 
 /** Notes the MCP servers a client message gives Copilot, to tell them in its tool titles. */
@@ -169,7 +189,8 @@ export function copilotMcpTitles(title, servers = mcpServerNames) {
  * them. Returns the messages to pass on now: a call its title does not settle is announced once
  * Copilot asks about it, so the transcript and the approval give it one name. One Copilot does not
  * ask about is announced under Copilot's own title: by `later` after a moment, or before its next
- * update or the end of the turn if that comes first.
+ * update or the end of the turn if that comes first. If Copilot asks after that, an update gives
+ * the call its name.
  */
 export function copilotMcpNames(message, later) {
   // The answer to a prompt, whether the turn finished, was cancelled or failed.
@@ -191,6 +212,7 @@ export function copilotMcpNames(message, later) {
         if (mcpCalls.size >= MAX_MCP_CALLS) {
           const [oldest] = mcpCalls.keys()
           mcpCalls.delete(oldest)
+          if (heldCalls.get(oldest)?.passed) heldCalls.delete(oldest)
         }
         mcpCalls.set(id, names)
         if (names.size > 1 && update.sessionUpdate === 'tool_call' && update.status === 'pending') {
@@ -200,8 +222,12 @@ export function copilotMcpNames(message, later) {
         }
       }
     }
-    if (update.status === 'completed' || update.status === 'failed') mcpCalls.delete(id)
-    return [...takeHeld(id), message]
+    const messages = [...takeHeld(id), message]
+    if (update.status === 'completed' || update.status === 'failed') {
+      mcpCalls.delete(id)
+      heldCalls.delete(id)
+    }
+    return messages
   } else if (message?.method === 'session/request_permission') {
     const toolCall = message.params?.toolCall
     const names = mcpCalls.get(toolCall?.toolCallId)
@@ -213,9 +239,8 @@ export function copilotMcpNames(message, later) {
       // The bare tool name matched what this call was announced as, so Nuphos can go by it. A
       // command is titled with its own text both times, and is not renamed here.
       if (names.size > 1) mcpCalls.set(toolCall.toolCallId, new Map([[toolCall.title, name]]))
-      const held = heldCalls.get(toolCall.toolCallId)
-      if (held) held.message.params.update.title = name
       Object.assign(toolCall, { title: name, name })
+      return [...namedCall(toolCall.toolCallId, name), message]
     }
     return [...takeHeld(toolCall?.toolCallId), message]
   }

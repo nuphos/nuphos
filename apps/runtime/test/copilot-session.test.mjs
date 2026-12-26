@@ -268,15 +268,35 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
     }
     assert.deepEqual(copilotMcpNames(done, later), [done])
 
-    // Asked about after that, it still gets the name the request settles.
+    // Asked about after that, an update gives the announced call the name the request settles, once.
+    const update = (toolCallId, fields) => ({
+      method: 'session/update',
+      params: {
+        sessionId: 's',
+        update: { sessionUpdate: 'tool_call_update', toolCallId, ...fields },
+      },
+    })
+    const ask = (toolCallId) =>
+      copilotMcpNames({
+        method: 'session/request_permission',
+        params: { toolCall: { toolCallId, title: 'read' } },
+      })
+    const name = 'mcp__files-team__read'
+    const named = (toolCallId) => update(toolCallId, { title: name, rawInput: { path: 'a' } })
+    const request = (toolCallId) => ({
+      method: 'session/request_permission',
+      params: { toolCall: { toolCallId, title: name, name } },
+    })
     announce('wait_2')
     mock.timers.tick(1000)
-    const [asked, ...rest] = copilotMcpNames({
-      method: 'session/request_permission',
-      params: { toolCall: { toolCallId: 'wait_2', title: 'read' } },
-    })
-    assert.equal(asked.params.toolCall.title, 'mcp__files-team__read')
-    assert.deepEqual(rest, [])
+    assert.deepEqual(ask('wait_2'), [named('wait_2'), request('wait_2')])
+    assert.deepEqual(ask('wait_2'), [request('wait_2')])
+
+    // The same when an update of the call, not the wait, made the announcement go out.
+    announce('wait_3')
+    const running = update('wait_3', { status: 'in_progress' })
+    assert.deepEqual(copilotMcpNames(running, later), [announcement('wait_3'), running])
+    assert.deepEqual(ask('wait_3'), [named('wait_3'), request('wait_3')])
 
     // The turn finishes, is cancelled or fails first: before the prompt's answer.
     seen.length = 0
