@@ -13,7 +13,7 @@ import {
   declarationBytes,
 } from './declaration-budget'
 import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
-import { resolveServerHeaders } from './server-headers'
+import { canUseStaticHeaders, resolveServerHeaders } from './server-headers'
 import { mcpServerUrlReason, reservedMcpServerName, teamMcpServers } from './team-servers'
 
 import type { McpToolDeclaration } from './declaration-budget'
@@ -53,6 +53,8 @@ export type AssembleMcpServersArgs = {
    */
   proxy?: CustomMcpProxyTarget
   resolveOAuthToken?: ResolveCustomMcpOAuthToken
+  /** False leaves out servers with static headers, with a notice. */
+  staticHeadersAllowed: boolean
   /** Classifies the host the way a dial would. Defaults to `resolvePublicTarget`. */
   checkEgress?: (url: string) => Promise<void>
   /** Reads the server's tool declaration. Defaults to a streamable-HTTP `tools/list`. */
@@ -191,7 +193,11 @@ export async function assembleConversationMcpServers(
       notices.push(`${server.name} was not added: its name is reserved for Nuphos. Rename it.`)
       continue
     }
-    const resolved = await resolveServerHeaders(server, args.resolveOAuthToken)
+    const resolved = await resolveServerHeaders(
+      server,
+      args.staticHeadersAllowed,
+      args.resolveOAuthToken,
+    )
 
     if ('notice' in resolved) {
       notices.push(resolved.notice)
@@ -277,6 +283,7 @@ export async function selectedConversationMcpServers(args: {
     servers: found,
     agentRuntime: args.agentRuntime ?? source.agentRuntime,
     proxy: args.proxy,
+    staticHeadersAllowed: await canUseStaticHeaders(args.teamId, [args.actorUserId, source.userId]),
     resolveOAuthToken: (server) =>
       personalCustomMcpToken(args.actorUserId, args.teamId, server._id.toHexString(), server.url),
   })

@@ -7,7 +7,8 @@ const TEXT_ESCAPES = String.raw`\\[bfnrt]|\\u[0-9A-Fa-f]{4}|%(?:25)?[0-9A-Fa-f]{
 const ESC = String.raw`(?:\u001b|\\u001[bB]|\\x1[bB]|\\033|\\e|\^\[)`
 const CODE_START = String.raw`(?:${ESC}\[|\u009b)[0-9;:?]{0,32}`
 const TERMINAL_CODES = String.raw`${CODE_START}[A-Za-z]|${ESC}[()][0-9A-Z]`
-const ESCAPES = `${TEXT_ESCAPES}|${TERMINAL_CODES}`
+// Terminal codes first: a written-out `\u001b[32m` also begins with a text escape.
+const ESCAPES = `${TERMINAL_CODES}|${TEXT_ESCAPES}`
 const AFTER_ESCAPE = `(?<=${ESCAPES})`
 
 const ESCAPE_ENDING = String.raw`(?:${CODE_START}|${ESC}[()]?|\\(?:u[0-9A-Fa-f]{0,3}|x1?|03?)?|\^|%(?:25)?[0-9A-Fa-f]?)$`

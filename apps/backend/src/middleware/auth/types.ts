@@ -55,6 +55,9 @@ export type TeamAuthVariables = AuthVariables & {
   teamId: VerifiedTeamId
   teamRole: NuphosTeamRole
   team: NuphosTeam
+  /** Set for a conversation that acts for someone besides the caller: whether
+   *  each of them is an Admin or Editor now. */
+  conversationMayUseShared?: boolean
 }
 
 export type AwsAccountVariables = TeamAuthVariables & {

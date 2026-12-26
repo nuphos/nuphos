@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
+  copilotHeldCalls,
   copilotMcpNames,
   copilotMcpServers,
   copilotOffers,
@@ -242,7 +243,8 @@ export const PROVIDERS = {
       copilotMcpServers(message)
       return copilotRefusal(message)
     },
-    offers: (message) => copilotMcpNames(copilotOffers(message)),
+    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
+    unsent: copilotHeldCalls,
   },
   omp: {
     name: 'Oh My Pi',
@@ -805,7 +807,9 @@ export function runShim({
         void restarting.catch(() => onExit(code ?? 1))
         return
       }
-      if (!signal) return onExit(code ?? 1)
+      spec.unsent?.().forEach(fromAgent)
+      // Exiting drops what the output pipe has not taken yet.
+      if (!signal) return void output.write('', () => onExit(code ?? 1))
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -845,7 +849,7 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(message) ?? [message]
+      const messages = spec.offers?.(message, fromAgent) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)

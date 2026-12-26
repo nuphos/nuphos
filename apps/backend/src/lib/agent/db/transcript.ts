@@ -44,6 +44,7 @@ function conversationShell(data: ConversationTranscriptSync) {
     trigger: data.trigger,
     client: data.client,
     credentialAccess: data.credentialAccess,
+    initialCredentialAccess: data.initialCredentialAccess,
     agentRuntime: data.agentRuntime,
     runtimeId: data.runtimeId,
     runtimeLabel: data.runtimeLabel,

@@ -12,7 +12,10 @@ import { wakeOfflineComputer } from '@/lib/agent/devices/box-wake'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { UPDATABLE_AGENTS } from '@/lib/agent/devices/local-runtime/agent-update-schema'
 import { requestInstances, updateLocalApp } from '@/lib/agent/devices/local-runtime/instances'
-import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import {
+  failedPresenceReads,
+  runtimePresenceStore,
+} from '@/lib/agent/devices/local-runtime/presence'
 import { statusAgents } from '@/lib/agent/devices/local-runtime/status-agents'
 import { AppError } from '@/lib/errors'
 
@@ -194,13 +197,19 @@ async function endpointHasActiveTurn(endpoint: TeamRuntimeEndpoint): Promise<boo
   }
 }
 
-/** Whether that agent is mid-turn, asked as `actorId`; an agent that cannot be reached counts as idle. */
+/**
+ * Whether that agent is mid-turn, asked as `actorId`; an agent that cannot be reached counts as
+ * idle. A failed presence read says nothing about the agent, so then it counts as busy.
+ */
 export async function agentBusy(teamId: string, runtimeId: string, actorId: string) {
+  const failedBefore = failedPresenceReads()
   const endpoint = await resolveLocalRuntimeEndpoint(teamId, runtimeId, actorId, 'control').catch(
     () => null,
   )
 
-  return endpoint ? endpointHasActiveTurn(endpoint) : false
+  const active = endpoint ? await endpointHasActiveTurn(endpoint) : false
+
+  return active || failedPresenceReads() !== failedBefore
 }
 
 /** Every agent the host runs; one restart ends them all. */

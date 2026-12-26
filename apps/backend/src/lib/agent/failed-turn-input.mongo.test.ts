@@ -56,7 +56,7 @@ const wake = () =>
     renderedText: 'something was posted',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender('nuphos', 'Nuphos'),
+    metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
   })
 
 // A turn whose reply kept nothing: its input, then that reply.
@@ -156,7 +156,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         userId: OWNER,
         teamId: TEAM,
         renderedText: 'next',
-        metadata: systemSender('nuphos', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
         carried: [],
       })
 

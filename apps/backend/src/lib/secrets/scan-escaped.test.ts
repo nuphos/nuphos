@@ -7,6 +7,7 @@ import {
   redactTokenShapes,
   redactTokenShapesSync,
 } from './scan'
+import { ESCAPE_SO_FAR } from './token-start'
 
 // Fictional values in the shape of each token.
 const TOKENS = {
@@ -118,4 +119,13 @@ test('text dense with escapes and token beginnings scans in linear time', () => 
   ])
     redactTokenShapesSync(piece.repeat(200_000))
   expect(performance.now() - start).toBeLessThan(1_500)
+})
+
+test.each([
+  String.raw`\u001b[32m`,
+  String.raw`\u001b[1;38;2;10;200;30m`,
+  String.raw`\u001b(B`,
+  String.raw`\x1b[32m`,
+])('reads %s as one escape', (code) => {
+  expect(`a ${code} b`.match(ESCAPE_SO_FAR)).toEqual([code])
 })

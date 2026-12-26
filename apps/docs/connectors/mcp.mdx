@@ -196,7 +196,11 @@ or **Browser sign-in** (there is no stdio transport):
 
 - **Static headers (Admins only).** Shared across Admin Tasks. Only Admins can
   see or select static-header servers; an Admin's Task with **All** selected in
-  its **Credentials** picker can use them right away.
+  its **Credentials** picker can use them right away. Both the person who sends
+  the message and the owner of the conversation must be Admins. This is checked
+  each time the server is used; if either is not an Admin, the agent cannot use
+  the server. You may not see a notice, so if its tools are missing or refused,
+  check both people's roles.
 - **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
   URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
   Registration, with optional **Advanced** Client ID, Client secret, and
@@ -218,9 +222,9 @@ server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use
 `https://` with no query string, and the server name must start with a letter or
 digit using only letters, digits, hyphens and underscores (up to 64 characters),
 so it cannot contain spaces. `nuphos`, `nuphos-tools`, `nuphos-credentials` and
-names that read like them, such as `nuphos_tools` or `nuphos-tools-2`, are
-reserved. Desktop says so under the **Name** field. A server saved with such a
-name earlier can still be edited under it. If the name is `nuphos-tools`,
+similar names, such as `nuphos_tools` or `nuphos-tools-2`, are reserved.
+Desktop says so under the **Name** field. Existing servers with those names can
+still be edited. If the name is `nuphos-tools`,
 `nuphos-credentials` or either followed by an underscore, such as
 `nuphos-tools_x`, conversations leave the server out until you rename it.
 

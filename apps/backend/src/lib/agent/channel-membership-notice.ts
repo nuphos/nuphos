@@ -9,8 +9,6 @@ import { systemSender } from './message-metadata'
 
 import type { AgentConversation } from './db'
 
-const SENDER = 'nuphos:channel-membership'
-
 /** What a running turn is told as its agent joins or leaves a channel. */
 export const membershipNotice = (
   channel: Pick<AgentConversation, 'sessionId' | 'external'>,
@@ -52,7 +50,7 @@ export async function steerMembershipNotice(
       {
         text: membershipNotice(channel, joined),
         userId: agent.userId,
-        metadata: systemSender(SENDER, 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos', subkind: 'channel-membership' }, 'Nuphos'),
       },
       randomUUID(),
     )

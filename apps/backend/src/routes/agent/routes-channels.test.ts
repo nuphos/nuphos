@@ -26,8 +26,6 @@ const MEMBERS = [OWNER, TEAMMATE]
 let viewer = OWNER
 // The CLI token the request was signed with, as `requireAuth` sets it.
 let token: CliTokenPrincipal | undefined
-// The request came with a token minted for an agent run.
-let agentRun = false
 // The product events the routes captured.
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let memory = portabilityDb()
@@ -119,7 +117,6 @@ const app = new Hono<{ Variables: AuthVariables }>()
 app.use('*', async (c, next) => {
   c.set('userId', viewer)
   if (token) c.set('cliToken', token)
-  if (agentRun) c.set('agentRun', true)
   await next()
 })
 app.route('/', channelRoutes)
@@ -170,7 +167,6 @@ async function agentIds(channelId: string) {
 beforeEach(() => {
   viewer = OWNER
   token = undefined
-  agentRun = false
   events = []
   memory = portabilityDb()
   appended = []
@@ -690,7 +686,7 @@ describe('capturing a person posting to a channel', () => {
     expect(events).toHaveLength(1)
   })
 
-  test('a Bot token, an agent token and an agent run post as agents and are not captured', async () => {
+  test('a Bot token and an agent token post as agents and are not captured', async () => {
     const channelId = await createChannel()
 
     await seedAgent('bot-a', OWNER)
@@ -701,9 +697,6 @@ describe('capturing a person posting to a channel', () => {
     token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
     expect((await post(channelId)).status).toBe(201)
     token = { id: 't', kind: 'agent', name: 'Script', teamId: TEAM }
-    expect((await post(channelId)).status).toBe(201)
-    token = undefined
-    agentRun = true
     expect((await post(channelId)).status).toBe(201)
     expect(events).toEqual([])
   })
