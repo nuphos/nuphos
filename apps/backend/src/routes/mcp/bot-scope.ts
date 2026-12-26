@@ -1,6 +1,7 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { getTeamMembership } from '@/lib/identity'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { toolError } from '@/lib/mcp/protocol'
 
 import type { AgentConversation } from '@/lib/agent/db'
@@ -38,10 +39,9 @@ export async function botIsLive(botSessionId: string, userId: string, teamId?: s
 export const inBotScope = (botSessionId: string, session?: { parentSessionId?: string } | null) =>
   !session || session.parentSessionId === botSessionId
 
-/** An agent acting for its person: a run, or an agent token not bound to a Bot (see `botTools`). */
+/** An agent acting for its person: an agent token not bound to a Bot (see `botTools`). */
 export const actsForPerson = (ctx: McpCallContext) =>
-  Boolean(ctx.agentRun) ||
-  (ctx.cliToken?.principal.kind === 'agent' && !ctx.cliToken.principal.botSessionId)
+  isAgentCredential(ctx.cliToken?.principal) && !ctx.cliToken?.principal.botSessionId
 
 /**
  * As over REST, such an agent answers none of its person's questions or tool

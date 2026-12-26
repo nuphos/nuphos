@@ -25,12 +25,15 @@ const conversation = { sessionId: 'steer-1', userId, teamId, title: 'Chat' }
 let waiting: Record<string, unknown>[] = []
 const removed: string[] = []
 let refuse = false
-let agentRun = false
+let fromAgent = false
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 const pulled: unknown[] = []
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: userId }, ...(agentRun ? { agentRun } : {}) }),
+  authenticateToken: async () => ({
+    user: { id: userId },
+    ...(fromAgent ? { cliToken: { id: 'k1', kind: 'agent', name: 'Run' } } : {}),
+  }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
 usePosthog({
@@ -86,7 +89,7 @@ beforeEach(() => {
   pulled.length = 0
   removed.length = 0
   refuse = false
-  agentRun = false
+  fromAgent = false
   events = []
 })
 
@@ -155,7 +158,7 @@ test('a refused steer and an agent’s steer are not captured', async () => {
   refuse = true
   expect((await steer({ text: 'also this' })).status).toBe(409)
   refuse = false
-  agentRun = true
+  fromAgent = true
   expect((await steer({ text: 'also this' })).status).toBe(200)
   expect(events).toEqual([])
 })

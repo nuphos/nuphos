@@ -200,7 +200,7 @@ agent.post('/bots', async (c) => {
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
-  const fromAgent = isAgentCredential(c.get('agentRun'), c.get('cliToken'))
+  const fromAgent = isAgentCredential(c.get('cliToken'))
   const fullAccess = !fromAgent
 
   // Making a Bot public shares it with the team: that is its person's to choose.
