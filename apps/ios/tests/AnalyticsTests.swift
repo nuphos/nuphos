@@ -5,6 +5,24 @@ import PostHog
 @MainActor enum NuphosAPI {
     static let defaultBaseURL = URL(string: "https://api.nuphos.ai")!
     static var baseURL = defaultBaseURL
+    /// The cases of the app's own type, which `OnboardingEvents.Reason` reads.
+    enum Failure: Error {
+        case unauthorized, sessionRequired, invalidResponse, reauthRequired, signInRequired
+        case http(Int, message: String?)
+        case mfaRequired(token: String)
+    }
+}
+
+/// Every onboarding event once, with a server message no event may carry.
+@MainActor func sendOnboarding(_ events: OnboardingEvents) {
+    for step in OnboardingEvents.Step.allCases {
+        events.viewed(step)
+        events.viewed(step)
+        events.completed(step)
+        events.skipped(step)
+        events.failed(step, .init(NuphosAPI.Failure.http(422, message: "Private")))
+    }
+    events.finished()
 }
 
 @main struct AnalyticsTests {
@@ -30,12 +48,14 @@ import PostHog
         analytics.identify(alice)
         analytics.screen("agent")
         analytics.track("login")
+        sendOnboarding(OnboardingEvents())
         precondition(sdk.configs.isEmpty && sdk.events.isEmpty, "Usage data off never starts Cloud telemetry")
         Analytics.defaults.removeObject(forKey: Analytics.sendUsageDataKey)
         analytics.identify(alice)
         #if DEBUG
         analytics.screen("agent")
         analytics.track("login")
+        sendOnboarding(OnboardingEvents())
         precondition(sdk.configs.isEmpty && sdk.events.isEmpty, "Debug builds must stay offline")
         print("Analytics Debug isolation passed")
         #else
@@ -76,10 +96,12 @@ import PostHog
         precondition(sdk.events.last?.properties["team_id"] as? String == "team-a", "Delayed operations retain their own team")
         precondition(sdk.events.last?.properties["client"] as? String == "nuphos-ios")
         precondition(sdk.events.allSatisfy { $0.properties["email"] == nil && $0.properties["name"] == nil })
+        testOnboarding(sdk)
         analytics.reset()
         let signedOutCount = sdk.events.count
         analytics.track("agent_message_sent", teamID: "team-a")
         analytics.screen("chat", teamID: "team-a")
+        sendOnboarding(OnboardingEvents())
         precondition(sdk.events.count == signedOutCount, "No post-logout attribution to old user")
         analytics.identify(bob)
         precondition(sdk.events.count == signedOutCount + 1 && sdk.events.last?.user == "bob")
@@ -102,6 +124,7 @@ import PostHog
         precondition(Analytics.defaults.object(forKey: Analytics.sendUsageDataKey) as? Bool == false, "The choice is saved")
         analytics.track("agent_message_sent", teamID: "team-a")
         analytics.screen("inbox", teamID: "team-a")
+        sendOnboarding(OnboardingEvents())
         let flushes = sdk.flushes
         analytics.setActive(false)
         analytics.setActive(true)
@@ -116,5 +139,44 @@ import PostHog
         precondition(sdk.configs.count == 2, "Resuming sets the closed SDK up again")
         print("Analytics identity, foreground, screen, team, endpoint and usage data setting tests passed")
         #endif
+    }
+
+    /// Onboarding steps: one view per run, fixed steps and reasons, nothing the person typed or picked.
+    @MainActor static func testOnboarding(_ sdk: PostHogSDK) {
+        let start = sdk.events.count
+        let events = OnboardingEvents()
+        sendOnboarding(events)
+        let sent = Array(sdk.events.dropFirst(start))
+        let steps = ["ai_consent", "bots", "computer", "tools", "notifications", "claim", "create_bot"]
+        let perStep = ["onboarding_step_viewed", "onboarding_step_completed", "onboarding_step_skipped", "onboarding_step_failed"]
+        precondition(sent.map(\.name) == steps.flatMap { _ in perStep } + ["onboarding_completed"], "One view per step, in order")
+        precondition(sent.dropLast().map { $0.properties["step"] as? String } == steps.flatMap { step in perStep.map { _ in step } })
+        for event in sent {
+            let own = Set(event.properties.keys).subtracting(["platform", "client"])
+            switch event.name {
+            case "onboarding_completed": precondition(own.isEmpty, "Completion carries nothing else")
+            case "onboarding_step_failed":
+                precondition(own == ["step", "reason"] && event.properties["reason"] as? String == "rejected", "A reason, not the message")
+            default: precondition(own == ["step"], "Only the step")
+            }
+        }
+        OnboardingEvents().viewed(.bots)
+        precondition(sdk.events.last?.name == "onboarding_step_viewed", "A new run counts its views again")
+
+        let unreadable = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Private"))
+        let reasons: [(any Error, String)] = [
+            (URLError(.notConnectedToInternet), "network"), (URLError(.timedOut), "network"),
+            (NuphosAPI.Failure.unauthorized, "unauthorized"), (NuphosAPI.Failure.http(401, message: nil), "unauthorized"),
+            (NuphosAPI.Failure.reauthRequired, "unauthorized"), (NuphosAPI.Failure.mfaRequired(token: "Private"), "unauthorized"),
+            (NuphosAPI.Failure.http(400, message: nil), "rejected"), (NuphosAPI.Failure.http(499, message: nil), "rejected"),
+            (NuphosAPI.Failure.http(500, message: nil), "server_error"), (NuphosAPI.Failure.http(503, message: nil), "server_error"),
+            (NuphosAPI.Failure.http(302, message: nil), "other"),
+            (NuphosAPI.Failure.invalidResponse, "invalid_response"), (unreadable, "invalid_response"),
+            (CancellationError(), "other"),
+        ]
+        for (error, reason) in reasons {
+            precondition(OnboardingEvents.Reason(error).rawValue == reason, "\(reason) for \(error)")
+        }
+        print("Onboarding events tests passed")
     }
 }
