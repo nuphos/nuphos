@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
+import { BSON } from 'mongodb'
 
 import { options as base } from '@/lib/test/credential-options-fixture'
+import { normalizeCredentialAccess } from '@/routes/agent-sessions/credential-normalize'
 
 import { narrowerCredentialAccess } from './credential-requested'
 
@@ -31,6 +33,20 @@ test('a list left out stays as it is by default', () => {
   expect(access?.githubInstallationIds).toEqual([])
   expect(access?.grafanaInstanceIds).toBeUndefined()
   expect(access?.personalCredentialIds).toBeUndefined()
+})
+
+test('a list left out is still left out once stored and read back', () => {
+  const access = narrowerCredentialAccess({ githubInstallationIds: ['2'] }, options)
+  // As the driver stores it.
+  const stored = BSON.deserialize(BSON.serialize(access ?? {}, { ignoreUndefined: false }))
+  const read = normalizeCredentialAccess(stored)
+
+  expect(read.githubInstallationIds).toEqual(['2'])
+  expect(read.gitlabBindingIds).toBeUndefined()
+  expect(read.grafanaInstanceIds).toBeUndefined()
+  expect(read.notionIntegrationIds).toBeUndefined()
+  expect(read.managedConnectorIds).toBeUndefined()
+  expect(read.personalCredentialIds).toBeUndefined()
 })
 
 test('leaves out everything a new conversation has to be given', () => {

@@ -63,5 +63,10 @@ export function narrowerCredentialAccess(
   // An empty list counts as given.
   if (!Object.values(connectors).some(Boolean)) return undefined
 
-  return availableCredentialAccess(connectors, options)
+  const access: Record<string, unknown> = availableCredentialAccess(connectors, options)
+
+  // The driver writes an undefined field as null, and a stored null reads as an empty list.
+  return Object.fromEntries(
+    Object.entries(access).filter(([, value]) => value !== undefined),
+  ) as ReturnType<typeof availableCredentialAccess>
 }
