@@ -89,11 +89,13 @@ test(
 
     sessions.input(owner, id, "test -t 0 && printf '%s%s\\n' NUPHOS_ PTY_OK\r")
     await ttyReady
-    sessions.resize(owner, id, 101, 37)
     const resized = waitForOutput(emitter, '37 101')
-    // The macOS runner has answered with the old size right after a resize, so
-    // one question can be too early: ask until the new size shows.
-    const askSize = () => sessions.input(owner, id, 'stty size\r')
+    // Before each prompt bash reads the terminal size and writes it back, so a
+    // resize that lands in between is overwritten for good: resize on each ask.
+    const askSize = () => {
+      sessions.resize(owner, id, 101, 37)
+      sessions.input(owner, id, 'stty size\r')
+    }
 
     askSize()
     const askAgain = setInterval(askSize, 500)
