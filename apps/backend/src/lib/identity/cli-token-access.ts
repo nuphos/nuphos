@@ -135,12 +135,10 @@ export function cliTokenDenied(
 }
 
 /**
- * Whether a request comes from an agent token or an agent run rather than from
- * the person, for routes that allow them but not every option they offer.
+ * Whether a request comes from an agent token rather than from the person, for
+ * routes that allow one but not every option they offer. An agent run signs in
+ * with such a token too.
  */
-export function isAgentCredential(
-  agentRun: boolean | undefined,
-  cliToken: { kind: CliTokenKind } | undefined,
-): boolean {
-  return Boolean(agentRun) || (cliToken !== undefined && cliToken.kind !== 'personal')
+export function isAgentCredential(cliToken: { kind: CliTokenKind } | undefined): boolean {
+  return cliToken !== undefined && cliToken.kind !== 'personal'
 }

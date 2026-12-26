@@ -69,7 +69,7 @@ agent.post('/conversations/:sessionId/runtime', async (c) => {
     .parse(await c.req.json())
 
   // Giving teammates use of a computer is its person's to do, as on /agent/devices.
-  if (body.grantComputerUse && isAgentCredential(c.get('agentRun'), c.get('cliToken')))
+  if (body.grantComputerUse && isAgentCredential(c.get('cliToken')))
     throw new AppError(
       403,
       'cli_token_forbidden',

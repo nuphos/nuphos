@@ -94,7 +94,6 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
 
   c.set('userId', userId)
   c.set('mcpOauthClientId', claims?.client_id)
-  if (result && 'agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken) {
     c.set('cliToken', cliToken)
     c.set('authToken', token)
@@ -124,7 +123,6 @@ export function createMcpRoutes(quietMs?: number) {
       userId: c.get('userId'),
       client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
       ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
-      ...(c.get('agentRun') ? { agentRun: true } : {}),
     })
 
     let payload: unknown
