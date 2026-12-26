@@ -17,6 +17,9 @@ import { socialAuth } from '@/routes/auth-social'
 import { createCliAuthRoutes } from '@/routes/cli-auth'
 import { createDeviceApproval } from '@/routes/device-approval'
 
+// Sealing the two-factor secret needs a key even when this file runs on its own.
+process.env.LINODE_BYOK_ENCRYPTION_KEY ??= 'a'.repeat(64)
+
 type Doc = Record<string, unknown>
 const app = new Hono().onError(errorHandler).route('/', socialAuth.mount())
 const docs = new Map<string, Doc[]>()
