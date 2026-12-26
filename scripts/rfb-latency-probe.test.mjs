@@ -66,11 +66,26 @@ function host(delayMs) {
   })
 }
 
-test('probe reports frames and input-to-frame time from a fake host', async () => {
+/** Serves `host` on a socket of its own, and takes it down when `t` ends, passed or failed. */
+async function listen(t, delayMs) {
   const socketPath = path.join(mkdtempSync(path.join(tmpdir(), 'rfb-probe-')), 'host.sock')
-  const server = host(20)
+  const server = host(delayMs)
+  const sockets = []
 
+  server.on('connection', (socket) => sockets.push(socket))
+  t.after(() => {
+    server.close()
+    sockets.forEach((socket) => socket.destroy())
+  })
   await new Promise((resolve) => server.listen(socketPath, resolve))
+
+  return socketPath
+}
+
+const options = { timeout: 10_000 }
+
+test('probe reports frames and input-to-frame time from a fake host', options, async (t) => {
+  const socketPath = await listen(t, 20)
   const result = await probe({
     socket: socketPath,
     seconds: 1,
@@ -78,18 +93,14 @@ test('probe reports frames and input-to-frame time from a fake host', async () =
     encodings: ['raw'],
   })
 
-  server.close()
   assert.ok(result.frames >= 10, `frames ${String(result.frames)}`)
   assert.ok(result.frameGapMs.p50 >= 15 && result.frameGapMs.p50 < 100)
   assert.ok(result.inputToFrameMs.n >= 3)
   assert.equal(result.bytesPerFrame, 24)
 })
 
-test('probe delays both directions by half the round trip it is given', async () => {
-  const socketPath = path.join(mkdtempSync(path.join(tmpdir(), 'rfb-probe-')), 'host.sock')
-  const server = host(0)
-
-  await new Promise((resolve) => server.listen(socketPath, resolve))
+test('probe delays both directions by half the round trip it is given', options, async (t) => {
+  const socketPath = await listen(t, 0)
   const result = await probe({
     socket: socketPath,
     seconds: 1.5,
@@ -98,7 +109,6 @@ test('probe delays both directions by half the round trip it is given', async ()
     rttMs: 100,
   })
 
-  server.close()
   // One request in flight: a frame each round trip, each 50 ms on its way.
   assert.ok(result.frames >= 8 && result.frames <= 16, `frames ${String(result.frames)}`)
   assert.ok(result.frameGapMs.p50 >= 95, `gap ${String(result.frameGapMs.p50)}`)

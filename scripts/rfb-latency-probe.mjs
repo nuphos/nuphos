@@ -193,7 +193,11 @@ export async function probe({
   let continuous = false
   let sent = 0
   const end = started + (warmupSeconds + seconds) * 1000
-  const stop = setTimeout(() => conn.destroy(), end - started)
+  let ended = false
+  const stop = setTimeout(() => {
+    ended = true
+    conn.destroy()
+  }, end - started)
   const nextInput = setInterval(() => {
     if (!measuring()) return
     pending ??= performance.now()
@@ -240,8 +244,9 @@ export async function probe({
       }
     }
   } catch (error) {
-    // The clock ending the run closes the socket under a read that was still waiting on a quiet screen.
-    if (performance.now() < end) throw error
+    // The stop timer closes the socket under a read still waiting on a quiet screen. It can fire just
+    // before `performance.now()` reaches `end`, so ask the timer, not the clock.
+    if (!ended) throw error
   } finally {
     clearInterval(nextInput)
     clearTimeout(stop)
