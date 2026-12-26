@@ -85,6 +85,33 @@ export async function plaintextRefused(
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
+const conversationText = (part: unknown) => {
+  const { type, text, data } = (part ?? {}) as {
+    type?: unknown
+    text?: unknown
+    data?: { text?: unknown }
+  }
+
+  if (type === 'text' || type === 'reasoning') return text
+
+  return type === 'data-steering' ? data?.text : undefined
+}
+
+/** An end-to-end encrypted team takes an uploaded transcript only with its text sealed. */
+export async function assertTranscriptSealed(
+  teamId: string | undefined,
+  messages: { parts: unknown[] }[],
+): Promise<void> {
+  const texts = messages.flatMap(({ parts }) => parts.map(conversationText))
+
+  if (await plaintextRefused(teamId ?? '', ...texts))
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'This team is end-to-end encrypted, so it takes message text only when sealed. Update Nuphos, then try again.',
+    )
+}
+
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
 export async function assertBridgesAllowed(teamId: string): Promise<void> {
   if (!(await teamCapabilities(teamId)).channelBridges)

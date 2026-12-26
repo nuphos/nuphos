@@ -22,6 +22,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { shownTitle } from '@/lib/secrets/shown-text'
+import { assertTranscriptSealed } from '@/lib/team-encryption'
 
 import { isTranscriptSyncBlockedBySlackBinding } from './chat-slack-bound'
 import { hydrateStoredPrefix } from './chat-validate'
@@ -224,6 +225,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   ) {
     return c.json({ ok: true, skipped: 'server_authoritative', ...importedCount(body, existing) })
   }
+  await assertTranscriptSealed(teamId ?? existing?.teamId, messages)
   if (baseIndex > 0) {
     // Same suffix protocol as /chat: hydrate the stored prefix so the sync
     // below still receives the full transcript and can't delete messages the
