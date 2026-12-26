@@ -152,12 +152,10 @@ function namedCall(id, title) {
   const { message, passed } = held
   clearTimeout(held.timer)
   heldCalls.delete(id)
-  const update = { ...message.params.update, title }
-  if (passed) {
-    // The call may be running by now.
-    update.sessionUpdate = 'tool_call_update'
-    delete update.status
-  }
+  // The call may be running by now, and with newer arguments than it was announced with.
+  const update = passed
+    ? { sessionUpdate: 'tool_call_update', toolCallId: id, title }
+    : { ...message.params.update, title }
   return [{ ...message, params: { ...message.params, update } }]
 }
 

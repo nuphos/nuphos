@@ -278,7 +278,7 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
         params: { toolCall: { toolCallId, title: 'read' } },
       })
     const name = 'mcp__files-team__read'
-    const named = (toolCallId) => update(toolCallId, { title: name, rawInput: { path: 'a' } })
+    const named = (toolCallId) => update(toolCallId, { title: name })
     const request = (toolCallId) => ({
       method: 'session/request_permission',
       params: { toolCall: { toolCallId, title: name, name } },
@@ -288,9 +288,10 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
     assert.deepEqual(ask('wait_2'), [named('wait_2'), request('wait_2')])
     assert.deepEqual(ask('wait_2'), [request('wait_2')])
 
-    // The same when an update of the call, not the wait, made the announcement go out.
+    // The same when an update of the call, not the wait, made the announcement go out. The name
+    // comes alone, so newer arguments stay.
     announce('wait_3')
-    const running = update('wait_3', { status: 'in_progress' })
+    const running = update('wait_3', { status: 'in_progress', rawInput: { path: 'b' } })
     assert.deepEqual(copilotMcpNames(running, later), [announcement('wait_3'), running])
     assert.deepEqual(ask('wait_3'), [named('wait_3'), request('wait_3')])
 
