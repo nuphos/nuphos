@@ -318,7 +318,8 @@ fun ChannelScreen(
             access = {
                 BotAccessCard(shown)
             },
-            canManage = shown.canManage)
+            canManage = shown.canManage,
+            listsGuestChats = ownsShown)
     }
     val editing = editingBot
     val pickableFaces by produceState<Set<String>?>(null, editing?.sessionId) { if (editing != null) value = store.pickableFaces() }

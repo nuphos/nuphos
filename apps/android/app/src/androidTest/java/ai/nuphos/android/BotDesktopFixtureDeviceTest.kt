@@ -63,6 +63,12 @@ class BotDesktopFixtureDeviceTest {
     /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var citesFile = false
     private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
+    /** Release notes is in chats without its owner; the server lists them to whoever asks, so only the app's check hides them. */
+    @Volatile private var guestChats = false
+    private val guestReads = java.util.concurrent.atomic.AtomicInteger()
+    private fun guestChat(id: String, user: String, group: Boolean = false, title: String? = null, bots: String = "\"Release notes\"", botToBot: Boolean = false) =
+        """{"sessionId":"$id","group":$group,"title":${title?.let { "\"$it\"" }},"user":{"id":"u-$id","name":"$user","email":null,"avatarURL":null},
+            "lastActiveAt":"2026-11-08T09:00:00Z","archived":false,"botToBot":$botToBot,"bots":[$bots],"own":false}"""
     /** chat-plain's Bot name, long enough to fill the header when set. */
     @Volatile private var plainTitle = "Release notes"
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
@@ -192,7 +198,17 @@ class BotDesktopFixtureDeviceTest {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"ok":true}""".toResponseBody(Http.jsonMedia)).build()
             }
+            if (path.contains("/guest-chats")) guestReads.incrementAndGet()
             val body = when {
+                guestChats && path.endsWith("/bot-plain/guest-chats") -> """{"chats":[${listOf(
+                    guestChat("guest-bots", "Mei Chen", bots = "\"Release notes\",\"Budget keeper\"", botToBot = true),
+                    guestChat("guest-group", "Mei Chen", group = true, title = "Offsite planning"),
+                    guestChat("guest-leo", "Leo Park"), guestChat("guest-ana", "Ana Silva"),
+                    guestChat("guest-sam", "Sam Okafor"), guestChat("guest-ivy", "Ivy Tanaka"),
+                ).joinToString(",")}]}"""
+                guestChats && path.endsWith("/bot-plain/guest-chats/guest-bots") -> """{"messages":[
+                    {"index":0,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:00:00.000Z","text":"Which changes are in 0.26?"},
+                    {"index":1,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:01:00.000Z","text":"Twelve merged changes, two of them fixes."}]}"""
                 dockFallbacks && path.endsWith("/favorites") ->
                     """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
                 dockSources && path.endsWith("/favorites") ->
@@ -688,6 +704,40 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("bot-task-entry").assertDoesNotExist()
         capture("8-bot-header")
+    }
+
+    @Test fun theOwnerReadsATeammatesChat() {
+        guestChats = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("bot-details-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(5)
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_guest_chats)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performScrollTo()
+        capture("guest-chats-section")
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performClick()
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(6)
+
+        compose.onNodeWithText("Release notes & Budget keeper").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Which changes are in 0.26?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_read_only)).assertExists()
+        compose.onNodeWithTag("bot-guest-transcript").assertExists()
+        capture("guest-chat-transcript")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun someoneElsesBotListsNoChats() {
+        guestChats = true
+        composerFixture = true
+        nonOwner = true
+        render("chat-plain")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(0)
+        assertEquals(0, guestReads.get())
     }
 
     /** The capsule's two tap zones: the name opens Bot details as before, the count opens the Bot's inbox over the chat. */

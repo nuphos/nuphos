@@ -222,4 +222,6 @@
     <string name="chat_bot_edit_instructions_placeholder">この Bot の働き方を伝えてください…</string>
     <string name="chat_bot_edit_save_failed">Bot を保存できませんでした</string>
     <string name="chat_link_unopenable">リンクを開けませんでした</string>
+    <string name="chat_guest_chats">チームメイトのチャット</string>
+    <string name="chat_guest_unknown_sender">不明</string>
 </resources>

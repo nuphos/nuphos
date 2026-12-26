@@ -226,4 +226,6 @@
     <string name="chat_bot_edit_instructions_placeholder">Tell this Bot how to work…</string>
     <string name="chat_bot_edit_save_failed">Could not save Bot</string>
     <string name="chat_link_unopenable">Could not open link</string>
+    <string name="chat_guest_chats">Teammates’ chats</string>
+    <string name="chat_guest_unknown_sender">Unknown</string>
 </resources>
