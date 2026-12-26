@@ -1,4 +1,6 @@
-import { callJson, teamQuery } from './http'
+import { openConversation } from '../vault/conversation.ts'
+
+import { callJson, teamQuery } from './http.ts'
 
 export type QueuedConversationMessage = {
   id: string
@@ -18,10 +20,12 @@ export async function listConversationQueue(
   sessionId: string,
   teamId?: string,
 ): Promise<{ messages: QueuedConversationMessage[]; held?: QueueHeld }> {
-  return callJson<{ messages: QueuedConversationMessage[]; held?: QueueHeld }>(
+  const queue = await callJson<{ messages: QueuedConversationMessage[]; held?: QueueHeld }>(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}/queue${teamQuery(teamId)}`,
   )
+
+  return openConversation(teamId, sessionId, queue)
 }
 
 /** Run the sender's own waiting messages in this order, in the places they hold. */
@@ -43,8 +47,10 @@ export async function unqueueMessage(
   messageId: string,
   teamId?: string,
 ): Promise<{ ok: boolean; text: string }> {
-  return callJson<{ ok: boolean; text: string }>(
+  const taken = await callJson<{ ok: boolean; text: string }>(
     'DELETE',
     `/agent/conversations/${encodeURIComponent(sessionId)}/queue/${encodeURIComponent(messageId)}${teamQuery(teamId)}`,
   )
+
+  return openConversation(teamId, sessionId, taken)
 }
