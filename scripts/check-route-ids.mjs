@@ -28,10 +28,12 @@ export function changedIds(base, head, changes) {
     .map(([id, route]) => ({ id, was: route, now: head.get(id) }))
 }
 
+function git(...args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+}
+
 /** The text of every routes file at `base`. An unknown `base` throws. */
 function registryAt(base) {
-  const git = (...args) =>
-    execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
   const commit = git('rev-parse', '--verify', '--end-of-options', `${base}^{commit}`).trim()
   const files = git('ls-tree', '--name-only', commit, '--', `${REGISTRY}/`)
     .split('\n')
@@ -51,8 +53,10 @@ function main() {
   const changed = changedIds(base, routeIds(head.join('\n')), changes)
 
   for (const { id, was, now } of changed) {
+    const state = now ? `now ${now}` : 'gone'
+
     console.error(
-      `${id} was ${was} and is ${now ? `now ${now}` : 'gone'}. Generated clients call routes by ` +
+      `${id} was ${was} and is ${state}. Generated clients call routes by ` +
         `id, so keep it. If the change is intended, add "${id}": ${JSON.stringify(was)} to ${CHANGES}.`,
     )
   }
