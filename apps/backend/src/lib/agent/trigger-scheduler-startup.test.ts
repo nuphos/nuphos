@@ -20,6 +20,8 @@ const REPLY_DELAY_MS = 20
 const TRIGGERS = 200
 const saved = { ...config.redis }
 let triggers: { _id: ObjectId; cronExpression: string }[] = []
+/** What the next reads of the enabled cron Triggers return, before `triggers` again. */
+let nextReads: (typeof triggers)[] = []
 /** The Triggers whose fires reached the worker. */
 const fired = new Set<string>()
 let proxy: net.Server
@@ -28,7 +30,7 @@ let queue: Queue
 useDb({
   db: (() => ({
     collection: () => ({
-      find: () => ({ toArray: async () => triggers }),
+      find: () => ({ toArray: async () => nextReads.shift() ?? triggers }),
       countDocuments: async (filter: { _id: ObjectId }) =>
         triggers.filter(({ _id }) => _id.equals(filter._id)).length,
       findOne: async ({ _id }: { _id: ObjectId }) => {
@@ -83,6 +85,7 @@ beforeEach(async () => {
   if (!url) return
   await queue.obliterate({ force: true })
   fired.clear()
+  nextReads = []
 })
 
 afterAll(async () => {
@@ -165,4 +168,21 @@ test.skipIf(!url)('startup applies edits, removes orphans and restores a lost fi
   expect(after.has(removed!)).toBe(false)
   for (const { key, next } of after.values())
     expect(await queue.getJobState(`repeat:${key}:${String(next)}`)).toBe('delayed')
+})
+
+test.skipIf(!url)('a Trigger enabled while startup runs keeps its schedule', async () => {
+  triggers = makeTriggers(3)
+  await initTriggerScheduler()
+  await shutdownTriggerScheduler()
+  const [kept, enabled, disabled] = triggers
+
+  // Another replica enables one and disables one after startup first reads the Triggers.
+  nextReads = [[kept!, disabled!]]
+  triggers = [kept!, enabled!]
+  await initTriggerScheduler()
+  await shutdownTriggerScheduler()
+
+  expect(new Set((await cronSchedules()).map(({ key }) => key))).toEqual(
+    new Set(triggers.map(({ _id }) => `trigger:${_id.toString()}`)),
+  )
 })
