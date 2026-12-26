@@ -18,7 +18,6 @@ import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
 import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
-import { shownText } from './shown-text'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -147,7 +146,7 @@ export async function postAsAgent(
   const shown = quote && (channel.external || (await agentMessages().findOne(later)))
   // An external chat's people are in Slack or Telegram: the post is a message there, or nothing.
   const { id, telegramThreadId } = channel.external
-    ? await externalPost(channel, agent, await shownText(text), files, quote, inThread === true)
+    ? await externalPost(channel, agent, text, files, quote, inThread === true)
     : { id: randomUUID() }
   const createdTriggers = await takeCreatedTriggers(channel.sessionId, agent.sessionId)
 

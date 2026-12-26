@@ -1098,12 +1098,6 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
       refs,
     })
     expect(slackPost.mock.calls[0]?.[3]).toEqual([])
-
-    // A key in the words is redacted there, as it is in the record.
-    const text = `Rotated ghp_${'aB3dE6gH9jK2'.repeat(3)} now.`
-
-    await tools('agent-a').channel_post?.({ label: 'x', channelId: CHANNEL_SLACK, text })
-    expect(slackPost.mock.calls[1]?.[2]).toBe('Rotated [REDACTED:github-token] now.')
   } finally {
     slackPost.mockRestore()
   }

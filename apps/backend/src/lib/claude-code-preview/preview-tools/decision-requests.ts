@@ -10,7 +10,6 @@ import {
 import { ownerBotChat } from '@/lib/agent/decision-channel-reply'
 import { botFace } from '@/lib/agent/mentions'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
-import { shownText } from '@/lib/agent/shown-text'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
@@ -229,7 +228,7 @@ export async function askInChannel(
       teamId: ctx.teamId,
       title: bot?.title || 'Nuphos agent',
       subtitle: 'Has a question for you',
-      body: truncate(plainText(await shownText(question))),
+      body: truncate(plainText(question)),
       ...botFace(bot),
     })
   }
