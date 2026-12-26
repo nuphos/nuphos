@@ -50,6 +50,36 @@ test('a refused side send stays in the strip with the reason', () => {
   assert.equal(item?.failed, 'Sign the agent in first')
 })
 
+// #8240: the tab sent it as its own turn, then attached to another client's turn.
+test('a queued message leaves the transcript of a tab that now shows another turn', () => {
+  const shown = {
+    ...tab(),
+    messages: [{ id: 'earlier' }, { id: 'mine' }],
+    queued: [],
+  } as unknown as Tab
+  let tabs = [shown, { ...tab(), id: 'tab-2' }]
+  const ctx = {
+    tabsRef: { current: tabs },
+    setTabs: (next: (prev: Tab[]) => Tab[]) => {
+      tabs = next(tabs)
+    },
+  }
+
+  rememberDispatchedDraft('left', { id: 'mine', text: 'Check the logs', filePaths: [] })
+  followSideSend(ctx as never, 'left', { type: 'queued' })
+
+  assert.deepEqual(
+    waitingMessages(tabs[0]).map((item) => item.text),
+    ['Check the logs'],
+  )
+  assert.deepEqual(
+    tabs[0].messages.map((message) => message.id),
+    ['earlier'],
+  )
+  assert.equal(tabs[0].streamId, 'running')
+  assert.deepEqual(tabs[1], { ...tab(), id: 'tab-2' })
+})
+
 test('a side send that is not ready still names a reason', () => {
   assert.ok(sideSend({ type: 'runtime-not-ready' }).queued?.[0]?.failed)
 })
