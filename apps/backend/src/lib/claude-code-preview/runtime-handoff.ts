@@ -1,4 +1,4 @@
-import { getConversationBySessionId } from '@/lib/agent/db'
+import { getConversationBySessionId, hasUserMessageSince } from '@/lib/agent/db'
 import { isBot } from '@/lib/agent/db/read-state'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
@@ -8,7 +8,7 @@ import { backfillRunIndexes, sweepAbandonedAgentRuns } from '@/lib/agent/run-sto
 import { ownerKey } from '@/lib/agent/run-store/shared'
 import { sweepQueuedSessions } from '@/lib/agent/session-released'
 import { AppError } from '@/lib/errors'
-import { RunHandoff, isShuttingDown } from '@/lib/lifecycle'
+import { RunHandoff } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
@@ -20,13 +20,15 @@ import { openConversationSession } from './open-conversation-session'
 import { parseSessionExecutionState } from './runtime-execution-snapshot'
 import { claimRuntimeHandoffs } from './runtime-handoff-claim'
 import {
-  RUNTIME_HANDOFFS_KEY as HANDOFFS_KEY,
   advertiseRuntimeHandoffs,
   noteAdoptedTriggerTurn,
   pendingTriggerTurn,
   runtimeHandoffField as field,
   sessionHandoff,
+  sessionTurnOpen,
+  settleRuntimeHandoff,
 } from './runtime-handoff-store'
+import { carryOpenTurn } from './runtime-handoff-turn'
 
 import type { RuntimeHandoff } from './runtime-handoff-store'
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
@@ -59,8 +61,7 @@ const RUNTIME_OWNED_PHASES = new Set([
 async function sessionsToHandOff(): Promise<TeamSession[]> {
   const sessions = await Promise.all(
     [...sessionsByConversation.values()].map(async (session) => {
-      if (session.activeTurn && !session.activeTurn.cancelled) return session
-      if (session.autonomousTranscriptOpen) return session
+      if (sessionTurnOpen(session)) return session
       const state = await Promise.race([
         session.client
           .getSessionExecutionState(session.openabSessionId)
@@ -121,6 +122,24 @@ export async function publishRuntimeHandoffs(): Promise<number> {
   await advertiseRuntimeHandoffs(handoffs)
 
   return handoffs.length
+}
+
+/**
+ * Whether a turn began after the handoff, running or already over: its replica
+ * owns what the session says now. The guard of the turn handed over can outlive
+ * its release, so a run counts only by when it started, and the run that carries
+ * the rest of that turn is the runtime's own, never a newer one.
+ */
+async function newerTurnStarted({
+  ownerUserId,
+  conversationId,
+  at,
+}: RuntimeHandoff): Promise<boolean> {
+  const run = await getActiveAgentRunForSession(ownerUserId, conversationId)
+
+  if (run && !run.runtimeOwned && Number(run.startedAt) > at) return true
+
+  return hasUserMessageSince(conversationId, new Date(at))
 }
 
 /**
@@ -205,14 +224,22 @@ export async function adoptRuntimeHandoff(handoff: RuntimeHandoff): Promise<void
     session_id: handoff.conversationId,
     handoff_age_ms: Date.now() - handoff.at,
   })
+  // Undefined until output opens a transcript, which the resume itself may already have done.
+  if (
+    (abandonedStreamId || handoff.turnOpen) &&
+    !session.activeTurn &&
+    session.autonomousTranscriptOpen === undefined
+  )
+    await carryOpenTurn(session, () => newerTurnStarted(handoff))
 }
 
 export async function adoptRuntimeHandoffs(
   adopt: (handoff: RuntimeHandoff) => Promise<void> = adoptRuntimeHandoff,
 ): Promise<void> {
-  if (isShuttingDown()) return
-  for (const handoff of await claimRuntimeHandoffs()) {
-    await adopt(handoff).catch(async (error: unknown) => {
+  for await (const handoff of claimRuntimeHandoffs()) {
+    let next: RuntimeHandoff | undefined
+
+    await adopt(handoff).catch((error: unknown) => {
       const offline = error instanceof AppError && error.code === 'runtime_offline'
       const attempts = (handoff.attempts ?? 0) + (offline ? 0 : 1)
       const retry = offline || attempts < MAX_ADOPT_ATTEMPTS
@@ -227,18 +254,13 @@ export async function adoptRuntimeHandoffs(
           : undefined,
       })
       if (retry)
-        await withRedis((redis) =>
-          redis.hsetnx(
-            HANDOFFS_KEY,
-            field(handoff),
-            JSON.stringify({
-              ...handoff,
-              attempts,
-              ...(offline ? { retryAfter: Date.now() + OFFLINE_RETRY_DELAY_MS } : {}),
-            }),
-          ),
-        )
+        next = {
+          ...handoff,
+          attempts,
+          retryAfter: offline ? Date.now() + OFFLINE_RETRY_DELAY_MS : undefined,
+        }
     })
+    await settleRuntimeHandoff(field(handoff), JSON.stringify(handoff), next)
   }
 }
 

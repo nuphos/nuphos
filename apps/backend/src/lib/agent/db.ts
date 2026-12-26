@@ -76,7 +76,11 @@ export {
   appendAutonomousConversationTurn,
   appendConversationMessages,
 } from './db/transcript-autonomous'
-export { getConversationTranscriptForAgent, liveTurnTranscriptLine } from './db/transcript-read'
+export {
+  getConversationTranscriptForAgent,
+  hasUserMessageSince,
+  liveTurnTranscriptLine,
+} from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'
 export { retractTrailingUserMessage, unstoreRequeuedMessages } from './db/transcript-retract'
 export {
