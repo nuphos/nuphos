@@ -24,7 +24,6 @@ struct BotGuestChats: Decodable { let chats: [BotGuestChat] }
 private struct GuestChatMessages: Decodable {
     struct Message: Decodable, Identifiable {
         struct Sender: Decodable {
-            let type: String
             let id: String
             let name: String
         }
@@ -113,7 +112,7 @@ struct BotGuestChatView: View {
                     Button(action: close) { LucideIcon("x") }.accessibilityLabel("Close")
                 }
             }
-            // Other Bots talk on their own, so read again while it is open, as Desktop does.
+            // Other Bots talk on their own, so read again while it is open. Desktop does every 5s; a phone every 20s.
             .task(id: attempt) {
                 failed = false
                 while !Task.isCancelled {

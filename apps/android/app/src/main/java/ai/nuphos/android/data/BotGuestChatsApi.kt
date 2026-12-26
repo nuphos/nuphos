@@ -26,7 +26,7 @@ data class BotGuestChat(
 @Serializable
 data class GuestChatMessage(val index: Int, val sender: Sender? = null, val sentAt: String? = null, val text: String) {
     @Serializable
-    data class Sender(val type: String, val id: String, val name: String)
+    data class Sender(val id: String, val name: String)
 }
 
 object BotGuestChatsApi {

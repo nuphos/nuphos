@@ -9,6 +9,11 @@ import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -45,8 +53,7 @@ import kotlinx.coroutines.delay
 
 /** The newest five, the rest behind "Show more". */
 @Composable
-internal fun BotGuestChatsCard(chats: List<BotGuestChat>, onOpen: (BotGuestChat) -> Unit) = SummaryCard {
-    var showsAll by remember { mutableStateOf(false) }
+internal fun BotGuestChatsCard(chats: List<BotGuestChat>, showsAll: Boolean, onShowAll: (Boolean) -> Unit, onOpen: (BotGuestChat) -> Unit) = SummaryCard {
     SectionTitle(R.string.chat_guest_chats)
     (if (showsAll) chats else chats.take(5)).forEach { chat ->
         Row(
@@ -63,39 +70,57 @@ internal fun BotGuestChatsCard(chats: List<BotGuestChat>, onOpen: (BotGuestChat)
             if (chat.group) Text(chat.user.name, style = IosText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
-    if (chats.size > 5) TextButton(onClick = { showsAll = !showsAll }) {
+    if (chats.size > 5) TextButton(onClick = { onShowAll(!showsAll) }) {
         Text(stringResource(if (showsAll) R.string.chat_show_less else R.string.chat_show_more))
     }
 }
 
 /** One of those chats: who said what, when. There is nothing to write with. */
 @Composable
-internal fun BotGuestTranscript(chat: BotGuestChat, bot: String, team: String, token: String, onLink: (String) -> Unit) {
+internal fun BotGuestTranscript(chat: BotGuestChat, bot: String, team: String, token: String, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
     var messages by remember(chat.sessionId) { mutableStateOf<List<GuestChatMessage>?>(null) }
     var failed by remember(chat.sessionId) { mutableStateOf(false) }
     var attempt by remember(chat.sessionId) { mutableIntStateOf(0) }
-    // Other Bots talk on their own, so read again while it is open, as Desktop does.
-    LaunchedEffect(chat.sessionId, attempt) {
+    val list = remember(chat.sessionId) { LazyListState() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Other Bots talk on their own, so read again while it is on screen. Desktop does every 5s; a phone every 20s.
+    LaunchedEffect(chat.sessionId, attempt, lifecycle) {
         failed = false
-        while (true) {
-            try { messages = BotGuestChatsApi.messages(token, team, bot, chat.sessionId) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { failed = true }
-            delay(20_000)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                try {
+                    val read = BotGuestChatsApi.messages(token, team, bot, chat.sessionId)
+                    // Follow the newest message, unless the owner is reading further up.
+                    if (!list.canScrollBackward) list.requestScrollToItem(0)
+                    messages = read
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { failed = true }
+                delay(20_000)
+            }
         }
     }
-    Column(Modifier.fillMaxWidth().testTag("bot-guest-transcript"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.chat_bot_read_only), Modifier.fillMaxWidth(), style = IosText.caption,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    // Laid out from the newest message up, so a long chat opens at its end and only what shows is composed.
+    LazyColumn(
+        modifier.fillMaxWidth().testTag("bot-guest-transcript"), state = list, reverseLayout = true,
+        contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top),
+    ) {
         val listed = messages
         when {
-            listed == null && failed -> {
-                Text(stringResource(R.string.chats_load_failed_title))
-                TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.shell_retry)) }
+            listed == null && failed -> item {
+                Column {
+                    Text(stringResource(R.string.chats_load_failed_title))
+                    TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.shell_retry)) }
+                }
             }
-            listed == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            listed.isEmpty() -> SummaryNote(stringResource(R.string.pins_no_messages))
-            else -> listed.forEach { GuestMessage(it, mine = it.sender?.id == bot, onLink) }
+            listed == null -> item {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+            listed.isEmpty() -> item { SummaryNote(stringResource(R.string.pins_no_messages)) }
+            else -> items(listed.asReversed(), key = { it.index }) { GuestMessage(it, mine = it.sender?.id == bot, onLink) }
+        }
+        item {
+            Text(stringResource(R.string.chat_bot_read_only), Modifier.fillMaxWidth(), style = IosText.caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }
