@@ -65,8 +65,8 @@ An agent in a Task gets credentials only when all of these are true:
 - **Everyone it acts for may use the connection.** The person sending the
   message and the Task's owner must each be allowed to use it. Being an Admin
   changes nothing here: no one but its owner can use a personal connector.
-- **For cloud credentials, everyone it acts for is an Admin or Editor.** This
-  covers cloud keys, tokens and kubeconfigs.
+- **For cloud credentials and shared connectors, everyone it acts for is an
+  Admin or Editor.** Cloud credentials are cloud keys, tokens and kubeconfigs.
 
 Nuphos checks this on **every** credential request from an agent, even when
 the account is already selected. Each agent receives a short-lived Nuphos token
