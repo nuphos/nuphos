@@ -196,7 +196,10 @@ or **Browser sign-in** (there is no stdio transport):
 
 - **Static headers (Admins only).** Shared across Admin Tasks. Only Admins can
   see or select static-header servers; an Admin's Task with **All** selected in
-  its **Credentials** picker can use them right away.
+  its **Credentials** picker can use them right away. Both the person who sends
+  the message and the owner of the conversation must be Admins. This is checked
+  each time the server is used; if either is not an Admin, the server is left
+  out and a notice in the conversation says why.
 - **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
   URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
   Registration, with optional **Advanced** Client ID, Client secret, and
