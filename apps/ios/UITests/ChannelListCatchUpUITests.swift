@@ -11,6 +11,7 @@ final class ChannelListCatchUpUITests: XCTestCase {
     private let list = "GET /agent/conversations?kind=channel"
     private let detail = "GET /agent/conversations/chat-release"
     private let text = "Posted while you were away"
+    private let readAgain = "The list was read again"
     private let app = XCUIApplication()
     private var cells: XCUIElementQuery { app.collectionViews["chat.transcript"].cells }
 
@@ -62,8 +63,12 @@ final class ChannelListCatchUpUITests: XCTestCase {
         }
         try change(list, in: &responses) { body in
             body["conversations"] = (body["conversations"] as? [[String: Any]] ?? []).map { row in
-                guard row["sessionId"] as? String == "chat-release" else { return row }
                 var row = row
+                // Only marks the other chats, to show the list has been read again.
+                guard row["sessionId"] as? String == "chat-release" else {
+                    row["lastMessage"] = ["text": self.readAgain, "from": "Diana Prince"]
+                    return row
+                }
                 row["messageCount"] = 8
                 row["activitySeq"] = 8
                 row["lastActiveAt"] = "2026-11-03T09:45:00Z"
@@ -77,8 +82,8 @@ final class ChannelListCatchUpUITests: XCTestCase {
             XCTAssertTrue(label(text).waitForExistence(timeout: 15), "The list never showed the new post's preview")
             attach("preview")
         } else {
-            // Long enough for the list's next read, short of the chat read it starts.
-            sleep(5)
+            // The list has been read again, which starts the chat read; its own preview still waits.
+            XCTAssertTrue(label(readAgain).waitForExistence(timeout: 15), "The list was not read again")
         }
         return responses
     }
