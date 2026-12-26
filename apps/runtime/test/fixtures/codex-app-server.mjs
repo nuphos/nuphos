@@ -137,6 +137,27 @@ for await (const line of createInterface({ input: process.stdin })) {
       'Fixture warning',
     ])
       send({ method: 'warning', params: { threadId: null, message } })
+  // The model stream drops during a search; Codex asks again and searches anew.
+  if (
+    msg.method === 'turn/start' &&
+    msg.params.input.some((item) => item.text === 'Fixture dropped search')
+  ) {
+    const turn = { threadId: 'smoke-thread', turnId: 'smoke-turn' }
+    const search = (method, id) =>
+      send({ method, params: { ...turn, item: { type: 'webSearch', id, query: '' } } })
+
+    search('item/started', 'dropped-search')
+    send({
+      method: 'error',
+      params: {
+        ...turn,
+        willRetry: true,
+        error: { message: 'Reconnecting... 1/5', codexErrorInfo: null, additionalDetails: null },
+      },
+    })
+    search('item/started', 'retried-search')
+    search('item/completed', 'retried-search')
+  }
   const usage =
     msg.method === 'turn/start' && /^Fixture usage (\d)$/.exec(msg.params.input[0]?.text)
 

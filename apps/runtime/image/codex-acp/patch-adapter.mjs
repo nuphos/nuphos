@@ -185,8 +185,31 @@ export function patchAdapter(source, helper, runtime) {
     turn,
     '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
   )
+  // A dropped model stream orphans the web searches it had started: Codex asks
+  // the model again and never completes them. Close them before the retry notice.
+  const searchStart = '        return createWebSearchStartUpdate(event.item);'
+  const searchEnd = '        return createWebSearchCompleteUpdate(event.item);'
+  const notified = '    const updateEvent = await this.createUpdateEvent(notification);\n'
+  if ([searchStart, searchEnd, notified].some((part) => instructed.split(part).length !== 2))
+    throw new Error('Expected one Codex web search start, completion and notification handler')
+  const searching = instructed
+    .replace(searchStart, '        this.openWebSearches.add(event.item.id);\n' + searchStart)
+    .replace(searchEnd, '        this.openWebSearches.delete(event.item.id);\n' + searchEnd)
+    .replace(
+      notified,
+      `    if (notification.method === "error" && notification.params.willRetry) {
+      for (const toolCallId of this.openWebSearches)
+        await session.update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", rawOutput: "The connection to the model dropped before this search finished." });
+      this.openWebSearches.clear();
+    }
+` + notified,
+    )
+    .replace(
+      '  activeImageGenerationItems = ',
+      '  openWebSearches = /* @__PURE__ */ new Set();\n  activeImageGenerationItems = ',
+    )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(instructed)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(searching)))
   const stderrTailModule = readFileSync(
     new URL('./stderr-tail.mjs', import.meta.url),
     'utf8',
