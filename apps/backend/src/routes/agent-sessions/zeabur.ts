@@ -20,11 +20,7 @@ export const zeaburScoped = createRouter(
 zeaburScoped.use(requireZeaburProvider())
 zeaburScoped.use(requireSelectedZeaburAgentCredential())
 
-// Credential use is editor-level; connector management remains administrator-only.
 zeaburScoped.handle('agentSessions.teams.zeaburProviders.credentials.list', async (c) => {
-  if (!(await canMintCredentials(c.get('teamId'), agentPrincipals(c)))) {
-    throw new AppError(403, 'forbidden', 'Requires one of: ADMINISTRATOR, EDITOR')
-  }
   const agent = c.get('agent')
 
   c.header('X-Atlas-Agent', agentSubjectId(agent))
@@ -83,6 +79,10 @@ function requireSelectedZeaburAgentCredential(): MiddlewareHandler<{ Variables: 
         'zeabur_provider_agent_access_denied',
         'This Zeabur provider is not enabled for this agent session',
       )
+    }
+    // Credential use is editor-level; connector management remains administrator-only.
+    if (!(await canMintCredentials(teamId, agentPrincipals(c)))) {
+      throw new AppError(403, 'forbidden', 'Requires one of: ADMINISTRATOR, EDITOR')
     }
     await next()
   }
