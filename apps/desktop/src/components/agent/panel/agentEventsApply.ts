@@ -119,14 +119,14 @@ export function applyStreamEvent(
         return nextTab
       }
       if (evType === 'runtime-not-ready') {
-        // Refused and not queued: the server records the attempt, so the
-        // message stays where it is; the person sends it again.
+        // Refused and not queued: the server records nothing, so the message
+        // stays where it is with why; the person sends it again.
         if (!busyNoticeShownForStream.has(streamId)) {
           busyNoticeShownForStream.add(streamId)
           toast.error(RUNTIME_NOT_READY_TITLE, RUNTIME_NOT_READY_DETAIL)
         }
 
-        return showTurnQueued(t, undefined)
+        return { ...showTurnQueued(t, undefined), error: RUNTIME_NOT_READY_TITLE }
       }
       if (evType === 'agent-setup-required') {
         const message =
