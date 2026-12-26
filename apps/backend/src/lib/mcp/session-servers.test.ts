@@ -8,6 +8,7 @@ import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { previewSessionAccess } from '@/lib/claude-code-preview/credentials-mcp'
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
 
 import {
@@ -44,6 +45,9 @@ const BROKEN: EncryptedSecret = {
   authTag: 'aaaa',
   ciphertext: 'aaaa',
 }
+
+// Everyone in these tests is a team Admin; all-credentials.test.ts covers the other roles.
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR', team: {} }) })
 
 type Doc = Record<string, unknown>
 const tables = new Map<string, Doc[]>()

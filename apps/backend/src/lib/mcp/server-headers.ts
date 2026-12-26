@@ -1,3 +1,4 @@
+import { canMintCredentials } from '@/lib/byos/credential-role'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 
 import { mcpServerAuthType } from './team-servers'
@@ -8,6 +9,24 @@ import type { CustomMcpOAuthTokenResult } from '@/lib/personal-credentials/custo
 export type ResolveCustomMcpOAuthToken = (
   server: TeamMcpServer,
 ) => Promise<CustomMcpOAuthTokenResult>
+
+/** Said to the person when `canUseStaticHeaders` refuses; `ADMIN_ONLY_CODE` is its error code. */
+export const ADMIN_ONLY_REASON =
+  'it uses static headers, so the person sending the message and the owner of the conversation ' +
+  'must both be team Admins. Ask an Admin to run this from their own conversation, or to switch ' +
+  'the server to browser sign-in.'
+export const ADMIN_ONLY_CODE = 'mcp_server_admin_required'
+
+/**
+ * Static headers are the team's own credentials, for its Admins. Roles are read now, not when
+ * the server was selected, and everyone the request acts for must be an Admin.
+ */
+export async function canUseStaticHeaders(
+  teamId: string,
+  principals: readonly string[],
+): Promise<boolean> {
+  return canMintCredentials(teamId, [...principals], ['ADMINISTRATOR'])
+}
 
 function openHeaders(server: TeamMcpServer): { name: string; value: string }[] | undefined {
   try {
@@ -23,6 +42,7 @@ function openHeaders(server: TeamMcpServer): { name: string; value: string }[] |
 export async function resolveServerHeaders(
   server: TeamMcpServer,
   resolveOAuthToken?: ResolveCustomMcpOAuthToken,
+  staticHeadersAllowed = true,
 ): Promise<{ headers: { name: string; value: string }[] } | { notice: string }> {
   if (mcpServerAuthType(server) === 'oauth') {
     const auth = resolveOAuthToken
@@ -41,6 +61,7 @@ export async function resolveServerHeaders(
 
     return { notice: `${server.name} was not added: ${reason}` }
   }
+  if (!staticHeadersAllowed) return { notice: `${server.name} was not added: ${ADMIN_ONLY_REASON}` }
   const headers = openHeaders(server)
 
   return headers
