@@ -80,9 +80,11 @@ final class ChannelSession {
         reactions = MessageReactions(token: token, teamId: teamId, sessionId: channelId)
         // The chat opens on its last read, as a messaging app does; `refresh` reads it again.
         if let detail = NuphosAPI.cachedConversationDetail(token: token, sessionId: channelId) {
-            let agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
-                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents }
-            apply(detail, agents: agents ?? [])
+            var agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
+                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents } ?? []
+            // A turn running at the last read may be long over: only a new read says who is at work.
+            for i in agents.indices { agents[i].runtimeState = nil }
+            apply(detail, agents: agents)
         }
     }
 
