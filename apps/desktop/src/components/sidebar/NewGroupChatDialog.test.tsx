@@ -132,6 +132,7 @@ async function mount() {
         input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
       }),
     has: (selector: string) => container.querySelector(selector) !== null,
+    tellsOwner: () => container.textContent.includes('The Bot’s owner can view this chat.'),
     unmount: async () => {
       await act(() => root.unmount())
       await dom.happyDOM.close()
@@ -184,16 +185,16 @@ test('a teammate Bot in a group chat tells that its owner can read it, until it 
 
   try {
     await ui.click('[data-pick="richard"]')
-    assert.equal(ui.has('p'), false, 'people alone')
+    assert.equal(ui.tellsOwner(), false, 'people alone')
     await ui.click('[data-pick="sre-bot"]')
-    assert.equal(ui.has('p'), true, 'with a teammate, unnamed')
+    assert.equal(ui.tellsOwner(), true, 'with a teammate, unnamed')
     await ui.type('Launch')
-    assert.equal(ui.has('p'), true, 'with a teammate, named')
+    assert.equal(ui.tellsOwner(), true, 'with a teammate, named')
     await ui.click('[data-pick="richard"]')
-    assert.equal(ui.has('p'), true, 'alone, named')
+    assert.equal(ui.tellsOwner(), true, 'alone, named')
     await ui.click('[data-pick="sre-bot"]')
     await ui.click('[data-pick="support-bot"]')
-    assert.equal(ui.has('p'), false, 'your own Bot, named')
+    assert.equal(ui.tellsOwner(), false, 'your own Bot, named')
   } finally {
     await ui.unmount()
   }
@@ -220,9 +221,9 @@ test('one teammate Bot and nothing else opens a 1:1 chat with it, telling the ow
   const ui = await mount()
 
   try {
-    assert.equal(ui.has('p'), false)
+    assert.equal(ui.tellsOwner(), false)
     await ui.click('[data-pick="sre-bot"]')
-    assert.equal(ui.has('p'), true)
+    assert.equal(ui.tellsOwner(), true)
     await ui.click('button[type="submit"]')
     assert.deepEqual(calls, [['dm', 'team', 'sre-bot']])
     assert.deepEqual(ui.opened, ['bot-dm'])
@@ -237,7 +238,7 @@ test('your own Bot opens a 1:1 chat without the owner notice', async () => {
 
   try {
     await ui.click('[data-pick="support-bot"]')
-    assert.equal(ui.has('p'), false)
+    assert.equal(ui.tellsOwner(), false)
     await ui.click('button[type="submit"]')
     assert.deepEqual(calls, [['dm', 'team', 'support-bot']])
   } finally {
