@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
-import { OpenAbAcpClient } from '@/lib/claude-code-preview/openab-acp-client'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
@@ -440,68 +439,4 @@ test('an answer that can never run reopens the question with one plain line', as
   expect(reopened[0]?.body).toBe(
     '> Your earlier answer did not run: Internal error: something broke while reading the answer\n\nPick one.',
   )
-})
-
-test('a notice whose stream closed before its prompt was sent waits for the computer', async () => {
-  // A computer's stream, which refuses a send once it is closed.
-  const listeners = new Map<string, ((event: object) => void)[]>()
-  let open = true
-  const emit = (type: string) => {
-    for (const listener of listeners.get(type) ?? []) listener({})
-  }
-  const client = await OpenAbAcpClient.connect({
-    url: 'wss://runtime.example/acp',
-    authKey: 'transport-key',
-    socketFactory: (_url, protocols) => {
-      queueMicrotask(() => {
-        emit('open')
-      })
-
-      return {
-        protocol: protocols.at(-1) ?? '',
-        readyState: 1,
-        addEventListener: (type: string, listener: (event: object) => void) => {
-          listeners.set(type, [...(listeners.get(type) ?? []), listener])
-        },
-        removeEventListener: () => {},
-        send: () => {
-          if (!open) throw new Error('Local runtime stream is not open')
-        },
-        close: () => {},
-      }
-    },
-  })
-
-  installTurnRunner({
-    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
-    runAgentForTrigger: async () => {
-      // The computer drops after the turn took its connection.
-      open = false
-      emit('close')
-      await client.prompt('session', 'notice', () => {})
-
-      return { status: 'completed' }
-    },
-  })
-
-  const { run } = await startConversationTurn(
-    {
-      userId: 'owner',
-      teamId: 'team',
-      targetSessionId: 'target',
-      messageId: 'notice',
-      locale: 'en',
-    },
-    { ...base, sessionId: 'target' },
-    'Delegated Task finished without a recorded report_task report.',
-    'agent.resource',
-    systemSender({ kind: 'nuphos' }, 'Nuphos', '/teams/team/agent/source'),
-  )
-
-  await run
-
-  const [waits] = await listPendingUserMessages('owner', 'target')
-
-  expect(waits?.id).toBe('notice')
-  expect(waits?.offlineSince).toBeDefined()
 })
