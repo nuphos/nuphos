@@ -7,7 +7,6 @@ import { AppError } from '@/lib/errors'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { resolveConversationChatRuntime } from './conversation-chat-route'
-import { abandonPendingPreviewWaits } from './decision-waiter'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { materializeRuntimeAttachments, runtimeAttachments } from './runtime-attachments'
@@ -16,12 +15,13 @@ import { rememberRuntimeState } from './runtime-state-store'
 import { withSessionDesktops } from './session-desktops'
 import { steerNotInjected, steerRejected } from './steer-refusal'
 import { steeringText, steeringUpload } from './steering-receipt'
+import { cancelRuntimeTurn } from './turn-cancel'
 
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { SessionExecutionState } from './runtime-execution-snapshot'
+import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 import type { AgentConversation } from '@/lib/agent/db'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
-import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 
 /** No live session to report on: the next prompt starts or restores one. */
 export const READY_FOR_NEXT_MESSAGE: SessionExecutionState = {
@@ -124,37 +124,17 @@ export async function probeExecutionState(
 }
 
 /** Send control over a separate connection; never depend on a backend stream lease. */
-export async function cancelConversationRuntime(conversation: AgentConversation, userId?: string) {
+export async function cancelConversationRuntime(conversation: AgentConversation): Promise<void> {
   const attachment = liveAttachment(conversation)
 
   if (!attachment || !conversation.teamId) return
   const { endpoint } = await resolveConversationChatRuntime(conversation.teamId, conversation, {
     purpose: 'control',
-    userId, // Who reaches the runtime, when the conversation's own person no longer can.
   })
 
   if (!endpoint || !sameRuntimeUrl(endpoint.url, attachment.runtimeUrl))
     throw new Error('Conversation runtime changed')
-  const client = await OpenAbAcpClient.connect({
-    ...endpoint,
-    connectTimeoutMs: 3_000,
-    callTimeoutMs: 3_000,
-  })
-
-  try {
-    await client.initialize()
-    client.cancel(attachment.openabSessionId, true)
-    // Round-trip after the notification confirms delivery, not completion.
-    await client.getSessionExecutionState(attachment.openabSessionId)
-  } finally {
-    client.close()
-  }
-  // A cancelled turn leaves no one to answer its cards: nothing stays parked.
-  await abandonPendingPreviewWaits({
-    userId: conversation.userId,
-    sessionId: conversation.sessionId,
-    reason: 'turn_cancelled',
-  }).catch(() => {})
+  await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId)
 }
 
 /**

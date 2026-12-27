@@ -1,16 +1,17 @@
-import { agentConversations } from '@/lib/agent/db/shared'
-import { cancelConversationRuntime } from '@/lib/claude-code-preview/session-execution-state'
+import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
+import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
+import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
 import { deviceOwner, revokeBoxStreams } from './box-access'
-import { localRuntimeId } from './local-runtime/address'
+import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
 
 import type { AgentDevice } from './store'
 
 /**
  * Ends what people who lost a computer have on it: their open streams and their running turns.
- * The cancel goes as the owner, who can still reach the computer.
+ * The cancel goes as a current team member: the computer's tunnel accepts no one else.
  */
 export async function revokeComputerUse(
   devices: AgentDevice[],
@@ -26,9 +27,14 @@ export async function revokeComputerUse(
 }
 
 async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: string) {
+  const members = (await getTeamMembers(teamId)).map((member) => member.id)
+  const sender = members[0]
+
+  if (!sender) return
   for (const device of devices) {
     const owner = deviceOwner(device)
-    const lost = actorIds.filter((id) => id !== owner)
+    // An owner keeps their own computer, unless they are the one who left.
+    const lost = actorIds.filter((id) => id !== owner || !members.includes(id))
 
     if (lost.length === 0) continue
     const runtimeId = localRuntimeId({
@@ -47,14 +53,23 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
       .toArray()
 
     await mapPool(conversations, 4, async (conversation) => {
-      await cancelConversationRuntime(conversation, owner).catch((error: unknown) => {
-        logError(
-          'agent.revoked_turns.cancel_failed',
-          error,
-          { session_id: conversation.sessionId },
-          'warn',
-        )
-      })
+      // The conversation's own lookup is now refused, so the stored address is used.
+      const attachment = liveAttachment(conversation)
+      const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
+
+      if (!ref) return
+      const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
+
+      await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId).catch(
+        (error: unknown) => {
+          logError(
+            'agent.revoked_turns.cancel_failed',
+            error,
+            { session_id: conversation.sessionId },
+            'warn',
+          )
+        },
+      )
     })
   }
 }
