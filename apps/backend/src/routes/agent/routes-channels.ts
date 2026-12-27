@@ -32,6 +32,7 @@ import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 
+import { assertSealedPost } from './channel-post-sealed'
 import { buildConversationOwnerMap } from './conversation-view'
 import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
@@ -252,7 +253,7 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
 
     return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
   }
-  const teamId = await requireTeam(c, body)
+  const teamId = await assertSealedPost(await requireTeam(c, body), body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),
   )

@@ -22,6 +22,7 @@ import {
   validateRequestedRuntimeId,
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { shownTitle } from '@/lib/secrets/shown-text'
 import { assertTranscriptSealed } from '@/lib/team-encryption'
 
@@ -147,7 +148,7 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
     (await archiveConversationAs(
       conversation,
       {
-        source: c.get('agentRun') ? 'agent_run' : 'user',
+        source: isAgentCredential(cliToken) ? 'agent_run' : 'user',
         userId,
         ...(cliToken?.kind === 'agent' ? { agentTokenId: cliToken.id } : {}),
       },
@@ -158,8 +159,7 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
   if (body.archived) await cleanUpArchived(moved.sessionIds)
   // Only a person's archive stops the turns: an agent that archives its own Task, or the one
   // above it, is still running the turn that made the call.
-  if (body.archived && !c.get('agentRun') && cliToken?.kind !== 'agent')
-    await stopArchivedTurns(moved.sessionIds)
+  if (body.archived && !isAgentCredential(cliToken)) await stopArchivedTurns(moved.sessionIds)
 
   return c.json({ ok: true, archived: body.archived, ...moved })
 })
@@ -251,7 +251,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
       : undefined
   // Full Access and more connections are its person's to give: a task or agent token imports a
   // session without the first, and may only ask for fewer of the second.
-  const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const fromAgent = isAgentCredential(c.get('cliToken'))
   const requestedAccess =
     importing && !existing
       ? await requestedCredentialAccess({

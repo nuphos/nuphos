@@ -163,6 +163,27 @@ try {
     .filter((text) => text.startsWith('Warning:'))
   assert.deepEqual(warnings, ['Warning: Fixture warning\n\n'])
 
+  // Codex never completes a search whose model stream dropped, and may not say
+  // that it retried, so the search ends with the turn.
+  const beforeDrop = updates.length
+
+  await rpc('session/prompt', {
+    sessionId: created.sessionId,
+    prompt: [{ type: 'text', text: 'Fixture dropped search' }],
+  })
+  assert.deepEqual(
+    updates
+      .slice(beforeDrop)
+      .filter((u) => u.toolCallId)
+      .map((u) => `${u.toolCallId} ${u.status}`),
+    [
+      'dropped-search in_progress',
+      'retried-search in_progress',
+      'retried-search completed',
+      'dropped-search failed',
+    ],
+  )
+
   // A turn that calls the model twice reports both calls, not only the last.
   // The session had no total before it, so the first count marks its start.
   const twice = await rpc('session/prompt', {

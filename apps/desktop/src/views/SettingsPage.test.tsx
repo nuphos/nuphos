@@ -2,16 +2,58 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement, useState } from 'react'
+import { act, createElement, useEffect, useState } from 'react'
 
 // Only the Escape listener is under test; the sections stay out.
 const nothing = () => null
+
+const dom = new Window()
+
+for (const [key, value] of Object.entries({
+  window: dom,
+  document: dom.document,
+  navigator: dom.navigator,
+  HTMLElement: dom.HTMLElement,
+  getComputedStyle: dom.getComputedStyle.bind(dom),
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, key, { configurable: true, value })
+Object.defineProperty(globalThis, 'requestAnimationFrame', {
+  configurable: true,
+  value: (run: () => void) => setTimeout(run),
+})
+Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+  configurable: true,
+  value: clearTimeout,
+})
+Object.assign(dom, { api: { pointState: async () => ({ supported: false }) } })
+
+const { DetailSidebarTransition } = await import('../components/DetailSidebarTransition')
+
+// Stands in for a section with a row's detail pane open, such as the audit log.
+function SectionWithPane() {
+  const [open, setOpen] = useState(true)
+
+  return open
+    ? createElement(DetailSidebarTransition, {
+        onClose: () => setOpen(false),
+        children: () => null,
+      })
+    : null
+}
+
+const pressEscape = () =>
+  act(async () => {
+    document.body.dispatchEvent(
+      new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }) as never,
+    )
+  })
 
 mock.module('./settings/ArchivedChatsSection', () => ({ ArchivedChatsSection: nothing }))
 mock.module('./settings/BillingSection', () => ({ BillingSection: nothing }))
 mock.module('./settings/ComputersSection', () => ({ ComputersSection: nothing }))
 mock.module('./settings/personalSections', () => ({
-  AuditSection: nothing,
+  AuditSection: SectionWithPane,
   MembersSection: nothing,
 }))
 mock.module('./settings/SettingsNavPanel', () => ({ SettingsNav: nothing }))
@@ -25,26 +67,6 @@ mock.module('./settings/TeamPageSections', () => ({
 const { SettingsPage } = await import('./SettingsPage')
 
 test('Escape closes an open dialog before it leaves Settings', async () => {
-  const dom = new Window()
-
-  for (const [key, value] of Object.entries({
-    window: dom,
-    document: dom.document,
-    navigator: dom.navigator,
-    HTMLElement: dom.HTMLElement,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  }))
-    Object.defineProperty(globalThis, key, { configurable: true, value })
-  Object.defineProperty(globalThis, 'requestAnimationFrame', {
-    configurable: true,
-    value: (run: () => void) => setTimeout(run),
-  })
-  Object.defineProperty(globalThis, 'cancelAnimationFrame', {
-    configurable: true,
-    value: clearTimeout,
-  })
-  Object.assign(dom, { api: { pointState: async () => ({ supported: false }) } })
-
   const { flushSync } = await import('react-dom')
   const { createRoot } = await import('react-dom/client')
   const { Modal } = await import('../components/Modal')
@@ -78,7 +100,9 @@ test('Escape closes an open dialog before it leaves Settings', async () => {
     const [open, setOpen] = useState(true)
     const [, setRender] = useState(0)
 
-    rerenderHost = () => setRender((count) => count + 1)
+    useEffect(() => {
+      rerenderHost = () => setRender((count) => count + 1)
+    }, [])
 
     return open
       ? createElement(Modal, {
@@ -113,20 +137,46 @@ test('Escape closes an open dialog before it leaves Settings', async () => {
       ),
     ),
   )
-  const pressEscape = () =>
-    act(async () => {
-      document.body.dispatchEvent(
-        new dom.KeyboardEvent('keydown', {
-          key: 'Escape',
-          bubbles: true,
-          cancelable: true,
-        }) as never,
-      )
-    })
-
   await pressEscape()
   assert.equal(document.querySelector('[role="dialog"]'), null)
   assert.equal(closed, 0)
+
+  await pressEscape()
+  assert.equal(closed, 1)
+
+  await act(async () => root.unmount())
+})
+
+test('Escape closes an open detail pane before it leaves Settings', async () => {
+  const { createRoot } = await import('react-dom/client')
+  const container = document.createElement('div')
+
+  document.body.append(container)
+  const root = createRoot(container)
+  let closed = 0
+
+  await act(async () =>
+    root.render(
+      createElement(SettingsPage, {
+        onClose: () => closed++,
+        initialSection: 'workspace.audit',
+        team: undefined,
+        user: { id: 'me' } as never,
+        onUserUpdated: nothing,
+        onTeamUpdated: nothing,
+        onTeamRemoved: nothing,
+        onSignOut: nothing,
+      }),
+    ),
+  )
+  const pane = () => container.querySelector('.t-detail-sidebar-frame')
+
+  await pressEscape()
+  assert.equal(closed, 0)
+
+  // The pane leaves once it has slid shut.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+  assert.equal(pane(), null)
 
   await pressEscape()
   assert.equal(closed, 1)

@@ -58,7 +58,7 @@ let currentAvatar: string | undefined
 let member = true
 let claimWins = true
 let parentSessionId: string | undefined
-// What the token is besides its person: an agent run or a CLI token.
+// The CLI token the request came with, when it came with one.
 let signedInAs: Record<string, unknown> = {}
 
 useIdentity({

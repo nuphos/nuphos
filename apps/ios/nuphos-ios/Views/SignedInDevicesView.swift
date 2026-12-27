@@ -86,7 +86,7 @@ struct SignedInDevicesView: View {
     }
 
     private var description: some View {
-        Text("Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication, and secure the email or social account you use to sign in.")
+        Text("Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.")
     }
 
     private func row(_ device: SignInSession) -> some View {

@@ -22,7 +22,7 @@ let defaultFails = false
 let ownRuntimes = true
 let teamAgent = false
 const placed: string[] = []
-// What the token is besides its person: an agent run or a CLI token.
+// What the token is besides its person: a CLI token, or nothing for a sign-in.
 let signedInAs: Record<string, unknown> = {}
 
 useIdentity({
@@ -125,11 +125,8 @@ test('a nonmember cannot upload data or claim a batch', async () => {
   expect(writes).toBe(0)
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s cannot preview or apply an import, which stays its person’s', async (_who, as) => {
-  signedInAs = as
+test('an agent token cannot preview or apply an import, which stays its person’s', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const selection = JSON.stringify({ botKeys: [], chatKeys: [], enableSchedules: false })
 
   expect((await request('preview', 'not a ZIP', 'application/zip')).status).toBe(403)

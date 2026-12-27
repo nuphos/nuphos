@@ -22,7 +22,8 @@ type Tool = { field: string; at: (args: Fields, turn: Sealing) => unknown; unsea
 /** Each messaging tool's text, the conversation it is stored in, and what it cannot carry. */
 const TEXT = new Map<string, Tool>([
   ['send_message_to_thread', { field: 'prompt', at: (args) => args.threadId }],
-  ['channel_post', { field: 'text', at: (args) => args.channelId }],
+  // Nothing seals `decision`, the card a post carries.
+  ['channel_post', { field: 'text', at: (args) => args.channelId, unsealed: 'decision' }],
   // Nothing seals `data`, which is stored and sent to webhooks.
   ['report_task', { field: 'summary', at: (_, turn) => turn.parentId, unsealed: 'data' }],
 ])

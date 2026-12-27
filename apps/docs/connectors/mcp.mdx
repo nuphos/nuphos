@@ -85,6 +85,19 @@ Authorization: Bearer <your Nuphos token>
 Keep the token in your client's settings, never in a prompt or a repository.
 See [agent tokens](/developers/cli#agent-tokens) for how to create one.
 
+## Sign an app out
+
+An app you connected by signing in has its own sign-in. It isn't on your
+**Signed-in devices** list, and signing out a device, or all other devices,
+doesn't disconnect it. To sign it out, run one of these on the computer where
+the app runs. This clears the sign-in stored on that computer.
+
+- Claude Code: `claude mcp logout nuphos`, in the folder where you added the server
+- Codex: `codex mcp logout nuphos`
+
+In another MCP client, use the client's own sign-out. If your client sends a
+Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-revoke).
+
 ## What your AI tool can do
 
 Everything your AI tool does through Nuphos happens as you:
@@ -128,6 +141,9 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | `nuphos_update_credentials` | Replaces the set of connectors a Task may use. |
 | `nuphos_capabilities` | Shows what the team's runtime and Nuphos can do. |
 | `nuphos_webhooks` | Lists, creates, changes, deletes or tests team webhooks. Admins only. |
+
+In an end-to-end encrypted team, Nuphos refuses a prompt sent with
+`nuphos_ask`, because MCP clients don't encrypt it.
 
 To follow a long Task without waiting on one request:
 
