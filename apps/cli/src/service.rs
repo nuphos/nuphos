@@ -21,10 +21,10 @@ const LABEL: &str = "ai.nuphos.agent";
 /// account's own home. PATH finds node, claude and codex.
 const FORWARD: [&str; 5] = ["HOME", "PATH", "NUPHOS_API_URL", "NUPHOS_DOWNLOAD_URL", "NUPHOS_AGENT_HOME"];
 
-/// How the shell reaches the network from behind a proxy or a TLS-inspecting gateway: the CLI's
-/// downloads, the host and the agents read these. The same names as network-env.mjs in the runtime,
-/// and the one without which Node's fetch and WebSocket ignore the proxy. A proxy URL may hold a
-/// password, which the service's 0600 files keep from other users.
+/// How the shell reaches the network from behind a proxy or a TLS-inspecting gateway. The CLI's
+/// downloads and the host read these, and the host passes the names network-env.mjs in the runtime
+/// lists on to the agents. NODE_USE_ENV_PROXY is for the host's own Node only. A proxy URL may hold
+/// a password, which the service's 0600 files keep from other users.
 const NETWORK: [&str; 11] = [
     "HTTPS_PROXY",
     "https_proxy",
