@@ -7,6 +7,9 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'
 import { connect } from 'node:net'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import type { ChildProcess } from 'node:child_process'
 
 export type SessionDesktop = { display: number; sessionId: string }
 
@@ -29,6 +32,16 @@ export function listening(socket: string): Promise<boolean> {
     probe.once('connect', () => done(true))
     probe.once('error', () => done(false))
   })
+}
+
+/** The same, but a `host` that still runs without listening (it is starting or ending) gets a second first. */
+export async function settled(socket: string, host?: ChildProcess): Promise<boolean> {
+  for (let tries = 10; tries && host?.exitCode === null && host.signalCode === null; tries--) {
+    if (await listening(socket)) return true
+    await sleep(100)
+  }
+
+  return listening(socket)
 }
 
 /** The desktop, once per session using it, as the wrapper lists them from its records. */

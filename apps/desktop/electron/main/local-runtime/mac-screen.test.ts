@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -210,16 +210,16 @@ test('the host starts once, and opening waits until it listens', async () => {
 
 test('after Stop Sharing a viewer that reconnects does not start the host, and one who opens it later does', async (t) => {
   const pool = newPool()
-  // Listens until its first viewer, then exits as the host does on macOS's Stop Sharing.
+  // Closes its socket at its first viewer, then exits as the host does on macOS's Stop Sharing.
   const host = fakeHost(
-    `rm -f "$1"; exec "${process.execPath}" -e "require('node:net').createServer(() => setTimeout(process.exit, 100, 3)).listen(process.argv[1])" "$1"`,
+    `rm -f "$1"; exec "${process.execPath}" -e "require('node:net').createServer(function () { this.close(); setTimeout(process.exit, 400, 3) }).listen(process.argv[1])" "$1"`,
   )
   const open = () => openMacScreen(pool, 's1', () => startHost(pool, host))
 
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   // startHost's own look at the socket is the first viewer.
   await open()
-  await new Promise((resolve) => setTimeout(resolve, 300))
+  while (existsSync(screenSocket(pool))) await tick()
   for (let attempt = 0; attempt < 8; attempt++) {
     await assert.rejects(open(), /^Error: Screen sharing was stopped on this Mac/u)
     t.mock.timers.tick(15_000)

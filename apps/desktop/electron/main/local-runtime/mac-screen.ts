@@ -29,6 +29,7 @@ import {
   listening,
   onPath,
   sessionFile,
+  settled,
   watchDesktops,
   withDesktopRequests,
 } from './desktop-pool.ts'
@@ -132,7 +133,7 @@ export async function startHost(
 ): Promise<void> {
   const socket = screenSocket(pool)
 
-  if (await listening(socket)) return
+  if (await settled(socket, host)) return
   // A viewer that only reconnects must not undo Stop Sharing.
   if (Date.now() < stoppedUntil)
     throw new Error('Screen sharing was stopped on this Mac. Open it again in two minutes.')
