@@ -47,7 +47,8 @@ mock.module('./team.ts', {
   },
 })
 
-const { inOrder, openConversation, sealMessages, sealText } = await import('./conversation.ts')
+const { inOrder, openConversation, sealMessages, sealText, sealTranscript } =
+  await import('./conversation.ts')
 
 const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
 const sealed = (text: string, at: Partial<Place> = {}, version = 1) =>
@@ -120,6 +121,46 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
     ),
     typed,
   )
+})
+
+test('what a tool answered is sealed again when its message is sent back or uploaded', async () => {
+  const answers = [
+    {
+      id: 'm3',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-channel_read',
+          toolCallId: 't1',
+          state: 'output-available',
+          output: {
+            content: [{ type: 'text', text: 'from the chat' }],
+            structuredContent: { title: 'the chat', posts: [{ text: 'from Ann' }], count: 1 },
+          },
+        },
+        { type: 'tool', toolName: 'Bash', toolCallId: 't2', output: 'printed by a command' },
+        {
+          type: 'dynamic-tool',
+          toolCallId: 't3',
+          state: 'output-error',
+          errorText: 'no such file',
+        },
+      ],
+    },
+  ]
+  const words = /the chat|from Ann|printed by|no such file/
+  const uploaded = await sealTranscript(TEAM, SESSION, { title: 'the chat', messages: answers })
+
+  for (const sent of [await sealMessages(TEAM, SESSION, answers), uploaded.messages]) {
+    const wire = JSON.stringify(sent)
+
+    assert.doesNotMatch(wire, words)
+    // Its shape stays readable, as when the tool's own turn sealed it.
+    assert.match(wire, /"content":\[\{"type":"text"/)
+    assert.match(wire, /"count":1/)
+    assert.deepEqual(await openConversation(TEAM, SESSION, sent), answers)
+  }
+  assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
 })
 
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {
