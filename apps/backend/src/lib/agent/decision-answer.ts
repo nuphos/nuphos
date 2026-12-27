@@ -8,6 +8,7 @@ import { logError } from '@/lib/observability'
 
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { DECISION_SENDER, tellAbout } from './decision-about'
+import { assertSealedWords, ownWords } from './decision-answer-sealed'
 import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
@@ -132,6 +133,7 @@ export async function answerDecision(args: {
     (request.category === 'credential' && !credentialChoice(request, args.answer))
   )
     throw new AppError(400, 'decision_not_answerable', 'Answer this question in its own card')
+  await assertSealedWords(teamId, ...ownWords(request, args.answer))
   if (!(await resolveInputRequest(conversation.sessionId, conversation.userId, requestId)))
     throw new AppError(409, 'decision_already_answered', 'This question is no longer open')
   const who = { displayName: actor.displayName, owner: actor.id === conversation.userId }
@@ -182,6 +184,8 @@ export async function dismissDecision(args: {
   const { conversation, requestId, actor, teamId, reason } = args
   const request = conversation.inputRequests?.find((entry) => entry.id === requestId)
 
+  // An empty reason says nothing.
+  await assertSealedWords(teamId, reason || undefined)
   if (
     !request ||
     !(await resolveInputRequest(conversation.sessionId, conversation.userId, requestId))

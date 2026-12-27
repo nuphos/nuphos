@@ -45,6 +45,10 @@ const SENSITIVE = [
   'PATCH /teams/:teamId/members/:memberId',
   'POST /teams/:teamId/transfer-ownership',
   'POST /auth/account-deletion',
+  'POST /teams/:teamId/invitations',
+  'POST /vault/devices/:id/approve',
+  'POST /teams/:teamId/vault/team-key/recipients/:id/approve',
+  'PUT /teams/:teamId/vault/team-key/recovery',
 ]
 
 const ORDINARY = [
@@ -57,6 +61,13 @@ const ORDINARY = [
   'POST /auth/mfa/reauth',
   'POST /auth/mfa/totp/setup',
   'DELETE /teams/:teamId/members/:memberId',
+  'DELETE /teams/:teamId/invitations/:invitationId',
+  'POST /teams/:teamId/invitations/:invitationId/resend',
+  'POST /vault/devices',
+  'DELETE /vault/devices/:id',
+  'POST /teams/:teamId/vault/team-key/recipients',
+  'DELETE /teams/:teamId/vault/team-key/recipients/:id',
+  'POST /teams/:teamId/vault/team-key/recovery/verify',
 ]
 
 const ID = '64b7f0c2a1b2c3d4e5f60718'

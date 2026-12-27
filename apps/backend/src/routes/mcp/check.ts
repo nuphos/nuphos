@@ -37,7 +37,7 @@ export async function openRequests(conversation: AgentConversation) {
 
 export async function nuphosCheck(
   args: Record<string, unknown>,
-  ctx: McpCallContext,
+  ctx: Pick<McpCallContext, 'userId' | 'cliToken'>,
 ): Promise<ToolResult> {
   const sessionId =
     typeof args.session_id === 'string' && args.session_id.trim() ? args.session_id.trim() : ''

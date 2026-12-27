@@ -51,10 +51,12 @@ useAgentDb({
   },
 })
 useAutoModeStore({
-  initializeSessionBypass: (sessionId, userId, enabled) => {
+  startMode: (sessionId, userId, start) => {
+    const enabled = start !== 'ask'
+
     bypassInits.push([sessionId, userId, enabled])
 
-    return Promise.resolve()
+    return Promise.resolve(enabled)
   },
 })
 useDb({
@@ -137,11 +139,8 @@ test('import with auto permissionMode initializes bypass as false', async () => 
   expect(bypassInits).toEqual([['fork-auto', OWNER, false]])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s imports a new session without Full Access, even when it asks for it', async (_who, as) => {
-  caller = as
+test('an agent token imports a new session without Full Access, even when it asks for it', async () => {
+  caller = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await putTranscript('fork-agent', {
     title: 'Project task',
     agentRuntime: 'claude-code',

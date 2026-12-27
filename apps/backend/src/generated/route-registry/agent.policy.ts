@@ -33,7 +33,7 @@ export const agentPolicies = {
   'agent.conversations.avatar.image.put': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.conversations.bot.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.conversations.botOnboarding.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'agent.conversations.browser.handBack.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'agent.conversations.browser.handBack.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow' } },
   'agent.conversations.cancelRuntime.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.conversations.channelMessages.list': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow', bot: 'allow' } },
   'agent.conversations.channelMessages.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', bot: 'allow' } },

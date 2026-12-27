@@ -33,10 +33,11 @@ const MODEL_UNAVAILABLE =
   /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
- * API (<code>)` for a TLS failure, a reset or a timeout, which the computer's own network,
- * proxy or VPN causes.
+ * API (<code>)` or OpenCode's `Cannot connect to API: <code>: …` for a TLS failure, a reset or a
+ * timeout, which the computer's own network, proxy or VPN causes.
  */
-const PROVIDER_UNREACHABLE = /\bUnable to connect to API \((?:EPROTO|ECONNRESET|ETIMEDOUT)\)/u
+const PROVIDER_UNREACHABLE =
+  /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u
 /**
  * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
  * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
