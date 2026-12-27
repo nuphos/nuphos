@@ -114,6 +114,8 @@ export async function teamKeyFlow(run: {
   await finish.click()
   await page.getByText('Saved and checked on').waitFor()
   check('the confirmed code is a backup', Boolean((await status()).backup.recoveryVerifiedAt))
+  await button('Replace recovery code').scrollIntoViewIfNeeded()
+  await shots('10-backup')
 
   // The administrator's other device asks from here, and opens the key once it is approved.
   await card('Studio Mac').getByRole('button', { name: 'Request access' }).click()

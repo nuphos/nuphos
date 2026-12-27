@@ -216,7 +216,7 @@ export function Backup({
                 date: new Date(recoveryVerifiedAt).toLocaleDateString(),
               })
             : satisfied
-              ? t('No recovery code. {count} devices hold the team key.', {
+              ? t('No confirmed recovery code. {count} devices hold the team key.', {
                   count: personalDevices,
                 })
               : t('The team key is not backed up.')}

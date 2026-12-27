@@ -54,6 +54,7 @@ const hiro = recipient({
   fingerprint: 'FP-HIRO',
 })
 let status: TeamKeyStatus
+let offline = false
 const did =
   (name: string, result?: unknown) =>
   (...args: unknown[]) => {
@@ -68,7 +69,8 @@ await mock.module('../../api', () => ({
   ...real,
   api: {
     vaultStatus: () => Promise.resolve({ thisDeviceId: 'v-mac', devices: [mine] }),
-    vaultTeamStatus: () => Promise.resolve(status),
+    vaultTeamStatus: () =>
+      offline ? Promise.reject(new Error('offline')) : Promise.resolve(status),
     vaultTeamJoin: did('join'),
     vaultTeamApprove: did('approve'),
     vaultTeamApproveWithCode: did('approveWithCode'),
@@ -134,12 +136,16 @@ async function show(role: 'ADMINISTRATOR' | 'MEMBER', over: Partial<TeamKeyStatu
       input.dispatchEvent(new dom.Event('input', { bubbles: true }))
     })
   }
+  const refetch = async () => {
+    await act(() => client.refetchQueries())
+    await settle()
+  }
   const close = async () => {
     await act(() => root.unmount())
     client.clear()
   }
 
-  return { text, button, click, type, close }
+  return { text, button, click, type, refetch, close }
 }
 
 test('an administrator makes the key, then must type the code back before Finish', async () => {
@@ -165,6 +171,17 @@ test('an administrator makes the key, then must type the code back before Finish
   await page.click('Finish')
   assert.deepEqual(calls.at(-1), ['verify', 't1', CODE])
   assert.equal(page.button('Finish'), undefined)
+  await page.close()
+})
+
+test('a read that fails later keeps the recovery code on screen', async () => {
+  const page = await show('ADMINISTRATOR', {})
+
+  await page.click('Create recovery code')
+  offline = true
+  await page.refetch()
+  offline = false
+  for (const group of CODE.split('-')) assert.ok(page.text().includes(group), group)
   await page.close()
 })
 

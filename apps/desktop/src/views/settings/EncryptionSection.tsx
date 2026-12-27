@@ -34,7 +34,8 @@ export function EncryptionSection({
   const teamKey = useQuery({ ...teamKeyQuery(teamId), enabled: Boolean(teamId) })
 
   if (!team) return <NoTeam />
-  const failed = [vault, teamKey].filter((query) => query.isError)
+  // Only a failed first read: one failing later must not unmount an open recovery code, shown once.
+  const failed = [vault, teamKey].filter((query) => query.isLoadingError)
   const version = teamKey.data?.version
 
   return (
