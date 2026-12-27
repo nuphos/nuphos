@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useTextSwap } from '../../../hooks/useTextSwap'
 import { t } from '../../../i18n'
 
+import { getDeliveryMode } from './deliveryMode'
 import { formatWorkDuration } from './streamText'
 
 import type { ToolPart } from './parts'
@@ -166,6 +167,23 @@ export function ToolElapsedBadge({ part, now }: { part: ToolPart; now: number })
       style={{ transform: 'translateY(0.5px)' }}
     >
       {String(seconds)}s
+    </span>
+  )
+}
+
+export function DeliveryModeBadge({ part }: { part: ToolPart }) {
+  const mode = getDeliveryMode(part)
+
+  if (!mode) return null
+
+  return (
+    <span
+      className={clsx(
+        'flex-shrink-0 rounded border border-line-control px-1 text-[11px] leading-4',
+        mode === 'foreground' ? 'text-main' : 'text-tertiary',
+      )}
+    >
+      {mode === 'foreground' ? t('Foreground input') : t('Background input')}
     </span>
   )
 }

@@ -17,6 +17,7 @@ import { unattendedDeniedText } from '../unattended-permission'
 
 import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
+import { mayTakeForeground } from './delivery-mode'
 
 import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -164,7 +165,10 @@ async function refusal(
   args: Record<string, unknown>,
   deps: AppApprovalDeps,
 ): Promise<string | undefined> {
-  if (await fullAccess(ctx, deps)) return undefined
+  // Taking over the person's screen is asked about even under Full Access.
+  const foreground = name === 'local_cua' && mayTakeForeground(args)
+
+  if (!foreground && (await fullAccess(ctx, deps))) return undefined
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
     return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
@@ -178,6 +182,7 @@ async function refusal(
 /**
  * `module` with each tool approved before it runs unless `TOOL_APPROVAL` says otherwise, on
  * every runtime: Full Access runs it, an automatic turn is refused, anyone else is asked on a card.
+ * A `local_cua` call that may take the foreground is not covered by Full Access.
  */
 export function approvedFirst(
   module: PreviewToolModule,

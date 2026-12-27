@@ -303,3 +303,64 @@ describe('approvedFirst', () => {
     expect(frames).toEqual([])
   })
 })
+
+describe('approvedFirst on a foreground local_cua call', () => {
+  const ran: unknown[] = []
+  const module: PreviewToolModule = {
+    definitions: [{ name: 'local_cua' }],
+    handlers: () => ({
+      local_cua: (args) => {
+        ran.push(args)
+
+        return Promise.resolve(toolResult({}))
+      },
+    }),
+  }
+  const call = (deps: AppApprovalDeps, args: Record<string, unknown>) => {
+    ran.length = 0
+
+    return approvedFirst(module, deps).handlers(ctx).local_cua!(args)
+  }
+  const click = (extra: Record<string, unknown>) => ({ tool: 'click', arguments: extra })
+
+  test.each([
+    ['an argument', click({ delivery_mode: 'foreground' })],
+    [
+      'a step',
+      {
+        tool: 'run_steps',
+        arguments: { steps: [{ click: { delivery_mode: 'foreground' } }] },
+      },
+    ],
+    ['a batch fallback', { tool: 'run_steps', arguments: { foreground_fallback: true } }],
+    [
+      'a script',
+      {
+        tool: 'run_script',
+        arguments: { script: "await cua.click({ delivery_mode: 'foreground' })" },
+      },
+    ],
+  ])('asks under Full Access when it is in %s', async (_where, args) => {
+    const { deps, waits } = harness({
+      bypass: () => Promise.resolve(true),
+      await: decided('rejected'),
+    })
+    const result = await call(deps, args)
+
+    expect(text(result)).toBe('Not run: local_cua was not approved.')
+    expect(waits).toHaveLength(1)
+    expect(ran).toEqual([])
+  })
+
+  test.each([
+    ['in the background', click({ delivery_mode: 'background' })],
+    ['with no delivery mode', click({ x: 1, y: 2 })],
+    ['that only types the word', { tool: 'type_text', arguments: { text: 'foreground' } }],
+  ])('runs at once under Full Access %s', async (_how, args) => {
+    const { deps, waits } = harness({ bypass: () => Promise.resolve(true) })
+
+    expect((await call(deps, args)).isError).toBeUndefined()
+    expect(waits).toEqual([])
+    expect(ran).toEqual([args])
+  })
+})
