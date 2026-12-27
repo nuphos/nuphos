@@ -39,7 +39,8 @@ final class TeamKeyUITests: XCTestCase {
     private func walk(_ style: String) throws {
         try state(recipients: [], versions: [])
         app.launchArguments = ["-preview-home", "-preview-saved-account", "-preview-no-push", "-page", "chats",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-AppleInterfaceStyle", style == "dark" ? "Dark" : "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path, "NUPHOS_PREVIEW_REQUESTS": requests.path]
         XCUIDevice.shared.appearance = style == "dark" ? .dark : .light
         app.launch()
