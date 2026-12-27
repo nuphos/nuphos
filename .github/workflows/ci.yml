@@ -288,6 +288,8 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.test.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
               - 'apps/desktop/scripts/windows-npm-codex-update.ts'
@@ -2019,6 +2021,12 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # An npm or pnpm Claude Code before 2.1.113 leaves only a .cmd to sign in with.
+      - name: A terminal sign-in starts a .cmd Claude Code
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/cli-sign-in.test.ts
 
       # The sign-in and the host's check must look for the Antigravity token in the same place.
       - name: Antigravity sign-in and its check share one environment
