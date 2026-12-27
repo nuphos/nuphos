@@ -34,6 +34,7 @@ import ai.nuphos.android.data.UsageLevel
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.ui.components.WORD_JOINER
+import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -201,8 +202,8 @@ internal fun QuotaText(quota: RuntimeQuota, style: TextStyle, color: Color, maxL
 @Composable
 internal fun usageTint(usedPercent: Double): Color? = when (UsageLevel.of(usedPercent)) {
     UsageLevel.Ok -> null
-    UsageLevel.Warning -> MaterialTheme.colorScheme.tertiary
-    UsageLevel.Danger -> MaterialTheme.colorScheme.error
+    UsageLevel.Warning -> NuphosTheme.colors.warning
+    UsageLevel.Danger -> NuphosTheme.colors.danger
 }
 
 @Composable
