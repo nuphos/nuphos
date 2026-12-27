@@ -31,6 +31,8 @@ export type McpConnection = {
   redirectHost: string | null
   /** Set when the connection was ended; cleared when the person signs the tool in again. */
   endedAt: Date | null
+  /** When it was last ended. Stays after a new sign-in: an approval from before it stays refused. */
+  lastEndedAt: Date | null
   /** That later sign-in. Tokens without a grant from before it stay refused. */
   reopenedAt: Date | null
   expiresAt: Date
@@ -64,7 +66,8 @@ export function hostOf(redirectUri: string): string | null {
 
 /**
  * Records a finished sign-in and returns the grant its tokens belong to. Null
- * when the connection was ended after the sign-in was approved.
+ * when the connection was ended after the sign-in was approved, even if the
+ * person has signed the tool in again since.
  */
 export async function openConnection(params: {
   userId: string
@@ -83,7 +86,14 @@ export async function openConnection(params: {
 
   // The second pass finds what a concurrent sign-in inserted during the first.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const live = await mcpConnections().findOneAndUpdate({ _id, endedAt: null }, { $set: used })
+    const live = await mcpConnections().findOneAndUpdate(
+      {
+        _id,
+        endedAt: null,
+        $or: [{ lastEndedAt: null }, { lastEndedAt: { $lt: params.approvedAt } }],
+      },
+      { $set: used },
+    )
 
     if (live) {
       // Connected before connections were recorded: this is its first known sign-in.
@@ -111,6 +121,7 @@ export async function openConnection(params: {
         grantId,
         connectedAt: now,
         endedAt: null,
+        lastEndedAt: null,
         reopenedAt: null,
         ...used,
       })
@@ -166,6 +177,7 @@ export async function renewConnection(ref: McpGrantRef): Promise<string | null> 
         connectedAt: null,
         redirectHost: null,
         endedAt: null,
+        lastEndedAt: null,
         reopenedAt: null,
         ...used,
       })
@@ -215,7 +227,7 @@ export async function endConnection(userId: string, clientId: string): Promise<b
   const previous = await mcpConnections().findOneAndUpdate(
     { _id: connectionId(userId, clientId) },
     {
-      $set: { endedAt: now, expiresAt: expiryFrom(now) },
+      $set: { endedAt: now, lastEndedAt: now, expiresAt: expiryFrom(now) },
       $setOnInsert: {
         userId,
         clientId,
@@ -245,7 +257,7 @@ export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
 
   await mcpConnections().updateMany(
     { userId, endedAt: null },
-    { $set: { endedAt: now, expiresAt: expiryFrom(now) } },
+    { $set: { endedAt: now, lastEndedAt: now, expiresAt: expiryFrom(now) } },
   )
   await Promise.all([
     mcpAuthCodes().deleteMany({ userId }),

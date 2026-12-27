@@ -17,10 +17,11 @@ const { users } = await import('@/lib/identity/shared')
 const connections = await import('@/lib/oauth/connections')
 const { mcpConnections } = connections
 const store = await import('@/lib/oauth/store')
+const { signAccessToken } = await import('@/lib/oauth/tokens')
 const { auth } = await import('@/routes/auth')
 const { mcp } = await import('@/routes/mcp')
 const { oauthRoutes } = await import('@/routes/oauth')
-const { resourceUrl } = await import('@/routes/oauth/shared')
+const { baseUrl, resourceUrl } = await import('@/routes/oauth/shared')
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
@@ -288,6 +289,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
   })
 
   describe('disconnecting', () => {
+    test('refuses the access token the tool holds, on MCP and on the REST API', async () => {
+      const clientId = await register()
+      const { access_token: accessToken } = await signIn(clientId)
+
+      expect(await ping(accessToken)).toBe(200)
+      expect(await disconnect(clientId)).toBe(204)
+
+      expect(await ping(accessToken)).toBe(401)
+      const stream = await mcp.request('/?session_id=any', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+
+      expect(stream.status).toBe(401)
+      expect((await call('GET', '', accessToken)).status).toBe(401)
+    })
+
+    test('refuses the refresh token the tool holds', async () => {
+      const clientId = await register()
+      const { refresh_token: first } = await signIn(clientId)
+      const renewed = (await (await refresh(clientId, first)).json()) as Tokens
+
+      expect(await disconnect(clientId)).toBe(204)
+
+      const response = await refresh(clientId, renewed.refresh_token)
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ error: 'invalid_grant' })
+    })
+
     test('ends every token of that tool at once, and an approval it had not used', async () => {
       const clientId = await register()
       const tokens = await signIn(clientId)
@@ -355,10 +385,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
     test('ends a tool from before connections were recorded', async () => {
       const clientId = await register()
       const refreshToken = await legacyToken(clientId)
+      const accessToken = signAccessToken({
+        userId,
+        clientId,
+        grantId: '',
+        resource: resourceUrl(),
+        issuer: baseUrl(),
+        ttlSec: 3600,
+      })
 
+      expect(await ping(accessToken)).toBe(200)
       expect(await disconnect(clientId)).toBe(204)
 
       expect(await list()).toEqual([])
+      expect(await ping(accessToken)).toBe(401)
       expect((await refresh(clientId, refreshToken)).status).toBe(400)
     })
 
@@ -425,6 +465,30 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
       ).toBeNull()
     })
 
+    test('cannot join a later sign-in with an approval from before the disconnect', async () => {
+      const clientId = await register()
+
+      await signIn(clientId)
+      const spent = (await store.consumeAuthCode(await approve(clientId)))!
+
+      await Bun.sleep(5)
+      expect(await disconnect(clientId)).toBe(204)
+      await Bun.sleep(5)
+      const tokens = await signIn(clientId)
+
+      expect(
+        await connections.openConnection({
+          userId,
+          clientId,
+          redirectUri: LOOPBACK,
+          approvedAt: store.authCodeIssuedAt(spent),
+        }),
+      ).toBeNull()
+      await expectWorks(clientId, tokens)
+      // Another approval from after the disconnect still joins it.
+      await expectWorks(clientId, await signIn(clientId))
+    })
+
     test('leaves a refresh token stored after the disconnect useless, even once the tool is back', async () => {
       const clientId = await register()
 
@@ -484,6 +548,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
         expect(await disconnect(clientId, credential)).toBe(status)
       }
       await expectWorks(clientId, tokens)
+    })
+
+    test("the tool's token cannot create a CLI token or approve a device sign-in", async () => {
+      const { access_token: accessToken } = await signIn(await register())
+
+      for (const path of ['/auth/cli-tokens', '/auth/device/approve']) {
+        const response = await app.request(path, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'x', teamId: 'x', userCode: 'x' }),
+        })
+
+        expect(response.status).toBe(401)
+      }
     })
 
     test('a session that was signed out is refused', async () => {
