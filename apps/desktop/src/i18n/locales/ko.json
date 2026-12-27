@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "작업 및 프로젝트.",
   "Tasks and sub-tasks": "작업과 하위 작업",
   "Tasks by {name}": "{name}의 태스크",
-  "Tasks it already started keep running, and webhooks it created stay.": "이 도구가 이미 시작한 작업은 계속 실행되고, 만든 웹훅도 유지됩니다.",
+  "Anything the tool already created stays.": "이 도구가 이미 만든 항목은 유지됩니다.",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "기간 내에 시작된 작업입니다. 하위 작업은 다른 작업이 시작한 작업입니다.",
   "Tasks started, and the sub-tasks they started.": "시작된 작업과 거기서 시작된 하위 작업.",
   "Teach Nuphos something": "Nuphos에게 가르치기",

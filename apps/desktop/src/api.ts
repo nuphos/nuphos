@@ -47,6 +47,7 @@ import type { WindowBrowserExtensionsApi } from './api/window-browser-extensions
 import type { WindowChannelsApi } from './api/window-channels.ts'
 import type { WindowCloudflarePagesApi } from './api/window-cloudflare-pages.ts'
 import type { WindowCloudflareApi } from './api/window-cloudflare.ts'
+import type { WindowConnectedToolsApi } from './api/window-connected-tools.ts'
 import type { WindowDeviceApi } from './api/window-device.ts'
 import type { WindowGcpClustersApi } from './api/window-gcp-clusters.ts'
 import type { WindowGitApi } from './api/window-git.ts'
@@ -89,6 +90,7 @@ declare global {
   interface Window {
     api: WindowK8sApi &
       WindowAppApi &
+      WindowConnectedToolsApi &
       WindowPointHudApi &
       WindowTeamApi &
       WindowTeamBoardsApi &

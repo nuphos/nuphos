@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "Tâches et projets.",
   "Tasks and sub-tasks": "Tâches et sous-tâches",
   "Tasks by {name}": "Tâches de {name}",
-  "Tasks it already started keep running, and webhooks it created stay.": "Les tâches déjà lancées par cet outil se poursuivent et les webhooks qu’il a créés sont conservés.",
+  "Anything the tool already created stays.": "Tout ce que l’outil a déjà créé est conservé.",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "Tâches démarrées sur la période. Les sous-tâches sont des tâches démarrées par une autre tâche.",
   "Tasks started, and the sub-tasks they started.": "Tâches démarrées et les sous-tâches qu’elles ont lancées.",
   "Teach Nuphos something": "Apprendre quelque chose à Nuphos",

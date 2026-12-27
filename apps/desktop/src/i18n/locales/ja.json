@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "タスクとプロジェクト。",
   "Tasks and sub-tasks": "タスクとサブタスク",
   "Tasks by {name}": "{name} のタスク",
-  "Tasks it already started keep running, and webhooks it created stay.": "このツールがすでに開始したタスクは実行を続け、作成した Webhook も残ります。",
+  "Anything the tool already created stays.": "このツールがすでに作成したものは残ります。",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "期間内に開始されたタスクです。サブタスクは別のタスクが開始したタスクです。",
   "Tasks started, and the sub-tasks they started.": "開始したタスクと、そこから開始されたサブタスク。",
   "Teach Nuphos something": "Nuphos に何かを教える",

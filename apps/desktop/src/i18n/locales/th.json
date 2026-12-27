@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "งานและโปรเจกต์",
   "Tasks and sub-tasks": "งานและงานย่อย",
   "Tasks by {name}": "งานของ {name}",
-  "Tasks it already started keep running, and webhooks it created stay.": "งานที่เครื่องมือนี้เริ่มไว้แล้วจะทำงานต่อไป และเว็บฮุคที่สร้างไว้จะยังคงอยู่",
+  "Anything the tool already created stays.": "สิ่งที่เครื่องมือนี้สร้างไว้แล้วจะยังคงอยู่",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "งานที่เริ่มในช่วงนี้ งานย่อยคืองานที่อีกงานหนึ่งเริ่มขึ้น",
   "Tasks started, and the sub-tasks they started.": "งานที่เริ่ม และงานย่อยที่งานเหล่านั้นเริ่ม",
   "Teach Nuphos something": "สอน Nuphos ให้รู้บางอย่าง",

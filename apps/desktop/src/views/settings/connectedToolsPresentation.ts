@@ -51,8 +51,6 @@ export function connectedToolRows(tools: ConnectedTool[]): ConnectedToolRow[] {
   const texts = rows.map(textOf)
 
   return rows.map((row, i) =>
-    shared(texts, texts[i]!)
-      ? { ...row, lastUsed: dateText(named[i]!.tool.lastUsedAt, true) }
-      : row,
+    shared(texts, texts[i]) ? { ...row, lastUsed: dateText(named[i].tool.lastUsedAt, true) } : row,
   )
 }

@@ -158,7 +158,7 @@ test('disconnecting asks first, then ends only that connection', async () => {
   assert.ok(page.text().includes('a.example.com'))
   await page.press('Disconnect')
   assert.ok(page.text().includes('Disconnect Tool a?'))
-  assert.ok(page.text().includes('Tasks it already started keep running'))
+  assert.ok(page.text().includes('Anything the tool already created stays.'))
   await page.press('Cancel')
   assert.deepEqual(ended, [])
 

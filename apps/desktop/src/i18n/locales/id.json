@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "Tugas & proyek.",
   "Tasks and sub-tasks": "Tugas dan subtugas",
   "Tasks by {name}": "Tugas milik {name}",
-  "Tasks it already started keep running, and webhooks it created stay.": "Tugas yang sudah dimulainya tetap berjalan, dan webhook yang dibuatnya tetap ada.",
+  "Anything the tool already created stays.": "Semua yang sudah dibuat alat ini tetap ada.",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "Tugas yang dimulai dalam rentang ini. Subtugas adalah tugas yang dimulai oleh tugas lain.",
   "Tasks started, and the sub-tasks they started.": "Tugas yang dimulai, dan subtugas yang dimulainya.",
   "Teach Nuphos something": "Ajari Nuphos sesuatu",

@@ -131,7 +131,7 @@ function ToolRow({ row }: { row: ConnectedToolRow }) {
                   )}
             </p>
             <p className="mt-3">
-              {t('Tasks it already started keep running, and webhooks it created stay.')}
+              {t('Anything the tool already created stays.')}
             </p>
           </>
         }

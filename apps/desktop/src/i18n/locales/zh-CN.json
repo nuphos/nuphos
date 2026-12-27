@@ -4883,7 +4883,7 @@
   "Tasks & projects.": "任务与项目。",
   "Tasks and sub-tasks": "任务与子任务",
   "Tasks by {name}": "{name} 的任务",
-  "Tasks it already started keep running, and webhooks it created stay.": "已启动的任务会继续运行，创建的 Webhook 也会保留。",
+  "Anything the tool already created stays.": "这个工具已创建的内容会保留。",
   "Tasks started in the range. Sub-tasks are tasks another task started.": "此时间范围内开始的任务。子任务是由另一个任务启动的任务。",
   "Tasks started, and the sub-tasks they started.": "已启动的任务，以及它们启动的子任务。",
   "Teach Nuphos something": "教 Nuphos 一些东西",
