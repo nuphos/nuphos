@@ -174,7 +174,15 @@ try {
   await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
     teamId: stack.teamId,
   })
-  check('its live stream never carries the key', !(await running).text.includes(SHELL_KEY))
+  const shellLive = (await running).text
+
+  check(
+    'its live stream shows the running shell output with its key redacted',
+    streamedText(shellLive, 'tool-output-delta').includes(
+      'signed in with\n[REDACTED:github-token]\nwatching',
+    ),
+  )
+  check('its live stream never carries the key', !shellLive.includes(SHELL_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)
