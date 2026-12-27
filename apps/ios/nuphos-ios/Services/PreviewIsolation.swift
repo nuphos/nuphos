@@ -32,6 +32,7 @@ nonisolated enum PreviewIsolation {
         guard ["http", "https", "ws", "wss"].contains(scheme) else { return .local }
         let host = url.host?.lowercased()
         if host == apiBase.host { return .fixture }
+        if host == "nuphos.ai" { return .local }
         return ["127.0.0.1", "localhost", "::1"].contains(host) ? .local : .blocked
     }
 
