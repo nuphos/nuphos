@@ -106,6 +106,7 @@ try {
       ...NO_REDIS,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',
+      NUPHOS_TEAM_ENCRYPTION_ENABLED: 'true',
       NUPHOS_BACKEND_URL: apiUrl,
     },
   })
