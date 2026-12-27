@@ -23,6 +23,7 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
+import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
 import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
 import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
 import { flushGuardWrites } from '@/lib/agent/run-store'
@@ -177,6 +178,9 @@ logEvent('info', 'backend.server.listening', {
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
 startDashboardPanelRecovery()
+void unwatchExternalRecords().catch((error: unknown) => {
+  logError('backend.migration.external_watchers_failed', error)
+})
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({
