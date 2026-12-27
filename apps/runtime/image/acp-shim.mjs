@@ -82,6 +82,22 @@ function customArgs(json) {
   }
 }
 
+// Grok runs every MCP tool through its own `use_tool`, so a permission request names the
+// tool and nests its input where the backend does not read them. The calls that can answer
+// the channel that woke an automatic turn are put in the shape it reads.
+function grokChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  const tool =
+    call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
+    /^nuphos-tools__(channel_read|channel_post|message_react)$/.exec(call.rawInput?.tool_name)?.[1]
+  if (tool)
+    Object.assign(call, {
+      title: `mcp__nuphos-tools__${tool}`,
+      rawInput: call.rawInput.tool_input,
+    })
+  return message
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -100,6 +116,7 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
+    offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
     name: 'Antigravity',
