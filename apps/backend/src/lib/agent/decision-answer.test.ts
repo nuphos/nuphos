@@ -609,3 +609,24 @@ test('an end-to-end encrypted team takes a listed option and a bare dismissal', 
   await dismissDecision({ ...inSealedTeam(), reason: '' })
   expect(turns).toHaveLength(2)
 })
+
+test('sealed words reach the asker as sent, and other conversations with the asker’s name', async () => {
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+  const named = `sealed-for:bot:${sealed}`
+
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1', about: ['reviewer'] }),
+    requestId: 'q1',
+    answer: { text: sealed },
+    actor,
+    teamId: 't1',
+  })
+  await dismissDecision({ ...inSealedTeam(), reason: sealed })
+
+  expect(turns.map(({ session }) => session)).toEqual(['bot', 'reviewer', 'bot'])
+  expect(turns[0]!.text).toContain(`- Which regions? → ${sealed}\n`)
+  expect(turns[1]!.text).toContain(`- Which regions? → ${named}\n`)
+  // Quoted, so it opens as JSON text there.
+  expect(turns[2]!.text).toContain(`Reason: "${named}"\n`)
+  expect(channelRecords[0]!.messages[0]!.parts).toEqual([{ type: 'text', text: named }])
+})

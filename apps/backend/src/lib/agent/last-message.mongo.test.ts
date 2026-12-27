@@ -90,5 +90,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('lastMessage', () => {
     expect(await lastMessage(channel, 'viewer')).toEqual({
       text: envelope.repeat(Math.floor(4096 / envelope.length)),
     })
+
+    // A typed answer's record names the conversation that opens it.
+    await post(`sealed-for:asker:${envelope}`, { type: 'user', id: 'viewer' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({
+      text: `sealed-for:asker:${envelope}`,
+      mine: true,
+    })
+    await post(`sealed-for:asker:${envelope.repeat(40)}`, { type: 'user', id: 'viewer' })
+    const cut = (await lastMessage(channel, 'viewer'))!.text
+
+    expect(cut).toBe(`sealed-for:asker:${envelope.repeat(Math.floor(4079 / envelope.length))}`)
+
+    // One envelope too long to preview leaves nothing, not a name alone.
+    await post(`sealed-for:asker:e2e1.1.${'A'.repeat(5000)}`, { type: 'user', id: 'viewer' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({ text: '', mine: true })
   })
 })

@@ -1,6 +1,8 @@
+import { sealText } from '../vault/conversation.ts'
+
 import { callJson, teamQuery } from './http.ts'
 
-export function resolveDecision(
+export async function resolveDecision(
   sessionId: string,
   toolCallId: string,
   teamId?: string,
@@ -10,7 +12,7 @@ export function resolveDecision(
   return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(toolCallId)}/resolve${teamQuery(teamId)}`,
-    { resolution, ...(reason ? { reason } : {}) },
+    { resolution, ...(reason ? { reason: await sealText(teamId, sessionId, reason) } : {}) },
   )
 }
 
@@ -51,15 +53,20 @@ export type DecisionAnswer = {
   answeredIn?: 'inbox'
 }
 
-export function answerDecision(
+/** Typed words leave an encrypted team's device sealed for the conversation that asked. */
+export async function answerDecision(
   sessionId: string,
   requestId: string,
   teamId: string | undefined,
   answer: DecisionAnswer,
 ): Promise<{ ok: boolean }> {
+  const seal = async <T extends { text?: string }>(said: T): Promise<T> =>
+    said.text ? { ...said, text: await sealText(teamId, sessionId, said.text) } : said
+  const questions = answer.questions && (await Promise.all(answer.questions.map(seal)))
+
   return callJson(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/decisions/${encodeURIComponent(requestId)}/answer${teamQuery(teamId)}`,
-    answer,
+    { ...(await seal(answer)), ...(questions ? { questions } : {}) },
   )
 }

@@ -172,6 +172,22 @@ test('a dismissal reason that is not short text is refused, and the question sta
   expect(told).toEqual([])
 })
 
+test('sealed words may be as long as the plain ones they hold, and no longer', async () => {
+  // What a device sends for `characters` of 3 bytes each.
+  const sealed = (characters: number) =>
+    `e2e1.1.${'A'.repeat(Math.ceil(((characters * 3 + 44) * 4) / 3))}`
+  const dismissed = (reason: string) => resolve('question-1', 'dismissed', TEAM, { reason })
+  const answered = (text: string) => post('question-2/answer', { text })
+
+  expect((await dismissed(sealed(1_100))).status).toBe(400)
+  expect((await answered(sealed(8_100))).status).toBe(400)
+  expect((await answered('x'.repeat(8_001))).status).toBe(400)
+  expect(told).toEqual([])
+  expect((await dismissed(sealed(1_000))).status).toBe(200)
+  expect((await answered(sealed(8_000))).status).toBe(200)
+  expect(told[1]).toContain(sealed(8_000))
+})
+
 test('the owner snoozes a question until a time, and clears it, without telling the agent', async () => {
   const until = inHours(1)
   const response = await snooze(until.toISOString())

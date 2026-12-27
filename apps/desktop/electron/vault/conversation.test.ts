@@ -109,6 +109,17 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
     await openConversation(TEAM, SESSION, `<channel-message>\nsealed-for:chat-1:${post}`),
     '<channel-message>\nfrom the chat',
   )
+  // One that is the whole text, as a typed answer's record in a chat, reads as it was typed.
+  const typed = 'Call it "bridge"\nnot <tunnel>'
+
+  assert.equal(
+    await openConversation(
+      TEAM,
+      SESSION,
+      `sealed-for:asker:${await sealText(TEAM, 'asker', typed)}`,
+    ),
+    typed,
+  )
 })
 
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {

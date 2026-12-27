@@ -51,11 +51,14 @@ export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
 
 /**
  * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
- * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either.
+ * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
+ * named run that is the whole text, as a typed answer's record in a chat, has nothing to leave.
  */
 export const openRuns = (text: string, open: (run: string, chatId?: string) => string) =>
-  text.replace(SEALED, (_, chatId: string | undefined, run: string) =>
-    chatId ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1) : open(run),
+  text.replace(SEALED, (whole, chatId: string | undefined, run: string) =>
+    chatId && whole !== text
+      ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1)
+      : open(run, chatId),
   )
 
 /** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */
