@@ -68,11 +68,12 @@ final class TeamKeyUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout: 10), "This device was not added: \(app.debugDescription)")
         app.navigationBars.buttons.firstMatch.tap()
 
-        // It asks, and shows the fingerprint of the key it made.
+        // It asks, and shows the fingerprint of the key it made, whatever key the list has for it.
         XCTAssertTrue(app.buttons["Request access"].waitForExistence(timeout: 15))
         snap("3-can-request", style)
         let key = try addedKey()
-        try state(recipients: [laptop, recipient("this", "iPhone (iOS)", me, key, "pending")], versions: [version(["laptop"])])
+        let listed = Curve25519.KeyAgreement.PrivateKey()
+        try state(recipients: [laptop, recipient("this", "iPhone (iOS)", me, listed, "pending")], versions: [version(["laptop"])])
         app.buttons["Request access"].tap()
         see("This device is waiting for the team key.")
         see(fingerprint(key))
@@ -81,10 +82,11 @@ final class TeamKeyUITests: XCTestCase {
 
         // Holding it, an administrator can approve another device once its fingerprint was compared.
         let kenji = Curve25519.KeyAgreement.PrivateKey()
-        let holders = [laptop, recipient("this", "iPhone (iOS)", me, key, "approved")]
+        let holders = [laptop, recipient("this", "iPhone (iOS)", me, listed, "approved")]
         try state(recipients: holders + [recipient("kenji", "Kenji’s MacBook Air", "kenji", kenji, "pending", computer: true)],
                   versions: [version(["laptop", "this"])])
         see("This device holds the team key.")
+        see(fingerprint(key))
         let approve = app.buttons["team-key-approve-r-kenji"]
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
         snap("5-request", style)

@@ -21,7 +21,8 @@ final class TeamKeyStore {
     private(set) var members: [String: String] = [:]
     private(set) var loadError: String?
     private var enrolled = false
-    private var deviceId: String?
+    /// This device's id and the public key it holds.
+    private var meta: VaultDeviceKey.Meta?
 
     private let token: String
     private let teamId: String
@@ -39,7 +40,12 @@ final class TeamKeyStore {
         self.loadMeta = loadMeta
     }
 
-    var mine: TeamKeyAPI.Recipient? { status?.recipients.first { $0.deviceId == deviceId } }
+    var mine: TeamKeyAPI.Recipient? { status?.recipients.first { $0.deviceId == meta?.deviceId } }
+    /// This device's comes from the key it holds, not from the list.
+    func fingerprint(of recipient: TeamKeyAPI.Recipient) -> String {
+        guard let meta, recipient.deviceId == meta.deviceId else { return recipient.fingerprint }
+        return VaultFormat.fingerprint(meta.publicKey)
+    }
     /// `recovery` is the recovery key's device id, no device to list.
     private var devices: [TeamKeyAPI.Recipient] { status?.recipients.filter { $0.deviceId != "recovery" } ?? [] }
     /// This device's own request is shown apart from the others.
@@ -64,8 +70,8 @@ final class TeamKeyStore {
             if let people = await people {
                 members = Dictionary(people.map { ($0.id, $0.displayName) }) { first, _ in first }
             }
-            deviceId = loadMeta(userId)?.deviceId
-            enrolled = devices.contains { $0.id == deviceId && $0.state == .enrolled }
+            meta = loadMeta(userId)
+            enrolled = devices.contains { $0.id == meta?.deviceId && $0.state == .enrolled }
             self.status = status
             loadError = nil
         } catch {
@@ -76,7 +82,7 @@ final class TeamKeyStore {
     }
 
     func request() async throws {
-        guard let deviceId else { return }
+        guard let deviceId = meta?.deviceId else { return }
         try await TeamKeyAPI.request(token: token, teamId: teamId, deviceId: deviceId)
     }
 
@@ -92,7 +98,7 @@ final class TeamKeyStore {
             try VaultDeviceKey.load(for: $0, reason: String(localized: "Unlock your Vault to approve this device."))
         }
     ) async throws {
-        guard let deviceId else { throw TeamKey.NotHeld() }
+        guard let deviceId = meta?.deviceId else { throw TeamKey.NotHeld() }
         let userId = userId
         let privateKey = try await Task.detached { try unlock(userId) }.value
         let now = try await TeamKeyAPI.status(token: token, teamId: teamId)
