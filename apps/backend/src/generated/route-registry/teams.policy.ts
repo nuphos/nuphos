@@ -12,7 +12,7 @@ export const teamsPolicies = {
   'teams.update': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'deny', run: 'deny', bot: 'deny', conversation: 'deny', panel: 'deny' } },
   'teams.agentActivity.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.agentChanges.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
-  'teams.agentMemory.put': { access: 'admin', scope: 'team', agents: { personal: 'allow' } },
+  'teams.agentMemory.put': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'deny', run: 'deny', bot: 'deny', conversation: 'deny', panel: 'deny' } },
   'teams.agentReminders.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.agentReminders.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', bot: 'deny', conversation: 'canonical', panel: 'deny' } },
   'teams.agentReminders.delete': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', bot: 'deny', conversation: 'canonical', panel: 'deny' } },
