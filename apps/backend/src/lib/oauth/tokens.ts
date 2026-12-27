@@ -123,6 +123,8 @@ export type McpAccessClaims = {
   aud: string // MCP resource URL
   scope: string
   client_id: string
+  /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
+  grant?: string
   iat: number
   exp: number
   from: 'mcp'
@@ -131,6 +133,7 @@ export type McpAccessClaims = {
 export function signAccessToken(params: {
   userId: string
   clientId: string
+  grantId: string
   resource: string
   issuer: string
   scope?: string
@@ -143,6 +146,7 @@ export function signAccessToken(params: {
     aud: params.resource,
     scope: params.scope ?? MCP_SCOPE,
     client_id: params.clientId,
+    grant: params.grantId,
     iat: now,
     exp: now + params.ttlSec,
     from: 'mcp',

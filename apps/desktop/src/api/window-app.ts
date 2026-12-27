@@ -35,6 +35,7 @@ import type {
   AtlasTeam,
   AuthStatus,
   ChangelogState,
+  ConnectedTool,
   PersonalCredential,
   PersonalCredentialDeepLinkPayload,
   PersonalCredentialProvider,
@@ -71,6 +72,8 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   atlasListSignInSessions(): Promise<SignInSession[]>
   atlasSignOutSession(id: string): Promise<void>
   atlasSignOutOtherSessions(): Promise<number>
+  atlasListConnectedTools(): Promise<ConnectedTool[]>
+  atlasDisconnectTool(id: string): Promise<void>
   authMfaVerify(mfaToken: string, code: string): Promise<UserInfo>
   atlasGetMfaStatus(): Promise<MfaStatus>
   atlasStartMfaSetup(): Promise<MfaSetup>

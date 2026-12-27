@@ -5,7 +5,7 @@
 export const locales = ['en', 'zh-TW', 'zh-CN'] as const
 
 /** The moment every shot shows: the window's clock, and the times the seed writes. */
-export const NOW = new Date(process.env.DOCS_SHOTS_NOW ?? '2026-11-02T09:00:00Z')
+export const NOW = new Date(process.env.DOCS_SHOTS_NOW ?? '2026-12-27T05:21:00Z')
 export type Locale = (typeof locales)[number]
 export type Theme = 'light' | 'dark'
 

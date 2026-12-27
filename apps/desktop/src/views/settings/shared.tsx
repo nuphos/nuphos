@@ -14,6 +14,16 @@ export function SectionHeader({ title, description }: { title: string; descripti
   )
 }
 
+/** One of several titled parts of a settings page. */
+export function SubSectionHeader({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="mb-4">
+      <h2 className="text-[15px] font-semibold text-main">{title}</h2>
+      <p className="mt-1 text-[13px] text-tertiary">{description}</p>
+    </div>
+  )
+}
+
 export function Field({
   label,
   hint,

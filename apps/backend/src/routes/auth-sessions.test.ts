@@ -87,6 +87,19 @@ test('a credential without a sign-in session is asked to sign in again', async (
   expect(((await res.json()) as { error: { code: string } }).error.code).toBe('session_required')
 })
 
+test('connected AI tools need a sign-in session too', async () => {
+  for (const [method, path] of [
+    ['GET', '/auth/mcp-connections'],
+    ['DELETE', '/auth/mcp-connections/mcp_1'],
+  ] as const) {
+    const res = await call(method, path, 'no-session')
+
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('session_required')
+    expect((await call(method, path, 'agent')).status).toBe(403)
+  }
+})
+
 test('a session lists the account sessions and sees which one it is', async () => {
   const res = await call('GET', '/auth/sessions', 'session')
 

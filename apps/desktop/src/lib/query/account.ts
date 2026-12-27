@@ -51,6 +51,14 @@ export const useSignInSessionsQuery = () =>
     staleTime: 0,
   })
 
+/** The AI tools connected to the account, read again on focus. */
+export const useConnectedToolsQuery = () =>
+  useQuery({
+    queryKey: queryKeys.connectedTools(),
+    queryFn: () => api.atlasListConnectedTools(),
+    staleTime: 0,
+  })
+
 /** What agents ran on this computer, newest first, a page at a time. */
 export const deviceAuditQuery = infiniteQueryOptions({
   queryKey: queryKeys.deviceAudit(),

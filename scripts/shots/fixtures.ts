@@ -14,7 +14,7 @@ import type { Locale, Theme } from './sets.ts'
 import type { CDPSession, Locator, Page } from 'playwright-core'
 
 const OUT = process.env.DOCS_SHOTS_OUT ?? join(process.cwd(), 'target/docs-shots-png')
-const VIEWPORT = { width: 1440, height: 900 }
+const VIEWPORT = { width: 1440, height: 1000 }
 
 type Meta = { set: string; locale: Locale; theme: Theme; scale: number }
 

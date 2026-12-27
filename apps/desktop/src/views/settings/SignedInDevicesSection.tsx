@@ -13,7 +13,8 @@ import { t } from '../../i18n'
 import { useSignInSessionsQuery } from '../../lib/query/account'
 import { queryKeys } from '../../lib/query/keys'
 
-import { SectionHeader } from './shared'
+import { ConnectedToolsSection } from './ConnectedToolsSection'
+import { SubSectionHeader } from './shared'
 import {
   sessionDevice,
   sessionLocation,
@@ -65,7 +66,8 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
 
   return (
     <div>
-      <SectionHeader
+      <h1 className="mb-6 text-[20px] font-semibold text-main">{t('Devices & AI tools')}</h1>
+      <SubSectionHeader
         title={t('Signed-in devices')}
         description={t(
           'Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.',
@@ -155,19 +157,24 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
             ))}
           </div>
           {others.length > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="mt-4"
-              disabled={busy}
-              onClick={() => setConfirming('others')}
-            >
-              {t('Sign out all other devices')}
-            </Button>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setConfirming('others')}
+              >
+                {t('Sign out all other devices')}
+              </Button>
+              <span className="text-[12.5px] text-tertiary">
+                {t('Connected AI tools stay connected.')}
+              </span>
+            </div>
           )}
         </SkeletonReveal>
       )}
+      {!signInAgain && <ConnectedToolsSection />}
       <ConfirmDialog
         open={confirming !== null}
         title={
@@ -177,7 +184,9 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
         }
         description={
           confirming === 'others'
-            ? t('Every device except this one will need to sign in again.')
+            ? t(
+                'Every device except this one will need to sign in again. Connected AI tools stay connected.',
+              )
             : t('That device will need to sign in again.')
         }
         confirmLabel={t('Sign out')}

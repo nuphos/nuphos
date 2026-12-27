@@ -87,6 +87,7 @@ export const queryKeys = {
   me: () => ['me'] as const,
   personalCredentials: () => [...queryKeys.me(), 'personal-credentials'] as const,
   signInSessions: () => [...queryKeys.me(), 'sign-in-sessions'] as const,
+  connectedTools: () => [...queryKeys.me(), 'connected-tools'] as const,
   /** What agents ran on this computer. */
   deviceAudit: () => ['device', 'audit'] as const,
   /** A cloud resource list, by its `withResourceListCache` key. */

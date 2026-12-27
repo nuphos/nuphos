@@ -7,6 +7,7 @@ import { startDesktop } from '../e2e/desktop.ts'
 import { artifacts, stopAll, until } from '../e2e/processes.ts'
 
 import { seedGuests } from './seed-guests.ts'
+import { call, signIn } from './api.ts'
 import { nameThisComputer, scene, seed } from './seed.ts'
 import { NOW } from './sets.ts'
 import { startShotsStack } from './stack.ts'
@@ -41,6 +42,10 @@ async function start() {
   const { teamId, ownerToken, stop } = await seed(stack, NOW)
 
   await seedGuests(stack)
+  const ownerId = (await call<{ id: string }>(stack, 'GET', '/auth/me', ownerToken)).id
+
+  // Two more signed-in devices for the owner.
+  for (let n = 0; n < 2; n++) await signIn(stack, scene.owner)
   const shellEnv = Object.fromEntries(
     ['ELECTRON_OVERRIDE_DIST_PATH', 'FONTCONFIG_FILE', 'FONTCONFIG_PATH'].flatMap((key) =>
       process.env[key] ? [[key, process.env[key]]] : [],
@@ -69,7 +74,7 @@ async function start() {
 
   writeFileSync(
     STATE,
-    JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId, storage }),
+    JSON.stringify({ cdp: desktop.cdp, vitePort: desktop.vitePort, teamId, storage, mongoUri: stack.mongoUri, ownerId }),
   )
 
   return async () => {

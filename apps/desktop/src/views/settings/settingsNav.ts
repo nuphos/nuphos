@@ -104,7 +104,7 @@ const USER_GROUPS: SettingsNavGroup[] = [
     title: t('Account'),
     items: [
       { key: 'account.profile', label: t('Profile'), icon: CircleUserRound },
-      { key: 'account.devices', label: t('Signed-in devices'), icon: MonitorSmartphone },
+      { key: 'account.devices', label: t('Devices & AI tools'), icon: MonitorSmartphone },
       { key: 'account.mfa', label: t('Two-factor authentication'), icon: LockKeyhole },
       { key: 'account.vault', label: t('Vault'), icon: Vault },
     ],

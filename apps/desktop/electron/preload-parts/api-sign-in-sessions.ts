@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 
-// Signing in, and the signed-in member's own sign-ins and two-factor authentication
-// (Settings → Account).
+// Signing in, and the signed-in member's own sign-ins, connected AI tools and
+// two-factor authentication (Settings → Account).
 export const signInSessionsApi = {
   authSocialProviders: () => ipcRenderer.invoke('auth:socialProviders'),
   authLogin: (provider: string) => ipcRenderer.invoke('auth:login', provider),
@@ -16,6 +16,8 @@ export const signInSessionsApi = {
   atlasListSignInSessions: () => ipcRenderer.invoke('atlas:listSignInSessions'),
   atlasSignOutSession: (id: string) => ipcRenderer.invoke('atlas:signOutSession', id),
   atlasSignOutOtherSessions: () => ipcRenderer.invoke('atlas:signOutOtherSessions'),
+  atlasListConnectedTools: () => ipcRenderer.invoke('atlas:listConnectedTools'),
+  atlasDisconnectTool: (id: string) => ipcRenderer.invoke('atlas:disconnectTool', id),
   authMfaVerify: (mfaToken: string, code: string) =>
     ipcRenderer.invoke('auth:mfaVerify', mfaToken, code),
   atlasGetMfaStatus: () => ipcRenderer.invoke('atlas:getMfaStatus'),
