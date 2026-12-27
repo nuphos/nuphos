@@ -76,6 +76,8 @@ description: "把你维护的服务器添加为全天候在线的电脑，可通
 
 你不需要自己编写服务文件。如果你已经写了一个，请移除它，以免两个同时运行。
 
+服务会保留你上次运行 `nuphos agent` 时 shell 里的代理和证书变量，例如 `HTTPS_PROXY` 和 `NODE_EXTRA_CA_CERTS`。要更改或移除，请再运行一次。请参阅[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline)。
+
 在 Linux 上，用户服务只有在该账号启用 lingering 时才会在开机时启动。当服务器允许不输入密码就能开启时，Nuphos 会自行开启。否则它会打印提醒，这时请运行：
 
 ```bash

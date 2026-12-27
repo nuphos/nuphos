@@ -97,6 +97,11 @@ server has and sets itself up accordingly:
 You don't need to write a service file yourself. If you already wrote one,
 remove it so the two don't run at the same time.
 
+The service keeps the proxy and certificate variables, such as `HTTPS_PROXY` and
+`NODE_EXTRA_CA_CERTS`, from the shell where you last ran `nuphos agent`. To
+change or remove them, run it again. See
+[The Nuphos tools could not start](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+
 On Linux, a user service starts at boot only if lingering is on for its
 account. Nuphos turns it on when the server allows that without a password.
 Otherwise it prints a reminder, and you run:

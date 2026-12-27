@@ -76,6 +76,8 @@ description: "把你維運的伺服器新增為全天候在線的電腦，可透
 
 你不需要自己撰寫服務檔。如果你已經寫了一個，請移除它，以免兩個同時執行。
 
+服務會保留你上次執行 `nuphos agent` 時 shell 裡的 proxy 與憑證變數，例如 `HTTPS_PROXY` 與 `NODE_EXTRA_CA_CERTS`。要更改或移除，請再執行一次。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+
 在 Linux 上，使用者服務只有在該帳號啟用 lingering 時才會在開機時啟動。當伺服器允許不輸入密碼就能開啟時，Nuphos 會自行開啟。否則它會印出提醒，這時請執行：
 
 ```bash
