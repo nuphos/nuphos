@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "この名前は Nuphos が予約しています。",
   "This page is too large to save to Boards": "このページは大きすぎてボードに保存できません",
   "This passkey will no longer work for this account. Enter a code to confirm.": "このパスキーはこのアカウントで使えなくなります。確認のためコードを入力してください。",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "コンピュータ、そのファイル、ランタイムのサインイン情報を完全に削除し、実行中のタスクを停止します。タスク履歴は Nuphos に残ります。",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "コンピュータ、そのファイル、ランタイムのサインイン情報を完全に削除し、実行中のタスクを停止します。タスク履歴は Nuphos に残ります。",
   "This pod has no containers.": "この Pod にはコンテナがありません。",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "この提案は適用できなくなりました。クラウドコンソールで権限を更新してから、タスクを再試行してください。",
   "This pull request is still a work in progress": "このプルリクエストはまだ作業中です",

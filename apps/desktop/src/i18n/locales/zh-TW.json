@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "此名稱由 Nuphos 保留。",
   "This page is too large to save to Boards": "這個頁面太大，無法儲存到看板",
   "This passkey will no longer work for this account. Enter a code to confirm.": "這個密碼金鑰將無法再用於此帳號。請輸入驗證碼以確認。",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "這會永久刪除這台電腦、其檔案及執行環境的登入資訊，並停止其上執行中的任務。你的任務歷史記錄會保留在 Nuphos 中。",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "這會永久刪除這台電腦、其檔案及執行環境的登入資訊，並停止其上執行中的任務。任務歷史記錄會保留在 Nuphos 中。",
   "This pod has no containers.": "此 Pod 沒有容器。",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "此提案已無法套用。請在雲端主控台中更新權限，然後重試此工作。",
   "This pull request is still a work in progress": "此 Pull Request 仍在進行中",

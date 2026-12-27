@@ -20,8 +20,14 @@ mock.module('../../components/ConfirmDialog', () => ({
 const dom = new Window()
 const calls: unknown[][] = []
 let computers: TeamComputer[] = []
+let roster: () => unknown
+const people = [
+  { id: 'u1', email: 'mei@example.com' },
+  { id: 'left', email: 'kai@example.com' },
+]
 const answers: Record<string, (...args: unknown[]) => unknown> = {
   teamComputers: () => computers,
+  atlasListTeamMembers: () => roster(),
   teamComputerRemove: (...args) => calls.push(['remove', ...args]),
   deviceRemove: (...args) => {
     calls.push(['delete', ...args])
@@ -36,8 +42,8 @@ Object.assign(dom, {
     {
       get:
         (_, name: string) =>
-        (...args: unknown[]) =>
-          answers[name] ? Promise.resolve(answers[name](...args)) : new Promise(() => {}),
+        async (...args: unknown[]) =>
+          answers[name] ? answers[name](...args) : new Promise(() => {}),
     },
   ),
 })
@@ -68,14 +74,15 @@ const computer = (fields: Partial<TeamComputer>): TeamComputer => ({
   ...fields,
 })
 
-async function mount(list: TeamComputer[]) {
+async function mount(list: TeamComputer[], readRoster: () => unknown = () => people) {
   computers = list
+  roster = readRoster
   calls.length = 0
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
-  const queries = new QueryClient()
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let changed = 0
 
   await act(() =>
@@ -87,16 +94,20 @@ async function mount(list: TeamComputer[]) {
       ),
     ),
   )
-  const listed = () =>
-    queries.getQueryData(queryKeys.teamComputers('team')) &&
-    container.querySelectorAll('li').length === list.length
+  const settle = async (ready: () => boolean) => {
+    for (let tries = 0; tries < 200 && !ready(); tries++)
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+  }
 
-  // The roster never answers, so only the list is waited for.
-  for (let tries = 0; tries < 200 && !listed(); tries++)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+  await settle(
+    () =>
+      queries.getQueryData(queryKeys.teamComputers('team')) !== undefined &&
+      (list.length === 0 || container.textContent !== ''),
+  )
 
   return {
     container,
+    settle,
     changed: () => changed,
     removeRow: async (row: number) => {
       const button = [...container.querySelectorAll('li button')][row] as unknown as HTMLElement
@@ -122,13 +133,61 @@ test('an administrator deletes a Box and takes a former member’s computer out 
     assert.match(rows[1]!, /Studio Mac.*Former member.*Remove$/)
 
     await page.removeRow(0)
-    assert.equal(dialog.title, 'Delete Build Box?')
+    assert.equal(dialog.title, 'Delete Build Box (mei@example.com)?')
     await page.removeRow(1)
+    assert.equal(dialog.title, 'Remove Studio Mac (kai@example.com)?')
     assert.deepEqual(calls, [
       ['delete', 'box', 'team'],
       ['remove', 'team', 'left', 'mac'],
     ])
     assert.equal(page.changed(), 2)
+  } finally {
+    await page.unmount()
+  }
+})
+
+test('two Boxes with one label are told apart by their owners', async () => {
+  const page = await mount([
+    computer({ deviceId: 'a', label: 'Computer 1', box: true }),
+    computer({ deviceId: 'b', label: 'Computer 1', box: true, ownerUserId: 'left' }),
+    // Not in the roster, e.g. an account that is gone.
+    computer({ deviceId: 'c', label: 'Computer 1', box: true, ownerUserId: 'gone' }),
+  ])
+
+  try {
+    const names = [...page.container.querySelectorAll('li button')].map((button) =>
+      button.getAttribute('aria-label'),
+    )
+
+    assert.deepEqual(names, [
+      'Delete Computer 1 (mei@example.com)?',
+      'Delete Computer 1 (kai@example.com)?',
+      'Delete Computer 1 (gone)?',
+    ])
+    await page.removeRow(1)
+    assert.equal(dialog.title, names[1])
+    assert.deepEqual(calls, [['delete', 'b', 'team']])
+  } finally {
+    await page.unmount()
+  }
+})
+
+test('no computer can be removed while its owner is unknown', async () => {
+  let fails = true
+  const page = await mount([computer({})], () => {
+    if (fails) throw new Error('offline')
+
+    return people
+  })
+  const buttons = () =>
+    [...page.container.querySelectorAll('button')].map((button) => button.textContent)
+
+  try {
+    assert.deepEqual(buttons(), ['Retry'])
+    fails = false
+    await act(() => (page.container.querySelector('button') as unknown as HTMLElement).click())
+    await page.settle(() => buttons()[0] === 'Remove')
+    assert.deepEqual(buttons(), ['Remove'])
   } finally {
     await page.unmount()
   }

@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "이 이름은 Nuphos에서 예약한 이름입니다.",
   "This page is too large to save to Boards": "이 페이지는 너무 커서 보드에 저장할 수 없습니다",
   "This passkey will no longer work for this account. Enter a code to confirm.": "이 패스키는 더 이상 이 계정에서 작동하지 않습니다. 확인하려면 코드를 입력하세요.",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "컴퓨터와 파일, 런타임의 로그인 정보가 영구적으로 삭제되며 컴퓨터에서 실행 중인 작업이 중지됩니다. 작업 기록은 Nuphos에 유지됩니다.",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "컴퓨터와 파일, 런타임의 로그인 정보가 영구적으로 삭제되며 컴퓨터에서 실행 중인 작업이 중지됩니다. 작업 기록은 Nuphos에 유지됩니다.",
   "This pod has no containers.": "이 Pod에는 컨테이너가 없습니다.",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "이 제안은 더 이상 적용할 수 없습니다. 클라우드 콘솔에서 권한을 업데이트한 후 작업을 다시 시도하세요.",
   "This pull request is still a work in progress": "이 풀 리퀘스트는 아직 작업 중입니다",

@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "Ce nom est réservé par Nuphos.",
   "This page is too large to save to Boards": "Cette page est trop volumineuse pour être enregistrée dans Boards",
   "This passkey will no longer work for this account. Enter a code to confirm.": "Cette clé d’accès ne fonctionnera plus pour ce compte. Saisissez un code pour confirmer.",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "Cela supprime définitivement l’ordinateur, ses fichiers et les connexions de ses environnements d’exécution, et arrête les tâches qui s’y exécutent. L’historique de vos tâches reste dans Nuphos.",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "Cela supprime définitivement l’ordinateur, ses fichiers et les connexions de ses environnements d’exécution, et arrête les tâches qui s’y exécutent. L’historique des tâches reste dans Nuphos.",
   "This pod has no containers.": "Ce pod n’a aucun conteneur.",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "Cette proposition ne peut plus être appliquée. Mettez à jour les autorisations dans votre console cloud, puis relancez la tâche.",
   "This pull request is still a work in progress": "Cette pull request est encore en cours",

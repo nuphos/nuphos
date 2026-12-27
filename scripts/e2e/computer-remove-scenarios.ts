@@ -5,11 +5,15 @@ import { join } from 'node:path'
 import { join as joinTeam } from './agent-sign-in-scenarios.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { boxRow } from './box-scenarios.ts'
+import { shootBothThemes } from './computer-settings-scenarios.ts'
 import { instaboxMachines } from './instabox-stub.ts'
 import { artifacts, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
+
+/** `MIN_WINDOW_SIZE` in Desktop's window-session-core.ts. */
+const SMALLEST = { width: 900, height: 600 }
 
 export const computerRemoveScenarios: Scenario[] = [
   {
@@ -81,7 +85,7 @@ export const computerRemoveScenarios: Scenario[] = [
       const leaver = await joinTeam(stack, admin, 'leaver')
       const [boxId, macId] = [randomUUID(), randomUUID()]
       const [box, mac] = [
-        `E2E Build Box ${boxId.slice(0, 4)}`,
+        `E2E Build Box ${boxId.slice(0, 4)} for nightly integration and release candidate builds`,
         `E2E Studio Mac ${macId.slice(0, 4)}`,
       ]
       const sandboxId = `m_e2e_${boxId.slice(0, 8)}`
@@ -114,16 +118,27 @@ export const computerRemoveScenarios: Scenario[] = [
       must(left.status < 300, 'the leaver to be removed from the team')
 
       await openComputers(page)
-      const ask = (name: string) => page.getByRole('button', { name, exact: true })
-      const deleteBox = ask(`Delete ${box}?`)
-      const removeMac = ask(`Remove ${mac}?`)
+      // Both name the owner, since labels repeat within a team.
+      const deleteBox = page.getByRole('button', {
+        name: new RegExp(`^Delete ${box} \\(e2e-box-creator-.+\\)\\?$`),
+      })
+      const removeMac = page.getByRole('button', {
+        name: new RegExp(`^Remove ${mac} \\(e2e-leaver-.+\\)\\?$`),
+      })
+      // For review: both themes, at the usual size and at the smallest window.
+      const shoot = async (name: string) => {
+        const usual = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+
+        await shootBothThemes(page, name)
+        await page.setViewportSize(SMALLEST)
+        await shootBothThemes(page, `${name}-narrow`)
+        await page.setViewportSize(usual)
+      }
       const confirm = async (name: string, shot: string) => {
         const dialog = page.getByRole('alertdialog')
 
         await dialog.waitFor()
-        // The dialog fades in.
-        await page.waitForTimeout(500)
-        await page.screenshot({ path: join(artifacts, `${shot}.png`) })
+        await shoot(shot)
         await dialog.getByRole('button', { name }).click()
       }
 
@@ -133,7 +148,7 @@ export const computerRemoveScenarios: Scenario[] = [
         .getByText('Former member')
         .waitFor()
       await removeMac.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: join(artifacts, 'team-computers.png') })
+      await shoot('team-computers')
       await deleteBox.click()
       await confirm('Delete computer', 'team-computers-delete-box')
       await deleteBox.waitFor({ state: 'detached' })

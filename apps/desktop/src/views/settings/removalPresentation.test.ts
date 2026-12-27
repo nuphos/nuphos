@@ -19,8 +19,8 @@ test('a backend from before canDelete lets its owner', () => {
 })
 
 test('an administrator deletes a Box for good, and only takes a computer out of the team', () => {
-  const box = teamRemoval({ box: true, label: 'Build Box' })
-  const computer = teamRemoval({ label: 'Studio Mac' })
+  const box = teamRemoval({ box: true, label: 'Build Box' }, 'mei@example.com')
+  const computer = teamRemoval({ label: 'Studio Mac' }, 'kai@example.com')
 
   assert.equal(box.action, 'Delete')
   assert.match(box.description, /permanently deletes/)

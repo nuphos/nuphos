@@ -21,10 +21,14 @@ import type { TeamComputer } from '../../api/device-types'
 /** Every computer in the team, for its administrators to remove, also one whose owner left.
  *  Seeing one here does not let them use it. */
 export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged: () => void }) {
-  const { data: computers, isError, refetch } = useQuery(teamComputersQuery(teamId))
-  const { data: people } = useQuery(teamRosterQuery(teamId))
+  const list = useQuery(teamComputersQuery(teamId))
+  const roster = useQuery(teamRosterQuery(teamId))
   const [confirming, setConfirming] = useState<TeamComputer | null>(null)
-  const removal = confirming && teamRemoval(confirming)
+  // Listed only once the owners are known: two computers can share a label.
+  const computers = roster.data && list.data
+  const ownerOf = ({ ownerUserId }: TeamComputer) =>
+    ownerName(ownerUserId, roster.data ?? null) ?? ownerUserId
+  const removal = confirming && teamRemoval(confirming, ownerOf(confirming))
 
   const remove = async ({ box, deviceId, label, ownerUserId }: TeamComputer, error: string) => {
     try {
@@ -39,7 +43,8 @@ export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
   }
 
-  if (!computers?.length && !isError) return null
+  if (list.data?.length === 0) return null
+  if (!computers && !list.isError && !roster.isError) return null
 
   return (
     <div className="mt-8">
@@ -52,7 +57,11 @@ export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged
       {!computers && (
         <div role="status" className="flex items-center gap-3 text-[12px] text-tertiary">
           {t('Could not load computers.')}
-          <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void Promise.all([list.refetch(), roster.refetch()])}
+          >
             {t('Retry')}
           </Button>
         </div>
@@ -75,7 +84,7 @@ export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged
               </div>
               <p className="mt-0.5 truncate text-[12.5px] text-tertiary">
                 {[
-                  ownerName(computer.ownerUserId, people ?? null),
+                  ownerOf(computer),
                   machineLine(computer),
                   computer.lastSeenAt &&
                     t('Last online {when}', { when: relativeTimeFromNow(computer.lastSeenAt) }),
@@ -88,10 +97,10 @@ export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged
               type="button"
               size="sm"
               variant="secondary"
-              aria-label={teamRemoval(computer).title}
+              aria-label={teamRemoval(computer, ownerOf(computer)).title}
               onClick={() => setConfirming(computer)}
             >
-              {teamRemoval(computer).action}
+              {teamRemoval(computer, ownerOf(computer)).action}
             </Button>
           </li>
         ))}

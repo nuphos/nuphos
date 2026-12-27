@@ -13,7 +13,7 @@ const boxDeletion = (name: string) => ({
   confirm: t('Delete computer'),
   error: t('Could not delete computer'),
   description: t(
-    "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.",
+    "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.",
   ),
 })
 
@@ -41,8 +41,11 @@ export function removal(device: AgentDevice) {
   }
 }
 
-/** How an administrator removes one: a Box is deleted, a member's own computer only leaves the team. */
-export function teamRemoval({ box, label: name }: Pick<TeamComputer, 'box' | 'label'>) {
+/** How an administrator removes one: a Box is deleted, a member's own computer only leaves the team.
+ *  Labels repeat within a team, so `owner` is part of the name. */
+export function teamRemoval({ box, label }: Pick<TeamComputer, 'box' | 'label'>, owner: string) {
+  const name = `${label} (${owner})`
+
   if (box) return boxDeletion(name)
 
   return {

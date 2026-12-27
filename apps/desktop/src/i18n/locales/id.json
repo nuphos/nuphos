@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "Nama ini dicadangkan oleh Nuphos.",
   "This page is too large to save to Boards": "Halaman ini terlalu besar untuk disimpan ke Boards",
   "This passkey will no longer work for this account. Enter a code to confirm.": "Kunci sandi ini tidak akan berfungsi lagi untuk akun ini. Masukkan kode untuk mengonfirmasi.",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "Ini menghapus komputer, file-nya, dan info masuk runtime-nya secara permanen, serta menghentikan tugas yang berjalan di sana. Riwayat tugas Anda tetap ada di Nuphos.",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "Ini menghapus komputer, file-nya, dan info masuk runtime-nya secara permanen, serta menghentikan tugas yang berjalan di sana. Riwayat tugas tetap ada di Nuphos.",
   "This pod has no containers.": "Pod ini tidak memiliki kontainer.",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "Usulan ini tidak dapat diterapkan lagi. Perbarui izin di konsol cloud Anda, lalu coba lagi tugasnya.",
   "This pull request is still a work in progress": "Pull request ini masih dalam pengerjaan",

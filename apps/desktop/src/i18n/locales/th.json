@@ -5109,7 +5109,7 @@
   "This name is reserved by Nuphos.": "ชื่อนี้สงวนไว้สำหรับ Nuphos",
   "This page is too large to save to Boards": "หน้านี้ใหญ่เกินไปที่จะบันทึกลง Boards",
   "This passkey will no longer work for this account. Enter a code to confirm.": "พาสคีย์นี้จะใช้กับบัญชีนี้ไม่ได้อีก ป้อนรหัสเพื่อยืนยัน",
-  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Your task history stays in Nuphos.": "การดำเนินการนี้จะลบคอมพิวเตอร์ ไฟล์ และการลงชื่อเข้าใช้ของรันไทม์บนเครื่องอย่างถาวร และหยุดงานที่ทำงานอยู่บนเครื่อง ประวัติงานของคุณยังคงอยู่ใน Nuphos",
+  "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops tasks running on it. Task history stays in Nuphos.": "การดำเนินการนี้จะลบคอมพิวเตอร์ ไฟล์ และการลงชื่อเข้าใช้ของรันไทม์บนเครื่องอย่างถาวร และหยุดงานที่ทำงานอยู่บนเครื่อง ประวัติงานยังคงอยู่ใน Nuphos",
   "This pod has no containers.": "Pod นี้ไม่มีคอนเทนเนอร์",
   "This proposal can no longer be applied. Update permissions in your cloud console, then retry the task.": "ไม่สามารถนำข้อเสนอนี้ไปใช้ได้อีกต่อไป อัปเดตสิทธิ์ในคอนโซลคลาวด์ของคุณ แล้วลองทำงานนี้อีกครั้ง",
   "This pull request is still a work in progress": "pull request นี้ยังอยู่ระหว่างดำเนินการ",
