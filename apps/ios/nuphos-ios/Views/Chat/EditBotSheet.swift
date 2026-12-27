@@ -69,6 +69,7 @@ struct EditBotSheet: View {
                         HStack(spacing: 14) {
                             photoPreview
                             photoButton
+                            .buttonStyle(DesignSecondaryButtonStyle())
                             .disabled(uploading || saving)
                             .accessibilityIdentifier("edit-bot-photo")
                             if uploading { ProgressView() }

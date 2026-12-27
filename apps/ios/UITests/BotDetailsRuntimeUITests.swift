@@ -131,11 +131,13 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         let pick = app.buttons["edit-bot-photo"]
         XCTAssertTrue(pick.waitForExistence(timeout: 10))
         XCTAssertEqual(pick.label, "Choose photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
         shot("edit-bot-ios-no-photo")
         pick.tap()
         let preview = app.descendants(matching: .any)["edit-bot-photo-preview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 15), "The uploaded photo never showed")
         XCTAssertEqual(pick.label, "Change photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
         shot("edit-bot-ios-photo-picked")
     }
 
