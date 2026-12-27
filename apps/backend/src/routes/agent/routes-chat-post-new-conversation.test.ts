@@ -251,3 +251,52 @@ test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun a
   expect(adoptedArgs).toEqual([{ userId: 'owner-other', streamId: 'stream-preview-shared' }])
   expect(await response.text()).toContain('owner-other')
 })
+
+test('a fresh POST advertises adopting during preflight, keeps on accept, and clears on error', async () => {
+  const calls: { userId: string; streamId: string; kept: boolean }[] = []
+
+  installRunStore({
+    withAdoptingStream: async <T>(
+      userId: string,
+      streamId: string,
+      fn: (keep: () => void) => Promise<T>,
+    ): Promise<T> => {
+      const entry = { userId, streamId, kept: false }
+
+      calls.push(entry)
+
+      return await fn(() => {
+        entry.kept = true
+      })
+    },
+  })
+
+  const ok = await post('adopting-ok')
+
+  expect(ok.status).toBe(200)
+  void ok.body?.cancel().catch(() => {})
+  await settled(() => order.includes('prompt'))
+
+  state.persistFails = true
+  const failed = await post('adopting-fail')
+
+  expect(failed.status).toBeGreaterThanOrEqual(500)
+
+  const resume = await app.request('/agent/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: 'adopting-resume',
+      streamId: 'stream-adopting-resume',
+      teamId: 'team-1',
+      resume: true,
+      messages: [],
+    }),
+  })
+
+  expect(resume.status).toBe(409)
+  expect(calls).toEqual([
+    { userId: USER, streamId: 'stream-adopting-ok', kept: true },
+    { userId: USER, streamId: 'stream-adopting-fail', kept: false },
+  ])
+})

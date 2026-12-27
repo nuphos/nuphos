@@ -19,6 +19,7 @@ const {
   mirrorAgentRunFrame,
   startAgentRunOwnership,
   streamAgentRunFromRedis,
+  withAdoptingStream,
 } = await import('../run-store')
 const { getActiveAgentRunForSession } = await import('./ownership')
 const { cancellationKey, ownerKey } = await import('./shared')
@@ -132,6 +133,35 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const elapsedMs = Date.now() - startedAt
 
     expect(elapsedMs).toBeLessThan(4_000)
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'stream_unresumable',
+      'atlas-stream-done',
+    ])
+  }, 15_000)
+
+  test('waits while a slow POST preflight is in flight, and fails fast if preflight aborts', async () => {
+    const userId = `preflight-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const startedAt = Date.now()
+
+    const preflight = withAdoptingStream(userId, streamId, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      throw new Error('preflight failed')
+    }).catch(() => {})
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    await preflight
+    const frames = parseSseFrames(await response!.text())
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(4_500)
     expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
       'stream_unresumable',
       'atlas-stream-done',
