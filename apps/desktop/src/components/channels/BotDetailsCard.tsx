@@ -78,7 +78,7 @@ export function BotDetailsCard({
               provider={agent?.provider}
               size={56}
             />
-            <p className="mt-2.5 max-w-full truncate px-16 text-[15px] font-semibold text-main">
+            <p className="mt-2.5 line-clamp-2 max-w-full px-6 text-[15px] font-semibold break-words text-main">
               {title}
             </p>
           </>

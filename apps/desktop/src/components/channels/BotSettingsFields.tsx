@@ -142,7 +142,7 @@ export function BotSettingsFields({
           size={56}
         />
       </BotFacePicker>
-      <div className="mt-2.5 flex w-full justify-center px-16">
+      <div className="mt-2.5 flex w-full justify-center px-6">
         {editingName ? (
           <input
             ref={nameRef}
@@ -176,7 +176,7 @@ export function BotSettingsFields({
         ) : (
           // The pencil hangs outside the name, so the name stays centred under the face.
           <div className="group/name relative min-w-0">
-            <p className="truncate text-[15px] font-semibold text-main">{title}</p>
+            <p className="line-clamp-2 text-[15px] font-semibold break-words text-main">{title}</p>
             <div className="absolute top-1/2 left-full -translate-y-1/2 pl-1">
               <button
                 type="button"
