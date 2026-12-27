@@ -19,6 +19,7 @@ import { teamCapabilities } from '@/lib/team-encryption'
 import { ImportScheduleFailure } from './batch'
 import { importedFileReferences, importBotFiles } from './files'
 import { startFirstTurn } from './first-turn'
+import { mayEnableSchedules } from './manifest'
 import { triggerKind, waitingRoutineFact, waitsForConnection } from './routine-trigger'
 import { saveTemplateOrigin } from './template-origin'
 
@@ -89,10 +90,7 @@ async function schedules(
           ...kind,
           targetSessionId: item.sessionId,
           messageTemplate,
-          enabled:
-            batch.manifest.source.application !== 'nuphos-template' &&
-            enabled &&
-            routine.requestedEnabled,
+          enabled: mayEnableSchedules(batch.manifest) && enabled && routine.requestedEnabled,
           dedupeKey: `bot-import:${batch.id}:${item.kind}:${item.key}:${routine.key}`,
         },
         { userId: batch.userId, teamId: batch.teamId, source: 'user', via: 'bot_import' },
