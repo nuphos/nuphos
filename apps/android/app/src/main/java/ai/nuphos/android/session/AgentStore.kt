@@ -1371,7 +1371,9 @@ class AgentStore(
             }
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             observeHistory(rows, team.id, observedAt)
-            conversations = mergeHistory(rows, team.id).distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }
+            // A read that stopped part way keeps the rows already shown that it did not reach.
+            val unread = if (failedScope != null) conversations else emptyList()
+            conversations = (mergeHistory(rows, team.id) + unread).distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }
             // The listing is the newer read of these agents' turns than a chat closed since.
             agentTurns = agentTurns - rows.map { it.sessionId }.toSet()
             agentRunStarts = agentRunStarts - rows.map { it.sessionId }.toSet()

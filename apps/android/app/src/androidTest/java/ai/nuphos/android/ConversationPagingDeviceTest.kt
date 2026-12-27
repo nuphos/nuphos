@@ -70,6 +70,14 @@ class ConversationPagingDeviceTest {
         assertFalse(store.hasMore)
     }
 
+    @Test fun aRefreshThatFailsOnSharedKeepsTheSharedRowsShown() = runBlocking(Dispatchers.Main) {
+        store.reload()
+        sharedFails = true
+        store.reload()
+        assertEquals(listOf("mine-1", "mine-2", "shared-1", "shared-2"), ids())
+        assertTrue(store.hasMore)
+    }
+
     @Test fun aFailedFirstSharedPageKeepsMineAndLoadMoreRetriesIt() = runBlocking(Dispatchers.Main) {
         sharedFails = true
         store.reload()

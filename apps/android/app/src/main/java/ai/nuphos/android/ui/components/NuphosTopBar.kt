@@ -59,10 +59,6 @@ object NuphosTopBarDefaults {
         val side = maxOf(startWidth, endWidth)
         return (barWidth - 2 * (if (side > 0) side + gap else 0)).coerceAtLeast(0)
     }
-
-    /** The width an uncentred title may take: what is left between the two sides, with [gap] kept free next to each side that has a button. */
-    fun titleMaxWidthBetween(barWidth: Int, startWidth: Int, endWidth: Int, gap: Int): Int =
-        (barWidth - startWidth - endWidth - (if (startWidth > 0) gap else 0) - (if (endWidth > 0) gap else 0)).coerceAtLeast(0)
 }
 
 /**
