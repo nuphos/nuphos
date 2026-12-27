@@ -7,7 +7,6 @@ import SwiftUI
 /// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
-    @Environment(\.openURL) private var openURL
     let team: Team
     /// The Box the sign-in runs on.
     let deviceId: String
@@ -22,7 +21,7 @@ struct ConnectAIStep: View {
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
 
-    /// Why a runtime cannot be added now: it configures the computer, which must run and be the person's to manage.
+    /// Why a runtime cannot be added now: it configures the computer, which must be running.
     private var blockedReason: LocalizedStringKey? {
         guard let device, !device.canAddRuntime else { return nil }
         return "Your computer is not running yet. Try again in a moment."
@@ -229,7 +228,7 @@ extension RuntimeInstance.Provider: Identifiable {
 // MARK: - Sign up
 
 /// Where to get a subscription, for someone who has none: a sheet over the list, one row for each provider that
-/// opens its own plans page. Closing it returns to the list, where the person signs in or connects later.
+/// opens its own plans page. Closing it returns to the list, where the person signs in.
 private struct SignUpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL

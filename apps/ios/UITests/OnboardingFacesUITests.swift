@@ -57,15 +57,19 @@ final class OnboardingFacesUITests: XCTestCase {
         let batch = ok(["id": "batch-1", "items": [[
             "key": "nuphos-guide", "sessionId": "bot-1", "state": "applied", "privateChatId": "chat-1",
         ]]])
+        let runtime = { (id: String, provider: String, label: String) -> [String: Any] in [
+            "id": id, "provider": provider, "label": label, "status": "active", "kind": "local",
+            "local": ["ownerUserId": "user-1", "deviceId": Self.device, "deviceLabel": "Computer 1", "signedIn": true],
+        ] }
         let responses: [String: Any] = [
             "GET /teams": ok(["teams": []]),
             "GET /invitations": ok(["invitations": []]),
             "POST /teams": ok(["team": ["id": Self.team, "name": "My workspace", "isOwner": true, "role": "ADMINISTRATOR"]]),
-            "GET /agent/devices": ok(["devices": [["deviceId": Self.device, "label": "Computer 1", "box": ["state": "running"]]]]),
-            "GET /teams/\(Self.team)/agent-runtimes": ok(["runtimes": [[
-                "id": "runtime-1", "provider": "opencode", "label": "OpenCode", "status": "active", "kind": "local",
-                "local": ["ownerUserId": "user-1", "deviceId": Self.device, "deviceLabel": "Computer 1", "signedIn": true],
-            ]]]),
+            "GET /agent/devices": ok(["devices": [["deviceId": Self.device, "label": "Computer 1", "online": true, "box": ["state": "running"]]]]),
+            "GET /teams/\(Self.team)/agent-runtimes": ok(["runtimes": [
+                runtime("runtime-1", "opencode", "OpenCode"),
+                runtime("runtime-2", "claude-code", "Claude Code"),
+            ]]),
             "GET /agent/bot-faces": faces,
             "POST /agent/bot-imports/preview": batch,
             "PATCH /agent/conversations/bot-1/title": ok([:]),
@@ -86,8 +90,15 @@ final class OnboardingFacesUITests: XCTestCase {
         return app
     }
 
-    /// Names the Bot and creates it: the tour closes once its chat opens, and stays with an error if it fails.
+    /// Continues past the AI subscription, already connected, then names the Bot and creates it: the tour
+    /// closes once its chat opens, and stays with an error if it fails.
     private func create(_ app: XCUIApplication) {
+        app.buttons["Continue"].firstMatch.tap()
+        let connected = app.buttons["connect-ai.continue"]
+        XCTAssertTrue(connected.waitForExistence(timeout: 10), "the AI subscription step did not open")
+        XCTAssertTrue(connected.wait(for: \.isEnabled, toEqual: true, timeout: 10), "the connected subscription was not found")
+        connected.tap()
+        XCTAssertTrue(app.staticTexts["Next, give your first Bot a name."].waitForExistence(timeout: 10), "the first Bot step did not open")
         app.buttons["Continue"].firstMatch.tap()
         let create = app.buttons["Create"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 10))

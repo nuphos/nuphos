@@ -52,23 +52,34 @@ final class ConnectAIRequiredUITests: XCTestCase {
         }
     }
 
-    /// Antigravity signs in from the step: its row goes straight to the sign-in, which asks for the code
-    /// Google shows, and closing it returns to the list.
+    /// Antigravity signs in from the step: the sign-in first asks how, as the runtime does
+    /// (antigravity-login.mjs), a Google account then asks for the code Google shows, and closing it returns
+    /// to the list.
     func testAntigravityAsksForTheCodeGoogleShows() throws {
         for dark in [false, true] {
             let tag = "antigravity-\(dark ? "dark" : "light")"
             var responses = Fixture.make(connected: [], boxState: "running")
             let id = "local_\(Fixture.owner)_box1_antigravity"
             let path = "/teams/\(Fixture.team)/agent-runtimes/\(id)"
-            let attempt: [String: Any] = [
+            let method: [String: Any] = [
+                "attemptId": "attempt-antigravity", "state": "awaiting_authorization",
+                "step": ["kind": "choose", "message": "How should Antigravity sign in?", "options": [
+                    ["value": "google", "label": "Google account", "hint": "Sign in with your Google account"],
+                    ["value": "gemini", "label": "Gemini API key", "hint": "Or a gateway that serves Gemini"],
+                    ["value": "google-cloud", "label": "Google Cloud", "hint": "A project with Application Default Credentials"],
+                ]] as [String: Any],
+            ]
+            let code: [String: Any] = [
                 "attemptId": "attempt-antigravity", "state": "awaiting_authorization",
                 "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback",
             ]
             responses["POST /agent/devices/box1/agents"] = ["status": 201, "body": ["provider": "antigravity", "label": "Antigravity", "runtimeId": id]]
             responses["GET \(path)/status"] = ["status": 200, "body": ["online": true]]
-            responses["POST \(path)/login"] = ["status": 202, "body": attempt]
-            responses["GET \(path)/login"] = ["status": 200, "body": attempt]
-            let app = launch(responses, dark: dark, args: ["-cloud-tour"])
+            responses["POST \(path)/login"] = ["status": 202, "body": method]
+            responses["GET \(path)/login"] = ["status": 200, "body": method]
+            responses["POST \(path)/login/code"] = ["status": 200, "body": code]
+            let file = FileManager.default.temporaryDirectory.appending(path: "connect-ai-\(tag).json")
+            let app = launch(responses, dark: dark, args: ["-cloud-tour"], file: file)
             let header = try reachConnectAI(app)
 
             app.buttons["connect-ai.antigravity"].tap()
@@ -76,8 +87,24 @@ final class ConnectAIRequiredUITests: XCTestCase {
             XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
             shot("\(tag)-1-signin")
             start.tap()
+
+            // A choice is one button whose label is the option followed by its hint.
+            func choice(_ label: String) -> XCUIElement {
+                app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            }
+            let google = choice("Google account")
+            XCTAssertTrue(google.waitForExistence(timeout: 20), "The sheet does not ask how to sign in")
+            XCTAssertTrue(choice("Gemini API key").exists && choice("Google Cloud").exists, "A sign-in method is missing")
+            XCTAssertFalse(app.staticTexts["Authorization Code"].exists, "The code is asked for before a method is chosen")
+            shot("\(tag)-2-method")
+            google.tap()
+            // The runtime has taken the answer, so the app's polling now reads the code step too.
+            responses["GET \(path)/login"] = ["status": 200, "body": code]
+            try JSONSerialization.data(withJSONObject: responses).write(to: file, options: .atomic)
             XCTAssertTrue(app.staticTexts["Authorization Code"].firstMatch.waitForExistence(timeout: 20), "The sheet does not ask for the code")
-            shot("\(tag)-2-code")
+            sleep(3)   // Past a poll, so the step shown is the one that stays.
+            XCTAssertTrue(app.staticTexts["Authorization Code"].firstMatch.exists, "The code step did not stay")
+            shot("\(tag)-3-code")
             close(app)
             XCTAssertTrue(header.waitForExistence(timeout: 10), "Closing the sign-in left the step")
             XCTAssertFalse(app.buttons["connect-ai.continue"].isEnabled, "Continue is enabled after a sign-in that did not finish")
@@ -178,13 +205,12 @@ final class ConnectAIRequiredUITests: XCTestCase {
         return header
     }
 
-    private func launch(_ responses: [String: Any], dark: Bool, args: [String]) -> XCUIApplication {
+    private func launch(_ responses: [String: Any], dark: Bool, args: [String],
+                        file: URL = FileManager.default.temporaryDirectory.appending(path: "connect-ai-required-\(UUID().uuidString).json")) -> XCUIApplication {
         continueAfterFailure = true
-        let file = FileManager.default.temporaryDirectory.appending(path: "connect-ai-required-\(UUID().uuidString).json")
         try? JSONSerialization.data(withJSONObject: responses).write(to: file)
-        XCUIDevice.shared.appearance = dark ? .dark : .light
         let app = XCUIApplication()
-        app.launchArguments = args
+        app.launchArguments = args + ["-AppleInterfaceStyle", dark ? "Dark" : "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": file.path]
         app.launch()
         return app
