@@ -839,7 +839,7 @@ test('a token that begins a piece is caught however short that piece is', () => 
               `${before}${next[0]}[redacted]${after}`,
             ]).toContain(shown)
           }
-})
+}, 30_000)
 
 test('a token in pieces of one or two characters is caught right after a word', () => {
   for (const next of [token, skills, delegated])

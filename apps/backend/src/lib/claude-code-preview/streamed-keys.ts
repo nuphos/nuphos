@@ -10,6 +10,7 @@ import type { PreviewTextMetadata } from './preview-agent-update'
 import type { TextStream } from './fail-closed-text'
 import type { FoundKey, KeyShapeReader } from './streamed-key-shapes'
 import type { EmitText } from './text-owners'
+import type { ShapesInText } from '@/lib/secrets/nuphos-rule'
 
 // How far the reading without terminal codes may stay behind. Codes have no bound of their own.
 const MAX_BEHIND = 65_536
@@ -23,8 +24,8 @@ const LAST_SHOWN_CHARS = 1024
  * Reads on from where `plain` is, without the terminal codes in the text. What it finds and how far
  * it has decided are given as places in the text with them.
  */
-function codelessReader(plain: KeyShapeReader) {
-  const reader = keyShapeReader(plain.state())
+function codelessReader(joined: boolean, shapesIn: ShapesInText, plain: KeyShapeReader) {
+  const reader = keyShapeReader(joined, shapesIn, plain.state())
   // Every code that is not shown yet, at its place in the text without them, with the length of all
   // codes up to and including it.
   let codes: { at: number; through: number }[] = []
@@ -126,10 +127,53 @@ function codelessReader(plain: KeyShapeReader) {
   }
 }
 
-function keyShapes(emit: EmitText): TextStream {
-  const owners = textOwners(emit)
-  const plain = keyShapeReader()
+/**
+ * Reads text as it is and, while it has terminal codes, also without them; `joined`: also the
+ * keys joined to a name in front of them.
+ */
+function keyReading(joined: boolean, shapesIn: ShapesInText) {
+  const plain = keyShapeReader(joined, shapesIn)
   let codeless: ReturnType<typeof codelessReader> | undefined
+
+  return {
+    boundary() {
+      plain.boundary()
+      codeless?.boundary()
+    },
+    flush() {
+      plain.flush()
+      codeless?.flush()
+    },
+    begin(text: string) {
+      if (!codeless && (hasCode(text) || codeSoFar(text) < text.length))
+        codeless = codelessReader(joined, shapesIn, plain)
+      plain.begin(text)
+      codeless?.begin(text)
+    },
+    push(text: string) {
+      plain.push(text)
+      codeless?.push()
+      if (codeless && plain.decided() - codeless.decided() > MAX_BEHIND) codeless.release()
+    },
+    take: () => [...plain.take(), ...(codeless?.take() ?? [])],
+    decided: () => Math.min(plain.decided(), codeless?.decided() ?? Infinity),
+    forget: (shown: number) => codeless?.forget(shown),
+    /** What was found is shown: one reading is enough where both go on alike, or at the end. */
+    settle(ended: boolean) {
+      if (ended || codeless?.agreesWith(plain)) codeless = undefined
+    },
+  }
+}
+
+// A key joined to a name can take in the start of the next key, which is found without it. So the
+// text is also read without such keys, and what either reading finds is replaced.
+const READINGS = [false, true]
+
+function keyShapes(emit: EmitText, joined: boolean[]): TextStream {
+  const owners = textOwners(emit)
+  // What the readings find alike in one piece. It holds the text, so it is emptied after each.
+  const shapesIn: ShapesInText = new Map()
+  const readings = joined.map((one) => keyReading(one, shapesIn))
   let messageId: string | undefined
   let waiting = ''
   // How much of the text was shown, and the keys found in the rest.
@@ -139,8 +183,10 @@ function keyShapes(emit: EmitText): TextStream {
 
   /** Says after the fact that a key was shown, and what came after it, up to the next key, once more. */
   const lateMarks = () =>
-    keys
-      .filter(({ late, range: [, to] }) => late && to <= shown)
+    mergeFindings(
+      keys.filter(({ late, range: [, to] }) => late && to <= shown),
+      [],
+    )
       .map(({ kind, range: [, to] }) => {
         const next = keys.reduce(
           (first, { range: [from] }) => (from >= to ? Math.min(first, from) : first),
@@ -153,10 +199,10 @@ function keyShapes(emit: EmitText): TextStream {
       .join('')
 
   const show = () => {
+    shapesIn.clear()
     // One by one: a call takes only so many arguments.
-    for (const key of plain.take()) keys.push(key)
-    for (const key of codeless?.take() ?? []) keys.push(key)
-    let end = Math.min(plain.decided(), codeless?.decided() ?? Infinity)
+    for (const reading of readings) for (const key of reading.take()) keys.push(key)
+    let end = Math.min(...readings.map((reading) => reading.decided()))
     const cutKey = () => keys.find(({ range: [from, to] }) => from < end && end < to)
 
     // A key that one reading found waits for the other, so it is replaced once and whole.
@@ -183,39 +229,32 @@ function keyShapes(emit: EmitText): TextStream {
     lastShown = (lastShown + text).slice(-LAST_SHOWN_CHARS)
     shown = end
     keys = keys.filter(({ range: [, to] }) => to > end)
-    codeless?.forget(shown)
+    for (const reading of readings) reading.forget(shown)
   }
   const boundary = () => {
-    plain.boundary()
-    codeless?.boundary()
+    for (const reading of readings) reading.boundary()
     show()
   }
 
   return {
     boundary,
     flush() {
-      plain.flush()
-      codeless?.flush()
+      for (const reading of readings) reading.flush()
       show()
-      codeless = undefined
+      for (const reading of readings) reading.settle(true)
     },
     push(text: string, metadata?: PreviewTextMetadata) {
       if (!text) return
       if (metadata?.messageId !== messageId) boundary()
       messageId = metadata?.messageId
-      if (!codeless && (hasCode(text) || codeSoFar(text) < text.length))
-        codeless = codelessReader(plain)
       // What was held may end here, under its own message.
-      plain.begin(text)
-      codeless?.begin(text)
+      for (const reading of readings) reading.begin(text)
       show()
       owners.add(text.length, metadata)
       waiting += text
-      plain.push(text)
-      codeless?.push()
-      if (codeless && plain.decided() - codeless.decided() > MAX_BEHIND) codeless.release()
+      for (const reading of readings) reading.push(text)
       show()
-      if (codeless?.agreesWith(plain)) codeless = undefined
+      for (const reading of readings) reading.settle(false)
     },
   }
 }
@@ -223,6 +262,7 @@ function keyShapes(emit: EmitText): TextStream {
 /**
  * Replaces the known key shapes in text that arrives in pieces, before they are sent. Text with
  * terminal codes is read as it is and also without them, since a code may stand inside a key: only
- * what both readings let through is shown.
+ * what every reading lets through is shown.
  */
-export const streamedKeyShapes = (emit: EmitText) => failClosed(keyShapes, emit)
+export const streamedKeyShapes = (emit: EmitText, readings = READINGS) =>
+  failClosed((shown) => keyShapes(shown, readings), emit)

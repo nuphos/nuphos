@@ -11,10 +11,11 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy'
+import { namedRanges, namedShapes } from './named-keys'
 import { PROVIDER_SHAPES } from './provider-shapes'
-import { arriving, atTokenStart } from './token-start'
+import { arriving, atTokenStart, shapeRanges } from './token-start'
 
-import type { Shape, TokenShape } from './token-start'
+import type { Range, Shape, TokenShape } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -24,7 +25,13 @@ export type NuphosRuleOptions = {
   contextual?: boolean
   /** Also report a lone PEM BEGIN line, as key material that was cut off. */
   pemHeaders?: boolean
+  /** Leave out keys joined to a name in front of them. */
+  unjoined?: boolean
+  /** Remembers the token shapes found in a text, for one that is read with and without names. */
+  shapesIn?: ShapesInText
 }
+
+export type ShapesInText = Map<string, NuphosFinding[]>
 
 const messages = {
   SECRET: {
@@ -145,6 +152,8 @@ const TOKEN_SHAPES: TokenShape[] = [
   ...PROVIDER_SHAPES,
 ]
 
+const NAMED_KEYS = namedShapes(TOKEN_SHAPES)
+
 /** How each token shape ends a text it is still arriving in. */
 export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ?? [])
 
@@ -202,16 +211,6 @@ const CONTEXTUAL: Shape[] = [
 const ENTROPY_CANDIDATE = /\b[A-Za-z0-9+/=_-]{32,}\b/g
 const ENTROPY_THRESHOLD_BITS = 4.5
 
-type Range = readonly [number, number]
-
-function shapeRanges(text: string, shape: Shape): Range[] {
-  return [...text.matchAll(shape.pattern)].flatMap((match) => {
-    const range = match.indices?.[shape.group ?? 0]
-
-    return range ? [[range[0], range[1]] as const] : []
-  })
-}
-
 // One pass over sorted ranges, so a dense input stays linear in its length.
 function maskRanges(text: string, ranges: Range[]): string {
   const sorted = [...ranges].sort((a, b) => a[0] - b[0])
@@ -258,17 +257,25 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings = shapes.flatMap((shape) =>
-    shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
+  const findings =
+    options.shapesIn?.get(text) ??
+    shapes.flatMap((shape) =>
+      shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
+    )
+
+  options.shapesIn?.set(text, findings)
+  const named = (options.unjoined ? [] : NAMED_KEYS).flatMap((shape) =>
+    namedRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
   )
 
-  if (!options.contextual) return findings
+  if (!options.contextual) return [...findings, ...named]
+  // The sweep still reads a key together with its name: the name can be random too.
   const entropy = entropyRanges(
     text,
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...entropy]
+  return [...findings, ...named, ...entropy]
 }
 
 export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {

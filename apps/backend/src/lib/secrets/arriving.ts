@@ -7,8 +7,9 @@ import { ARRIVING_TOKENS } from './nuphos-rule'
 import { findTokenShapesSync, replaceFindings } from './scan'
 import { mergeFindings } from './scan-merge'
 import { scanView, shortenBlanks, withoutHidden } from './scan-view'
-import { atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
+import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
 
+import type { ShapesInText } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
 import type { ScanView } from './scan-view'
 
@@ -56,6 +57,12 @@ const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.bo
   const pattern = new RegExp(`(?:${Array.from(new Set(sources)).join('|')})$`, 'gu')
 
   return { char: new RegExp(body), pattern: atTokenStart(pattern), back: OPENING_CHARS }
+})
+// The same tokens joined by an underscore to a name in front of them.
+const NAMED_ENDINGS = TOKEN_ENDINGS.flatMap((ending) => {
+  const pattern = afterName(ending.pattern)
+
+  return pattern ? [{ ...ending, pattern }] : []
 })
 // A name, or as much of it as arrived, and what stands between it and a value that has not begun.
 const NAME_ENDING: Ending = {
@@ -137,15 +144,19 @@ function endingIn(text: string, { char, pattern, back, gap }: Ending): RegExpExe
 }
 
 /** Where a key that is not complete may begin at the end of `text`; text.length when none. */
-function arrivingStart(text: string): number {
+function arrivingStart(text: string, joined: boolean): number {
   // Ciphertext may spell a key's first letters.
   if (endsSealed(text)) return text.length
   const start = Math.min(
     ...TOKEN_ENDINGS.map((ending) => endingIn(text, ending)?.index ?? text.length),
     endingIn(text, NAMED_ENDING)?.indices?.[1]?.[0] ?? text.length,
   )
+  const named = joined ? NAMED_ENDINGS : []
+  const afterNames = named.map((ending) => endingIn(text, ending)?.index ?? text.length)
 
-  return Math.min(text.length - start > MAX_TOKEN_CHARS ? text.length : start, pemStart(text))
+  return [start, ...afterNames]
+    .filter((from) => text.length - from <= MAX_TOKEN_CHARS)
+    .reduce((first, from) => Math.min(first, from), pemStart(text))
 }
 
 /** The value name, or as much of it as arrived, that ends `text`. */
@@ -208,9 +219,14 @@ function pemGoesOn(before: string, text: string): boolean {
 }
 
 /** Whether a key in `before`, or the value it names, may go on in `text`. */
-export function shapeGoesOn(before: string, text: string): boolean {
+export function shapeGoesOn(
+  before: string,
+  text: string,
+  joined: boolean,
+  shapesIn?: ShapesInText,
+): boolean {
   const all = before + text
-  const { text: shown, pending } = redactArrivingShapes(all)
+  const { text: shown, pending } = redactArrivingShapes(all, joined, shapesIn)
   const goesOn = (from: string, to: string) =>
     nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to)
 
@@ -223,8 +239,8 @@ export function shapeGoesOn(before: string, text: string): boolean {
 }
 
 /** Where a key may begin in the view of `text` without invisible characters. */
-function arrivingInView(text: string, view: ScanView): number {
-  const start = arrivingStart(view.text)
+function arrivingInView(text: string, view: ScanView, joined: boolean): number {
+  const start = arrivingStart(view.text, joined)
   // An empty range at the end of the view maps to the end of the text.
   const from = view.toOriginal([start, start])[0]
   // Invisible characters are not in the view, but they are held like any other.
@@ -236,18 +252,23 @@ function arrivingInView(text: string, view: ScanView): number {
 /**
  * `text` with its complete token shapes replaced, where more of it may follow. From `pending` on
  * it may be part of a key, so it is left as it is, to be scanned again with what comes next.
+ * `joined`: also look for keys joined to a name in front of them.
  */
-export function redactArrivingShapes(text: string): {
+export function redactArrivingShapes(
+  text: string,
+  joined: boolean,
+  shapesIn?: ShapesInText,
+): {
   text: string
   pending: number
   /** What was replaced, where it stands in the text as it came. */
   keys: SecretFinding[]
 } {
   const view = scanView(text)
-  const start = arrivingStart(text)
+  const start = arrivingStart(text, joined)
   // An invisible character may stand inside a key, or be all that parts it from a word.
-  let cut = Math.min(start, view ? arrivingInView(text, view) : start)
-  const keys = findTokenShapesSync(text)
+  let cut = Math.min(start, view ? arrivingInView(text, view, joined) : start)
+  const keys = findTokenShapesSync(text, joined, shapesIn)
   const covering = keys.find(({ range: [from, to] }) => from < cut && cut < to)
 
   if (covering) {
@@ -259,7 +280,7 @@ export function redactArrivingShapes(text: string): {
   const before = text.slice(0, cut)
   // What follows can decide where a key ends, and can also hide that one does.
   const complete = keys.filter(({ range: [, to] }) => to <= cut)
-  const alone = cut < text.length ? findTokenShapesSync(before) : []
+  const alone = cut < text.length ? findTokenShapesSync(before, joined, shapesIn) : []
   const replaced = mergeFindings([...complete, ...alone], [])
   const shown = replaceFindings(before, replaced)
 

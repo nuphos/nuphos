@@ -11,7 +11,7 @@ import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { scanView } from './scan-view'
 
-import type { NuphosRuleOptions } from './nuphos-rule'
+import type { NuphosRuleOptions, ShapesInText } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
@@ -55,6 +55,7 @@ const PRESET_CONFIG: SecretLintCoreConfig = {
 
 const PROFILES = {
   tokenShapes: {},
+  unjoinedShapes: { unjoined: true },
   storedContent: { pemHeaders: true },
   everything: { contextual: true, pemHeaders: true },
 } satisfies Record<string, NuphosRuleOptions>
@@ -224,9 +225,17 @@ export function redactTokenShapesSync(text: string): string {
   return replaceFindings(text, findWithoutCodesSync(text, 'tokenShapes'))
 }
 
-/** The known key shapes in `text` as it is, for text that is read without its codes elsewhere. */
-export function findTokenShapesSync(text: string): SecretFinding[] {
-  return findSecretsSync(text, 'tokenShapes')
+/**
+ * The known key shapes in `text` as it is, for text that is read without its codes elsewhere;
+ * `joined`: also those joined to a name in front of them. `shapesIn` saves what both ways of
+ * reading a text have in common.
+ */
+export function findTokenShapesSync(
+  text: string,
+  joined: boolean,
+  shapesIn?: ShapesInText,
+): SecretFinding[] {
+  return findSecretsSync(text, joined ? 'tokenShapes' : 'unjoinedShapes', shapesIn)
 }
 
 /** Reads `text` as it is and also without its terminal codes, like findSecrets. */
@@ -238,13 +247,18 @@ function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding
 }
 
 // The synchronous scan reads the original and the invisible-character-free view, like findSecrets.
-function findSecretsSync(text: string, profile: ScanProfile): SecretFinding[] {
+function findSecretsSync(
+  text: string,
+  profile: ScanProfile,
+  shapesIn?: ShapesInText,
+): SecretFinding[] {
+  const options = { ...PROFILES[profile], shapesIn }
   const view = scanView(text)
-  const findings = findNuphosSecrets(text, PROFILES[profile])
+  const findings = findNuphosSecrets(text, options)
   const sealed = sealedSpans(text)
 
   if (view) {
-    for (const { kind, range } of findNuphosSecrets(view.text, PROFILES[profile])) {
+    for (const { kind, range } of findNuphosSecrets(view.text, options)) {
       findings.push({ kind, range: view.toOriginal(range) })
     }
     for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))

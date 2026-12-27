@@ -4,6 +4,7 @@ import { withoutHidden } from '@/lib/secrets/scan-view'
 
 import { commonPrefix } from './text-owners'
 
+import type { ShapesInText } from '@/lib/secrets/nuphos-rule'
 import type { SecretFinding } from '@/lib/secrets/scan-merge'
 
 // Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.
@@ -25,8 +26,6 @@ function readsAsWords(text: string, held: string): boolean {
   return end !== '' && end.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
 }
 
-const redacted = (text: string) => replaceFindings(text, findTokenShapesSync(text))
-
 export type ReaderState = {
   /** The last characters already sent: a key's name, or its first letter, may be in them. */
   sent: string
@@ -44,10 +43,19 @@ export type FoundKey = SecretFinding & { late: boolean }
 
 const START: ReaderState = { sent: '', held: '', interrupted: false, early: false, total: 0 }
 
-/** Finds the known key shapes in text that arrives in pieces, and how far it can be shown. */
-export function keyShapeReader(from: ReaderState = START) {
+/**
+ * Finds the known key shapes in text that arrives in pieces, and how far it can be shown;
+ * `joined`: also the keys joined to a name in front of them.
+ */
+export function keyShapeReader(
+  joined: boolean,
+  shapesIn?: ShapesInText,
+  from: ReaderState = START,
+) {
   let { sent, held, interrupted, early, total } = from
   let found: FoundKey[] = []
+  const redacted = (text: string) =>
+    replaceFindings(text, findTokenShapesSync(text, joined, shapesIn))
 
   const forget = () => {
     sent = ''
@@ -70,7 +78,7 @@ export function keyShapeReader(from: ReaderState = START) {
     if (early && !endsKey(held)) forget()
     const raw = sent + held
 
-    if (held) keep(raw, findTokenShapesSync(raw))
+    if (held) keep(raw, findTokenShapesSync(raw, joined, shapesIn))
     held = ''
     forget()
   }
@@ -115,7 +123,7 @@ export function keyShapeReader(from: ReaderState = START) {
       // The end of one message says nothing about where a word in the next one begins.
       // Invisible characters alone do not begin it.
       if (!interrupted || !withoutHidden(text)) return
-      if (!shapeGoesOn(sent + held, text)) flush()
+      if (!shapeGoesOn(sent + held, text, joined, shapesIn)) flush()
       interrupted = false
     },
     push(text: string) {
@@ -128,7 +136,7 @@ export function keyShapeReader(from: ReaderState = START) {
       }
 
       const raw = sent + held + text
-      const { text: all, pending, keys } = redactArrivingShapes(raw)
+      const { text: all, pending, keys } = redactArrivingShapes(raw, joined, shapesIn)
       // Shorter than `sent` when a key that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
