@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">Tarik</string>
     <string name="profile_group_accounts">Akun</string>
     <string name="profile_group_app_icon">Ikon aplikasi</string>
-    <string name="profile_group_privacy">Privasi</string>
     <string name="profile_withdraw_action">Tarik persetujuan berbagi AI</string>
     <string name="profile_ai_sharing_off">Berbagi data AI nonaktif. Tutup Akun untuk membaca pemberitahuan.</string>
     <string name="profile_edit_image_unreadable">Gambar ini tidak dapat dibaca.</string>
@@ -115,9 +114,6 @@
     <string name="profile_two_factor_remove_passkey_body">\"%1$s\" tidak akan berfungsi lagi untuk akun ini. Masukkan kode untuk mengonfirmasi.</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">%1$d perangkat lain dikeluarkan.</item>
-    </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="other">Tersisa %1$d kode pemulihan</item>
     </plurals>
     <string name="account_delete_account">Hapus akun</string>
     <string name="profile_usage_data">Kirim data penggunaan</string>

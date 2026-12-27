@@ -93,7 +93,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import ai.nuphos.android.ui.components.NuphosFadeEdge
-import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
 import ai.nuphos.android.ui.components.nuphosBackdropSource
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults

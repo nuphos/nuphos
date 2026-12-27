@@ -36,7 +36,7 @@ internal fun ServerSettings(origin: String, onSave: (String) -> Unit, onDismiss:
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
                 NuphosFormField(address, onValueChange = { address = it; error = null },
                     label = { Text(stringResource(R.string.shell_server_address)) }, placeholder = { Text("https://nuphos.example.com") },
-                    singleLine = true, isError = error != null,
+                    singleLine = true, isError = error != null, errorMessage = error,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }

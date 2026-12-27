@@ -1356,9 +1356,9 @@ class AgentStore(
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        // A later page that fails keeps what was read; "Load more" asks for it again.
-                        // Without a first page the list shown stays as it was.
-                        if (cursor == null) throw e
+                        // A page that fails keeps what was read; "Load more" asks for it again. Without
+                        // the very first page the list shown stays as it was.
+                        if (cursor == null && scope == taskScopes.first()) throw e
                         failedScope = scope
                         failedCursor = cursor
                         break

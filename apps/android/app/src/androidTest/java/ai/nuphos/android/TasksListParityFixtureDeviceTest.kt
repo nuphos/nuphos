@@ -302,7 +302,7 @@ class TasksListParityFixtureDeviceTest {
 
         // Right-aligned timestamp + chevron share the title line; meta sits below without relative age.
         assertTrue("Timestamp must sit to the right of title", stampBounds.left >= titleBounds.right)
-        // iOS list rows have no trailing chevron (item 7).
+        // iOS list rows have no trailing chevron.
         compose.onNodeWithTag("task-chevron:task-waiting", useUnmergedTree = true).assertDoesNotExist()
         val titleCenterY = (titleBounds.top + titleBounds.bottom) / 2f
         val stampCenterY = (stampBounds.top + stampBounds.bottom) / 2f

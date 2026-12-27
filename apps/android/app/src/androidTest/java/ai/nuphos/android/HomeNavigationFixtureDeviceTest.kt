@@ -384,7 +384,7 @@ class HomeNavigationFixtureDeviceTest {
 
             val imeTop = requireNotNull(keyboardTop())
             val composer = compose.onNodeWithTag("chat-composer-surface").fetchSemanticsNode().boundsInWindow
-            // Item 2: a gap of 8dp is left between the composer and the keyboard.
+            // A gap of 8dp is left between the composer and the keyboard.
             val gap = 8 * app.resources.displayMetrics.density
             assertEquals("Composer bottom should sit one gap above the IME", imeTop.toFloat() - gap, composer.bottom, 3f)
             compose.onNodeWithContentDescription(app.getString(R.string.send)).assertIsDisplayed()

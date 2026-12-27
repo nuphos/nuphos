@@ -160,7 +160,7 @@ class ModelSettingsFixtureDeviceTest {
         compose.waitUntil { fast == "on" && !store.saving }
         assertEquals(2, writes)
         // Done is in the sheet's header: back at the top, the choice is still made.
-        compose.onNodeWithContentDescription("Close")
+        compose.onNodeWithContentDescription("Close").assertIsDisplayed()
         compose.onNodeWithText("On").performScrollTo().assertIsDisplayed()
         capture("model-effort-fast-light.png")
     }

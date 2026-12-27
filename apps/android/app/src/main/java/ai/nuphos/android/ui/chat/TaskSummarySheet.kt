@@ -196,8 +196,8 @@ internal fun TaskSummarySheet(
                 lead != null -> R.string.chat_bot_details_title
                 else -> R.string.chat_summary_title
             })
-            // No visible title (Matthew's sheet rule); the name stays as the accessibility heading. The bar is laid
-            // out 16dp wider each side so its X sits on the cards' left edge.
+            // No visible title: the cards say what the sheet is, and the name stays as the accessibility heading.
+            // The bar is laid out 16dp wider each side so its X sits on the cards' left edge.
             NuphosSheetHeader(
                 title = "",
                 titleModifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title")

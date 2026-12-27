@@ -82,6 +82,7 @@ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheet
             NuphosFormField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFocus).testTag("new-bot-name"), enabled = !botExists && !creating,
                 label = { Text(stringResource(R.string.chats_new_bot_name)) }, singleLine = true,
                 isError = name.trim().length > 120,
+                errorMessage = stringResource(R.string.chats_new_bot_name_too_long),
                 supportingText = if (name.trim().length > 120) ({ Text(stringResource(R.string.chats_new_bot_name_too_long)) }) else null)
             // Deliberately said here, which iOS doesn't do: this is a lot to give something new.
             Text(stringResource(R.string.chats_new_bot_full_access),

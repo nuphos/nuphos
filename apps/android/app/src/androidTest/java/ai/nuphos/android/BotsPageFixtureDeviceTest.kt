@@ -250,7 +250,7 @@ class BotsPageFixtureDeviceTest {
         compose.onNodeWithText(long, useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals("The preview takes two lines", 2, layouts.single().lineCount)
         assertTrue("and is cut after them", layouts.single().hasVisualOverflow)
-        // iOS Bot rows carry no trailing chevron (item 7).
+        // iOS Bot rows carry no trailing chevron.
         compose.onNode(hasTestTag("chat-chevron") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true).assertDoesNotExist()
     }
 

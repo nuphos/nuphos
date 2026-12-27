@@ -1,5 +1,7 @@
 package ai.nuphos.android.widget
 
+import ai.nuphos.android.NuphosApplication
+import ai.nuphos.android.ui.themedDarkMode
 import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +72,7 @@ class BotWidgetConfigActivity : ComponentActivity() {
         val picked = BotWidgetPicks.get(this, widgetId)
         enableEdgeToEdge()
         setContent {
-            NuphosTheme {
+            NuphosTheme(darkTheme = themedDarkMode((application as NuphosApplication).themeMode)) {
                 BotWidgetPicker(snapshot, picked, limit) { ids ->
                     BotWidgetPicks.set(this, widgetId, ids)
                     BotWidgets.changed(this)

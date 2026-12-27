@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">철회</string>
     <string name="profile_group_accounts">계정</string>
     <string name="profile_group_app_icon">앱 아이콘</string>
-    <string name="profile_group_privacy">개인정보 보호</string>
     <string name="profile_withdraw_action">AI 공유 동의 철회</string>
     <string name="profile_ai_sharing_off">AI 데이터 공유가 꺼져 있습니다. 안내를 읽으려면 계정 화면을 닫으세요.</string>
     <string name="profile_edit_image_unreadable">이 이미지를 읽을 수 없습니다.</string>
@@ -115,9 +114,6 @@
     <string name="profile_two_factor_remove_passkey_body">“%1$s”은(는) 더 이상 이 계정에서 작동하지 않습니다. 확인하려면 코드를 입력하세요.</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">다른 기기 %1$d대에서 로그아웃했습니다.</item>
-    </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="other">복구 코드 %1$d개 남음</item>
     </plurals>
     <string name="account_delete_account">계정 삭제</string>
     <string name="profile_usage_data">사용 데이터 보내기</string>

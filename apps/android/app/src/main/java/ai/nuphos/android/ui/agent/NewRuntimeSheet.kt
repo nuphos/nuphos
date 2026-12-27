@@ -58,7 +58,7 @@ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheet
                 Text(stringResource(R.string.new_runtime_on_computer, store.device.label))
                 NuphosFormField(store.name, { if (store.canEditName) store.name = it }, enabled = store.canEditName,
                     label = { Text(stringResource(R.string.new_runtime_name)) }, singleLine = true,
-                    isError = store.nameTaken, modifier = Modifier.fillMaxWidth().testTag("new-runtime-name"))
+                    isError = store.nameTaken, errorMessage = stringResource(R.string.new_runtime_name_taken), modifier = Modifier.fillMaxWidth().testTag("new-runtime-name"))
                 Text(stringResource(if (store.nameTaken) R.string.new_runtime_name_taken else R.string.new_runtime_name_help))
                 NuphosFilledButton(onClick = store::create, enabled = store.canCreate, modifier = Modifier.testTag("new-runtime-continue")) { Text(stringResource(R.string.agent_continue)) }
             }

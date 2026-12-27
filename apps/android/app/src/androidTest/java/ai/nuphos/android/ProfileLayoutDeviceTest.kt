@@ -149,6 +149,21 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithTag("account-version").performScrollTo().assertIsDisplayed()
         assertTrue(calls.isEmpty())
     }
+    @Test fun largeTextKeepsDeleteAccountReachable() {
+        compose.setContent {
+            NuphosTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                    ai.nuphos.android.ui.profile.AccountManagementContent(
+                        // Tall enough that the action starts below the fold on any screen.
+                        accounts = { repeat(30) { Text("synthetic-$it@example.invalid") } },
+                        onDeletion = { calls += "delete" })
+                }
+            }
+        }
+        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf("delete"), calls)
+    }
     @Test fun editFormSavesOnceThenDisablesActions() {
         compose.setContent {
             var busy by remember { mutableStateOf(false) }

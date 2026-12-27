@@ -13,10 +13,6 @@ import ai.nuphos.android.ui.components.NuphosScaffold
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -752,7 +748,8 @@ internal fun HomeScreen(
                     NuphosFilledButton(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
                 }
             } else {
-                AnimatedContent(current, modifier = Modifier.weight(1f), label = "page", transitionSpec = { EnterTransition.None togetherWith ExitTransition.None }) { dest ->
+                Box(Modifier.weight(1f), propagateMinConstraints = true) { key(current) {
+                    val dest = current
                     when (dest) {
                         HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
                         HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
@@ -771,7 +768,7 @@ internal fun HomeScreen(
                             nav.navigate("board/${android.net.Uri.encode(id)}") { popUpTo("home"); launchSingleTop = true }
                         }
                     }
-                }
+                } }
             }
         }
         }

@@ -327,6 +327,10 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
                 Text(title, Modifier.weight(1f).testTag("chat-title"), style = IosText.headline, color = heading,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
+                if (opening) {
+                    ai.nuphos.android.ui.components.NuphosSpinner(Modifier.size(14.dp).testTag("chat-opening"))
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(HistoryTime.stamp(chat.lastActiveAt), Modifier.testTag("chat-stamp:${chat.sessionId}"),
                     style = IosText.footnote.copy(fontFeatureSettings = "tnum"), color = stamp, maxLines = 1)
             }

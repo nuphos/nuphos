@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">撤回</string>
     <string name="profile_group_accounts">帳號</string>
     <string name="profile_group_app_icon">App 圖示</string>
-    <string name="profile_group_privacy">隱私權</string>
     <string name="profile_withdraw_action">撤回 AI 共享同意</string>
     <string name="profile_ai_sharing_off">AI 資料共享已關閉。關閉「帳號」即可閱讀說明。</string>
     <string name="profile_edit_image_unreadable">無法讀取這張圖片。</string>
@@ -115,9 +114,6 @@
     <string name="profile_two_factor_remove_passkey_body">「%1$s」將無法再用於此帳號。請輸入驗證碼以確認。</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">已登出另外 %1$d 台裝置。</item>
-    </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="other">剩餘 %1$d 組復原碼</item>
     </plurals>
     <string name="profile_consent_intro">使用 Agent 時，你的提示詞、對話紀錄、上傳的圖片與檔案，以及已連接工具的相關結果，會傳送給執行你的請求所需的供應商。</string>
     <string name="profile_consent_recipients_body">視你使用的執行環境與模型而定，這包括 Anthropic（Claude）、OpenAI（Codex）、xAI（Grok）、Google（Antigravity）、DeepSeek（DeepSeek Harness）、OpenCode 執行環境所使用的模型供應商（未登入任何供應商時為 OpenCode Zen），或 Amazon Web Services。啟用追蹤時，Nuphos 會儲存 AI 執行追蹤紀錄，其中可能包含對話與工具內容，用於診斷與改善服務。</string>

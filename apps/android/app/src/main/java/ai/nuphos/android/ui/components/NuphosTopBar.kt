@@ -115,11 +115,9 @@ fun NuphosTopBar(
  * [navigation] button that is not a back chevron (a sheet's [NuphosCloseButton]). [title] is measured
  * in the width the bar leaves it, and gives its own heading semantics.
  *
- * With [centerTitle] the title stays in the middle of the bar, as an iOS `.principal` item, and
- * keeps clear of the wider side. Without it the title starts where [navigation] ends, plus
- * [NuphosTopBarDefaults.TitleGap], and runs up to [actions], so a long title keeps the room that
- * centring would take. [windowInsets] is what the bar pads for: a sheet that is already below the
- * status bar passes `WindowInsets(0)`.
+ * The title stays in the middle of the bar, as an iOS `.principal` item, and keeps clear of the wider
+ * side. [windowInsets] is what the bar pads for: a sheet that is already below the status bar passes
+ * `WindowInsets(0)`.
  */
 @Composable
 fun NuphosTopBar(
@@ -128,7 +126,6 @@ fun NuphosTopBar(
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
     softEdge: Boolean = false,
-    centerTitle: Boolean = true,
     navigation: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     title: @Composable () -> Unit,
@@ -157,18 +154,14 @@ fun NuphosTopBar(
         val start = measurables.first { it.layoutId == StartSlot }.measure(loose)
         val end = measurables.first { it.layoutId == EndSlot }.measure(loose)
         val gap = NuphosTopBarDefaults.TitleGap.roundToPx()
-        val titleMax = if (centerTitle) {
-            NuphosTopBarDefaults.titleMaxWidth(constraints.maxWidth, start.width, end.width, gap)
-        } else {
-            NuphosTopBarDefaults.titleMaxWidthBetween(constraints.maxWidth, start.width, end.width, gap)
-        }
+        val titleMax = NuphosTopBarDefaults.titleMaxWidth(constraints.maxWidth, start.width, end.width, gap)
         val titlePlaceable = measurables.first { it.layoutId == TitleSlot }.measure(loose.copy(maxWidth = titleMax))
         val width = constraints.maxWidth
         val height = maxOf(constraints.minHeight, start.height, end.height, titlePlaceable.height)
         layout(width, height) {
             start.placeRelative(0, (height - start.height) / 2)
             end.placeRelative(width - end.width, (height - end.height) / 2)
-            val titleX = if (centerTitle) (width - titlePlaceable.width) / 2 else start.width + (if (start.width > 0) gap else 0)
+            val titleX = (width - titlePlaceable.width) / 2
             titlePlaceable.placeRelative(titleX, (height - titlePlaceable.height) / 2)
         }
     }

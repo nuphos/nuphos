@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.components
 
+import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
@@ -61,7 +63,10 @@ internal fun NuphosFormField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     textStyle: androidx.compose.ui.text.TextStyle = IosText.body,
+    /** What a screen reader says is wrong while [isError]; "Invalid input" when null. */
+    errorMessage: String? = null,
 ) {
+    val spokenError = errorMessage ?: stringResource(R.string.nuphos_field_invalid_input)
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val ink = MaterialTheme.colorScheme.onSurface
@@ -69,7 +74,7 @@ internal fun NuphosFormField(
     val ring = if (isError) IosColor.destructive else if (focused) ink.copy(alpha = 0.5f) else null
     BasicTextField(
         value, onValueChange,
-        modifier.semantics { if (isError) error("") },
+        modifier.semantics { if (isError) error(spokenError) },
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle.copy(color = if (enabled) ink else muted),
