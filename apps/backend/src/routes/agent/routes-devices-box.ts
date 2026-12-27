@@ -282,9 +282,9 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
       await Promise.all([
         deps.revokeCredential(userId, deviceId),
         deps.disconnect(userId, deviceId),
-      ]).catch((error) => {
-        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId })
-      })
+      ]).catch((error) =>
+        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId }),
+      )
 
       return c.json({ ok: true })
     })

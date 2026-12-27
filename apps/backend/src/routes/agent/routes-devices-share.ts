@@ -52,7 +52,7 @@ export type DeviceShareRouteDependencies = {
   dropTrusts: typeof dropShareTrusts
 }
 
-export const deviceShareDeps: DeviceShareRouteDependencies = {
+const defaultDependencies: DeviceShareRouteDependencies = {
   access: deviceAccessDeps,
   isMember: isActiveTeamMember,
   teamMembers: (teamId) => getTeamMembers(teamId),
@@ -80,7 +80,7 @@ function managersOf(device: AgentDevice, teamId: string) {
   return teamGrant(device, teamId)?.managerIds ?? []
 }
 
-export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = deviceShareDeps) {
+export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = defaultDependencies) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
   /** The caller's own computer, for the trust routes. */

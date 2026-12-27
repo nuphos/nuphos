@@ -30,7 +30,11 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
   const members = (await getTeamMembers(teamId)).map((member) => member.id)
   const sender = members[0]
 
-  if (!sender) return
+  if (!sender) {
+    logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
+
+    return
+  }
   for (const device of devices) {
     const owner = deviceOwner(device)
     // An owner keeps their own computer, unless they are the one who left.
