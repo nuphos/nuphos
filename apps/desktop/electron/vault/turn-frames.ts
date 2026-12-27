@@ -1,12 +1,7 @@
-// The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). What a tool
-// answered leaves sealed. A tool's title, its description and its terminal's command can quote
-// what the agent was asked, so they go by the tool's kind instead, wherever the runtime names
-// them: a tool call, an approval request, and the runtime state it pushes or is asked for.
-
-import { sealField } from './envelope.ts'
-import { redactTokens } from './turn-redact.ts'
-
-import type { Place } from './envelope.ts'
+// The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). A tool's
+// title, its description and its terminal's command can quote what the agent was asked, so
+// they go by the tool's kind instead, wherever the runtime names them: a tool call, an
+// approval request, and the runtime state it pushes or is asked for.
 
 export type Fields = Record<string, unknown>
 type Update = {
@@ -24,8 +19,6 @@ type Params = {
   _meta?: Fields
   [field: string]: unknown
 }
-/** Seals one text of a tool's answer; `key` is the field that holds it. */
-export type Seal = (text: string, key: string) => string
 export type Rpc = { id?: unknown; method?: string; params?: Params; [field: string]: unknown }
 
 const CHUNKS = new Set(['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk'])
@@ -111,67 +104,17 @@ export function stateRetitled(value: unknown): unknown {
   }
 }
 
-/** The words a tool's answer is read by before it is opened. They say nothing of what it holds. */
-const SHAPE = new Set([
-  'type:text',
-  'type:content',
-  'type:diff',
-  'ai.nuphos/toolPresentation:runtime',
-])
-
-/** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
-export function answered(value: unknown, seal: Seal, key = ''): unknown {
-  if (typeof value === 'string')
-    return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
-  if (Array.isArray(value)) return value.map((item) => answered(item, seal))
-  const fields = record(value)
-
-  return fields
-    ? Object.fromEntries(Object.entries(fields).map(([k, one]) => [k, answered(one, seal, k)]))
-    : value
-}
-
-/** A tool call's update with its answer sealed. Claude Code repeats it in `_meta`, for no reader. */
-function sealedAnswer(update: Update, seal: Seal): Update {
-  const { content, rawOutput, _meta } = update
-  const { toolResponse: _repeated, ...claudeCode } = record(record(_meta)?.claudeCode) ?? {}
-
-  return {
-    ...update,
-    ...(Array.isArray(content) && {
-      // A terminal block only names its terminal.
-      content: content.map((block: unknown) =>
-        record(block)?.type === 'terminal' ? block : answered(block, seal),
-      ),
-    }),
-    ...(rawOutput !== undefined && { rawOutput: answered(rawOutput, seal) }),
-    ...(_repeated !== undefined && { _meta: { ...record(_meta), claudeCode } }),
-  } as Update
-}
-
-/** A frame of a sealed turn with every tool it names going by its kind, and its answer sealed. */
-export function retitled(
-  message: Rpc,
-  { key, version }: { key: Buffer; version: number },
-  at: Place,
-): Rpc {
+/** A frame of a sealed turn with every tool it names going by its kind. */
+export function retitled(message: Rpc): Rpc {
   const { params = {} } = message
   const { update } = params
   const kind = String(update?.sessionUpdate)
-  // Clients open a `title` as a title, and any other text as the conversation's.
-  const seal: Seal = (text, field) =>
-    sealField(
-      key,
-      version,
-      field === 'title' ? { ...at, kind: 'title', field } : at,
-      redactTokens(text),
-    )
 
   if (message.method === 'session/request_permission')
     return { ...message, params: { ...params, toolCall: titled(params.toolCall) } }
   if (message.method !== 'session/update' || !update) return message
   if (kind.startsWith('tool_call'))
-    return { ...message, params: { ...params, update: titled(sealedAnswer(update, seal)) } }
+    return { ...message, params: { ...params, update: titled(update) } }
   if (kind === 'runtime_state')
     return {
       ...message,
