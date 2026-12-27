@@ -42,6 +42,12 @@ test('a steering receipt with files shows them as an upload card, not their name
   )
 })
 
+test('a steering receipt whose text names no files keeps all of its text', () => {
+  const data = { id: upload.groupId, text: 'Look\n\nat this', upload: upload as never }
+
+  assert.deepEqual(steeringMessage(data).parts, [{ type: 'text', text: data.text }, upload])
+})
+
 test('a text-only steering receipt stays text', () => {
   assert.deepEqual(steeringMessage({ id: 'm', text: 'a\n\nb' }).parts, [
     { type: 'text', text: 'a\n\nb' },

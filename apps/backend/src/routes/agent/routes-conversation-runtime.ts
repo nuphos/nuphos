@@ -16,7 +16,7 @@ import {
   putConversationSecret,
   steerConversationRuntime,
 } from '@/lib/claude-code-preview/session-execution-state'
-import { steeringMessageId, steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
+import { steeringMessageId } from '@/lib/claude-code-preview/steering-receipt'
 import { AppError } from '@/lib/errors'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { logEvent } from '@/lib/observability'
@@ -150,8 +150,8 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
   return c.json({
     ok: true,
     messageId,
-    text: sent,
-    upload: steeringReceipt(messageId, sent).upload,
+    text: sent.text,
+    upload: sent.upload,
   })
 })
 
