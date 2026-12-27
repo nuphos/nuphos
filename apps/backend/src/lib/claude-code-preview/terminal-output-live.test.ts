@@ -4,7 +4,8 @@ import { createPreviewToolLog } from '@/routes/agent/chat-preview-tool-log'
 import { handlePreviewToolUpdate } from '@/routes/agent/chat-preview-tool-update'
 
 import { parseToolUpdate } from './preview-agent-update'
-import { redactStreamedUpdates } from './streamed-token-redaction'
+import { redactedPromptUpdates } from './redacted-prompt-updates'
+import { redactStreamedUpdates, sessionTerminalRedactor } from './streamed-token-redaction'
 
 const MAX_TERMINAL_OUTPUT_TAIL_CHARS = 64 * 1024
 
@@ -14,6 +15,9 @@ import type { PreviewAgentUpdate } from './preview-agent-update'
 type ToolUpdate = Extract<PreviewAgentUpdate, { kind: 'tool' }>
 
 const GITHUB_KEY = `ghp_${'A1b2C3d4E5f6'.repeat(3)}`
+const ANTHROPIC_KEY = `sk-ant-api03-${'AbCdEf0123456789'.repeat(6)}`
+const AWS_KEY = `AKIA${'ABCD'.repeat(4)}`
+const SLACK_KEY = `xoxb-123456789012-1234567890123-${'AbCdEf01'.repeat(3)}`
 const SKILLS_TOKEN = `nuphos-runtime-skills-v1.${'AbCdEf0123'.repeat(6)}.${'ZyXwVu9876'.repeat(4)}`
 const HS256_JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'e30'.repeat(12)}.${'SigValue12'.repeat(5)}`
 
@@ -203,19 +207,184 @@ describe('redactStreamedUpdates for live terminal output', () => {
     expect(toolUpdates(unconfirmedSeen)[0]?.terminalOutput).toBeUndefined()
   })
 
-  test('drops terminalOutput on completed or failed updates', () => {
+  test('drops terminalOutput on completed or failed updates and ignores late output after finish', () => {
+    for (const terminalStatus of ['completed', 'failed'] as const) {
+      const seen: OpenAbSessionUpdate[] = []
+      const live = redactStreamedUpdates((update) => seen.push(update))
+
+      live.deliver({
+        kind: 'agent',
+        update: parseToolUpdate('call-done', {
+          title: 'Bash',
+          status: 'in_progress',
+          _meta: {
+            terminal_output: { terminal_id: 'call-done', data: `x ${GITHUB_KEY.slice(0, 12)}` },
+          },
+        }),
+      })
+      live.deliver({
+        kind: 'agent',
+        update: parseToolUpdate('call-done', {
+          title: 'Bash',
+          status: terminalStatus,
+          _meta: { terminal_output: 'final output\n' },
+        }),
+      })
+      live.deliver({
+        kind: 'agent',
+        update: parseToolUpdate('call-done', {
+          title: 'Bash',
+          status: 'in_progress',
+          _meta: {
+            terminal_output: { terminal_id: 'call-done', data: `${GITHUB_KEY.slice(12)} late\n` },
+          },
+        }),
+      })
+
+      const updates = toolUpdates(seen)
+
+      expect(updates[1]?.terminalOutput).toBeUndefined()
+      expect(updates[2]?.terminalOutput).toBeUndefined()
+      const joined = updates.map((u) => u.terminalOutput?.data ?? '').join('')
+
+      expect(joined).not.toContain(GITHUB_KEY.slice(12))
+    }
+  })
+
+  test('redacts tokens split between a short prefix chunk and a large append', () => {
+    const samples = [
+      { name: 'github', key: GITHUB_KEY },
+      { name: 'anthropic', key: ANTHROPIC_KEY },
+      { name: 'aws', key: AWS_KEY },
+      { name: 'slack', key: SLACK_KEY },
+    ]
+
+    for (const { name, key } of samples) {
+      for (const split of [6, 12, Math.floor(key.length / 2)]) {
+        const seen: OpenAbSessionUpdate[] = []
+        const live = redactStreamedUpdates((update) => seen.push(update))
+        const rest = key.slice(split)
+        const filler = 'z'.repeat(MAX_TERMINAL_OUTPUT_TAIL_CHARS - 2)
+
+        live.deliver({
+          kind: 'agent',
+          update: parseToolUpdate(`call-large-${name}-${String(split)}`, {
+            _meta: { terminal_output: { data: `x ${key.slice(0, split)}` } },
+          }),
+        })
+        live.deliver({
+          kind: 'agent',
+          update: parseToolUpdate(`call-large-${name}-${String(split)}`, {
+            _meta: { terminal_output: { data: `${rest}\n${filler}` } },
+          }),
+        })
+
+        const joined = toolUpdates(seen)
+          .map((u) => u.terminalOutput?.data ?? '')
+          .join('')
+
+        expect(joined).not.toContain(rest.slice(-8))
+        expect(joined).not.toContain(key)
+      }
+    }
+  })
+
+  test('preserves per-tool streaming state across many concurrent commands', () => {
+    const seen: OpenAbSessionUpdate[] = []
+    const live = redactStreamedUpdates((update) => seen.push(update))
+    const count = 135
+
+    for (let i = 0; i < count; i++) {
+      live.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-many-${String(i)}`, {
+          _meta: { terminal_output: { data: `cmd ${String(i)} ${GITHUB_KEY.slice(0, 12)}` } },
+        }),
+      })
+    }
+    for (let i = 0; i < count; i++) {
+      live.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-many-${String(i)}`, {
+          _meta: { terminal_output: { data: `${GITHUB_KEY.slice(12)} ok\n` } },
+        }),
+      })
+    }
+
+    const joined = toolUpdates(seen)
+      .map((u) => u.terminalOutput?.data ?? '')
+      .join('')
+
+    expect(joined.split('[REDACTED:github-token]').length - 1).toBe(count)
+    expect(joined).not.toContain(GITHUB_KEY.slice(12))
+  })
+
+  test('preserves streaming state across turn end, flush, and prompt-to-observer handover', () => {
     const seen: OpenAbSessionUpdate[] = []
     const live = redactStreamedUpdates((update) => seen.push(update))
 
     live.deliver({
       kind: 'agent',
-      update: parseToolUpdate('call-done', {
-        title: 'Bash',
-        status: 'completed',
-        _meta: { terminal_output: 'final output\n' },
+      update: parseToolUpdate('call-bg', {
+        _meta: { terminal_output: { data: `bg ${GITHUB_KEY.slice(0, 12)}` } },
       }),
     })
-    expect(toolUpdates(seen)[0]?.terminalOutput).toBeUndefined()
+    live.deliver({ kind: 'status', status: 'idle' })
+    live.flush()
+    live.deliver({
+      kind: 'agent',
+      update: parseToolUpdate('call-bg', {
+        _meta: { terminal_output: { data: `${GITHUB_KEY.slice(12)} done\n` } },
+      }),
+    })
+
+    const joined = toolUpdates(seen)
+      .map((u) => u.terminalOutput?.data ?? '')
+      .join('')
+
+    expect(joined).toBe('bg [REDACTED:github-token] done\n')
+    expect(joined).not.toContain(GITHUB_KEY.slice(12))
+
+    // Shared per-session redactor carries stream state from a prompt to the autonomous observer.
+    const session = {}
+    const promptSeen: PreviewAgentUpdate[] = []
+    const observerSeen: OpenAbSessionUpdate[] = []
+    const prompt = redactedPromptUpdates(
+      () => {},
+      (u) => promptSeen.push(u),
+      undefined,
+      false,
+      session,
+    )
+    const observer = redactStreamedUpdates(
+      (u) => observerSeen.push(u),
+      () => false,
+      () => true,
+      sessionTerminalRedactor(session),
+    )
+
+    prompt.onAgentUpdate(
+      parseToolUpdate('call-handover', {
+        _meta: { terminal_output: { data: `start ${GITHUB_KEY.slice(0, 12)}` } },
+      }),
+    )
+    prompt.flush()
+    observer.deliver({
+      kind: 'agent',
+      update: parseToolUpdate('call-handover', {
+        _meta: { terminal_output: { data: `${GITHUB_KEY.slice(12)} end\n` } },
+      }),
+    })
+
+    const promptOut = promptSeen
+      .map((u) => (u.kind === 'tool' ? (u.terminalOutput?.data ?? '') : ''))
+      .join('')
+    const observerOut = toolUpdates(observerSeen)
+      .map((u) => u.terminalOutput?.data ?? '')
+      .join('')
+
+    expect(promptOut + observerOut).toBe('start [REDACTED:github-token] end\n')
+    expect(observerOut).not.toContain(GITHUB_KEY.slice(12))
   })
 })
 

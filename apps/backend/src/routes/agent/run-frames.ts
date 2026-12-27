@@ -12,11 +12,7 @@ import {
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
 import { agentStreamErrorFrame } from './errors'
-import {
-  mirroredRunFrame,
-  releaseLiveToolOutputFrames,
-  trackLiveToolOutputFrame,
-} from './run-frame-terminal-output'
+import { releaseLiveToolOutputFrames, trackLiveToolOutputFrame } from './run-frame-terminal-output'
 import { listInFlightAgentRuns, scheduleAgentRunCleanup } from './run-registry'
 import { traceAgentChatEvent, traceAgentChatRefusal } from './trace'
 
@@ -46,7 +42,7 @@ export function appendAgentRunFrame(run: AgentRun, frame: string) {
   const frameIndex = run.frames.length
 
   run.frames.push(kept)
-  mirrorAgentRunFrame(run.userId, run.streamId, mirroredRunFrame(frameType, kept))
+  mirrorAgentRunFrame(run.userId, run.streamId, kept)
 
   // A turn a channel woke answers in the channel; its own conversation has nothing
   // new for its owner. A pause can still need the owner, so it counts.

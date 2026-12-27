@@ -5,6 +5,7 @@ import type { AgentRun } from './types'
 type LiveToolOutputBucket = { entries: { index: number; bytes: number }[]; totalBytes: number }
 
 const MAX_BUFFERED_TOOL_OUTPUT_BYTES = 64 * 1024
+const MAX_BUFFERED_RUN_TOOL_OUTPUT_BYTES = 512 * 1024
 
 function parseFramePayload(frame: string): Record<string, unknown> | null {
   if (!frame.startsWith('data: ')) return null
@@ -23,9 +24,37 @@ function toolCallIdFromFrame(frame: string): string | undefined {
   return typeof toolCallId === 'string' && toolCallId ? toolCallId : undefined
 }
 
-/** Frame to mirror to Redis: `tool-output-delta` keeps only its frame slot, never its output. */
-export function mirroredRunFrame(frameType: string | undefined, frame: string): string {
-  return frameType === 'tool-output-delta' ? OMITTED_TOOL_OUTPUT_DELTA_FRAME : frame
+function evictRunOverflow(
+  run: AgentRun,
+  map: Map<string, LiveToolOutputBucket>,
+  protectedIndex: number,
+): void {
+  let runTotal = 0
+
+  for (const bucket of map.values()) runTotal += bucket.totalBytes
+  while (runTotal > MAX_BUFFERED_RUN_TOOL_OUTPUT_BYTES) {
+    let oldestId: string | undefined
+    let oldestIndex = Number.POSITIVE_INFINITY
+
+    for (const [id, bucket] of map) {
+      const head = bucket.entries[0]
+
+      if (head && head.index !== protectedIndex && head.index < oldestIndex) {
+        oldestIndex = head.index
+        oldestId = id
+      }
+    }
+    if (oldestId === undefined) break
+    const bucket = map.get(oldestId)
+    const evicted = bucket?.entries.shift()
+
+    if (!bucket || !evicted) break
+
+    run.frames[evicted.index] = OMITTED_TOOL_OUTPUT_DELTA_FRAME
+    bucket.totalBytes -= evicted.bytes
+    runTotal -= evicted.bytes
+    if (bucket.entries.length === 0) map.delete(oldestId)
+  }
 }
 
 function boundLiveToolOutputFrames(run: AgentRun, index: number, frame: string): void {
@@ -60,6 +89,7 @@ function boundLiveToolOutputFrames(run: AgentRun, index: number, frame: string):
     bucket.totalBytes -= oldest.bytes
   }
   map.set(toolCallId, bucket)
+  evictRunOverflow(run, map, index)
 }
 
 /** Bounds live `tool-output-delta` frames in `run.frames` and releases them once a tool finishes. */

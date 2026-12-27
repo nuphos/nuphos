@@ -15,6 +15,7 @@ import { commonPrefix, textOwners } from './text-owners'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
+import type { TerminalOutputRedactor } from './terminal-output'
 import type { EmitText } from './text-owners'
 
 export { MAX_TERMINAL_OUTPUT_TAIL_CHARS }
@@ -194,6 +195,20 @@ const turnEnds = (update: OpenAbSessionUpdate) =>
   update.kind === 'interrupted' ||
   (update.kind === 'status' && update.status !== 'active')
 
+const sessionTerminalRedactors = new WeakMap<object, TerminalOutputRedactor>()
+
+/** Shared per-session terminal redactor so prompt and autonomous updates share stream state. */
+export function sessionTerminalRedactor(session: object): TerminalOutputRedactor {
+  let redactor = sessionTerminalRedactors.get(session)
+
+  if (!redactor) {
+    redactor = createTerminalOutputRedactor(withoutKeys)
+    sessionTerminalRedactors.set(session, redactor)
+  }
+
+  return redactor
+}
+
 /**
  * Wraps a session-update handler so streamed agent text and thoughts never
  * carry a backend token or a known key shape, even one split across chunks.
@@ -206,6 +221,7 @@ export function redactStreamedUpdates(
   handler: (update: OpenAbSessionUpdate) => void,
   sealed: () => boolean = () => false,
   allowPlaintextTerminal: () => boolean = () => !sealed(),
+  terminals: TerminalOutputRedactor = createTerminalOutputRedactor(withoutKeys),
 ) {
   const text = withoutKeys((value, metadata) => {
     handler({ kind: 'text', text: value, ...metadata })
@@ -213,11 +229,9 @@ export function redactStreamedUpdates(
   const thought = withoutKeys((value) => {
     handler({ kind: 'agent', update: { kind: 'thought', text: value } })
   })
-  const terminals = createTerminalOutputRedactor(withoutKeys)
   const flush = () => {
     text.flush()
     thought.flush()
-    terminals.clear()
   }
 
   return {
@@ -241,7 +255,10 @@ export function redactStreamedUpdates(
         const finished = rest.status === 'completed' || rest.status === 'failed'
         const redactedTool = redactTokenShapesIn(rest, sealed())
 
-        if (finished || !allowPlaintextTerminal()) {
+        if (finished) {
+          terminals.finish(rest.toolCallId)
+          handler({ kind: 'agent', update: redactedTool })
+        } else if (!allowPlaintextTerminal()) {
           terminals.delete(rest.toolCallId)
           handler({ kind: 'agent', update: redactedTool })
         } else if (terminalOutput) {

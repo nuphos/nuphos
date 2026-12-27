@@ -15,7 +15,7 @@ import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { TeamSession } from './team-openab-runtime'
 import { takeAdoptedTriggerTurn } from './runtime-handoff-store'
 import { watchTurnEncryption } from './e2e-turn'
-import { redactStreamedUpdates } from './streamed-token-redaction'
+import { redactStreamedUpdates, sessionTerminalRedactor } from './streamed-token-redaction'
 import { closeAutonomousTranscript } from './team-openab-runtime'
 export type ClaudeCodeAutonomousContext = {
   teamId: string
@@ -280,15 +280,14 @@ export function observeAutonomousUpdates(session: TeamSession): void {
     const delivery = updateChain.then(() => invokeUpdateHandler(session, observedUpdate))
     const settled = delivery.catch((error: unknown) => {
       logHandlerError(error, session)
-      if (updateChain === settled) {
-        session.autonomousTranscriptOpen = false
-      }
+      if (updateChain === settled) session.autonomousTranscriptOpen = false
     })
 
     updateChain = settled
   }
   const { sealed, allowPlaintextTerminal } = watchTurnEncryption(session.teamId)
-  const live = redactStreamedUpdates(deliver, sealed, allowPlaintextTerminal)
+  const terminals = sessionTerminalRedactor(session)
+  const live = redactStreamedUpdates(deliver, sealed, allowPlaintextTerminal, terminals)
   const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, live.deliver)
 
   session.stopObserving = () => {
