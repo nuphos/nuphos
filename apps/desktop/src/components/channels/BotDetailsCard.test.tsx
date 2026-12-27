@@ -11,6 +11,7 @@ mock.module('../agent/AgentAvatar', () => ({
 mock.module('./BotSettingsFields', () => ({
   BotSettingsFields: ({ title }: { title: string }) =>
     createElement('div', { 'data-bot-settings': '' }, title),
+  BotPublicSetting: () => createElement('div', { 'data-bot-public': '' }),
 }))
 
 const dom = new Window()
@@ -68,7 +69,9 @@ test("the owner's card edits on the panel instead of opening a dialog", async ()
   assert.match(card.container.textContent, /Scout/)
   // Where it runs is Bot details' Runtime section, not a line under the name.
   assert.doesNotMatch(card.container.textContent, /Claude Code/)
-  // Task and Desktop live in the settings body, which this test stands in for.
+  assert.ok(card.button('Task'))
+  assert.ok(card.button('Desktop'))
+  assert.ok(card.container.querySelector('[data-bot-public]'))
   assert.equal(card.button('Edit Bot'), undefined)
   await card.unmount()
 })
@@ -76,6 +79,7 @@ test("the owner's card edits on the panel instead of opening a dialog", async ()
 test("a teammate's Bot has no Edit Bot, and no Task or Desktop it may not open", async () => {
   const card = await render({ owned: false })
 
+  assert.equal(card.container.querySelector('[data-bot-public]'), null)
   assert.equal(card.button('Edit Bot'), undefined)
   assert.equal(card.button('Task'), undefined)
   assert.equal(card.button('Desktop'), undefined)
