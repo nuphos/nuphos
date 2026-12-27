@@ -73,7 +73,7 @@ async function register(clientName: string | null = 'Claude', redirectUris = [LO
 }
 
 /** The code a person's approval on the consent page hands the client. */
-const approve = (clientId: string, redirectUri = LOOPBACK, by = userId) =>
+const approve = (clientId: string, redirectUri = LOOPBACK, by = userId, approvedAt = new Date()) =>
   store.issueAuthCode({
     clientId,
     userId: by,
@@ -81,6 +81,7 @@ const approve = (clientId: string, redirectUri = LOOPBACK, by = userId) =>
     codeChallenge,
     scope: 'mcp',
     resource: resourceUrl(),
+    approvedAt,
   })
 
 const token = (fields: Record<string, string>) =>
@@ -136,12 +137,13 @@ async function legacyToken(clientId: string, issuedAt = new Date()): Promise<str
     grantId: '',
     scope: 'mcp',
     resource: resourceUrl(),
+    approvedAt: issuedAt,
   })
 
   await store.mcpRefreshTokens().updateOne(
     { userId, clientId, grantId: '' },
     {
-      $unset: { grantId: '' },
+      $unset: { grantId: '', approvedAt: '' },
       $set: { expiresAt: new Date(issuedAt.getTime() + store.REFRESH_TOKEN_TTL_MS) },
     },
   )
@@ -392,6 +394,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
         grantId: '',
         resource: resourceUrl(),
         issuer: baseUrl(),
+        approvedAt: new Date(),
         ttlSec: 3600,
       })
 
@@ -461,7 +464,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
           userId,
           clientId,
           redirectUri: LOOPBACK,
-          approvedAt: store.authCodeIssuedAt(spent),
+          approvedAt: store.authCodeApprovedAt(spent),
         }),
       ).toBeNull()
     })
@@ -482,11 +485,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
           userId,
           clientId,
           redirectUri: LOOPBACK,
-          approvedAt: store.authCodeIssuedAt(spent),
+          approvedAt: store.authCodeApprovedAt(spent),
         }),
       ).toBeNull()
       await expectWorks(clientId, tokens)
       // Another approval from after the disconnect still joins it.
+      await expectWorks(clientId, await signIn(clientId))
+    })
+
+    test('cannot finish a sign-in approved before the disconnect, even with a later code', async () => {
+      const clientId = await register()
+
+      await signIn(clientId)
+      const approvedAt = new Date()
+
+      await Bun.sleep(5)
+      expect(await disconnect(clientId)).toBe(204)
+      const late = await approve(clientId, LOOPBACK, userId, approvedAt)
+
+      expect((await exchange(clientId, late)).status).toBe(400)
+      expect(await list()).toEqual([])
       await expectWorks(clientId, await signIn(clientId))
     })
 
@@ -504,6 +522,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
           grantId,
           scope: 'mcp',
           resource: resourceUrl(),
+          approvedAt: new Date(),
         })
 
       expect((await refresh(clientId, await late())).status).toBe(400)

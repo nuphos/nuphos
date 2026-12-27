@@ -258,7 +258,7 @@ export async function endConnection(userId: string, clientId: string): Promise<b
 
 /**
  * Ends every connection the user has, for "sign out everywhere". Access tokens
- * without a grant are refused by their `iat` (routes/mcp.ts).
+ * without a grant are refused by their `auth_time` (routes/mcp.ts).
  */
 export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
   const now = new Date()
