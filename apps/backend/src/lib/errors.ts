@@ -45,7 +45,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
     captureHttpError(err, c, err.status, err.code)
     // A WebSocket client sees the status and headers of a refused handshake, never its body.
     if (c.req.header('upgrade'))
-      c.header('x-nuphos-refusal', encodeURIComponent(err.message.slice(0, 500).toWellFormed()))
+      c.header('x-nuphos-refusal', encodeURIComponent(err.message.slice(0, 300).toWellFormed()))
 
     return c.json(
       {

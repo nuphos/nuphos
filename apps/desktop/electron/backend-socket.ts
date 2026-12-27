@@ -1,6 +1,7 @@
 import { subscribe } from 'node:diagnostics_channel'
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { unescape } from 'node:querystring'
 
 import { ProxyAgent, Socks5ProxyAgent } from 'undici'
 
@@ -45,7 +46,7 @@ subscribe('undici:request:headers', (message) => {
 
   refusals.set(dialed, {
     status: response.statusCode,
-    ...(named >= 0 && { reason: decodeURIComponent(headers[named + 1] ?? '') }),
+    ...(named >= 0 && { reason: unescape(headers[named + 1] ?? '') }),
   })
 })
 

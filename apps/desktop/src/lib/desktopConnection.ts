@@ -24,7 +24,7 @@ export function refusalMessage(status: number | undefined, reason?: string): str
   if (status === 403 || status === 404) return t('This desktop isn’t available to you right now.')
   if (status === 409)
     return (
-      reason ??
+      reason ||
       t(
         'The computer couldn’t open its screen. Check that it’s online, and on a Mac that Nuphos has Screen Recording and Accessibility.',
       )

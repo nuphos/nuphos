@@ -205,8 +205,17 @@ test('a host that refuses to open on connecting says why instead of answering no
   await expect(
     runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
   ).rejects.toMatchObject({ status: 409, message: 'Screen Recording is not allowed yet' })
-  // A Mac still lists the session for three minutes after its last viewer, with no screen behind it.
+  // A pool desktop the host still lists connects: it can be running though its panel is not.
   await presence.put('owner', 'box', { conn: 'conn', status, seenAt: Date.now() })
+  expect(
+    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).toMatchObject({ sessionId: 'chat', display: 2 })
+  // A Mac still lists the session for three minutes after its last viewer, with no screen behind it.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, ownScreen: true },
+    seenAt: Date.now(),
+  })
   await expect(
     runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
   ).rejects.toMatchObject({ status: 409, message: 'Screen Recording is not allowed yet' })
