@@ -23,9 +23,10 @@ function invalid(reason: string): never {
 // anywhere. Its keyword and entropy rules match ordinary prose, code, links and
 // compressed bytes, so text instead refuses a secret keyword followed by a
 // key-shaped value (20+ characters, letters and digits).
+// The lookbehind starts one attempt per word.
 const KEYED_VALUE =
   // eslint-disable-next-line sonarjs/regex-complexity -- key names mirror the scanner's assignment rule
-  /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth)[\w-]*["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
+  /(?<![\w-])(?=[\w-]*?(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth))[\w-]+["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
 
 const secretBearing = () => invalid('secret-bearing content; remove credentials and export again')
 
