@@ -515,7 +515,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
   test('a sign-in approved while the disconnect is still running keeps working', async () => {
     const clientId = await register()
     const before = await signIn(clientId)
-    const { deleteMany } = Collection.prototype
+    const deleteMany = Reflect.get(Collection.prototype, 'deleteMany') as Collection['deleteMany']
     let again: Promise<{ tokens: Tokens; pending: string }> | undefined
     const signInAgain = async () => {
       await Bun.sleep(5)
@@ -527,7 +527,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
       this: Collection,
       ...args
     ) {
-      await (again ??= signInAgain())
+      again ??= signInAgain()
+      await again
 
       return deleteMany.apply(this, args)
     })
