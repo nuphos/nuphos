@@ -123,6 +123,41 @@ export const computersPageScenarios: Scenario[] = [
     },
   },
   {
+    // #7735: the card's Details button opens every runtime of the computer, grouped by CLI.
+    name: 'a computer card opens a detail dialog that lists its runtimes',
+    run: async (page, stack) => {
+      const goOffline = await laptopOnline(stack, {
+        box: 'Build Box',
+        diskPercent: 46,
+        agentInstances: true,
+        instances: SEVEN,
+      })
+
+      try {
+        await openComputers(page)
+        const card = await deskCard(page, 'Build Box')
+
+        await card.getByRole('button', { name: 'Details', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: 'Build Box' })
+
+        await dialog.waitFor()
+        await dialog.getByText('E2E runtime 7', { exact: true }).waitFor()
+        await page.waitForTimeout(1_000)
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme })
+          await page.waitForTimeout(500)
+          await page.screenshot({ path: join(artifacts, `computer-details-${scheme}.png`) })
+        }
+        await page.emulateMedia({ colorScheme: null })
+        await dialog.getByRole('button', { name: /^Close/u }).click()
+        await dialog.waitFor({ state: 'hidden' })
+        await page.getByText('Back to app', { exact: true }).click()
+      } finally {
+        goOffline()
+      }
+    },
+  },
+  {
     // #3786: "2 items" beside the search counted the runtimes below the fold, not the computers.
     name: 'the Computers page search says it searches runtimes, whole at any width, and finds one',
     run: async (page) => {

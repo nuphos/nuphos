@@ -21,6 +21,7 @@ function sampler(read: () => Promise<unknown>, readTookMs = 0) {
     codebuddy: freshAgent(),
     minimax: freshAgent(),
     copilot: freshAgent(),
+    omp: freshAgent(),
     custom: freshAgent(),
   }
 
