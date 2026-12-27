@@ -520,3 +520,179 @@ test('provider keys are redacted from what a tool answered before it is sealed',
     'id=[REDACTED:aws-access-key-id]',
   )
 })
+
+/** Every text in `value` opened, as the app opens a conversation. */
+const reopen = (value: unknown) =>
+  JSON.parse(JSON.stringify(value), (key, one: unknown) =>
+    typeof one === 'string'
+      ? openField(
+          () => KEY,
+          key === 'title' ? { ...place(), kind: 'title', field: 'title' } : place(),
+          one,
+        )
+      : one,
+  ) as unknown
+const session = (fields: object) => ({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId: 's1', update: fields },
+})
+const WORDS = /Friday|launch\.log|Mateo/
+
+test('what a tool is given leaves sealed, but for the chat it acts on and the tool a wrapper names', async () => {
+  const { out, reply, ask } = setup()
+  const given = [
+    { channelId: 'chat-1', text: 'ships on Friday', limit: 5, reply: true },
+    {
+      server: 'nuphos-tools',
+      tool: 'channel_post',
+      arguments: { channelId: 'chat-1', text: 'on Friday' },
+    },
+    { ServerName: 'nuphos-tools', ToolName: 'todos', Arguments: { title: 'Friday' } },
+    // A name's place is no way out for words, and an answer kept under its question is text whole.
+    { channelId: 'ask Mateo', server: 'on Friday' },
+    { answers: { 'Does Mateo ship on Friday?': 'yes' } },
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const rawInput of given)
+    reply(session({ sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other', rawInput }))
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  const left = out.map((frame) => (update(frame) as any).rawInput)
+
+  assert.equal(left[0].channelId, 'chat-1')
+  assert.deepEqual([left[0].limit, left[0].reply], [5, true])
+  assert.deepEqual([left[1].server, left[1].tool], ['nuphos-tools', 'channel_post'])
+  assert.equal(left[1].arguments.channelId, 'chat-1')
+  assert.deepEqual([left[2].ServerName, left[2].ToolName], ['nuphos-tools', 'todos'])
+  assert.deepEqual(reopen(left.slice(0, 4)), given.slice(0, 4))
+  assert.deepEqual(JSON.parse((reopen(left[4]) as any).answers), given[4]!.answers)
+})
+
+test('an approval request leaves with its call sealed and its options by their kinds', async () => {
+  const { out, reply, ask } = setup()
+  const rawInput = { command: 'tail launch.log', description: 'Watch the launch' }
+
+  await ask(prompt(seal('go')))
+  reply({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'session/request_permission',
+    params: {
+      sessionId: 's1',
+      toolCall: { toolCallId: 't', title: 'tail launch.log', kind: 'execute', rawInput },
+      options: [
+        { optionId: 'allow', kind: 'allow_once', name: 'Allow' },
+        { optionId: 'always', kind: 'allow_always', name: 'Always allow tail launch.log' },
+      ],
+    },
+  })
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  const { id, params } = out[0] as any
+
+  assert.equal(id, 5)
+  assert.equal(params.toolCall.title, 'execute')
+  assert.deepEqual(reopen(params.toolCall.rawInput), rawInput)
+  assert.deepEqual(params.options, [
+    { optionId: 'allow', kind: 'allow_once', name: 'allow_once' },
+    { optionId: 'always', kind: 'allow_always', name: 'allow_always' },
+  ])
+})
+
+test('of any other update only what the server reads leaves', async () => {
+  const { out, reply, ask } = setup()
+  const timing = { 'ai.nuphos/turnTiming': { startedAt: 1 } }
+
+  await ask(prompt(seal('go')))
+  reply(session({ sessionUpdate: 'plan', entries: [{ content: 'Ask Mateo', status: 'pending' }] }))
+  reply(
+    session({
+      sessionUpdate: 'async_task_update',
+      asyncTaskId: 'a',
+      state: 'running',
+      name: 'tail launch.log',
+    }),
+  )
+  reply(
+    session({
+      sessionUpdate: 'session_info_update',
+      title: 'Ships on Friday',
+      _meta: {
+        ...timing,
+        'ai.nuphos/promptSuggestion': { suggestion: 'Ask Mateo' },
+        codex: { threadStatus: { type: 'idle' }, error: { willRetry: true, message: 'on Friday' } },
+      },
+    }),
+  )
+  reply(session({ sessionUpdate: 'usage_update', used: 5, size: 9 }))
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    reopen(out),
+    [
+      { sessionUpdate: 'plan' },
+      { sessionUpdate: 'async_task_update', asyncTaskId: 'a', state: 'running' },
+      {
+        sessionUpdate: 'session_info_update',
+        _meta: {
+          ...timing,
+          'ai.nuphos/promptSuggestion': { suggestion: 'Ask Mateo' },
+          codex: { threadStatus: { type: 'idle' }, error: { willRetry: true } },
+        },
+      },
+      { sessionUpdate: 'usage_update', used: 5, size: 9 },
+    ].map(session),
+  )
+})
+
+test('a runtime state leaves with its plan step, terminal output and requests sealed', async () => {
+  const { out, reply, ask } = setup()
+  const terminal = { terminalId: 'x', status: 'running' }
+  const state = {
+    state: 'active',
+    phase: 'plan',
+    label: 'Ask Mateo',
+    tools: [
+      {
+        id: 't',
+        title: 'Bash',
+        kind: 'execute',
+        terminal: { ...terminal, output: `Friday ${JWT}` },
+      },
+      // More than a sealed state has room for: the server keeps the end, and so does this.
+      {
+        id: 'u',
+        title: 'Bash',
+        kind: 'execute',
+        terminal: { ...terminal, output: '€'.repeat(90_000) },
+      },
+    ],
+    requests: [
+      {
+        waitId: 'w',
+        kind: 'agent-permission',
+        toolCall: { title: 'Bash', input: { command: 'cat launch.log' } },
+      },
+    ],
+  }
+
+  await ask(prompt(seal('go')))
+  reply(session({ sessionUpdate: 'runtime_state', snapshot: state }))
+  reply(
+    session({
+      sessionUpdate: 'runtime_state',
+      snapshot: { phase: 'tool', label: 'Running a tool' },
+    }),
+  )
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  const { snapshot } = update(out[0]) as any
+  const opened = reopen(snapshot) as typeof state
+
+  assert.equal(opened.label, 'Ask Mateo')
+  assert.equal(opened.tools[0]!.terminal.output, 'Friday [REDACTED:jwt]')
+  assert.match(opened.tools[1]!.terminal.output, /^€{16666}$/)
+  assert.deepEqual(opened.requests[0]!.toolCall, {
+    title: 'other',
+    input: { command: 'cat launch.log' },
+  })
+  assert.deepEqual((update(out[1]) as any).snapshot, { phase: 'tool', label: 'Running a tool' })
+})

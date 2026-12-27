@@ -9,11 +9,11 @@
 
 import { SEALED, envelopes, openField, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
-import { chunkShape, parse, retitled, stateRetitled } from './turn-frames.ts'
+import { chunkShape, frameSealed, parse, stateSealed } from './turn-frames.ts'
 import { ended, heldReply } from './turn-reply.ts'
+import { at, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
-import type { Place } from './envelope.ts'
 import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
@@ -39,12 +39,6 @@ type Turns = {
 
 /** Requests whose answer is a runtime state, which names the session's tools. */
 const STATE = new Set(['_openab/session/state', '_openab/session/requests'])
-const at = ({ teamId, conversationId }: Bound): Place => ({
-  teamId,
-  kind: 'message',
-  recordId: conversationId,
-  field: 'text',
-})
 
 /**
  * Every envelope in the prompt's text blocks opened for `bound`'s conversation; throws otherwise.
@@ -246,7 +240,7 @@ function sealedSocket(
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }
 
-  /** Any frame but a reply chunk, after what is held; a sealed turn's goes by its tools' kinds. */
+  /** Any frame but a reply chunk, after what is held; a sealed turn's leaves sealed. */
   function passed(event: SocketEvent, found?: { message: Rpc; turn: Bound }) {
     replies.forEach((reply) => reply.release())
     if (found) {
@@ -255,17 +249,19 @@ function sealedSocket(
 
       replies.get(String(sessionId))?.before(ended(update?.snapshot))
 
-      return deliver(retitled(steering(message, turn), turn, at(turn)))
+      return deliver(frameSealed(steering(message, turn), sealer(turn)))
     }
     const answer = asked.size ? parse(String(event.data)) : undefined
     const request = answer && asked.get(answer.id)
 
-    if (request) {
+    const turn = request && bound.get(request.sessionId)
+
+    if (request && turn) {
       const isState = STATE.has(request.method)
 
       asked.delete(answer.id)
       replies.get(request.sessionId)?.before(!isState || ended(answer.result))
-      if (isState) return deliver({ ...answer, result: stateRetitled(answer.result) })
+      if (isState) return deliver({ ...answer, result: stateSealed(answer.result, sealer(turn)) })
     }
     listeners.forEach((listener) => listener(event))
   }

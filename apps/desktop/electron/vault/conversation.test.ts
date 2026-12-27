@@ -112,7 +112,7 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   )
 })
 
-test('what a tool answered is sealed again when its message is sent back or uploaded', async () => {
+test('what a tool was given and answered is sealed again when its message is sent back or uploaded', async () => {
   const answers = [
     {
       id: 'm3',
@@ -122,12 +122,19 @@ test('what a tool answered is sealed again when its message is sent back or uplo
           type: 'tool-channel_read',
           toolCallId: 't1',
           state: 'output-available',
+          input: { channelId: 'chat-1', query: 'words from Ann' },
           output: {
             content: [{ type: 'text', text: 'from the chat' }],
             structuredContent: { title: 'the chat', posts: [{ text: 'from Ann' }], count: 1 },
           },
         },
-        { type: 'tool', toolName: 'Bash', toolCallId: 't2', output: 'printed by a command' },
+        {
+          type: 'tool',
+          toolName: 'Bash',
+          toolCallId: 't2',
+          input: { command: 'cat no such file' },
+          output: 'printed by a command',
+        },
         {
           type: 'dynamic-tool',
           toolCallId: 't3',
@@ -147,6 +154,7 @@ test('what a tool answered is sealed again when its message is sent back or uplo
     // Its shape stays readable, as when the tool's own turn sealed it.
     assert.match(wire, /"content":\[\{"type":"text"/)
     assert.match(wire, /"count":1/)
+    assert.match(wire, /"channelId":"chat-1"/)
     assert.deepEqual(await openConversation(TEAM, SESSION, sent), answers)
   }
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)

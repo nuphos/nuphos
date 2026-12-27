@@ -1,15 +1,15 @@
 // The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). What a tool
-// answered leaves sealed. A tool's title, its description and its terminal's command can quote
-// what the agent was asked, so they go by the tool's kind instead, wherever the runtime names
-// them: a tool call, an approval request, and the runtime state it pushes or is asked for.
+// was given and answered leaves sealed. A tool's title, its description and its terminal's
+// command can quote what the agent was asked, so they go by the tool's kind instead, wherever
+// the runtime names them: a tool call, an approval request, and the runtime state it pushes or
+// is asked for. Of any other update only what the server reads leaves.
 
-import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
+import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import { sealField } from './envelope.ts'
+import { answered, given, record } from './turn-seal.ts'
 
-import type { Place } from './envelope.ts'
+import type { Fields, Seal } from './turn-seal.ts'
 
-export type Fields = Record<string, unknown>
 type Update = {
   sessionUpdate?: unknown
   content?: { text?: unknown }
@@ -25,8 +25,6 @@ type Params = {
   _meta?: Fields
   [field: string]: unknown
 }
-/** Seals one text of a tool's answer; `key` is the field that holds it. */
-export type Seal = (text: string, key: string) => string
 export type Rpc = { id?: unknown; method?: string; params?: Params; [field: string]: unknown }
 
 const CHUNKS = new Set(['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk'])
@@ -53,31 +51,12 @@ export function chunkShape(message: Rpc): string | undefined {
   return JSON.stringify({ ...message, params: { ...params, update: blank } })
 }
 
-export const record = (value: unknown): Fields | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
-
 function titled<T>(call: T): T {
   const fields = record(call)
 
   if (!fields || typeof fields.title !== 'string') return call
 
   return { ...fields, title: typeof fields.kind === 'string' ? fields.kind : 'other' } as T
-}
-
-function tool(value: unknown) {
-  const fields = record(titled(value))
-
-  if (!fields) return value
-  const { description: _description, terminal, ...rest } = fields
-  const { command: _command, ...shell } = record(terminal) ?? {}
-
-  return terminal ? { ...rest, terminal: shell } : rest
-}
-
-const request = (value: unknown) => {
-  const fields = record(value)
-
-  return fields?.toolCall ? { ...fields, toolCall: titled(fields.toolCall) } : value
 }
 
 /** A background task's name is the command it runs. */
@@ -97,87 +76,153 @@ function each(value: unknown, change: (one: unknown) => unknown) {
     : value
 }
 
-/** A runtime state, pushed or asked for, or a request list: its tools go by their kinds. */
-export function stateRetitled(value: unknown): unknown {
-  const fields = record(value)
+/** The fields of `value` that are named, when it is one. */
+function only(value: unknown, ...names: string[]): Fields {
+  const fields = record(value) ?? {}
 
-  if (!fields) return value
-  const { tools, requests, asyncTasks } = fields
-
-  return {
-    ...fields,
-    ...(tools !== undefined && { tools: each(tools, tool) }),
-    ...(requests !== undefined && { requests: each(requests, request) }),
-    ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
-  }
+  return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
 }
 
-/** The words a tool's answer is read by before it is opened. They say nothing of what it holds. */
-const SHAPE = new Set([
-  'type:text',
-  'type:content',
-  'type:diff',
-  'ai.nuphos/toolPresentation:runtime',
-])
-
-/** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
-export function answered(value: unknown, seal: Seal, key = ''): unknown {
-  if (typeof value === 'string')
-    return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
-  if (Array.isArray(value)) return value.map((item) => answered(item, seal))
-  const fields = record(value)
-
-  return fields
-    ? Object.fromEntries(Object.entries(fields).map(([k, one]) => [k, answered(one, seal, k)]))
-    : value
-}
-
-/** A tool call's update with its answer sealed. Claude Code repeats it in `_meta`, for no reader. */
-function sealedAnswer(update: Update, seal: Seal): Update {
-  const { content, rawOutput, _meta } = update
-  const { toolResponse: _repeated, ...claudeCode } = record(record(_meta)?.claudeCode) ?? {}
+/** A tool call, or an approval's: its texts sealed, its title its kind, and what no reader needs left out. */
+function call(value: unknown, seal: Seal): Fields {
+  const fields = only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status')
+  const { content, rawInput, rawOutput, _meta } = record(value) ?? {}
+  const claudeCode = record(_meta)?.claudeCode
 
   return {
-    ...update,
+    ...titled(fields),
     ...(Array.isArray(content) && {
       // A terminal block only names its terminal.
       content: content.map((block: unknown) =>
         record(block)?.type === 'terminal' ? block : answered(block, seal),
       ),
     }),
+    ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }),
     ...(rawOutput !== undefined && { rawOutput: answered(rawOutput, seal) }),
-    ...(_repeated !== undefined && { _meta: { ...record(_meta), claudeCode } }),
-  } as Update
+    ...(claudeCode !== undefined && {
+      _meta: { claudeCode: only(claudeCode, 'toolName', 'parentToolUseId', 'subagent') },
+    }),
+  }
 }
 
-/** A frame of a sealed turn with every tool it names going by its kind, and its answer sealed. */
-export function retitled(
-  message: Rpc,
-  { key, version }: { key: Buffer; version: number },
-  at: Place,
-): Rpc {
+/** The end of a terminal's output that still fits the server's limit once sealed. */
+function endOf(output: string, terminals: number) {
+  const bytes = Buffer.from(output)
+  let start = Math.max(0, bytes.length - Math.floor(200_000 / Math.max(terminals, 4)))
+
+  // Never from inside a character.
+  while (((bytes[start] ?? 0) & 0xc0) === 0x80) start++
+
+  return bytes.toString('utf-8', start)
+}
+
+function tool(value: unknown, seal: Seal, terminals: number) {
+  const fields = record(titled(value))
+
+  if (!fields) return value
+  const { description: _description, terminal, ...rest } = fields
+  const { command: _command, output, ...shell } = record(terminal) ?? {}
+  const end = typeof output === 'string' && output !== '' ? endOf(redacted(output), terminals) : ''
+
+  return terminal
+    ? { ...rest, terminal: { ...shell, ...(end && { output: seal(end, '') }) } }
+    : rest
+}
+
+function request(value: unknown, seal: Seal) {
+  const fields = record(value)
+  const { input, ...asked } = record(fields?.toolCall) ?? {}
+
+  return fields?.toolCall
+    ? {
+        ...fields,
+        toolCall: { ...titled(asked), ...(input !== undefined && { input: given(input, seal) }) },
+      }
+    : value
+}
+
+/** A runtime state, pushed or asked for, or a request list: its tools go by their kinds. */
+export function stateSealed(value: unknown, seal: Seal): unknown {
+  const fields = record(value)
+
+  if (!fields) return value
+  const { tools, requests, asyncTasks, phase, label } = fields
+  const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
+
+  return {
+    ...fields,
+    // A plan's label is its current step, in the agent's words; any other is the runtime's own.
+    ...(phase === 'plan' && { label: answered(label, seal) }),
+    ...(tools !== undefined && { tools: each(tools, (one) => tool(one, seal, terminals)) }),
+    ...(requests !== undefined && { requests: each(requests, (one) => request(one, seal)) }),
+    ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
+  }
+}
+
+/** Updates that hold no conversation text, or whose text is sealed before it gets here. */
+const WHOLE = new Set([
+  'config_option_update',
+  'openab_session_interrupted',
+  'steering_message',
+  'turn_usage',
+  'usage_update',
+])
+
+/** What the server reads of a session's own news, with the next prompt it suggests sealed. */
+function news(meta: unknown, seal: Seal) {
+  const fields = only(meta, 'ai.nuphos/turnTiming', 'ai.nuphos/sessionState')
+  const suggested = record(record(meta)?.['ai.nuphos/promptSuggestion'])?.suggestion
+  const codex = record(record(meta)?.codex)
+
+  return {
+    ...fields,
+    ...(typeof suggested === 'string' && {
+      'ai.nuphos/promptSuggestion': { suggestion: answered(suggested, seal) },
+    }),
+    ...(codex && {
+      codex: {
+        threadStatus: only(codex.threadStatus, 'type'),
+        error: only(codex.error, 'willRetry'),
+      },
+    }),
+  }
+}
+
+function updateSealed(update: Update, seal: Seal): Update {
+  const kind = String(update.sessionUpdate)
+
+  if (WHOLE.has(kind)) return update
+  if (kind.startsWith('tool_call')) return call(update, seal)
+  if (kind === 'runtime_state')
+    return { sessionUpdate: kind, snapshot: stateSealed(update.snapshot, seal) }
+  if (kind === 'session_info_update')
+    return { sessionUpdate: kind, _meta: news(update._meta, seal) }
+
+  // A background task goes without its name; anything else, such as a plan, as its kind alone.
+  return only(update, 'sessionUpdate', 'asyncTaskId', 'toolCallId', 'state')
+}
+
+/** A frame of a sealed turn with what it says of the agent's work sealed or left out. */
+export function frameSealed(message: Rpc, seal: Seal): Rpc {
   const { params = {} } = message
-  const { update } = params
-  const kind = String(update?.sessionUpdate)
-  // Clients open a `title` as a title, and any other text as the conversation's.
-  const seal: Seal = (text, field) =>
-    sealField(
-      key,
-      version,
-      field === 'title' ? { ...at, kind: 'title', field } : at,
-      redactTokenShapesSync(text),
-    )
+  const { update, options, toolCall } = params
 
   if (message.method === 'session/request_permission')
-    return { ...message, params: { ...params, toolCall: titled(params.toolCall) } }
-  if (message.method !== 'session/update' || !update) return message
-  if (kind.startsWith('tool_call'))
-    return { ...message, params: { ...params, update: titled(sealedAnswer(update, seal)) } }
-  if (kind === 'runtime_state')
     return {
       ...message,
-      params: { ...params, update: { ...update, snapshot: stateRetitled(update.snapshot) } },
+      params: {
+        ...params,
+        toolCall: call(toolCall, seal),
+        // An option can quote the command it allows; the server picks one by its kind or id.
+        ...(Array.isArray(options) && {
+          options: options.map((one: unknown) => ({
+            ...only(one, 'optionId', 'kind'),
+            name: String(record(one)?.kind),
+          })),
+        }),
+      },
     }
+  if (message.method !== 'session/update' || !update) return message
 
-  return message
+  return { ...message, params: { ...params, update: updateSealed(update, seal) } }
 }

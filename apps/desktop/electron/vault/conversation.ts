@@ -10,10 +10,10 @@ import { atlasErrorInfo } from '../atlas/error.ts'
 
 import { SEALED, UNREADABLE, envelopes, openField, openRuns, sealField } from './envelope.ts'
 import { teamKeys } from './team.ts'
-import { answered } from './turn-frames.ts'
+import { answered, given } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
-import type { Seal } from './turn-frames.ts'
+import type { Seal } from './turn-seal.ts'
 
 const place = (teamId: string, sessionId: string, key?: string): Place =>
   key === 'title'
@@ -106,13 +106,14 @@ export async function sealTranscript<M>(
 
 /**
  * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * answered, as the computer that ran the tool sealed it.
+ * was given and answered, as the computer that ran the tool sealed it.
  */
 function sealPart(part: unknown, seal: Seal) {
-  const { type, text, data, output, errorText } = part as {
+  const { type, text, data, input, output, errorText } = part as {
     type?: unknown
     text?: unknown
     data?: { text?: unknown }
+    input?: unknown
     output?: unknown
     errorText?: unknown
   }
@@ -121,9 +122,10 @@ function sealPart(part: unknown, seal: Seal) {
     return { ...(part as object), text: seal(text, 'text') }
   if (type === 'data-steering' && typeof data?.text === 'string')
     return { ...(part as object), data: { ...data, text: seal(data.text, 'text') } }
-  if (output !== undefined || errorText !== undefined)
+  if (input !== undefined || output !== undefined || errorText !== undefined)
     return {
       ...(part as object),
+      ...(input !== undefined && { input: given(input, seal) }),
       ...(output !== undefined && { output: answered(output, seal) }),
       ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
     }
