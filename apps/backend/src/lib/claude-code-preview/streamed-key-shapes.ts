@@ -4,7 +4,7 @@ import { withoutHidden } from '@/lib/secrets/scan-view'
 
 import { commonPrefix } from './text-owners'
 
-import type { ShapesInText } from '@/lib/secrets/nuphos-rule'
+import type { ShapesInText } from '@/lib/secrets/shapes-in-text'
 import type { SecretFinding } from '@/lib/secrets/scan-merge'
 
 // Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.

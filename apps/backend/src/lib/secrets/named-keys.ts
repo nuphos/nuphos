@@ -11,21 +11,33 @@ const NAMED_JWT: Shape = {
     /(?<=_)(?<!ghs_\d{1,20}_)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
 }
 
-/**
- * `shapes` as they look after a name. They are looked for on their own, so a key that begins
- * earlier does not take the start of one that is found without them.
- */
-export function namedShapes(shapes: Shape[]): Shape[] {
-  const named = shapes.flatMap(({ kind, pattern, group }) => {
-    const joined = afterName(pattern)
+/** Finds `shapes` after a name in a text. */
+export function namedKeys(shapes: Shape[]): (text: string) => { kind: string; range: Range }[] {
+  const joined = shapes.flatMap(({ kind, pattern, group }) => {
+    const named = afterName(pattern)
 
-    return joined ? [{ kind, pattern: joined, group }] : []
+    return named ? [{ kind, pattern: named, group }] : []
+  })
+  // They are looked for on their own, so a key that begins earlier does not take the start of one
+  // that is found without them.
+  const named = [NAMED_JWT, ...joined]
+  // Whether there is one at all, asked first: most text has none.
+  const any = ['', 'i'].map((flags) => {
+    const sources = named
+      .filter(({ pattern }) => pattern.ignoreCase === (flags === 'i'))
+      .map(({ pattern }) => pattern.source.replace('(?<=_)', ''))
+
+    return new RegExp(`_(?:${sources.join('|')})`, flags)
   })
 
-  return [NAMED_JWT, ...named]
-}
+  return (text) => {
+    if (!any.some((pattern) => pattern.test(text))) return []
 
-/** Keys after a name. One without a capital or a digit is a name itself: `test_npm_install_...`. */
-export function namedRanges(text: string, shape: Shape): Range[] {
-  return shapeRanges(text, shape).filter(([start, end]) => /[A-Z0-9]/.test(text.slice(start, end)))
+    return named.flatMap((shape) =>
+      shapeRanges(text, shape)
+        // One without a capital or a digit is a name itself: `test_npm_install_...`.
+        .filter(([start, end]) => /[A-Z0-9]/.test(text.slice(start, end)))
+        .map((range) => ({ kind: shape.kind, range })),
+    )
+  }
 }

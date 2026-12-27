@@ -10,7 +10,7 @@ import type { PreviewTextMetadata } from './preview-agent-update'
 import type { TextStream } from './fail-closed-text'
 import type { FoundKey, KeyShapeReader } from './streamed-key-shapes'
 import type { EmitText } from './text-owners'
-import type { ShapesInText } from '@/lib/secrets/nuphos-rule'
+import type { ShapesInText } from '@/lib/secrets/shapes-in-text'
 
 // How far the reading without terminal codes may stay behind. Codes have no bound of their own.
 const MAX_BEHIND = 65_536
@@ -172,7 +172,7 @@ const READINGS = [false, true]
 function keyShapes(emit: EmitText, joined: boolean[]): TextStream {
   const owners = textOwners(emit)
   // What the readings find alike in one piece. It holds the text, so it is emptied after each.
-  const shapesIn: ShapesInText = new Map()
+  const shapesIn: ShapesInText = { found: new Map(), starts: new Map(), arriving: new Map() }
   const readings = joined.map((one) => keyReading(one, shapesIn))
   let messageId: string | undefined
   let waiting = ''
@@ -199,7 +199,9 @@ function keyShapes(emit: EmitText, joined: boolean[]): TextStream {
       .join('')
 
   const show = () => {
-    shapesIn.clear()
+    shapesIn.found.clear()
+    shapesIn.starts.clear()
+    shapesIn.arriving.clear()
     // One by one: a call takes only so many arguments.
     for (const reading of readings) for (const key of reading.take()) keys.push(key)
     let end = Math.min(...readings.map((reading) => reading.decided()))

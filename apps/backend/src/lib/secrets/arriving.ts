@@ -3,33 +3,39 @@
 
 import { endsSealed } from '@/lib/identity/encryption'
 
+import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem'
 import { ARRIVING_TOKENS } from './nuphos-rule'
 import { findTokenShapesSync, replaceFindings } from './scan'
 import { mergeFindings } from './scan-merge'
 import { scanView, shortenBlanks, withoutHidden } from './scan-view'
 import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
 
-import type { ShapesInText } from './nuphos-rule'
-import type { SecretFinding } from './scan-merge'
 import type { ScanView } from './scan-view'
+import type { ArrivingText, ShapesInText } from './shapes-in-text'
 
 /** How much shown text a scan needs back: a key's name and what stands between it and the value. */
 const SHOWN_CHARS = 64
 // Far above a real key. A longer run is not waited for, so the cost of re-reading it is bounded.
 const MAX_TOKEN_CHARS = 8192
-const MAX_PEM_CHARS = 16_384
 // How far in front of a token's own characters its opening may begin. A longer opening is made of
 // those characters itself, so it is found all the same.
 const OPENING_CHARS = 12
 
 type Ending = {
   /** What the token goes on with, up to the end of the text. */
-  char: RegExp
+  char: ReturnType<typeof charsIn>
   pattern: RegExp
   /** How far in front of those characters the token may begin. */
   back: number
   /** What may stand between the token and what it is known by, however long. */
   gap?: RegExp
+}
+
+/** Tells the characters of `set`, all of them ASCII, without a pattern for each character. */
+function charsIn(set: RegExp) {
+  const has = Array.from({ length: 128 }, (_, code) => set.test(String.fromCharCode(code)))
+
+  return (code: number) => has[code] === true
 }
 
 const VALUE_NAMES = [
@@ -46,7 +52,7 @@ const NAMED_VALUE = atTokenStart(
   ),
 )
 const NAMED_ENDING: Ending = {
-  char: /[a-z0-9/+=]/i,
+  char: charsIn(/[a-z0-9/+=]/i),
   gap: /[\s=:"'\\]/,
   pattern: NAMED_VALUE,
   back: SHOWN_CHARS,
@@ -56,7 +62,7 @@ const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.bo
   const sources = ARRIVING_TOKENS.filter((token) => token.body === body).map(({ source }) => source)
   const pattern = new RegExp(`(?:${Array.from(new Set(sources)).join('|')})$`, 'gu')
 
-  return { char: new RegExp(body), pattern: atTokenStart(pattern), back: OPENING_CHARS }
+  return { char: charsIn(new RegExp(body)), pattern: atTokenStart(pattern), back: OPENING_CHARS }
 })
 // The same tokens joined by an underscore to a name in front of them.
 const NAMED_ENDINGS = TOKEN_ENDINGS.flatMap((ending) => {
@@ -82,77 +88,54 @@ const NAME_SO_FAR = atTokenStart(
     'gi',
   ),
 )
-const PEM_BEGIN = '-----BEGIN '
-// Far above a real label such as `RSA `, so a run of capitals is not waited for.
-const PEM_LABEL = '[A-Z0-9 ]{0,64}'
-const PEM_REST = `${PEM_LABEL}-{0,5}`
-// The dashes that close an END line do not open another block.
-const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], PEM_REST, 5)})$`)
-const PEM_HEADER = new RegExp(`^-----BEGIN ${PEM_LABEL}PRIVATE KEY-----`)
-const PEM_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/
-// The END line so far, or a field's name before its colon.
-const PEM_LAST = /^(?:-\w{0,4}|-{2,5}|-----E(?:ND?)?|-----END [A-Z0-9 ]*-{0,5})$/
-const PEM_FIELDS = /(?:Proc-Type|DEK-Info):[^\n\\]*/g
-// Line breaks, also written out, and what quotes or numbers the lines of a file.
-const PEM_BREAKS = /(?:\\[nrt]|[\s"',>|\\]|\b\d{1,4}[\t:|])+/
 
-const PEM_LINE = /^[A-Za-z0-9+/=]+$/
-// Words are not this long. Shorter lines are told from words by being all as long as the first.
-const LONG_LINE = 20
+/** Where `ending` may begin at the earliest, at the end of `text`. */
+function endingFrom(text: string, { char, back, gap }: Ending): number {
+  let run = text.length
 
-/** Whether `body` can be base64 lines so far: only the last one may be shorter, unlike words. */
-function readsAsPem(body: string): boolean {
-  const text = body.replace(PEM_FIELDS, '')
-  const dash = text.indexOf('-')
-  const end = dash < 0 ? text.length : dash
+  while (run > 0 && char(text.charCodeAt(run - 1))) run--
+  while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
 
-  if (dash >= 0 && !PEM_LAST.test(text.slice(dash))) return false
-  const lines = text.slice(0, end).split(PEM_BREAKS).filter(Boolean)
-  const width = lines[0]?.length ?? 0
-  const fits = (line: string) => line.length === width || Math.min(line.length, width) >= LONG_LINE
-
-  if (width < LONG_LINE && (lines.at(-1) ?? '').length > width) return false
-
-  return lines.slice(0, -1).every((line) => PEM_LINE.test(line) && fits(line))
-}
-
-function pemStart(text: string): number {
-  const at = text.lastIndexOf(PEM_BEGIN)
-  const header = at < 0 ? undefined : PEM_HEADER.exec(text.slice(at))?.[0]
-
-  if (header) {
-    const body = text.slice(at + header.length)
-
-    if (body.length <= MAX_PEM_CHARS && !PEM_END.test(body) && readsAsPem(body)) return at
-  }
-
-  return PEM_OPENING.exec(text)?.index ?? text.length
+  return Math.max(0, run - back)
 }
 
 /**
  * The match of `ending` at the end of `text`. It is looked for only where nothing but its own
  * characters follow, so a run that repeats an opening is not read again from each of them.
  */
-function endingIn(text: string, { char, pattern, back, gap }: Ending): RegExpExecArray | null {
-  let run = text.length
+function endingIn(text: string, ending: Ending): RegExpExecArray | null {
+  ending.pattern.lastIndex = endingFrom(text, ending)
 
-  while (run > 0 && char.test(text[run - 1] ?? '')) run--
-  while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
-  pattern.lastIndex = Math.max(0, run - back)
-
-  return pattern.exec(text)
+  return ending.pattern.exec(text)
 }
 
-/** Where a key that is not complete may begin at the end of `text`; text.length when none. */
-function arrivingStart(text: string, joined: boolean): number {
-  // Ciphertext may spell a key's first letters.
-  if (endsSealed(text)) return text.length
-  const start = Math.min(
+/** The same for an ending that follows an underscore, which is looked for first. */
+function namedEndingIn(text: string, ending: Ending): RegExpExecArray | null {
+  const from = endingFrom(text, ending)
+
+  if (!text.includes('_', Math.max(0, from - 1))) return null
+  ending.pattern.lastIndex = from
+
+  return ending.pattern.exec(text)
+}
+
+/** Where a key without a name in front of it may begin at the end of `text`. */
+function unjoinedStart(text: string): number {
+  return Math.min(
     ...TOKEN_ENDINGS.map((ending) => endingIn(text, ending)?.index ?? text.length),
     endingIn(text, NAMED_ENDING)?.indices?.[1]?.[0] ?? text.length,
   )
+}
+
+/** Where a key that is not complete may begin at the end of `text`; text.length when none. */
+function arrivingStart(text: string, joined: boolean, shapesIn?: ShapesInText): number {
+  // Ciphertext may spell a key's first letters.
+  if (endsSealed(text)) return text.length
+  const start = shapesIn?.starts.get(text) ?? unjoinedStart(text)
+
+  shapesIn?.starts.set(text, start)
   const named = joined ? NAMED_ENDINGS : []
-  const afterNames = named.map((ending) => endingIn(text, ending)?.index ?? text.length)
+  const afterNames = named.map((ending) => namedEndingIn(text, ending)?.index ?? text.length)
 
   return [start, ...afterNames]
     .filter((from) => text.length - from <= MAX_TOKEN_CHARS)
@@ -205,19 +188,6 @@ function escapeGoesOn(before: string, text: string): boolean {
   )
 }
 
-/** Whether `before` ends partway into a PEM block's first words and `text` goes on with them. */
-function pemGoesOn(before: string, text: string): boolean {
-  for (let length = 1; length < PEM_BEGIN.length; length++) {
-    const rest = PEM_BEGIN.slice(length)
-
-    const goesOn = rest.startsWith(text) || text.startsWith(rest)
-
-    if (goesOn && before.endsWith(PEM_BEGIN.slice(0, length))) return true
-  }
-
-  return false
-}
-
 /** Whether a key in `before`, or the value it names, may go on in `text`. */
 export function shapeGoesOn(
   before: string,
@@ -239,8 +209,13 @@ export function shapeGoesOn(
 }
 
 /** Where a key may begin in the view of `text` without invisible characters. */
-function arrivingInView(text: string, view: ScanView, joined: boolean): number {
-  const start = arrivingStart(view.text, joined)
+function arrivingInView(
+  text: string,
+  view: ScanView,
+  joined: boolean,
+  shapesIn?: ShapesInText,
+): number {
+  const start = arrivingStart(view.text, joined, shapesIn)
   // An empty range at the end of the view maps to the end of the text.
   const from = view.toOriginal([start, start])[0]
   // Invisible characters are not in the view, but they are held like any other.
@@ -258,16 +233,21 @@ export function redactArrivingShapes(
   text: string,
   joined: boolean,
   shapesIn?: ShapesInText,
-): {
-  text: string
-  pending: number
-  /** What was replaced, where it stands in the text as it came. */
-  keys: SecretFinding[]
-} {
+): ArrivingText {
+  // Only an underscore joins a key to a name, so without one both ways of reading find the same.
+  if (joined && text.includes('_')) return readArriving(text, true, shapesIn)
+  const read = shapesIn?.arriving.get(text) ?? readArriving(text, false, shapesIn)
+
+  shapesIn?.arriving.set(text, read)
+
+  return read
+}
+
+function readArriving(text: string, joined: boolean, shapesIn?: ShapesInText): ArrivingText {
   const view = scanView(text)
-  const start = arrivingStart(text, joined)
+  const start = arrivingStart(text, joined, shapesIn)
   // An invisible character may stand inside a key, or be all that parts it from a word.
-  let cut = Math.min(start, view ? arrivingInView(text, view, joined) : start)
+  let cut = Math.min(start, view ? arrivingInView(text, view, joined, shapesIn) : start)
   const keys = findTokenShapesSync(text, joined, shapesIn)
   const covering = keys.find(({ range: [from, to] }) => from < cut && cut < to)
 

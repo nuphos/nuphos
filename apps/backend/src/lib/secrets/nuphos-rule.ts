@@ -11,10 +11,11 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy'
-import { namedRanges, namedShapes } from './named-keys'
+import { namedKeys } from './named-keys'
 import { PROVIDER_SHAPES } from './provider-shapes'
 import { arriving, atTokenStart, shapeRanges } from './token-start'
 
+import type { NuphosFinding, ShapesInText } from './shapes-in-text'
 import type { Range, Shape, TokenShape } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
@@ -27,11 +28,9 @@ export type NuphosRuleOptions = {
   pemHeaders?: boolean
   /** Leave out keys joined to a name in front of them. */
   unjoined?: boolean
-  /** Remembers the token shapes found in a text, for one that is read with and without names. */
+  /** Remembers what was found in a text, for one that is read with and without names. */
   shapesIn?: ShapesInText
 }
-
-export type ShapesInText = Map<string, NuphosFinding[]>
 
 const messages = {
   SECRET: {
@@ -152,7 +151,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   ...PROVIDER_SHAPES,
 ]
 
-const NAMED_KEYS = namedShapes(TOKEN_SHAPES)
+const namedKeysIn = namedKeys(TOKEN_SHAPES)
 
 /** How each token shape ends a text it is still arriving in. */
 export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ?? [])
@@ -244,8 +243,6 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
-export type NuphosFinding = { kind: string; range: Range }
-
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
  * directly on whole inputs: secretlint drops duplicate messages by comparing
@@ -258,15 +255,13 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.contextual ? CONTEXTUAL : []),
   ]
   const findings =
-    options.shapesIn?.get(text) ??
+    options.shapesIn?.found.get(text) ??
     shapes.flatMap((shape) =>
       shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
     )
 
-  options.shapesIn?.set(text, findings)
-  const named = (options.unjoined ? [] : NAMED_KEYS).flatMap((shape) =>
-    namedRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-  )
+  options.shapesIn?.found.set(text, findings)
+  const named = options.unjoined ? [] : namedKeysIn(text)
 
   if (!options.contextual) return [...findings, ...named]
   // The sweep still reads a key together with its name: the name can be random too.

@@ -5,7 +5,7 @@ import { findTokenShapesSync } from '@/lib/secrets/scan'
 
 import { streamedKeyShapes } from './streamed-keys'
 
-import type { NuphosFinding, ShapesInText } from '@/lib/secrets/nuphos-rule'
+import type { NuphosFinding, ShapesInText } from '@/lib/secrets/shapes-in-text'
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
 // What may stand between two keys. The first letters of another key are among them.
@@ -158,7 +158,7 @@ test('both ways of reading a text find the same when they share what they have i
 
   for (let round = 0; round < 1_500; round++) {
     const text = joinedKeys(random)
-    const shapesIn: ShapesInText = new Map()
+    const shapesIn: ShapesInText = { found: new Map(), starts: new Map(), arriving: new Map() }
     const order = random.below(2) ? [true, false] : [false, true]
 
     for (const joined of [...order, ...order])

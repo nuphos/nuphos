@@ -11,8 +11,9 @@ import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { scanView } from './scan-view'
 
-import type { NuphosRuleOptions, ShapesInText } from './nuphos-rule'
+import type { NuphosRuleOptions } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
+import type { ShapesInText } from './shapes-in-text'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
 export { shannonEntropy } from './entropy'

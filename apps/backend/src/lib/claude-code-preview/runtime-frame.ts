@@ -41,21 +41,47 @@ function parseRedacted(safe: string, data: string): unknown {
   }
 }
 
+type Fields = Record<string, unknown>
+
+const fieldsOf = (value: unknown): Fields =>
+  typeof value === 'object' && value !== null ? (value as Fields) : {}
+
+const metaOf = (frame: unknown): Fields =>
+  fieldsOf(fieldsOf(fieldsOf(fieldsOf(frame).params).update)._meta)
+
+/**
+ * Puts the text of a command's live output back as it was sent. It may go on in the next frame,
+ * and `redactStreamedUpdates` reads it together with that.
+ */
+function keepLiveOutput(frame: unknown, sent: unknown) {
+  const kept = metaOf(frame)
+  const live = metaOf(sent)
+
+  for (const field of ['terminal_output', 'terminal_output_delta']) {
+    const { data } = fieldsOf(live[field])
+
+    if (typeof live[field] === 'string') kept[field] = live[field]
+    else if (typeof data === 'string') fieldsOf(kept[field]).data = data
+  }
+}
+
 /**
  * One frame from the runtime, which relays agent and terminal output, without backend tokens.
  * Streamed text stays as sent: redacted here, a token cut off by the end of a piece would lose the
- * beginning that identifies the rest of it. Its other fields are redacted like any other, also
- * where the output of a command that still runs ends partway into a token.
+ * beginning that identifies the rest of it. The same goes for a command's live output. All other
+ * fields are redacted here, also where they end partway into a token.
  */
 export function parseRuntimeFrame(data: string): unknown {
   const safe = redactSignedTokens(data)
   const parsed = parseRedacted(safe, data)
   const frame = safe.includes(HEADER_START) ? mapStrings(parsed, redactLastTokens) : parsed
 
-  if ((safe === data && frame === parsed) || !carriesStreamedText(frame)) return frame
+  if (safe === data && frame === parsed) return frame
   const sent: unknown = JSON.parse(data)
 
-  if (carriesStreamedText(sent)) frame.params.update.content.text = sent.params.update.content.text
+  keepLiveOutput(frame, sent)
+  if (carriesStreamedText(frame) && carriesStreamedText(sent))
+    frame.params.update.content.text = sent.params.update.content.text
 
   return frame
 }

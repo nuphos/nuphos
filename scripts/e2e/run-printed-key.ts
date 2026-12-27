@@ -130,6 +130,14 @@ try {
       `a key the agent sends in small pieces is redacted in its live ${name}`,
       text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
     )
+  const printed = streamedText(live.text, 'tool-output-delta')
+
+  check(
+    'live command output sent in small pieces is redacted in each form a runtime appends it',
+    printed.split('live [redacted] and [REDACTED:github-token], end').length === 4 &&
+      !printed.includes(signature) &&
+      !printed.includes(STREAMED_KEY.slice(-8)),
+  )
   check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
 
   // While a shell runs, the list and the open chat show its command.
