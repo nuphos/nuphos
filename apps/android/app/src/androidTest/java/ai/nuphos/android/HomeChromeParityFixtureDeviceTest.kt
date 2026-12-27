@@ -400,7 +400,8 @@ class HomeChromeParityFixtureDeviceTest {
     }
 
     private fun assertDotStandsApartFromAPicture(picture: Int, dark: Boolean) {
-        val file = File(app.cacheDir, "whats-new-avatar.png")
+        // One name per picture: the image loader keeps what it read under the same address.
+        val file = File(app.cacheDir, "whats-new-avatar-${Integer.toHexString(picture)}.png")
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(picture) }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val feed = """{"version":1,"entries":[{"slug":"a","title":"A","summary":"","date":"2026-12-20","url":"https://nuphos.ai/changelog/a"}]}"""
