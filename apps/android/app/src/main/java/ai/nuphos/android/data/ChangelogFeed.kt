@@ -39,7 +39,10 @@ object ChangelogFeed {
         }
     }
 
-    /** The same rules as Desktop's changelog-feed.ts: null for a feed this app can't read; a broken entry is left out. */
+    /**
+     * The same rules as Desktop's changelog-feed.ts, except that an entry needs no cover image: null for a feed this
+     * app can't read; a broken entry is left out.
+     */
     fun parse(text: String): List<ChangelogEntry>? {
         val feed = runCatching { Http.json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
         if ((feed["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull != 1) return null

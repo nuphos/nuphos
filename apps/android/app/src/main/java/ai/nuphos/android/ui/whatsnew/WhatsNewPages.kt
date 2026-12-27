@@ -138,7 +138,7 @@ internal fun ChangelogArticlePage(address: String, onBack: () -> Unit) {
     val url = remember(address, locales) {
         ChangelogFeed.articleUrl(address, ChangelogFeed.sitePrefix(List(locales.size()) { locales[it] }))
     } ?: return
-    val openInBrowser = { uri.openUri(address) }
+    val openInBrowser: () -> Unit = { runCatching { uri.openUri(address) } }
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember(attempt) { mutableStateOf(PageState.Loading) }
     LaunchedEffect(attempt) {

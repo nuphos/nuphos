@@ -363,10 +363,17 @@ class HomeChromeParityFixtureDeviceTest {
         }
         val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
         val saved = field.get(app)
-        val store = WhatsNew(preferences, download = { feed })
+        var downloads = 0
+        val store = WhatsNew(preferences, download = { downloads++; feed })
         field.set(app, lazyOf(store))
         try {
+            compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
             mount()
+            compose.waitForIdle()
+            assertEquals("a self-hosted account never asks nuphos.ai for news", 0, downloads)
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
             val announced = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.home_toolbar_account_new))
             compose.waitUntil(8_000) { store.unread }
             compose.onNodeWithTag("home-account").assert(announced)
