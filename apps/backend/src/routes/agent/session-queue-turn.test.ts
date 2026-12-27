@@ -626,7 +626,7 @@ test('a requeued turn avoids attempt 1’s finished stream and keeps queue route
 
     await enqueuePendingUserMessage(OWNER, SESSION, firstItem)
     await enqueuePendingUserMessage(OWNER, SESSION, secondItem)
-    await requeueTurnQueue(OWNER, SESSION, [], firstItem, undefined, true)
+    await requeueTurnQueue(OWNER, SESSION, [], firstItem, { waiting: true })
 
     // Queue listing reflects the requeued item's stream id; looking it up on pod 1
     // must NOT hit attempt 1's stale finished `message_queued` run.

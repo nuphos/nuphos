@@ -277,6 +277,20 @@ test('a runtime busy with work outside any backend turn leaves the queue alone',
   expect(await waiting()).toEqual(['wait'])
 })
 
+test('a requeue forgets an earlier wait on the computer unless this try made it', async () => {
+  const offlineSince = new Date(Date.now() - 61_000).toISOString()
+
+  await requeueTurnQueue(OWNER, SESSION, [{ ...human('carried'), offlineSince }], {
+    ...human('head'),
+    offlineSince,
+    attempts: 1,
+  })
+  const [head, carried] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect(head?.attempts).toBe(2)
+  expect([head?.offlineSince, carried?.offlineSince]).toEqual([undefined, undefined])
+})
+
 test('a refused queued turn goes back to the front of the queue', async () => {
   const refused = human('refused')
 
@@ -290,7 +304,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
   const before = Date.now()
 
   await requeueTurnQueue(OWNER, SESSION, [], human('limited'), {
-    until: new Date(before + 5 * 86_400_000).toISOString(),
+    usage: { until: new Date(before + 5 * 86_400_000).toISOString() },
   })
   const until = Date.parse((await listPendingUserMessages(OWNER, SESSION))[0]?.retryAfter ?? '')
 
@@ -301,7 +315,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
 test('a usage-limit refusal marks the head as held, and its next ordinary refusal clears it', async () => {
   const until = new Date(Date.now() + 3_600_000).toISOString()
 
-  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { until })
+  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { usage: { until } })
   const [held] = await listPendingUserMessages(OWNER, SESSION)
 
   expect(held?.usageHold).toEqual({ until })
@@ -476,7 +490,7 @@ test('a turn that ends takes the send it ran, but not the one it put back counte
   expect(await waiting()).toEqual(['behind'])
 
   await queue(send)
-  await requeueTurnQueue(OWNER, SESSION, [], send, undefined, true)
+  await requeueTurnQueue(OWNER, SESSION, [], send, { waiting: true })
   await takeLaunched(OWNER, SESSION, send)
   expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => [m.id, m.attempts])).toEqual([
     [send.id, 1],
@@ -1058,7 +1072,7 @@ test.skipIf(!realRedis)(
       const sent = await launch()
 
       // Refused while still listed: counted in place, ahead of what waited behind it.
-      await requeueTurnQueue(OWNER, session, [], sent, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], sent, { waiting: true })
       expect(await stored()).toEqual([
         ['sent', 1],
         ['behind', undefined],
@@ -1076,7 +1090,7 @@ test.skipIf(!realRedis)(
       const head = await launch()
 
       await takePendingUserMessages(OWNER, session, [head])
-      await requeueTurnQueue(OWNER, session, [], head, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], head, { waiting: true })
       expect(await stored()).toEqual([])
 
       // A requeue sets no expiry.
