@@ -5034,6 +5034,7 @@
   "The name you gave the provider in step 1 — not the separate hex ID Huawei also shows.": "ชื่อที่คุณตั้งให้ผู้ให้บริการในขั้นตอนที่ 1 — ไม่ใช่ ID เลขฐานสิบหกที่ Huawei แสดงแยกไว้",
   "The one-year token this runtime signed in with has expired. Sign in again.": "โทเค็นหนึ่งปีที่รันไทม์นี้ใช้ลงชื่อเข้าใช้หมดอายุแล้ว ลงชื่อเข้าใช้อีกครั้ง",
   "The open source Grok Bot alternative": "ทางเลือกโอเพนซอร์สแทน Grok Bot",
+  "The people who run your Nuphos service can read this comment. It isn’t end-to-end encrypted.": "ผู้ดูแลบริการ Nuphos ที่คุณใช้อ่านความคิดเห็นนี้ได้ ความคิดเห็นนี้ไม่ได้เข้ารหัสต้นทางถึงปลายทาง",
   "The provider turned down this key.": "ผู้ให้บริการปฏิเสธคีย์นี้",
   "The public URL of your Uptime Kuma dashboard.": "URL สาธารณะของแดชบอร์ด Uptime Kuma ของคุณ",
   "The public base URL of your SonarQube instance": "Base URL สาธารณะของอินสแตนซ์ SonarQube ของคุณ",

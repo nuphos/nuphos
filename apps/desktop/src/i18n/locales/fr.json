@@ -5034,6 +5034,7 @@
   "The name you gave the provider in step 1 — not the separate hex ID Huawei also shows.": "Le nom donné au fournisseur à l’étape 1, et non l’ID hexadécimal distinct que Huawei affiche aussi.",
   "The one-year token this runtime signed in with has expired. Sign in again.": "Le token d’un an utilisé par cet environnement d’exécution pour se connecter a expiré. Reconnectez-vous.",
   "The open source Grok Bot alternative": "L’alternative open source à Grok Bot",
+  "The people who run your Nuphos service can read this comment. It isn’t end-to-end encrypted.": "Les personnes qui gèrent votre service Nuphos peuvent lire ce commentaire. Il n’est pas chiffré de bout en bout.",
   "The provider turned down this key.": "Le fournisseur a refusé cette clé.",
   "The public URL of your Uptime Kuma dashboard.": "L’URL publique de votre tableau de bord Uptime Kuma.",
   "The public base URL of your SonarQube instance": "L’URL de base publique de votre instance SonarQube",
