@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. It is a page
 /// pushed onto the tour's navigation. The computer is already claimed, so the page has no Back and no swipe back.
-/// Continue, once an account is connected, goes on to naming the Bot. There is no skip. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
-/// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
+/// Continue, once an account is connected, goes on to naming the Bot. There is no skip; without a subscription the first Bot starts on
+/// the computer's free OpenCode (#8508). The sign-in is the Runtimes page's (`NewRuntimeSheet`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
     let team: Team
@@ -17,6 +17,8 @@ struct ConnectAIStep: View {
     @State private var loadFailed = false
     /// The sheet of provider sign-up links.
     @State private var showingSignUp = false
+    /// The sheet's free button was tapped: go on once the sheet is gone, so the push is not lost.
+    @State private var startingFree = false
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
@@ -35,6 +37,7 @@ struct ConnectAIStep: View {
             .union(connected.map { [$0.provider] } ?? [])
     }
     private var existing: [RuntimeInstance] { store?.runtimes.filter { $0.local?.deviceId == deviceId } ?? [] }
+    private var free: RuntimeInstance? { OnboardingAI.free(store?.runtimes ?? [], deviceId: deviceId) }
 
     var body: some View {
         Group {
@@ -53,7 +56,12 @@ struct ConnectAIStep: View {
         .task { await load() }
         // Every provider signs in in this one sheet; closing it returns to the list, with nothing said. A sign-in
         // that fails shows its reason inside the sheet, where it can be retried.
-        .sheet(isPresented: $showingSignUp) { SignUpSheet() }
+        .sheet(isPresented: $showingSignUp, onDismiss: {
+            if startingFree, let free { onContinue(free) }
+            startingFree = false
+        }) {
+            SignUpSheet(startFree: free == nil ? nil : { startingFree = true; showingSignUp = false })
+        }
         .sheet(item: $signingIn) { provider in
             if let store, let device {
                 SignInModal(provider: provider, team: team, device: device, existing: existing,
@@ -232,6 +240,8 @@ extension RuntimeInstance.Provider: Identifiable {
 private struct SignUpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    /// Goes on with the computer's OpenCode; nil when it is not listed.
+    let startFree: (() -> Void)?
 
     /// The provider's own page for signing up or choosing a plan.
     static func signUp(_ provider: RuntimeInstance.Provider) -> URL? {
@@ -247,8 +257,13 @@ private struct SignUpSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Nuphos does not include AI usage. Your Bots use a subscription of your own. Sign up with a provider, then come back here to connect it.")
+                    Text("Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign up with a provider, then come back here to connect it.")
                         .font(.subheadline).foregroundStyle(Theme.body)
+                    if let startFree {
+                        Button(action: startFree) { Text("Start with free OpenCode").frame(maxWidth: .infinity) }
+                            .buttonStyle(DesignPrimaryButtonStyle())
+                            .accessibilityIdentifier("connect-ai.free")
+                    }
                     VStack(spacing: 0) {
                         let options = OnboardingAI.providers.filter { Self.signUp($0) != nil }
                         ForEach(Array(options.enumerated()), id: \.element.rawValue) { index, provider in
@@ -268,7 +283,7 @@ private struct SignUpSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .accessibilityIdentifier("connect-ai.explainer")
     }
 

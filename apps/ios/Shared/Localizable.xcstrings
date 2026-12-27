@@ -37952,58 +37952,6 @@
         }
       }
     },
-    "Nuphos does not include AI usage. Your Bots use a subscription of your own. Sign up with a provider, then come back here to connect it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya. Regístrate con un proveedor y vuelve aquí para conectarla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Inscrivez-vous chez un fournisseur, puis revenez ici pour le connecter."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri. Daftar di penyedia, lalu kembali ke sini untuk menghubungkannya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。プロバイダに登録してから、ここへ戻って接続してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 본인의 구독을 사용합니다. 제공업체에 가입한 뒤 여기로 돌아와 연결하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง สมัครกับผู้ให้บริการ แล้วกลับมาเชื่อมต่อที่นี่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。请先向提供商注册，再回到这里连接。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱。請先向供應商註冊，再回到這裡連線。"
-          }
-        }
-      }
-    },
     "Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy." : {
       "localizations" : {
         "es" : {
@@ -55248,6 +55196,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從免費模型開始，無需 AI 訂閱。"
+          }
+        }
+      }
+    },
+    "Start with free OpenCode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar gratis con OpenCode"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer avec OpenCode gratuit"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai dengan OpenCode gratis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料の OpenCode で始める"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무료 OpenCode로 시작"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เริ่มด้วย OpenCode ฟรี"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用免费的 OpenCode 开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用免費的 OpenCode 開始"
           }
         }
       }
@@ -72743,6 +72743,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Bot 和它們的最新貼文會顯示在這裡。"
+          }
+        }
+      }
+    },
+    "Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign up with a provider, then come back here to connect it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus Bots pueden empezar con OpenCode en tu computadora gratuita, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, regístrate con un proveedor y vuelve aquí para conectarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos Bots peuvent démarrer avec OpenCode sur votre ordinateur gratuit, qui inclut une utilisation d’IA gratuite limitée. Pour utiliser votre propre abonnement, inscrivez-vous chez un fournisseur, puis revenez ici pour le connecter."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Untuk memakai langganan sendiri, daftar di penyedia, lalu kembali ke sini untuk menghubungkannya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。自分のサブスクリプションを使うには、プロバイダに登録してから、ここへ戻って接続してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 본인의 구독을 사용하려면 제공업체에 가입한 뒤 여기로 돌아와 연결하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot ของคุณเริ่มต้นด้วย OpenCode บนคอมพิวเตอร์ฟรีของคุณได้ ซึ่งมีการใช้งาน AI ฟรีแบบจำกัด หากต้องการใช้การสมัครสมาชิกของคุณเอง ให้สมัครกับผู้ให้บริการ แล้วกลับมาเชื่อมต่อที่นี่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。要使用自己的订阅，请先向提供商注册，再回到这里连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 可以先用免費電腦上的 OpenCode 開始，其中包含有限的免費 AI 用量。要使用自己的訂閱，請先向供應商註冊，再回到這裡連線。"
           }
         }
       }
