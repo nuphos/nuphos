@@ -208,8 +208,16 @@ export function patchAdapter(source, helper, runtime) {
       '  activeImageGenerationItems = ',
       '  openWebSearches = /* @__PURE__ */ new Set();\n  activeImageGenerationItems = ',
     )
+  // A configured server must not stand in for a Nuphos one; see nuphosServersToConfigure.
+  const dedupe = 'requestedServers.filter((mcp) => !existingNames.has(mcp.name));'
+  if (searching.split(dedupe).length !== 2)
+    throw new Error('Expected one Codex MCP server name filter')
+  const deduped = searching.replace(
+    dedupe,
+    'nuphosServersToConfigure(requestedServers, existingNames);',
+  )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(searching)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(deduped)))
   const stderrTailModule = readFileSync(
     new URL('./stderr-tail.mjs', import.meta.url),
     'utf8',

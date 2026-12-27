@@ -7,7 +7,10 @@ import { join } from 'node:path'
 import { test, after } from 'node:test'
 
 import { patchAdapter } from '../image/codex-acp/patch-adapter.mjs'
-import { nuphosCodexSessionConfig } from '../image/codex-acp/session-config.mjs'
+import {
+  nuphosCodexSessionConfig,
+  nuphosServersToConfigure,
+} from '../image/codex-acp/session-config.mjs'
 
 const runtimeHome = mkdtempSync(join(tmpdir(), 'nuphos-runtime-env-'))
 const runtimeEnv = { HOME: runtimeHome, PATH: process.env.PATH }
@@ -242,4 +245,15 @@ test('Codex login seeding preserves refreshes on restart and replaces credential
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a configured server does not replace a Nuphos one of the same name', () => {
+  const requested = ['nuphos-tools', 'nuphos-credentials', 'shared', 'own'].map((name) => ({
+    name,
+  }))
+  const configured = new Set(['nuphos-tools', 'nuphos-credentials', 'shared'])
+  assert.deepEqual(
+    nuphosServersToConfigure(requested, configured).map(({ name }) => name),
+    ['nuphos-tools', 'nuphos-credentials', 'own'],
+  )
 })

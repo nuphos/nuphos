@@ -145,3 +145,12 @@ export async function nuphosInjectInstructions(codexClient, request) {
     },
   })
 }
+
+// The adapter drops a session server whose name the user's or project's config
+// already uses. Nuphos's own are always added, so the name stays theirs.
+export function nuphosServersToConfigure(requested, existingNames) {
+  return requested.filter(
+    ({ name }) =>
+      name === 'nuphos-tools' || name === 'nuphos-credentials' || !existingNames.has(name),
+  )
+}
