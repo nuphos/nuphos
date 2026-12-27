@@ -230,8 +230,13 @@ internal fun ComputerSoftwareSheet(
                     stringResource(R.string.shell_desktop_unreachable))
                 underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
                     stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
-                failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
-                    stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                failed != null -> {
+                    // The computer's own words, as it sent them. They can already say which version it is still on.
+                    val reason = failed.error.orEmpty()
+                    SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
+                        if (reason.isNotBlank()) "$reason\n${stringResource(R.string.software_failed_reason_body)}"
+                        else stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                }
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),
                     stringResource(R.string.software_cli_updated_body, name(done.id), done.current ?: "—"))
                 update != null && outdated.isEmpty() -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success,
