@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from '
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { clearConversationPreviewTurn } from '@/lib/agent/db'
 import { agentConversations } from '@/lib/agent/db/shared'
 import {
   localRuntimeId,
@@ -23,6 +24,7 @@ import { errorHandler } from '@/lib/errors'
 import { teams, users } from '@/lib/identity/shared'
 import { requireTeamMember } from '@/middleware/auth'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
+import { registerTeamManagementRoutes } from '@/routes/teams/management'
 
 import { persistPreviewTurnContext } from './chat-preview-prepare'
 import { createAgentDeviceRoutes } from './routes-devices'
@@ -49,6 +51,7 @@ app.use('*', async (c, next) => {
 })
 scoped.use('*', requireTeamMember())
 registerTeamComputerRoutes(scoped)
+registerTeamManagementRoutes(scoped)
 app.route('/teams/:teamId', scoped)
 app.route('/', createAgentDeviceRoutes())
 app.route('/', createDeviceShareRoutes())
@@ -92,7 +95,7 @@ async function computer(userId: string, cloudBy?: string) {
 }
 
 /** A conversation of `userId` with a turn on the computer, sent by `sender` when shared. */
-async function turn(userId: string, device: AgentDevice, sender?: string) {
+async function turn(userId: string, device: AgentDevice, sender?: string, { ended = false } = {}) {
   const ref = { userId: device.userId, deviceId: device.deviceId, provider: 'claude-code' as const }
   const openabSessionId = randomUUID()
   const sessionId = randomUUID()
@@ -113,11 +116,15 @@ async function turn(userId: string, device: AgentDevice, sender?: string) {
       createdAt: new Date(),
     },
   } as never)
-  if (sender)
+  if (sender) {
+    const turnKey = randomUUID()
+
     await persistPreviewTurnContext(
       { sessionId, teamId, userId, actorUserId: sender, origin: 'user' } as never,
-      randomUUID(),
+      turnKey,
     )
+    if (ended) await clearConversationPreviewTurn(sessionId, teamId, turnKey)
+  }
 
   return openabSessionId
 }
@@ -261,6 +268,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     await expectStopped(sentByRemoved)
   })
 
+  test('what a turn leaves running is still its sender’s after it ends', async () => {
+    const device = await computer(owner)
+    const sentByRemoved = await turn(owner, device, mate, { ended: true })
+
+    await turn(mate, device, owner, { ended: true })
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped(sentByRemoved)
+  })
+
   test('an administrator removing a computer drops access before stopping turns', async () => {
     const device = await computer(owner)
     let grantedAtRevoke: boolean | undefined
@@ -282,5 +301,37 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     await turn(owner, device)
     await request(admin, 'DELETE', `/teams/${teamId}/computers/${owner}/${device.deviceId}`)
     await expectStopped(theirs)
+  })
+
+  test('deleting the team stops every turn, on anyone’s own computer too', async () => {
+    const shared = await computer(owner)
+    const personal = await computer(mate)
+    const turns = [
+      await turn(mate, shared),
+      await turn(owner, shared),
+      await turn(mate, personal),
+      await turn(owner, shared, mate),
+    ]
+
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...turns)
+  })
+
+  test('someone who may not delete the team stops nothing', async () => {
+    const device = await computer(owner)
+
+    await turn(mate, device)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': owner },
+    })
+
+    expect(response.status).toBe(403)
+    await expectStopped()
   })
 })

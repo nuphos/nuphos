@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises'
+
 import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
 import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
@@ -6,6 +8,7 @@ import { logError } from '@/lib/observability'
 
 import { deviceOwner, revokeBoxStreams } from './box-access'
 import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
+import { listAgentDevicesForUser } from './store'
 
 import type { AgentDevice } from './store'
 
@@ -26,7 +29,32 @@ export async function revokeComputerUse(
     })
 }
 
-async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: string) {
+/**
+ * Ends every member's turns in a team about to be deleted, on their own computers too. It runs
+ * first: a deleted team's computers accept no one. Bounded, so a computer never holds up deletion.
+ */
+export async function stopTeamTurns(teamId: string): Promise<void> {
+  const stop = async () => {
+    const members = (await getTeamMembers(teamId)).map((member) => member.id)
+    const devices = (await Promise.all(members.map(listAgentDevicesForUser))).flat()
+
+    await stopTurns(devices, members, teamId, { ownersToo: true })
+  }
+
+  await Promise.race([
+    stop().catch((error: unknown) => {
+      logError('agent.revoked_turns.lookup_failed', error, { team_id: teamId }, 'warn')
+    }),
+    setTimeout(10_000, undefined, { ref: false }),
+  ])
+}
+
+async function stopTurns(
+  devices: AgentDevice[],
+  actorIds: string[],
+  teamId: string,
+  { ownersToo = false } = {},
+) {
   const members = (await getTeamMembers(teamId)).map((member) => member.id)
   const sender = members[0]
 
@@ -35,18 +63,19 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
 
     return
   }
-  for (const device of devices) {
+  await mapPool(devices, 4, async (device) => {
     const owner = deviceOwner(device)
-    // An owner keeps their own computer, unless they are the one who left.
-    const lost = actorIds.filter((id) => id !== owner || !members.includes(id))
+    // An owner keeps their own computer, unless they are the one who left or the team is going.
+    const lost = actorIds.filter((id) => ownersToo || id !== owner || !members.includes(id))
 
-    if (lost.length === 0) continue
+    if (lost.length === 0) return
     const runtimeId = localRuntimeId({
       userId: device.userId,
       deviceId: device.deviceId,
       provider: 'claude-code',
     })
-    // A turn acts as whoever sent it; with none recorded, as the conversation's owner.
+    // A turn, and what it leaves running, acts as whoever sent it; with none recorded, as the
+    // conversation's owner.
     const actor = 'claudeCodePreviewContext.activeTurnUserId'
     const conversations = await agentConversations()
       .find({
@@ -56,6 +85,8 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
         runtimeId: { $regex: `^${runtimeId}(_|$)` },
         'claudeCodePreview.openabSessionId': { $exists: true },
       })
+      // Running turns first.
+      .sort({ 'claudeCodePreviewContext.activeTurnKey': -1 })
       .toArray()
 
     await mapPool(conversations, 4, async (conversation) => {
@@ -77,5 +108,5 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
         },
       )
     })
-  }
+  })
 }
