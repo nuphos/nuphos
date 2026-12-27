@@ -40,8 +40,8 @@ instead, which posts it to `POST /auth/social/mfa`.
 An authenticator code is accepted once (the last accepted time step is kept),
 a recovery code is spent when used. Every attempt is counted before its code
 is checked, so parallel guesses share one budget: after ten attempts within 15
-minutes without a right code, code entry is locked for the rest of that window. Turning it on or off and
-using a recovery code send an email, best effort.
+minutes without a right code, code entry is locked for the rest of that window. Turning it on or off,
+using a recovery code and adding a passkey send an email, best effort.
 
 Someone who lost both the authenticator and the recovery codes contacts
 support. Once support confirms who is asking, an admin calls
