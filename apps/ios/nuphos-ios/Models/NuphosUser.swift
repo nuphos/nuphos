@@ -36,6 +36,7 @@ struct NuphosUser: Codable, Identifiable, Equatable, Hashable, Sendable {
     }
 
     var avatar: URL? {
+        if let path = ProcessInfo.processInfo.environment["SHOT_AVATAR"] { return URL(fileURLWithPath: path) }
         guard !avatarURL.isEmpty else { return nil }
         return URL(string: avatarURL)
     }

@@ -10,6 +10,8 @@ struct WhatsNewView: View {
     /// Articles stay marked for this visit, although showing the list already counts as seeing them.
     @State private var seenBefore: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Half the height of a capital in a title, which grows with the text.
+    @ScaledMetric(relativeTo: .body) private var halfCapital: CGFloat = 6
 
     init(store: WhatsNew? = nil) {
         let store = store ?? .shared
@@ -72,6 +74,8 @@ struct WhatsNewView: View {
         let lines = typeSize.isAccessibilitySize ? 6 : 2
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             ListRowMetrics.dot().opacity(isNew ? 1 : 0)
+                // Level with the middle of the title's first line at every text size, not standing on its baseline.
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + halfCapital }
                 .accessibilityElement().accessibilityLabel(String(localized: "whats-new.new-post", defaultValue: "New post")).accessibilityHidden(!isNew)
             VStack(alignment: .leading, spacing: 3) {
                 Text(english(entry.title)).font(.body.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(lines)
@@ -101,6 +105,8 @@ struct WhatsNewView: View {
 /// One article from the website, without its header and footer.
 struct ChangelogArticleView: View {
     let address: URL
+    /// How long a page may take before the reader is told. It keeps loading after that.
+    var patience: Duration = .seconds(12)
     @Environment(\.openURL) private var openURL
     @State private var state = LoadState.loading
     @State private var attempt = 0
@@ -114,6 +120,15 @@ struct ChangelogArticleView: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
+            #if canImport(UIKit)
+            // Stays while the error shows, so that a slow page still opens when it arrives.
+            if let page {
+                ArticleWebView(url: page, state: $state, openExternally: { openURL($0) }).id(attempt)
+                    .ignoresSafeArea(edges: .bottom)
+                    .opacity(state == .failed ? 0 : 1)
+                    .accessibilityHidden(state == .failed)
+            }
+            #endif
             if state == .failed {
                 PageEmptyState(image: "lucide-circle-alert", title: "Couldn't load this page",
                                message: "Check your connection and try again.", identifier: "article.error") {
@@ -123,18 +138,11 @@ struct ChangelogArticleView: View {
                             .foregroundStyle(Theme.link).frame(minHeight: 44)
                     }
                 }
-            } else {
-                #if canImport(UIKit)
-                if let page {
-                    ArticleWebView(url: page, state: $state, openExternally: { openURL($0) }).id(attempt)
-                        .ignoresSafeArea(edges: .bottom)
-                }
-                #endif
-                if state == .loading { ProgressView().tint(Theme.muted).accessibilityLabel("Loading news") }
             }
+            if state == .loading { ProgressView().tint(Theme.muted).accessibilityLabel("Loading news") }
         }
         .task(id: attempt) {
-            try? await Task.sleep(for: .seconds(12))
+            try? await Task.sleep(for: patience)
             if !Task.isCancelled, state == .loading { state = .failed }
         }
         .navigationTitle("")
@@ -151,7 +159,7 @@ struct ChangelogArticleView: View {
 }
 
 #if canImport(UIKit)
-private struct ArticleWebView: UIViewRepresentable {
+struct ArticleWebView: UIViewRepresentable {
     let url: URL
     @Binding var state: ChangelogArticleView.LoadState
     let openExternally: (URL) -> Void
@@ -208,7 +216,7 @@ private struct ArticleWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            if parent.state == .loading { parent.state = .shown }
+            parent.state = .shown
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { fail(error) }

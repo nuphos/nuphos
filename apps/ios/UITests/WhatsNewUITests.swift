@@ -32,10 +32,14 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertEqual(row.label, "What's New")
     }
 
-    func testSelfHostedAccountHasNoRow() throws {
+    func testSelfHostedAccountHasNeitherDotNorRow() throws {
         let app = try launch(offered: false)
-        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
-        app.buttons["Account"].tap()
+        let account = app.buttons["Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        let dot = expectation(for: NSPredicate(format: "value == 'New posts'"), evaluatedWith: account)
+        dot.isInverted = true
+        wait(for: [dot], timeout: 5)
+        account.tap()
         XCTAssertTrue(app.buttons["account.current"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["account.whats-new"].exists)
     }
