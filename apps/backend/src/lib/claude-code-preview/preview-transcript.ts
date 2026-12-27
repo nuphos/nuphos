@@ -227,7 +227,7 @@ export function createPreviewAssistantPartAccumulator() {
   }
 
   return {
-    /** A receipt seen again, now with its sender, keeps its place and takes the sender. */
+    /** A receipt seen again, now with its sender and files, keeps its place and takes them. */
     appendSteering: (receipt: SteeringReceipt) => {
       const placed = entries.find(
         (entry): entry is SteeringEntry =>
@@ -235,7 +235,10 @@ export function createPreviewAssistantPartAccumulator() {
       )
 
       if (!placed) entries.push({ type: 'data-steering', data: { ...receipt } })
-      else if (receipt.metadata) placed.data.metadata ??= receipt.metadata
+      else {
+        if (receipt.metadata) placed.data.metadata ??= receipt.metadata
+        if (receipt.upload) placed.data.upload ??= receipt.upload
+      }
     },
     appendText: (text: string, metadata?: PreviewTextMetadata) => {
       return appendTextLike('text', text, metadata)

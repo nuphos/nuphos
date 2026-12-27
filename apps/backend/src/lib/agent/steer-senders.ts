@@ -6,41 +6,47 @@ import type { MessageMetadata } from './message-metadata'
 
 // The runtime echoes a steer back as only its id and text, possibly to another
 // replica than the one that sent it. So the sender goes on record by that id
-// when the steer is sent, and the turn's receipt reads it back.
+// when the steer is sent, and the turn's receipt reads it back. An encrypted
+// team's steer text cannot name its files, so their names go on record here too.
 const TTL_SEC = 10 * 60
 const key = (sessionId: string, messageId: string) =>
   `atlas:agent-steer-sender:${sessionId}:${messageId}`
-const local = new Map<string, MessageMetadata>()
+
+type SteerRecord = { metadata?: MessageMetadata; fileNames?: string[] }
+const local = new Map<string, SteerRecord>()
 
 export async function recordSteerSender(
   sessionId: string,
   messageId: string,
   metadata: MessageMetadata,
+  fileNames?: string[],
 ): Promise<void> {
+  const record = { metadata, ...(fileNames?.length ? { fileNames } : {}) }
+
   if (!redisEnabled()) {
-    local.set(key(sessionId, messageId), metadata)
+    local.set(key(sessionId, messageId), record)
 
     return
   }
-  await withRedis((c) => c.set(key(sessionId, messageId), JSON.stringify(metadata), 'EX', TTL_SEC))
+  await withRedis((c) => c.set(key(sessionId, messageId), JSON.stringify(record), 'EX', TTL_SEC))
 }
 
-export async function takeSteerSender(
-  sessionId: string,
-  messageId: string,
-): Promise<MessageMetadata | undefined> {
+export async function takeSteerSender(sessionId: string, messageId: string): Promise<SteerRecord> {
   if (!redisEnabled()) {
-    const metadata = local.get(key(sessionId, messageId))
+    const record = local.get(key(sessionId, messageId))
 
     local.delete(key(sessionId, messageId))
 
-    return metadata
+    return record ?? {}
   }
   const raw = await withRedis((c) => c.get(key(sessionId, messageId)))
 
   try {
-    return raw ? parseMessageMetadata(JSON.parse(raw)) : undefined
+    if (!raw) return {}
+    const { metadata, fileNames } = JSON.parse(raw) as SteerRecord
+
+    return { metadata: parseMessageMetadata(metadata), fileNames }
   } catch {
-    return undefined
+    return {}
   }
 }
