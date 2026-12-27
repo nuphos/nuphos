@@ -225,6 +225,8 @@ jobs:
               - 'scripts/**'
               - 'packages/design-tokens/**'
               - 'apps/ios/Shared/DesignTokens.generated.swift'
+              - 'apps/ios/BotAvatars/BotAvatars.swift'
+              - 'apps/ios/WatchDevelopment/Watch/WatchTheme.swift'
               - 'apps/android/app/src/main/java/ai/nuphos/android/ui/theme/DesignTokens.generated.kt'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release-*.yml'

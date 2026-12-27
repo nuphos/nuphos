@@ -28,9 +28,9 @@ enum Theme {
     static let widgetCard = adaptive(light: 0xEEECE8, dark: 0x2A2927)
     /// A Bot widget's speech bubble: always a step lighter than the card under it.
     static let widgetBubble = adaptive(light: 0xFFFFFF, dark: 0x383633)
-    static let warning = attention
-    /// A schedule set aside: amber, apart from what waits on someone (#6602).
-    static let paused = DesignTokens.statusWarning
+    /// A risk or something set aside, such as a paused schedule. What waits on someone is `attention`.
+    static let warning = DesignTokens.statusWarning
+    static let danger = DesignTokens.statusDanger
     static let unread = heading
     static let badge = attention
 

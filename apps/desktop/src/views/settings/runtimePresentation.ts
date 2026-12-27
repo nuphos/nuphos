@@ -59,11 +59,12 @@ export function reportedSeries<Series extends { key: RuntimeMetricKey }>(
   return series.filter(({ key }) => samples.some((sample) => sample[key] !== null))
 }
 
-/** A draining usage bar is green while healthy, amber when it runs low and red once it is spent. */
-// Data, as every usage meter: green is the running dot's alone.
+/** A draining usage bar is amber when it runs low and red when it is nearly or fully spent. */
+// Data while healthy, as every usage meter: green is the running dot's alone.
 export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
   ok: 'bg-data-1',
   warning: 'bg-warning',
+  danger: 'bg-error',
   exhausted: 'bg-error',
 }
 
@@ -71,6 +72,7 @@ export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
 export const QUOTA_LABEL_CLASS: Record<QuotaTone, string> = {
   ok: '',
   warning: 'text-warning',
+  danger: 'text-error',
   exhausted: 'text-error',
 }
 
