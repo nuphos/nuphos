@@ -14,8 +14,12 @@ useRedis({
   getRedis: () => client,
 })
 
-const { mirrorAgentRunFrame, startAgentRunOwnership, streamAgentRunFromRedis } =
-  await import('../run-store')
+const {
+  markAgentRunAdopting,
+  mirrorAgentRunFrame,
+  startAgentRunOwnership,
+  streamAgentRunFromRedis,
+} = await import('../run-store')
 const { getActiveAgentRunForSession } = await import('./ownership')
 const { cancellationKey, ownerKey } = await import('./shared')
 
@@ -62,6 +66,77 @@ describe.skipIf(!client)('a send that waits in the session queue', () => {
   test('ends cleanly for a phone that reads only an event stream', async () => {
     expect(await queuedSend(false, 0)).toEqual([{ type: 'atlas-stream-done' }])
   })
+})
+
+function parseSseFrames(text: string): Record<string, unknown>[] {
+  return text
+    .split('\n\n')
+    .filter((frame) => frame.startsWith('data: '))
+    .map((frame) => JSON.parse(frame.slice('data: '.length)) as Record<string, unknown>)
+}
+
+describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', () => {
+  test('waits past the orphan-probe window when marked adopting and attaches once registered', async () => {
+    const userId = `adopting-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+
+    await markAgentRunAdopting(userId, streamId)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    let release: (() => void) | undefined
+    const registerTimer = setTimeout(() => {
+      release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'text-delta', delta: 'continued' })}\n\n`,
+      )
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+      )
+    }, 2_700)
+
+    try {
+      const frames = parseSseFrames(await response!.text())
+
+      expect(frames.some((frame) => frame.errorCode === 'stream_unresumable')).toBe(false)
+      expect(frames).toEqual([
+        { type: 'text-delta', delta: 'continued' },
+        { type: 'atlas-stream-done' },
+      ])
+    } finally {
+      clearTimeout(registerTimer)
+      release?.()
+    }
+  }, 15_000)
+
+  test('still fails fast as an orphan when a stream was never marked adopting', async () => {
+    const userId = `orphan-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const startedAt = Date.now()
+
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+    const frames = parseSseFrames(await response!.text())
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(4_000)
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'stream_unresumable',
+      'atlas-stream-done',
+    ])
+  }, 15_000)
 })
 
 describe.skipIf(!client)('releasing a run', () => {

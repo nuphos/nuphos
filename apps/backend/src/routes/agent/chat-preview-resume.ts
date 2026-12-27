@@ -2,10 +2,12 @@
 // decision: the body IS the decision (the desktop stamps approval/tool output
 // onto the tool part, or the user simply answered), so resolve the wait and
 // hand the new streamId to the run's replica instead of starting a turn.
+import { markAgentRunAdopting } from '@/lib/agent/run-store'
 import {
   listPendingPreviewWaits,
   resolvePreviewDecision,
 } from '@/lib/claude-code-preview/decision-waiter'
+import { redisEnabled } from '@/lib/redis'
 
 import type { AgentChatBody, AgentRun } from './types'
 import type { PreviewWait } from '@/lib/claude-code-preview/decision-waiter'
@@ -124,10 +126,23 @@ export async function awaitAdoptedPreviewRun(
   // Lazy: the run registry sits in the routes/agent import cycle, which only
   // resolves when entered from the route module.
   const { agentRunKey, agentRuns } = await import('./run-registry')
+  const key = agentRunKey(userId, streamId)
+  const immediate = agentRuns.get(key)
+
+  if (immediate) return immediate
+  // With Redis enabled, the parked turn often lives on another replica or waits
+  // on a slow runtime poll. Mark the stream as adopting and return immediately
+  // so resumeFromRedisOrThrow flushes SSE headers instead of burning the
+  // client's 5s first-byte timeout.
+  if (redisEnabled()) {
+    await markAgentRunAdopting(userId, streamId)
+
+    return null
+  }
   const deadline = Date.now() + timeoutMs
 
   for (;;) {
-    const run = agentRuns.get(agentRunKey(userId, streamId))
+    const run = agentRuns.get(key)
 
     if (run) return run
     if (Date.now() >= deadline) return null
