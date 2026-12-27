@@ -180,6 +180,7 @@ jobs:
             # electron main imports these program texts from the backend.
             desktop:
               - 'apps/desktop/**'
+              - 'packages/design-tokens/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
@@ -222,6 +223,9 @@ jobs:
               - '.github/workflows/ci.yml'
             dev_scripts:
               - 'scripts/**'
+              - 'packages/design-tokens/**'
+              - 'apps/ios/Shared/DesignTokens.generated.swift'
+              - 'apps/android/app/src/main/java/ai/nuphos/android/ui/theme/DesignTokens.generated.kt'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release-*.yml'
               - 'eslint.config.mjs'
@@ -288,6 +292,8 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.test.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
               - 'apps/desktop/scripts/windows-npm-codex-update.ts'
@@ -1366,6 +1372,10 @@ jobs:
       - name: Lint scripts/
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
         run: bun run lint
+      - name: Check that the generated iOS and Android colors match the design tokens
+        run: node packages/design-tokens/src/generate.mjs --check
+      - name: Test the design tokens
+        run: node --test packages/design-tokens/src/*.test.mjs
       - name: Test the dev launcher's local stack wiring
         run: node --test --experimental-strip-types scripts/dev*.test.ts
       - name: Test which backend log lines fail an e2e run
@@ -2019,6 +2029,12 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # An npm or pnpm Claude Code before 2.1.113 leaves only a .cmd to sign in with.
+      - name: A terminal sign-in starts a .cmd Claude Code
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/cli-sign-in.test.ts
 
       # The sign-in and the host's check must look for the Antigravity token in the same place.
       - name: Antigravity sign-in and its check share one environment

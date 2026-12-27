@@ -172,6 +172,7 @@ const HANDLED = [
   'supabaseApp',
   'teams.agentActivity',
   'teams.agentChanges',
+  'teams.agentMemory',
   'teams.agentReminders',
   'teams.agentRuntime',
   'teams.agentRuntimes',

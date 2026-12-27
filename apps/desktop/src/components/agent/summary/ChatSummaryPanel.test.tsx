@@ -9,11 +9,13 @@ mock.module('./useChatSummary', () => ({
   useChatSummary: () => ({ loaded: true, conversation: undefined, threads: [], outputs: [] }),
 }))
 const runtimeStates = await import('../../../lib/agentRuntimeStates')
+const liveToolOutput = await import('../../../lib/liveToolOutput')
 const summaryPanel = await import('../../../lib/chatSummaryPanel')
+let mockedRuntimeStates = new Map()
 
 mock.module('../../../lib/agentRuntimeStates', () => ({
   ...runtimeStates,
-  useAgentRuntimeStates: () => new Map(),
+  useAgentRuntimeStates: () => mockedRuntimeStates,
 }))
 mock.module('../../../lib/chatSummaryPanel', () => ({
   ...summaryPanel,
@@ -47,9 +49,97 @@ test('a panel mounted open, as when another chat takes the pane, does not slide 
   assert.doesNotMatch(markup, SLIDES_IN)
 })
 
+test('Background tasks shows live SSE output when runtimeState terminal has no output field', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Node: dom.Node,
+    Element: dom.Element,
+    ResizeObserver: dom.ResizeObserver,
+    getComputedStyle: dom.getComputedStyle.bind(dom),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div') as unknown as HTMLElement
+  const root = createRoot(container)
+
+  mockedRuntimeStates = new Map([
+    [
+      'sess-live',
+      {
+        state: 'active',
+        tools: [
+          {
+            id: 'call-live',
+            status: 'in_progress',
+            terminal: { terminalId: 'call-live', command: 'npm run dev', status: 'running' },
+          },
+        ],
+      },
+    ],
+  ])
+  liveToolOutput.applyLiveToolOutputDelta('sess-live', {
+    type: 'tool-output-delta',
+    toolCallId: 'call-live',
+    stream: 'stdout',
+    delta: 'server ready on :3000\n',
+  })
+
+  try {
+    await act(() =>
+      root.render(
+        <ChatSummaryPanel
+          open
+          sessionId="sess-live"
+          teamId="team"
+          onOpenLink={() => {}}
+          onOpenSession={() => {}}
+          onOpenRequest={() => {}}
+          requests={[]}
+          requestsLoaded
+          requestsFailed={false}
+        />,
+      ),
+    )
+    const trigger = Array.from(dom.document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('npm run dev'),
+    ) as HTMLButtonElement | undefined
+
+    assert.ok(trigger, 'expected collapsible trigger for running command')
+    await act(() => trigger.click())
+    assert.match(dom.document.body.textContent ?? '', /npm run dev/)
+    assert.match(dom.document.body.textContent ?? '', /server ready on :3000/)
+  } finally {
+    act(() => root.unmount())
+    mockedRuntimeStates = new Map()
+    liveToolOutput.clearLiveToolOutput('sess-live')
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete (globalThis as Record<string, unknown>)[key]
+    }
+  }
+})
+
 test('a panel slides in when it opens and out when it closes', async () => {
   const dom = new Window()
-  const values = { window: dom, document: dom.document, IS_REACT_ACT_ENVIRONMENT: true }
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Node: dom.Node,
+    Element: dom.Element,
+    ResizeObserver: dom.ResizeObserver,
+    getComputedStyle: dom.getComputedStyle.bind(dom),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
   const originals = Object.keys(values).map(
     (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
   )

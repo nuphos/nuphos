@@ -39,7 +39,7 @@ async function maySendTo(
   teamId: string,
   userId: string,
 ): Promise<boolean> {
-  if ((conversation.teamId ?? undefined) !== teamId) return false
+  if (conversation.external || (conversation.teamId ?? undefined) !== teamId) return false
   if (conversation.userId === userId) return true
 
   return (
@@ -135,7 +135,7 @@ export async function nuphosAsk(
 
   if (existing && !(await maySendTo(existing, teamId, ctx.userId))) {
     return toolError(
-      existing.userId === ctx.userId
+      existing.userId === ctx.userId && !existing.external
         ? `Session ${sessionId} was started with a different team_id; pass the same team_id to continue it.`
         : `Session not found: ${sessionId}`,
     )
