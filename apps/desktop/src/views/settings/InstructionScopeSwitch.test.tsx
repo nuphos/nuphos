@@ -8,7 +8,7 @@ import { act, createElement } from 'react'
 
 const { InstructionScopeSwitch } = await import('./InstructionScopeSwitch')
 
-async function render(props: { off: boolean; disabled: boolean }) {
+async function render(props: { scope?: 'team' | 'personal'; off: boolean; disabled: boolean }) {
   const dom = new Window()
   const calls: boolean[] = []
 
@@ -29,7 +29,11 @@ async function render(props: { off: boolean; disabled: boolean }) {
 
   await act(() =>
     root.render(
-      createElement(InstructionScopeSwitch, { ...props, onChange: (v) => calls.push(v) }),
+      createElement(InstructionScopeSwitch, {
+        scope: 'team',
+        ...props,
+        onChange: (v) => calls.push(v),
+      }),
     ),
   )
 
@@ -63,4 +67,18 @@ test('is locked for someone who cannot switch the scope', async () => {
 
   assert.equal(toggle?.disabled, true)
   await unmount()
+})
+
+test('names the scope it switches', async () => {
+  for (const [scope, off, name] of [
+    ['team', false, 'Turn off team Instructions'],
+    ['team', true, 'Turn on team Instructions'],
+    ['personal', false, 'Turn off personal Instructions'],
+    ['personal', true, 'Turn on personal Instructions'],
+  ] as const) {
+    const { toggle, unmount } = await render({ scope, off, disabled: false })
+
+    assert.equal(toggle?.getAttribute('aria-label'), name)
+    await unmount()
+  }
 })

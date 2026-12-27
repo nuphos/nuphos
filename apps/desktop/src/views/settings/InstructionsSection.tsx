@@ -11,7 +11,7 @@ import { t } from '../../i18n'
 import { InstructionCard } from './InstructionCard'
 import { InstructionEditorDialog } from './InstructionEditorDialog'
 import { InstructionScopeSwitch } from './InstructionScopeSwitch'
-import { LoadFailed, SectionHeader } from './shared'
+import { AdminOnlyHint, LoadFailed, SectionHeader } from './shared'
 import { useAdminName } from './useAdminName'
 
 import type { InstructionEditorTarget } from './InstructionEditorDialog'
@@ -115,6 +115,7 @@ export function InstructionsSection({
       )}
       {team && listing && (
         <InstructionGroup
+          teamId={team.id}
           scope={scope}
           admin={admin}
           items={listing[scope]}
@@ -156,6 +157,7 @@ export function InstructionsSection({
 }
 
 function InstructionGroup({
+  teamId,
   scope,
   admin,
   items,
@@ -170,6 +172,7 @@ function InstructionGroup({
   onOpen,
   onDelete,
 }: {
+  teamId: string
   scope: InstructionScope
   /** Who to ask when the viewer cannot edit; null until known. */
   admin: string | null
@@ -201,7 +204,12 @@ function InstructionGroup({
         </div>
         <div className="flex items-center gap-3">
           {off !== undefined && (
-            <InstructionScopeSwitch off={off} disabled={!canSwitch} onChange={onSwitch} />
+            <InstructionScopeSwitch
+              scope={scope}
+              off={off}
+              disabled={!canSwitch}
+              onChange={onSwitch}
+            />
           )}
           {editable && (
             <Button type="button" size="sm" disabled={full} onClick={onAdd}>
@@ -210,6 +218,11 @@ function InstructionGroup({
           )}
         </div>
       </div>
+      {off !== undefined && !canSwitch && (
+        <div className="mb-3">
+          <AdminOnlyHint teamId={teamId} />
+        </div>
+      )}
       {off && (
         <p className="mb-3 text-[12.5px] text-tertiary">
           {t('Off: saved instructions stay, but no Bot or task receives them.')}

@@ -76,8 +76,8 @@ const instructionSwitchScenario: Scenario = {
 
       // Off in Settings, as an administrator.
       await openInstructions(page)
-      await page.getByRole('switch', { name: 'Turn off' }).first().click()
-      await page.getByRole('switch', { name: 'Turn on' }).first().waitFor()
+      await page.getByRole('switch', { name: 'Turn off team Instructions' }).click()
+      await page.getByRole('switch', { name: 'Turn on team Instructions' }).waitFor()
       await page.screenshot({ path: `${artifacts}/instructions-team-off.png` })
       const off = await listing()
 
@@ -86,7 +86,7 @@ const instructionSwitchScenario: Scenario = {
       // Away and back: the backend, not the page, says it is still off.
       await page.getByRole('button', { name: 'Back to app' }).click()
       await openInstructions(page)
-      await page.getByRole('switch', { name: 'Turn on' }).first().waitFor()
+      await page.getByRole('switch', { name: 'Turn on team Instructions' }).waitFor()
       await page.getByRole('button', { name: 'Back to app' }).click()
 
       await openRow(page, 'E2E_DELIVERY:scope-a')
@@ -98,8 +98,8 @@ const instructionSwitchScenario: Scenario = {
 
       // On again: the next turn gets the rule back.
       await openInstructions(page)
-      await page.getByRole('switch', { name: 'Turn on' }).first().click()
-      await page.getByRole('switch', { name: 'Turn off' }).first().waitFor()
+      await page.getByRole('switch', { name: 'Turn on team Instructions' }).click()
+      await page.getByRole('switch', { name: 'Turn off team Instructions' }).waitFor()
       await page.screenshot({ path: `${artifacts}/instructions-team-on.png` })
       await page.getByRole('button', { name: 'Back to app' }).click()
       await openRow(page, 'E2E_DELIVERY:scope-a')

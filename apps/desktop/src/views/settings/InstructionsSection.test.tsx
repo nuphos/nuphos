@@ -6,15 +6,15 @@ import { act, createElement } from 'react'
 
 // Run with: cd apps/desktop && bun test src/views/settings/InstructionsSection.test.tsx
 
-test('a backend without the scope switch still shows the saved instructions', async () => {
+const LISTING = {
+  team: [{ id: '1', scope: 'team', title: 'Saved rule', content: 'Body', enabled: true }],
+  personal: [],
+  canManageTeam: true,
+  limits: { snippetsPerScope: 20, contentLength: 4000, totalLength: 16_000 },
+}
+
+async function renderTeam(listing: object, role: 'ADMINISTRATOR' | 'EDITOR') {
   const dom = new Window()
-  // What a backend that predates the switch answers: no `off`.
-  const listing = {
-    team: [{ id: '1', scope: 'team', title: 'Saved rule', content: 'Body', enabled: true }],
-    personal: [],
-    canManageTeam: true,
-    limits: { snippetsPerScope: 20, contentLength: 4000, totalLength: 16_000 },
-  }
 
   Object.assign(dom, { api: { atlasListInstructions: () => Promise.resolve(listing) } })
   for (const [key, value] of Object.entries({
@@ -43,15 +43,40 @@ test('a backend without the scope switch still shows the saved instructions', as
         QueryClientProvider,
         { client: new QueryClient() },
         createElement(InstructionsSection, {
-          team: { id: 't', role: 'ADMINISTRATOR' } as never,
+          team: { id: 't', role } as never,
           scope: 'team',
         }),
       ),
     ),
   )
 
+  return { container, unmount: () => act(() => root.unmount()) }
+}
+
+test('a backend without the scope switch still shows the saved instructions', async () => {
+  // What a backend that predates the switch answers: no `off`.
+  const { container, unmount } = await renderTeam(LISTING, 'ADMINISTRATOR')
+
   assert.match(container.textContent, /Saved rule/)
   // Only the saved instruction's own toggle: none for the scope.
   assert.equal(container.querySelectorAll('[role="switch"]').length, 1)
-  await act(() => root.unmount())
+  await unmount()
+})
+
+test('tells an editor why the team switch is disabled', async () => {
+  const listing = { ...LISTING, off: { team: false, personal: false } }
+
+  for (const [role, locked] of [
+    ['EDITOR', true],
+    ['ADMINISTRATOR', false],
+  ] as const) {
+    const { container, unmount } = await renderTeam(listing, role)
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Turn off team Instructions"]',
+    )
+
+    assert.equal(toggle?.disabled, locked)
+    assert.equal(/Only team administrators can change this/.test(container.textContent), locked)
+    await unmount()
+  }
 })
