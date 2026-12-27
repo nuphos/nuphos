@@ -34,6 +34,11 @@ test('a stall names its length and the requests in flight during it', async () =
   expect(lines[0]?.properties.in_flight_count).toBe(1)
   expect(String(lines[0]?.properties.in_flight)).toContain('POST /teams/t-1/agent/chat')
   expect(lines[0]?.properties.heap_used_mb).toBeGreaterThan(0)
+  // A busy loop is on the CPU for the whole stall; a process left unscheduled is not.
+  const stallMs = Number(lines[0]?.properties.stall_ms)
+
+  expect(lines[0]?.properties.cpu_ms).toBeGreaterThan(stallMs / 2)
+  expect(lines[0]?.properties.cpu_ms).toBeLessThan(stallMs * 2)
 })
 
 test('short delays are not logged, and stalls are logged at most once per 10 s', async () => {
