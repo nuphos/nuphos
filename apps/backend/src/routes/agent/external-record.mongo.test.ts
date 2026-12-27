@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 
+import { renameConversation, setConversationParent } from '@/lib/agent/db/maintenance'
 import { countUnreadConversations } from '@/lib/agent/db/read-state'
 import { agentConversations } from '@/lib/agent/db/shared'
+import { createReminder } from '@/lib/agent/reminders'
+import { setAgentThreadArchived } from '@/lib/agent/thread-bridge'
+import { assertBindableSession } from '@/lib/agent/trigger-service/shared'
 import { closeDb, connectDb } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
@@ -24,6 +29,10 @@ useAuthMiddleware({
 useIdentity({ getTeamMembership: (async () => ({ role: 'ADMINISTRATOR' })) as never })
 
 const { agent } = await import('@/routes/agent')
+const { nuphosAsk } = await import('@/routes/mcp/ask')
+const { nuphosUpdateCredentials } = await import('@/routes/mcp/credentials')
+const { nuphosUpdateSession } = await import('@/routes/mcp/sessions')
+const tool = { userId, principal: { person: true } } as never
 const app = new Hono()
 
 app.route('/', agent)
@@ -104,6 +113,46 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a record kept for an outside cha
     })
 
     expect([read.status, write.status]).toEqual([404, 404])
+  })
+
+  test.each([
+    [
+      'nuphos_update_session',
+      () => nuphosUpdateSession({ session_id: external, full_access: true }, tool),
+    ],
+    [
+      'nuphos_update_credentials',
+      () => nuphosUpdateCredentials({ session_id: external, team_id: teamId }, tool),
+    ],
+    ['nuphos_ask', () => nuphosAsk({ session_id: external, team_id: teamId, prompt: 'hi' }, tool)],
+  ])('is no session to %s', async (_name, run) => {
+    const before = await stored()
+    const result = await run()
+
+    expect(JSON.stringify(result)).toContain(`Session not found: ${external}`)
+    expect(await stored()).toEqual(before)
+  })
+
+  const actor = { userId, teamId, sessionId: ordinary, locale: 'en-US' }
+  const dueAt = () => new Date(Date.now() + 3_600_000).toISOString()
+
+  test.each([
+    ['a Trigger', () => assertBindableSession(external, teamId, userId)],
+    [
+      'a reminder',
+      () => createReminder({ userId, sessionId: external, text: 'x', dueAt: dueAt() }),
+    ],
+    ['a new name', async () => assert(await renameConversation(external, userId, teamId, 'after'))],
+    [
+      'a parent change',
+      async () => assert((await setConversationParent(external, userId, teamId, null)) === 'ok'),
+    ],
+    ['archiving', () => setAgentThreadArchived(actor, external, true)],
+  ])('refuses %s', async (_name, run) => {
+    const before = await stored()
+
+    await expect(run()).rejects.toThrow()
+    expect(await stored()).toEqual(before)
   })
 
   test("stays open to a Bot's own token, and ordinary records to their owner", async () => {
