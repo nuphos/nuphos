@@ -35,8 +35,10 @@ export async function serving<T>(kind: string, name: string, work: () => Promise
  * A timer that fires late by more than STALL_MS means the loop did not run: logs
  * `backend.event_loop.stalled` with how long, the CPU time this process used
  * since the last check, and the requests in flight across it, at most once per
- * QUIET_MS. CPU near the stall is our own code or GC; far below it, the process
- * was waiting or not scheduled. Returns a stop function.
+ * QUIET_MS. CPU far below the stall means the process was waiting or not
+ * scheduled. CPU counts all threads (and the CHECK_MS interval), so it can
+ * exceed stall_ms, and a high value does not prove the main thread was busy.
+ * Returns a stop function.
  */
 export function startEventLoopStallLog(log: typeof logEvent = logEvent): () => void {
   let last = performance.now()
