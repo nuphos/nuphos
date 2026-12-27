@@ -128,12 +128,13 @@ final class NewRuntimeUITests: XCTestCase {
         // Continue is never greyed out: with nothing pasted yet it says what is missing.
         let next = app.buttons["Continue"]
         XCTAssertTrue(next.isEnabled, "Continue is greyed out")
-        // The keyboard is up, as it is for someone about to type: the message must not end up behind it.
-        app.textFields.firstMatch.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The code field did not bring up the keyboard")
         next.tap()
         let message = text(app, "Fill in the field above, then tap Continue.")
         XCTAssertTrue(message.waitForExistence(timeout: 5), "Continue does nothing")
+        // Tapped again with the keyboard up, the same message must not stay behind it.
+        app.textFields.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The code field did not bring up the keyboard")
+        next.tap()
         let visible = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: message)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The keyboard covers the message")
         let empty = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

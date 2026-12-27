@@ -36,7 +36,9 @@ struct AgentSetupView: View {
     /// The wait and sign-in start, which must not outlive the view: Cancel removes a just-added runtime.
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
-    @State private var error: String?
+    @State private var error: String? { didSet { if error != nil { errorsShown += 1 } } }
+    /// Counted, as the same error twice in a row is no change to `error`.
+    @State private var errorsShown = 0
     /// The sign-in page, shown inside the app when this iPhone runs the agent.
     @State private var signInPage: SignInPage?
     /// The one sign-in recheck running; a new one replaces it.
@@ -143,9 +145,7 @@ struct AgentSetupView: View {
             }
         }
         // The error is the last row, so the keyboard or large text can leave it out of view.
-        .onChange(of: error) { _, error in
-            if error != nil { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
-        }
+        .onChange(of: errorsShown) { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
         .interactiveDismissDisabled(busy || login?.pending == true)
         .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
