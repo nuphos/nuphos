@@ -431,6 +431,24 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     expect(stopped).not.toContain(later)
   })
 
+  test('connecting cancels nothing at another computer’s address', async () => {
+    const elsewhere = await computer(owner)
+    const device = await computer(owner)
+    const theirs = await turn(mate, elsewhere)
+
+    // Filed under this computer, while the stored address still names the other one.
+    await agentConversations().updateOne(
+      { 'claudeCodePreview.openabSessionId': theirs },
+      { $set: { runtimeId: localRuntimeId({ ...device, provider: 'claude-code' }) } },
+    )
+    await agentDevices().updateOne(
+      { userId: owner, deviceId: device.deviceId },
+      { $set: { access: [{ teamId, everyone: false, userIds: [], managerIds: [] }] } },
+    )
+    connects(device)
+    await expectStopped()
+  })
+
   test('connecting stops what every agent on the computer has for them', async () => {
     const device = await computer(owner)
     const theirs = await turn(mate, device)

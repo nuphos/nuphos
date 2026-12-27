@@ -139,6 +139,7 @@ async function stopTurns(
       },
       viaTeamId,
       sender,
+      device,
     )
   })
 }
@@ -148,6 +149,8 @@ async function cancelTurns(
   filter: Filter<AgentConversation>,
   teamId: string,
   sender: string,
+  /** When set, only an address on this computer is used. */
+  device?: AgentDevice,
 ): Promise<void> {
   const conversations = await agentConversations()
     .find({ ...filter, 'claudeCodePreview.openabSessionId': { $exists: true } })
@@ -167,6 +170,7 @@ async function cancelTurns(
     const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
 
     if (!ref) return
+    if (device && (ref.userId !== device.userId || ref.deviceId !== device.deviceId)) return
     const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
 
     try {
