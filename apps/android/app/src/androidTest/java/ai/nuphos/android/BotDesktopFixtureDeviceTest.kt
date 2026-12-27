@@ -208,7 +208,9 @@ class BotDesktopFixtureDeviceTest {
                 ).joinToString(",")}]}"""
                 guestChats && path.endsWith("/bot-plain/guest-chats/guest-bots") -> """{"messages":[
                     {"index":0,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:00:00.000Z","text":"Which changes are in 0.26?"},
-                    {"index":1,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:01:00.000Z","text":"Twelve merged changes, two of them fixes."}]}"""
+                    {"index":1,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:01:00.000Z","text":"Twelve merged changes, two of them fixes."},
+                    {"index":2,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:02:00.000Z","text":"Please list them by area, and say which ones change something a person sees, so that I can check the cost of each one before the release notes go out."},
+                    {"index":3,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:03:00.000Z","text":"| Area | Changes | Fixes |\n| --- | --- | --- |\n| Chat | 7 | 1 |\n| Desktop | 5 | 1 |"}]}"""
                 dockFallbacks && path.endsWith("/favorites") ->
                     """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
                 dockSources && path.endsWith("/favorites") ->
@@ -722,7 +724,10 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithText("Release notes & Budget keeper").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Which changes are in 0.26?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_read_only)).assertExists()
-        compose.onNodeWithTag("bot-guest-transcript").assertExists()
+        // A short message's bubble is as wide as its words, not the column.
+        val column = compose.onNodeWithTag("bot-guest-transcript").getBoundsInRoot()
+        val short = compose.onNode(hasTestTag("bot-guest-bubble") and hasAnyDescendant(hasText("Which changes are in 0.26?"))).getBoundsInRoot()
+        assertTrue("$short in $column", short.right - short.left < (column.right - column.left) * 0.75f)
         capture("guest-chat-transcript")
         androidx.test.espresso.Espresso.pressBack()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
