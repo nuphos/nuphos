@@ -61,7 +61,7 @@ async function writeIdentity(
     sourceTeamId: teamId,
     name: team.name,
     allowedEmailDomains: team.allowedEmailDomains ?? [],
-    agentRuntime: team.agentRuntime,
+    agentRuntime: team.agentRuntime ?? undefined, // Some imports stored null.
     homeLayout: home
       ? {
           team: home.layout.team,
