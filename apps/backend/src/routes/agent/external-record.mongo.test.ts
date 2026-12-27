@@ -125,7 +125,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a record kept for an outside cha
       () => nuphosUpdateCredentials({ session_id: external, team_id: teamId }, tool),
     ],
     ['nuphos_ask', () => nuphosAsk({ session_id: external, team_id: teamId, prompt: 'hi' }, tool)],
-  ])('is no session to %s', async (_name, run) => {
+  ])('applies the same rule to tool call %#', async (_name, run) => {
     const before = await stored()
     const result = await run()
 
@@ -148,7 +148,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a record kept for an outside cha
       async () => assert((await setConversationParent(external, userId, teamId, null)) === 'ok'),
     ],
     ['archiving', () => setAgentThreadArchived(actor, external, true)],
-  ])('refuses %s', async (_name, run) => {
+  ])('applies the same rule to operation %#', async (_name, run) => {
     const before = await stored()
 
     await expect(run()).rejects.toThrow()
