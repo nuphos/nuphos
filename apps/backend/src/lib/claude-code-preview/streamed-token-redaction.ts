@@ -75,6 +75,8 @@ function heldBack(emit: EmitText) {
   let run = ''
   // Whether `sent` is a token that a finished turn or a replaced run cut off, and nothing else.
   let cutOff = false
+  // Whether that token already has its marker, in the same message.
+  let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
   let messageId: string | undefined
@@ -82,11 +84,15 @@ function heldBack(emit: EmitText) {
   const carry = (text: string) => {
     sent = cutOffToken(text)
     cutOff = sent !== ''
+    marked = false
     sentAfter = 0
   }
   // Another update or message came: a run ends there, and only a token cut off in it goes on.
   const boundary = () => {
-    if (run) carry(afterLastToken(run))
+    if (run) {
+      carry(afterLastToken(run))
+      marked = true
+    }
     run = ''
   }
   /** What follows the replaced run in `piece`. */
@@ -103,7 +109,10 @@ function heldBack(emit: EmitText) {
   return {
     boundary,
     push(piece: string, metadata?: PreviewTextMetadata) {
-      if (metadata?.messageId !== messageId) boundary()
+      if (metadata?.messageId !== messageId) {
+        boundary()
+        marked = false
+      }
       messageId = metadata?.messageId
       const text = run ? afterRun(piece) : piece
 
@@ -123,8 +132,10 @@ function heldBack(emit: EmitText) {
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
+      // The rest of a token that has its marker gets no second one.
+      const goesOn = marked && cutOff && sentAfter === 0 && all.startsWith(MARKER)
       // Shorter than `sent` when a token that began in it was just replaced.
-      const context = commonPrefix(sent, all)
+      const context = goesOn ? MARKER : commonPrefix(sent, all)
       const fresh = all.slice(context.length)
 
       if (all !== raw) {
@@ -135,7 +146,7 @@ function heldBack(emit: EmitText) {
       const cut = run ? fresh.length : Math.max(0, pendingTokenStart(all) - context.length)
 
       held = fresh.slice(cut)
-      if (cut > 0) {
+      if (cut > 0 || goesOn) {
         owners.consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
         cutOff = false
@@ -153,6 +164,7 @@ function heldBack(emit: EmitText) {
       else carry(raw)
       held = ''
       boundary()
+      marked = false
     },
   }
 }

@@ -114,14 +114,28 @@ try {
   // Its signature, which a cut-off token would leave behind.
   const signature = STREAMED_SKILLS_TOKEN.slice(-20)
 
+  // Every 16 characters in a row of the token, with the word before it.
+  const sent = `skills ${STREAMED_SKILLS_TOKEN}`
+  const runs = Array.from({ length: sent.length - 15 }, (_, at) => sent.slice(at, at + 16))
+
   for (const [name, text] of Object.entries({
     'live stream': streamedText(live.text),
     'stored transcript': transcript,
-  }))
-    check(
-      `the ${name} redacts a skills token sent in small pieces`,
-      text.split('skills [redacted], end').length === 3 && !text.includes(signature),
-    )
+  })) {
+    // An update between two pieces may give the token more than one marker.
+    const redacted =
+      text.match(/skills (?:\[redacted\])+, end/g)?.length === 2 &&
+      !text.includes(signature) &&
+      !runs.some((run) => text.includes(run))
+
+    check(`the ${name} redacts a skills token sent in small pieces`, redacted)
+    if (!redacted) {
+      const from = text.lastIndexOf(' glued')
+
+      // Only the made-up lines, up to the one after them.
+      console.log(`received: ${JSON.stringify(text.slice(from, text.indexOf('said ', from)))}`)
+    }
+  }
   for (const [name, text] of Object.entries({
     reply: streamedText(live.text),
     thoughts: streamedText(live.text, 'reasoning-delta'),
