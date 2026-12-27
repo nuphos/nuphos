@@ -3,8 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { createPreviewToolLog } from '@/routes/agent/chat-preview-tool-log'
 import { handlePreviewToolUpdate } from '@/routes/agent/chat-preview-tool-update'
 
+import { signClaims } from './mcp-token'
 import { parseToolUpdate } from './preview-agent-update'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
+import { parseRuntimeFrame } from './runtime-frame'
 import { redactStreamedUpdates, sessionTerminalRedactor } from './streamed-token-redaction'
 
 const MAX_TERMINAL_OUTPUT_TAIL_CHARS = 64 * 1024
@@ -20,6 +22,20 @@ const AWS_KEY = `AKIA${'ABCD'.repeat(4)}`
 const SLACK_KEY = `xoxb-123456789012-1234567890123-${'AbCdEf01'.repeat(3)}`
 const SKILLS_TOKEN = `nuphos-runtime-skills-v1.${'AbCdEf0123'.repeat(6)}.${'ZyXwVu9876'.repeat(4)}`
 const HS256_JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'e30'.repeat(12)}.${'SigValue12'.repeat(5)}`
+
+const SIGNED_TOKEN = signClaims({ sub: 'user-1', own: 'user-1' })
+const SIGNED_SKILLS_TOKEN = `nuphos-runtime-skills-v1.${Buffer.from('team-1:user-1').toString('base64url')}.1790000000.${'SigValue12'.repeat(4)}abc`
+const cutsOf = (text: string) =>
+  Array.from(
+    { length: text.length - 1 },
+    (_, i) => [text.slice(0, i + 1), text.slice(i + 1)] as const,
+  )
+
+// The forms in which a runtime sends the output of a command that still runs.
+const liveOutput = (data: string) => ({ terminal_output: data })
+const liveOutputOf = (data: string) => ({ terminal_output: { terminal_id: 'call-cut', data } })
+const liveDelta = (data: string) => ({ terminal_output_delta: data })
+const liveDeltaOf = (data: string) => ({ terminal_output_delta: { terminal_id: 'call-cut', data } })
 
 function toolUpdates(seen: OpenAbSessionUpdate[]): ToolUpdate[] {
   return seen.flatMap((item) =>
@@ -129,6 +145,33 @@ describe('redactStreamedUpdates for live terminal output', () => {
     expect(joined).toContain('skills=[redacted] ok\n')
     expect(joined).not.toContain(HS256_JWT.slice(-12))
     expect(joined).not.toContain(SKILLS_TOKEN.slice(-12))
+  })
+
+  test.each([
+    ['pieces', liveDelta, liveDelta],
+    ['pieces of a terminal', liveDeltaOf, liveDeltaOf],
+    ['output of a terminal', liveOutputOf, liveOutputOf],
+    ['all output so far, then a piece', liveOutput, liveDelta],
+  ])('a signed token cut anywhere between two frames is replaced as one: %s', (_, first, next) => {
+    for (const token of [SIGNED_TOKEN, SIGNED_SKILLS_TOKEN])
+      for (const [before, after] of cutsOf(`+ TOKEN=${token}\ndone\n`)) {
+        const seen: OpenAbSessionUpdate[] = []
+        const live = redactStreamedUpdates((update) => seen.push(update))
+
+        for (const _meta of [first(before), next(after)]) {
+          const update = { sessionUpdate: 'tool_call_update', status: 'in_progress', _meta }
+          const frame = parseRuntimeFrame(
+            JSON.stringify({ method: 'session/update', params: { update } }),
+          ) as { params: { update: Record<string, unknown> } }
+
+          live.deliver({ kind: 'agent', update: parseToolUpdate('call-cut', frame.params.update) })
+        }
+
+        const shown = toolUpdates(seen).map((update) => update.terminalOutput?.data ?? '')
+
+        // A token's first letter alone is shown as it comes.
+        expect(shown.join('')).toMatch(/^\+ TOKEN=[en]?\[redacted\]\ndone\n$/)
+      }
   })
 
   test('bounds oversized chunks to the tail and redacts keys at both the cut and trailing boundaries', () => {
