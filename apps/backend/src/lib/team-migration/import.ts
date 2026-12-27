@@ -1,6 +1,7 @@
 import { MongoError, ObjectId } from 'mongodb'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
+import { redacted } from '@/lib/agent/db/transcript-message-writes'
 import { agentMemories, teamMemories } from '@/lib/agent/memory-native/store/shared'
 import { plans } from '@/lib/agent/plans/collections'
 import { skillRecords } from '@/lib/agent/skill-store/metadata'
@@ -214,6 +215,9 @@ async function insertContents(
         createdBy: row.createdBy,
         updatedBy: row.updatedBy,
       }
+      // Masked like a transcript sync. `sealed` keeps a string that is nothing but ciphertext.
+      if (part === 'conversations/messages.ndjson')
+        mapped.parts = await redacted(mapped.parts as unknown[], true)
 
       const size = Buffer.byteLength(JSON.stringify(mapped))
 

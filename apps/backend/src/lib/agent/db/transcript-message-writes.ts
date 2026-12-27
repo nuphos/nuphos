@@ -43,7 +43,7 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
 // Chunks can split a token, so redact once the message is assembled. Well-known key shapes, a net
 // for a secret printed by mistake, are looked for in the decoded strings: the provider rules cannot
 // tell where a token starts after a JSON escape.
-async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
+export async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
   const json = JSON.stringify(parts)
   const clean = redactSignedTokens(json)
 
