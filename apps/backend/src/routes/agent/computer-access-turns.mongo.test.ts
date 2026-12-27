@@ -65,10 +65,10 @@ const request = async (actor: string, method: string, path: string, body?: unkno
 }
 
 /** A member's own computer shared with the team, or a cloud computer of theirs. */
-async function computer(userId: string, cloudBy?: string) {
+async function computer(userId: string, cloudBy?: string, deviceId = `mac-${randomUUID()}`) {
   const device: AgentDevice = {
     userId,
-    deviceId: `mac-${randomUUID()}`,
+    deviceId,
     label: 'Fictional computer',
     platform: 'darwin',
     allowLocalExec: true,
@@ -205,6 +205,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
       ...nobodyBut,
     })
     await expectStopped(theirs)
+  })
+
+  test('unsharing a computer leaves one with a similar id alone', async () => {
+    const other = await computer(owner, undefined, 'desk-1')
+    const unshared = await computer(owner, undefined, 'desk.1')
+
+    await turn(mate, other)
+    await request(owner, 'PUT', `/devices/${unshared.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
   })
 
   test('changing who may use a cloud computer', async () => {
