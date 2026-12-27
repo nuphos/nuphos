@@ -29,7 +29,6 @@ final class TeamKeyUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        XCUIDevice.shared.appearance = .light
         try FileManager.default.removeItem(at: folder)
     }
 
@@ -40,9 +39,8 @@ final class TeamKeyUITests: XCTestCase {
         try state(recipients: [], versions: [])
         app.launchArguments = ["-preview-home", "-preview-saved-account", "-preview-no-push", "-page", "chats",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                               "-AppleInterfaceStyle", style == "dark" ? "Dark" : "Light"]
+                               "-appTheme", style]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path, "NUPHOS_PREVIEW_REQUESTS": requests.path]
-        XCUIDevice.shared.appearance = style == "dark" ? .dark : .light
         app.launch()
         tap(app.buttons["Account"].firstMatch)
         tap(app.buttons["team-current"].firstMatch)

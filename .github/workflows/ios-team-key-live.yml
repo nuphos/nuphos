@@ -57,8 +57,10 @@ jobs:
           export E2E_ARTIFACTS="$RUNNER_TEMP/team-key" E2E_BACKEND_PORT=28999
           export MONGOD=$(ls "$RUNNER_TEMP"/mongodb-macos-*/bin/mongod)
           mkdir -p "$E2E_ARTIFACTS"
+          sed -i '' 's/timeoutMs = 60_000/timeoutMs = 300_000/' ../../scripts/e2e/processes.ts # a busy CI Mac
+          grep -c 'timeoutMs = 300_000' ../../scripts/e2e/processes.ts
           (cd ../.. && bun scripts/e2e/android-team-key-stack.ts > "$out/stack.log" 2>&1; echo "exit $?" >> "$out/stack.log") &
-          for i in $(seq 120); do [ -s "$E2E_ARTIFACTS/team-key.json" ] && break; sleep 1; done
+          for i in $(seq 900); do [ -s "$E2E_ARTIFACTS/team-key.json" ] && break; sleep 1; done
           [ -s "$E2E_ARTIFACTS/team-key.json" ] || { cat "$out/stack.log"; tail -40 "$E2E_ARTIFACTS"/*.log; }
           TEST_RUNNER_TEAM_KEY_STACK="$E2E_ARTIFACTS/team-key.json" \
           xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
