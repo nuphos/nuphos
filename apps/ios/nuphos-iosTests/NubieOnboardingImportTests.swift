@@ -36,9 +36,10 @@ enum NubieOnboardingImportTests {
         nonisolated(unsafe) static var faces: [String: String] = [:]
         static let lock = NSLock()
 
+        /// The team in the query, or the one whose encryption is read before the Bot's title is sent.
         private static func team(_ request: URLRequest) -> String? {
             request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
-                .queryItems?.first { $0.name == "teamId" }?.value
+                .queryItems?.first { $0.name == "teamId" }?.value ?? request.url?.lastPathComponent
         }
         override class func canInit(with request: URLRequest) -> Bool { team(request)?.hasPrefix("import-") == true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
