@@ -103,11 +103,15 @@ export function getRuntimeModelConfig(
   })
 }
 
+/** Updates the computer's Nuphos, or only the agent CLI `target` names. */
 export function requestRuntimeUpdate(
   teamId: string,
   runtimeId: string,
-): Promise<{ version: string }> {
-  return call('POST', `${path(teamId, runtimeId)}/update`, undefined, { retry: false })
+  target?: string,
+): Promise<unknown> {
+  return call('POST', `${path(teamId, runtimeId)}/update`, target ? { target } : undefined, {
+    retry: false,
+  })
 }
 
 export function readRuntimeFile(

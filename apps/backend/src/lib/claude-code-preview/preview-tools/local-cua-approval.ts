@@ -12,6 +12,7 @@ import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-brid
 import { listOwnCard } from '../own-card-waits'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
+import { needsApproval } from '../tool-approval'
 import { unattendedDeniedText } from '../unattended-permission'
 
 import { onAnsweringStream } from './answering-stream'
@@ -175,12 +176,11 @@ async function refusal(
 }
 
 /**
- * `module` with the tools in `names` approved before they run, on every runtime: Full
- * Access runs them, an automatic turn is refused, and anyone else is asked on a card.
+ * `module` with each tool approved before it runs unless `TOOL_APPROVAL` says otherwise, on
+ * every runtime: Full Access runs it, an automatic turn is refused, anyone else is asked on a card.
  */
 export function approvedFirst(
   module: PreviewToolModule,
-  names: readonly string[],
   deps: AppApprovalDeps = defaultDeps,
 ): PreviewToolModule {
   return {
@@ -192,7 +192,7 @@ export function approvedFirst(
         ...handlers,
         ...Object.fromEntries(
           Object.entries(handlers)
-            .filter(([name]) => names.includes(name))
+            .filter(([name]) => needsApproval(name))
             .map(([name, handler]) => [
               name,
               async (args: Record<string, unknown>) => {

@@ -76,6 +76,7 @@ export const monitoringApi = {
   fileTransferRevealInFolder: (path: string) =>
     ipcRenderer.invoke('fileTransfer:revealInFolder', path),
   readImageAttachment: (path: string) => ipcRenderer.invoke('attachment:readImage', path),
+  readVideoAttachment: (path: string) => ipcRenderer.invoke('attachment:readVideo', path),
   attachmentDirectoryPaths: (paths: string[]) =>
     ipcRenderer.invoke('attachment:directoryPaths', paths),
   fileTransferDownloadOne: (args: {

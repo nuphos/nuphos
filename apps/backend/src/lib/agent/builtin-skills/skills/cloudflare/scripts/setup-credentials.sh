@@ -43,8 +43,8 @@ url="${base}/teams/${team_id}/cloudflare-accounts/${account_id}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-http_code="$(curl -sS -o "$tmp" -w '%{http_code}' \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+http_code="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sS -o "$tmp" -w '%{http_code}' \
+  -H @- \
   -H 'Accept: application/json' \
   "$url")"
 

@@ -306,7 +306,7 @@ kubectl -n nuphos create secret generic nuphos-connectors \
 | Callback URL | `https://api.example.com/github-app/setup` 與 `https://api.example.com/personal-credentials/github/callback` |
 | Setup URL | `https://api.example.com/github-app/setup` |
 | Webhook URL | `https://api.example.com/github-app/webhook` |
-| Webhook events | **Pull request**、**Pull request review**、**Issue comment**、**Check suite** 與 **Status**。Installation 事件一律會傳送。 |
+| Webhook events | **Pull request**、**Pull request review**、**Issues**、**Issue comment**、**Check suite** 與 **Status**。Installation 事件一律會傳送。 |
 
 授予 Agent 需要的儲存庫權限，例如 **Contents**、**Pull requests** 與 **Issues**。Nuphos 會使用該安裝所允許的一切。Review、留言與 CI 事件會喚醒連結到 pull request 的任務，其中後兩者需要 **Checks** 與 **Commit statuses** 的讀取權限。
 
@@ -611,7 +611,7 @@ Chart 0.6.0 讓 Redis 在每種設定下只有一個入口：內建的 Valkey，
 
   以同樣方式用 `mongorestore --archive --gzip --drop` 還原。使用你自己的 MongoDB 時，請使用它的備份機制。
 
-- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的連接器 Secret。沒有 JWT secret，所有人都必須重新登入；沒有加密金鑰，每個連接器都必須重新連接。請在叢集外的安全地方保留一份副本。
+- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的連接器 Secret。沒有 JWT secret，MCP 用戶端必須重新授權，尚未使用的電子郵件登入代碼也會失效（已登入的工作階段不受影響）；沒有加密金鑰，每個連接器都必須重新連接。請在叢集外的安全地方保留一份副本。
 - **檔案儲存空間。** 用任何 S3 工具複製 bucket，或為 RustFS 磁碟區建立快照。
 - **Valkey** 不需要為排程備份：後端啟動時會重新建立排程。仍在其佇列中等待的工作（例如尚未傳送到任務的 GitHub 事件）會隨之遺失。它的磁碟區會在重新啟動之間保留這些工作。
 

@@ -59,11 +59,17 @@ export function appUpdateTunnel<S extends object>(
   },
 ) {
   return {
-    status: () => ({
-      ...status(),
-      app: appUpdateStatus(deps.version(), deps.state()),
-      autoInstall: deps.autoInstall.read().enabled,
-    }),
+    status: () => {
+      const state = deps.state()
+
+      return {
+        ...status(),
+        app: appUpdateStatus(deps.version(), state),
+        // A Mac running Nuphos from a read-only disk never updates itself, so the card
+        // hides the switch as Settings > Updates does; the saved preference stays.
+        ...(state.kind !== 'read-only' && { autoInstall: deps.autoInstall.read().enabled }),
+      }
+    },
     instances: withAutoInstallRequest(
       withAppUpdate(instances, deps),
       deps.autoInstall.write,

@@ -12,6 +12,7 @@ import { useLiveTurn } from '@/lib/test/doubles/live-turn'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 import { useThreadRuntime } from '@/lib/test/doubles/thread-runtime'
+import { signIn } from '@/lib/test/sign-in'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
@@ -59,10 +60,12 @@ const runtimeRequests = useFakeRuntimeRequests()
 
 useAutoModeStore({
   getSessionBypass: async () => bypass,
-  setSessionBypass: async (_session, _user, enabled) => {
+  setFullAccess: async (_session, _person, enabled) => {
     if (bot)
       throw new AppError(409, 'mode_follows_bot', "A Task under a Bot runs in its Bot's mode.")
     bypass = enabled
+
+    return true
   },
   modeSource: async (session) => bot ?? session,
 })
@@ -110,7 +113,7 @@ useAgentDb({
 const { nuphosListSessions, nuphosUpdateSession } = await import('./sessions')
 const { nuphosCheck } = await import('./check')
 const { toolsForContext } = await import('./tools')
-const ctx = { userId: 'u1' }
+const ctx = { userId: 'u1', principal: signIn('u1') }
 const body = (result: { structuredContent?: unknown }) =>
   result.structuredContent as Record<string, any>
 
@@ -191,24 +194,22 @@ describe('nuphos_update_session', () => {
   })
 })
 
+const agentToken = {
+  userId: 'u1',
+  principal: signIn('u1', { kind: 'agent' }),
+  cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
+} as never
+
 // Through the tool registry, as `/mcp` calls it.
 const update = (args: Record<string, unknown>, caller: McpCallContext) =>
   toolsForContext(caller).nuphos_update_session!(args)
 
-describe('nuphos_update_session from a task or an agent token', () => {
-  const agentToken = {
-    userId: 'u1',
-    cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
-  } as never
-
-  test.each([
-    ['a task', { userId: 'u1', agentRun: true } as const],
-    ['an agent token', agentToken],
-  ])('%s cannot change Full Access, and nothing changes', async (_who, caller) => {
+describe('nuphos_update_session from an agent token', () => {
+  test('it cannot change Full Access, and nothing changes', async () => {
     for (const fullAccess of [true, false]) {
       const result = await update(
         { session_id: 's1', model: 'opus', full_access: fullAccess },
-        caller,
+        agentToken,
       )
 
       expect(result.isError).toBe(true)
@@ -218,8 +219,8 @@ describe('nuphos_update_session from a task or an agent token', () => {
     expect(events).toEqual([])
   })
 
-  test('a task still changes the model', async () => {
-    await update({ session_id: 's1', model: 'opus' }, { userId: 'u1', agentRun: true })
+  test('it still changes the model', async () => {
+    await update({ session_id: 's1', model: 'opus' }, agentToken)
 
     expect(picked).toEqual({ model: 'opus' })
   })
@@ -227,6 +228,7 @@ describe('nuphos_update_session from a task or an agent token', () => {
   test('a personal token changes Full Access as its person does', async () => {
     const personal = {
       userId: 'u1',
+      principal: signIn('u1', { kind: 'personal' }),
       cliToken: { principal: { id: 'k2', kind: 'personal', name: 'Laptop' }, token: 'nup_me' },
     } as never
     const result = body(await update({ session_id: 's1', full_access: true }, personal))
@@ -318,7 +320,7 @@ describe('nuphos_check', () => {
       },
       decision: null,
     })
-    const result = body(await nuphosCheck({ session_id: 's1' }, { userId: 'u1', agentRun: true }))
+    const result = body(await nuphosCheck({ session_id: 's1' }, agentToken))
 
     expect(result).toMatchObject({ status: 'running', session_id: 's1' })
     expect(result.requests).toBeUndefined()

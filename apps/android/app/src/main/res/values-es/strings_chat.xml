@@ -225,4 +225,5 @@
     <string name="chat_bot_edit_instructions">Instrucciones</string>
     <string name="chat_bot_edit_instructions_placeholder">Dile a este Bot cómo trabajar…</string>
     <string name="chat_bot_edit_save_failed">No se pudo guardar el Bot</string>
+    <string name="chat_link_unopenable">No se pudo abrir el enlace</string>
 </resources>

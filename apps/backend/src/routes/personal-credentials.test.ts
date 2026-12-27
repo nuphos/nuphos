@@ -5,9 +5,12 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
+import { deleteAllPersonalCredentials } from '@/lib/personal-credentials'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
+import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -16,6 +19,7 @@ import { personalCredentialTokenRoutes } from './personal-credential-handouts'
 import { personalCredentialRoutes } from './personal-credentials'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
+import type * as dbActual from '@/lib/db'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Next } from 'hono'
 
@@ -33,7 +37,10 @@ function matches(doc: Doc, filter: Doc): boolean {
       if ('$exists' in value) return (doc[key] !== undefined) === value.$exists
       if ('$gt' in value) return (doc[key] as Date) > (value.$gt as Date)
       if ('$in' in value) return (value.$in as unknown[]).includes(doc[key])
+      if ('$ne' in value) return String(doc[key]) !== String(value.$ne)
     }
+
+    if (value instanceof Date) return (doc[key] as Date | undefined)?.getTime() === value.getTime()
 
     if (value instanceof ObjectId) return String(doc[key]) === value.toHexString()
 
@@ -59,13 +66,31 @@ function collection(rows: Doc[]) {
 
       return Promise.resolve(index < 0 ? null : rows.splice(index, 1)[0])
     },
-    findOneAndUpdate: (filter: Doc, update: { $set: Doc; $setOnInsert: Doc }) => {
+    findOneAndUpdate: (
+      filter: Doc,
+      update: { $set: Doc; $setOnInsert?: Doc },
+      options?: { upsert?: boolean },
+    ) => {
       const doc = rows.find((row) => matches(row, filter))
 
       if (doc) Object.assign(doc, update.$set)
-      else rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
+      else if (options?.upsert) rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
 
       return Promise.resolve(doc ?? null)
+    },
+    updateOne: (filter: Doc, update: { $unset: Doc }) => {
+      const doc = rows.find((row) => matches(row, filter))
+
+      for (const key of Object.keys(update.$unset)) if (doc) delete doc[key]
+
+      return Promise.resolve({ matchedCount: doc ? 1 : 0 })
+    },
+    deleteOne: (filter: Doc) => {
+      const index = rows.findIndex((doc) => matches(doc, filter))
+
+      if (index >= 0) rows.splice(index, 1)
+
+      return Promise.resolve({ deletedCount: index < 0 ? 0 : 1 })
     },
   }
 }
@@ -110,6 +135,7 @@ const fakeOpen = (envelope: EncryptedSecret) =>
 useByosSecrets({
   encryptGithubSecret: fakeSeal,
   decryptGithubSecret: fakeOpen,
+  decryptGoogleOAuthClientSecret: fakeOpen,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: fakeOpen,
 })
@@ -152,6 +178,8 @@ afterAll(() => {
 // Each provider's token exchange and identity lookup, answered for the approver.
 const fetchSpy = spyOn(globalThis, 'fetch')
 const revoked: string[] = []
+// Google's answer to a revoke; 200 unless a test says otherwise.
+let revokeAnswer: () => Response | Promise<Response> = () => new Response(null, { status: 200 })
 let googleTokenRequest: URLSearchParams | null = null
 
 afterAll(() => fetchSpy.mockRestore())
@@ -185,9 +213,13 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
   if (url.includes('googleapis.com/oauth2/v2/userinfo'))
     return Promise.resolve(Response.json(googleUser))
   if (url.includes('oauth2.googleapis.com/revoke')) {
-    revoked.push(url)
+    const token = new URLSearchParams((init?.body as string | undefined) ?? '').get('token') ?? ''
 
-    return Promise.resolve(new Response(null, { status: 200 }))
+    return Promise.resolve(revokeAnswer()).then((answer) => {
+      if (answer.ok) revoked.push(token)
+
+      return answer
+    })
   }
 
   return Promise.reject(new Error(`unexpected fetch ${url}`))
@@ -249,6 +281,7 @@ beforeEach(() => {
   pending.length = 0
   saved.length = 0
   revoked.length = 0
+  revokeAnswer = () => new Response(null, { status: 200 })
   removed.clear()
   googleTokenRequest = null
   teamClient = {
@@ -472,6 +505,157 @@ describe('Google Personal Credentials', () => {
     expect((await disconnect('google-drive')).status).toBe(204)
     expect(revoked).toHaveLength(1)
   })
+
+  test('disconnecting revokes the refresh token, which outlives the access token', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    expect((await disconnect('gmail')).status).toBe(204)
+    expect(revoked).toEqual(['mail-refresh'])
+    expect(saved).toHaveLength(0)
+  })
+
+  test('when Google cannot confirm, disconnecting fails and keeps the grant to retry', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      const res = await disconnect('gmail')
+
+      expect(res.status).toBe(502)
+      expect(await res.json()).toEqual({ code: 'google_revoke_failed' })
+      expect(saved).toMatchObject([{ provider: 'gmail', userId: 'alice' }])
+
+      revokeAnswer = () => new Response(null, { status: 200 })
+      expect((await disconnect('gmail')).status).toBe(204)
+      expect(revoked).toEqual(['mail-refresh'])
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a grant waiting on Google stays visible, and is not brought back after the team ended it', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      const answer = Promise.withResolvers<Response>()
+
+      revokeAnswer = () => answer.promise
+      const res = disconnect('gmail')
+
+      while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+      // The team replaces its client meanwhile, which finds this grant and ends it.
+      saved.length = 0
+      answer.resolve(new Response(null, { status: 503 }))
+
+      expect((await res).status).toBe(502)
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a failed revoke clears its mark, so the grant counts again', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      expect((await disconnect('gmail')).status).toBe(502)
+      expect(saved[0]?.revokeStartedAt).toBeUndefined()
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a token refresh while Google answers does not keep the revoked grant', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    const answer = Promise.withResolvers<Response>()
+
+    revokeAnswer = () => answer.promise
+    const res = disconnect('gmail')
+
+    while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+    // An agent refreshes the access token meanwhile, which moves updatedAt.
+    saved[0].updatedAt = new Date(Date.now() + 1000)
+    answer.resolve(new Response(null, { status: 200 }))
+
+    expect((await res).status).toBe(204)
+    expect(saved).toHaveLength(0)
+  })
+
+  test('a failed revoke clears its mark even after a token refresh', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      const answer = Promise.withResolvers<Response>()
+
+      revokeAnswer = () => answer.promise
+      const res = disconnect('gmail')
+
+      while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+      saved[0].updatedAt = new Date(Date.now() + 1000)
+      answer.resolve(new Response(null, { status: 503 }))
+
+      expect((await res).status).toBe(502)
+      expect(saved).toHaveLength(1)
+      expect(saved[0].revokeStartedAt).toBeUndefined()
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a reconnect while Google answers keeps the new grant', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    const answer = Promise.withResolvers<Response>()
+
+    revokeAnswer = () => answer.promise
+    const res = disconnect('gmail')
+
+    while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+    // Reconnecting the same account replaces the grant and clears the mark.
+    delete saved[0].revokeStartedAt
+    saved[0].updatedAt = new Date(Date.now() + 1000)
+    answer.resolve(new Response(null, { status: 200 }))
+
+    expect((await res).status).toBe(204)
+    expect(saved).toHaveLength(1)
+  })
+
+  test('a token Google no longer knows counts as revoked', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    revokeAnswer = () => Response.json({ error: 'invalid_token' }, { status: 400 })
+
+    expect((await disconnect('gmail')).status).toBe(204)
+    expect(saved).toHaveLength(0)
+  })
+
+  test('account deletion removes every other grant, then reports the one Google did not end', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'), {
+        ...googleGrant('alice', 'github', 'gh'),
+        teamId: undefined,
+      })
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      await expect(deleteAllPersonalCredentials('alice')).rejects.toMatchObject({
+        code: 'google_revoke_failed',
+      })
+      expect(saved).toMatchObject([{ provider: 'gmail' }])
+
+      revokeAnswer = () => new Response(null, { status: 200 })
+      await deleteAllPersonalCredentials('alice')
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
 })
 
 const disconnect = (provider: string, teamId = TEAM) =>
@@ -562,10 +746,13 @@ describe('Google token handout', () => {
       expect(res.status).toBe(200)
       expect(await res.json()).toMatchObject({ token: 'owner-mail', login: 'owner@example.com' })
     }
-    // An agent's turn on the owner's behalf, e.g. a thread message.
-    expect(await (await fetchToken('gmail', await turn('teammate', false))).json()).toMatchObject({
-      token: 'owner-mail',
-    })
+  })
+
+  test('a turn acting for anyone but the owner gets no token, even one not sent as their message', async () => {
+    const res = await fetchToken('gmail', await turn('teammate', false))
+
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
   test('each team’s conversations get that team’s grant', async () => {
@@ -698,10 +885,11 @@ describe('GitHub and Linear handout without a team binding', () => {
     expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
-  test('an automated turn uses the owner’s grant, never the actor’s', async () => {
+  test('a turn acting for anyone but the owner gets neither the owner’s grant nor the actor’s', async () => {
     const res = await fetchToken('github', await turn('teammate', false))
 
-    expect(await res.json()).toMatchObject({ token: 'owner-gh' })
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
   })
 
   test('nothing without the conversation’s selection', async () => {
@@ -744,5 +932,54 @@ describe('GitHub and Linear handout without a team binding', () => {
 
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ code: 'personal_credential_not_connected' })
+  })
+})
+
+// #8110: signing in again selects nothing new, so no selection save answers the open question.
+describe('signing in with an open question for a selected account', () => {
+  const request = {
+    id: 'q-own',
+    category: 'integration',
+    question: 'Use your own GitHub?',
+    credentials: [{ provider: 'personal', id: 'github' }],
+    askedAt: new Date(),
+    status: 'open',
+  }
+  const asking = {
+    sessionId: 'conv-1',
+    userId: 'alice',
+    teamId: TEAM,
+    credentialAccess: { personalCredentialIds: ['github'] },
+    inputRequests: [request],
+  }
+
+  useDb({
+    db: (() => ({
+      collection: () => ({
+        find: () => ({ toArray: () => Promise.resolve([asking]) }),
+        findOne: () => Promise.resolve(asking),
+        updateOne: () => {
+          request.status = 'answered'
+
+          return Promise.resolve({ matchedCount: 1 })
+        },
+      }),
+    })) as unknown as typeof dbActual.db,
+  })
+  useConversationTurn({
+    startConversationTurn: () =>
+      Promise.resolve({ status: 'started' as const, run: Promise.resolve(undefined) }),
+  })
+
+  test('the question is closed by the time the sign-in returns', async () => {
+    conversation = asking
+    const state = await start('github', 'alice')
+    const link = await callback('github', state)
+
+    expect(request.status).toBe('open')
+    const res = await complete('github', 'alice', state, link.searchParams.get('code') ?? '')
+
+    expect(res.status).toBe(200)
+    expect(request.status).toBe('answered')
   })
 })

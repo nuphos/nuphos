@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { getTeamMembership } from '@/lib/identity'
-import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { logError } from '@/lib/observability'
 
 import { externalPost } from './channel-external-post'
@@ -18,6 +17,7 @@ import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
 import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
+import { isOwnersOrProvidersToClear } from './session-released'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -274,7 +274,8 @@ async function startNotice(
       'agent.channel.turn_failed',
       error,
       { team_id: channel.teamId, channel_id: channel.sessionId, session_id: agent.sessionId },
-      isUpstreamRateLimit(error) ? 'warn' : 'error',
+      // Woken again on each reconnect until it clears.
+      isOwnersOrProvidersToClear(error) ? 'warn' : 'error',
     )
   })
 

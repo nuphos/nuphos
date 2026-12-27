@@ -4,6 +4,7 @@ import type { McpServerInput } from '../../src/types/mcp-servers'
 
 export const mcpServersChannels = {
   'atlas:listMcpServers': (_e: unknown, teamId: string) => atlas.listMcpServers(teamId),
+  'atlas:getMcpOAuthCallback': (_e: unknown, teamId: string) => atlas.getMcpOAuthCallback(teamId),
   'atlas:createMcpServer': (_e: unknown, teamId: string, input: McpServerInput) =>
     atlas.createMcpServer(teamId, input),
   'atlas:updateMcpServer': (

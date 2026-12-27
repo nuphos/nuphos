@@ -12,7 +12,19 @@ struct ChannelAgent: Decodable, Equatable, Identifiable, Sendable {
     var avatarBackground: String? = nil
     /// Whether it can reply now, as the server works it out; nil from a server without it.
     var presence: BotPresence? = nil
+    /// Its turn that answers this chat, which the server tells every member with none of the
+    /// turn's words (#8055); nil when no turn does, or from a server without it.
+    var runtimeState: JSONValue? = nil
     var id: String { sessionId }
+
+    /// Whether a line in the chat says it is at work. `own` is this device's reading of its
+    /// runtime, which only those who can open its Task have; it wins over the chat's listing
+    /// (Desktop's `stateIn`). A turn held on a question or a tool approval shows no line: its
+    /// card answers it.
+    func working(in channelId: String, own: RuntimeObservation?) -> Bool {
+        guard let turn = own ?? runtimeState.map({ RuntimeObservation(snapshot: $0, observedAt: 0) }) else { return false }
+        return turn.typing(in: channelId) && !turn.holdsRequest
+    }
 }
 
 /// Whether a Bot can reply now (`presence`), read as Desktop and Android read it.
@@ -252,9 +264,45 @@ enum ChannelLeave: Equatable {
 }
 
 extension [AgentConversation] {
-    /// The viewer's own Bots not in the chat yet: only a Bot's owner may add it.
+    /// The viewer's own Bots not in the chat yet; teammates' public ones are `teammateBots`.
     func addable(to agents: [ChannelAgent]) -> [AgentConversation] {
         let here = Set(agents.map(\.sessionId))
         return filter { $0.isBot && !here.contains($0.sessionId) }
+    }
+}
+
+/// A teammate and their Bots (`GET /agent/team-directory`).
+struct TeamDirectoryMember: Decodable, Equatable, Sendable {
+    struct Bot: Decodable, Equatable, Sendable {
+        let sessionId: String
+        let name: String
+        let avatar: String?
+        let `public`: Bool
+    }
+
+    let id: String
+    let name: String
+    let email: String
+    let bots: [Bot]
+}
+
+/// A teammate's public Bot, which anyone on the team may add to a chat.
+struct TeammateBot: Equatable, Identifiable, Sendable {
+    let id: String
+    /// Named with its owner, as on Desktop: "Atlas · Riley Chen".
+    let name: String
+    /// Its owner's, to search by and not shown.
+    let email: String
+}
+
+extension [TeamDirectoryMember] {
+    /// Teammates' public Bots not in the chat yet, as Desktop's `teammateBots`. A private Bot is never listed.
+    func teammateBots(viewerId: String?, notIn agents: [ChannelAgent]) -> [TeammateBot] {
+        guard let viewerId else { return [] }
+        let here = Set(agents.map(\.sessionId))
+        return filter { $0.id != viewerId }.flatMap { member in
+            member.bots.filter { $0.public && !here.contains($0.sessionId) }
+                .map { TeammateBot(id: $0.sessionId, name: "\($0.name) · \(member.name)", email: member.email) }
+        }
     }
 }

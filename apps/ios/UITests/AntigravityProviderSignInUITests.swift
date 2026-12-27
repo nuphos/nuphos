@@ -29,11 +29,11 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         ]]]
         responses["GET \(path)/status"] = ["status": 409, "body": ["error": [
             "code": "runtime_login_required", "message": "Sign in to Antigravity on the computer running this agent before it can run conversations."]]]
-        show(choose("How do you want to sign in?", [
+        responses["POST \(path)/login"] = ["status": 202, "body": choose("How do you want to sign in?", [
             ("google", "Google account", "Sign in with your Google account"),
             ("gemini", "Gemini API key", "Or a gateway that serves Gemini"),
             ("google-cloud", "Google Cloud", "A project that bills you, with its own credentials"),
-        ]))
+        ])]
     }
 
     override func tearDown() {
@@ -89,9 +89,9 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         project.typeText("acme-fictional-project")
         attach(app, "5-project")
 
-        next(input("Location", placeholder: "global, or a region such as us-central1"))
+        next(input("Location", placeholder: "global, us, or eu"))
         app.buttons["Continue"].tap()
-        let location = app.textFields["global, or a region such as us-central1"]
+        let location = app.textFields["global, us, or eu"]
         XCTAssertTrue(location.waitForExistence(timeout: 15), "The location is not asked for")
         location.tap()
         location.typeText("global")
@@ -134,19 +134,12 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         ["attemptId": "attempt-1", "state": "awaiting_authorization", "step": step]
     }
 
-    /// What the app shows now: the sign-in start and the polling both answer with it.
-    private func show(_ login: [String: Any]) {
-        responses["POST \(path)/login"] = ["status": 202, "body": login]
-        responses["GET \(path)/login"] = ["status": 200, "body": login]
-        write()
-    }
-
-    /// What the runtime answers to the next choice or value; the polling keeps the current step
-    /// until the app has taken the answer.
+    /// What the runtime answers to the next choice or value, which is all that moves the sign-in on:
+    /// the app's polling gets no answer here, so it cannot reach the next step before the app has
+    /// sent this one, however long the tap takes.
     private func next(_ login: [String: Any]) {
         responses["POST \(path)/login/code"] = ["status": 200, "body": login]
         write()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in show(login) }
     }
 
     private func write() {

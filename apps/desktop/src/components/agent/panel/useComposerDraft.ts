@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-import { isImageAttachmentPath } from './attachments.ts'
+import { countRefKinds } from './attachmentRefs.ts'
 import { loadComposerDraft, saveComposerDraft } from './composerDrafts.ts'
 import { restoreEditorText } from './composerSerialize.ts'
 
@@ -63,11 +63,7 @@ export function useComposerDraft(state: ComposerState, draftKey: string | undefi
     loadedOnce.current = true
     activeKey.current = draftKey
     if (switched || draft) {
-      restoreEditorText(
-        el,
-        draft?.text ?? '',
-        draft?.filePaths.filter(isImageAttachmentPath).length,
-      )
+      restoreEditorText(el, draft?.text ?? '', countRefKinds(draft?.filePaths ?? []))
       restoredFiles.current = draft?.filePaths.length ? draft.filePaths : null
       setFilePaths(draft?.filePaths ?? [])
       setFolderPaths(new Set(draft?.folderPaths ?? []))

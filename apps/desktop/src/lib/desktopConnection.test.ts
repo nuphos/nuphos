@@ -38,7 +38,7 @@ function fakeTimers() {
 function harness() {
   const clock = fakeTimers()
   const phases: DesktopPhase[] = []
-  let events: { opened: () => void; closed: (refused?: string) => void } | undefined
+  let events: { opened: () => void; closed: (refused?: number) => void } | undefined
   let attached = 0
   let detached = 0
   const connection = keepDesktopConnected({
@@ -62,7 +62,7 @@ function harness() {
     attached: () => attached,
     detached: () => detached,
     open: () => events?.opened(),
-    drop: (refused?: string) => events?.closed(refused),
+    drop: (refused?: number) => events?.closed(refused),
   }
 }
 
@@ -87,7 +87,7 @@ test('a dropped socket reconnects with backoff, and a stable connection resets i
 test('the backend refusing the desktop says why and stops without retrying', () => {
   const desktop = harness()
 
-  desktop.drop(refusalMessage(409))
+  desktop.drop(409)
   assert.deepEqual(desktop.kinds(), ['connecting', 'stopped'])
   assert.deepEqual(desktop.last(), {
     kind: 'stopped',
@@ -96,6 +96,55 @@ test('the backend refusing the desktop says why and stops without retrying', () 
   })
   assert.equal(desktop.fire(), false)
   assert.equal(desktop.attached(), 1)
+})
+
+test('a desktop that was shown and is then not found reconnects until its computer is back', () => {
+  const desktop = harness()
+
+  desktop.open()
+  // The computer dropped: the backend does not find its desktop until it is back.
+  desktop.drop(404)
+  assert.equal(desktop.last()?.kind, 'reconnecting')
+  assert.ok(desktop.fire())
+  desktop.drop(404)
+  assert.equal(desktop.last()?.kind, 'reconnecting')
+  assert.ok(desktop.fire())
+  desktop.open()
+  assert.equal(desktop.last()?.kind, 'connected')
+  assert.equal(desktop.attached(), 3)
+})
+
+test('a desktop that was never shown, or is refused for another reason, stops at once', () => {
+  const never = harness()
+
+  never.drop(404)
+  assert.deepEqual(never.last(), {
+    kind: 'stopped',
+    reason: 'denied',
+    message: refusalMessage(404),
+  })
+  assert.equal(never.fire(), false)
+
+  for (const status of [403, 409]) {
+    const shown = harness()
+
+    shown.open()
+    shown.drop(status)
+    assert.deepEqual(shown.last(), {
+      kind: 'stopped',
+      reason: 'denied',
+      message: refusalMessage(status),
+    })
+    assert.equal(shown.fire(), false, String(status))
+  }
+
+  // Trying again starts over: not found before anything is shown again stops at once.
+  const again = harness()
+
+  again.open()
+  again.connection.restart()
+  again.drop(404)
+  assert.equal(again.last()?.kind, 'stopped')
 })
 
 test('only answers that retrying cannot change count as a refusal', () => {

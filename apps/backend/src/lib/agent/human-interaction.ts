@@ -1,6 +1,9 @@
+import { noteResetSuggestion } from '@/lib/claude-code-preview/runtime-reset-suggestion'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { capture } from '@/lib/posthog'
 import { requestClient } from '@/lib/request-origin'
 
+import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -9,7 +12,7 @@ type Surface = 'chat' | 'channel' | 'decision'
 
 /**
  * Counts one genuine human action, once the server has accepted it, the same way for every
- * client. Agent runs and agent tokens (Bots included) act for an agent, so they are not counted.
+ * client. Agent tokens (a run's and a Bot's included) act for an agent, so they are not counted.
  * Only the surface, the app and the team are sent: no text, title or id of the conversation.
  */
 export function captureHumanInteraction(
@@ -18,7 +21,7 @@ export function captureHumanInteraction(
   teamId: string,
   channelKind?: 'group' | 'bot_chat',
 ): void {
-  if (c.get('agentRun') || c.get('cliToken')?.kind === 'agent') return
+  if (isAgentCredential(c.get('cliToken'))) return
   capture('user_interaction', {
     distinctId: c.get('userId'),
     properties: {
@@ -35,7 +38,9 @@ export function captureHumanChatTurn(
   c: Context<{ Variables: AuthVariables }>,
   body: { resume?: boolean; resumeReason?: string; continueAfterInterruption?: boolean },
   teamId: string | undefined,
+  conversation: AgentConversation | null,
 ): void {
-  if (teamId && !body.resume && !body.resumeReason && !body.continueAfterInterruption)
-    captureHumanInteraction(c, 'chat', teamId)
+  if (!teamId || body.resume || body.resumeReason || body.continueAfterInterruption) return
+  captureHumanInteraction(c, 'chat', teamId)
+  if (!isAgentCredential(c.get('cliToken'))) noteResetSuggestion(conversation, c.get('userId'))
 }

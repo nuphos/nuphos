@@ -63,6 +63,11 @@ async function inviteToChannel(ctx: PreviewToolContext, input: z.infer<typeof in
     throw new Error(
       'Your owner is not in this chat, so you cannot invite anyone to it. Its members can.',
     )
+  if (channel.external)
+    throw new Error(
+      'This is a Slack or Telegram chat, so nobody can be invited into it from Nuphos. ' +
+        'Use channel_create to open a separate group chat instead.',
+    )
   // A Bot's 1:1 chat stays 1:1, as in the app (`isShareable`); group work opens a new chat (#7239).
   if (isBotChat(channel))
     throw new Error(

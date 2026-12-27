@@ -6,7 +6,7 @@ import { personalCredentialsChanged } from '../../lib/query/account'
 import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
-import { customMcpSignInFailureReason } from './customMcpSignInError'
+import { customMcpRegistrationToast, customMcpSignInFailureReason } from './customMcpSignInError'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
@@ -148,6 +148,29 @@ export function isRobinhoodConnectorEnabled(
   return env.VITE_ROBINHOOD_MCP_ENABLED === 'true'
 }
 
+function toastSignInFailure(err: unknown, reason: string | undefined): void {
+  const title = t("Sign-in didn't finish. Try again.")
+  const registration = customMcpRegistrationToast(err)
+
+  if (registration) {
+    const { description, redirectUri } = registration
+
+    toast.error(title, description, {
+      action: { label: t('Copy redirect URL'), onClick: () => void copyRedirectUrl(redirectUri) },
+    })
+  } else if (reason) toast.error(title, reason)
+  else toast.apiError(title, err)
+}
+
+async function copyRedirectUrl(redirectUri: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(redirectUri)
+    toast.success(t('Copied'))
+  } catch {
+    toast.error(t('Could not copy'), t('Clipboard was blocked.'))
+  }
+}
+
 /** Starts browser sign-in for a team's OAuth custom MCP server. */
 export type CustomMcpSignInResult = { ok: true } | { ok: false; reason?: string }
 
@@ -165,10 +188,7 @@ export async function connectCustomMcpServer(
   } catch (err) {
     const reason = customMcpSignInFailureReason(err)
 
-    if (!options?.silent) {
-      if (reason) toast.error(t("Sign-in didn't finish. Try again."), reason)
-      else toast.apiError(t("Sign-in didn't finish. Try again."), err)
-    }
+    if (!options?.silent) toastSignInFailure(err, reason)
 
     return { ok: false, reason }
   }
@@ -176,7 +196,7 @@ export async function connectCustomMcpServer(
 
 /** Global handler for the claimed nuphos://personal-credential deep link. */
 export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPayload) {
-  const { provider, login, error, teamId } = payload
+  const { provider, login, error, reason, teamId } = payload
 
   if (provider === 'custom-mcp') {
     const event = new CustomEvent<PersonalCredentialDeepLinkPayload>(CUSTOM_MCP_OAUTH_CHANGED, {
@@ -186,7 +206,7 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
 
     window.dispatchEvent(event)
     if (error) {
-      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."), reason)
 
       return
     }
@@ -205,7 +225,7 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
       t('This link expired or was started from another account.'),
     )
   } else {
-    toast.error(t('Couldn’t connect {name}', { name }), t('Please try again.'))
+    toast.error(t('Couldn’t connect {name}', { name }), reason ?? t('Please try again.'))
   }
   window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
   void personalCredentialsChanged()

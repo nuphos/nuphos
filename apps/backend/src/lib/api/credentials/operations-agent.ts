@@ -30,13 +30,10 @@ import {
   cloudRunServicesResponseSchema,
 } from './provider-schemas'
 
-import type { ApiOperation } from '../registry'
+import type { ApiOperations } from '../registry'
 
-export const agentCredentialOperations = [
-  {
-    operationId: 'agent.credentialOptions',
-    method: 'get',
-    path: '/agent/credential-options',
+export const agentCredentialOperations = {
+  'agent.credentialOptions': {
     tags: ['Agent credentials'],
     summary: 'List selectable agent credentials',
     description:
@@ -45,10 +42,7 @@ export const agentCredentialOperations = [
     querySchema: agentCredentialOptionsQuerySchema,
     responseSchema: agentCredentialOptionsSchema,
   },
-  {
-    operationId: 'agent.conversationCredentials.update',
-    method: 'patch',
-    path: '/agent/conversations/{sessionId}/credentials',
+  'agent.conversationCredentials.update': {
     tags: ['Agent credentials'],
     summary: 'Update conversation credentials',
     description:
@@ -58,10 +52,7 @@ export const agentCredentialOperations = [
     requestSchema: agentConversationCredentialsBodySchema,
     responseSchema: agentConversationCredentialsResponseSchema,
   },
-  {
-    operationId: 'agentSessions.get',
-    method: 'get',
-    path: '/agent-sessions/{sessionId}',
+  'agentSessions.get': {
     tags: ['Agent sessions'],
     summary: 'Get agent session identity',
     description: 'Verify an agent session token and return its subject identity.',
@@ -69,10 +60,7 @@ export const agentCredentialOperations = [
     pathSchema: agentSessionPathSchema,
     responseSchema: agentSessionIdentitySchema,
   },
-  {
-    operationId: 'agentSessions.awsCredentials.get',
-    method: 'get',
-    path: '/agent-sessions/{sessionId}/teams/{teamId}/aws-accounts/{accountId}/credentials',
+  'agentSessions.awsCredentials.get': {
     tags: ['Agent sessions', 'AWS credentials'],
     summary: 'Mint AWS credentials for an agent session',
     description:
@@ -82,10 +70,7 @@ export const agentCredentialOperations = [
     querySchema: awsCredentialQuerySchema,
     responseSchema: awsCredentialsSchema,
   },
-  {
-    operationId: 'agentSessions.gcpCredentials.get',
-    method: 'get',
-    path: '/agent-sessions/{sessionId}/teams/{teamId}/gcp-projects/{projectId}/credentials',
+  'agentSessions.gcpCredentials.get': {
     tags: ['Agent sessions', 'GCP credentials'],
     summary: 'Mint GCP credentials for an agent session',
     description:
@@ -95,10 +80,7 @@ export const agentCredentialOperations = [
     querySchema: gcpCredentialQuerySchema,
     responseSchema: gcpCredentialsSchema,
   },
-  {
-    operationId: 'agentSessions.cloudflareCredentials.get',
-    method: 'get',
-    path: '/agent-sessions/{sessionId}/teams/{teamId}/cloudflare-accounts/{accountId}/credentials',
+  'agentSessions.cloudflareCredentials.get': {
     tags: ['Agent sessions', 'Cloudflare credentials'],
     summary: 'Fetch Cloudflare credentials for an agent session',
     description: 'Return the Cloudflare API token for a Cloudflare account bound to the team.',
@@ -106,10 +88,7 @@ export const agentCredentialOperations = [
     pathSchema: agentSessionCloudflareAccountPathSchema,
     responseSchema: cloudflareCredentialsSchema,
   },
-  {
-    operationId: 'agentSessions.tailscaleCredentials.get',
-    method: 'get',
-    path: '/agent-sessions/{sessionId}/teams/{teamId}/tailscale-clients/{clientId}/credentials',
+  'agentSessions.tailscaleCredentials.get': {
     tags: ['Agent sessions', 'Tailscale credentials'],
     summary: 'Mint Tailscale credentials for an agent session',
     description:
@@ -118,10 +97,7 @@ export const agentCredentialOperations = [
     pathSchema: agentSessionTailscaleClientPathSchema,
     responseSchema: tailscaleCredentialsSchema,
   },
-  {
-    operationId: 'teams.awsCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/aws-accounts/{accountId}/credentials',
+  'teams.awsCredentials.get': {
     tags: ['AWS credentials'],
     summary: 'Mint AWS credentials',
     description:
@@ -131,10 +107,7 @@ export const agentCredentialOperations = [
     querySchema: awsCredentialQuerySchema,
     responseSchema: awsCredentialsSchema,
   },
-  {
-    operationId: 'teams.gcpCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/credentials',
+  'teams.gcpCredentials.get': {
     tags: ['GCP credentials'],
     summary: 'Mint GCP credentials',
     description:
@@ -144,10 +117,7 @@ export const agentCredentialOperations = [
     querySchema: gcpCredentialQuerySchema,
     responseSchema: gcpCredentialsSchema,
   },
-  {
-    operationId: 'teams.cloudflareCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/cloudflare-accounts/{accountId}/credentials',
+  'teams.cloudflareCredentials.get': {
     tags: ['Cloudflare credentials'],
     summary: 'Fetch Cloudflare credentials',
     description: 'Return the Cloudflare API token for a Cloudflare account bound to the team.',
@@ -155,10 +125,7 @@ export const agentCredentialOperations = [
     pathSchema: cloudflareAccountPathSchema,
     responseSchema: cloudflareCredentialsSchema,
   },
-  {
-    operationId: 'teams.tailscaleCredentials.get',
-    method: 'get',
-    path: '/teams/{teamId}/tailscale-clients/{clientId}/credentials',
+  'teams.tailscaleCredentials.get': {
     tags: ['Tailscale credentials'],
     summary: 'Mint Tailscale credentials',
     description:
@@ -167,10 +134,7 @@ export const agentCredentialOperations = [
     pathSchema: tailscaleClientPathSchema,
     responseSchema: tailscaleCredentialsSchema,
   },
-  {
-    operationId: 'teams.gcpCloudRunServices.list',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/cloud-run-services',
+  'teams.gcpCloudRunServices.list': {
     tags: ['GCP Cloud Run'],
     summary: 'List Cloud Run services',
     description: 'List Cloud Run services in a team-bound GCP project.',
@@ -179,10 +143,7 @@ export const agentCredentialOperations = [
     querySchema: gcpCredentialQuerySchema,
     responseSchema: cloudRunServicesResponseSchema,
   },
-  {
-    operationId: 'teams.gcpCloudRunServices.get',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/cloud-run-services/{region}/{name}',
+  'teams.gcpCloudRunServices.get': {
     tags: ['GCP Cloud Run'],
     summary: 'Get a Cloud Run service',
     description: 'Fetch details for one Cloud Run service in a team-bound GCP project.',
@@ -191,10 +152,7 @@ export const agentCredentialOperations = [
     querySchema: gcpCredentialQuerySchema,
     responseSchema: cloudRunServiceSchema,
   },
-  {
-    operationId: 'teams.gcpCloudRunRevisions.list',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/cloud-run-services/{region}/{name}/revisions',
+  'teams.gcpCloudRunRevisions.list': {
     tags: ['GCP Cloud Run'],
     summary: 'List Cloud Run revisions',
     description: 'List revisions for one Cloud Run service in a team-bound GCP project.',
@@ -203,4 +161,4 @@ export const agentCredentialOperations = [
     querySchema: gcpCredentialQuerySchema,
     responseSchema: cloudRunRevisionsResponseSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

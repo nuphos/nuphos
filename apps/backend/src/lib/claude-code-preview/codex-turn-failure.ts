@@ -1,4 +1,5 @@
-import { claudeProductStateNotice } from './openab-acp-errors'
+import { claudeNotice } from './openab-acp-errors'
+import { plainTurnFailure } from './plain-failure'
 
 import type { UIMessage } from 'ai'
 
@@ -36,9 +37,12 @@ export class CodexTurnFailedError extends Error {
 
 /** Removes the adapter's failure notice from the answer text it was streamed into. */
 export function withoutFailureNotice(text: string, error: unknown): string {
-  // Claude Code streams its usage-limit and sign-in notices too; the interruption line replaces them.
+  // Claude Code also streams the notice of a failure it gave up on; the interruption line that
+  // says it plainly replaces it.
   const notice =
-    error instanceof CodexTurnFailedError ? error.notice : claudeProductStateNotice(error)
+    error instanceof CodexTurnFailedError
+      ? error.notice
+      : plainTurnFailure(error) && claudeNotice(error)
 
   if (!notice) return text
   const trimmed = text.trimEnd()

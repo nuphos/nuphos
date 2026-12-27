@@ -24,6 +24,23 @@ test('MiniMax Code counts as signed in only once mcode stored a login, not while
   }
 })
 
+test('GitHub Copilot counts as signed in only once its config names an account', async () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'copilot-home-'))
+  const file = path.join(home, LOGIN_FILE.copilot ?? '')
+
+  try {
+    assert.equal(await homeLogin('copilot', home), false)
+    mkdirSync(path.dirname(file), { recursive: true })
+    // Trusted folders and plugins are kept in the same file before any sign-in.
+    writeFileSync(file, '// header\n{"trustedFolders":["/work"]}')
+    assert.equal(await homeLogin('copilot', home), false)
+    writeFileSync(file, '{"loggedInUsers":[{"host":"https://github.com","login":"octocat"}]}')
+    assert.equal(await homeLogin('copilot', home), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('nothing the CLI host bundles imports a login wrapper, which starts a login when it is run', () => {
   const dir = path.dirname(fileURLToPath(import.meta.url))
 

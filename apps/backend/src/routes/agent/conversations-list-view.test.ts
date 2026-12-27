@@ -122,6 +122,21 @@ test('a turn its runtime still calls active after its run ended is ready, not wo
   expect(row?.activeRun).toBeNull()
 })
 
+test('a request its ended run left waiting stays listed, so the app can answer it', async () => {
+  const requests = [{ kind: 'client-tool', waitId: 'wait-1' }]
+
+  rememberRuntimeState(
+    'team-a',
+    'openab-paused',
+    { state: 'active', phase: 'waiting_for_input', schemaVersion: 2, requests } as never,
+    'paused',
+  )
+  const [row] = await list('paused')
+
+  expect(row?.runtimeState).toMatchObject({ state: 'active', requests })
+  expect(row?.activeRun).toBeNull()
+})
+
 test('a page asks the run store once, not once per row', async () => {
   runs.set('b', { streamId: 'stream-b', startedAt: '2026-10-14T18:00:00.000Z' })
   const rows = await list('a', 'b', 'c')

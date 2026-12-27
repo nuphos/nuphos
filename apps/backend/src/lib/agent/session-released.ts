@@ -16,6 +16,13 @@ import {
 
 import type { PendingUserMessage } from './pending-message-types'
 
+// Not ours to page on: the provider's rate limit clears on its own, and only the runtime's owner
+// can restore a removed or unshared one, or sign it in.
+export const isOwnersOrProvidersToClear = (error: unknown): boolean =>
+  isUpstreamRateLimit(error) ||
+  (error instanceof AppError &&
+    (error.code === 'runtime_not_found' || error.code === 'runtime_login_required'))
+
 type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) => Promise<void>
 
 // Installed at boot: the run locks that call this must not import the turn graph.
@@ -59,7 +66,7 @@ function start(userId: string, sessionId: string, released = false): void {
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        isUpstreamRateLimit(error) ? 'warn' : 'error',
+        isOwnersOrProvidersToClear(error) ? 'warn' : 'error',
       )
     }
   })
@@ -119,12 +126,13 @@ export async function requeueTurnQueue(
 
     return
   }
-  const attempts = (queued.attempts ?? 0) + 1
+  // A try that found the computer away is no refusal: the count starts over.
+  const attempts = queued.offlineSince ? 1 : (queued.attempts ?? 0) + 1
   const now = Date.now()
   // Each try reads the whole history. A runtime still refusing after a few quick
   // ones is busy for minutes, so every replica's backstop and retry wait it out.
   // A known end of the wait, such as a usage reset, is waited out from the first try.
-  const waited = !queued.offlineSince && attempts >= QUICK_REFUSALS
+  const waited = attempts >= QUICK_REFUSALS
   const reset = Math.min(Date.parse((usage || undefined)?.until ?? ''), now + USAGE_WAIT_MS)
   const retryAfter =
     reset > now

@@ -138,7 +138,7 @@ export function QueuedStrip({
                 <button
                   type="button"
                   onClick={() => onSteer(item.id)}
-                  disabled={item.steering || !canSteer}
+                  disabled={item.steering || item.unreadable || !canSteer}
                   className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors enabled:hover:bg-state-hover enabled:hover:text-main disabled:opacity-40"
                   title={t('Send into the running turn')}
                   aria-label={t('Send into the running turn')}

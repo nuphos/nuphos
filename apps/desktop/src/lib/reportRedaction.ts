@@ -9,7 +9,7 @@
 
 import { sourceText } from '../i18n/index.ts'
 
-import { redactSecrets } from './secretRedaction.ts'
+import { redactIdentifiers, redactSecrets } from './secretRedaction.ts'
 
 /** Upper bound on reported text, applied after redaction. */
 export const MAX_REPORT_TEXT_LENGTH = 500
@@ -19,5 +19,5 @@ export function sanitizeReportText(value: unknown): string | undefined {
 
   // Report the English key, not the user's translation, so one failure stays
   // one group in every locale.
-  return redactSecrets(sourceText(value)).slice(0, MAX_REPORT_TEXT_LENGTH)
+  return redactIdentifiers(redactSecrets(sourceText(value))).slice(0, MAX_REPORT_TEXT_LENGTH)
 }

@@ -191,8 +191,8 @@ test('a personal CLI token skips the step-up its minting already took', async ()
   expect(granted).toHaveLength(1)
 })
 
-test('an agent run cannot answer the card at all', async () => {
-  auth = { agentRun: true }
+test('an agent token cannot answer the card at all', async () => {
+  auth = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
 
   expect((await answer('connector-1', { choices: ['Approve'] })).status).toBe(403)
   expect(granted).toEqual([])

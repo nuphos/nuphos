@@ -49,7 +49,6 @@ const persisted: { role: string; parts: unknown[] }[][] = []
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 
 const cursor = () => ({
@@ -138,7 +137,7 @@ async function fire() {
     conversation,
     'Nightly check',
     'agent.resource',
-    systemSender(`trigger:${TRIGGER}`, 'Nightly check'),
+    systemSender({ kind: 'trigger', triggerId: TRIGGER }, 'Nightly check'),
   )
   const finishReason = await run
 

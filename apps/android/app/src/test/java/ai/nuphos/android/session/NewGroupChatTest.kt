@@ -4,15 +4,19 @@ import ai.nuphos.android.data.BotActions
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.SessionSharingApi
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.TeamDirectoryBot
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 class NewGroupChatTest {
-    private class Fake(var members: List<TeamMember> = emptyList(), var refuse: String? = null) : NewGroupChat.Transport {
+    private class Fake(var members: List<TeamMember> = emptyList(), var refuse: String? = null,
+        var directory: List<TeamDirectoryMember>? = emptyList()) : NewGroupChat.Transport {
         val made = mutableListOf<Triple<String, List<String>, List<String>>>()
         override suspend fun members() = members
+        override suspend fun directory() = directory ?: throw IllegalStateException("offline")
         override suspend fun create(title: String, people: List<String>, bots: List<String>): String? {
             refuse?.let { throw IllegalStateException(it) }
             made += Triple(title, people, bots); return "chat-${made.size}"
@@ -76,10 +80,38 @@ class NewGroupChatTest {
     @Test fun anUnreadableTeamStillOffersTheBots() = runBlocking {
         val state = NewGroupChat(object : NewGroupChat.Transport {
             override suspend fun members(): List<TeamMember> = throw IllegalStateException("offline")
+            override suspend fun directory(): List<TeamDirectoryMember> = throw IllegalStateException("offline")
             override suspend fun create(title: String, people: List<String>, bots: List<String>) = null
         }, "me", bots).apply { load() }
         assertEquals(emptyList<TeamMember>(), state.members)
         assertEquals(2, state.bots("").size); assertFalse(state.alone)
+    }
+
+    private val directory = listOf(
+        TeamDirectoryMember("me", "Me", bots = listOf(TeamDirectoryBot("bot-a", "Atlas", public = true))),
+        TeamDirectoryMember("u2", "Lena Park", "lena@example.com",
+            listOf(TeamDirectoryBot("bot-m", "Mira", public = true), TeamDirectoryBot("bot-s", "Secret", public = false))))
+
+    @Test fun aTeammatesPublicBotIsPickedAsABotNotAPerson() = runBlocking {
+        val fake = Fake(members, directory = directory)
+        val state = NewGroupChat(fake, "me", bots).apply { load() }
+        assertEquals(listOf("bot-m" to "Mira · Lena Park"), state.teammateBots("").map { it.sessionId to it.name })
+        assertEquals(1, state.teammateBots("lena@").size); assertEquals(0, state.teammateBots("atlas").size)
+        listOf("bot-m", "bot-a", "u1").forEach(state::toggle)
+        state.create()
+        assertEquals(Triple("", listOf("u1"), listOf("bot-a", "bot-m")), fake.made.single())
+    }
+
+    @Test fun anUnknownViewerIsOfferedNoTeammatesBots() = runBlocking {
+        val state = NewGroupChat(Fake(members, directory = directory), null, bots).apply { load() }
+        assertEquals(0, state.teammateBots("").size)
+        assertEquals(2, state.bots("").size)
+    }
+
+    @Test fun anUnreadableDirectoryLeavesTheViewersBotsAndTheTeam() = runBlocking {
+        val state = NewGroupChat(Fake(members, directory = null), "me", bots).apply { load() }
+        assertEquals(0, state.teammateBots("").size)
+        assertEquals(2, state.bots("").size); assertEquals(2, state.others.size)
     }
 
     @Test fun aGroupChatIsMadeAsAGroupWithItsName() = runBlocking {

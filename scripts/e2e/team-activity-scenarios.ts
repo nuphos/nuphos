@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { must } from './binding-access-scenarios.ts'
 import { api } from './dashboard-scenarios.ts'
 import { artifacts, until } from './processes.ts'
+import { openTeamList } from './team-menu.ts'
 
 import type { Page } from 'playwright-core'
 
@@ -50,10 +51,6 @@ const byId = (titles: Record<string, string | null>) =>
   JSON.stringify(Object.entries(titles).sort(([a], [b]) => a.localeCompare(b)))
 const titles = (activity: Activity) =>
   byId(Object.fromEntries(activity.sessions.map((s) => [s.id, s.title])))
-
-/** The team switcher: its name is the team icon's initials, then the team's name. */
-const switcher = (page: Page) =>
-  page.getByRole('button', { name: new RegExp(`^\\S*\\s*(E2E|${TEAM_NAME})$`) }).first()
 
 /** Hovers the busy cell in the row whose name has `who`, until its tooltip lists `title`, and shoots it. */
 async function shootCell(page: Page, who: string, title: string, file: string) {
@@ -156,8 +153,7 @@ export const teamActivityScenarios: Scenario[] = [
       must(stats.status === 200, `the member to read team stats, got ${String(stats.status)}`)
 
       // The member's home in that team: the activity card, the teammate's session unnamed.
-      await switcher(page).click()
-      await page.getByRole('menuitem', { name: 'Switch team' }).click()
+      await openTeamList(page)
       await page.getByRole('menuitem', { name: TEAM_NAME }).click()
       try {
         await page.getByRole('button', { name: 'Stats', exact: true }).click()
@@ -184,8 +180,7 @@ export const teamActivityScenarios: Scenario[] = [
         await page.mouse.move(0, 0)
         await page.getByRole('button', { name: 'Stats', exact: true }).click()
       } finally {
-        await switcher(page).click()
-        await page.getByRole('menuitem', { name: 'Switch team' }).click()
+        await openTeamList(page)
         await page.getByRole('menuitem', { name: /E2E$/ }).click()
       }
     },

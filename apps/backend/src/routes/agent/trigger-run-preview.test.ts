@@ -17,11 +17,16 @@ import { usePosthog } from '@/lib/test/doubles/posthog'
 
 import type { AgentCredentialOptions } from './types'
 import type { AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
+import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
 import type { UIMessage } from 'ai'
 
-const ENDPOINT = { url: 'ws://openab-team-t1.openab-runtimes.svc:8080/acp', authKey: 'k' }
+const ENDPOINT: TeamRuntimeEndpoint = {
+  url: 'ws://openab-team-t1.openab-runtimes.svc:8080/acp',
+  authKey: 'k',
+}
 const seen = { previewArgs: [] as Record<string, unknown>[], sinkFrames: [] as string[], done: 0 }
 const capturedExceptions: { error: unknown; source: string }[] = []
+const capturedProperties: unknown[] = []
 let previewError: Error | null = null
 
 const initializedModes: unknown[] = []
@@ -78,6 +83,7 @@ useClaudeCodePreviewRuntime({
 usePosthog({
   captureException: (error, options) => {
     capturedExceptions.push({ error, source: options.source })
+    capturedProperties.push(options.properties)
   },
 })
 
@@ -131,7 +137,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     const outcome = await runAgentForTrigger({
       userId: 'actor-1',
       conversationOwnerUserId: 'owner-1',
-      nuphosToken: 'tok',
       teamId: 'team-1',
       sessionId: 'conv-1',
       messages,
@@ -178,7 +183,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     traceEvents.length = 0
     await runAgentForTrigger({
       userId: 'actor-1',
-      nuphosToken: 'tok',
       teamId: 'team-1',
       sessionId: 'conv-trace',
       messages,
@@ -208,7 +212,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     await runAgentForTrigger({
       userId: 'owner-1',
       conversationOwnerUserId: 'owner-1',
-      nuphosToken: 'tok',
       teamId: 'team-1',
       sessionId: 'conv-2',
       messages: [message],
@@ -234,7 +237,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
       await runAgentForTrigger({
         userId: 'actor',
         conversationOwnerUserId: 'owner',
-        nuphosToken: 'token',
         teamId: 'team-1',
         sessionId: 'channel-session',
         source,
@@ -253,7 +255,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
       initializedModes.length = 0
       await runAgentForTrigger({
         userId: 'principal',
-        nuphosToken: 'token',
         teamId: 'team-1',
         sessionId: `${origin}-session`,
         origin,
@@ -271,7 +272,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     initializedModes.length = 0
     await runAgentForTrigger({
       userId: 'principal',
-      nuphosToken: 'token',
       teamId: 'team-1',
       sessionId: 'resource-session',
       origin: 'trigger',
@@ -288,7 +288,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     initializedModes.length = 0
     await runAgentForTrigger({
       userId: 'principal',
-      nuphosToken: 'token',
       teamId: 'team-1',
       sessionId: 'user-session',
       origin: 'user',
@@ -301,7 +300,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
   const mcpTurn = (sessionId: string, extra: Record<string, unknown> = {}) =>
     runAgentForTrigger({
       userId: 'caller',
-      nuphosToken: 'token',
       teamId: 'team-1',
       sessionId,
       source: 'mcp',
@@ -326,6 +324,20 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     })
   })
 
+  test('a new MCP session an agent opens starts with today’s connections, not “All”', async () => {
+    credentialUpdates.length = 0
+    await mcpTurn('mcp-agent', { byAgent: true })
+
+    expect(credentialUpdates).toHaveLength(1)
+    expect(credentialUpdates[0]!.access).toMatchObject({
+      awsRoleIds: ['role-1'],
+      deviceIds: [],
+      mcpServerIds: [],
+    })
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allCredentials')
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allDevices')
+  })
+
   test('a later MCP turn leaves the selection as it was set', async () => {
     credentialUpdates.length = 0
     storedConversation = { sessionId: 'mcp-old', userId: 'caller' } as AgentConversation
@@ -345,6 +357,32 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     expect(credentialUpdates).toEqual([])
   })
 
+  test('a reported failure names the release of the host that ran the turn', async () => {
+    capturedProperties.length = 0
+    ENDPOINT.host = { app: 'desktop', version: '0.180.0' }
+    previewError = new Error('read ECONNRESET')
+
+    try {
+      await expect(
+        runAgentForTrigger({
+          userId: 'actor-1',
+          teamId: 'team-1',
+          sessionId: 'conv-host',
+          messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'cost' }] }],
+          firstMessage: 'cost',
+          source: 'slack.agent',
+        }),
+      ).rejects.toThrow('read ECONNRESET')
+    } finally {
+      delete ENDPOINT.host
+      previewError = null
+    }
+
+    expect(capturedProperties).toContainEqual(
+      expect.objectContaining({ host_app: 'desktop', host_version: '0.180.0' }),
+    )
+  })
+
   test('logs a terminal preview failure as an error and reports it to error tracking', async () => {
     capturedExceptions.length = 0
     previewError = new Error('Timed out waiting for agent backend')
@@ -357,7 +395,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
         await expect(
           runAgentForTrigger({
             userId: 'actor-1',
-            nuphosToken: 'tok',
             teamId: 'team-1',
             sessionId: 'conv-failure',
             messages,
@@ -406,7 +443,6 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
         await expect(
           runAgentForTrigger({
             userId: 'actor-1',
-            nuphosToken: 'tok',
             teamId: 'team-1',
             sessionId: 'conv-busy',
             messages: [

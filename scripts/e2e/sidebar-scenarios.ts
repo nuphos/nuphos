@@ -4,6 +4,7 @@ import { client, must } from './binding-access-scenarios.ts'
 import { checkDockToggleClear } from './chat-presentation.ts'
 import { artifacts, until } from './processes.ts'
 import { screencast } from './question-scenarios.ts'
+import { openTeamList } from './team-menu.ts'
 import { newTask, send, sizeWindow } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -221,12 +222,7 @@ export const botFoldScenarios: Scenario[] = [
       const workspace = (name: string) =>
         page.getByRole('menuitem', { name: new RegExp(`${name}$`) })
       const switchTo = async (name: string) => {
-        // The team switcher at the top of the sidebar, labelled with the team open now.
-        await page
-          .getByText(/^(?:E2E|Listing Team)$/)
-          .first()
-          .click()
-        await page.getByRole('menuitem', { name: 'Switch team' }).click()
+        await openTeamList(page)
         await workspace(name).waitFor()
       }
 

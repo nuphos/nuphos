@@ -15,7 +15,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
 
     - **Admin:** manages members, roles, and invitations, sets up or removes team connections, webhooks and MCP servers, and rents computers from Nuphos. Only the **team owner** can delete the team.
     - **Editor:** changes the team name and picture, uses shared cloud credentials and kubeconfigs, manages uptime monitors, edits Boards, writes team memory and Instructions, and creates team Skills and Triggers. New members are Editors by default.
-    - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use other non-cloud connections that are private to them alone (except GitHub and GitLab), as well as their own personal accounts.
+    - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use non-cloud connections that are private to them alone (GitHub and GitLab only for reading), as well as their own personal accounts.
 
     See [Members and roles](/team/members-and-roles#what-each-role-can-do).
   </Accordion>
@@ -173,6 +173,11 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     4. **Is an update waiting?** On **Nuphos Cloud**, the Desktop app installs updates automatically when it’s idle if **Install updates automatically** is enabled. Self-hosted servers use manual **Check for updates** — check with your server operator first. To apply a ready update now, use **Restart to update** in the Help menu.
 
     If every Bot on every computer stops at once, check your connection and see [Is it Nuphos or my computer?](/troubleshooting/is-it-nuphos-or-my-computer#updates-can-look-like-an-outage).
+  </Accordion>
+  <Accordion title="The desktop app closes as soon as I open it from a script or terminal.">
+    Check how it was started. An installed app quits right away when it’s opened with a developer debugging option, such as `--remote-debugging-port`, `--inspect` or `--js-flags`, and prints the option it refused in the terminal. These options are only for working on Nuphos itself.
+
+    Remove the option from the shortcut, script or command, and open the app again. To debug the app while changing its code, run it from source as described in the [contributing guide](https://github.com/nuphos/nuphos/blob/main/CONTRIBUTING.md#getting-it-running).
   </Accordion>
 </AccordionGroup>
 

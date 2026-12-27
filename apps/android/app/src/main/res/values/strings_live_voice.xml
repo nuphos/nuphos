@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">Connecting…</string>
+    <string name="live_voice_reconnecting">Reconnecting…</string>
+    <string name="live_voice_muted">Muted</string>
+    <string name="live_voice_speaking">Speaking</string>
+    <string name="live_voice_thinking">Thinking…</string>
+    <string name="live_voice_listening">Listening</string>
+    <string name="live_voice_calling">Calling %1$s</string>
+    <string name="live_voice_still_open">Your call is still open</string>
+    <string name="live_voice_mic_off">Mic is off · call still open</string>
+    <string name="live_voice_speak_to_interrupt">Speak to interrupt</string>
+    <string name="live_voice_working_in_chat">%1$s is working in the chat</string>
+    <string name="live_voice_talking_with">Talking with %1$s</string>
+    <string name="live_voice_minutes_used">This month\'s voice minutes are used up.</string>
+    <string name="live_voice_too_long">This call reached its maximum length.</string>
+    <string name="live_voice_mic_denied">Allow microphone access for Nuphos in Settings to start a voice call.</string>
+    <string name="live_voice_bot_unavailable">This Bot can\'t answer calls right now.</string>
+    <string name="live_voice_connect_failed">The voice call couldn\'t be connected. Try again.</string>
+    <string name="live_voice_open_settings">Open Settings</string>
+    <string name="live_voice_unmute">Unmute microphone</string>
+    <string name="live_voice_mute">Mute microphone</string>
+    <string name="live_voice_end">End voice call</string>
+    <string name="live_voice_dismiss">Dismiss voice notice</string>
+    <string name="live_voice_start">Start a voice call</string>
+    <string name="live_voice_bot_offline">%1$s is offline</string>
+    <string name="live_voice_transcript_held">Voice call transcript will appear when the call ends</string>
+    <string name="live_voice_route_interrupted">The call ended because the audio route changed or was interrupted.</string>
+    <string name="live_voice_connection_lost">The voice connection was lost.</string>
+    <string name="live_voice_mic_failed">Couldn\'t start the microphone for this call.</string>
+</resources>

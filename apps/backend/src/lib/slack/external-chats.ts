@@ -97,6 +97,27 @@ export async function unwatchExternalChats(): Promise<void> {
   )
 }
 
+/**
+ * A Bot's archive used to take the Slack and Telegram records holding it, and its
+ * restore no longer does, so those come back here. One holding a Task stays.
+ */
+export async function restoreExternalChats(): Promise<void> {
+  const archived = {
+    external: { $in: ['slack', 'telegram'] as const },
+    archivedAt: { $exists: true },
+  }
+  const held = await agentConversations().distinct('agentSessionIds', archived)
+  const bots = await agentConversations().distinct('sessionId', {
+    sessionId: { $in: held.flatMap((id) => id ?? []) },
+    avatar: { $exists: true },
+  })
+
+  await agentConversations().updateMany(
+    { ...archived, agentSessionIds: { $in: bots } },
+    { $unset: { archivedAt: '' } },
+  )
+}
+
 /** A disconnected channel's record goes, with the Slack messages it held. */
 export async function removeExternalChat(externalChatId: string): Promise<void> {
   await agentMessages().deleteMany({ sessionId: externalChatId })

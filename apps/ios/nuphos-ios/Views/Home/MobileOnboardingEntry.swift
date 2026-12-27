@@ -4,10 +4,12 @@ import SwiftUI
 /// What a signed-in account sees once it has agreed to AI data sharing: Home, or first the cloud
 /// tour that claims its free computer, for a new Nuphos Cloud account (`MobileOnboardingGate`).
 /// AI data sharing is asked before this, by RootView, so the tour never asks again.
-/// An account that already has a workspace, or whose check cannot complete, goes straight Home.
+/// An account that already has a team, or whose check cannot complete, goes straight Home. One
+/// that left after claiming the computer but before its first Bot returns to the claim.
 struct MobileOnboardingEntry: View {
     private enum Phase: Equatable {
-        case checking, onboarding, home
+        case checking, home
+        case onboarding(resuming: Bool)
     }
 
     @Environment(AuthSession.self) private var session
@@ -26,9 +28,10 @@ struct MobileOnboardingEntry: View {
             switch phase {
             case .checking:
                 SplashView().accessibilityIdentifier("onboarding.checking")
-            case .onboarding:
+            case .onboarding(let resuming):
                 CloudOnboardingTour(more: { moreMenu }, onFinish: { finish(nil) }, session: session,
-                                    onOpenBot: { finish($0) })
+                                    onOpenBot: { finish($0) }, resuming: resuming,
+                                    onClaim: { if let account { MobileOnboardingGate.beginClaim(account) } })
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("onboarding.tour")
                     .transformEnvironment(\.locale) { locale in
@@ -57,6 +60,8 @@ struct MobileOnboardingEntry: View {
         guard origin == NuphosAPI.defaultBaseURL || MobileOnboardingGate.anyServer() else { return .home }
         let account = MobileOnboardingGate.account(origin: origin, userId: user.id)
         if MobileOnboardingGate.isSettled(account) { return .home }
+        // A claim left halfway has a team, and maybe a cached Home, but no Bot yet: ask.
+        if MobileOnboardingGate.isClaiming(account) { return nil }
         if let cached = LaunchCache.read(LaunchCache.Agents.self),
            cached.accountKey == LaunchCache.accountKey(token) {
             MobileOnboardingGate.settle(account)
@@ -75,11 +80,20 @@ struct MobileOnboardingEntry: View {
         guard let token = session.token, let account else { return .home }
         async let teams = try? NuphosAPI.teams(token: token, timeout: 10)
         async let invitations = try? NuphosAPI.pendingInvitations(token: token, timeout: 10)
-        let decision = MobileOnboardingGate.decide(teams: await teams, pendingInvitations: await invitations?.count)
+        let claiming = MobileOnboardingGate.isClaiming(account)
+        var hasBot: Bool?
+        if claiming, let team = MobileOnboardingGate.claimedTeam(in: await teams ?? []) {
+            let bots = try? await NuphosAPI.conversations(token: token, teamId: team.id, limit: 1, bots: true)
+            hasBot = bots.map { !$0.conversations.isEmpty }
+        }
+        let decision = MobileOnboardingGate.decide(teams: await teams, pendingInvitations: await invitations?.count,
+                                                   claiming: claiming, hasBot: hasBot)
         guard !Task.isCancelled, session.token == token else { return .home }
         switch decision {
         case .onboard:
-            return .onboarding
+            return .onboarding(resuming: false)
+        case .resume:
+            return .onboarding(resuming: true)
         case .home(let settle):
             if settle { MobileOnboardingGate.settle(account) }
             return .home

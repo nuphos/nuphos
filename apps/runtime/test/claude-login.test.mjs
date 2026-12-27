@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import {
   authorizeUrl,
@@ -317,6 +317,46 @@ test(
     }
   },
 )
+
+// What a Windows npm or pnpm install before 2.1.113 hands over: a script, not a program.
+test('the CLI entrypoint starts a Claude Code that is a .js script', spawnsCli, async () => {
+  const { home, script } = await fixture()
+  const configDir = join(home, 'claude-config')
+  const executable = join(home, 'cli.js')
+  const args = JSON.stringify(join(configDir, '.credentials.json'))
+
+  try {
+    await writeFile(
+      executable,
+      `process.argv.splice(2, 0, ${args});\nimport(${JSON.stringify(pathToFileURL(script).href)})\n`,
+    )
+    const child = spawn(
+      process.execPath,
+      [fileURLToPath(new URL('../image/claude-login.mjs', import.meta.url))],
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          CLAUDE_CODE_EXECUTABLE: executable,
+          CLAUDE_CONFIG_DIR: configDir,
+          USER: 'nuphos-test-user',
+        },
+        stdio: ['pipe', 'pipe', 'inherit'],
+      },
+    )
+    const frames = []
+
+    for await (const line of createInterface({ input: child.stdout })) {
+      const frame = JSON.parse(line)
+
+      frames.push(frame.type)
+      if (frame.type === 'authorize') child.stdin.write('good-code#state\n')
+    }
+    assert.deepEqual(frames, ['authorize', 'authenticated'])
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
 
 const API_KEY = 'sk-ant-api03-test-key-not-real-0123456789'
 

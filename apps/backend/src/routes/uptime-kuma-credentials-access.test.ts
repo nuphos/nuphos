@@ -7,7 +7,7 @@ import { useByosAccount } from '@/lib/test/doubles/byos-account'
 
 import { uptimeKumaInstancesRoutes } from './uptime-kuma-instances'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const instanceId = new ObjectId().toHexString()
 const access = {
@@ -30,7 +30,7 @@ function app(userId: string) {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

@@ -262,6 +262,32 @@ test('own merges update the linked tag state even though they never wake a sessi
   config.byos.github.appSlug = previous
 })
 
+test('own issue closes update the linked tag without waking; other issue actions do neither', () => {
+  const previous = config.byos.github.appSlug
+
+  config.byos.github.appSlug = 'nuphos'
+  try {
+    const closed = {
+      ...base,
+      action: 'closed',
+      sender: { type: 'Bot', login: 'nuphos[bot]' },
+      issue: { number: 56, state: 'closed' },
+    }
+    const labeled = { ...closed, action: 'labeled', sender: { type: 'User', login: 'maintainer' } }
+
+    expect(githubResourceEvents('issues', closed)).toEqual([])
+    expect(githubPullState('issues', closed)).toEqual({
+      key: 'github/12/34/56',
+      state: 'closed',
+      draft: false,
+    })
+    expect(githubResourceEvents('issues', labeled)).toEqual([])
+    expect(githubPullState('issues', labeled)).toBeNull()
+  } finally {
+    config.byos.github.appSlug = previous
+  }
+})
+
 test('pushes, finished CI and reviews refresh a linked PR tag, our own included', () => {
   const previous = config.byos.github.appSlug
 

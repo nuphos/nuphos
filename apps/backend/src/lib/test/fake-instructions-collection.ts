@@ -64,3 +64,22 @@ export function createFakeInstructionsCollection() {
 
   return collection
 }
+
+/** In-memory stand-in for the `agent_instruction_switches` collection. */
+export function createFakeInstructionSwitches() {
+  const ids = new Set<string>()
+
+  return {
+    ids,
+    findOne: async (filter: { _id: string }) => (ids.has(filter._id) ? { _id: filter._id } : null),
+    updateOne: async (filter: { _id: string }) => {
+      ids.add(filter._id)
+    },
+    deleteOne: async (filter: { _id: string }) => {
+      ids.delete(filter._id)
+    },
+    reset: () => {
+      ids.clear()
+    },
+  }
+}

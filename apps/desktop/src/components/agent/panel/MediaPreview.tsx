@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../../../api'
 import { t } from '../../../i18n'
 
+import { formatDuration } from './attachmentRefs'
 import { MEDIA_BOX, MEDIA_FRAME, PDF_PREVIEW_BYTES_MAX } from './transferDownloads'
 
-import type { ViewerKind } from './transferDownloads'
 import type { FileTransferFile } from '../../../types'
+import type { ViewerKind } from './transferDownloads'
 
 /**
  * A file the agent sent, shown in place as what it is: an image, a video or a
@@ -90,6 +91,8 @@ export function VideoThumb({
   onOpen: () => void
   onError?: () => void
 }) {
+  const [seconds, setSeconds] = useState<number | null>(null)
+
   return (
     <button
       type="button"
@@ -98,7 +101,7 @@ export function VideoThumb({
       aria-label={t('Play {name}', { name })}
       className={clsx(
         MEDIA_BOX,
-        'relative flex-shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-line-control',
+        'attachment-tile relative flex-shrink-0 cursor-zoom-in overflow-hidden',
         audio ? 'bg-surface-sheet' : 'bg-black',
       )}
     >
@@ -112,8 +115,12 @@ export function VideoThumb({
           preload="metadata"
           muted
           onError={onError}
+          onLoadedMetadata={(e) => setSeconds(e.currentTarget.duration)}
           className="h-full w-full object-cover"
         />
+      )}
+      {seconds !== null && Number.isFinite(seconds) && (
+        <span className="attachment-duration">{formatDuration(seconds)}</span>
       )}
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">
@@ -125,7 +132,14 @@ export function VideoThumb({
 }
 
 /** Where a PDF's bytes live: the group's file record, not its presigned link. */
-export type PdfSource = { teamId: string; groupId: string; fileId: string; size: number | null }
+export type PdfSource = {
+  teamId: string
+  groupId: string
+  fileId: string
+  /** Set for a channel's file, so the read resolves through the channel's authorization. */
+  channelId?: string
+  size: number | null
+}
 
 /**
  * A PDF in a frame of its own, over a blob of bytes the main process read.
@@ -142,8 +156,17 @@ export type PdfSource = { teamId: string; groupId: string; fileId: string; size:
  * a file the agent chose. The bytes are wrapped as `application/pdf` so the type
  * is certain whoever wrote them.
  */
-export function PdfFrame({ source, name }: { source: PdfSource; name: string }) {
-  const { teamId, groupId, fileId, size } = source
+export function PdfFrame({
+  source,
+  name,
+  docked = false,
+}: {
+  source: PdfSource
+  name: string
+  /** In the dock, on the page's own background, not in the lightbox over its dark backdrop. */
+  docked?: boolean
+}) {
+  const { teamId, groupId, fileId, channelId, size } = source
   // A size the record already rules out is failed from the start, never read.
   const tooBig = size !== null && size > PDF_PREVIEW_BYTES_MAX
   const [blob, setBlob] = useState<string | null>(null)
@@ -154,7 +177,15 @@ export function PdfFrame({ source, name }: { source: PdfSource; name: string }) 
     let active = true
     let made: string | undefined
 
-    void api.fileTransferReadOne({ teamId, groupId, fileId, maxBytes: PDF_PREVIEW_BYTES_MAX }).then(
+    const read = {
+      teamId,
+      groupId,
+      fileId,
+      ...(channelId ? { channelId } : {}),
+      maxBytes: PDF_PREVIEW_BYTES_MAX,
+    }
+
+    void api.fileTransferReadOne(read).then(
       (bytes) => {
         if (!active) return
         if (!bytes) {
@@ -177,18 +208,25 @@ export function PdfFrame({ source, name }: { source: PdfSource; name: string }) 
       active = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [teamId, groupId, fileId, size, tooBig])
+  }, [teamId, groupId, fileId, channelId, size, tooBig])
 
   if (failed)
     return (
-      <span role="status" className="text-[13px] text-white/80">
+      <span
+        role="status"
+        className={clsx('text-[13px]', docked ? 'p-4 text-tertiary' : 'text-white/80')}
+      >
         {t('Preview unavailable')}
       </span>
     )
 
   if (blob)
     return (
-      <iframe src={blob} title={name} className="h-full w-full rounded-lg bg-white shadow-2xl" />
+      <iframe
+        src={blob}
+        title={name}
+        className={clsx('h-full w-full bg-white', !docked && 'rounded-lg shadow-2xl')}
+      />
     )
 
   return <span role="status" aria-label={t('Loading {name}', { name })} />

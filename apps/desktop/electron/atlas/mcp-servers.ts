@@ -14,6 +14,13 @@ export async function listMcpServers(teamId: string): Promise<TeamMcpServer[]> {
   return res.mcpServers
 }
 
+/** The redirect URL a sign-in provider has to accept, or null without a public HTTPS backend. */
+export async function getMcpOAuthCallback(teamId: string): Promise<string | null> {
+  const res = await call<{ redirectUri: string | null }>('GET', `${path(teamId)}/oauth-callback`)
+
+  return res.redirectUri
+}
+
 export async function createMcpServer(
   teamId: string,
   input: McpServerInput,

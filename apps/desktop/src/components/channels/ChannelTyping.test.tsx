@@ -229,3 +229,31 @@ test('fallbackBot reuses the Thinking… row when no live turn is typing and yie
   assert.ok(!liveMarkup.includes('data-fallback="true"'))
   assert.ok(!liveMarkup.includes('Thinking…'))
 })
+
+test("a member who cannot read the Bot's session sees its turn from the chat's own listing", () => {
+  states.clear()
+  const listed = (runtimeState?: RuntimeExecution) =>
+    renderToStaticMarkup(
+      createElement(Typing, {
+        agents: [{ sessionId: 'bot', title: 'Atlas', runtimeState }] as ChannelAgent[],
+        channelId: 'chat',
+      }),
+    )
+
+  assert.ok(!listed().includes('data-open="true"'), 'nothing listed, nothing shown')
+  // All the listing says: the Bot is at work here, with none of its words.
+  const atWork: RuntimeExecution = {
+    state: 'active',
+    schemaVersion: 2,
+    phase: 'working',
+    channelIds: ['chat'],
+  }
+  const said = listed(atWork)
+
+  assert.ok(said.includes('data-open="true"'))
+  assert.ok(said.includes('Thinking…'))
+  // Their own reading of the session, where they have one, is the fuller and the newer.
+  states.set('bot', { state: 'idle' })
+  assert.ok(!listed(atWork).includes('data-open="true"'))
+  states.clear()
+})

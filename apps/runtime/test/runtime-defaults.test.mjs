@@ -47,6 +47,28 @@ test('native defaults apply model before model-dependent fast and effort choices
   )
 })
 
+test('a choice the agent does not take keeps the session and applies the rest', async () => {
+  const model = option('model', 'a', ['a', 'b'])
+  const effort = option('effort', 'low', ['low', 'high'])
+  const result = await nuphosApplyRuntimeDefaults(
+    {
+      setSessionConfigOption: async ({ configId, value }) => {
+        if (configId === 'model') throw new Error(`Couldn't confirm model "${value}" with the API`)
+
+        return { configOptions: [model, { ...effort, currentValue: value }] }
+      },
+    },
+    params({ model: 'b', effort: 'high' }),
+    { sessionId: 's', configOptions: [model, effort], models: { currentModelId: 'a' } },
+  )
+
+  assert.equal(result.models.currentModelId, 'a')
+  assert.deepEqual(
+    result.configOptions.map((entry) => entry.currentValue),
+    ['a', 'high'],
+  )
+})
+
 test('omitted defaults preserve native behavior, and already selected values require no write', async () => {
   const response = { sessionId: 's', configOptions: [option('fast_mode', 'off', ['off', 'on'])] }
 
@@ -124,23 +146,6 @@ test("a default the agent does not offer leaves a new session on the agent's own
     )
 })
 
-test('a rejected default fails before any prompt', async () => {
-  const response = { sessionId: 's', configOptions: [option('model', 'a', ['a', 'b'])] }
-
-  await assert.rejects(
-    nuphosApplyRuntimeDefaults(
-      {
-        setSessionConfigOption: async () => {
-          throw new Error('Rejected')
-        },
-      },
-      params({ model: 'b' }),
-      response,
-    ),
-    /Rejected/,
-  )
-})
-
 test("a loaded or resumed session takes the conversation's stored settings, not only a new one", async () => {
   // The agent restores whatever its own record says: a switch to b that no turn
   // followed is not on record, so the restored session comes back on a.
@@ -177,13 +182,15 @@ class Agent {
   const kept = await agent.loadSession({ sessionId: 'e', ...params({ model: 'retired' }) })
 
   assert.equal(kept.configOptions[0].currentValue, 'a')
-  // So does one the agent answers without taking; a rejection stops the reopen.
+  // So does one the agent answers without taking, or rejects.
   agent.setter = 'keeps the old value'
   const unchanged = await agent.resumeSession({ sessionId: 'g', ...params({ model: 'b' }) })
 
   assert.equal(unchanged.configOptions[0].currentValue, 'a')
   agent.setter = 'rejects'
-  await assert.rejects(agent.loadSession({ sessionId: 'f', ...params({ model: 'b' }) }), /rejected/)
+  const rejected = await agent.loadSession({ sessionId: 'f', ...params({ model: 'b' }) })
+
+  assert.equal(rejected.configOptions[0].currentValue, 'a')
 })
 
 test('session hook failures name the adapter and the missing or ambiguous method', () => {

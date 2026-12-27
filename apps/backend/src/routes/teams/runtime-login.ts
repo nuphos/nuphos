@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import {
   cancelRuntimeLogin,
   requireLoginInstance,
@@ -7,11 +9,10 @@ import {
   submitRuntimeLoginCode,
 } from '@/lib/claude-code-preview/runtime-login'
 import { publicLogin, readRuntimeLogin } from '@/lib/claude-code-preview/runtime-login-store'
-import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
-import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono, MiddlewareHandler } from 'hono'
@@ -47,9 +48,9 @@ export function loginRole(
 export const requireLoginRole = loginRole()
 
 export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  const path = '/agent-runtimes/:runtimeId/login'
+  const router = createRouter('/teams/:teamId', teamScoped)
 
-  teamScoped.post(path, requireLoginRole, async (c) => {
+  router.handle('teams.agentRuntimes.login.create', requireLoginRole, async (c) => {
     c.header('Cache-Control', 'no-store')
 
     return c.json(
@@ -57,7 +58,7 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
       202,
     )
   })
-  teamScoped.get(path, requireLoginRole, async (c) => {
+  router.handle('teams.agentRuntimes.login.list', requireLoginRole, async (c) => {
     c.header('Cache-Control', 'no-store')
     await requireLoginInstance(c.get('teamId'), c.req.param('runtimeId'), c.get('userId'))
 
@@ -67,8 +68,8 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
       ),
     )
   })
-  teamScoped.delete(
-    path,
+  router.handle(
+    'teams.agentRuntimes.login.delete',
     requireLoginRole,
     zv('json', z.object({ attemptId: z.string().uuid() }).strict()),
     async (c) => {
@@ -82,8 +83,8 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
       return c.body(null, 204)
     },
   )
-  teamScoped.post(
-    `${path}/code`,
+  router.handle(
+    'teams.agentRuntimes.login.code.create',
     requireLoginRole,
     zv(
       'json',

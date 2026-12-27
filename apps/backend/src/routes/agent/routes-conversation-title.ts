@@ -69,7 +69,7 @@ async function announceRename(
             text: sealed ? `${name} renamed the chat.` : `${name} renamed the chat to "${title}".`,
           },
         ],
-        metadata: systemSender('nuphos:chat', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos', subkind: 'chat' }, 'Nuphos'),
       },
     ],
   })

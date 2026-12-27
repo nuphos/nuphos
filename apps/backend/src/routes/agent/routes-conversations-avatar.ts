@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
 import { faceUnavailable } from '@/lib/agent/bot-faces'
 import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
@@ -199,11 +200,20 @@ agent.post('/bots', async (c) => {
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
-  const fullAccess = !c.get('agentRun') && c.get('cliToken')?.kind !== 'agent'
+  const principal = c.get('principal')
+
+  // Making a Bot public shares it with the team: that is its person's to choose.
+  if (body.data.public && !principal.person)
+    throw new AppError(
+      403,
+      'cli_token_forbidden',
+      'A bot or task cannot create a public Bot; its person can make it public.',
+    )
 
   return c.json(
-    await createBot(c.get('userId'), teamId, fullAccess, {
+    await createBot(c.get('userId'), teamId, fullAccessFrom(principal), {
       source: { via: 'new_bot' },
+      byAgent: !principal.person,
       onboarding: body.data.onboarding,
       persona: body.data.persona,
       starter: body.data.starter,

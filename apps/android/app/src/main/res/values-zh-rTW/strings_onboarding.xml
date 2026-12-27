@@ -137,6 +137,7 @@
     <string name="onboarding_ai_plan_cursor">Cursor 帳號</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy 帳號</string>
     <string name="onboarding_ai_plan_minimax">MiniMax 國際版帳號</string>
+    <string name="onboarding_ai_plan_copilot">GitHub Copilot 訂閱方案</string>
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">正在準備你的電腦…</string>
     <string name="onboarding_ai_retry">再試一次</string>

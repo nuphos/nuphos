@@ -28,6 +28,11 @@ test('a device code links to its own agent’s page only', () => {
     devicePage('grok', 'https://accounts.x.ai/oauth2/device'),
     'https://accounts.x.ai/oauth2/device',
   )
+  assert.equal(
+    devicePage('copilot', 'https://github.com/login/device'),
+    'https://github.com/login/device',
+  )
+  assert.equal(devicePage('copilot', 'https://example.com/login/device'), undefined)
   assert.equal(devicePage('grok', 'https://auth.openai.com/codex/device'), undefined)
   assert.equal(devicePage('codex', undefined), undefined)
 })
