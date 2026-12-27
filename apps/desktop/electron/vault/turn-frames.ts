@@ -53,7 +53,10 @@ export const record = (value: unknown): Fields | undefined =>
 function namesMcpTool({ title, rawInput }: Fields) {
   const { server, tool, ToolName } = record(rawInput) ?? {}
 
-  return title === `mcp.${server}.${tool}` || title === `MCP Tool ${ToolName}`
+  return (
+    (typeof server === 'string' && typeof tool === 'string' && title === `mcp.${server}.${tool}`) ||
+    (typeof ToolName === 'string' && title === `MCP Tool ${ToolName}`)
+  )
 }
 
 function titled<T>(call: T): T {

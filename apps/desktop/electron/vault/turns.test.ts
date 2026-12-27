@@ -227,13 +227,16 @@ test('an MCP call keeps the name its input gives, and any other title goes by it
     { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
     { title: 'MCP Tool for the launch plan', rawInput: antigravity },
     { title: 'mcp.launch.plan' },
+    // A name that is not text is no name, and does not stop the computer.
+    { title: 'mcp.undefined.undefined' },
+    { title: 'MCP Tool undefined', rawInput: {} },
+    { title: 'MCP Tool a', rawInput: { ToolName: ['a'] } },
+    { title: 'mcp.a.b', rawInput: { server: { toString: 1, valueOf: 1 }, tool: 'b' } },
   ]
   const titles = [
     'mcp.nuphos-tools.channel_post',
     'MCP Tool channel_post',
-    'other',
-    'other',
-    'other',
+    ...Array(7).fill('other'),
   ]
 
   await ask(prompt(seal('go')))
