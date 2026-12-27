@@ -534,3 +534,13 @@ test('an agent whose removal failed is started again', async (t) => {
     1,
   )
 })
+
+test('a removal that fails after shutdown does not start the agent again', async (t) => {
+  const { instances, fakeOf, agent, remove, release } = await held(t, true)
+  const removal = remove()
+
+  await instances.shutdown()
+  release()
+  await assert.rejects(removal, /Keychain/u)
+  assert.equal(fakeOf(agent.instanceId).release, release)
+})

@@ -84,6 +84,7 @@ export class InstanceControllers {
   }
 
   async shutdown(): Promise<unknown> {
+    this.userId = null
     for (const entry of this.entries.values()) clearTimeout(entry.expiry)
 
     return Promise.all([...this.entries.values()].map(({ controller }) => controller.shutdown()))
@@ -226,7 +227,6 @@ export class InstanceControllers {
       signOutInstance(this.deps, dir, userId, provider, this.removeCredential),
     )
 
-    // Removed meanwhile: starting it again would bring back an agent no one lists.
     if (this.entries.get(instanceId) !== entry) throw new Error('Runtime instance not found')
     entry.starting = entry.controller.refresh(false).then(this.changed)
     entry.starting.catch(() => {}) // The controller reports its own start failure.
