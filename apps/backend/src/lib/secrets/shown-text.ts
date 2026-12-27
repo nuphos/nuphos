@@ -1,5 +1,5 @@
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
 
 import { redactTokenShapes } from './scan'
 
@@ -35,7 +35,7 @@ export const shownJson = async (json: string) =>
 
 /** `shownText` for a title, which an encrypted team sends as ciphertext to keep as it is. */
 export const shownTitle = async (title: string) =>
-  isEnvelope(title) ? title : await shownText(title)
+  isSealedTitle(title) ? title : await shownText(title)
 
 type QuestionWords = Partial<
   Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>

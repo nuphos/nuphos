@@ -91,9 +91,9 @@ export async function call<T>(
   } catch (e) {
     throw backendFailure(accountFailure(account, e), route, requestId)
   }
-  const unchanged = notModified(get, res)
+  const unchanged = notModified(get, res, route)
 
-  if (unchanged) return unchanged.value as T
+  if (unchanged) return (await unchanged.value) as T
   if (!res.ok) {
     let message = `HTTP ${String(res.status)}`
     let code: string | undefined
@@ -119,7 +119,7 @@ export async function call<T>(
     throw buildAtlasError(message, code, details)
   }
   if (res.status === 204) return undefined as T
-  const value = await readJson<T>(get, res)
+  const value = await readJson<T>(get, res, route)
 
   stillCurrent(account)
 

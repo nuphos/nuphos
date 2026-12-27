@@ -287,6 +287,13 @@ const createBot = (body: Record<string, unknown> = {}, team = teamId) =>
     body: JSON.stringify(body),
   })
 
+test('a Bot takes a sealed name longer than one in words may be', async () => {
+  const title = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
+
+  expect(await (await createBot({ title })).json()).toMatchObject({ title })
+  expect((await createBot({ title: 'x'.repeat(121) })).status).toBe(400)
+})
+
 test('"+" on Bots creates a Bot with a name and its derived face, before any message', async () => {
   const response = await createBot()
   const body = (await response.json()) as { sessionId: string; title: string; avatar: string }
