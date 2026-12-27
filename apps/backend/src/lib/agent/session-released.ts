@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -62,8 +61,8 @@ function start(userId: string, sessionId: string, released = false): void {
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        // A removed or unshared runtime, or a refused sign-in, is a person's to fix, not ours to page on.
-        gone || isUpstreamRateLimit(error) || turnFailureCause(error) === 'auth' ? 'warn' : 'error',
+        // A removed or unshared runtime is the owner's to fix, not ours to page on.
+        gone || isUpstreamRateLimit(error) ? 'warn' : 'error',
       )
     }
   })

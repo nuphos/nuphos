@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { getTeamMembership } from '@/lib/identity'
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
@@ -280,9 +279,7 @@ async function startNotice(
       error,
       { team_id: channel.teamId, channel_id: channel.sessionId, session_id: agent.sessionId },
       // The owner's to fix, and woken again on each reconnect until they do: not ours to page on.
-      isUpstreamRateLimit(error) || isRuntimeGone(error) || turnFailureCause(error) === 'auth'
-        ? 'warn'
-        : 'error',
+      isUpstreamRateLimit(error) || isRuntimeGone(error) ? 'warn' : 'error',
     )
   })
 
