@@ -1389,7 +1389,7 @@ private struct ClaimFlow: View {
                 .frame(minHeight: 44)
             }
         }
-        .navigationBarBackButtonHidden(claimed && !pushedNaming)
+        .navigationBarBackButtonHidden(claimed)
         .animation(.easeInOut(duration: 0.3), value: ready)
         .animation(.easeInOut(duration: 0.3), value: starting)
         .animation(.easeInOut(duration: 0.3), value: claimed)

@@ -74,7 +74,7 @@ final class ConnectAIRequiredUITests: XCTestCase {
         responses["GET \(path)/login"] = ["status": 200, "body": method]
         responses["POST \(path)/login/code"] = ["status": 200, "body": code]
         let file = FileManager.default.temporaryDirectory.appending(path: "connect-ai-antigravity.json")
-        let app = launch(responses, args: ["-cloud-tour"], file: file)
+        let app = launch(responses, args: ["-cloud-tour", "-cloudTourPage", "4"], file: file)
         let header = try reachConnectAI(app)
 
         app.buttons["connect-ai.antigravity"].tap()
@@ -119,9 +119,11 @@ final class ConnectAIRequiredUITests: XCTestCase {
 
         next.tap()
         XCTAssertTrue(header.waitForNonExistence(timeout: 10), "Continue did not leave the step")
-        XCTAssertTrue(app.staticTexts["Name your first Bot"].firstMatch.waitForExistence(timeout: 10), "Continue did not open naming")
+        let naming = app.staticTexts["Name your first Bot"].firstMatch
+        XCTAssertTrue(naming.waitForExistence(timeout: 10), "Continue did not open naming")
         sleep(1)
         shot("one-2-naming")
+        assertNoWayBack(app, naming)
         app.terminate()
     }
 
@@ -160,7 +162,7 @@ final class ConnectAIRequiredUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
         sleep(1)
-        XCTAssertTrue(header.exists, "The edge swipe left the step")
+        XCTAssertTrue(header.exists, "The edge swipe left the page")
     }
 
     /// Naming is not reached: its Create button and its title are not there.
@@ -172,17 +174,14 @@ final class ConnectAIRequiredUITests: XCTestCase {
     // MARK: Launch
 
     private func launchTour(connected: [String]) throws -> XCUIApplication {
-        launch(Fixture.make(connected: connected, boxState: "running"), args: ["-cloud-tour"])
+        launch(Fixture.make(connected: connected, boxState: "running"), args: ["-cloud-tour", "-cloudTourPage", "4"])
     }
 
-    /// Through the tour's pages and the claim to the Connect AI page.
+    /// From the claim, the tour's last page, to the Connect AI page.
     private func reachConnectAI(_ app: XCUIApplication) throws -> XCUIElement {
         let claim = app.buttons["Claim my computer"]
-        for _ in 0..<25 where !(claim.exists && claim.isHittable) {
-            if let next = ["Continue", "Next", "Later", "Skip"].lazy.map({ app.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) { next.tap() }
-            sleep(1)
-        }
-        XCTAssertTrue(claim.isHittable, "No claim button")
+        XCTAssertTrue(claim.waitForExistence(timeout: 20), "No claim button")
+        sleep(1)
         claim.tap()
         let ready = app.buttons["Continue"].firstMatch
         XCTAssertTrue(ready.waitForExistence(timeout: 90), "The claim never became ready")
