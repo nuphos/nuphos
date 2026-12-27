@@ -1,4 +1,4 @@
-import { connectOpenAbAcpSocket } from './openab-acp-connect.ts'
+import { OpenAbConnectError, connectOpenAbAcpSocket } from './openab-acp-connect.ts'
 import { OpenAbConnectionLostError, cancelSession, settlePendingCall } from './openab-acp-errors.ts'
 import { OpenAbAcpLifecycle, attachmentPrompt } from './openab-acp-lifecycle.ts'
 import { answerPermissionRequest } from './openab-acp-permission.ts'
@@ -172,6 +172,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     progressWindowMs = 0,
     firstOutputMs = 0,
   ): Promise<JsonRpcResult> {
+    // Unsent, so it is the host not taking it: safe to send again.
+    if (this.disconnected) return Promise.reject(new OpenAbConnectError('connection closed'))
     const id = this.nextId++
 
     return new Promise<JsonRpcResult>((resolve, reject) => {
