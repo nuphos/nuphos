@@ -18,6 +18,7 @@ import {
 } from '@/lib/claude-code-preview/session-execution-state'
 import { steeringMessageId, steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { logEvent } from '@/lib/observability'
 import { teamCapabilities } from '@/lib/team-encryption'
@@ -113,10 +114,9 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
   // A waiting message stays queued until the runtime accepts the steer, so a
   // refused steer has nothing to put back.
   const claimed = queuedId ? await ownQueued(conversation, userId, queuedId) : null
-  const fromAgent = c.get('cliToken')?.kind === 'agent'
 
   // A waiting answer to a card stays its person's: steering replaces its text.
-  if (fromAgent && claimed?.chat?.decisionReplyTo)
+  if (isAgentCredential(c.get('cliToken')) && claimed?.chat?.decisionReplyTo)
     throw new AppError(403, 'forbidden', 'Only its person steers their answer to a question')
   const sent = await steerConversationRuntime(
     conversation,
