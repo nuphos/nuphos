@@ -11,6 +11,7 @@ export const teamsPolicies = {
   'teams.update': { access: 'editor', scope: 'team', agents: { personal: 'allow' } },
   'teams.agentActivity.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.agentChanges.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
+  'teams.agentMemory.put': { access: 'admin', scope: 'team', agents: { personal: 'allow' } },
   'teams.agentReminders.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.agentReminders.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.agentReminders.delete': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
