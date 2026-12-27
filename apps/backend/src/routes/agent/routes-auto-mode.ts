@@ -1,10 +1,11 @@
-import { getSessionBypass, setSessionBypass } from '@/lib/agent/auto-mode/store'
+import { getSessionBypass, setFullAccess } from '@/lib/agent/auto-mode/store'
 import {
   getConversationBySessionId,
   getReadableConversation,
   recordAgentEvent,
 } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
+import { requirePerson } from '@/lib/identity/principal'
 
 import { agent } from './router'
 import { resolveVerifiedTeamId } from './team-scope'
@@ -64,7 +65,11 @@ agent.put('/auto-mode/bypass', async (c) => {
     throw new AppError(400, 'invalid_request', 'sessionId and bypass are required')
   }
   await assertCanSetMode(body.sessionId, userId)
-  await setSessionBypass(body.sessionId, userId, body.bypass)
+  await setFullAccess(
+    { sessionId: body.sessionId, ownerUserId: userId },
+    requirePerson(c.get('principal')),
+    body.bypass,
+  )
   recordAgentEvent({
     conversationId: body.sessionId,
     userId,

@@ -68,6 +68,15 @@ Authorization: Bearer <your Nuphos token>
 
 請把權杖保存在用戶端的設定中，絕不要放在提示詞或程式碼庫裡。如何建立權杖，請參閱[Agent 權杖](/zh-Hant/developers/cli#agent-權杖)。
 
+## 登出已連接的應用程式
+
+透過登入連接的應用程式有自己的登入狀態。它不在你的**已登入的裝置**清單上，登出某台裝置或所有其他裝置也不會中斷它的連接。要將它登出，請在執行該應用程式的電腦上執行下列指令之一。這會清除儲存在那台電腦上的登入資訊。
+
+- Claude Code：在你加入伺服器的資料夾中執行 `claude mcp logout nuphos`
+- Codex：`codex mcp logout nuphos`
+
+其他 MCP 用戶端請使用它本身的登出功能。如果你的用戶端改為在標頭中傳送 Nuphos 權杖，請[撤銷該權杖](/zh-Hant/developers/cli#檢視與撤銷)。
+
 ## 你的 AI 工具能做什麼
 
 你的 AI 工具透過 Nuphos 所做的一切，都是以你的身分進行：
@@ -102,6 +111,8 @@ Authorization: Bearer <your Nuphos token>
 | `nuphos_update_credentials` | 取代任務可以使用的連接器組合。 |
 | `nuphos_capabilities` | 顯示團隊的執行環境與 Nuphos 能做什麼。 |
 | `nuphos_webhooks` | 列出、建立、變更、刪除或測試團隊 webhook。僅限管理員。 |
+
+在端對端加密的團隊中，Nuphos 會拒絕用 `nuphos_ask` 傳送的提示詞，因為 MCP 用戶端不會加密它。
 
 若要追蹤一個長時間的任務，而不必卡在單一請求上等待：
 

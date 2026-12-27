@@ -5,6 +5,7 @@ import { decryptWebhookSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { signIn } from '@/lib/test/sign-in'
 import { nuphosWebhooks } from '@/routes/mcp/webhooks'
 
 import { teamWebhooksRoutes } from './team-webhooks'
@@ -200,7 +201,13 @@ describe('team webhooks routes', () => {
 describe('nuphos_webhooks MCP tool', () => {
   const team = 'a'.repeat(24)
   const tool = (args: Record<string, unknown>) =>
-    nuphosWebhooks({ team_id: team, ...args }, { userId: 'mcp-admin' })
+    nuphosWebhooks(
+      { team_id: team, ...args },
+      {
+        userId: 'mcp-admin',
+        principal: signIn('mcp-admin'),
+      },
+    )
 
   test('manages webhooks through the Team settings routes', async () => {
     const created = await tool({ action: 'create', ...valid })

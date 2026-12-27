@@ -13,13 +13,14 @@ import { usePendingMessages } from '@/lib/test/doubles/pending-messages'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { signIn } from '@/lib/test/sign-in'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 const ME = 'a'.repeat(24)
 const TEAMMATE = 'b'.repeat(24)
-const ctx = { userId: ME }
+const ctx = { userId: ME, principal: signIn(ME) }
 const session = { sessionId: 's1', userId: ME, teamId: 't1', messageCount: 6 } as AgentConversation
 
 let member: boolean

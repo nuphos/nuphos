@@ -273,7 +273,17 @@ any you no longer use.
 </Steps>
 
 You'll know it worked when that phone or computer leaves the list. It has to
-sign in again before it can use Nuphos.
+sign in again.
+
+Command-line and agent tokens are separate: they aren't on this list, and
+signing out a device doesn't revoke them. That includes a CLI signed in with
+`nuphos login --device`. Revoke them with `nuphos token revoke <id>`, or on
+Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
+See [Review and revoke](/developers/cli#review-and-revoke).
+
+Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
+or Codex, aren't on this list either. Signing out a device, or all other
+devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

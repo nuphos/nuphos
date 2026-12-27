@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { getTeamMembership } from '@/lib/identity'
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { externalPost } from './channel-external-post'
@@ -244,6 +245,9 @@ export const wakeName = (channel: AgentConversation) =>
       ? `Telegram ${channel.title ?? 'chat'}`
       : chatName(channel) || 'Nuphos channel'
 
+const isRuntimeGone = (error: unknown) =>
+  error instanceof AppError && error.code === 'runtime_not_found'
+
 /** Starts the notice's turn, or queues it: the id of a queued notice. */
 async function startNotice(
   channel: AgentConversation & { teamId: string },
@@ -274,7 +278,8 @@ async function startNotice(
       'agent.channel.turn_failed',
       error,
       { team_id: channel.teamId, channel_id: channel.sessionId, session_id: agent.sessionId },
-      isUpstreamRateLimit(error) ? 'warn' : 'error',
+      // The owner's to fix, and woken again on each reconnect until they do: not ours to page on.
+      isUpstreamRateLimit(error) || isRuntimeGone(error) ? 'warn' : 'error',
     )
   })
 

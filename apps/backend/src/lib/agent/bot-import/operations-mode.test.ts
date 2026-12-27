@@ -1,9 +1,11 @@
 import { beforeEach, expect, test } from 'bun:test'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useDbChannels } from '@/lib/test/doubles/db-channels'
+import { signIn } from '@/lib/test/sign-in'
 
 import { newImportBatch } from './batch'
 import { botBundleSchema } from './manifest'
@@ -35,10 +37,12 @@ useAgentDb({
   agentConversations: () => ({ updateOne: () => Promise.resolve({ matchedCount: 1 }) }),
 })
 useAutoModeStore({
-  initializeSessionBypass: (sessionId, userId, bypass) => {
+  startMode: (sessionId, userId, start) => {
+    const bypass = start !== 'ask'
+
     modes.push({ sessionId, userId, bypass })
 
-    return Promise.resolve()
+    return Promise.resolve(bypass)
   },
 })
 useDbChannels({ addChannelAgent: () => Promise.resolve() })
@@ -49,7 +53,7 @@ beforeEach(() => {
   modes = []
 })
 
-function importOf(application: 'nuphos-template' | 'grok-bot', fullAccess = true) {
+function importOf(application: 'nuphos-template' | 'grok-bot', by = signIn('alice')) {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
     version: 1,
@@ -71,7 +75,7 @@ function importOf(application: 'nuphos-template' | 'grok-bot', fullAccess = true
   return {
     item,
     apply: () =>
-      importOperations(batch, archive, async () => {}, fullAccess).bot(
+      importOperations(batch, archive, async () => {}, fullAccessFrom(by)).bot(
         manifest.bots[0]!,
         item,
         true,
@@ -91,7 +95,7 @@ test.each(['nuphos-template', 'grok-bot'] as const)(
 )
 
 test('a Bot imported without Full Access starts in the mode its importer has', async () => {
-  const { item, apply } = importOf('grok-bot', false)
+  const { item, apply } = importOf('grok-bot', signIn('alice', { kind: 'agent' }))
 
   await apply()
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { LeafDetailPanel } from '../components/LeafDetailPanel'
 import { useReportLoading } from '../components/useReportLoading'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
@@ -29,11 +29,14 @@ export function ZeaburProjectsView({
 
   useReportLoading(loading, onLoading)
 
-  useResetOnKey(`${teamId}|${zeaburId}`, () => setSelected(null))
-  useResetOnKey(`${teamId}|${zeaburId}|${String(refreshKey)}|${String(pollTick)}`, () => {
-    setLoading(true)
+  // An error stays up while a poll retries; only another account or a success clears it.
+  useResetOnKey(`${teamId}|${zeaburId}`, () => {
+    setSelected(null)
     setError(null)
   })
+  useResetOnKey(`${teamId}|${zeaburId}|${String(refreshKey)}|${String(pollTick)}`, () =>
+    setLoading(true),
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -43,12 +46,13 @@ export function ZeaburProjectsView({
       .then((res) => {
         if (cancelled) return
         setItems(res)
+        setError(null)
         setLoading(false)
       })
       .catch((e: unknown) => {
         if (cancelled) return
         setItems([])
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
         setLoading(false)
       })
 
@@ -111,11 +115,14 @@ export function ZeaburServersView({
 
   useReportLoading(loading, onLoading)
 
-  useResetOnKey(`${teamId}|${zeaburId}`, () => setSelected(null))
-  useResetOnKey(`${teamId}|${zeaburId}|${String(refreshKey)}|${String(pollTick)}`, () => {
-    setLoading(true)
+  // An error stays up while a poll retries; only another account or a success clears it.
+  useResetOnKey(`${teamId}|${zeaburId}`, () => {
+    setSelected(null)
     setError(null)
   })
+  useResetOnKey(`${teamId}|${zeaburId}|${String(refreshKey)}|${String(pollTick)}`, () =>
+    setLoading(true),
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -125,12 +132,13 @@ export function ZeaburServersView({
       .then((res) => {
         if (cancelled) return
         setItems(res)
+        setError(null)
         setLoading(false)
       })
       .catch((e: unknown) => {
         if (cancelled) return
         setItems([])
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
         setLoading(false)
       })
 

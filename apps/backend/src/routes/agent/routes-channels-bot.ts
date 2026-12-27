@@ -6,6 +6,8 @@ import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 
+import { assertSealedPost } from './channel-post-sealed'
+
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -86,6 +88,8 @@ export async function postAsBot(
   replyTo?: number,
 ) {
   const { bot, channel } = await botChannel(c, botSessionId)
+
+  await assertSealedPost(bot.teamId, { text })
   const id = await postAsAgent(channel.sessionId, bot, text, [], replyTo, c.get('cliToken')?.id)
 
   // It left the channel in between.
