@@ -59,7 +59,7 @@ async function open(app: Page) {
 test('ai-tools-list', async ({ app, shot }) => {
   put(tools)
   await open(app)
-  await expect(app.getByText('ChatGPT')).toBeVisible()
+  await expect(app.getByText('ChatGPT', { exact: true })).toBeVisible()
   await shot(app.locator('body'), { pad: 0 })
 })
 
@@ -74,7 +74,7 @@ test('ai-tools-confirm', async ({ app, shot }) => {
   put(tools)
   await open(app)
   await app.getByRole('button', { name: t('Disconnect'), exact: true }).first().click()
-  await expect(app.getByRole('dialog')).toBeVisible()
+  await expect(app.getByRole('alertdialog')).toBeVisible()
   await shot(app.locator('body'), { pad: 0 })
 })
 
@@ -82,7 +82,7 @@ test('ai-tools-sign-out-others', async ({ app, shot }) => {
   put(tools)
   await open(app)
   await app.getByRole('button', { name: t('Sign out all other devices') }).click()
-  await expect(app.getByRole('dialog')).toBeVisible()
+  await expect(app.getByRole('alertdialog')).toBeVisible()
   await shot(app.locator('body'), { pad: 0 })
 })
 
