@@ -16,6 +16,13 @@ import {
 
 import type { PendingUserMessage } from './pending-message-types'
 
+// Not ours to page on: the provider's rate limit clears on its own, and only the runtime's owner
+// can restore a removed or unshared one, or sign it in.
+export const isOwnersOrProvidersToClear = (error: unknown): boolean =>
+  isUpstreamRateLimit(error) ||
+  (error instanceof AppError &&
+    (error.code === 'runtime_not_found' || error.code === 'runtime_login_required'))
+
 type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) => Promise<void>
 
 // Installed at boot: the run locks that call this must not import the turn graph.
@@ -55,14 +62,11 @@ function start(userId: string, sessionId: string, released = false): void {
       // Best effort: a failed lookup must not hide the failure being logged.
       const team = await getConversationBySessionId(sessionId).catch(() => null)
 
-      const gone = error instanceof AppError && error.code === 'runtime_not_found'
-
       logError(
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        // A removed or unshared runtime is the owner's to fix, not ours to page on.
-        gone || isUpstreamRateLimit(error) ? 'warn' : 'error',
+        isOwnersOrProvidersToClear(error) ? 'warn' : 'error',
       )
     }
   })
