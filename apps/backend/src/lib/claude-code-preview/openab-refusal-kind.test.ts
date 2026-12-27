@@ -67,9 +67,7 @@ describe('a gateway refusal with data.kind', () => {
     expect(isSessionOutputSinkUnavailable(rejection)).toBe(true)
     expect(fenced).toBe(false)
     expect(
-      await handedBack(
-        new OpenAbRpcError('reworded', -32000, undefined, 'too_many_prompts'),
-      ),
+      await handedBack(new OpenAbRpcError('reworded', -32000, undefined, 'too_many_prompts')),
     ).toBe(true)
     expect(
       runtimeFailure(new OpenAbRpcError('reworded', -32600, undefined, 'prompt_too_large'))?.code,

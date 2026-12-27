@@ -166,8 +166,7 @@ export function settlePendingCall(
   if (error && typeof error === 'object') {
     const detail = error as Record<string, unknown>
 
-    const data = detail.data as
-      (Partial<AcpAdapterError> & { kind?: unknown }) | null | undefined
+    const data = detail.data as (Partial<AcpAdapterError> & { kind?: unknown }) | null | undefined
     const rejection = new OpenAbRpcError(
       typeof detail.message === 'string' ? detail.message : 'OpenAB ACP error',
       typeof detail.code === 'number' ? detail.code : undefined,
