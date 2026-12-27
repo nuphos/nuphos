@@ -59,7 +59,7 @@ class WhatsNewFixtureDeviceTest {
         show(store)
         compose.waitUntil(5_000) { store.entries != null && !store.unread }
         compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
-        compose.onAllNodesWithTag("whats-new-unread", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithTag("article-unread", useUnmergedTree = true).assertCountEquals(2)
         for (theme in listOf(false, true)) {
             dark = theme
             compose.waitForIdle()
@@ -68,7 +68,7 @@ class WhatsNewFixtureDeviceTest {
         compose.onAllNodesWithTag("whats-new-row")[1].performClick()
         assertEquals("b", opened?.slug)
         visit++
-        compose.onAllNodesWithTag("whats-new-unread", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("article-unread", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun triesAgainAfterAFailure() {

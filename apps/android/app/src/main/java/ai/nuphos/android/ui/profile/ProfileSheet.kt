@@ -381,7 +381,7 @@ private fun ProfileAction(
                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            if (unread) ai.nuphos.android.ui.whatsnew.UnreadDot(Modifier.padding(start = 8.dp).testTag("profile-unread-$label"))
+            if (unread) ai.nuphos.android.ui.components.UnreadDot(Modifier.padding(start = 8.dp).testTag("profile-unread-$label"))
             if (disclosure) Icon(
                 painterResource(R.drawable.chats_lucide_chevron_right),
                 contentDescription = null,

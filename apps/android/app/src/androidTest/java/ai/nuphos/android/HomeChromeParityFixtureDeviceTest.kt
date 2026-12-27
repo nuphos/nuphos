@@ -55,6 +55,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -179,7 +180,7 @@ class HomeChromeParityFixtureDeviceTest {
 
     private var selectedSession by mutableStateOf<String?>(null)
 
-    private fun mount(startOnChats: Boolean = true) {
+    private fun mount(startOnChats: Boolean = true, user: NuphosUser = NuphosUser.preview, dark: Boolean = this.dark) {
         compose.runOnIdle {
             val barStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -198,7 +199,7 @@ class HomeChromeParityFixtureDeviceTest {
                     NuphosTheme(darkTheme = dark) {
                         Box(Modifier.fillMaxSize()) {
                             HomeScreen(
-                                user = NuphosUser.preview,
+                                user = user,
                                 nav = rememberNavController(),
                                 showComposer = false,
                                 selectedSessionId = selectedSession,
@@ -389,5 +390,48 @@ class HomeChromeParityFixtureDeviceTest {
         } finally {
             field.set(app, saved)
         }
+    }
+
+    private fun assertDotStandsApartFromAPicture(picture: Int, dark: Boolean) {
+        val file = File(app.cacheDir, "whats-new-avatar.png")
+        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(picture) }
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val feed = """{"version":1,"entries":[{"slug":"a","title":"A","summary":"","date":"2026-12-20","url":"https://nuphos.ai/changelog/a"}]}"""
+        val preferences = app.getSharedPreferences("home-chrome-whats-new", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
+        val saved = field.get(app)
+        field.set(app, lazyOf(WhatsNew(preferences, download = { feed })))
+        try {
+            mount(user = NuphosUser.preview.copy(avatarURL = "file://$file"), dark = dark)
+            compose.waitUntil(8_000) {
+                val pixels = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).captureToImage().toPixelMap()
+                pixels[pixels.width / 2, pixels.height / 2].toArgb() == picture
+            }
+            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).captureToImage().toPixelMap()
+            val ring = compose.density.run { 1.dp.roundToPx() }
+            assertTrue("The ring differs from the dot", dot[dot.width / 2, ring] != dot[dot.width / 2, dot.height / 2])
+            val shot = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+            val name = "whats-new-home-${if (picture == DARK_PICTURE) "dark" else "light"}-picture-in-${if (dark) "dark" else "light"}.png"
+            listOfNotNull(app.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
+                .forEach { dir -> File(dir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            shot.recycle()
+        } finally {
+            field.set(app, saved)
+            file.delete()
+        }
+    }
+
+    @Test fun whatsNewDotStandsApartFromADarkPictureInLight() = assertDotStandsApartFromAPicture(DARK_PICTURE, dark = false)
+
+    @Test fun whatsNewDotStandsApartFromALightPictureInLight() = assertDotStandsApartFromAPicture(LIGHT_PICTURE, dark = false)
+
+    @Test fun whatsNewDotStandsApartFromADarkPictureInDark() = assertDotStandsApartFromAPicture(DARK_PICTURE, dark = true)
+
+    @Test fun whatsNewDotStandsApartFromALightPictureInDark() = assertDotStandsApartFromAPicture(LIGHT_PICTURE, dark = true)
+
+    private companion object {
+        // Colours no surface behind the avatar has, so the wait ends only once the picture is drawn.
+        const val DARK_PICTURE = 0xFF102030.toInt()
+        const val LIGHT_PICTURE = 0xFFE0E8F0.toInt()
     }
 }

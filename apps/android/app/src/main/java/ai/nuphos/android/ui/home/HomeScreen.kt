@@ -941,10 +941,8 @@ private fun HomeAccountCircle(
         ) { content() }
     }
     // The ring keeps the dot apart from initials, which are drawn in the same ink.
-    if (unread) Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).clip(CircleShape)
-        .background(MaterialTheme.colorScheme.surface).padding(2.dp).testTag("home-account-unread")) {
-        ai.nuphos.android.ui.whatsnew.UnreadDot()
-    }
+    if (unread) ai.nuphos.android.ui.components.UnreadDot(
+        Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).testTag("home-account-unread"), ringed = true)
 }
 
 /** The 1dp light rim on iOS 26's Liquid Glass edge: white in light mode, 16% white over the raised fill in dark. */
