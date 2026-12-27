@@ -27,8 +27,8 @@ async function archiveWith(texts: string[]) {
     'conversations/sessions.ndjson': {
       sessionId: 's',
       userId,
-      title: 'History',
-      firstMessage: 'Hi',
+      title: `About ${KEY}`,
+      firstMessage: `Use ${KEY}`,
       createdAt: now,
       lastActiveAt: now,
       generalAccess: 'none',
@@ -39,6 +39,13 @@ async function archiveWith(texts: string[]) {
       messageId: 'm',
       index: 0,
       role: 'user',
+      metadata: {
+        version: 1,
+        source: 'nuphos',
+        sentAt: now,
+        sender: { type: 'user', id: userId, displayName: `Sender ${KEY}` },
+        replyTo: { authorName: 'Someone', text: `quoted ${KEY}` },
+      },
       parts: texts.map((text) => ({ type: 'text', text })),
       createdAt: now,
       updatedAt: now,
@@ -91,7 +98,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
     await closeDb()
   })
 
-  test('message text is masked as it is stored', async () => {
+  test('the text of a conversation and its messages is masked as it is stored', async () => {
     const archive = await archiveWith([`token ${KEY} end`, SEALED])
 
     try {
@@ -102,6 +109,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
     const session = await agentConversations().findOne({ teamId })
     const message = await agentMessages().findOne({ sessionId: session!.sessionId })
 
+    expect([session!.title, session!.firstMessage]).toEqual([
+      'About [REDACTED:github-token]',
+      'Use [REDACTED:github-token]',
+    ])
+    expect(JSON.stringify(message)).not.toContain(KEY)
     expect(message!.parts.slice(1)).toEqual([
       { type: 'text', text: 'token [REDACTED:github-token] end' },
       { type: 'text', text: SEALED },

@@ -158,3 +158,31 @@ test('a long conversation syncs in linear time', async () => {
   expect(reads1000).toBeGreaterThan(0)
   expect(await readsToSync(2000)).toBe(reads1000)
 })
+
+test('the text a message carries about itself is masked as it is stored', async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const metadata = {
+    version: 1,
+    source: 'nuphos',
+    sentAt: '2026-01-01T00:00:00.000Z',
+    sender: { type: 'user', id: 'u1', displayName: `Sender ${key}` },
+    replyTo: { authorName: 'Someone', text: `quoted ${key}` },
+  }
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ok' }], metadata }],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+
+  expect(writes[0]!.updateOne.update.$set).toMatchObject({
+    metadata: {
+      sender: { id: 'u1', displayName: 'Sender [REDACTED:github-token]' },
+      replyTo: { text: 'quoted [REDACTED:github-token]' },
+    },
+  })
+})

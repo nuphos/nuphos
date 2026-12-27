@@ -97,10 +97,10 @@ export async function messageWrites(
 
   for (const [position, message] of data.messages.entries()) {
     const index = offset + position
+    const metadata = attribution.get(message.id)?.metadata ?? message.metadata
     const fields = {
-      ...(attribution.get(message.id) || message.metadata
-        ? { metadata: attribution.get(message.id)?.metadata ?? message.metadata }
-        : {}),
+      // Names and quoted text are people's words too.
+      ...(metadata ? { metadata: (await redacted([metadata], sealed))[0] as MessageMetadata } : {}),
       messageId: message.id,
       role: attribution.get(message.id)?.role ?? message.role,
       parts: await redacted(

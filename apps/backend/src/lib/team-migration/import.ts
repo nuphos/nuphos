@@ -12,6 +12,7 @@ import { agentTriggers } from '@/lib/agent/trigger-db'
 import { db, mongo } from '@/lib/db'
 import { createTeamForUser } from '@/lib/identity'
 import { mapTeam, teams } from '@/lib/identity/shared'
+import { shownTitle } from '@/lib/secrets/shown-text'
 import {
   agentInstructions,
   architectureDiagrams,
@@ -216,8 +217,14 @@ async function insertContents(
         updatedBy: row.updatedBy,
       }
       // Masked like a transcript sync. `sealed` keeps a string that is nothing but ciphertext.
-      if (part === 'conversations/messages.ndjson')
+      if (part === 'conversations/messages.ndjson') {
         mapped.parts = await redacted(mapped.parts as unknown[], true)
+        ;[mapped.importedMetadata] = await redacted([mapped.importedMetadata], true)
+      }
+      if (part === 'conversations/sessions.ndjson') {
+        mapped.title = await shownTitle(mapped.title as string)
+        mapped.firstMessage = await shownTitle(mapped.firstMessage as string)
+      }
 
       const size = Buffer.byteLength(JSON.stringify(mapped))
 
