@@ -71,7 +71,7 @@ test('an encrypted team’s attachment-only steer puts no file name in the text'
   await steerWithFile('')
 
   expect(sent).toBe('')
-  await takeSteerSender('s1', 'm1')
+  expect((await takeSteerSender('s1', 'm1')).text).toBe('')
 })
 
 test('an unencrypted team’s steer still names its files in the text', async () => {

@@ -7,12 +7,13 @@ import type { MessageMetadata } from './message-metadata'
 // The runtime echoes a steer back as only its id and text, possibly to another
 // replica than the one that sent it. So the sender goes on record by that id
 // when the steer is sent, and the turn's receipt reads it back. An encrypted
-// team's steer text cannot name its files, so their names go on record here too.
+// team's steer also records its text and file names: the echo of an empty one is
+// another block of the prompt, and sealed text cannot name its files.
 const TTL_SEC = 10 * 60
 const key = (sessionId: string, messageId: string) =>
   `atlas:agent-steer-sender:${sessionId}:${messageId}`
 
-type SteerRecord = { metadata?: MessageMetadata; fileNames?: string[] }
+type SteerRecord = { metadata?: MessageMetadata; fileNames?: string[]; text?: string }
 const local = new Map<string, SteerRecord>()
 
 export async function recordSteerSender(
@@ -20,8 +21,9 @@ export async function recordSteerSender(
   messageId: string,
   metadata: MessageMetadata,
   fileNames?: string[],
+  text?: string,
 ): Promise<void> {
-  const record = { metadata, ...(fileNames?.length ? { fileNames } : {}) }
+  const record = { metadata, text, ...(fileNames?.length ? { fileNames } : {}) }
 
   if (!redisEnabled()) {
     local.set(key(sessionId, messageId), record)
@@ -43,9 +45,9 @@ export async function takeSteerSender(sessionId: string, messageId: string): Pro
 
   try {
     if (!raw) return {}
-    const { metadata, fileNames } = JSON.parse(raw) as SteerRecord
+    const { metadata, fileNames, text } = JSON.parse(raw) as SteerRecord
 
-    return { metadata: parseMessageMetadata(metadata), fileNames }
+    return { metadata: parseMessageMetadata(metadata), fileNames, text }
   } catch {
     return {}
   }

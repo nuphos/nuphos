@@ -272,9 +272,9 @@ export async function steerConversationRuntime(
     callTimeoutMs: 15_000,
   })
 
-  const recorded = plaintextTurns ? undefined : fileNames
+  const [names, typed] = plaintextTurns ? [] : ([fileNames, steer.text] as const)
 
-  await recordSteerSender(conversation.sessionId, messageId, metadata, recorded)
+  await recordSteerSender(conversation.sessionId, messageId, metadata, names, typed)
   try {
     await client.initialize()
     const result = await client.steerSession(

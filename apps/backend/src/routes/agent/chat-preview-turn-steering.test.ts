@@ -276,4 +276,18 @@ describe('runClaudeCodePreviewChatTurn steering', () => {
 
     expect(JSON.stringify(seen.finish[0])).toContain('"fileName":"shot.png"')
   })
+
+  test('a steer keeps the text on its record, not the text echoed back', async () => {
+    const id = 'bbbbbbbb-bbbb-8bbb-8bbb-bbbbbbbbbbbb'
+
+    await recordSteerSender(SESSION, id, {} as never, ['shot.png'], '')
+    onPrompt = async () => {
+      prompting.onAgentUpdate?.({ kind: 'steering', id, text: '<nuphos_message_metadata>' })
+      await Bun.sleep(1)
+    }
+    await runClaudeCodePreviewChatTurn(turnArgs(createAgentRun(USER, SESSION, 'stream-header')))
+
+    expect(JSON.stringify(seen.finish[0])).toContain(`"id":"${id}","text":"",`)
+    expect(JSON.stringify(seen.finish[0])).not.toContain('nuphos_message_metadata')
+  })
 })

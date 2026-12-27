@@ -72,14 +72,15 @@ export function steeringReceipt(id: string, text: string): SteeringReceipt {
   return upload ? { ...receipt, upload } : receipt
 }
 
-/** An echoed receipt with what was recorded when it was sent: its sender, and its files. */
+/** An echoed receipt with what was recorded when it was sent: sender, files and text. */
 export function recordedReceipt(
   placed: SteeringReceipt,
-  { metadata, fileNames = [] }: { metadata?: MessageMetadata; fileNames?: string[] },
+  sent: { metadata?: MessageMetadata; fileNames?: string[]; text?: string },
 ): SteeringReceipt {
+  const { metadata, fileNames = [], text = placed.text } = sent
   const upload = placed.upload ?? steeringUpload(placed.id, fileNames)
 
-  return { ...placed, ...(upload ? { upload } : {}), ...(metadata ? { metadata } : {}) }
+  return { ...placed, text, ...(upload ? { upload } : {}), ...(metadata ? { metadata } : {}) }
 }
 
 /** The files of a steer as its receipt shows them, under the upload group its id names. */

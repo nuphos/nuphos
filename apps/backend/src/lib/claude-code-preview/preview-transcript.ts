@@ -236,7 +236,9 @@ export function createPreviewAssistantPartAccumulator() {
 
       if (!placed) entries.push({ type: 'data-steering', data: { ...receipt } })
       else {
-        if (receipt.metadata) placed.data.metadata ??= receipt.metadata
+        // Only the recorded receipt is attributed, and its text replaces the echo's.
+        if (receipt.metadata && !placed.data.metadata)
+          Object.assign(placed.data, { metadata: receipt.metadata, text: receipt.text })
         if (receipt.upload) placed.data.upload ??= receipt.upload
       }
     },
