@@ -2,12 +2,16 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
+import { ObjectId } from 'mongodb'
 
 import { renameConversation, setConversationParent } from '@/lib/agent/db/maintenance'
 import { countUnreadConversations } from '@/lib/agent/db/read-state'
-import { agentConversations } from '@/lib/agent/db/shared'
+import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
 import { createReminder } from '@/lib/agent/reminders'
 import { setAgentThreadArchived } from '@/lib/agent/thread-bridge'
+import { agentTriggers } from '@/lib/agent/trigger-db'
+import { fireTrigger } from '@/lib/agent/trigger-executor'
+import { resolveExecutionAuthorization } from '@/lib/agent/trigger-executor-authorization'
 import { assertBindableSession } from '@/lib/agent/trigger-service/shared'
 import { closeDb, connectDb } from '@/lib/db'
 import { AppError } from '@/lib/errors'
@@ -153,6 +157,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a record kept for an outside cha
 
     await expect(run()).rejects.toThrow()
     expect(await stored()).toEqual(before)
+  })
+
+  test('applies the same rule to a row stored earlier', async () => {
+    const row = {
+      _id: new ObjectId(),
+      teamId,
+      userId,
+      name: 'n',
+      triggerType: 'webhook',
+      enabled: true,
+    }
+    const before = await stored()
+
+    await agentTriggers().insertOne({ ...row, targetSessionId: external } as never)
+    const earlier = (await agentTriggers().findOne({ _id: row._id }))!
+
+    await expect(fireTrigger(earlier, {}, { runKind: 'manual' } as never)).rejects.toMatchObject({
+      status: 409,
+      code: 'trigger_target_session_invalid',
+    })
+    expect((await agentTriggers().findOne({ _id: row._id }))?.enabled).toBe(false)
+    expect(await agentMessages().countDocuments({ sessionId: external })).toBe(0)
+    expect(await stored()).toEqual(before)
+    await expect(
+      resolveExecutionAuthorization({ ...earlier, targetSessionId: ordinary }),
+    ).resolves.toBeDefined()
+    await agentTriggers().deleteOne({ _id: row._id })
   })
 
   test("stays open to a Bot's own token, and ordinary records to their owner", async () => {
