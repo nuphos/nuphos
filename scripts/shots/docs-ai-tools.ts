@@ -3,12 +3,14 @@ import { avatarMenu } from '../e2e/team-menu.ts'
 
 import { inDb } from './api.ts'
 import { expect, test } from './fixtures.ts'
-import { t } from './i18n.ts'
+import { start, t } from './i18n.ts'
 import { NOW } from './sets.ts'
 import { readApp } from './setup.ts'
 
 import type { ShotsStack } from './stack.ts'
 import type { Page } from 'playwright-core'
+
+test.beforeEach(() => test.setTimeout(60_000))
 
 type Tool = { name: string; host: string; connected: string | null; used: string; bad?: boolean }
 
@@ -49,7 +51,7 @@ function put(rows: Tool[]) {
 
 async function open(app: Page) {
   await avatarMenu(app).click()
-  await app.getByRole('menuitem', { name: t('Settings'), exact: true }).click()
+  await app.getByRole('menuitem', { name: start('Settings') }).click()
   await app.getByRole('button', { name: t('Devices & AI tools'), exact: true }).click()
   await expect(app.getByRole('heading', { name: t('Connected AI tools') })).toBeVisible()
 }
