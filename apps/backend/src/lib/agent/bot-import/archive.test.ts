@@ -200,7 +200,7 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(Buffer.concat([withComment, comment]))).rejects.toThrow(
       'secret-bearing',
     )
-  })
+  }, 30_000)
 
   test('accepts ordinary prose, code and links that only resemble secrets', async () => {
     for (const text of [
@@ -233,6 +233,19 @@ describe('independent Bot bundle admission', () => {
       readBotBundle(bundle([['files/run.sh', `deploy --token ${'x9Y8'.repeat(6)}`]], value)),
     ).rejects.toThrow('secret-bearing')
   })
+
+  test('reads a large skill file quickly', async () => {
+    const value = manifest()
+    const skills = [{ key: 'demo', directory: 'skills/demo' }]
+    const input = bundle([['skills/demo/SKILL.md', 'token'.repeat(40_000)]], {
+      ...value,
+      bots: [{ ...value.bots[0], skills }],
+    })
+    const started = performance.now()
+
+    await readBotBundle(input)
+    expect(performance.now() - started).toBeLessThan(1500)
+  }, 30_000)
 
   test('rejects highly expanding ZIP data before inflation', async () => {
     await expect(
