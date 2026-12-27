@@ -73,6 +73,9 @@ enum TeamKeyStoreTests {
         #expect(await access([], try versions([])) == .canRequest)
         #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
         #expect(store.requests.isEmpty)
+        // Whatever key the list has for this device, it shows the fingerprint of the one it holds.
+        #expect(await access([recipient("phone", laptop, "pending")], try versions([])) == .waiting)
+        #expect(store.fingerprint(of: try #require(store.mine)) == VaultFormat.fingerprint(phone.publicKey.rawRepresentation))
         #expect(await access([recipient("phone", phone, "approved")], try versions([1])) == .incomplete)
         let asked = [recipient("phone", phone, "approved"), recipient("laptop", laptop, "pending"), recipient("recovery", laptop, "approved")]
         #expect(await access(asked, try versions([1, 2])) == .holds)
