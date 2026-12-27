@@ -64,6 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -242,7 +243,9 @@ internal fun EditBotSheet(
                                                 CircleShape,
                                             )
                                             .clip(CircleShape)
-                                            .clickable(enabled = !saving, role = Role.RadioButton) { face = option }
+                                            // The upload's photo would replace a character picked meanwhile.
+                                            .alpha(if (uploading) 0.4f else 1f)
+                                            .clickable(enabled = !saving && !uploading, role = Role.RadioButton) { face = option }
                                             .testTag("edit-bot-face:$option")
                                             .semantics {
                                                 contentDescription = option

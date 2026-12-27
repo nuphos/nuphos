@@ -81,6 +81,9 @@ class BotDesktopFixtureDeviceTest {
     /** The raw image the Edit Bot photo upload sent, and its content type. */
     @Volatile private var sentPhoto: ByteArray? = null
     @Volatile private var sentPhotoType: String? = null
+    /** Holds the photo upload's answer, and makes it a failure. */
+    @Volatile private var holdPhotoUpload: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var failPhotoUpload = false
     @Volatile private var sentInstructions: String? = null
     @Volatile private var sentBypass: Boolean? = null
     private val patchPaths = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -178,8 +181,10 @@ class BotDesktopFixtureDeviceTest {
                 patchPaths.add(path)
                 sentPhotoType = request.body?.contentType()?.toString()
                 sentPhoto = okio.Buffer().also { request.body?.writeTo(it) }.readByteArray()
+                holdPhotoUpload?.await(30, java.util.concurrent.TimeUnit.SECONDS)
                 val url = hostedPhoto
-                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(if (failPhotoUpload) 500 else 200).message("fixture")
                     .body("""{"avatar":"$url"}""".toResponseBody(Http.jsonMedia)).build()
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/avatar")) {
@@ -1062,7 +1067,8 @@ class BotDesktopFixtureDeviceTest {
 
     /**
      * The owner picks a real photo from the system photo picker: it is uploaded as a JPEG, the preview wears it
-     * over the Bot's chosen scene, and the sheet saves nothing else.
+     * over the Bot's chosen scene, and the sheet saves nothing else. While an upload is on its way, neither a
+     * character nor Save can be tapped; a failed upload gives the characters back.
      */
     @Test fun ownerPicksAPhotoFromTheSystemPickerAndItUploads() {
         composerFixture = true
@@ -1086,15 +1092,50 @@ class BotDesktopFixtureDeviceTest {
             compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
 
             // The real system picker opens; tap the first photo in it.
-            val deadline = System.currentTimeMillis() + 60_000
-            var picked = false
-            while (!picked && System.currentTimeMillis() < deadline) {
-                picked = tapFirstPhotoInPicker()
-                if (!picked) Thread.sleep(500)
+            fun pickFirstPhoto() {
+                val deadline = System.currentTimeMillis() + 60_000
+                var picked = false
+                while (!picked && System.currentTimeMillis() < deadline) {
+                    picked = tapFirstPhotoInPicker()
+                    if (!picked) Thread.sleep(500)
+                }
+                assertTrue("The system photo picker never showed a photo to pick", picked)
             }
-            assertTrue("The system photo picker never showed a photo to pick", picked)
+            fun characters() = compose.onAllNodes(SemanticsMatcher("a built-in character") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("edit-bot-face:") == true
+            })
+            fun assertCharactersEnabled(enabled: Boolean) {
+                val nodes = characters()
+                val count = nodes.fetchSemanticsNodes().size
+                assertTrue("No characters on the sheet", count > 0)
+                repeat(count) { if (enabled) nodes[it].assertIsEnabled() else nodes[it].assertIsNotEnabled() }
+            }
 
+            // A first upload that fails.
+            val failing = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = failing
+            failPhotoUpload = true
+            pickFirstPhoto()
             compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            compose.onNodeWithTag("edit-bot-save").assertIsNotEnabled()
+            characters()[0].performScrollTo()
+            captureComposer("edit-bot-android-uploading")
+            failing.countDown()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("edit-bot-photo-error").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(inst.targetContext.getString(R.string.chat_ok)).performClick()
+            assertCharactersEnabled(true)
+
+            // The second succeeds.
+            val succeeding = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = succeeding
+            failPhotoUpload = false
+            sentPhoto = null
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+            pickFirstPhoto()
+            compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            succeeding.countDown()
             val sent = sentPhoto!!
             // The upload is a raw body, as on Desktop; the server reads the image format from the bytes.
             assertEquals("application/octet-stream", sentPhotoType)
@@ -1105,13 +1146,14 @@ class BotDesktopFixtureDeviceTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText(inst.targetContext.getString(R.string.profile_edit_change_photo)).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithTag("edit-bot-photo-preview").assertIsDisplayed()
+            assertCharactersEnabled(true)
+            compose.onNodeWithTag("edit-bot-photo-preview").performScrollTo().assertIsDisplayed()
             captureComposer("edit-bot-android-photo-picked")
             // The photo is already saved; saving the sheet sends nothing more.
             compose.onNodeWithTag("edit-bot-save").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-sheet").fetchSemanticsNodes().isEmpty() }
-            assertEquals("Only the photo upload was sent: $patchPaths", 1, patchPaths.size)
-            assertTrue(patchPaths.single().contains("/agent/conversations/bot-plain/avatar/image"))
+            assertEquals("Only the two photo uploads were sent: $patchPaths", 2, patchPaths.size)
+            assertTrue(patchPaths.all { it.contains("/agent/conversations/bot-plain/avatar/image") })
         } finally {
             resolver.delete(seeded, null, null)
             restoreImageLoader()

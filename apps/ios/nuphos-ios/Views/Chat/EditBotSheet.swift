@@ -85,6 +85,9 @@ struct EditBotSheet: View {
                                         .overlay(Circle().stroke(option == face ? Theme.heading : .clear, lineWidth: 2))
                                 }
                                 .buttonStyle(.plain)
+                                // The upload's photo would replace a character picked meanwhile.
+                                .disabled(uploading)
+                                .opacity(uploading ? 0.4 : 1)
                                 .accessibilityLabel(option)
                                 .accessibilityAddTraits(option == face ? .isSelected : [])
                             }
