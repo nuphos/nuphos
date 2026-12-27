@@ -39,6 +39,7 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 import kotlin.math.pow
+import ai.nuphos.android.vault.TeamKeys
 
 class ChatSession(
     private val token: String,
@@ -470,7 +471,8 @@ class ChatSession(
 
     /** What a read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail) {
-        val cache = kept ?: return
+        // Opened words stay in memory.
+        val cache = kept?.takeUnless { TeamKeys.encrypts(teamId) } ?: return
         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, sessionId, detail) } }
             .exceptionOrNull()?.let { if (it is CancellationException) throw it }
     }
@@ -1718,7 +1720,7 @@ class ChatSession(
         val from = if (full || lastUser <= 0) 0 else lastUser
         // The server keeps its first `baseIndex` messages and replaces the rest with what's sent. Starting
         // after any message this app can't read is what keeps that message there.
-        val start = maxOf(from, messages.indexOfLast { it.isUnreadable } + 1)
+        val start = maxOf(from, messages.indexOfLast { it.isIncomplete } + 1)
         return Window(messages.drop(start), base + start)
     }
 
@@ -1745,7 +1747,7 @@ class ChatSession(
     suspend fun syncTranscriptNow() {
         if (!canManage || isNative || serverOwnedTranscript || messages.isEmpty()) return
         // Writing this list back would replace messages on the server that this app can't read.
-        if (messages.any { it.isUnreadable }) return
+        if (messages.any { it.isIncomplete }) return
         val sig = signature()
         if (sig == lastSyncedSignature) return
         val wire = messages.map { it.forWire }

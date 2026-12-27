@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import ai.nuphos.android.model.CredentialDraft
+import ai.nuphos.android.vault.TeamKeys
 
 class AgentStore(
     private val token: String,
@@ -325,6 +326,8 @@ class AgentStore(
     /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+            // The widget's file outlives the app and shows on the home screen.
+            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(lastMessage = null) else it }
 
     private val botPins = BotPins(
         scope = {
@@ -1498,7 +1501,10 @@ class AgentStore(
         if (disposed || !hasAiAccess()) return
         val kept = savedLists?.takeIf { it.team.id == team.id }
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
-            bots ?: kept?.bots, pins ?: kept?.pins).bounded()
+            bots ?: kept?.bots, pins ?: kept?.pins).bounded().let {
+            // The rows carry opened titles and last messages, which stay in memory.
+            if (TeamKeys.encrypts(team.id)) LaunchLists.Lists(team, pins = it.pins) else it
+        }
         if (next == kept?.copy(savedAt = 0)) return
         savedLists = next
         launchLists.remember(token, next)

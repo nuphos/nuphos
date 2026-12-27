@@ -13,21 +13,29 @@ import ai.nuphos.android.data.VaultApi
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamMember
+import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.profile.ProfileSheet
 import ai.nuphos.android.ui.theme.NuphosTheme
+import ai.nuphos.android.ui.vault.TeamKeyHost
 import ai.nuphos.android.ui.vault.TeamKeyPage
 import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,7 +78,9 @@ class TeamKeyFixtureDeviceTest {
     private val teamKeys = mapOf(1 to ByteArray(32) { 1 }, 2 to ByteArray(32) { 2 })
     private val studio = VaultCrypto.generateDeviceKey()
     private val laptop = VaultCrypto.generateDeviceKey()
+    private lateinit var store: AgentStore
     private var dark by mutableStateOf(false)
+    private var chat by mutableStateOf<String?>(null)
 
     /** The phone's Vault device once set up, as JSON for the Vault routes. */
     @Volatile private var phone: JSONObject? = null
@@ -176,7 +186,11 @@ class TeamKeyFixtureDeviceTest {
             NuphosTheme(dark) {
                 CompositionLocalProvider(LocalAuthSession provides auth) {
                     // The live run comes to the page the way a person does, from Account.
-                    if (liveToken != null) ProfileSheet(user, Team(team, "Acme", role = role), teamSwitcher = {}, teamId = team, membersPage = {}, onDismiss = {})
+                    val shown = chat
+                    if (shown != null) Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                        TeamKeyHost()
+                        CompositionLocalProvider(LocalAgentStore provides store) { ChannelScreen(shown, onBack = {}, onLink = {}) }
+                    } else if (liveToken != null) ProfileSheet(user, Team(team, "Acme", role = role), teamSwitcher = {}, teamId = team, membersPage = {}, onDismiss = {})
                     else TeamKeyPage(Team(team, "Acme", role = role), onDismiss = {}, newApi = { VaultApi(it, client) },
                         readMembers = { listOf(TeamMember("u-hiro", "Hiro Tanaka"), TeamMember(user.id, "Ada Lin")) })
                 }
@@ -312,6 +326,26 @@ class TeamKeyFixtureDeviceTest {
         assertEquals(args.getString("teamKeyWords"), TeamEnvelope.open(teamKeys::getValue,
             TeamEnvelope.Place(team, "message", "team-key-check", "text"), args.getString("teamKeySealed")!!))
         shot("live-holders")
+        // The stack turns encryption on and posts, sealed, from the administrator's computer.
+        // Signing in does this in the app: the composer takes no draft before it.
+        runBlocking { (context.applicationContext as NuphosApplication).incomingShares.bindAccount(user.id) }
+        compose.runOnUiThread {
+            store = AgentStore(liveToken!!, context)
+            store.acceptMemberships(listOf(Team(team, "Acme", role = "ADMINISTRATOR")), team)
+            chat = args.getString("teamKeyChat")
+        }
+        // Both sentences as the stack has them.
+        awaitText("The studio is booked for Friday.")
+        val reply = "Thanks, I will bring the drafts."
+        await("the composer") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput(reply)
+        compose.onNodeWithTag("composer-send").performClick()
+        await("the answer in the chat") {
+            compose.onAllNodes(hasText(reply) and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("e2e1.", substring = true).assertDoesNotExist()
+        shot("live-chat")
+        compose.runOnUiThread { chat = null; store.disposeForConsent() }
     }
 
     @Test fun aKeySwappedAfterTheComparisonGetsNothing() {
