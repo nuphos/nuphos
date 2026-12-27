@@ -13,6 +13,7 @@ import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './c
 import { buildRegistry, renderRegistry } from './generate'
 import { routeIdOf } from './router'
 
+import type { AgentAnswers } from './generate'
 import type { RouteAccess, RouteArea } from './types'
 import type { MiddlewareHandler } from 'hono'
 
@@ -20,6 +21,10 @@ import type { MiddlewareHandler } from 'hono'
  * The generated registry lists every served route once, and each policy says
  * what the access code in use today decides for it. A route added, removed or
  * re-gated without regenerating fails here.
+ *
+ * A write route declares who may call it: `agents` in its policy has an answer
+ * for every kind of limited credential. Regenerating keeps those answers and
+ * never fills one in, so add the policy row of a new write route by hand first.
  *
  * To regenerate, run this file with `ROUTE_REGISTRY_WRITE=1`, then `check:api`.
  * A route whose method and path are already in the registry keeps its id. A new
@@ -323,7 +328,29 @@ const committed = await Promise.all(
 const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([method, { operationId }]) => ({ method, path, operationId })),
 )
-const built = buildRegistry(served, declared as Record<string, RouteAccess>, committed.flat())
+const declarations = Object.assign(
+  {},
+  ...(await Promise.all(
+    readdirSync(dir)
+      .filter((name) => name.endsWith('.policy.ts'))
+      .map(async (name) => {
+        const file = `${new URL(name, dir).href}?committed`
+        const areas = Object.values(
+          (await import(file)) as Record<string, Record<string, { agents?: AgentAnswers }>>,
+        )
+
+        return Object.fromEntries(
+          areas.flatMap((area) => Object.entries(area).map(([id, { agents }]) => [id, agents])),
+        )
+      }),
+  )),
+) as Record<string, AgentAnswers | undefined>
+const built = buildRegistry(
+  served,
+  declared as Record<string, RouteAccess>,
+  committed.flat(),
+  declarations,
+)
 const files = renderRegistry(built)
 
 if (process.env.ROUTE_REGISTRY_WRITE === '1') {
@@ -460,8 +487,9 @@ describe('generated route registry', () => {
       .filter(([id, route]) => {
         const accepts = ownAuthOf(route.path)?.accepts ?? []
 
-        return Object.keys(policyMap[id]?.agents ?? {}).some(
-          (kind) => !accepts.includes(kind as (typeof accepts)[number]),
+        return Object.entries(policyMap[id]?.agents ?? {}).some(
+          ([kind, answer]) =>
+            answer !== 'deny' && !accepts.includes(kind as (typeof accepts)[number]),
         )
       })
       .map(([id]) => id)
@@ -472,13 +500,16 @@ describe('generated route registry', () => {
   test('agent answers match what the access functions decide today', () => {
     const mismatched = Object.entries(routeMap)
       .map(([id, route]) => {
-        const live = Object.fromEntries(
-          Object.entries(
-            currentAgentAnswers(route.method, route.path, behindRequireAuth(route)),
-          ).filter(([, answer]) => answer !== 'deny'),
-        )
+        const live = currentAgentAnswers(route.method, route.path, behindRequireAuth(route))
+        const agents = policyMap[id]?.agents ?? {}
 
-        return { id, live, policy: policyMap[id]?.agents ?? {} }
+        return {
+          id,
+          live,
+          policy: Object.fromEntries(
+            Object.keys(live).map((kind) => [kind, agents[kind] ?? 'deny']),
+          ),
+        }
       })
       .filter((row) => JSON.stringify(row.live) !== JSON.stringify(row.policy))
 

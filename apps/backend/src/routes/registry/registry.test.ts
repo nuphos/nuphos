@@ -58,11 +58,35 @@ describe('mergeAreas', () => {
   })
 })
 
+const DENY_ALL = {
+  personal: 'deny',
+  agent: 'deny',
+  run: 'deny',
+  bot: 'deny',
+  conversation: 'deny',
+  panel: 'deny',
+} as const
+
 describe('policy types', () => {
+  test('a write route declares an answer for every kind of limited credential', () => {
+    const { panel, ...partial } = DENY_ALL
+    const list = { access: 'member', scope: 'team' } as const
+    const policies: PolicyFor<typeof boards>[] = [
+      { 'teams.boards.list': list, 'teams.boards.create': { ...list, agents: DENY_ALL } },
+      // @ts-expect-error no answers
+      { 'teams.boards.list': list, 'teams.boards.create': list },
+      // @ts-expect-error no answer for panel
+      { 'teams.boards.list': list, 'teams.boards.create': { ...list, agents: partial } },
+    ]
+
+    expect(panel).toBe('deny')
+    expect(policies).toHaveLength(3)
+  })
+
   test('a policy map must cover every route of its area, and only those', () => {
     const policies = {
       'teams.boards.list': { access: 'member', agents: { agent: 'allow' }, scope: 'team' },
-      'teams.boards.create': { access: 'editor', scope: 'team' },
+      'teams.boards.create': { access: 'editor', agents: DENY_ALL, scope: 'team' },
     } satisfies PolicyFor<typeof boards>
 
     // @ts-expect-error missing policy for teams.boards.create
