@@ -208,6 +208,27 @@ test('the host starts once, and opening waits until it listens', async () => {
   stopHost()
 })
 
+test('after Stop Sharing a viewer that reconnects does not start the host, and one who opens it later does', async (t) => {
+  const pool = newPool()
+  // Listens until its first viewer, then exits as the host does on macOS's Stop Sharing.
+  const host = fakeHost(
+    `rm -f "$1"; exec "${process.execPath}" -e "require('node:net').createServer(() => setTimeout(process.exit, 100, 3)).listen(process.argv[1])" "$1"`,
+  )
+  const open = () => openMacScreen(pool, 's1', () => startHost(pool, host))
+
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  // startHost's own look at the socket is the first viewer.
+  await open()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await assert.rejects(open(), /^Error: Screen sharing was stopped on this Mac/u)
+    t.mock.timers.tick(15_000)
+  }
+  t.mock.timers.tick(60_000)
+  assert.equal(await open(), 0)
+  stopHost()
+})
+
 test('every conversation opens the one screen, each until nobody watches through it', async () => {
   const pool = newPool()
 

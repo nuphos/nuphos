@@ -127,6 +127,12 @@ function listening(socket: string): Promise<boolean> {
 
 let host: ChildProcess | undefined
 
+/** The Mac host's exit code after macOS's Stop Sharing. */
+const STOPPED = 3
+/** Longer than a viewer still open waits between its own reconnections. */
+const STOPPED_MS = 60_000
+let stoppedUntil = 0
+
 /**
  * Starts the bundle's host for this screen unless one already listens; rejects with its reason.
  * `ownPermissions`: the host holds Screen Recording and Accessibility itself, not whoever started this process.
@@ -139,6 +145,12 @@ export async function startHost(
   const socket = screenSocket(pool)
 
   if (await listening(socket)) return
+  // Whoever stopped sharing on this Mac must not see it start again because a viewer reconnects:
+  // it takes someone opening the screen once those attempts have ended.
+  if (Date.now() < stoppedUntil) {
+    stoppedUntil = Date.now() + STOPPED_MS
+    throw new Error('Screen sharing was stopped on this Mac. Open it again in a minute.')
+  }
   host?.kill()
   // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with
   // the Mac's host, only this process connects (0600), and it exits a minute
@@ -163,6 +175,9 @@ export async function startHost(
   let output = ''
 
   host = child
+  child.once('exit', (code) => {
+    if (code === STOPPED) stoppedUntil = Date.now() + STOPPED_MS
+  })
   const collect = (chunk: Buffer) => {
     output += chunk.toString()
   }
