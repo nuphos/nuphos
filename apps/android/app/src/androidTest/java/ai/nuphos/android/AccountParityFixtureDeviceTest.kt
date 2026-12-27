@@ -294,6 +294,8 @@ class AccountParityFixtureDeviceTest {
     /** As iOS, Delete account lives on the account-management page behind the account card. */
     private fun openAccountManagement() {
         // Idempotent: a closed Edit profile sheet leaves the management page open.
+        // The card stays in the tree under the pushed page, where a tap on it would land on that page.
+        if (compose.onAllNodesWithTag("account-management-title").fetchSemanticsNodes().isNotEmpty()) return
         if (compose.onAllNodesWithTag("account-card").fetchSemanticsNodes().isEmpty()) return
         compose.onNodeWithTag("account-card").performScrollTo().performClick(); compose.waitForIdle()
     }
