@@ -198,12 +198,15 @@ export function copilotMcpTitles(title, servers = mcpServerNames) {
   return names
 }
 
+/** The ways a title spells an MCP tool's name: Claude Code's, Codex's and Antigravity's. */
+const MCP_TITLE = /^(?:mcp__|mcp\.|MCP Tool )/u
+
 /**
  * Gives a call whose own title reads like a tool's name (`mcp__a-b__c` for `b__c` of a server
  * `mcp__a` in Copilot's configuration) another name, which counts before its title.
  */
 function nameUnknown(call) {
-  if (typeof call?.title === 'string' && call.title.startsWith('mcp__')) call.name = UNKNOWN_TOOL
+  if (typeof call?.title === 'string' && MCP_TITLE.test(call.title)) call.name = UNKNOWN_TOOL
 }
 
 /**
