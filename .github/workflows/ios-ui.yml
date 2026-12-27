@@ -17,10 +17,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Take the screenshots
         working-directory: apps/ios
         run: |
           set -uo pipefail
+          cp "$GITHUB_WORKSPACE/.github/LiveThemeTmpTests.swift" "$RUNNER_TEMP/"; mkdir -p "$RUNNER_TEMP/shots/live"
           type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
           runtime=$(xcrun simctl list runtimes -j | node -e '
             const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
@@ -41,6 +46,12 @@ jobs:
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$theme.xcresult" --output-path "$RUNNER_TEMP/shots/$theme"
           done
           grep -E "^Test Case .*(passed|failed)|error:" "$log" || true
+          cd "$GITHUB_WORKSPACE" && git fetch -q --depth 1 origin e12ccd6cb1ce09dcd7388dc1f1c9500df07604a7 && git checkout -q -f FETCH_HEAD && cd apps/ios
+          cp "$RUNNER_TEMP/LiveThemeTmpTests.swift" nuphos-iosTests/
+          xcodebuild build-for-testing -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" > "$log.live" 2>&1 || { tail -50 "$log.live"; exit 1; }
+          TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots/live" xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -parallel-testing-enabled NO -only-testing:nuphos-iosTests/LiveThemeTmpTests >> "$log.live" 2>&1 || status=$?
+          grep -E "LIVETHEME|error:|Test .*(passed|failed)" "$log.live" || true
           exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
