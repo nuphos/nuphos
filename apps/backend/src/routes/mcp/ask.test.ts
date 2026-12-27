@@ -2,12 +2,14 @@
 import '@/routes/agent'
 
 import { beforeEach, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
+import { useDb } from '@/lib/test/doubles/db'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
@@ -18,6 +20,7 @@ import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
 import { useSessionReleased } from '@/lib/test/doubles/session-released'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 import { useTriggerRunExecute } from '@/lib/test/doubles/trigger-run-execute'
+import { signIn } from '@/lib/test/sign-in'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
@@ -46,6 +49,12 @@ let refuseRun: AppError | undefined
 let carried: PendingUserMessage[]
 let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
+// Only a real-looking team id is looked up; 't1' never is.
+useDb({
+  db: () => ({
+    collection: () => ({ findOne: async () => ({ encryption: { state: 'on' } }) }),
+  }),
+})
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
   createMessageMetadata: async (userId, _source, _device, cliToken) =>
@@ -104,8 +113,12 @@ useClaimOrEnqueue({
   },
 })
 useAutoModeStore({
-  initializeSessionBypass: async (sessionId, userId, enabled) => {
+  startMode: async (sessionId, userId, start) => {
+    const enabled = start !== 'ask'
+
     steps.push(`mode ${sessionId} ${userId} ${enabled}`)
+
+    return enabled
   },
 })
 const runtimeRequests = useFakeRuntimeRequests()
@@ -156,7 +169,7 @@ useAgentDb({
 const { nuphosAsk } = await import('./ask')
 const { toolsForContext } = await import('./tools')
 const ME = 'a'.repeat(24)
-const ctx = { userId: ME }
+const ctx = { userId: ME, principal: signIn(ME) }
 const body = (result: { structuredContent?: unknown }) =>
   result.structuredContent as Record<string, any>
 const answer = { prompt: 'eu', team_id: 't1', session_id: 's1', request_id: 'q1' }
@@ -278,7 +291,11 @@ describe('nuphos_ask on a teammate’s session', () => {
 describe('nuphos_ask with a Bot’s agent token', () => {
   test('the message is the Bot’s', async () => {
     const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }
-    const bot = { userId: ME, cliToken: { principal, token: 'nup_bot' } } as never
+    const bot = {
+      userId: ME,
+      principal: signIn(ME, principal),
+      cliToken: { principal, token: 'nup_bot' },
+    } as never
     const sent = nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bot)
 
     expect(body(await sent).status).toBe('running')
@@ -297,7 +314,11 @@ describe('nuphos_ask with a Bot’s agent token', () => {
     ],
     ['a personal CLI token', { id: 'p', kind: 'personal', name: 'Laptop' }],
   ])('a run started with %s carries no bearer of its own', async (_, principal) => {
-    const caller = { userId: ME, cliToken: { principal, token: 'nup_caller' } } as never
+    const caller = {
+      userId: ME,
+      principal: signIn(ME, principal),
+      cliToken: { principal, token: 'nup_caller' },
+    } as never
 
     await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, caller)
 
@@ -545,17 +566,14 @@ describe('nuphos_ask request_id on a tool authorization', () => {
 const ask = (args: Record<string, unknown>, caller: McpCallContext) =>
   toolsForContext(caller).nuphos_ask!(args)
 
-describe('nuphos_ask request_id from a task or an agent token', () => {
+describe('nuphos_ask request_id from an agent token', () => {
   const agentToken = {
     userId: ME,
+    principal: signIn(ME, { kind: 'agent' }),
     cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
   } as never
-  const callers = [
-    ['a task', { userId: ME, agentRun: true } as const],
-    ['an agent token', agentToken],
-  ] as const
 
-  test.each(callers)('%s cannot approve its person’s tool call', async (_who, caller) => {
+  test('it cannot approve its person’s tool call', async () => {
     runtimeRequests.records.set('s1:w1', {
       wait: {
         waitId: 'w1',
@@ -567,29 +585,23 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
       },
       decision: null,
     })
-    const result = await ask({ ...answer, request_id: 'w1', prompt: 'approve' }, caller)
+    const result = await ask({ ...answer, request_id: 'w1', prompt: 'approve' }, agentToken)
 
     expect(result.isError).toBe(true)
     expect(runtimeRequests.records.get('s1:w1')?.decision).toBeNull()
     expect(events).toEqual([])
   })
 
-  test.each(callers)('%s cannot answer its person’s question', async (_who, caller) => {
-    const result = await ask(answer, caller)
+  test('it cannot answer its person’s question', async () => {
+    const result = await ask(answer, agentToken)
 
     expect(result.isError).toBe(true)
     expect(answered).toEqual([])
     expect(runs).toEqual([])
   })
 
-  test('a task still sends its own prompts', async () => {
-    await ask(
-      { prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false },
-      {
-        userId: ME,
-        agentRun: true,
-      },
-    )
+  test('it still sends its own prompts', async () => {
+    await ask({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, agentToken)
 
     expect(runs).toHaveLength(1)
     expect(answered).toEqual([])
@@ -599,6 +611,7 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
   test('a personal token answers as its person does', async () => {
     const personal = {
       userId: ME,
+      principal: signIn(ME, { kind: 'personal' }),
       cliToken: { principal: { id: 'k2', kind: 'personal', name: 'Laptop' }, token: 'nup_me' },
     } as never
 
@@ -607,32 +620,26 @@ describe('nuphos_ask request_id from a task or an agent token', () => {
   })
 })
 
-describe('nuphos_ask starting a session from a task or an agent token', () => {
+describe('nuphos_ask starting a session from an agent token', () => {
   const agentToken = {
     userId: ME,
+    principal: signIn(ME, { kind: 'agent' }),
     cliToken: { principal: { id: 'k1', kind: 'agent', name: 'Deploy' }, token: 'nup_agent' },
   } as never
-  const callers = [
-    ['a task', { userId: ME, agentRun: true } as const],
-    ['an agent token', agentToken],
-  ] as const
 
-  test.each(callers)(
-    '%s starts it without Full Access, which stays its person’s',
-    async (_who, caller) => {
-      for (const args of [{}, { full_access: false }]) {
-        steps = []
-        const { result, id } = await startNew(args, caller)
+  test('it starts one without Full Access, which stays its person’s', async () => {
+    for (const args of [{}, { full_access: false }]) {
+      steps = []
+      const { result, id } = await startNew(args, agentToken)
 
-        expect(body(result).status).toBe('running')
-        expect(steps).toEqual([`mode ${String(id)} ${ME} false`, `run ${String(id)}`])
-      }
-      expect(events).toEqual([])
-    },
-  )
+      expect(body(result).status).toBe('running')
+      expect(steps).toEqual([`mode ${String(id)} ${ME} false`, `run ${String(id)}`])
+    }
+    expect(events).toEqual([])
+  })
 
-  test.each(callers)('%s cannot start it with Full Access', async (_who, caller) => {
-    const { result } = await startNew({ full_access: true }, caller)
+  test('it cannot start one with Full Access', async () => {
+    const { result } = await startNew({ full_access: true }, agentToken)
 
     expect(result.isError).toBe(true)
     expect(steps).toEqual([])
@@ -643,11 +650,62 @@ describe('nuphos_ask starting a session from a task or an agent token', () => {
   test('a personal token starts it with Full Access, as its person does', async () => {
     const personal = {
       userId: ME,
+      principal: signIn(ME, { kind: 'personal' }),
       cliToken: { principal: { id: 'k2', kind: 'personal', name: 'Laptop' }, token: 'nup_me' },
     } as never
     const { id } = await startNew({}, personal)
 
     expect(steps).toEqual([`mode ${String(id)} ${ME} true`, `run ${String(id)}`])
+  })
+})
+
+describe('nuphos_ask from a token bound to a Bot', () => {
+  const botToken = {
+    userId: ME,
+    principal: signIn(ME, { kind: 'agent', botSessionId: 'bot-1' }),
+    cliToken: {
+      principal: { id: 'k3', kind: 'agent', name: 'Bot', teamId: 't1', botSessionId: 'bot-1' },
+      token: 'nup_bot',
+    },
+  } as never
+  const fixed = 'A Bot token starts Tasks on its Bot’s own agent and mode, with no webhook.'
+
+  beforeEach(() => {
+    bots = { 'bot-1': { ...session(), sessionId: 'bot-1', avatar: 'cat' } as AgentConversation }
+  })
+
+  test('full_access, true or false, is refused before anything starts', async () => {
+    for (const fullAccess of [true, false]) {
+      const result = await ask(
+        { prompt: 'Go.', team_id: 't1', wait: false, full_access: fullAccess },
+        botToken,
+      )
+
+      expect(result).toMatchObject({ isError: true, content: [{ text: fixed }] })
+    }
+    expect([steps, runs, events]).toEqual([[], [], []])
+  })
+
+  test('without it, a new Task starts under the Bot, in the Bot’s own mode', async () => {
+    const { result, id } = await startNew({}, botToken)
+
+    expect(body(result).status).toBe('running')
+    expect(runs[0]).toMatchObject({ parentSessionId: 'bot-1' })
+    expect(steps).toEqual([`run ${String(id)}`])
+    expect(events).toEqual([])
+  })
+
+  test('a message to one of the Bot’s Tasks leaves its mode alone', async () => {
+    stored = { ...session(), parentSessionId: 'bot-1' } as AgentConversation
+    const refused = await ask(
+      { prompt: 'Go.', team_id: 't1', session_id: 's1', full_access: true },
+      botToken,
+    )
+
+    expect(refused).toMatchObject({ isError: true, content: [{ text: fixed }] })
+    await ask({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, botToken)
+    expect(steps).toEqual(['run s1'])
+    finishRun()
   })
 })
 
@@ -838,5 +896,23 @@ describe('nuphos_ask the runtime refuses for now', () => {
       status: 'failed',
     })
     expect(requeued).toEqual([])
+  })
+})
+
+describe('nuphos_ask in an end-to-end encrypted team', () => {
+  test('takes no message that was not sealed', async () => {
+    const teamId = new ObjectId().toHexString()
+
+    stored = null
+    const pending = nuphosAsk({ prompt: 'Fix the importer', team_id: teamId }, ctx)
+
+    // A turn that does start is let finish, so the failure shows what started.
+    await Bun.sleep(50)
+    finishRun()
+    const result = await pending
+
+    expect(result.isError).toBe(true)
+    expect(claims).toEqual([])
+    expect(runs).toEqual([])
   })
 })

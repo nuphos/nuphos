@@ -23,6 +23,6 @@ export type CustomProviderCheck =
       host: string
       reached: true
       ms: number
-      failure?: { reason: 'key' | 'api'; request: string }
+      failure?: { reason: 'key' | 'api' | 'redirect'; request: string }
       models?: { answered: number; total: number }
     }

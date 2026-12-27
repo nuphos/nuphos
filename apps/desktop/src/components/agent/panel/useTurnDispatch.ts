@@ -78,7 +78,7 @@ export function useTurnDispatch(acc: Acc) {
       // until the upload finalizes: the chat opens immediately with a loading
       // card, then `run` resolves the upload part and the stream starts.
       deferredUpload?: {
-        messageId: string
+        filePaths: string[]
         run: () => Promise<TransferUploadPart>
       },
     ): boolean => {
@@ -234,7 +234,7 @@ export function useTurnDispatch(acc: Acc) {
         // First message: attachments use the deferred upload. The backend
         // session doesn't exist until startChatWith runs agentStart, so that
         // upload is team-scoped (see startChatWith).
-        const { messageId, optimisticPart, buildUserMsg, runUpload } = makeAttachmentTurn(
+        const { optimisticPart, buildUserMsg, runUpload } = makeAttachmentTurn(
           text,
           filePaths,
           teamId!,
@@ -244,7 +244,7 @@ export function useTurnDispatch(acc: Acc) {
         return startChatWith(
           title,
           buildUserMsg(filePaths.length > 0 ? optimisticPart() : null),
-          filePaths.length > 0 ? { messageId, run: runUpload } : undefined,
+          filePaths.length > 0 ? { filePaths, run: runUpload } : undefined,
         )
       }
       const tab = tabsRef.current.find((t) => t.id === activeId)

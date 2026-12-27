@@ -185,8 +185,39 @@ export function patchAdapter(source, helper, runtime) {
     turn,
     '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
   )
+  // Codex never completes a web search whose model stream dropped, and does not
+  // always say that it retried. End what is still open when the turn completes.
+  const searchStart = '        return createWebSearchStartUpdate(event.item);'
+  const searchEnd = '        return createWebSearchCompleteUpdate(event.item);'
+  const notified = '    const updateEvent = await this.createUpdateEvent(notification);\n'
+  if ([searchStart, searchEnd, notified].some((part) => instructed.split(part).length !== 2))
+    throw new Error('Expected one Codex web search start, completion and notification handler')
+  const searching = instructed
+    .replace(searchStart, '        this.openWebSearches.add(event.item.id);\n' + searchStart)
+    .replace(searchEnd, '        this.openWebSearches.delete(event.item.id);\n' + searchEnd)
+    .replace(
+      notified,
+      `    if (notification.method === "turn/completed") {
+      for (const toolCallId of this.openWebSearches)
+        await session.update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", rawOutput: "This search did not finish." });
+      this.openWebSearches.clear();
+    }
+` + notified,
+    )
+    .replace(
+      '  activeImageGenerationItems = ',
+      '  openWebSearches = /* @__PURE__ */ new Set();\n  activeImageGenerationItems = ',
+    )
+  // See nuphosRefuseConfiguredServers.
+  const servers = '    if (mcpServers.length === 0) {\n      return configWithWorkspaceRoots;\n'
+  if (searching.split(servers).length !== 2)
+    throw new Error('Expected one Codex session MCP server list')
+  const reserved = searching.replace(
+    servers,
+    '    await nuphosRefuseConfiguredServers(this.codexClient, projectPath);\n' + servers,
+  )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(instructed)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(reserved)))
   const stderrTailModule = readFileSync(
     new URL('./stderr-tail.mjs', import.meta.url),
     'utf8',

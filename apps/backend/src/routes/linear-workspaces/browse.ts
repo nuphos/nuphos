@@ -5,8 +5,7 @@ import { zv } from '@/lib/validate'
 import { requireLinearMemberAccess } from '@/middleware/auth'
 import { linearTeamUrl, queryBindingGraphql } from '@/routes/linear-workspaces/graphql'
 
-import type { LinearWorkspaceVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { LinearWorkspaceRouter } from '@/routes/linear-workspaces/router'
 
 const TEAMS_QUERY = `
   query NuphosTeams {
@@ -69,10 +68,8 @@ type RawTeamIssues = Omit<RawTeam, 'color'> & {
   }
 }
 
-export function registerLinearBrowseRoutes(
-  bindingScoped: Hono<{ Variables: LinearWorkspaceVariables }>,
-) {
-  bindingScoped.get('/teams', requireLinearMemberAccess(), async (c) => {
+export function registerLinearBrowseRoutes(router: LinearWorkspaceRouter): void {
+  router.handle('teams.linearWorkspaces.teams.list', requireLinearMemberAccess(), async (c) => {
     const data = await queryBindingGraphql<{ teams: { nodes: RawTeam[] } }>(c, TEAMS_QUERY, {})
     const urlKey = c.get('linearBinding').organizationUrlKey
     const teams = data.teams.nodes
@@ -88,8 +85,8 @@ export function registerLinearBrowseRoutes(
     return c.json({ teams })
   })
 
-  bindingScoped.get(
-    '/teams/:linearTeamId/issues',
+  router.handle(
+    'teams.linearWorkspaces.teams.issues.list',
     requireLinearMemberAccess(),
     zv('param', teamParamSchema),
     zv('query', issuesQuerySchema),

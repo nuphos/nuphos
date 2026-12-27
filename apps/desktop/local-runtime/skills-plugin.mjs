@@ -93,11 +93,17 @@ export async function nuphosOfferTeamSkills(claudeOptions, teamClaude, offer, hi
     path.join(plugins, 'team', '.claude-plugin', 'plugin.json'),
     JSON.stringify({ name: 'team' }),
   )
-  // One link per skill, leaving out the hidden ones.
+  // One link per skill, leaving out the hidden ones. Windows refuses to make a
+  // junction while another process has the new directory open (EBUSY), and that must
+  // not cost the turn: the skill is then copied.
+  const link = (name) =>
+    fs
+      .symlink(path.join(source, name), path.join(dir, name), 'junction')
+      .catch(() => fs.cp(path.join(source, name), path.join(dir, name), { recursive: true }))
+
   await fs.mkdir(dir)
   for (const entry of await fs.readdir(source, { withFileTypes: true }).catch(() => []))
-    if (entry.isDirectory() && !hidden.has(entry.name))
-      await fs.symlink(path.join(source, entry.name), path.join(dir, entry.name), 'junction')
+    if (entry.isDirectory() && !hidden.has(entry.name)) await link(entry.name)
   claudeOptions.plugins.push({ type: 'local', path: path.join(plugins, 'team') })
 
   return {
@@ -106,6 +112,7 @@ export async function nuphosOfferTeamSkills(claudeOptions, teamClaude, offer, hi
     revisionFile,
     revision: (await fs.readFile(revisionFile, 'utf8').catch(() => '')).trim(),
     hidden,
+    link,
     intact: () => nuphosSkillsTreeIntact(teamClaude),
   }
 }

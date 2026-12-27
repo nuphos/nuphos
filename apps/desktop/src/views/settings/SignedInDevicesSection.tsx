@@ -68,7 +68,7 @@ export function SignedInDevicesSection({ onSignOut }: { onSignOut: () => void })
       <SectionHeader
         title={t('Signed-in devices')}
         description={t(
-          'Where your account is signed in. Sign out anything you don’t recognize, then change your password.',
+          'Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.',
         )}
       />
       {signInAgain && (

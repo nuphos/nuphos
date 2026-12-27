@@ -2,12 +2,14 @@
 import { randomUUID } from 'node:crypto'
 
 import { toolsServer } from './fixture-mcp.mjs'
+import { shellKey } from './fixture-shell-key.mjs'
 
 export function scriptedUpdates({ send, sessionId, text }) {
   if (text.includes('E2E_COMMANDS')) listCommands({ send, sessionId })
   if (text.includes('E2E_LONG')) longReply({ send, sessionId })
   if (text.includes('E2E_TOOLS')) toolCards({ send, sessionId })
   if (text.includes('E2E_PRINTED_KEY')) printedKey({ send, sessionId })
+  if (text.includes('E2E_SHELL_KEY')) shellKey({ send, sessionId })
   const trigger = /E2E_TRIGGER_CARD:([\da-f]{24})/.exec(text)?.[1]
 
   if (trigger) triggerCard({ send, sessionId, trigger })
@@ -108,12 +110,12 @@ function triggerCard({ send, sessionId, trigger }) {
 }
 
 /** One streamed piece of the agent's reply. */
-const textChunk = ({ send, sessionId, text }) =>
+const textChunk = ({ send, sessionId, text, sessionUpdate = 'agent_message_chunk' }) =>
   send({
     method: 'session/update',
     params: {
       sessionId,
-      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+      update: { sessionUpdate, content: { type: 'text', text } },
     },
   })
 
@@ -127,6 +129,13 @@ export const GLUED_ENVELOPE = `e2e1.1.${'A'.repeat(59)}-`
 // update, each has to be recognized right after its escape.
 export const PRINTED_LINE_KEY = `ghp_${'e2eFakeToken'.repeat(3)}`
 export const PRINTED_URL_KEY = `ghp_${'e2eFakeInUrl'.repeat(3)}`
+// A key in color, and one with an underscore right after it.
+export const PRINTED_COLOR_KEY = `ghp_${'e2eFakeColor'.repeat(3)}`
+export const PRINTED_NAMED_KEY = `ghp_${'e2eFakeNamed'.repeat(3)}`
+// The shape of the token a runtime syncs skills with, streamed in small pieces.
+export const STREAMED_SKILLS_TOKEN = `nuphos-runtime-skills-v1.ZTJlOmZha2U.1700000000000.${'e2eFake'.repeat(7).slice(0, 43)}`
+// A key the agent writes itself, in its reply and its thoughts.
+export const STREAMED_KEY = `ghp_${'e2eFakeSaid0'.repeat(3)}`
 export const PRINTED_PREFIXED_KEY = `sk-or-v1-${'e2e0fa4e'.repeat(8)}`
 
 function printedKey({ send, sessionId }) {
@@ -167,6 +176,8 @@ function printedKey({ send, sessionId }) {
   const token = authorization?.value.replace(/^Bearer /, '') ?? ''
 
   printLines(`key:\n${PRINTED_LINE_KEY}\nkey end`)
+  printLines(`color \u001b[32m${PRINTED_COLOR_KEY}\u001b[0m end`)
+  printLines(`name ${PRINTED_NAMED_KEY}_old end`)
   printLines(`https://example.com/?next=a%3D${PRINTED_URL_KEY}%26b`)
   printLines(`prefixed key ${PRINTED_PREFIXED_KEY} end`)
   printLines(`token:\n${token}\ntoken end`)
@@ -176,6 +187,13 @@ function printedKey({ send, sessionId }) {
     chunk(`\n${GLUED_ENVELOPE}${token.slice(0, at)}`)
     chunk(`${token.slice(at)} glued`)
   }
+  const pieces = (text, size) => text.match(new RegExp(`[^]{1,${String(size)}}`, 'gu'))
+
+  for (const size of [4, 20])
+    for (const piece of pieces(`\nskills ${STREAMED_SKILLS_TOKEN}, end`, size)) chunk(piece)
+  for (const sessionUpdate of ['agent_message_chunk', 'agent_thought_chunk'])
+    for (const text of pieces(`\nsaid ${STREAMED_KEY}, end`, 5))
+      textChunk({ send, sessionId, text, sessionUpdate })
 }
 
 // E2E_COMMANDS: the agent lists a slash command once, then changes its turn's state,

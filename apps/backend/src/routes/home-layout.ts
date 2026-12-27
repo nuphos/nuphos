@@ -5,6 +5,7 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { HOME_METRIC_KINDS, teamHomeLayouts } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -13,7 +14,10 @@ import type { TeamAuthVariables } from '@/middleware/auth'
  * machines; an administrator can set a team default for members who have not
  * customized theirs. A `null` layout removes the saved one.
  */
-export const homeLayoutRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/home-layout',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const repoSchema = z
   .object({ installationId: z.number().int().positive(), fullName: z.string().min(3).max(200) })
@@ -108,7 +112,7 @@ async function saveLayout(
   }
 }
 
-homeLayoutRoutes.get('/', async (c) => {
+router.handle('teams.homeLayout.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const docs = await teamHomeLayouts()
     .find({ teamId, userId: { $in: [c.get('userId'), null] } })
@@ -120,14 +124,14 @@ homeLayoutRoutes.get('/', async (c) => {
   })
 })
 
-homeLayoutRoutes.put('/personal', zv('json', putSchema), async (c) => {
+router.handle('teams.homeLayout.personal.put', zv('json', putSchema), async (c) => {
   await saveLayout(c.get('teamId'), c.get('userId'), c.req.valid('json').layout)
 
   return c.body(null, 204)
 })
 
-homeLayoutRoutes.put(
-  '/team',
+router.handle(
+  'teams.homeLayout.team.put',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', putSchema),
   async (c) => {
@@ -136,3 +140,5 @@ homeLayoutRoutes.put(
     return c.body(null, 204)
   },
 )
+
+export const homeLayoutRoutes = router.mount()

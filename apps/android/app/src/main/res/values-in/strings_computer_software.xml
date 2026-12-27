@@ -16,6 +16,7 @@
     <string name="software_restarting_cli_body">Task %1$s di %2$s menunggu sampai kembali. Task lain tidak terganggu.</string>
     <string name="software_failed">Tidak dapat memperbarui %1$s</string>
     <string name="software_failed_body">%1$s masih %2$s. CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh. Coba lagi.</string>
+    <string name="software_failed_reason_body">CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh.</string>
     <string name="software_cli_updated">%1$s diperbarui</string>
     <string name="software_cli_updated_body">Kirim pesan untuk melanjutkan Task %1$s yang berhenti. Task baru memakai %2$s.</string>
     <string name="software_up_to_date_body">Nuphos dan CLI-nya sudah versi terbaru.</string>

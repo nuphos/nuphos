@@ -8,9 +8,9 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
-import { asksAboutHostTool } from './host-tool-approval'
 import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { nuphosAsksFirst } from './tool-approval'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -18,7 +18,8 @@ import { previewToolCall } from './decision-waiter'
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
-import type { KnownTool, UnattendedRun } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
+import type { UnattendedRun } from './unattended-permission'
 
 // OpenAB's ACP gateway currently gives a prompt roughly three minutes to
 // finish. Keep the human decision inside that envelope so a missed approval
@@ -111,7 +112,7 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
-  const nuphosAsks = !bypass && asksAboutHostTool(request, args.knownTool)
+  const nuphosAsks = !bypass && nuphosAsksFirst(request, args.knownTool)
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.

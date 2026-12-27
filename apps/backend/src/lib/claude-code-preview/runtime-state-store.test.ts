@@ -1,4 +1,13 @@
-import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from 'bun:test'
 import Redis from 'ioredis'
 
 import { useRedis } from '@/lib/test/doubles/redis'
@@ -28,6 +37,8 @@ afterAll(() => real?.disconnect())
 
 const connection = {}
 const intruder = {}
+// Fictional.
+const KEY = `ghp_${'abcDEF123456'.repeat(3)}`
 
 beforeEach(async () => {
   redisOn = false
@@ -160,6 +171,48 @@ function cases() {
     expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
   })
 
+  test('a pushed snapshot is stored with the keys its tools show redacted', async () => {
+    const release = holdRuntimeState(connection, 'team-a', 'sess-a', 'conv-a')
+
+    push(connection, 'sess-a', {
+      ...snapshot,
+      tools: [
+        {
+          id: 'shell',
+          status: 'in_progress',
+          title: `watch --token ${KEY}`,
+          terminal: {
+            terminalId: 'term-1',
+            status: 'running',
+            command: `watch --token ${KEY}`,
+            output: `signed in with\n${KEY}\nwatching`,
+          },
+        },
+      ],
+    })
+    await settle()
+    release()
+
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([
+      {
+        ...snapshot,
+        tools: [
+          {
+            id: 'shell',
+            status: 'in_progress',
+            title: 'watch --token [REDACTED:github-token]',
+            terminal: {
+              terminalId: 'term-1',
+              status: 'running',
+              command: 'watch --token [REDACTED:github-token]',
+              output: 'signed in with\n[REDACTED:github-token]\nwatching',
+            },
+          },
+        ],
+      } as never,
+    ])
+  })
+
   test('an invalid snapshot is not stored', async () => {
     const release = holdRuntimeState(connection, 'team-a', 'sess-a', 'conv-a')
 
@@ -212,7 +265,7 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
   test('an open tab probing an unchanged session keeps its entry past the TTL', async () => {
     rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
     await settle()
-    const stored = 'agent:runtime-state:team-a:sess-a'
+    const stored = 'agent:runtime-state:v2:team-a:sess-a'
 
     // Stand in for most of the TTL having passed: one second left.
     await real?.expire(stored, 1)
@@ -231,4 +284,46 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
 
     expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
   })
+
+  test('an entry an older backend stored is not read, whoever keeps the session open', async () => {
+    const old = { ...snapshot, label: `watch --token ${KEY}` }
+
+    await real?.set('agent:runtime-state:team-a:sess-a', JSON.stringify(old), 'EX', 600)
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([null])
+
+    rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
+    await settle()
+    expect(await readRuntimeStates('team-a', ['sess-a'])).toEqual([snapshot as never])
+  })
+})
+
+test('a very large snapshot is logged by its size, once per quiet period', () => {
+  redisOn = true
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const large = { ...snapshot, label: 'x'.repeat(300_000) } as never
+
+  try {
+    rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
+    rememberRuntimeState('team-a', 'sess-a', large, 'conv-a')
+    rememberRuntimeState('team-a', 'sess-a', large, 'conv-a')
+    const lines = warn.mock.calls.map(([line]) => String(line))
+
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      event: 'agent.runtime_state.large',
+      conversation_id: 'conv-a',
+    })
+    expect(JSON.parse(lines[0]!).bytes).toBeGreaterThan(300_000)
+    expect(lines[0]).not.toContain('xxxx')
+    // A cut snapshot is small by now, and named apart from the merely large.
+    rememberRuntimeState(
+      'team-a',
+      'sess-a',
+      { ...(snapshot as object), cutFrom: 2_000_000 } as never,
+      'conv-a',
+    )
+    expect(JSON.parse(String(warn.mock.calls[1]![0]))).toMatchObject({ cut_from_chars: 2_000_000 })
+  } finally {
+    warn.mockRestore()
+  }
 })

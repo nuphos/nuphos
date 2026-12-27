@@ -75,7 +75,7 @@ const deps = {
 const fire = [
   {
     source: 'agent.resource',
-    metadata: systemSender(`trigger:${TRIGGER_ID}`, 'Hourly report'),
+    metadata: systemSender({ kind: 'trigger', triggerId: TRIGGER_ID }, 'Hourly report'),
     receivedAt: new Date().toISOString(),
   },
 ]

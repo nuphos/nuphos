@@ -25,12 +25,17 @@ const conversation = { sessionId: 'steer-1', userId, teamId, title: 'Chat' }
 let waiting: Record<string, unknown>[] = []
 const removed: string[] = []
 let refuse = false
-let agentRun = false
+let fromAgent = false
+let encryption: { state: 'on' } | undefined
+const forwarded: string[] = []
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 const pulled: unknown[] = []
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: userId }, ...(agentRun ? { agentRun } : {}) }),
+  authenticateToken: async () => ({
+    user: { id: userId },
+    ...(fromAgent ? { cliToken: { id: 'k1', kind: 'agent', name: 'Run' } } : {}),
+  }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
 usePosthog({
@@ -45,8 +50,9 @@ useSessionExecutionState({
   conversationExecutionState: async () => ({ state: 'active', actions: { steer: true } }),
   steerConversationRuntime: async (_conversation, steer) => {
     if (refuse) throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+    forwarded.push(steer.text)
 
-    return steer.text
+    return { text: steer.text }
   },
 })
 usePendingQueue({ listPendingUserMessages: async () => waiting })
@@ -63,6 +69,7 @@ useDb({
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
         inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
+        encryption,
       }),
       updateOne: async (_filter: unknown, update: { $pull?: { inputRequests?: unknown } }) => {
         pulled.push(update.$pull?.inputRequests)
@@ -86,7 +93,9 @@ beforeEach(() => {
   pulled.length = 0
   removed.length = 0
   refuse = false
-  agentRun = false
+  fromAgent = false
+  encryption = undefined
+  forwarded.length = 0
   events = []
 })
 
@@ -155,7 +164,20 @@ test('a refused steer and an agent’s steer are not captured', async () => {
   refuse = true
   expect((await steer({ text: 'also this' })).status).toBe(409)
   refuse = false
-  agentRun = true
+  fromAgent = true
   expect((await steer({ text: 'also this' })).status).toBe(200)
   expect(events).toEqual([])
+})
+
+test('an end-to-end encrypted team takes a steer only with sealed text', async () => {
+  encryption = { state: 'on' }
+  const res = await steer({ text: 'also this' })
+
+  expect(res.status).toBe(409)
+  expect(await res.json()).toMatchObject({ error: { code: 'team_end_to_end_encrypted' } })
+  expect(forwarded).toEqual([])
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+
+  expect((await steer({ text: sealed })).status).toBe(200)
+  expect(forwarded).toEqual([sealed])
 })

@@ -2,14 +2,18 @@ import Foundation
 import Network
 
 /// The backend's desktop relay, as far as a session needs it: a WebSocket that opens a 64×64 RFB
-/// desktop and records the control messages each connection sends.
+/// desktop, answers the first request for a picture with a black one, and records the control messages
+/// each connection sends.
 nonisolated final class Relay: @unchecked Sendable {
     private let listener: NWListener
     private let lock = NSLock()
     private var opened: [NWConnection] = []
     private var controlOwners: [[String]] = []
+    /// Which connections get a picture; the others only the hello, as from a host that cannot capture its screen.
+    private let pictures: @Sendable (Int) -> Bool
 
-    init() throws {
+    init(pictures: @escaping @Sendable (Int) -> Bool = { _ in true }) throws {
+        self.pictures = pictures
         let parameters = NWParameters.tcp
         let websocket = NWProtocolWebSocket.Options()
         websocket.autoReplyPing = true
@@ -27,6 +31,7 @@ nonisolated final class Relay: @unchecked Sendable {
     var connections: Int { lock.withLock { opened.count } }
     func controls(on index: Int) -> [String] { lock.withLock { index < controlOwners.count ? controlOwners[index] : [] } }
     func drop(_ index: Int) { lock.withLock { opened[index] }.cancel() }
+    func show(on index: Int) { send(Self.picture, on: lock.withLock { opened[index] }) }
 
     func stop() {
         listener.cancel()
@@ -53,6 +58,10 @@ nonisolated final class Relay: @unchecked Sendable {
                object["t"] as? String == "control", let owner = object["owner"] as? String {
                 self.lock.withLock { self.controlOwners[index].append(owner) }
             }
+            // The whole screen asked for: a FramebufferUpdateRequest that is not incremental.
+            if let data, let request = Data(base64Encoded: data), request.starts(with: [3, 0]), self.pictures(index) {
+                self.send(Self.picture, on: connection)
+            }
             self.receive(on: connection, index: index)
         }
     }
@@ -66,4 +75,8 @@ nonisolated final class Relay: @unchecked Sendable {
     private static let desktop: [UInt8] = Array("RFB 003.008\n".utf8) + [1, 1] + [0, 0, 0, 0]
         + [0, 64, 0, 64] + [32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]
         + [0, 0, 0, 4] + Array("test".utf8)
+
+    /// An update with one raw rectangle, the whole screen.
+    private static let picture: [UInt8] = [0, 0, 0, 1] + [0, 0, 0, 0, 0, 64, 0, 64] + [0, 0, 0, 0]
+        + [UInt8](repeating: 0, count: 64 * 64 * 4)
 }

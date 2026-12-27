@@ -66,8 +66,8 @@ If the URL omits `envID`, list environments for the project with `environments(p
 
 ```bash
 zq() {  # zq '<query>' '<variables-json>'
-  curl -sS https://api.zeabur.com/graphql \
-    -H @<(printf 'Authorization: Bearer %s\n' "${ZEABUR_TOKEN}") \
+  printf 'Authorization: Bearer %s\n' "${ZEABUR_TOKEN}" | curl -sS https://api.zeabur.com/graphql \
+    -H @- \
     -H 'Content-Type: application/json' \
     --data "$(python3 -c 'import json,sys; print(json.dumps({"query":sys.argv[1],"variables":json.loads(sys.argv[2] or "{}")}))' "$1" "${2:-}")"
 }

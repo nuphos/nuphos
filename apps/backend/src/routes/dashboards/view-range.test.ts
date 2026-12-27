@@ -6,6 +6,7 @@ import { evaluatePanelAlert } from '@/lib/dashboards/alert-service'
 import { panelSnapshotKey, resolveParams } from '@/lib/dashboards/exec-service'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerDashboardRoutes } from './dashboards'
 import { registerDashboardExecutionRoutes } from './execution'
@@ -123,7 +124,7 @@ function readDashboard(query: string) {
     c.set('teamId', teamId.toHexString() as VerifiedTeamId)
     await next()
   })
-  registerDashboardRoutes(app)
+  registerDashboardRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
 
   return app.request(`/${dashboard._id.toHexString()}${query}`)
 }
@@ -210,7 +211,7 @@ for (const action of ['refresh', `panels/${panel._id.toHexString()}/execute`]) {
         c.set('teamRole', 'EDITOR')
         await next()
       })
-      registerDashboardExecutionRoutes(app)
+      registerDashboardExecutionRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
       const response = await app.request(`/${dashboard._id.toHexString()}/${action}${query}`, {
         method: 'POST',
       })
@@ -242,7 +243,7 @@ for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
       c.set('teamRole', role)
       await next()
     })
-    registerDashboardRoutes(app)
+    registerDashboardRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
     const path = `/${dashboard._id.toHexString()}`
     const viewed = await app.request(`${path}?preset=last7`)
     const detail = (await viewed.json()) as { canEdit: boolean }

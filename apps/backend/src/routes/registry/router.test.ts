@@ -20,7 +20,8 @@ const registry: Record<string, RouteDef> = {
 
 /* The registry argument is typed loosely, so these tests bypass the id typing on purpose. */
 type LooseRouter = {
-  use: (middleware: MiddlewareHandler) => void
+  use: ((middleware: MiddlewareHandler) => void) &
+    ((path: string, middleware: MiddlewareHandler) => void)
   handle: (id: string, ...handlers: unknown[]) => void
   include: (child: unknown) => void
   mount: () => Hono
@@ -130,6 +131,44 @@ describe('createRouter', () => {
       }))
 
     expect(entries(r.mount())).toEqual(entries(direct))
+  })
+
+  test('use() with a path guards that path for every method, served or not, as in Hono', async () => {
+    const gate: MiddlewareHandler = async (c) => c.text('gate', 403)
+    const list = () => new Response('list')
+    const update = () => new Response('update')
+    const r = router()
+
+    r.use('/:thingId', gate)
+    r.handle('things.list', list)
+    r.handle('things.update', update)
+
+    const direct = new Hono()
+
+    direct.use('/:thingId', gate)
+    direct.get('/', list)
+    direct.patch('/:thingId', update)
+    const viaRouter = mounted(r.mount())
+    const viaHono = mounted(direct)
+    const statuses = (app: Hono) =>
+      Promise.all(
+        [
+          ['GET', ''],
+          ['PATCH', '/x'],
+          ['POST', '/x'],
+          ['PATCH', '/x/y'],
+        ].map(async ([method, path]) => {
+          const { status } = await app.request(`/teams/t/things${path ?? ''}`, { method })
+
+          return status
+        }),
+      )
+
+    expect(viaRouter.routes.map(({ method, path }) => `${method} ${path}`)).toEqual(
+      viaHono.routes.map(({ method, path }) => `${method} ${path}`),
+    )
+    expect(await statuses(viaRouter)).toEqual([200, 403, 403, 404])
+    expect(await statuses(viaHono)).toEqual([200, 403, 403, 404])
   })
 
   test('include() refuses a router outside the prefix and closes the one it mounts', () => {

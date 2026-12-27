@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
+import { findTargetHandler } from 'hono/utils/handler'
 
 import openApiDocument from '@/generated/api/openapi.json'
 import { useDb } from '@/lib/test/doubles/db'
@@ -12,7 +13,7 @@ import { ALL_METHOD_ACCESS, OWN_AUTH, currentAgentAnswers, ownAuthOf } from './c
 import { buildRegistry, renderRegistry } from './generate'
 import { routeIdOf } from './router'
 
-import type { RouteAccess } from './types'
+import type { RouteAccess, RouteArea } from './types'
 import type { MiddlewareHandler } from 'hono'
 
 /*
@@ -21,10 +22,15 @@ import type { MiddlewareHandler } from 'hono'
  * re-gated without regenerating fails here.
  *
  * To regenerate, run this file with `ROUTE_REGISTRY_WRITE=1`, then `check:api`.
- * A route keeps its id only while its method and path match an operation in the
- * committed openapi.json. Moving a documented route derives a new id, which
- * becomes its public operationId: generated clients see that as a rename. Keep
- * the old id unless the rename is intended.
+ * A route whose method and path are already in the registry keeps its id. A new
+ * route gets one derived from its method and path; when another route has that
+ * id, or to choose the id yourself, add the row by hand to
+ * `src/generated/route-registry/<area>.routes.ts` and then regenerate.
+ *
+ * The id of a documented route is its public operationId, so generated clients
+ * see a new id as a rename. `scripts/check-route-ids.mjs` compares the ids with
+ * main in CI: removing one, or giving it another method or path, has to be
+ * recorded in `route-id-changes.json` next to this file.
  */
 
 const none = () => Promise.resolve(null)
@@ -124,15 +130,202 @@ const behind = new Map(
 const behindRequireAuth = (route: { method: string; path: string }) =>
   behind.get(`${route.method.toUpperCase()} ${route.path}`) ?? false
 /* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
-const HANDLED = ['admin', 'plans', 'push', 'teams.instructions', 'vault']
+const HANDLED = [
+  'admin',
+  'agent.reminders',
+  'agent.triggerHistory',
+  'agent.triggers',
+  'agentJournal',
+  'agentSessions',
+  'asanaApp',
+  'auth',
+  'avatars',
+  'botFaces',
+  'canvaApp',
+  'cli',
+  'cloudflareApp',
+  'desktop',
+  'discord',
+  'discordApp',
+  'feedback',
+  'figmaApp',
+  'githubApp',
+  'gitlabApp',
+  'health',
+  'internal',
+  'invitations',
+  'invite',
+  'jiraApp',
+  'lark',
+  'linearApp',
+  'mcp',
+  'meetings',
+  'monid',
+  'oauth',
+  'plans',
+  'plaudApp',
+  'posthogApp',
+  'push',
+  'sentryApp',
+  'slack',
+  'slackApp',
+  'supabaseApp',
+  'teams.agentActivity',
+  'teams.agentChanges',
+  'teams.agentMemory',
+  'teams.agentReminders',
+  'teams.agentRuntime',
+  'teams.agentRuntimes',
+  'teams.agentStats',
+  'teams.agentTriggers',
+  'teams.aliyunAccounts',
+  'teams.aliyunClusters',
+  'teams.aliyunCredentials',
+  'teams.aliyunEcsInstances',
+  'teams.aliyunSwasInstances',
+  'teams.allowedEmailDomains',
+  'teams.architectureDiagrams',
+  'teams.asanaAccounts',
+  'teams.avatar',
+  'teams.awsAccounts',
+  'teams.awsCredentials',
+  'teams.azureAccounts',
+  'teams.betterstackIntegrations',
+  'teams.billing',
+  'teams.boxUsage',
+  'teams.browserTabs',
+  'teams.byTeamId.gitlabBindings',
+  'teams.canvaIntegrations',
+  'teams.claudeCodeRuntimes',
+  'teams.cloudflareAccounts',
+  'teams.cloudflareCredentials',
+  'teams.clusters',
+  'teams.codexRuntimes',
+  'teams.composio',
+  'teams.computerUsage',
+  'teams.computers',
+  'teams.connectorOauth',
+  'teams.connectors',
+  'teams.costDashboards',
+  'teams.create',
+  'teams.dashboards',
+  'teams.databaseConnections',
+  'teams.delete',
+  'teams.designs',
+  'teams.discord',
+  'teams.discordInstallations',
+  'teams.discoverable',
+  'teams.encryption',
+  'teams.entityRefs',
+  'teams.favorites',
+  'teams.figmaIntegrations',
+  'teams.fileTransfers',
+  'teams.gcpCloudRunRevisions',
+  'teams.gcpCloudRunServices',
+  'teams.gcpCredentials',
+  'teams.gcpFirebase',
+  'teams.gcpProjects',
+  'teams.get',
+  'teams.githubInstallations',
+  'teams.gitlabBindings',
+  'teams.grafanaInstances',
+  'teams.hetznerAccounts',
+  'teams.hetznerCredentials',
+  'teams.hetznerServers',
+  'teams.homeLayout',
+  'teams.huaweiAccounts',
+  'teams.huaweiCredentials',
+  'teams.instaboxAccounts',
+  'teams.instructions',
+  'teams.invitations',
+  'teams.jiraSites',
+  'teams.knowledge',
+  'teams.larkInstallations',
+  'teams.leave',
+  'teams.linearWorkspaces',
+  'teams.linodeAccounts',
+  'teams.linodeInstances',
+  'teams.linodeLkeClusters',
+  'teams.list',
+  'teams.meetings',
+  'teams.members',
+  'teams.migration',
+  'teams.monid',
+  'teams.monidIntegrations',
+  'teams.monitoring',
+  'teams.notionIntegrations',
+  'teams.onpremClusters',
+  'teams.permissionGrantProposals',
+  'teams.personalCredentials.token',
+  'teams.plaudAccounts',
+  'teams.posthogIntegrations',
+  'teams.resendIntegrations',
+  'teams.runtimeDesktop',
+  'teams.runtimeFallbacks',
+  'teams.runtimeTerminal',
+  'teams.secureframeIntegrations',
+  'teams.sentryAccounts',
+  'teams.skills',
+  'teams.slack',
+  'teams.slackInstallations',
+  'teams.sonarqubeIntegrations',
+  'teams.supabaseIntegrations',
+  'teams.tailscaleClients',
+  'teams.tailscaleCredentials',
+  'teams.tailscaleDevices',
+  'teams.telegram',
+  'teams.tencentAccounts',
+  'teams.tencentClusters',
+  'teams.tencentCredentials',
+  'teams.transferOwnership',
+  'teams.trelloIntegrations',
+  'teams.update',
+  'teams.upstashAccounts',
+  'teams.uptimeKumaInstances',
+  'teams.usage',
+  'teams.vantaIntegrations',
+  'teams.vault',
+  'teams.vercelIntegrations',
+  'teams.voiceCalls',
+  'teams.voiceTranscriptions',
+  'teams.voiceUsage',
+  'teams.volcengineAccounts',
+  'teams.volcengineClusters',
+  'teams.volcengineCredentials',
+  'teams.volcengineEcsInstances',
+  'teams.webhooks',
+  'teams.zeaburProjects',
+  'teams.zeaburProviders',
+  'teams.zeaburServers',
+  'telegram',
+  'trelloApp',
+  'vault',
+  'vercelApp',
+  'webhooks',
+  'wellKnown',
+  'whatsapp',
+]
 
-/* The committed document is what clients see, so its operation ids decide those route ids. */
+const dir = new URL('../../generated/route-registry/', import.meta.url)
+/* Read under another name, so that the import below still sees what is written here. */
+const committed = await Promise.all(
+  readdirSync(dir)
+    .filter((name) => name.endsWith('.routes.ts'))
+    .map(async (name) => {
+      const file = `${new URL(name, dir).href}?committed`
+      const areas = Object.values((await import(file)) as Record<string, RouteArea>)
+
+      return areas.flatMap((area) =>
+        Object.entries(area).map(([id, { method, path }]) => ({ id, method, path })),
+      )
+    }),
+)
+/* What clients see: a documented route's id is its operation id. */
 const published = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([method, { operationId }]) => ({ method, path, operationId })),
 )
-const built = buildRegistry(served, declared as Record<string, RouteAccess>, published)
+const built = buildRegistry(served, declared as Record<string, RouteAccess>, committed.flat())
 const files = renderRegistry(built)
-const dir = new URL('../../generated/route-registry/', import.meta.url)
 
 if (process.env.ROUTE_REGISTRY_WRITE === '1') {
   mkdirSync(dir, { recursive: true })
@@ -295,7 +488,8 @@ describe('generated route registry', () => {
 
   test('routes served through handle() sit at the method and path of their id', () => {
     const tagged = app.routes.flatMap((route) => {
-      const id = routeIdOf(route.handler)
+      // Hono wraps the handlers of a sub-app that has its own error handler.
+      const id = routeIdOf(findTargetHandler(route.handler))
 
       return id === undefined ? [] : [{ id, method: route.method, path: route.path }]
     })
@@ -308,7 +502,7 @@ describe('generated route registry', () => {
       .map(({ id }) => id)
 
     const under = (prefix: string) =>
-      Object.keys(routeMap).filter((id) => id.startsWith(`${prefix}.`))
+      Object.keys(routeMap).filter((id) => id === prefix || id.startsWith(`${prefix}.`))
 
     expect({
       misplaced,

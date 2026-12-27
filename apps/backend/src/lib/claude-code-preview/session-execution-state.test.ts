@@ -45,7 +45,7 @@ test('legacy conversation state follows its OpenAB placement and permits a follo
                 state: 'idle',
                 phase: 'idle',
                 label: 'Ready',
-                tools: [],
+                tools: [{ id: 'shell', title: `watch --token ghp_${'abcDEF123456'.repeat(3)}` }],
                 actions: { send: true, cancel: false, steer: false },
               }
 
@@ -64,6 +64,7 @@ test('legacy conversation state follows its OpenAB placement and permits a follo
 
     expect(snapshot.schemaVersion).toBe(2)
     expect(snapshot.actions?.send).toBe(true)
+    expect(snapshot.tools?.[0]?.title).toBe('watch --token [REDACTED:github-token]')
     expect(methods).toEqual(['initialize', '_openab/session/state'])
   } finally {
     await server.stop(true)
@@ -380,3 +381,51 @@ test('admission waits out a slow state answer that status readers give up on', a
     await server.stop(true)
   }
 }, 20_000)
+
+test('a session with a snapshot too large to keep whole still reports its state and takes a message', async () => {
+  const server = Bun.serve({
+    port: 0,
+    fetch(request, server) {
+      if (server.upgrade(request)) return
+
+      return new Response('upgrade required', { status: 400 })
+    },
+    websocket: {
+      message(ws, data) {
+        const frame = JSON.parse(String(data))
+        const result =
+          frame.method === 'initialize'
+            ? { protocolVersion: 1 }
+            : {
+                schemaVersion: 2,
+                epoch: 'runtime',
+                revision: 1,
+                state: 'idle',
+                phase: 'idle',
+                label: 'Ready',
+                tools: [{ id: 'shell', title: 'x'.repeat(600_000) }],
+                actions: { send: true, cancel: false, steer: false },
+              }
+
+        ws.send(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result }))
+      },
+    },
+  })
+  const conversation = {
+    sessionId: 'large',
+    teamId: 'team',
+    agentRuntime: 'claude-code',
+  } as AgentConversation
+
+  endpoint = `ws://127.0.0.1:${server.port}/acp`
+  try {
+    for (const read of [conversationExecutionState, probeExecutionState]) {
+      const snapshot = await read(conversation)
+
+      expect(snapshot.state).toBe('idle')
+      expect(snapshot.actions?.send).toBe(true)
+    }
+  } finally {
+    await server.stop(true)
+  }
+})

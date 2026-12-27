@@ -9,13 +9,14 @@ import {
 } from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
-import { isChannel } from '@/lib/agent/db/channels'
 import { conversationParticipantIds } from '@/lib/agent/db/participants'
 import { resolveEntityRefs } from '@/lib/agent/entity-refs'
 import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { plaintextRefused } from '@/lib/team-encryption'
+
+import { joinedChannel } from './channel-refusal'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { EntityRef } from '@/lib/agent/entity-refs'
@@ -30,15 +31,7 @@ export const label = z
 export const channelId = z.string().uuid().describe('The channelId from the channel wake-up.')
 /** A channel this conversation is in, in its team. Anything else reads as absent. */
 export async function memberChannel(ctx: PreviewToolContext, id: string) {
-  const channel = await getConversationBySessionId(id)
-
-  if (
-    !channel ||
-    !isChannel(channel) ||
-    channel.teamId !== ctx.teamId ||
-    !channel.agentSessionIds?.includes(ctx.sessionId)
-  )
-    throw new Error('This conversation is not in that channel.')
+  const channel = joinedChannel(ctx, await getConversationBySessionId(id), id, ctx.sessionId)
 
   return { channel, self: await owner(ctx) }
 }
@@ -46,23 +39,16 @@ export async function memberChannel(ctx: PreviewToolContext, id: string) {
 /**
  * A channel this conversation posts in, and who speaks there: itself as a Bot, else the Bot
  * above it, as a Task opens a chat in its Bot's place. That Bot must be in the channel. In an
- * end-to-end encrypted team it says only what its computer sealed (#7259).
+ * end-to-end encrypted team it says only what its computer sealed (#7259), so it takes no
+ * `card`: nothing seals one.
  */
-export async function speakerIn(ctx: PreviewToolContext, id: string, text: string) {
-  const refused = await plaintextRefused(ctx.teamId, text)
+export async function speakerIn(ctx: PreviewToolContext, id: string, text: string, card?: object) {
+  const refused = await plaintextRefused(ctx.teamId, text, card)
 
   if (refused) throw new Error(refused)
   const self = await owner(ctx)
   const speaker = await speakingBot(self).catch(() => self)
-  const channel = await getConversationBySessionId(id)
-
-  if (
-    !channel ||
-    !isChannel(channel) ||
-    channel.teamId !== ctx.teamId ||
-    !channel.agentSessionIds?.includes(speaker.sessionId)
-  )
-    throw new Error('This conversation is not in that channel.')
+  const channel = joinedChannel(ctx, await getConversationBySessionId(id), id, speaker.sessionId)
 
   return { channel, self, speaker }
 }

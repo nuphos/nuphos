@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 
 import { registerOnpremEnrolmentRoutes } from '@/routes/onprem-clusters/enrolment'
 import { registerOnpremStatusRoutes } from '@/routes/onprem-clusters/status'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -12,7 +13,12 @@ import type { TeamAuthVariables } from '@/middleware/auth'
  * manifest for the outbound-only agent pod (apps/kube-relay-agent), and every
  * request afterwards goes through the relay's CONNECT proxy.
  */
-export const onpremClustersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/onprem-clusters',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-registerOnpremEnrolmentRoutes(onpremClustersRoutes)
-registerOnpremStatusRoutes(onpremClustersRoutes)
+registerOnpremEnrolmentRoutes(router)
+registerOnpremStatusRoutes(router)
+
+export const onpremClustersRoutes = router.mount()

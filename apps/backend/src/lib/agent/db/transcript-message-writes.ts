@@ -1,7 +1,9 @@
 import { BSON } from 'mongodb'
 
-import { redactSignedTokens } from '@/lib/claude-code-preview/mcp-token'
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
+import { isEnvelope } from '@/lib/identity/encryption'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
+import { mapStrings } from '@/lib/secrets/shown-text'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
 import { withoutToolOutputs } from './transcript-tool-output'
@@ -41,7 +43,7 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
 // Chunks can split a token, so redact once the message is assembled. Well-known key shapes, a net
 // for a secret printed by mistake, are looked for in the decoded strings: the provider rules cannot
 // tell where a token starts after a JSON escape.
-async function redacted(parts: unknown[]): Promise<unknown[]> {
+async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
   const json = JSON.stringify(parts)
   const clean = redactSignedTokens(json)
 
@@ -51,8 +53,11 @@ async function redacted(parts: unknown[]): Promise<unknown[]> {
     if ((await findSecrets(decoded, 'tokenShapes')).length === 0) return parts
   }
 
-  // Per string, so a match can never span two JSON values.
-  return (await mapStrings(JSON.parse(clean), redactTokenShapes)) as unknown[]
+  // Per string, so a match can never span two JSON values. In an end-to-end encrypted team a
+  // string that is nothing but ciphertext is kept: rewriting it would destroy it.
+  return (await mapStrings(JSON.parse(clean), async (text) =>
+    sealed && isEnvelope(text) ? text : redactTokenShapes(text),
+  )) as unknown[]
 }
 
 function stringsIn(value: unknown): string[] {
@@ -60,24 +65,6 @@ function stringsIn(value: unknown): string[] {
   if (!value || typeof value !== 'object') return []
 
   return Object.values(value).flatMap(stringsIn)
-}
-
-async function mapStrings(
-  value: unknown,
-  map: (text: string) => Promise<string>,
-): Promise<unknown> {
-  if (typeof value === 'string') return map(value)
-  if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
-      await mapStrings(item, map),
-    ])
-
-    return Object.fromEntries(await Promise.all(entries))
-  }
-
-  return value
 }
 
 /**
@@ -97,9 +84,11 @@ export async function messageWrites(
     now: Date
     /** Index of the first message in `data.messages`. */
     offset?: number
+    /** The team is end-to-end encrypted. */
+    sealed?: boolean
   },
 ) {
-  const { attribution, runtimeToolParts, storedAt, now, offset = 0 } = stored
+  const { attribution, runtimeToolParts, storedAt, now, offset = 0, sealed = false } = stored
   // Once per sync: rebuilt per message, this scanned every stored part for
   // every message and stalled the event loop for seconds on long conversations.
   const results = runtimeToolResults(runtimeToolParts)
@@ -123,6 +112,7 @@ export async function messageWrites(
             results,
           ),
         ),
+        sealed,
       ),
       // Only ever set, never unset: a re-sync that rebuilt history
       // without the bridge context must not erase where the message

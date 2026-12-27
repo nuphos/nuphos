@@ -1,7 +1,8 @@
 // The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). A tool's
 // title, its description and its terminal's command can quote what the agent was asked, so
 // they go by the tool's kind instead, wherever the runtime names them: a tool call, an
-// approval request, and the runtime state it pushes or is asked for.
+// approval request, and the runtime state it pushes or is asked for. An MCP call's own name
+// stays: the backend tells which tool ran by it.
 
 export type Fields = Record<string, unknown>
 type Update = {
@@ -48,10 +49,20 @@ export function chunkShape(message: Rpc): string | undefined {
 export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
 
+/** Whether a title only names the MCP tool its input names, as Codex and Antigravity send it. */
+function namesMcpTool({ title, rawInput }: Fields) {
+  const { server, tool, ToolName } = record(rawInput) ?? {}
+
+  return (
+    (typeof server === 'string' && typeof tool === 'string' && title === `mcp.${server}.${tool}`) ||
+    (typeof ToolName === 'string' && title === `MCP Tool ${ToolName}`)
+  )
+}
+
 function titled<T>(call: T): T {
   const fields = record(call)
 
-  if (!fields || typeof fields.title !== 'string') return call
+  if (!fields || typeof fields.title !== 'string' || namesMcpTool(fields)) return call
 
   return { ...fields, title: typeof fields.kind === 'string' ? fields.kind : 'other' } as T
 }

@@ -7,6 +7,7 @@ import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { createTeamMcpProxyHandler } from './proxy'
 
@@ -38,6 +39,9 @@ useDb({
     }),
   }),
 })
+
+// Everyone in these tests is a team Admin; all-credentials.test.ts covers the other roles.
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR', team: {} }) })
 
 const allowPrivateHosts = config.byos.outbound.allowPrivateHosts
 
