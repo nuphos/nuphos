@@ -30,4 +30,63 @@ enum NubieOnboardingImportTests {
         let instructions = try #require(bot["instructions"] as? String)
         check(!instructions.contains("Nubie the First"), "The bundled template's instructions name its Bot \"Nubie the First\"")
     }
+
+    /// The backend for an import whose Bot is made. The team in the request decides how it answers the face.
+    private final class Backend: URLProtocol, @unchecked Sendable {
+        nonisolated(unsafe) static var faces: [String: String] = [:]
+        static let lock = NSLock()
+
+        private static func team(_ request: URLRequest) -> String? {
+            request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.first { $0.name == "teamId" }?.value
+        }
+        override class func canInit(with request: URLRequest) -> Bool { team(request)?.hasPrefix("import-") == true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let team = Self.team(request) else { return }
+            var status = 200
+            var body = #"{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"applied","privateChatId":"chat-1"}]}"#
+            if url.path.hasSuffix("/avatar") {
+                Self.lock.withLock { Self.faces[team] = sent() }
+                if team == "import-offline" {
+                    client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                    return
+                }
+                body = "{}"
+                if team == "import-refused" {
+                    status = 400
+                    body = #"{"error":{"message":"That avatar is not available"}}"#
+                }
+            }
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                                                   headerFields: ["Content-Type": "application/json"])!,
+                                cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+
+        /// The face in the body, which a URL protocol sees as a stream.
+        private func sent() -> String? {
+            guard let stream = request.httpBodyStream else { return nil }
+            stream.open()
+            defer { stream.close() }
+            return (try? JSONSerialization.jsonObject(with: stream) as? [String: String])?["avatar"]
+        }
+    }
+
+    /// The Bot is made before its face is set, so a face the backend refuses, or never hears about, still opens the chat.
+    @Test(.serialized, arguments: ["import-accepted", "import-refused", "import-offline"])
+    static func opensTheBotWhateverHappensToItsFace(team: String) async throws {
+        URLProtocol.registerClass(Backend.self)
+        defer { URLProtocol.unregisterClass(Backend.self) }
+        let runtime = RuntimeInstance(id: "runtime-1", provider: .opencode, label: "OpenCode", status: .active, kind: "local", local: nil)
+        let opened = try await NubieOnboardingImport.run(
+            token: "test", teamId: team, runtime: runtime, title: "Ada", avatar: "30-christmas-napoleon",
+            locale: Locale(identifier: "en"), connectors: []
+        )
+        #expect(Backend.lock.withLock { Backend.faces[team] } == "30-christmas-napoleon", "The picked face is sent")
+        #expect(opened.sessionId == "chat-1")
+        #expect(opened.onboardingBotId == "bot-1")
+    }
 }

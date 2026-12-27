@@ -1,6 +1,7 @@
 // The turn a person's answer to a question starts runs as that person: a
 // teammate's answer or dismissal acts with the teammate's access, never the
-// owner's, while it waits in the queue or for its agent too.
+// owner's, while it waits in the queue or for its agent too. The turn a browser
+// hand-back starts follows the same rule.
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -9,6 +10,7 @@ import { useConversationComputer } from '@/lib/test/doubles/conversation-compute
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
+import { wakeOnHandBack } from './browser-hand-back'
 import { answerDecision, dismissDecision } from './decision-answer'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { systemSender } from './message-metadata'
@@ -171,6 +173,15 @@ test("a teammate's answer runs as the teammate, in the owner's conversation", as
       owner: 'owner',
       humanTurn: true,
     },
+  ])
+})
+
+test('a teammate handing the browser back runs as the teammate', async () => {
+  await wakeOnHandBack(asker, 'team', 3, 'teammate')
+  await settle()
+
+  expect(actedAs()).toEqual([
+    { session: 'asker', userId: 'teammate', owner: 'owner', humanTurn: true },
   ])
 })
 
