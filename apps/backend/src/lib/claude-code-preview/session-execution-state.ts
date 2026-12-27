@@ -4,9 +4,9 @@ import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { attributionHeader } from '@/lib/agent/message-metadata'
 import { recordSteerSender, takeSteerSender } from '@/lib/agent/steer-senders'
 import { AppError } from '@/lib/errors'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { resolveConversationChatRuntime } from './conversation-chat-route'
-import { abandonPendingPreviewWaits } from './decision-waiter'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { materializeRuntimeAttachments, runtimeAttachments } from './runtime-attachments'
@@ -14,7 +14,8 @@ import { parseShownExecutionState } from './runtime-execution-snapshot'
 import { rememberRuntimeState } from './runtime-state-store'
 import { withSessionDesktops } from './session-desktops'
 import { steerNotInjected, steerRejected } from './steer-refusal'
-import { steeringText } from './steering-receipt'
+import { steeringText, steeringUpload } from './steering-receipt'
+import { cancelRuntimeTurn } from './turn-cancel'
 
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { SessionExecutionState } from './runtime-execution-snapshot'
@@ -133,27 +134,7 @@ export async function cancelConversationRuntime(conversation: AgentConversation)
 
   if (!endpoint || !sameRuntimeUrl(endpoint.url, attachment.runtimeUrl))
     throw new Error('Conversation runtime changed')
-  const client = await OpenAbAcpClient.connect({
-    ...endpoint,
-    connectTimeoutMs: 3_000,
-    callTimeoutMs: 3_000,
-  })
-
-  try {
-    await client.initialize()
-    client.cancel(attachment.openabSessionId, true)
-    // Round-trip after the notification confirms delivery, not completion.
-    await client.getSessionExecutionState(attachment.openabSessionId)
-  } finally {
-    client.close()
-  }
-  // A cancelled turn has no one left to answer its cards, so nothing may stay
-  // parked on them.
-  await abandonPendingPreviewWaits({
-    userId: conversation.userId,
-    sessionId: conversation.sessionId,
-    reason: 'turn_cancelled',
-  }).catch(() => undefined)
+  await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId)
 }
 
 /**
@@ -216,10 +197,7 @@ export async function putConversationSecret(
   return path!
 }
 
-/**
- * Deliver to the existing native turn. No queue, resume, or prompt fallback.
- * Returns the text the runtime received, which is also the steering receipt.
- */
+/** Deliver to the running native turn, never queueing or resuming. Returns the receipt. */
 export async function steerConversationRuntime(
   conversation: AgentConversation,
   steer: {
@@ -232,7 +210,7 @@ export async function steerConversationRuntime(
     metadata?: MessageMetadata
   },
   messageId: string,
-): Promise<string> {
+): Promise<{ text: string; upload?: ReturnType<typeof steeringUpload> }> {
   const attachment = liveAttachment(conversation)
 
   if (!attachment || !conversation.teamId) throw new Error('Conversation has no runtime session')
@@ -258,10 +236,10 @@ export async function steerConversationRuntime(
     endpoint,
     files,
   )
-  const text = steeringText(
-    steer.text,
-    files.map((file) => file.name),
-  )
+  // Names added to sealed text would unseal it, so an encrypted team records them instead.
+  const fileNames = files.map((file) => file.name)
+  const { plaintextTurns } = await teamCapabilities(conversation.teamId)
+  const text = plaintextTurns ? steeringText(steer.text, fileNames) : steer.text
   // The same attribution a prompt carries: without it the agent cannot tell
   // a mid-turn instruction or approval from its sender's from anyone else's.
   // The receipt comes back with only id and text, so it is put on record too.
@@ -274,7 +252,9 @@ export async function steerConversationRuntime(
     callTimeoutMs: 15_000,
   })
 
-  await recordSteerSender(conversation.sessionId, messageId, metadata)
+  const [names, typed] = plaintextTurns ? [] : ([fileNames, steer.text] as const)
+
+  await recordSteerSender(conversation.sessionId, messageId, metadata, names, typed)
   try {
     await client.initialize()
     const result = await client.steerSession(
@@ -289,7 +269,7 @@ export async function steerConversationRuntime(
 
     if (refused) throw refused
 
-    return text
+    return { text, upload: steeringUpload(messageId, fileNames) }
   } catch (error) {
     // A refused steer has no receipt to read its sender back.
     await takeSteerSender(conversation.sessionId, messageId)

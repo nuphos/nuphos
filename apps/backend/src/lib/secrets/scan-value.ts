@@ -2,6 +2,12 @@ import { isEnvelope } from '@/lib/identity/encryption'
 
 import { redactTokenShapesSync } from './scan'
 
+// An AWS secret has no shape of its own, so its field is read together with its name.
+const AWS_SECRET_FIELD =
+  /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
+const isAwsSecret = (name: string, value: unknown): value is string =>
+  typeof value === 'string' && AWS_SECRET_FIELD.test(name)
+
 function mapStrings(value: unknown, sealed: boolean): unknown {
   if (typeof value === 'string')
     return sealed && isEnvelope(value) ? value : redactTokenShapesSync(value)
@@ -9,14 +15,24 @@ function mapStrings(value: unknown, sealed: boolean): unknown {
   if (!value || typeof value !== 'object') return value
 
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, mapStrings(inner, sealed)]),
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      // Ciphertext is left to the string branch, which keeps it.
+      isAwsSecret(key, inner) && !(sealed && isEnvelope(inner))
+        ? redactTokenShapesSync(`${key}=${inner}`).slice(key.length + 1)
+        : mapStrings(inner, sealed),
+    ]),
   )
 }
 
 const stringsIn = (value: unknown): string[] => {
   if (typeof value === 'string') return [value]
 
-  return value && typeof value === 'object' ? Object.values(value).flatMap(stringsIn) : []
+  return value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([key, inner]) =>
+        isAwsSecret(key, inner) ? [`${key}=${inner}`] : stringsIn(inner),
+      )
+    : []
 }
 
 /**
