@@ -184,15 +184,7 @@ agent.post('/chat', async (c) => {
     const messages = slackPlan?.messages ?? clientView
     const firstMessage = getFirstUserMessage(messages)
     const isPotentialNewConversation = messages.length === 1 && messages[0]?.role === 'user'
-    const turn = {
-      body,
-      teamId,
-      messages,
-      firstMessage,
-      locale,
-      ...requested,
-      chatRuntime,
-    }
+    const turn = { body, teamId, messages, firstMessage, locale, ...requested, chatRuntime }
 
     // A conversation the server does not have yet is stored before the run is
     // accepted: the app takes the run's first frame to mean the chat exists, and

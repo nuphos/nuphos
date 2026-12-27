@@ -111,9 +111,8 @@ export async function nuphosAsk(
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
 
-  // Required: every conversation must belong to a team so it stays visible and
-  // governable in that team's workspace (teamless sessions are invisible to
-  // team admins and audit).
+  // Required: every conversation must belong to a team so it stays visible and governable in that
+  // team's workspace (teamless sessions are invisible to team admins and audit).
   const teamId =
     typeof args.team_id === 'string' && args.team_id.trim() ? args.team_id.trim() : undefined
 
