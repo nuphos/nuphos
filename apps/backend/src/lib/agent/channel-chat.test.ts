@@ -256,6 +256,17 @@ afterEach(async () => {
   await catchUp()
 })
 
+const expiredSignIn = () =>
+  new OpenAbRpcError('Internal Error', -32603, {
+    code: -32603,
+    message: 'Internal error: Failed to authenticate. API Error: 401',
+  })
+// What only a person can fix, by signing in or restoring the runtime.
+const PERSONS_TO_FIX = [
+  ['gone', runtimeGone],
+  ['refused its sign-in by the provider', expiredSignIn],
+] as const
+
 describe('waking a channel’s agents', () => {
   test('a person’s post wakes every agent as its own owner, with the channel as data', async () => {
     expect(await say('hello')).toBe(true)
@@ -1039,33 +1050,36 @@ describe('a person posting while an agent’s turn runs', () => {
     }
   })
 
-  test('a queued wake whose runtime is gone by then only warns', async () => {
-    await agentConversations().updateOne(
-      { sessionId: 'channel' },
-      { $set: { agentSessionIds: ['agent-a'] } },
-    )
-    running.set('agent-a', 'agent-a-owner')
-    steerable = false
-    await say('are you there?')
-    installTurnRunner({
-      hasActiveAgentRunForSession: async () => false,
-      claimAgentRunForSession: async () => () => {},
-      runAgentForTrigger: async () => {
-        throw runtimeGone()
-      },
-    })
-    const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+  test.each(PERSONS_TO_FIX)(
+    'a queued wake whose runtime is %s by then only warns',
+    async (_, refusal) => {
+      await agentConversations().updateOne(
+        { sessionId: 'channel' },
+        { $set: { agentSessionIds: ['agent-a'] } },
+      )
+      running.set('agent-a', 'agent-a-owner')
+      steerable = false
+      await say('are you there?')
+      installTurnRunner({
+        hasActiveAgentRunForSession: async () => false,
+        claimAgentRunForSession: async () => () => {},
+        runAgentForTrigger: async () => {
+          throw refusal()
+        },
+      })
+      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
 
-    try {
-      sessionReleased('agent-a-owner', 'agent-a')
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-        ['agent.pending_messages.queued_turn_failed', 'warn'],
-      ])
-    } finally {
-      logged.mockRestore()
-    }
-  })
+      try {
+        sessionReleased('agent-a-owner', 'agent-a')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
+          ['agent.pending_messages.queued_turn_failed', 'warn'],
+        ])
+      } finally {
+        logged.mockRestore()
+      }
+    },
+  )
 
   test('a runtime that cannot steer, or another person’s turn, gets the notice queued', async () => {
     running.set('agent-a', 'agent-a-owner')
@@ -1296,42 +1310,45 @@ describe('reading a channel', () => {
     )
   })
 
-  test('a wake for a removed or unshared runtime only warns, and is retried later', async () => {
-    await agentConversations().updateOne(
-      { sessionId: 'channel' },
-      { $set: { agentSessionIds: ['agent-a'], 'agentReadIndex.agent-a': -1 } },
-    )
-    let shared = false
-    let runs = 0
+  test.each(PERSONS_TO_FIX)(
+    'a wake for a runtime that is %s only warns, and is retried later',
+    async (_, refusal) => {
+      await agentConversations().updateOne(
+        { sessionId: 'channel' },
+        { $set: { agentSessionIds: ['agent-a'], 'agentReadIndex.agent-a': -1 } },
+      )
+      let shared = false
+      let runs = 0
 
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async () => {
-        runs++
-        if (!shared) throw runtimeGone()
+      installTurnRunner({
+        claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+        runAgentForTrigger: async () => {
+          runs++
+          if (!shared) throw refusal()
 
-        return { status: 'completed' }
-      },
-    })
-    const logged = spyOn(observability, 'logError').mockImplementation(() => {})
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+          return { status: 'completed' }
+        },
+      })
+      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+      const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-    try {
-      await say('are you there?')
-      await settled()
-      expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-        ['agent.channel.turn_failed', 'warn'],
-      ])
-      // The post stays unread, so a later wake has it once the runtime is back.
-      shared = true
-      await wakeMissedPosts({ sessionId: 'agent-a' })
-      await settled()
-      expect(runs).toBe(2)
-      expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
-    } finally {
-      logged.mockRestore()
-    }
-  })
+      try {
+        await say('are you there?')
+        await settled()
+        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
+          ['agent.channel.turn_failed', 'warn'],
+        ])
+        // The post stays unread, so a later wake has it once the runtime is back.
+        shared = true
+        await wakeMissedPosts({ sessionId: 'agent-a' })
+        await settled()
+        expect(runs).toBe(2)
+        expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+      } finally {
+        logged.mockRestore()
+      }
+    },
+  )
 
   // The notices waiting for agent-a, run as one turn whose channel_read is `inTurn`.
   async function wakeTurn(inTurn: () => Promise<unknown>) {
