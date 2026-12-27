@@ -30,8 +30,10 @@ enum NewBox {
     /// `DELETE agent/devices/:id`, Desktop's `removeDevice`.
     static func deletePath(deviceId: String) -> String { "agent/devices/\(deviceId)" }
 
-    /// Only its owner deletes a Box, as on Desktop (`removal`).
-    static func deletable(isBox: Bool, access: String?) -> Bool { isBox && access == "owner" }
+    /// The backend says who deletes a Box; an older one leaves it to the owner, as on Desktop (`removal`).
+    static func deletable(isBox: Bool, canDelete: Bool?, access: String?) -> Bool {
+        isBox && (canDelete ?? (access == "owner"))
+    }
 
     struct Failure {
         /// The plan refused it (`402 box_vcpu_limit`), Desktop's paywall.

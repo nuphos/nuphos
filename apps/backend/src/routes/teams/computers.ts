@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { revokeBoxStreams } from '@/lib/agent/devices/box-access'
+import { deviceOwner, revokeBoxStreams } from '@/lib/agent/devices/box-access'
 import { dropDeviceShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { removeTeamGrant } from '@/lib/agent/devices/owner-grants'
-import { listDevicesGrantedInTeam } from '@/lib/agent/devices/store'
+import { listDevicesGrantedInTeam, listTeamBoxes } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
 import { notifyComputerChanged } from '@/lib/push/computer-alerts'
@@ -20,22 +20,27 @@ const computerParam = z.object({
 })
 
 /**
- * Team administrators see every computer a member joined that the team has a grant on, also those
- * of people who left, and may take one out of the team. Nothing else: they cannot use it, open a
- * shell on it or sign its agents in, and the computer and its credential stay with its owner.
+ * Team administrators see the team's Boxes and every computer a member joined that the team has a
+ * grant on, also those of people who left. They may take a computer out of the team here, and delete
+ * a Box with `DELETE /agent/devices/:deviceId`. Nothing else: they cannot use it, open a shell on it
+ * or sign its agents in, and a computer and its credential stay with its owner.
  */
 export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
   const router = createRouter('/teams/:teamId', teamScoped)
 
   router.handle('teams.computers.list', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const memberIds = new Set((await getTeamMembers(c.get('teamId'))).map((member) => member.id))
-    const devices = await listDevicesGrantedInTeam(c.get('teamId'))
+    const devices = [
+      ...(await listTeamBoxes(c.get('teamId'))),
+      ...(await listDevicesGrantedInTeam(c.get('teamId'))),
+    ]
 
     return c.json({
       computers: devices.map((device) => ({
         deviceId: device.deviceId,
-        ownerUserId: device.userId,
-        ownerIsMember: memberIds.has(device.userId),
+        ownerUserId: deviceOwner(device),
+        ownerIsMember: memberIds.has(deviceOwner(device)),
+        ...(device.box ? { box: true } : {}),
         label: device.label,
         platform: device.platform,
         createdAt: device.createdAt.toISOString(),
