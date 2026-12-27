@@ -502,6 +502,7 @@ private struct TeamSwitchSheet: View {
 private struct TeamDetailView: View {
     let store: AgentStore
     let team: Team
+    @Environment(AuthSession.self) private var session
     @State private var showMembers = false
 
     var body: some View {
@@ -519,6 +520,12 @@ private struct TeamDetailView: View {
                         .frame(minHeight: 36)
                 }
                 .accessibilityIdentifier("team-members")
+                if let token = session.token, let user = session.user {
+                    NavigationLink { TeamKeyView(team: team, token: token, userId: user.id) } label: {
+                        Label("Team key", systemImage: "key").frame(minHeight: 36)
+                    }
+                    .accessibilityIdentifier("team-key-link")
+                }
             }
             .listRowBackground(Theme.surface)
         }

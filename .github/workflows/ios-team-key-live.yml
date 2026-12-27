@@ -1,0 +1,87 @@
+name: iOS team key live
+on:
+  push:
+    branches: [ci/ios-team-key-live]
+permissions:
+  contents: read
+concurrency:
+  group: ios-team-key-live
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: contains(github.event.head_commit.message, '[run]')
+    runs-on: xcode-27
+    timeout-minutes: 70
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: .bun-version
+      - run: |
+          bun install --frozen-lockfile
+          (cd apps/backend && bun install --frozen-lockfile)
+          curl -fsSL --retry 3 https://fastdl.mongodb.org/osx/mongodb-macos-arm64-8.0.32.tgz | tar -xz -C "$RUNNER_TEMP"
+      - name: Build, sync the strings, test
+        working-directory: apps/ios
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
+          runtime=$(xcrun simctl list runtimes -j | node -e '
+            const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
+              .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
+              .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
+              .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+            console.log(ios.at(-1).identifier)')
+          udid=$(xcrun simctl create iphone "$type" "$runtime")
+          status=0
+          xcodebuild build-for-testing -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -derivedDataPath build > "$out/build.log" 2>&1 || status=$?
+          grep -E "error:|warning: .*Team(Key|Text)" "$out/build.log" | sort -u | head -40
+          if [ "$status" != 0 ]; then tail -20 "$out/build.log"; exit "$status"; fi
+          bash tests/sync-strings.sh build
+          cp Shared/Localizable.xcstrings "$out/"
+          git diff --stat
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          export E2E_ARTIFACTS="$RUNNER_TEMP/team-key" E2E_BACKEND_PORT=28999
+          export MONGOD=$(ls "$RUNNER_TEMP"/mongodb-macos-*/bin/mongod)
+          mkdir -p "$E2E_ARTIFACTS"
+          (cd ../.. && bun scripts/e2e/android-team-key-stack.ts > "$out/stack.log" 2>&1; echo "exit $?" >> "$out/stack.log") &
+          for i in $(seq 120); do [ -s "$E2E_ARTIFACTS/team-key.json" ] && break; sleep 1; done
+          [ -s "$E2E_ARTIFACTS/team-key.json" ] || { cat "$out/stack.log"; tail -40 "$E2E_ARTIFACTS"/*.log; }
+          TEST_RUNNER_TEAM_KEY_STACK="$E2E_ARTIFACTS/team-key.json" \
+          xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -derivedDataPath build -parallel-testing-enabled NO -only-testing:nuphos-iosTests/TeamKeyLiveTests \
+            > "$out/live.log" 2>&1 || status=$?
+          touch "$E2E_ARTIFACTS/phone-done"
+          for i in $(seq 60); do grep -q '^exit ' "$out/stack.log" && break; sleep 1; done
+          cat "$out/stack.log"
+          grep -qx 'exit 0' "$out/stack.log" || status=1
+          grep -E "LIVE|✔|✘|◇|➜|error:|TEST (EXECUTE )?(FAILED|SUCCEEDED)" "$out/live.log" | head -30
+          xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -derivedDataPath build -testLanguage en -testRegion US -parallel-testing-enabled NO \
+            -only-testing:nuphos-iosTests/TeamKeyStoreTests -only-testing:nuphos-iosTests/TeamKeyTests \
+            -only-testing:nuphos-iosUITests/TeamKeyUITests \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" > "$out/test.log" 2>&1 || status=$?
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$out/tests.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui.xcresult" --output-path "$out/shots" || true
+          grep -E "^Test Case .*(passed|failed)|✔|✘|error:|TEST (EXECUTE )?(FAILED|SUCCEEDED)" "$out/test.log" | head -60
+          exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-team-key
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
