@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+@MainActor
+struct WhatsNewTests {
+    private static func item(_ slug: String, date: String = "2026-12-20", url: String? = nil) -> [String: Any] {
+        ["slug": slug, "title": "Title \(slug)", "summary": "Summary", "date": date, "url": url ?? "https://nuphos.ai/changelog/\(slug)"]
+    }
+
+    private static func feed(_ entries: [Any], version: Any = 1) -> Data {
+        try! JSONSerialization.data(withJSONObject: ["version": version, "entries": entries])
+    }
+
+    private func defaults() -> UserDefaults { UserDefaults(suiteName: "whats-new-\(UUID())")! }
+
+    @Test func leavesOutBrokenEntries() {
+        let entries = ChangelogFeed.parse(Self.feed([
+            Self.item("one"), "text", Self.item(" "), Self.item("two", date: "2026-13-40"),
+            Self.item("three", url: "https://example.com/changelog/three"), Self.item("four", date: "2026-12-01T08:00:00Z"),
+        ]))
+        #expect(entries?.map(\.slug) == ["one", "four"])
+    }
+
+    @Test func refusesFeedsItCannotRead() {
+        #expect(ChangelogFeed.parse(Data("<html>".utf8)) == nil)
+        #expect(ChangelogFeed.parse(Self.feed([], version: 2)) == nil)
+        #expect(ChangelogFeed.parse(Self.feed([], version: true)) == nil)
+        #expect(ChangelogFeed.parse(Self.feed([])) == [])
+    }
+
+    @Test func opensOnlyArticlesInTheApp() {
+        func opened(_ address: String, _ prefix: String? = nil) -> String? {
+            ChangelogFeed.articleURL(URL(string: address)!, prefix: prefix)?.absoluteString
+        }
+        #expect(opened("https://nuphos.ai/changelog/a", "") == "https://nuphos.ai/changelog/a?embed=1")
+        #expect(opened("https://nuphos.ai/changelog/a", "zh-TW") == "https://nuphos.ai/zh-TW/changelog/a?embed=1")
+        #expect(opened("https://nuphos.ai/ja/changelog/a") == "https://nuphos.ai/ja/changelog/a?embed=1")
+        let embedded = "https://nuphos.ai/ja/changelog/a?embed=1"
+        #expect(opened(embedded) == embedded)
+        for outside in ["http://nuphos.ai/changelog/a", "https://nuphos.ai/changelog", "https://nuphos.ai/changelog/../pricing",
+                        "https://nuphos.ai/pricing", "https://nuphos.ai.example.com/changelog/a", "https://nuphos.ai:8443/changelog/a",
+                        "https://user@nuphos.ai/changelog/a", "https://nuphos.ai/fr/changelog/a", "mailto:hi@nuphos.ai"] {
+            #expect(opened(outside) == nil, Comment(rawValue: outside))
+        }
+    }
+
+    @Test func picksTheWebsiteLanguage() {
+        let expected = ["en": "", "fr": "", "zh-Hant": "zh-TW", "zh-Hans": "zh-CN", "ja": "ja", "ko": "ko", "th": "th", "id": "id", "es": "es"]
+        for (language, prefix) in expected { #expect(ChangelogFeed.sitePrefix(language: language) == prefix, Comment(rawValue: language)) }
+    }
+
+    @Test func countsWhatCameAfterTheLastSeenArticle() {
+        let entries = ChangelogFeed.parse(Self.feed(["a", "b", "c"].map { Self.item($0) }))!
+        #expect(ChangelogFeed.newCount(entries, seen: "c") == 2)
+        #expect(ChangelogFeed.newCount(entries, seen: "a") == 0)
+        #expect(ChangelogFeed.newCount(entries, seen: nil) == 1)
+        #expect(ChangelogFeed.newCount(entries, seen: "gone") == 1)
+        #expect(ChangelogFeed.newCount([], seen: nil) == 0)
+    }
+
+    @Test func staysUnreadUntilTheListIsShown() async {
+        let defaults = defaults()
+        let store = WhatsNew(defaults: defaults, download: { Self.feed([Self.item("b"), Self.item("a")]) })
+        #expect(!store.unread)
+        await store.refresh()
+        #expect(store.unread)
+        store.markSeen()
+        #expect(!store.unread)
+        // Kept for the next launch, before anything is downloaded.
+        let relaunched = WhatsNew(defaults: defaults, download: { throw URLError(.notConnectedToInternet) })
+        #expect(relaunched.entries?.count == 2 && !relaunched.unread)
+    }
+
+    @Test func keepsTheSavedCopyWhenARefreshFails() async {
+        var time = Date(timeIntervalSince1970: 1_800_000_000)
+        var downloads = 0
+        let store = WhatsNew(defaults: defaults(), now: { time }) {
+            downloads += 1
+            if downloads > 1 { throw URLError(.notConnectedToInternet) }
+            return Self.feed([Self.item("a")])
+        }
+        await store.refresh()
+        await store.refresh()
+        #expect(downloads == 1, "A recent copy is not downloaded again")
+        time += WhatsNew.freshness
+        await store.refresh()
+        #expect(downloads == 2 && store.failed && store.entries?.count == 1)
+    }
+}
