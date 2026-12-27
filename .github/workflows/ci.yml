@@ -177,12 +177,16 @@ jobs:
               - 'apps/runtime/image/antigravity-status.mjs'
               - '.bun-version'
               - '.github/workflows/ci.yml'
-            # electron main imports these program texts from the backend.
+            # electron main imports these program texts, and what redacts a sealed turn's keys, from
+            # the backend.
             desktop:
               - 'apps/desktop/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
+              - 'apps/backend/src/lib/claude-code-preview/text-owners.ts'
+              - 'apps/backend/src/lib/secrets/**'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
               - 'apps/runtime/image/**'
               - '.github/workflows/ci.yml'
