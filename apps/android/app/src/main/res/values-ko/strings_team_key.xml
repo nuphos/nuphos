@@ -22,6 +22,8 @@
     <string name="team_key_decline">거절</string>
     <string name="team_key_approve">승인…</string>
     <string name="team_key_approve_body">해당 기기에 이와 동일한 지문이 표시되는지 확인하세요. 승인하면 팀 키가 전달되어 이 팀의 종단 간 암호화된 콘텐츠를 모두 읽을 수 있습니다.\n\n%1$s</string>
+    <string name="team_key_compared">%1$s에서 비교했으며 일치합니다.</string>
+    <string name="team_key_approve_permanent">기기가 이미 읽은 내용은 되돌릴 수 없습니다. 나중에 제거해도 이후의 접근만 차단됩니다.</string>
     <string name="team_key_open_vault">보관함 열기</string>
     <string name="team_key_this_phone">이 휴대폰</string>
     <string name="team_key_computer">컴퓨터</string>

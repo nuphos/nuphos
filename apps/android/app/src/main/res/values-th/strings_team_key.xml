@@ -22,6 +22,8 @@
     <string name="team_key_decline">ปฏิเสธ</string>
     <string name="team_key_approve">อนุมัติ…</string>
     <string name="team_key_approve_body">ตรวจสอบว่าเครื่องนั้นแสดงลายนิ้วมือเดียวกันนี้ การอนุมัติจะมอบคีย์ของทีมให้เครื่องนั้น จึงอ่านเนื้อหาทั้งหมดที่เข้ารหัสต้นทางถึงปลายทางในทีมนี้ได้\n\n%1$s</string>
+    <string name="team_key_compared">ฉันเปรียบเทียบบน %1$s แล้วและตรงกัน</string>
+    <string name="team_key_approve_permanent">คุณย้อนกลับสิ่งที่อุปกรณ์อ่านไปแล้วไม่ได้ การนำออกภายหลังจะหยุดเฉพาะการเข้าถึงในอนาคตเท่านั้น</string>
     <string name="team_key_open_vault">เปิดห้องนิรภัย</string>
     <string name="team_key_this_phone">โทรศัพท์เครื่องนี้</string>
     <string name="team_key_computer">คอมพิวเตอร์</string>

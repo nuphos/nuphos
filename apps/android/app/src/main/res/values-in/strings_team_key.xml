@@ -22,6 +22,8 @@
     <string name="team_key_decline">Tolak</string>
     <string name="team_key_approve">Setujui…</string>
     <string name="team_key_approve_body">Pastikan perangkat itu menampilkan sidik jari yang sama ini. Menyetujuinya memberinya kunci tim, sehingga perangkat itu dapat membaca semua konten terenkripsi ujung ke ujung di tim ini.\n\n%1$s</string>
+    <string name="team_key_compared">Saya sudah membandingkannya di %1$s dan cocok.</string>
+    <string name="team_key_approve_permanent">Anda tidak dapat membatalkan apa yang sudah dibaca perangkat. Menghapusnya nanti hanya menghentikan akses selanjutnya.</string>
     <string name="team_key_open_vault">Buka Vault</string>
     <string name="team_key_this_phone">Ponsel ini</string>
     <string name="team_key_computer">Komputer</string>

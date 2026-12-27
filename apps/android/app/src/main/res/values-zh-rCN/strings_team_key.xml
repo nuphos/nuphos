@@ -22,6 +22,8 @@
     <string name="team_key_decline">拒绝</string>
     <string name="team_key_approve">批准…</string>
     <string name="team_key_approve_body">请确认它显示的指纹与此相同。批准后它会获得团队密钥，因此可以读取此团队中所有端到端加密的内容。\n\n%1$s</string>
+    <string name="team_key_compared">我已在 %1$s 上比对过，指纹一致。</string>
+    <string name="team_key_approve_permanent">设备已经读取的内容无法撤回。之后移除它，只能阻止今后的访问。</string>
     <string name="team_key_open_vault">打开保险库</string>
     <string name="team_key_this_phone">这部手机</string>
     <string name="team_key_computer">电脑</string>

@@ -22,6 +22,8 @@
     <string name="team_key_decline">Rechazar</string>
     <string name="team_key_approve">Aprobar…</string>
     <string name="team_key_approve_body">Comprueba que muestre esta misma huella. Al aprobarlo, recibe la clave del equipo, así que puede leer todo el contenido cifrado de extremo a extremo de este equipo.\n\n%1$s</string>
+    <string name="team_key_compared">La comparé en %1$s y coincide.</string>
+    <string name="team_key_approve_permanent">No puedes deshacer lo que un dispositivo ya ha leído. Quitarlo más adelante solo impide el acceso futuro.</string>
     <string name="team_key_open_vault">Abrir la bóveda</string>
     <string name="team_key_this_phone">Este teléfono</string>
     <string name="team_key_computer">Computadora</string>

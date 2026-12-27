@@ -16,6 +16,7 @@ import ai.nuphos.android.ui.components.GroupedList
 import ai.nuphos.android.ui.components.NuphosAlert
 import ai.nuphos.android.ui.components.NuphosBadge
 import ai.nuphos.android.ui.components.NuphosButton
+import ai.nuphos.android.ui.components.NuphosCheckbox
 import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.profile.PushedPage
@@ -29,6 +30,7 @@ import ai.nuphos.android.vault.approveTeamKeyRequest
 import ai.nuphos.android.vault.teamKeyAccess
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -160,6 +163,7 @@ fun TeamKeyPage(
     }
 
     approving?.let { target ->
+        var compared by remember(target) { mutableStateOf(false) }
         NuphosAlert(
             title = stringResource(R.string.vault_approve_title, target.name),
             message = stringResource(R.string.team_key_approve_body, fingerprintOf(target.publicKey)),
@@ -178,7 +182,17 @@ fun TeamKeyPage(
             },
             onDismiss = { approving = null },
             confirmModifier = Modifier.testTag("team-key-approve-confirm"),
-        )
+            confirmEnabled = compared,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().testTag("team-key-compared").toggleable(compared, role = Role.Checkbox) { compared = it }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                NuphosCheckbox(compared, onCheckedChange = null)
+                BasicText(stringResource(R.string.team_key_compared, target.name), style = IosText.footnote.copy(color = NuphosTheme.colors.textPrimary))
+            }
+            Note(stringResource(R.string.team_key_approve_permanent))
+        }
     }
     if (showingVault) VaultPage(onDismiss = { showingVault = false; scope.launch { refresh() } }, newApi = newApi)
 }

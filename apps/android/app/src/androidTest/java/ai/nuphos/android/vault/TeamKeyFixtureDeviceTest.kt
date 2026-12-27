@@ -1,7 +1,9 @@
 package ai.nuphos.android.vault
 
+import ai.nuphos.android.BuildConfig
 import ai.nuphos.android.NuphosApplication
 import ai.nuphos.android.R
+import ai.nuphos.android.data.AccountApi
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.TeamKeyRecipient
 import ai.nuphos.android.data.TeamKeyState
@@ -11,8 +13,10 @@ import ai.nuphos.android.data.VaultApi
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamMember
+import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.profile.ProfileSheet
 import ai.nuphos.android.ui.theme.NuphosTheme
 import ai.nuphos.android.ui.vault.TeamKeyPage
 import android.app.KeyguardManager
@@ -28,6 +32,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -48,14 +53,20 @@ import java.io.File
 /**
  * The Team key page on a real device against an in-memory backend, with the phone's real Vault key.
  * That key needs a screen lock: with a PIN of 1234 every test runs, without one only the first does.
+ *
+ * [aRealBackendAndTheDesktopVaultCodeAgree] needs `scripts/e2e/android-team-key-stack.ts` instead: a build with
+ * `-PnuphosDebugApiBaseUrl` on that backend, `adb reverse` for its port, and its `team-key.json` as the arguments
+ * `teamKeyToken`, `teamKeyUser`, `teamKeyTeam`, `teamKeySealed` and `teamKeyWords`. Skipped without them.
  */
 @RunWith(AndroidJUnit4::class)
 class TeamKeyFixtureDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
-    private val user = NuphosUser.preview
-    private val team = "64b5f1c2e4b0a1d2c3e4f501"
+    private val args = InstrumentationRegistry.getArguments()
+    private val liveToken: String? = args.getString("teamKeyToken")
+    private val user = args.getString("teamKeyUser")?.let { NuphosUser(it) } ?: NuphosUser.preview
+    private val team = args.getString("teamKeyTeam") ?: "64b5f1c2e4b0a1d2c3e4f501"
     private val teamKeys = mapOf(1 to ByteArray(32) { 1 }, 2 to ByteArray(32) { 2 })
     private val studio = VaultCrypto.generateDeviceKey()
     private val laptop = VaultCrypto.generateDeviceKey()
@@ -66,6 +77,8 @@ class TeamKeyFixtureDeviceTest {
     @Volatile private var state = TeamKeyState(
         listOf(recipient("studio", "Studio Mac", studio.publicKey, "approved")), teamKeys.keys.map { TeamKeyVersion(it) },
     )
+    /** The backend answers nothing. */
+    @Volatile private var down = false
     private val approvals = mutableListOf<JSONObject>()
 
     private fun recipient(id: String, name: String, key: ByteArray, state: String, user: String = "u-hiro") =
@@ -86,7 +99,7 @@ class TeamKeyFixtureDeviceTest {
         val request = chain.request()
         val body = request.body?.let { okio.Buffer().also { b -> it.writeTo(b) }.readUtf8() }?.let(::JSONObject)
         val base = "/teams/$team/vault/team-key"
-        val reply = synchronized(this) {
+        val reply = if (down) null else synchronized(this) {
             when (val call = "${request.method} ${request.url.encodedPath}") {
                 "GET /vault/devices" -> JSONObject().put("devices", JSONArray(listOfNotNull(phone))).toString()
                 "POST /vault/devices" -> {
@@ -151,27 +164,35 @@ class TeamKeyFixtureDeviceTest {
         val app = context.applicationContext as NuphosApplication
         val auth = AuthSession(app, app.tokenStore)
         fun set(name: String, value: Any?) = AuthSession::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(auth, value)
-        set("token", "synthetic-team-key-token")
+        set("token", liveToken ?: "synthetic-team-key-token")
+        liveToken?.let {
+            // A new account accepts the data sharing notice before the app sends anything for it.
+            AiAccess.activate(it)
+            runBlocking { AccountApi(it).setConsent(true) }
+            AiAccess.grant(it)
+        }
         set("state\$delegate", mutableStateOf<AuthSession.State>(AuthSession.State.SignedIn(user)))
         compose.setContent {
             NuphosTheme(dark) {
                 CompositionLocalProvider(LocalAuthSession provides auth) {
-                    TeamKeyPage(Team(team, "Acme", role = role), onDismiss = {}, newApi = { VaultApi(it, client) },
+                    // The live run comes to the page the way a person does, from Account.
+                    if (liveToken != null) ProfileSheet(user, Team(team, "Acme", role = role), teamSwitcher = {}, teamId = team, membersPage = {}, onDismiss = {})
+                    else TeamKeyPage(Team(team, "Acme", role = role), onDismiss = {}, newApi = { VaultApi(it, client) },
                         readMembers = { listOf(TeamMember("u-hiro", "Hiro Tanaka"), TeamMember(user.id, "Ada Lin")) })
                 }
             }
         }
     }
 
-    /** Sets up the phone's Vault from the page, asks for the key and has an administrator approve it. */
-    private fun hold() {
+    /** Sets up the phone's Vault from the page, asks for the key and has an administrator [approve] it. */
+    private fun hold(approve: () -> Unit = { synchronized(this) { approvePhone() } }) {
         awaitText(str(R.string.team_key_needs_vault))
         shot("1-needs-vault")
         click(R.string.team_key_open_vault)
         awaitText(str(R.string.vault_set_up))
         compose.onNodeWithText(str(R.string.vault_set_up)).performClick()
         awaitText(str(R.string.vault_empty))
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onAllNodesWithTag("account-page-back").onLast().performClick()
         awaitText(str(R.string.team_key_can_request))
         shot("2-can-request")
         click(R.string.team_key_request)
@@ -179,8 +200,17 @@ class TeamKeyFixtureDeviceTest {
         val own = VaultCrypto.fromB64(checkNotNull(VaultKeys(context, user.id).device()).publicKey)
         compose.onNodeWithText(VaultCrypto.fingerprint(own)).assertExists()
         shot("3-waiting")
-        synchronized(this) { approvePhone() }
+        approve()
         awaitTag("team-key-phone:Holds")
+    }
+
+    /** Approve does nothing until the box says the fingerprints were compared. */
+    private fun confirm(name: String? = null) {
+        compose.onNodeWithTag("team-key-approve-confirm").assertIsNotEnabled().performClick()
+        compose.onNodeWithTag("team-key-compared").performScrollTo().assertIsOff().performClick().assertIsOn()
+        assertTrue("approved before it was confirmed", approvals.isEmpty())
+        name?.let(::shot)
+        compose.onNodeWithTag("team-key-approve-confirm").assertIsEnabled().performClick()
     }
 
     private fun askFromLaptop() {
@@ -191,7 +221,7 @@ class TeamKeyFixtureDeviceTest {
     /** Light and dark, for a review; a person reads them, no assertion does. */
     private fun shot(name: String) {
         // The additional test output is what CI uploads with the report.
-        val folder = File(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return, "team-key").apply { mkdirs() }
+        val folder = File(args.getString("additionalTestOutputDir") ?: return, "team-key").apply { mkdirs() }
         for (mode in listOf("light", "dark")) {
             dark = mode == "dark"
             compose.waitForIdle()
@@ -220,8 +250,7 @@ class TeamKeyFixtureDeviceTest {
         compose.onNodeWithTag("team-key-approve:laptop").performScrollTo().performClick()
         awaitText(VaultCrypto.fingerprint(laptop.publicKey))
         shot("5-approve")
-        assertTrue("approved before it was confirmed", approvals.isEmpty())
-        compose.onNodeWithTag("team-key-approve-confirm").performClick()
+        confirm("5-approve-compared")
         await("the approval") { approvals.isNotEmpty() }
         val wraps = approvals.single().getJSONArray("wraps")
         assertEquals(teamKeys.size, wraps.length())
@@ -233,6 +262,58 @@ class TeamKeyFixtureDeviceTest {
         shot("6-holders")
     }
 
+    @Test fun aKeyThatNeedsRotationAndAFailedLoadSaySo() {
+        state = state.copy(rotationRequired = true)
+        open("ADMINISTRATOR")
+        awaitText(str(R.string.team_key_rotate))
+        shot("7-rotate")
+        down = true
+        awaitText(str(R.string.team_key_load_failed))
+        shot("8-load-failed")
+    }
+
+    @Test fun aPhoneWithoutTheLatestVersionIsRemovedAndCanAskAgain() {
+        assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
+        open("ADMINISTRATOR")
+        hold()
+        synchronized(this) { state = state.copy(versions = state.versions + TeamKeyVersion(3)) }
+        awaitTag("team-key-phone:Incomplete")
+        shot("9-incomplete")
+        click(R.string.vault_remove)
+        awaitTag("team-key-phone:CanRequest")
+    }
+
+    @Test fun aRealBackendAndTheDesktopVaultCodeAgree() {
+        assumeTrue("Needs the team key stack's arguments", liveToken != null)
+        assertTrue("built for another backend", BuildConfig.API_BASE_URL.startsWith("http://127.0.0.1:"))
+        open("ADMINISTRATOR")
+        awaitTag("account-team-current")
+        compose.onNodeWithTag("account-team-current").performScrollTo().performClick()
+        awaitTag("team-key")
+        shot("live-team-page")
+        compose.onNodeWithTag("team-key").performClick()
+        // The stack's administrator approves on their computer.
+        hold(approve = {})
+        // Its teammate's computer then asks, and this phone approves it.
+        val api = VaultApi(liveToken!!)
+        var laptop: TeamKeyRecipient? = null
+        await("the teammate's request") {
+            laptop = runBlocking { api.teamKey(team) }.recipients.singleOrNull { !it.approved }
+            laptop?.let { compose.onAllNodesWithTag("team-key-approve:${it.id}").fetchSemanticsNodes().isNotEmpty() } == true
+        }
+        val asking = laptop!!
+        compose.onNodeWithTag("team-key-approve:${asking.id}").performScrollTo().performClick()
+        awaitText(VaultCrypto.fingerprint(VaultCrypto.fromB64(asking.publicKey)))
+        confirm("live-approve")
+        await("the approval") { runBlocking { api.teamKey(team) }.recipients.single { it.id == asking.id }.approved }
+        // The approval unlocked the phone's vault key a moment ago: it opens what the Desktop code sealed.
+        val keys = VaultKeys(context, user.id)
+        val teamKeys = runBlocking { api.teamKey(team) }.open(team, keys.device()!!.deviceId, keys.privateKey())
+        assertEquals(args.getString("teamKeyWords"), TeamEnvelope.open(teamKeys::getValue,
+            TeamEnvelope.Place(team, "message", "team-key-check", "text"), args.getString("teamKeySealed")!!))
+        shot("live-holders")
+    }
+
     @Test fun aKeySwappedAfterTheComparisonGetsNothing() {
         assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
         open("ADMINISTRATOR")
@@ -241,8 +322,9 @@ class TeamKeyFixtureDeviceTest {
         compose.onNodeWithTag("team-key-approve:laptop").performScrollTo().performClick()
         awaitText(VaultCrypto.fingerprint(laptop.publicKey))
         synchronized(this) { put(recipient("laptop", "Hiro’s MacBook Air", VaultCrypto.generateDeviceKey().publicKey, "pending")) }
-        compose.onNodeWithTag("team-key-approve-confirm").performClick()
+        confirm()
         awaitText(str(R.string.team_key_request_changed))
+        shot("10-request-changed")
         assertTrue(approvals.isEmpty())
     }
 

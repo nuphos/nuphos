@@ -23,6 +23,8 @@
     <string name="team_key_decline">Decline</string>
     <string name="team_key_approve">Approve…</string>
     <string name="team_key_approve_body">Check that it shows this same fingerprint. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.\n\n%1$s</string>
+    <string name="team_key_compared">I compared it on %1$s and it matches.</string>
+    <string name="team_key_approve_permanent">You can’t undo what a device has already read. Removing it later stops future access only.</string>
     <string name="team_key_open_vault">Open Vault</string>
     <string name="team_key_this_phone">This phone</string>
     <string name="team_key_computer">Computer</string>
