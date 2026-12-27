@@ -3,12 +3,11 @@ import { setTimeout } from 'node:timers/promises'
 import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
 import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
-import { getMyTeams, getTeamMembers } from '@/lib/identity'
+import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
-import { deviceAccess, deviceOwner, revokeBoxStreams } from './box-access'
+import { deviceOwner, revokeBoxStreams } from './box-access'
 import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
-import { getAgentDevice } from './store'
 
 import type { AgentDevice } from './store'
 import type { AgentConversation } from '@/lib/agent/db/shared'
@@ -55,58 +54,26 @@ export async function stopTeamTurns(teamId: string): Promise<void> {
   ])
 }
 
-/**
- * A computer that was offline missed the cancel, so it is sent again when it connects: to the
- * turns on it of everyone who may no longer use it, or whose team is gone.
- */
-export async function stopRevokedTurns(userId: string, deviceId: string): Promise<void> {
-  const device = await getAgentDevice(userId, deviceId)
-
-  if (!device) return
-  const held = await agentConversations()
-    .find({ runtimeId: onComputer(device), 'claudeCodePreview.openabSessionId': { $exists: true } })
-    .toArray()
-
-  for (const teamId of new Set(held.map((conversation) => conversation.teamId))) {
-    if (!teamId) continue
-    const members = new Set((await getTeamMembers(teamId)).map((member) => member.id))
-    // A teammate's computer counts only while its owner is still in the team.
-    const shared = device.box !== undefined || members.has(device.userId)
-    const actors = held
-      .filter((conversation) => conversation.teamId === teamId)
-      .map((c) => c.claudeCodePreviewContext?.activeTurnUserId ?? c.userId)
-    const lost = [...new Set(actors)].filter(
-      (id) => !(shared && members.has(id) && deviceAccess(device, id, teamId)),
-    )
-
-    if (lost.length) await stopTurns([device], lost, teamId)
-  }
-}
-
-/** This computer's runtime id, alone or followed by an agent's own suffix. */
-function onComputer({ userId, deviceId }: AgentDevice) {
-  return { $regex: `^${localRuntimeId({ userId, deviceId, provider: 'claude-code' })}(_|$)` }
-}
-
 async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: string) {
   const members = (await getTeamMembers(teamId)).map((member) => member.id)
+  const sender = members[0]
 
+  if (!sender) {
+    logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
+
+    return
+  }
   await mapPool(devices, 4, async (device) => {
     const owner = deviceOwner(device)
     // An owner keeps their own computer, unless they are the one who left.
     const lost = actorIds.filter((id) => id !== owner || !members.includes(id))
 
     if (lost.length === 0) return
-    // A deleted team admits no one, so the cancel goes in as the computer's owner, through a
-    // team they still have.
-    const viaTeamId = members[0] ? teamId : (await getMyTeams(device.userId))[0]?.id
-    const sender = members[0] ?? device.userId
-
-    if (!viaTeamId) {
-      logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
-
-      return
-    }
+    const runtimeId = localRuntimeId({
+      userId: device.userId,
+      deviceId: device.deviceId,
+      provider: 'claude-code',
+    })
     // A turn, and what it leaves running, acts as whoever sent it; with none recorded, as the
     // conversation's owner.
     const actor = 'claudeCodePreviewContext.activeTurnUserId'
@@ -115,9 +82,10 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
       {
         teamId,
         $or: [{ [actor]: { $in: lost } }, { [actor]: { $exists: false }, userId: { $in: lost } }],
-        runtimeId: onComputer(device),
+        // This computer's id, alone or followed by an agent's own suffix.
+        runtimeId: { $regex: `^${runtimeId}(_|$)` },
       },
-      viaTeamId,
+      teamId,
       sender,
     )
   })
@@ -143,7 +111,7 @@ async function cancelTurns(
     if (!ref) return
     const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
 
-    await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId, true).catch(
+    await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId).catch(
       (error: unknown) => {
         logError(
           'agent.revoked_turns.cancel_failed',
