@@ -158,3 +158,23 @@ test('a long conversation syncs in linear time', async () => {
   expect(reads1000).toBeGreaterThan(0)
   expect(await readsToSync(2000)).toBe(reads1000)
 })
+
+test('a key shape is redacted when only a property name carries it', async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        { id: 'm1', role: 'assistant', parts: [{ type: 'tool-x', input: { [key]: 'ok' } }] },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).not.toContain(key)
+  expect(stored).toContain('[REDACTED:github-token]')
+})

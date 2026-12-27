@@ -16,7 +16,7 @@ function mapStrings(value: unknown, sealed: boolean): unknown {
 
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => [
-      key,
+      mapStrings(key, sealed) as string,
       // Ciphertext is left to the string branch, which keeps it.
       isAwsSecret(key, inner) && !(sealed && isEnvelope(inner))
         ? redactTokenShapesSync(`${key}=${inner}`).slice(key.length + 1)
@@ -30,7 +30,7 @@ const stringsIn = (value: unknown): string[] => {
 
   return value && typeof value === 'object'
     ? Object.entries(value).flatMap(([key, inner]) =>
-        isAwsSecret(key, inner) ? [`${key}=${inner}`] : stringsIn(inner),
+        isAwsSecret(key, inner) ? [`${key}=${inner}`] : [key, ...stringsIn(inner)],
       )
     : []
 }
