@@ -6,7 +6,7 @@ import { join as joinTeam } from './agent-sign-in-scenarios.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { boxRow } from './box-scenarios.ts'
 import { shootBothThemes } from './computer-settings-scenarios.ts'
-import { instaboxMachines } from './instabox-stub.ts'
+import { instaboxKill, instaboxMachines } from './instabox-stub.ts'
 import { artifacts, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
@@ -126,11 +126,15 @@ export const computerRemoveScenarios: Scenario[] = [
         name: new RegExp(`^Remove ${mac} \\(e2e-leaver-.+\\)\\?$`),
       })
       // For review: both themes, at the usual size and at the smallest window.
+      const heading = page.getByText('Team computers', { exact: true })
+      const toTop = () => heading.evaluate((element) => element.scrollIntoView({ block: 'start' }))
       const shoot = async (name: string) => {
         const usual = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 
+        await toTop()
         await shootBothThemes(page, name)
         await page.setViewportSize(SMALLEST)
+        await toTop()
         await shootBothThemes(page, `${name}-narrow`)
         await page.setViewportSize(usual)
       }
@@ -147,20 +151,34 @@ export const computerRemoveScenarios: Scenario[] = [
         .filter({ has: removeMac })
         .getByText('Former member')
         .waitFor()
-      await removeMac.scrollIntoViewIfNeeded()
-      await shoot('team-computers')
-      await deleteBox.click()
-      await confirm('Delete computer', 'team-computers-delete-box')
-      await deleteBox.waitFor({ state: 'detached' })
-      await removeMac.click()
-      await confirm('Remove computer', 'team-computers-remove')
-      await removeMac.waitFor({ state: 'detached' })
-      await until('the backend to list neither', async () => {
-        const { text } = await admin('GET', `/teams/${stack.teamId}/computers`)
+      // An error toast from an earlier scenario stays until dismissed.
+      const toast = page.getByRole('button', { name: 'Dismiss', exact: true })
 
-        return !text.includes(boxId) && !text.includes(macId)
+      await until('earlier toasts to be dismissed', async () => {
+        if (await toast.count()) await toast.first().click({ timeout: 1_000 })
+
+        return !(await toast.count())
       })
-      instaboxMachines.delete(sandboxId)
+      await shoot('team-computers')
+      instaboxKill.refuse = false
+      try {
+        await deleteBox.click()
+        await confirm('Delete computer', 'team-computers-delete-box')
+        await deleteBox.waitFor({ state: 'detached' })
+        await removeMac.click()
+        await confirm('Remove computer', 'team-computers-remove')
+        await removeMac.waitFor({ state: 'detached' })
+        await until('the backend to list neither', async () => {
+          const { text } = await admin('GET', `/teams/${stack.teamId}/computers`)
+
+          return !text.includes(boxId) && !text.includes(macId)
+        })
+        await until('its machine to be deleted', () =>
+          Promise.resolve(!instaboxMachines.has(sandboxId)),
+        )
+      } finally {
+        instaboxKill.refuse = true
+      }
       await page.getByText('Back to app', { exact: true }).click()
     },
   },
