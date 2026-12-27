@@ -163,21 +163,25 @@ export async function resolveTriggerCredentialAccess(
 export async function defaultCredentialAccess(
   teamId: string,
   userId: string,
+  byAgent?: boolean,
 ): Promise<AgentCredentialAccess> {
   const options = await getAgentCredentialOptions(teamId, userId)
 
-  return defaultCredentialAccessFromOptions(options, userId)
+  return defaultCredentialAccessFromOptions(options, userId, byAgent)
 }
 
 export function defaultCredentialAccessFromOptions(
   options: AgentCredentialOptions,
   userId: string,
+  byAgent?: boolean,
 ): AgentCredentialAccess {
-  return {
-    ...allCredentialAccessFromOptions(options, userId, true),
-    allCredentials: true,
-    allDevices: true,
-  }
+  const all = allCredentialAccessFromOptions(options, userId, true)
+
+  // One an agent makes starts without computers and custom MCP servers: those are its person's to
+  // give. It is no "All" either, which would fill both in again.
+  if (byAgent) return { ...all, deviceIds: [], mcpServerIds: [] }
+
+  return { ...all, allCredentials: true, allDevices: true }
 }
 
 export function hasCredentialOptions(options: AgentCredentialOptions): boolean {

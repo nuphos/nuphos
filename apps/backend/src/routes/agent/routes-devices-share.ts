@@ -8,11 +8,11 @@ import {
   memberAccess,
   requireDeviceAccess,
   requireDeviceOwner,
-  revokeBoxStreams,
 } from '@/lib/agent/devices/box-access'
 import { setTeamUse, teamGrant, teamUse } from '@/lib/agent/devices/device-grants'
 import { dropShareTrusts, listShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { LOCAL_SHARE_LEVELS } from '@/lib/agent/devices/local-share-types'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
@@ -57,7 +57,7 @@ const defaultDependencies: DeviceShareRouteDependencies = {
   isMember: isActiveTeamMember,
   teamMembers: (teamId) => getTeamMembers(teamId),
   setUse: setTeamUse,
-  revokeStreams: revokeBoxStreams,
+  revokeStreams: revokeComputerUse,
   listTrusts: listShareTrusts,
   dropTrusts: dropShareTrusts,
 }

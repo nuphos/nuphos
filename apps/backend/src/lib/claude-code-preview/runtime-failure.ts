@@ -42,14 +42,15 @@ function nuphosToolsStartMessage(error: unknown): string | undefined {
   return undefined
 }
 
+const promptTooLarge = (error: OpenAbRpcError) =>
+  error.kind ? error.kind === 'prompt_too_large' : PROMPT_TOO_LARGE.test(error.message)
+
 function runtimeFailureCode(error: unknown): keyof typeof RUNTIME_FAILURES | undefined {
   const messages = typeof error === 'string' ? [error] : []
 
   for (let cause = error; cause instanceof Error; cause = cause.cause) messages.push(cause.message)
   if (messages.some((message) => DISK_FULL.test(message))) return RUNTIME_DISK_FULL_CODE
-  if (error instanceof OpenAbRpcError && PROMPT_TOO_LARGE.test(error.message)) {
-    return MESSAGE_TOO_LARGE_CODE
-  }
+  if (error instanceof OpenAbRpcError && promptTooLarge(error)) return MESSAGE_TOO_LARGE_CODE
   if (error instanceof OpenAbRpcError && BARE_INTERNAL_ERROR.test(error.message.trim())) {
     return RUNTIME_INTERNAL_ERROR_CODE
   }

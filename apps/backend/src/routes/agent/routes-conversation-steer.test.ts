@@ -109,6 +109,18 @@ test('a waiting decision answer steered in resolves its request', async () => {
   expect(pulled).toEqual([{ id: 'decision-1' }])
 })
 
+test('a task or agent token cannot steer in a person’s waiting answer', async () => {
+  waiting = [
+    { id: 'q1', source: 'app', actorUserId: userId, chat: { decisionReplyTo: 'decision-1' } },
+  ]
+  fromAgent = true
+  const res = await steer({ text: 'no', queuedId: 'q1' })
+
+  expect(res.status).toBe(403)
+  expect(pulled).toEqual([])
+  expect(removed).toEqual([])
+})
+
 test('a waiting message that answers nothing resolves no request', async () => {
   waiting = [{ id: 'q1', source: 'app', actorUserId: userId }]
   const res = await steer({ text: 'also this', queuedId: 'q1' })

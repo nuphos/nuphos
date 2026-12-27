@@ -9,6 +9,8 @@
     "./tailwind": "./src/tailwind.mjs"
   },
   "scripts": {
+    "generate": "node src/generate.mjs",
+    "check": "node src/generate.mjs --check",
     "test": "node --test src/*.test.mjs"
   }
 }

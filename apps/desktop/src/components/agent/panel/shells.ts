@@ -1,3 +1,4 @@
+import type { LiveToolOutput } from '../../../lib/liveToolOutput'
 import type { RuntimeExecution } from '../../../lib/runtimeExecution'
 import type { SessionDesktop, SessionDesktops } from '../../../lib/sessionDesktops'
 
@@ -10,11 +11,22 @@ export type ShellEntry = {
   task?: boolean
 }
 
+function liveOutputText(live: LiveToolOutput | undefined): string {
+  if (!live) return ''
+
+  return [live.stdout, live.stderr].filter(Boolean).join('\n')
+}
+
 /**
  * Work still running in the latest runtime snapshot: terminals, then background
- * tasks that are not a terminal already listed, in wire order.
+ * tasks that are not a terminal already listed, in wire order. Live output comes
+ * from ephemeral SSE `tool-output-delta` frames, falling back to `terminal.output`
+ * for older runtimes that still populate it.
  */
-export function shellsFromRuntimeState(snapshot: RuntimeExecution | undefined): ShellEntry[] {
+export function shellsFromRuntimeState(
+  snapshot: RuntimeExecution | undefined,
+  liveOutputs?: ReadonlyMap<string, LiveToolOutput>,
+): ShellEntry[] {
   const shells = (snapshot?.tools ?? []).flatMap((tool) =>
     tool.terminal?.status === 'running'
       ? [
@@ -22,7 +34,7 @@ export function shellsFromRuntimeState(snapshot: RuntimeExecution | undefined): 
             id: tool.id,
             terminalId: tool.terminal.terminalId,
             command: tool.terminal.command ?? '',
-            output: tool.terminal.output ?? '',
+            output: liveOutputText(liveOutputs?.get(tool.id)) || (tool.terminal.output ?? ''),
           },
         ]
       : [],

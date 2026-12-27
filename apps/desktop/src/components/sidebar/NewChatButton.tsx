@@ -1,4 +1,4 @@
-import { Bot, LayoutTemplate, Plus, Upload, Users } from 'lucide-react'
+import { Bot, Globe, LayoutTemplate, Plus, Upload, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { api } from '../../api'
@@ -24,6 +24,7 @@ import { toast } from '../ui/toast'
 
 import { BotStartIntro } from './BotStartIntro'
 import { NewGroupChatDialog } from './NewGroupChatDialog'
+import { PublicBotsDialog } from './PublicBotsDialog'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotPersona } from '../agent/BotPersonaField'
@@ -46,6 +47,7 @@ export function NewChatButton({
   const [connecting, setConnecting] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
+  const [publicOpen, setPublicOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [template, setTemplate] = useState<{ id: string; version: string } | null>(null)
   const created = (sessionId: string) => {
@@ -80,6 +82,9 @@ export function NewChatButton({
             </MenuItem>
             <MenuItem icon={<Users className="size-3.5" />} onClick={() => setGroupOpen(true)}>
               {t('New Group Chat')}
+            </MenuItem>
+            <MenuItem icon={<Globe className="size-3.5" />} onClick={() => setPublicOpen(true)}>
+              {t('Add a public Bot')}
             </MenuItem>
             {/* The other ways to make a Bot, here rather than inside the New Bot form. */}
             <MenuItem
@@ -135,6 +140,17 @@ export function NewChatButton({
           onClose={() => setGroupOpen(false)}
           onCreated={(sessionId) => {
             setGroupOpen(false)
+            onCreated(sessionId)
+          }}
+        />
+      )}
+      {publicOpen && (
+        <PublicBotsDialog
+          teamId={teamId}
+          title={t('Add a public Bot')}
+          onClose={() => setPublicOpen(false)}
+          onOpened={(sessionId) => {
+            setPublicOpen(false)
             onCreated(sessionId)
           }}
         />

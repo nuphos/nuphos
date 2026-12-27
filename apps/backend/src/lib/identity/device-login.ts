@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
-import { getNuphosUserById, getTeamMembership } from '@/lib/identity'
+import { getNuphosUserForCredential, getTeamMembership } from '@/lib/identity'
 import { mintCliToken } from '@/lib/identity/cli-tokens'
 import { generateOpaqueToken, hashToken } from '@/lib/oauth/tokens'
 
@@ -39,6 +39,8 @@ export type DeviceLoginDoc = {
     teamId?: string
     name: string
     avatarUrl?: string
+    /** When the approver's own sign-in was checked. */
+    signedInAt?: Date
   }
 }
 
@@ -145,6 +147,7 @@ export async function decideDeviceLogin(
   rawUserCode: unknown,
   user: NuphosUser,
   decision: DeviceDecision,
+  signedInAt = new Date(),
 ) {
   const code = normalizeUserCode(rawUserCode)
 
@@ -167,7 +170,9 @@ export async function decideDeviceLogin(
           }
   const updated = await deviceLogins().findOneAndUpdate(
     { userCodeHash: hashToken(code), status: 'pending', expiresAt: { $gt: new Date() } },
-    approval ? { $set: { status: 'approved', approval } } : { $set: { status: 'denied' } },
+    approval
+      ? { $set: { status: 'approved', approval: { ...approval, signedInAt } } }
+      : { $set: { status: 'denied' } },
     { returnDocument: 'after' },
   )
 
@@ -213,10 +218,13 @@ export async function pollDeviceLogin(deviceCode: unknown): Promise<DevicePollRe
   const approval = consumed?.approval
 
   if (!approval) return { status: 'expired' }
-  const user = await getNuphosUserById(approval.userId)
+  // An approval stored without the time is dated by the request it answered.
+  const signedInAt = approval.signedInAt ?? consumed.createdAt
+  const user = await getNuphosUserForCredential(approval.userId, signedInAt)
 
   if (!user) return { status: 'expired' }
   const { token, principal } = await mintCliToken({
+    signedInAt,
     kind: approval.kind,
     userId: approval.userId,
     ...(approval.kind === 'agent' ? { teamId: approval.teamId } : {}),
