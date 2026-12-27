@@ -1142,6 +1142,23 @@ describe('reading a channel', () => {
     expect(message!.metadata.channelPost).toBeUndefined()
   })
 
+  test('a sealed post, and a quote of one, name the chat that opens them for an agent', async () => {
+    const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+    await say(sealed)
+    await say('plain words')
+    await say(`mine ${sealed}`, { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+    const named = `sealed-for:${(await channel()).sessionId}:${sealed}`
+
+    expect(messages.map(({ text }) => text.split('\n')[1])).toEqual([
+      named,
+      'plain words',
+      `mine ${named}`,
+    ])
+    expect(messages[2]!.replyTo).toContain(`Owner: ${named}`)
+  })
+
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
     await say(`deploy ${'x'.repeat(300)}`)
     const quote = await replyQuote(await channel(), 'm1')
