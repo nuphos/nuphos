@@ -81,13 +81,16 @@ Authorization: Bearer <your Nuphos token>
 
 你透過登入授權的應用程式會以你的身分運作。它能代你回答問題、核准動作，也能啟動執行前不需詢問的任務。
 
+- 它啟動的新任務預設為[完整存取](/zh-Hant/security/auto-mode)（除非另外指定），執行指令前不會詢問。在你的 Bot 底下啟動的任務，則沿用該 Bot 的權限模式。
+- 它能回答任務提出的問題，包括破壞性或高風險變更的[核准](/zh-Hant/use/approvals)。
+
+改用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)連線的用戶端不會代你回答問題或核准操作。
+
 你的 AI 工具透過 Nuphos 所做的一切，都是以你的身分進行：
 
 - 它只看得到你所屬的團隊，以及你能開啟的任務。
 - 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
 - 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
-- 它啟動的新任務預設為[完整存取](/zh-Hant/security/auto-mode)（除非另外指定），執行指令前不會詢問。在你的 Bot 底下啟動的任務，則沿用該 Bot 的權限模式。
-- 它能回答任務提出的問題，包括破壞性或高風險變更的[核准](/zh-Hant/use/approvals)。
 
 屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。
 
