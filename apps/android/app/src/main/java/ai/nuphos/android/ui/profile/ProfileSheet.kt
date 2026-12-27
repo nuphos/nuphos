@@ -91,10 +91,9 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
         PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
             ProfileContent(
                 whatsNew = if (offersWhatsNew) ({
-                    val title = stringResource(R.string.whats_new_title)
-                    ProfileAction(title, disclosure = true, icon = R.drawable.composer_lucide_sparkles, unread = whatsNew.unread,
-                        spokenLabel = if (whatsNew.unread) stringResource(R.string.whats_new_unread) else title,
-                        onClick = { showingWhatsNew = true }, modifier = Modifier.testTag("account-whats-new"))
+                    ai.nuphos.android.ui.components.DisclosureCard(stringResource(R.string.whats_new_title), R.drawable.composer_lucide_sparkles,
+                        onClick = { showingWhatsNew = true }, modifier = Modifier.testTag("account-whats-new"),
+                        unreadLabel = if (whatsNew.unread) stringResource(R.string.whats_new_unread) else null)
                 }) else null,
                 canWithdraw = auth.aiAllowed,
                 consentBusy = auth.consentBusy,
@@ -247,7 +246,7 @@ internal fun ProfileContent(
             Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
-            if (whatsNew != null) Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) { whatsNew() }
+            whatsNew?.invoke()
             if (teamSection != null) ProfileGroup(stringResource(R.string.profile_workspace)) { teamSection() }
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
@@ -352,9 +351,6 @@ private fun ProfileAction(
     modifier: Modifier = Modifier,
     /** In place of [icon]: a 24dp mark, such as a team's avatar, whose label lines up with the icon rows'. */
     leading: (@Composable () -> Unit)? = null,
-    unread: Boolean = false,
-    /** What a screen reader says for [label], which the dot of [unread] alone doesn't. */
-    spokenLabel: String = label,
     onClick: () -> Unit,
 ) {
     TextButton(
@@ -374,14 +370,12 @@ private fun ProfileAction(
                 modifier = Modifier.padding(start = 4.dp, end = 20.dp).size(16.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge,
-                    modifier = if (spokenLabel == label) Modifier else Modifier.semantics { contentDescription = spokenLabel })
+                Text(label, style = MaterialTheme.typography.bodyLarge)
                 subtitle?.takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            if (unread) ai.nuphos.android.ui.components.UnreadDot(Modifier.padding(start = 8.dp).testTag("profile-unread-$label"))
             if (disclosure) Icon(
                 painterResource(R.drawable.chats_lucide_chevron_right),
                 contentDescription = null,
