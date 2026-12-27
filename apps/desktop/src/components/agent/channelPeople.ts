@@ -75,7 +75,7 @@ export function teammateBots(
           id: bot.sessionId,
           name: `${bot.name} · ${member.name}`,
           email: member.email,
-          agent: { avatar: bot.avatar },
+          agent: { avatar: bot.avatar, teammate: true },
         })),
     )
 }

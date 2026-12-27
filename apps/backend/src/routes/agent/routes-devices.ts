@@ -7,12 +7,7 @@ import {
   decodeAuditCursor,
   listDeviceExecAudit,
 } from '@/lib/agent/devices/audit'
-import {
-  deviceAccessDeps,
-  deviceOwner,
-  requireDeviceAccess,
-  revokeBoxStreams,
-} from '@/lib/agent/devices/box-access'
+import { deviceAccessDeps, deviceOwner, requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { deleteBox } from '@/lib/agent/devices/box-delete'
 import {
   boxBackendUrl,
@@ -35,6 +30,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { forgetDeviceShares } from '@/lib/agent/devices/local-share-revoke'
 import { isDevicePresent } from '@/lib/agent/devices/presence'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import {
   deleteAgentDevice,
   getAgentDevice,
@@ -92,7 +88,7 @@ export type AgentDeviceRouteDependencies = {
   access: DeviceAccessDeps
   setTeamUse: typeof setTeamUse
   teamMembers: (teamId: string) => Promise<{ id: string; role: string }[]>
-  revokeStreams: (devices: AgentDevice[], actorIds: string[]) => Promise<void>
+  revokeStreams: (devices: AgentDevice[], actorIds: string[], teamId?: string) => Promise<void>
   readMetrics: typeof readBoxMetrics
   upsertAgentDevice: (userId: string, device: AgentDeviceRegistration) => Promise<void>
   getAgentDevice: (userId: string, deviceId: string) => Promise<AgentDevice | null>
@@ -120,7 +116,7 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
   access: deviceAccessDeps,
   setTeamUse,
   teamMembers: (teamId) => getTeamMembers(teamId),
-  revokeStreams: revokeBoxStreams,
+  revokeStreams: revokeComputerUse,
   readMetrics: (userId, deviceId, demand) => readBoxMetrics(userId, deviceId, demand),
   upsertAgentDevice,
   getAgentDevice,
