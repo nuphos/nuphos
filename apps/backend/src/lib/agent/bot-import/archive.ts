@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { inflateRawSync } from 'node:zlib'
+import { setImmediate } from 'node:timers/promises'
+import { crc32, inflateRawSync } from 'node:zlib'
 
 import { findSecrets } from '@/lib/secrets/scan'
 
@@ -30,17 +31,6 @@ const secretBearing = () => invalid('secret-bearing content; remove credentials 
 
 /** Checks text now for keyed values and queues it for the async key-shape scan. */
 type Check = (text: string, prose?: boolean) => void
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff
-
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
-  }
-
-  return (crc ^ 0xffffffff) >>> 0
-}
 
 function endOffset(bytes: Buffer): number {
   for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
@@ -243,6 +233,8 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   for (const entry of directory) {
     if (entry.name === 'manifest.json') continue
+    // Inflating and checking an entry is synchronous: let other requests run between entries.
+    await setImmediate()
     const data = decodeEntry(bytes, entry, payloads)
 
     checkAsset(entry.name, data, avatars, checkSecret)
@@ -260,7 +252,11 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
   }
   outside.push(new TextDecoder().decode(bytes.subarray(from)))
   queued.push(outside.join('\n'))
-  for (const text of queued) if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  for (const text of queued) {
+    // A short text resolves in microtasks alone, so thousands of them would never yield.
+    await setImmediate()
+    if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  }
 
   return {
     digest: createHash('sha256').update(bytes).digest('hex'),

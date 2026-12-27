@@ -108,6 +108,26 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(new Uint8Array(100_000_000))).rejects.not.toThrow('upload limit')
   })
 
+  test('lets other work run between the entries of a large bundle', async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `notes/${index}.md`)
+    const value = manifest()
+    const bot = { ...value.bots[0], files: names.map((path) => ({ path, destination: path })) }
+    const files = names.map((path): [string, string] => [path, 'Weekly notes.'])
+    let turns = 0
+    let parsing = true
+    const tick = () => {
+      turns++
+      if (parsing) setImmediate(tick)
+    }
+
+    setImmediate(tick)
+    await readBotBundle(bundle(files, { ...value, bots: [bot] }))
+    parsing = false
+
+    // One turn per entry while inflating, and one per scanned name and content.
+    expect(turns).toBeGreaterThanOrEqual(names.length * 3)
+  })
+
   test('rejects links, encrypted archives and normalized duplicate paths', async () => {
     const files: [string, string][] = [['manifest.json', JSON.stringify(manifest())]]
 
