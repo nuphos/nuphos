@@ -25,6 +25,7 @@ import ai.nuphos.android.ui.theme.NuphosTheme
 import ai.nuphos.android.vault.TeamKeyAccess
 import ai.nuphos.android.vault.TeamKeyRequestChanged
 import ai.nuphos.android.vault.TeamKeyUnusable
+import ai.nuphos.android.vault.VaultDeviceId
 import ai.nuphos.android.vault.VaultKeys
 import ai.nuphos.android.vault.approveTeamKeyRequest
 import ai.nuphos.android.vault.teamKeyAccess
@@ -57,9 +58,12 @@ import kotlinx.coroutines.launch
 /** How often an open page looks for an approval or a new request. */
 private const val REFRESH_MS = 10_000L
 
-private data class Loaded(val key: TeamKeyState, val devices: List<VaultDevice>, val members: List<TeamMember>, val deviceId: String?) {
-    val access = teamKeyAccess(key, devices, deviceId)
-    val mine = key.recipients.firstOrNull { it.deviceId == deviceId }
+private data class Loaded(val key: TeamKeyState, val devices: List<VaultDevice>, val members: List<TeamMember>, val device: VaultDeviceId?) {
+    val access = teamKeyAccess(key, devices, device?.deviceId)
+    val mine = key.recipients.firstOrNull { it.deviceId == device?.deviceId }
+
+    /** This phone's comes from the key it holds, not from the list. */
+    fun fingerprint(r: TeamKeyRecipient) = fingerprintOf(if (r == mine && device != null) device.publicKey else r.publicKey)
 }
 
 /**
@@ -98,7 +102,7 @@ fun TeamKeyPage(
                 val members = async {
                     try { readMembers(token) } catch (e: CancellationException) { throw e } catch (_: Exception) { loaded?.members.orEmpty() }
                 }
-                Loaded(key.await(), devices.await(), members.await(), keys.device()?.deviceId)
+                Loaded(key.await(), devices.await(), members.await(), keys.device())
             }
             failed = false
         } catch (e: CancellationException) { throw e
@@ -149,7 +153,7 @@ fun TeamKeyPage(
             } else {
                 ThisPhone(now, busy, team.isAdministrator,
                     onVault = { showingVault = true },
-                    onRequest = { run { api.requestTeamKey(team.id, checkNotNull(now.deviceId)) } },
+                    onRequest = { run { api.requestTeamKey(team.id, checkNotNull(now.device).deviceId) } },
                     onRemove = { id -> run { api.removeTeamKey(team.id, id) } })
                 if (now.key.rotationRequired) Card {
                     Headline(stringResource(R.string.team_key_rotate), color = NuphosTheme.colors.warning)
@@ -218,7 +222,7 @@ private fun ThisPhone(now: Loaded, busy: Boolean, admin: Boolean, onVault: () ->
             Headline(stringResource(title))
             body?.let { Note(stringResource(it)) }
             val mine = now.mine
-            if (now.access == TeamKeyAccess.Waiting && mine != null) Fingerprint(mine)
+            if (now.access == TeamKeyAccess.Waiting && mine != null) Fingerprint(now.fingerprint(mine))
             val action = Modifier.padding(top = 8.dp).fillMaxWidth()
             when (now.access) {
                 TeamKeyAccess.NeedsVault -> NuphosButton(stringResource(R.string.team_key_open_vault), onVault, action, enabled = !busy)
@@ -276,7 +280,7 @@ private fun RecipientRow(now: Loaded, r: TeamKeyRecipient, first: Boolean, last:
             else if (r.computer) NuphosBadge(stringResource(R.string.team_key_computer), NuphosTheme.colors.textSecondary)
         }
         Note(now.members.firstOrNull { it.id == r.userId }?.displayName ?: stringResource(R.string.team_key_unknown_member))
-        Fingerprint(r)
+        Fingerprint(now.fingerprint(r))
         below()
     }
 }
@@ -300,5 +304,5 @@ private fun Problem(text: String, modifier: Modifier = Modifier) =
     BasicText(text, modifier.padding(horizontal = GroupedList.margin + 4.dp), IosText.subheadline.copy(color = NuphosTheme.colors.danger))
 
 @Composable
-private fun Fingerprint(r: TeamKeyRecipient) =
-    BasicText(fingerprintOf(r.publicKey), style = IosText.subheadline.copy(color = NuphosTheme.colors.textPrimary, fontFamily = FontFamily.Monospace))
+private fun Fingerprint(text: String) =
+    BasicText(text, style = IosText.subheadline.copy(color = NuphosTheme.colors.textPrimary, fontFamily = FontFamily.Monospace))
