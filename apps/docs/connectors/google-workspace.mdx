@@ -95,6 +95,12 @@ Composio connection pause. A grant made through a client only works with the cli
 issued it. Adding a client when your team had none keeps existing Composio
 connections; members move to your client the next time they reconnect.
 
+Each member's access is revoked at Google before the client changes. If Google
+can't confirm a revocation, for example during an outage, the change fails
+and the client stays as it was, so you can save or remove again to retry. If another
+admin changed the client while you were saving, you're asked to reload and try
+again.
+
 If you belong to several Nuphos teams, you connect separately in each team.
 
 ## External apps
@@ -154,6 +160,8 @@ A Task asks before it sends mail, shares a file, or moves anything to the
 trash. To remove one connection, click **Disconnect** next to the account
 for that service. With your team's own OAuth client, Google revokes the grant
 only when you disconnect the last Google service for that account in this team.
+If Google can't confirm the revocation, the connection stays and you can
+disconnect again to retry.
 
 <Note>
   With Composio or your team's own Google OAuth client, you can connect multiple Google

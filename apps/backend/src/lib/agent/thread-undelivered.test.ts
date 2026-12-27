@@ -57,7 +57,6 @@ const runs: Parameters<TurnRunner['runAgentForTrigger']>[0][] = []
 
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 useConversationChatRoute({
   resolveConversationChatRuntime: async () => {
@@ -371,7 +370,7 @@ test('a notice that does not run is not reported back', async () => {
     { ...base, sessionId: 'target' },
     'Your message to thread other did not run.',
     'agent.resource',
-    systemSender('nuphos', 'Nuphos'),
+    systemSender({ kind: 'nuphos' }, 'Nuphos'),
   )
 
   await expect(run).rejects.toThrow('Thread run failed')
@@ -386,7 +385,7 @@ test('an answer its offline agent never gets waits for it, and the question stay
       renderedText: 'Your question (requestId q1) was answered from the Inbox.',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender('nuphos:decision', 'Nuphos'),
+      metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
     }),
     offlineSince: new Date(Date.now() - 61_000).toISOString(),
     answers: {
@@ -431,7 +430,7 @@ test('an answer that can never run reopens the question with one plain line', as
     { ...base, sessionId: 'target' },
     'Your question (requestId q2) was answered from the Inbox.',
     'agent.resource',
-    systemSender('nuphos:decision', 'Nuphos'),
+    systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
   )
 
   await expect(run).rejects.toThrow('something broke')

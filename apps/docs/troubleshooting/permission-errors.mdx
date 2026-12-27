@@ -48,7 +48,7 @@ Every member has one team role (**Admin** is shown as **Administrator** in
   uptime monitors, edit Boards, create or edit team Skills, write team memory
   and team Instructions, and create Triggers.
 - **A Viewer can't:** change connections, Dashboards or settings; receive
-  cloud credentials, kubeconfigs or GitHub or GitLab tokens; write team
+  cloud credentials, kubeconfigs or the token of a GitHub or GitLab connection; write team
   memory, team Skills or team Instructions; or create a Trigger.
 
 New members join as **Editor** unless the invite picks another role.
@@ -94,11 +94,12 @@ Each connection is either a personal connector or a shared connector.
   it.
 - A **shared connector** can be used by every team member except Viewers,
   Admins included.
-- A Viewer can use a non-cloud
-  connection that is personal to them (never a shared one, and never GitHub
-  or GitLab), and use their own personal accounts.
-  A Viewer never receives cloud credentials, kubeconfigs, or GitHub or
-  GitLab tokens.
+- A Viewer can use a non-cloud connection that is personal to them (never a
+  shared one), and use their own personal accounts.
+  A Viewer never receives cloud credentials, kubeconfigs, or the token
+  of a GitHub or GitLab connection. Through a GitHub or GitLab connector that is private
+  to them (not a personal account), an agent can read in Nuphos but can't run
+  `git`, `gh` or `glab`.
 
 In a shared **Task**, two people must both be allowed to use the connection:
 the person who sent the message and the owner of the Task. In a **Group

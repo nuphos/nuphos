@@ -12,7 +12,7 @@ import { useRelayToken } from '@/lib/test/doubles/byos-relay-token'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 type UpdateCall = {
   filter: Record<string, unknown>
@@ -121,7 +121,7 @@ function app() {
   // as callers see them rather than as raw 500s.
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM)
+    c.set('teamId', TEAM as VerifiedTeamId)
     c.set('userId', USER)
     await next()
   })

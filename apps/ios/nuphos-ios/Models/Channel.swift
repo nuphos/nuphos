@@ -12,7 +12,19 @@ struct ChannelAgent: Decodable, Equatable, Identifiable, Sendable {
     var avatarBackground: String? = nil
     /// Whether it can reply now, as the server works it out; nil from a server without it.
     var presence: BotPresence? = nil
+    /// Its turn that answers this chat, which the server tells every member with none of the
+    /// turn's words (#8055); nil when no turn does, or from a server without it.
+    var runtimeState: JSONValue? = nil
     var id: String { sessionId }
+
+    /// Whether a line in the chat says it is at work. `own` is this device's reading of its
+    /// runtime, which only those who can open its Task have; it wins over the chat's listing
+    /// (Desktop's `stateIn`). A turn held on a question or a tool approval shows no line: its
+    /// card answers it.
+    func working(in channelId: String, own: RuntimeObservation?) -> Bool {
+        guard let turn = own ?? runtimeState.map({ RuntimeObservation(snapshot: $0, observedAt: 0) }) else { return false }
+        return turn.typing(in: channelId) && !turn.holdsRequest
+    }
 }
 
 /// Whether a Bot can reply now (`presence`), read as Desktop and Android read it.

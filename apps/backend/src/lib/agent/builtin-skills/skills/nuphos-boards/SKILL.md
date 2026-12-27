@@ -47,7 +47,8 @@ board.onTheme((theme) => {})               // 'light' or 'dark'; each returns an
 - A rejected call is an `Error` with a `code`: `invalid_request` for a bad argument, `rate_limited` after 60 writes in a minute, `not_found`, `board_item_conflict` when `version` is stale (re-read, merge, retry), or the server's own error code, such as `board_item_limit`.
 - The server enforces these limits: an item's data fits in 16 KiB and a Board holds up to 200 items. Board HTML is at most 500,000 characters.
 - Timing: calls made at load wait until the host connects. On Desktop `board.id` and `board.theme` start as `null` and `'light'` and take their real values only after the page's `load` event, so render from `await board.items.list()` and read `id` and `theme` after it resolves. iOS sets them up front. `onChange` and `onTheme` report only later changes, never the initial state. The theme is mirrored in `document.documentElement.dataset.theme`. A call can also reject with `bridge_unavailable` on iOS.
-- The page's CSP allows inline scripts and styles and `data:` or `blob:` images and fonts only. Forms, popups, frames and navigation are blocked.
+- The page's CSP allows inline scripts and styles and `data:` or `blob:` images and fonts only. Forms, frames and navigation are blocked.
+- The page cannot open a window itself. On Desktop, an `http(s)` link the viewer clicks, `target="_blank"` included, or `window.open(url)` called from that click opens in their browser. `window.open` always returns `null`, so do not treat `null` as a failure or add a copy-the-link fallback.
 
 ## Runners
 

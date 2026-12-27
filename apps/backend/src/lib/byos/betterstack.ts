@@ -38,7 +38,9 @@ export {
 } from './betterstack-telemetry'
 
 export async function verifyBetterStackUptimeToken(handle: BetterStackUptimeHandle): Promise<void> {
-  await listBetterStackMonitors(handle, { perPage: 1 })
+  // One record proves the token works. The list function follows every page and
+  // fails past its page limit, which a large account reaches at one per page.
+  await betterStackRequest(UPTIME_API, handle.uptimeApiToken, '/monitors?page=1&per_page=1')
 }
 
 export async function listBetterStackMonitors(

@@ -16,44 +16,87 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { SidebarTeamSwitcher } = await import('./header')
+Reflect.set(dom, 'api', { authListAccounts: async () => [] })
+
+const { SidebarUserEntry } = await import('./header')
 const { createRoot } = await import('react-dom/client')
 
-test('workspace menu opens computer management directly above the unchanged settings entries', async () => {
+async function openAvatarMenu(props: Record<string, unknown>) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(SidebarUserEntry, {
+        compact: true,
+        user: { name: 'Richard', email: 'richard@example.com' },
+        onLogout: () => {},
+        ...props,
+      } as never),
+    ),
+  )
+  await act(async () => {
+    container.querySelector('button')!.click()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+
+  return { root, items: [...dom.document.querySelectorAll('[role="menuitem"]')] }
+}
+
+const label = (item: Element) =>
+  item.textContent?.trim().replace(/^(Computers & runtimes|Team settings).*/, '$1')
+
+test('avatar menu leads with the team switcher, then computers, settings, preferences', async () => {
   const actions: string[] = []
+  const { root, items } = await openAvatarMenu({
+    teamSegment: { label: 'Example workspace' },
+    onOpenComputers: () => actions.push('computers'),
+    onOpenTeamSettings: () => actions.push('settings'),
+    onOpenMyPreferences: () => actions.push('preferences'),
+  })
 
   try {
-    await act(() =>
-      root.render(
-        createElement(SidebarTeamSwitcher, {
-          loading: false,
-          teamSegment: { label: 'Example workspace' },
-          onOpenComputers: () => actions.push('computers'),
-          onOpenSettings: () => actions.push('settings'),
-          onOpenMyPreferences: () => actions.push('preferences'),
-        }),
-      ),
-    )
-    await act(async () => {
-      container.querySelector('button')!.click()
-      await new Promise((resolve) => setTimeout(resolve, 30))
-    })
-    const items = [...dom.document.querySelectorAll('[role="menuitem"]')]
+    const team = items.map(label)
 
-    assert.deepEqual(
-      items.map((item) =>
-        item.textContent?.trim().replace(/^(Computers & runtimes|Team settings).*/, '$1'),
-      ),
-      ['Computers & runtimes', 'Team settings', 'My preferences', 'Switch team'],
-    )
-    for (const item of items) assert.ok(item.querySelector('svg'))
-    assert.ok(items[0]?.querySelector('kbd'))
-    await act(() => (items[0] as unknown as HTMLElement).click())
+    assert.deepEqual(team.slice(0, 4), [
+      'Example workspace',
+      'Computers & runtimes',
+      'Team settings',
+      'My preferences',
+    ])
+    assert.ok(items[1]?.querySelector('kbd'))
+    assert.ok(items[2]?.querySelector('kbd'))
+    await act(() => (items[1] as unknown as HTMLElement).click())
     assert.deepEqual(actions, ['computers'])
+  } finally {
+    await act(() => root.unmount())
+  }
+})
+
+test('avatar menu without a team only offers create or join', async () => {
+  const { root, items } = await openAvatarMenu({ onCreateTeam: () => {} })
+
+  try {
+    assert.equal(label(items[0]!), 'Create or join team')
+    assert.ok(!items.some((item) => /Team settings|Computers/.test(item.textContent ?? '')))
+  } finally {
+    await act(() => root.unmount())
+  }
+})
+
+test('avatar menu shows an inert skeleton in the team row while teams load and keeps the other entries', async () => {
+  const { root, items } = await openAvatarMenu({
+    teamLoading: true,
+    onCreateTeam: () => {},
+    onOpenTeamSettings: () => {},
+  })
+
+  try {
+    assert.ok(dom.document.querySelector('[aria-busy="true"]'))
+    assert.ok(!items.some((item) => /Create or join team/.test(item.textContent ?? '')))
+    assert.ok(items.some((item) => /Team settings/.test(item.textContent ?? '')))
   } finally {
     await act(() => root.unmount())
   }

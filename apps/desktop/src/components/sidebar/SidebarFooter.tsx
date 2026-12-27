@@ -6,6 +6,8 @@ import { SidebarUserEntry } from './header'
 import { SidebarHelpMenu } from './help-menu'
 import { SidebarInvitations } from './parts'
 
+import type { BreadcrumbSegment } from '../Toolbar'
+import type { TeamMenuActions } from './avatar-team-section'
 import type { SidebarProps } from './types'
 
 type Props = { connectorsOpen: boolean; onSelect: (key: string) => void } & Pick<
@@ -17,7 +19,8 @@ type Props = { connectorsOpen: boolean; onSelect: (key: string) => void } & Pick
   | 'onAcceptInvitation'
   | 'onRejectInvitation'
   | 'onOpenShortcutsHelp'
->
+  | 'onCreateTeam'
+> & { teamSegment?: BreadcrumbSegment } & Omit<TeamMenuActions, 'onCreateTeam'>
 
 export function SidebarFooter({
   connectorsOpen,
@@ -29,6 +32,12 @@ export function SidebarFooter({
   onAcceptInvitation,
   onRejectInvitation,
   onOpenShortcutsHelp,
+  teamSegment,
+  teamLoading,
+  onOpenComputers,
+  onOpenTeamSettings,
+  onOpenMyPreferences,
+  onCreateTeam,
 }: Props) {
   return (
     <div className="flex-shrink-0 flex items-center gap-2 px-2.5 py-2">
@@ -38,6 +47,12 @@ export function SidebarFooter({
           user={user}
           onOpenUserSettings={onOpenUserSettings}
           onLogout={onLogout}
+          teamSegment={teamSegment}
+          teamLoading={teamLoading}
+          onOpenComputers={onOpenComputers}
+          onOpenTeamSettings={onOpenTeamSettings}
+          onOpenMyPreferences={onOpenMyPreferences}
+          onCreateTeam={onCreateTeam}
         />
       ) : (
         <div className="flex-1" />

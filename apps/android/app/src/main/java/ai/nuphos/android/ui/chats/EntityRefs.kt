@@ -373,7 +373,7 @@ private fun EntitySheetFrame(title: String, onDismiss: () -> Unit, footer: (@Com
  * other shows as it is now.
  */
 @Composable
-internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onLink: (String) -> Unit, onDismiss: () -> Unit) {
     val questions = remember(token, teamId) { OpenQuestions(OpenQuestions.Api(token, teamId)) }
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(questions) { true }
@@ -398,6 +398,7 @@ internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, 
                 failure = questions.failures[question.id],
                 onConnect = { connect(question) },
                 onDismiss = { reason -> questions.dismiss(question, reason, scope); onDismiss() },
+                onLink = onLink,
             )
         } else {
             Box(Modifier.fillMaxWidth().clip(NuphosRadius.card).background(IosColor.raised).border(1.dp, IosColor.separator, NuphosRadius.card)) {

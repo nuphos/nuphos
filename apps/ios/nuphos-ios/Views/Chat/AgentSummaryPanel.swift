@@ -15,6 +15,7 @@ struct AgentSummaryPanel: View {
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var questions: OpenQuestions?
     @State private var triggers: [ConversationTrigger] = []
     @State private var triggersFailed = false
@@ -196,7 +197,8 @@ struct AgentSummaryPanel: View {
                             onOpen: { selectedQuestion = nil; openQuestion(question) },
                             teamId: session.teamId, questions: questions,
                             onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } })
+                            onDismiss: { Task { await questions.dismiss(question) } },
+                            onLink: open(link:))
                             .padding()
                         }
                     }
@@ -239,6 +241,14 @@ struct AgentSummaryPanel: View {
     private func openQuestion(_ question: BotQuestion) {
         if let child = children.first(where: { $0.sessionId == question.sessionId }) { openSession(child) }
         else { close() }
+    }
+
+    /// Nuphos pages open in the app, as a conversation's links do, with the question and the summary
+    /// closed over them; anything else leaves.
+    private func open(link url: URL) {
+        guard PushNotifications.shared.open(url) else { openURL(url); return }
+        selectedQuestion = nil
+        close()
     }
 
     private func refresh(reloadSession: Bool = false) async {

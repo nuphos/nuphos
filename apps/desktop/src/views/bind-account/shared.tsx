@@ -49,7 +49,16 @@ export function Fill({ text, ...nodes }: { text: string } & Record<string, React
 // `label`, when given, is shown on the button instead of the value itself —
 // used for large/multi-line values (e.g. a policy JSON) that are rendered
 // elsewhere and just need a copy affordance.
-export function CopyableValue({ value, label }: { value: string; label?: string }) {
+export function CopyableValue({
+  value,
+  label,
+  wrap,
+}: {
+  value: string
+  label?: string
+  /** Shows the whole value on as many lines as it needs, for one the reader has to check. */
+  wrap?: boolean
+}) {
   const [copied, setCopied] = useState(false)
 
   async function copy() {
@@ -69,7 +78,9 @@ export function CopyableValue({ value, label }: { value: string; label?: string 
       title={t('Copy')}
       className="inline-flex items-center gap-1.5 max-w-full px-1.5 py-0.5 rounded bg-surface-sunken border border-line-control hover:border-line-control font-mono text-[11.5px] text-main transition-colors align-middle"
     >
-      <span className="truncate">{copied && label ? t('Copied') : (label ?? value)}</span>
+      <span className={wrap ? 'min-w-0 break-all text-left' : 'truncate'}>
+        {copied && label ? t('Copied') : (label ?? value)}
+      </span>
       <UiIcon
         size={16}
         icon={copied ? CheckIcon : CopyIcon}

@@ -97,7 +97,7 @@ function fetchCredentials() {
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentVars['agent'])
     await next()
   })
-  outer.route('/plaud-accounts/:bindingId', plaudScoped)
+  outer.route('/plaud-accounts/:bindingId', plaudScoped.mount())
 
   return outer.request(`/plaud-accounts/${bindingId.toHexString()}/credentials`)
 }

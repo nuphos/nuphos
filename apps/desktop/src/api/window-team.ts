@@ -128,7 +128,8 @@ export type WindowTeamApi = {
     runtimeId: string,
     pick: SessionConfigPick,
   ): Promise<SessionConfigState>
-  atlasRequestRuntimeUpdate(teamId: string, runtimeId: string): Promise<{ version: string }>
+  /** Updates the computer's Nuphos, or only the agent CLI `target` names. */
+  atlasRequestRuntimeUpdate(teamId: string, runtimeId: string, target?: string): Promise<unknown>
   /** `wake` resumes a paused Box: only a sign-in waiting for its agent asks for it. */
   atlasGetRuntimeInstanceStatus(
     teamId: string,

@@ -31,6 +31,10 @@ describe('fallbackTitle', () => {
     expect(fallbackTitle('compare [Image #1] with the design')).toBe('compare with the design')
   })
 
+  test('drops video tokens too', () => {
+    expect(fallbackTitle('[Video #1] why does checkout stall?')).toBe('why does checkout stall?')
+  })
+
   test('drops links before the first words', () => {
     expect(
       fallbackTitle('https://github.com/nuphos/nuphos/issues/1891 make task names readable'),

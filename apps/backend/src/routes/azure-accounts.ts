@@ -11,17 +11,21 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { assertMayBindIdentity, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { azureAccountScoped } from '@/routes/azure-accounts-scoped'
+import { azureAccountRouter } from '@/routes/azure-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AzureAccountBinding } from '@/models'
 
-export const azureAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/azure-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to add a federated credential to
 // their Entra app registration: issuer URL, this team's subject claim, and the
 // audience. Team-scoped; safe to expose.
-azureAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.azureAccounts.oidcInfo.list', (c) => {
   return c.json(azureOidcInfo(c.get('teamId')))
 })
 
@@ -50,7 +54,7 @@ export function azureAccountsView(
   }))
 }
 
-azureAccountsRoutes.get('/', async (c) => {
+router.handle('teams.azureAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -62,8 +66,8 @@ azureAccountsRoutes.get('/', async (c) => {
   })
 })
 
-azureAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.azureAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', azureConnectorSchema),
   async (c) => {
@@ -143,4 +147,6 @@ azureAccountsRoutes.post(
   },
 )
 
-azureAccountsRoutes.route('/:accountId', azureAccountScoped)
+router.include(azureAccountRouter)
+
+export const azureAccountsRoutes = router.mount()

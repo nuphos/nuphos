@@ -23,10 +23,13 @@ import { registerOauthAuthorizeRoutes } from '@/routes/oauth/authorize'
 import { registerOauthRegisterRoute } from '@/routes/oauth/register'
 import { registerOauthRevokeRoute } from '@/routes/oauth/revoke'
 import { registerOauthTokenRoute } from '@/routes/oauth/token'
+import { createRouter } from '@/routes/registry/router'
 
-export const oauthRoutes = new Hono()
+const router = createRouter('/oauth', new Hono())
 
-registerOauthRegisterRoute(oauthRoutes)
-registerOauthAuthorizeRoutes(oauthRoutes)
-registerOauthTokenRoute(oauthRoutes)
-registerOauthRevokeRoute(oauthRoutes)
+registerOauthRegisterRoute(router)
+registerOauthAuthorizeRoutes(router)
+registerOauthTokenRoute(router)
+registerOauthRevokeRoute(router)
+
+export const oauthRoutes = router.mount()

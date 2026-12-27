@@ -8,8 +8,9 @@ import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { figmaPendingOAuth } from '@/models'
 import { persistFigmaBinding } from '@/routes/figma-integrations'
+import { createRouter } from '@/routes/registry/router'
 
-export const figmaAppRoutes = new Hono()
+const router = createRouter('/figma-app', new Hono())
 
 /** The Figma account the grant belongs to, from GET /v1/me through Composio. */
 export function figmaUser(data: unknown): { id: string; handle: string; email: string | null } {
@@ -25,7 +26,7 @@ export function figmaUser(data: unknown): { id: string; handle: string; email: s
   }
 }
 
-figmaAppRoutes.get('/setup', async (c) => {
+router.handle('figmaApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, 'nuphos://figma-callback', { state, ...params })
@@ -35,9 +36,9 @@ figmaAppRoutes.get('/setup', async (c) => {
 
   if (!pending) return back({ error: 'expired_state' })
   const fail = async (error: string) => {
-    await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) =>
-      logError('figma.pending_connection_cleanup_failed', cause),
-    )
+    await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) => {
+      logError('figma.pending_connection_cleanup_failed', cause)
+    })
 
     return back({ error })
   }
@@ -77,3 +78,5 @@ figmaAppRoutes.get('/setup', async (c) => {
     return fail('figma_connection_failed')
   }
 })
+
+export const figmaAppRoutes = router.mount()

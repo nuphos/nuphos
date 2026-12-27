@@ -110,7 +110,17 @@ export async function reclaimPendingArchiveHome(
   let waiting = false
 
   for (const home of conversation.archiveHomePendingEpochs) {
-    const done = await reclaimArchivedGeneration(conversation.teamId, home, sessionId)
+    // A generation whose job fails stays queued and does not hold back the others.
+    const done = await reclaimArchivedGeneration(conversation.teamId, home, sessionId).catch(
+      (error: unknown) => {
+        logError('agent.session_home_reclaim.failed', error, {
+          session_id: sessionId,
+          epoch: home.epoch,
+        })
+
+        return false
+      },
+    )
 
     waiting ||= !done
     if (!done) continue

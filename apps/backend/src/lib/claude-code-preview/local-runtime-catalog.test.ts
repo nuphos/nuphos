@@ -243,6 +243,26 @@ describe('local runtime catalog', () => {
     })
   })
 
+  test('the endpoint names the Nuphos the computer reports running', async () => {
+    const hostOf = async (reported: Record<string, unknown>, client?: string) => {
+      presence = { ...online(), client, status: { ...online().status!, ...reported } }
+
+      return await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'control', deps)
+    }
+
+    expect(await hostOf({ app: { version: '0.180.0' } })).toMatchObject({
+      host: { app: 'desktop', version: '0.180.0' },
+    })
+    // A self-updating CLI host also reports its own version as `app`.
+    expect(await hostOf({ cliVersion: '0.41.7', app: { version: '0.41.7' } })).toMatchObject({
+      host: { app: 'cli', version: '0.41.7' },
+    })
+    expect(await hostOf({}, 'nuphos-desktop/0.119.2')).toMatchObject({
+      host: { app: 'desktop', version: '0.119.2' },
+    })
+    expect(await hostOf({})).not.toHaveProperty('host')
+  })
+
   test('each agent the computer runs is its own option with its own provider', async () => {
     presence = online(true, true)
     const listed = await listOwnLocalRuntimes('t1', 'owner', deps)

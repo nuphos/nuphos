@@ -4,7 +4,8 @@ import { t } from '../i18n/index.ts'
 // only the backend refusing the desktop (no access, a computer that cannot open
 // its screen) stops the loop, and so does a desktop that cannot be reached at
 // all after a few tries, so a refusal the transport cannot name still ends
-// rather than spins.
+// rather than spins. A desktop that was shown and is then not found is not
+// refused: its computer may be coming back, so that counts as a failed try.
 
 export type DesktopStop = 'denied' | 'offline' | 'unreachable'
 
@@ -27,12 +28,12 @@ export function refusalMessage(status: number | undefined): string | undefined {
 }
 
 /**
- * Connects; reports the connection opening and closing, with what the backend said
- * when it refused, and returns how to drop it.
+ * Connects; reports the connection opening and closing, with the status the backend
+ * answered when it refused, and returns how to drop it.
  */
 export type DesktopAttach = (events: {
   opened: () => void
-  closed: (refused?: string) => void
+  closed: (refused?: number) => void
 }) => () => void
 
 type Timers = {
@@ -64,6 +65,8 @@ export function keepDesktopConnected({
 }): { stop: () => void; restart: () => void } {
   let generation = 0
   let failures = 0
+  /** Set once a connection opened since the last (re)start. */
+  let shown = false
   let detach: (() => void) | undefined
   let timer: unknown
 
@@ -101,6 +104,7 @@ export function keepDesktopConnected({
       opened: () => {
         if (run !== generation || closed) return
         openedAt = timers.now()
+        shown = true
         onPhase({ kind: 'connected' })
       },
       closed: (refused) => {
@@ -108,8 +112,12 @@ export function keepDesktopConnected({
         closed = true
         // Torn down off this call stack: the view may still be dispatching the close.
         queueMicrotask(drop)
-        if (refused) {
-          onPhase({ kind: 'stopped', reason: 'denied', message: refused })
+        // The backend forgets a computer while its tunnel is down, so a desktop that was
+        // shown answers 404 until the computer is back.
+        const message = shown && refused === 404 ? undefined : refusalMessage(refused)
+
+        if (message) {
+          onPhase({ kind: 'stopped', reason: 'denied', message })
 
           return
         }
@@ -123,6 +131,7 @@ export function keepDesktopConnected({
   const restart = () => {
     halt()
     failures = 0
+    shown = false
     onPhase({ kind: 'connecting' })
     connect(generation)
   }

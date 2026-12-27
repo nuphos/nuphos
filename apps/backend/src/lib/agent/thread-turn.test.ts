@@ -58,7 +58,6 @@ useObservability({
 })
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 const accepted = (messageId: string) => alreadyAccepted || acceptedIds.has(messageId)
 

@@ -2,12 +2,13 @@ import { MCP_SCOPE } from '@/lib/oauth/metadata'
 import { registerClient } from '@/lib/oauth/store'
 import { isAllowedRedirectUri } from '@/routes/oauth/shared'
 
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { BlankEnv } from 'hono/types'
 
 // ─── Dynamic Client Registration (RFC 7591) ─────────────────────────────────
 
-export function registerOauthRegisterRoute(oauthRoutes: Hono) {
-  oauthRoutes.post('/register', async (c) => {
+export function registerOauthRegisterRoute(router: Router<'/oauth', BlankEnv>) {
+  router.handle('oauth.register.create', async (c) => {
     const body = (await c.req.json().catch(() => null)) as {
       redirect_uris?: unknown
       client_name?: unknown

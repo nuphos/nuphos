@@ -1,3 +1,4 @@
+import type { RuntimeUpdateStatus } from './runtime-update.ts'
 import type { AgentProvider } from './runtime.ts'
 
 export type UserInfo = {
@@ -108,15 +109,6 @@ export type AtlasTeam = {
   billing?: TeamBillingSummary
   /** Free Boxes the cleanup deleted, newest last. */
   freeBoxesDeleted?: { deviceId: string; at: string }[]
-}
-
-export type RuntimeUpdateStatus = {
-  state: 'unknown' | 'current' | 'available' | 'waiting' | 'updating' | 'failed'
-  currentVersion?: string
-  latestVersion?: string
-  targetVersion?: string
-  releaseUrl: string
-  error?: string
 }
 
 export type OpenAbRuntimeStatus = {

@@ -184,7 +184,7 @@ class AntigravityProviderSignInFixtureDeviceTest {
         see("Google Cloud")
         pick("Google Cloud", input("Google Cloud project ID", "my-project"))
         see("Google Cloud project ID")
-        answer("acme-fictional-project", input("Location", "global, or a region such as us-central1"))
+        answer("acme-fictional-project", input("Location", "global, us, or eu"))
         see("Location")
         answer("global", input("Service account key (JSON on one line)", secret = true))
         see("Service account key (JSON on one line)")

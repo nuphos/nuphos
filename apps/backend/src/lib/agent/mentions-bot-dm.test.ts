@@ -9,7 +9,9 @@ import type { AgentConversation } from './db'
 import type * as dbActual from '@/lib/db'
 
 let memory = portabilityDb()
-const nudges: unknown[] = []
+const nudges: { title?: string; body?: string }[] = []
+// Fictional.
+const KEY = `ghp_${'abcDEF123456'.repeat(3)}`
 
 useDb({ db: () => memory })
 useIdentity({
@@ -22,7 +24,7 @@ usePushNotify({
   },
 })
 
-const { notePost } = await import('./mentions')
+const { noteMentions, notePost } = await import('./mentions')
 
 const channel = (extra: Partial<AgentConversation> = {}) =>
   ({
@@ -56,4 +58,39 @@ test('a Bot posting in a Bot DM does not push its owner, a Bot posting in a grou
 
   await notePost(channel({ group: true, agentSessionIds: ['bot-a', 'bot-b'] }), post, true)
   expect(nudges).toHaveLength(1)
+})
+
+test('a push for a post shows a key redacted, one that the preview would cut too', async () => {
+  const group = channel({ group: true, agentSessionIds: ['bot-a', 'bot-b'] })
+  const say = (text: string) => notePost(group, { ...(post as object), text } as never, true)
+
+  await say(`rotated: \`${KEY}\` done`)
+  await say(`${'x '.repeat(70)}${KEY}`)
+
+  expect(nudges[0]?.body).toBe('rotated: REDACTED:github-token done')
+  expect(nudges).toHaveLength(2)
+  expect(nudges[1]?.body).not.toContain('ghp_')
+})
+
+test('a mention push shows a key redacted, one that the preview would cut too', async () => {
+  const chat = channel({ kind: undefined })
+  const mention = (text: string) =>
+    noteMentions(chat, {
+      id: 'message',
+      text,
+      metadata: {
+        version: 1,
+        sender: { type: 'user', id: 'teammate', displayName: 'Teammate' },
+        source: 'nuphos',
+        sentAt: new Date().toISOString(),
+        mentions: [{ id: 'owner', displayName: 'Owner' }],
+      },
+    } as never)
+
+  await mention(`the key is ${KEY} ok`)
+  await mention(`${'x'.repeat(160)} ${KEY}`)
+
+  expect(nudges[0]?.body).toBe('the key is [REDACTED:github-token] ok')
+  expect(nudges).toHaveLength(2)
+  expect(nudges[1]?.body).not.toContain('ghp_')
 })

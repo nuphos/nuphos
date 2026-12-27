@@ -74,8 +74,8 @@ export const teamChannels = {
   ) => atlas.listRuntimeFiles(teamId, runtimeId, sessionId, path),
   'atlas:getRuntimeModelConfig': (_e: unknown, ...args: [string, string, Record<string, string>]) =>
     atlas.getRuntimeModelConfig(...args),
-  'atlas:requestRuntimeUpdate': (_e: unknown, teamId: string, runtimeId: string) =>
-    atlas.requestRuntimeUpdate(teamId, runtimeId),
+  'atlas:requestRuntimeUpdate': (_e: unknown, teamId: string, runtimeId: string, target?: string) =>
+    atlas.requestRuntimeUpdate(teamId, runtimeId, target),
   'atlas:getRuntimeInstanceStatus': (
     _e: unknown,
     teamId: string,

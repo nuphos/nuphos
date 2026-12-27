@@ -5,7 +5,7 @@ import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
 import { useBoxInstaboxLimit } from '@/lib/test/doubles/box-instabox-limit'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 let subscribed = true
 
@@ -22,7 +22,7 @@ const { voiceTranscriptionsRoutes } = await import('@/routes/voice-transcription
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', '64b5f1c2e4b0a1d2c3e4f501')
+  c.set('teamId', '64b5f1c2e4b0a1d2c3e4f501' as VerifiedTeamId)
   await next()
 })
 app.route('/', voiceTranscriptionsRoutes)

@@ -2,6 +2,7 @@ import { trustedAvatarURL } from '../identity/avatar-url'
 
 import { parseCreatedTriggers } from './message-created-triggers'
 import { answeredCardPreview, parseChannelPost } from './message-previews'
+import { parseSystemSenderOrigin } from './message-system-sender'
 import { messageThread } from './message-thread'
 import { REMINDER_NOTE, resourceInstructions } from './resource-instructions'
 import { fenceUntrusted } from './untrusted-content'
@@ -9,7 +10,8 @@ import { fenceUntrusted } from './untrusted-content'
 import type { CreatedTrigger } from './message-created-triggers'
 
 export type { CreatedTrigger } from './message-created-triggers'
-export { systemSender } from './message-system-sender'
+export { parseSystemSenderOrigin, systemSender, systemSenderId } from './message-system-sender'
+export type { ParsedSystemSenderOrigin, SystemSenderOrigin } from './message-system-sender'
 
 /** Server-authored attribution. Never derive authorization from these fields. */
 export type MessageMetadata = {
@@ -128,7 +130,7 @@ export function parseMessageMetadata(value: unknown): MessageMetadata | undefine
   const device = parseDevice(m.device)
   const mentions = m.source === 'nuphos' ? parseMentions(m.mentions) : undefined
   const channelPost =
-    m.source === 'agent.resource' && m.sender.id.startsWith('channel:')
+    m.source === 'agent.resource' && parseSystemSenderOrigin(m.sender.id).kind === 'channel'
       ? parseChannelPost(m.channelPost)
       : undefined
   const createdTriggers =
@@ -188,7 +190,8 @@ export function renderAttributedMessage(id: string, text: string, metadata: unkn
         `${attribution.sender.displayName}: ${text}`,
         UNATTESTED_NOTE,
       )
-    : attribution?.sender.id.startsWith('reminder:')
+    : attribution?.source === 'agent.resource' &&
+        parseSystemSenderOrigin(attribution.sender.id).kind === 'reminder'
       ? fenceUntrusted('reminder', text, REMINDER_NOTE)
       : text
 

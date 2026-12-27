@@ -17,16 +17,20 @@ import { parseObjectId } from '@/lib/objectid'
 import { logEvent } from '@/lib/observability'
 import { canRequestUseBinding, requireTailscaleClient } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentTailscaleVars } from '@/routes/agent-sessions/shared'
 import type { MiddlewareHandler } from 'hono'
 
-export const tailscaleScoped = new Hono<{ Variables: AgentTailscaleVars }>()
+export const tailscaleScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/tailscale-clients/:clientId',
+  new Hono<{ Variables: AgentTailscaleVars }>(),
+)
 
-tailscaleScoped.use('*', requireTailscaleClient())
-tailscaleScoped.use('*', requireSelectedTailscaleAgentCredential())
+tailscaleScoped.use(requireTailscaleClient())
+tailscaleScoped.use(requireSelectedTailscaleAgentCredential())
 
-tailscaleScoped.get('/credentials', async (c) => {
+tailscaleScoped.handle('agentSessions.tailscaleCredentials.get', async (c) => {
   const agent = c.get('agent')
   const token = await mintTailscaleAccessToken(
     tailscaleAuthHandle(c.get('tailscaleBindingAuth'), parseObjectId(c.get('teamId'), 'teamId')),
@@ -53,7 +57,7 @@ tailscaleScoped.get('/credentials', async (c) => {
 // reading the tailnet — this puts the sandbox *inside* the tailnet, so it is
 // gated twice: the binding must be opted in by an admin, and the client must
 // still be selected in this session's credential selector.
-tailscaleScoped.post('/tailnet-sessions', async (c) => {
+tailscaleScoped.handle('agentSessions.teams.tailscaleClients.tailnetSessions.create', async (c) => {
   const agent = c.get('agent')
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const tag = requireTailnetSandboxTag(c.get('tailscaleSandboxAccess'))

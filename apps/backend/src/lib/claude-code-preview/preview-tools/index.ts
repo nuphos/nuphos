@@ -29,6 +29,7 @@ import { meetingToolModule } from './meetings'
 import { kubeconfigToolModule } from './kubeconfig'
 import { localBrowserToolModule } from './local-browser'
 import { localCuaToolModule } from './local-cua'
+import { approvedFirst } from './local-cua-approval'
 import { localExecToolModule } from './local-exec'
 import { slackPreviewToolModule } from './slack'
 import { sessionResourceToolModule } from './session-resources'
@@ -211,5 +212,5 @@ export async function previewToolModules(ctx: PreviewToolContext): Promise<Previ
       .filter((tools) => Object.keys(tools).length > 0)
       .map((tools) => toolModuleFromAiSdkTools(tools)),
     ...extras,
-  ]
+  ].map((module) => approvedFirst(module))
 }

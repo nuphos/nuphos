@@ -30,8 +30,8 @@ path="/teams/${team_enc}/betterstack-integrations/${integration_enc}/credentials
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-curl -fsSL \
-  -H @<(printf 'Authorization: Bearer %s\n' "${auth_token}") \
+printf 'Authorization: Bearer %s\n' "${auth_token}" | curl -fsSL \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}" > "$tmp"
 

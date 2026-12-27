@@ -25,6 +25,8 @@ export type ConversationTranscriptSync = {
   client?: AgentClientMeta
   preserveTitle?: boolean
   credentialAccess?: AgentCredentialAccess
+  /** Stored only when this creates the conversation, so it never replaces a choice made since. */
+  initialCredentialAccess?: AgentCredentialAccess
   agentRuntime?: NonNullable<AgentConversation['agentRuntime']>
   runtimeId?: string
   runtimeLabel?: string

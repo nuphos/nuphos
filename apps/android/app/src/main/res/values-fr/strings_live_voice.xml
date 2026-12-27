@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">Connexion…</string>
+    <string name="live_voice_reconnecting">Reconnexion…</string>
+    <string name="live_voice_muted">Micro coupé</string>
+    <string name="live_voice_speaking">En train de parler</string>
+    <string name="live_voice_thinking">Réflexion…</string>
+    <string name="live_voice_listening">À l’écoute</string>
+    <string name="live_voice_calling">Appel de %1$s</string>
+    <string name="live_voice_still_open">Votre appel reste ouvert</string>
+    <string name="live_voice_mic_off">Micro coupé · l’appel reste ouvert</string>
+    <string name="live_voice_speak_to_interrupt">Parlez pour interrompre</string>
+    <string name="live_voice_working_in_chat">%1$s travaille dans la discussion</string>
+    <string name="live_voice_talking_with">En appel avec %1$s</string>
+    <string name="live_voice_minutes_used">Les minutes vocales de ce mois sont épuisées.</string>
+    <string name="live_voice_too_long">Cet appel a atteint sa durée maximale.</string>
+    <string name="live_voice_mic_denied">Autorisez l’accès au micro pour Nuphos dans Réglages pour démarrer un appel vocal.</string>
+    <string name="live_voice_bot_unavailable">Ce Bot ne peut pas répondre aux appels pour le moment.</string>
+    <string name="live_voice_connect_failed">Impossible de connecter l’appel vocal. Réessayez.</string>
+    <string name="live_voice_open_settings">Ouvrir les paramètres</string>
+    <string name="live_voice_unmute">Réactiver le micro</string>
+    <string name="live_voice_mute">Couper le micro</string>
+    <string name="live_voice_end">Terminer l’appel vocal</string>
+    <string name="live_voice_dismiss">Fermer l’avis vocal</string>
+    <string name="live_voice_start">Démarrer un appel vocal</string>
+    <string name="live_voice_bot_offline">%1$s est hors ligne</string>
+    <string name="live_voice_transcript_held">La transcription de l’appel apparaîtra à la fin de l’appel</string>
+    <string name="live_voice_route_interrupted">L’appel s’est terminé car la sortie audio a changé ou a été interrompue.</string>
+    <string name="live_voice_connection_lost">La connexion vocale a été perdue.</string>
+    <string name="live_voice_mic_failed">Impossible d’activer le micro pour cet appel.</string>
+</resources>

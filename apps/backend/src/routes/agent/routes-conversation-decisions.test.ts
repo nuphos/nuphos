@@ -21,12 +21,15 @@ const OWNER = '111111111111111111111111'
 const TEAMMATE = '222222222222222222222222'
 let viewer = OWNER
 let member = true
-let agentRun = false
+let agentToken = false
 let memory = portabilityDb()
 let conversation: AgentConversation
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: viewer }, ...(agentRun ? { agentRun } : {}) }),
+  authenticateToken: async () => ({
+    user: { id: viewer },
+    ...(agentToken ? { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } } : {}),
+  }),
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
@@ -63,7 +66,7 @@ beforeEach(() => {
   events.length = 0
   viewer = OWNER
   member = true
-  agentRun = false
+  agentToken = false
   memory = portabilityDb()
   conversation = {
     sessionId: 'session',
@@ -218,8 +221,8 @@ test('viewers and former team members cannot resolve a question', async () => {
   expect(statusOf('question-1')).toBe('open')
 })
 
-test('a task acting for the person can neither answer nor resolve their question', async () => {
-  agentRun = true
+test('an agent token can neither answer nor resolve its person’s question', async () => {
+  agentToken = true
   expect((await resolve()).status).toBe(403)
   expect((await post('question-1/answer', { choices: ['Left'] })).status).toBe(403)
   expect(statusOf('question-1')).toBe('open')
@@ -258,7 +261,7 @@ test('an answer from a browser is the web platform', async () => {
   expect(events[0]?.properties).toMatchObject({ surface: 'decision', platform: 'web' })
 })
 
-test('refused answers are not captured: not a reader, not a member, a bad body, an agent run', async () => {
+test('refused answers are not captured: not a reader, not a member, a bad body, an agent token', async () => {
   const answer = { choices: ['Left'] }
 
   viewer = TEAMMATE
@@ -269,7 +272,7 @@ test('refused answers are not captured: not a reader, not a member, a bad body, 
   member = true
   viewer = OWNER
   expect((await post('question-1/answer', {})).status).toBe(400)
-  agentRun = true
+  agentToken = true
   expect((await post('question-1/answer', answer)).status).toBe(403)
   expect(events).toEqual([])
 })

@@ -45,7 +45,6 @@ let finishReasons: (string | undefined)[] = []
 
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 useConversationChatRoute({
   resolveConversationChatRuntime: async () => ({ runtime: 'claude-code' }),
@@ -164,7 +163,7 @@ test('an answer whose turn a runtime restart cut off keeps its question answered
       { ...conversation, sessionId: 'child' },
       'Your question (requestId q1) was answered.',
       'agent.resource',
-      systemSender('nuphos:decision', 'Nuphos'),
+      systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
     )
   ).run
   await settle()
@@ -192,7 +191,7 @@ const answer = (id: string): PendingUserMessage => ({
   renderedText: `Your question (requestId ${id}) was answered.`,
   source: 'agent.resource',
   receivedAt: new Date().toISOString(),
-  metadata: systemSender('nuphos:decision', 'Nuphos'),
+  metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
   answers: question(id),
 })
 const cutOffLines = () => appended.filter((entry) => entry.text.includes('was cut off'))
@@ -226,7 +225,7 @@ test('an answer and a send cut off in one turn say the cut once, under the send'
       { ...conversation, sessionId: 'child' },
       'Your question (requestId q1) was answered.',
       'agent.resource',
-      systemSender('nuphos:decision', 'Nuphos'),
+      systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
     )
   ).run
   await settle()
@@ -243,7 +242,7 @@ test('answers cut off with a channel wake say the cut once, and the wake goes ba
     renderedText: 'New posts in #ops',
     source: 'agent.resource',
     receivedAt: new Date().toISOString(),
-    metadata: systemSender('channel:ops', '#ops'),
+    metadata: systemSender({ kind: 'channel', channelId: 'ops' }, '#ops'),
   }
   const again = await requeuedAfter(
     { userId: 'owner', teamId: 'team', targetSessionId: 'child' },
@@ -266,7 +265,7 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
       { ...conversation, sessionId: 'child' },
       'Nightly check',
       'agent.resource',
-      systemSender('trigger:0123456789abcdef01234567', 'Nightly check'),
+      systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly check'),
     )
   ).run
   await settle()
@@ -285,7 +284,7 @@ test('a Trigger fire that ran a tool before the restart is not queued again', as
       { ...conversation, sessionId: 'child' },
       'Nightly check',
       'agent.resource',
-      systemSender('trigger:0123456789abcdef01234567', 'Nightly check'),
+      systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly check'),
     )
   ).run
   await settle()
@@ -324,7 +323,7 @@ test('a lost notice is not reported back', async () => {
       { ...conversation, sessionId: 'child' },
       'Your message to thread other was cut off.',
       'agent.resource',
-      systemSender('nuphos', 'Nuphos'),
+      systemSender({ kind: 'nuphos' }, 'Nuphos'),
     )
   ).run
   await settle()

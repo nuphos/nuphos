@@ -164,3 +164,10 @@ test('a model its agent does not offer is refused with the choices, and nothing 
   )
   expect(writes).toEqual([])
 })
+
+test('tells the caller to omit fast instead of listing "none" when the agent offers no fast mode', async () => {
+  await expect(queueOwnSessionConfig(running(), { fast: 'none' }, SELF_PICK)).rejects.toThrow(
+    "This conversation's agent does not offer a fast choice. Omit fast.",
+  )
+  expect(writes).toEqual([])
+})

@@ -88,6 +88,10 @@ A reviewer will ask for the missing piece rather than approve without it.
 Changes with no behaviour to exercise (documentation, comments, renames,
 dependency bumps covered by CI) can write "not applicable" and one line of why.
 
+## Design resources
+
+The [shared design tokens](packages/design-tokens/README.md) define semantic tokens for Nuphos surfaces. The code token source is [`packages/design-tokens/src/tokens.mjs`](packages/design-tokens/src/tokens.mjs).
+
 ## Documentation and self-hosting
 
 The pull request template ends with a checklist. Tick each item, or say why it

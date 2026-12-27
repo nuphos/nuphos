@@ -1,6 +1,10 @@
+import { createServer } from 'node:net'
+
 import { afterEach, describe, expect, it } from 'bun:test'
 
 import { readOnpremAccess, summarizeRules } from '@/lib/byos/onprem-access'
+
+import type { AddressInfo } from 'node:net'
 
 const KUBECONFIG = `apiVersion: v1
 kind: Config
@@ -251,9 +255,43 @@ describe('readOnpremAccess', () => {
     expect(readout.permissions?.canWrite).toBe(true)
   })
 
-  it('translates a disconnected agent into something an operator can act on', async () => {
+  // A relay stand-in on loopback that refuses the tunnel, so the error is Bun's own.
+  async function refusedByRelay(status: string) {
+    const relay = createServer((socket) => {
+      socket.once('data', () => socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\n\r\n`))
+    })
+
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve))
+    const readout = await readOnpremAccess({
+      kubeconfig: KUBECONFIG,
+      proxyUrl: `http://127.0.0.1:${String((relay.address() as AddressInfo).port)}`,
+      teamId: 't',
+    })
+
+    relay.close()
+    expect(readout.reachable).toBe(false)
+
+    return readout.unreachableReason
+  }
+
+  it('translates the relay refusals by their status', async () => {
+    expect(await refusedByRelay('503 Service Unavailable')).toContain(
+      'relay agent in the cluster is not connected',
+    )
+    expect(await refusedByRelay('502 Bad Gateway')).toContain(
+      'could not reach the API server address',
+    )
+  })
+
+  it('gives the generic advice for another status', async () => {
+    expect(await refusedByRelay('407 Refused by 502 or 503')).toStartWith(
+      'Could not reach the API server through the relay:',
+    )
+  })
+
+  it('does not read a status out of the message', async () => {
     stubFetch(() => {
-      throw new Error('fetch failed: proxy returned 503')
+      throw new Error('connect ECONNREFUSED 127.0.0.1:5030, after 502 ms')
     })
     const readout = await readOnpremAccess({
       kubeconfig: KUBECONFIG,
@@ -261,8 +299,9 @@ describe('readOnpremAccess', () => {
       teamId: 't',
     })
 
-    expect(readout.reachable).toBe(false)
-    expect(readout.unreachableReason).toContain('relay agent in the cluster is not connected')
+    expect(readout.unreachableReason).toStartWith(
+      'Could not reach the API server through the relay:',
+    )
   })
 
   it('does not claim reachability when the credential is refused', async () => {

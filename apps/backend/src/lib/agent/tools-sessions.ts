@@ -259,17 +259,19 @@ export function createSessionTools(
       execute: async ({ name, avatar, instructions, public: visible = false }) => {
         if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
         // Never more access than the caller has, as create_thread does.
-        const [bypass, maker] = await Promise.all([
-          getSessionBypass(conversationId, userId),
-          credentialSourceOf(conversationId),
-        ])
-        const bot = await createBot(userId, teamId, bypass, {
-          source: { via: 'create_bot', sessionId: conversationId },
-          credentialAccess: maker?.credentialAccess ?? null,
-          title: name,
-          avatar,
-          public: visible,
-        })
+        const maker = await credentialSourceOf(conversationId)
+        const bot = await createBot(
+          userId,
+          teamId,
+          { sameAs: conversationId },
+          {
+            source: { via: 'create_bot', sessionId: conversationId },
+            credentialAccess: maker?.credentialAccess ?? null,
+            title: name,
+            avatar,
+            public: visible,
+          },
+        )
         const saved =
           !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
 
@@ -278,7 +280,7 @@ export function createSessionTools(
           name: bot.title,
           avatar: bot.avatar,
           public: bot.public,
-          full_access: bypass,
+          full_access: await getSessionBypass(bot.sessionId, userId),
           ...(saved ? {} : { error: 'The Bot was created, but its instructions were not saved.' }),
           _links: { web: `/teams/${teamId}/agent/${bot.sessionId}` },
         }

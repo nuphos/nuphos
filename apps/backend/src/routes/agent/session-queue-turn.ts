@@ -12,7 +12,6 @@ import { sessionReleased } from '@/lib/agent/session-released'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 
 import { launchAcceptedChatTurn } from './chat-post-run'
@@ -29,8 +28,6 @@ import type { PendingUserMessage, QueuedChatTurn } from '@/lib/agent/pending-mes
 import type { SessionExecutionState } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import type { UIMessage } from 'ai'
 import type { Context } from 'hono'
-
-const QUEUED_TOKEN_TTL_SECONDS = 8 * 60 * 60
 
 export type QueueableChat = {
   body: AgentChatBody
@@ -243,7 +240,6 @@ export async function launchQueuedChatTurn(
     requestId,
     streamId: chat.streamId,
     userId: actorUserId,
-    nuphosToken: signNuphosToken(actorUserId, QUEUED_TOKEN_TTL_SECONDS),
     locale: chat.locale,
     currentUrl: chat.currentUrl ?? null,
     localToolsEnabled: chat.localTools,

@@ -55,8 +55,8 @@ export const runtimeApi = {
     ipcRenderer.invoke('atlas:removeRuntimeInstance', teamId, runtimeId),
   atlasGetRuntimeModelConfig: (teamId: string, runtimeId: string, pick: SessionConfigPick) =>
     ipcRenderer.invoke('atlas:getRuntimeModelConfig', teamId, runtimeId, pick),
-  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string) =>
-    ipcRenderer.invoke('atlas:requestRuntimeUpdate', teamId, runtimeId),
+  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string, target?: string) =>
+    ipcRenderer.invoke('atlas:requestRuntimeUpdate', teamId, runtimeId, target),
   atlasGetRuntimeInstanceStatus: (teamId: string, runtimeId: string, wake?: boolean) =>
     ipcRenderer.invoke('atlas:getRuntimeInstanceStatus', teamId, runtimeId, wake),
   atlasGetRuntimeInstanceMetrics: (teamId: string, runtimeId: string, hours: number) =>

@@ -30,7 +30,7 @@ import type { NavigationSnapshot } from './app-routes/types.ts'
 import type { GithubPRState } from '../views/GithubRepoDetailView'
 
 export { detailKindFromUrlSegment, activeKeyForDetailKind } from './app-routes/detailKinds.ts'
-export { pageLocation, pathSegment } from './app-routes/sections.ts'
+export { pageLocation, pathSegment, routeTemplate } from './app-routes/sections.ts'
 export {
   CLOUDFLARE_DETAIL_ACTIVE,
   CONNECTOR_INFO_LABELS,

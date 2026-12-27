@@ -290,7 +290,7 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
     speaker ? `${speaker.name || 'Participant'} (in the call, not your owner): ${text}` : text,
     'agent.resource',
     // One sender for the whole call, so what was said during a turn is the next turn.
-    systemSender(`meeting:${task.meeting.botId}`, 'Meeting'),
+    systemSender({ kind: 'meeting', botId: task.meeting.botId }, 'Meeting'),
   )
 
   run.catch((error: unknown) => {

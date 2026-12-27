@@ -16,6 +16,10 @@ dedicated Task for the call, enters under its own name and avatar, posts a short
 notice in the meeting chat explaining that it is an AI assistant, and leaves
 automatically when asked or when everyone else has left.
 
+A team with end-to-end encryption cannot send a Bot into a meeting yet, whether
+you ask it or auto-join does. The server writes the meeting Task's messages, so
+they would not be encrypted.
+
 ## Monthly usage
 
 Your team's Google Meet connector card and detail page show how many meeting
@@ -73,7 +77,8 @@ Google Meet stays unavailable until you configure Recall.ai on the backend.
 | `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | Optional monthly meeting minutes cap per team when no team override is set. `0` (the default) leaves teams uncapped while still metering monthly usage. |
 
 Calendar auto-join additionally requires Composio email and calendar triggers to
-be configured on the server (`COMPOSIO_API_KEY` and `COMPOSIO_WEBHOOK_SECRET`).
+be configured on the server (`NUPHOS_COMPOSIO_API_KEY` and
+`NUPHOS_COMPOSIO_WEBHOOK_SECRET`).
 
 ## Next steps
 

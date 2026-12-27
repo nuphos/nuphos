@@ -95,6 +95,7 @@ internal fun InboxQuestionDetail(
     onConnect: () -> Unit,
     onDismiss: (String?) -> Unit,
     onSnooze: (Instant) -> Unit,
+    onLink: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val form = question.form
@@ -126,7 +127,7 @@ internal fun InboxQuestionDetail(
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, bottom = DetailMetrics.bottom)) {
             Row(verticalAlignment = Alignment.CenterVertically) { QuestionSourceRow(question, onOpen, prominent = false) }
             if (secret == null) DetailTitle(question)
-            question.ownBody?.let { QuestionBodyFull(it, Modifier.padding(top = DetailMetrics.bodyTop)) }
+            question.ownBody?.let { QuestionBodyFull(it, onLink, Modifier.padding(top = DetailMetrics.bodyTop)) }
             QuestionFiles(question, Modifier.padding(top = DetailMetrics.bodyTop))
             DetailComputer(question)
             if (!instant) Column(Modifier.padding(top = DetailMetrics.answersTop)) {

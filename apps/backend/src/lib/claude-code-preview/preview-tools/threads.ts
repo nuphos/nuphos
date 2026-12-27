@@ -190,15 +190,13 @@ export function threadToolModule(
           "always. A thread under a parent always runs in its top conversation's mode, so " +
           'fullAccess is refused for it. runtimeId moves it, with ' +
           'its conversation history, to another agent from list_agent_runtimes ' +
-          'that is ready; its next turn ' +
-          "runs there. model, effort and fast set the Task's model picker for its " +
+          "that is ready; its next turn runs there. model, effort and fast set the Task's model picker for its " +
           'next turn, after any runtimeId move; a value its agent does not offer is refused with ' +
           'the choices. With your own session id as taskId, only model, effort and fast apply, ' +
           'from your next turn: this reply keeps its settings. Use it to move yourself to a ' +
           'lighter model for mechanical work or a stronger one for a hard step. ' +
           "A new Task already starts on this conversation's " +
-          "agent unless create_thread named another. Its credentials and computers are always the top conversation's, " +
-          'so there is nothing to grant.',
+          "agent unless create_thread named another. Its credentials and computers are always the top conversation's, so there is nothing to grant.",
         inputSchema: toolInputJsonSchema(update),
       },
       {
@@ -232,8 +230,10 @@ export function threadToolModule(
       return {
         create_thread: async (args) => {
           const parsed = create.safeParse(args)
+          const refused = parsed.success && (await plaintextRefused(ctx.teamId, parsed.data.prompt))
 
           if (!parsed.success) return toolError(parsed.error.message)
+          if (refused) return toolError(refused)
 
           return presentedByRuntime(publish, ctx, 'create_thread', parsed.data, () =>
             createAgentThread(ctx, parsed.data.prompt, parsed.data.title, parsed.data),
