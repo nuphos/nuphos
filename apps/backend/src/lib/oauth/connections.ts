@@ -15,13 +15,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@/lib/db'
 import { isLoopbackHost } from '@/routes/oauth/shared'
 
-import {
-  getClient,
-  mcpAuthCodes,
-  mcpOAuthClients,
-  mcpRefreshTokens,
-  REFRESH_TOKEN_TTL_MS,
-} from './store'
+import { getClient, mcpAuthCodes, mcpRefreshTokens, REFRESH_TOKEN_TTL_MS } from './store'
 
 import type { Collection } from 'mongodb'
 
@@ -54,25 +48,18 @@ export const mcpConnections = (): Collection<McpConnection> =>
   db().collection<McpConnection>('mcp_oauth_connections')
 
 const TOUCH_RESOLUTION_MS = 5 * 60 * 1000
-const LIST_LIMIT = 200
 const DAY_SEC = 24 * 60 * 60
 
 const connectionId = (userId: string, clientId: string) => `${userId}:${clientId}`
 const expiryFrom = (now: Date) => new Date(now.getTime() + REFRESH_TOKEN_TTL_MS)
 const isDuplicateKey = (error: unknown) => (error as { code?: number }).code === 11000
 
-function hostOf(redirectUri: string): string | null {
+/** Where a client signs in from: `localhost` for any loopback address. */
+export function hostOf(redirectUri: string): string | null {
   if (!URL.canParse(redirectUri)) return null
   const { hostname } = new URL(redirectUri)
 
   return isLoopbackHost(hostname) ? 'localhost' : hostname
-}
-
-/** Where a client signs in from, when its registration leaves only one answer. */
-function registeredHost(redirectUris: string[]): string | null {
-  const hosts = new Set(redirectUris.map(hostOf))
-
-  return hosts.size === 1 ? [...hosts][0]! : null
 }
 
 /**
@@ -208,76 +195,10 @@ export async function isConnectionLive(ref: McpGrantRef, touch = true): Promise<
     // Best effort: a missed write only leaves "last used" a little behind.
     void mcpConnections()
       .updateOne({ _id, grantId: doc.grantId }, { $max: { lastUsedAt: now } })
-      .catch(() => {})
+      .catch(() => undefined)
   }
 
   return true
-}
-
-/** The person's connected tools, most recently used first. */
-export async function listConnections(userId: string) {
-  const now = new Date()
-  const [records, tokens] = await Promise.all([
-    mcpConnections().find({ userId }).toArray(),
-    // Tokens without a grant: a connection with no record yet, or one renewed
-    // by a backend that does not know the records.
-    mcpRefreshTokens()
-      .aggregate<{ _id: string; expiresAt: Date }>([
-        { $match: { userId, grantId: { $exists: false }, expiresAt: { $gt: now } } },
-        { $group: { _id: '$clientId', expiresAt: { $max: '$expiresAt' } } },
-      ])
-      .toArray(),
-  ])
-  const renewedAt = new Map(
-    tokens.map((token) => [token._id, new Date(token.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)]),
-  )
-  const recorded = new Set(records.map((record) => record.clientId))
-  const rows = [
-    ...records
-      .filter((r) => !r.endedAt && (r.expiresAt > now || renewedAt.has(r.clientId)))
-      .map((r) => {
-        const renewed = renewedAt.get(r.clientId)
-
-        return {
-          clientId: r.clientId,
-          connectedAt: r.connectedAt,
-          lastUsedAt: renewed && renewed > r.lastUsedAt ? renewed : r.lastUsedAt,
-          redirectHost: r.redirectHost,
-        }
-      }),
-    ...[...renewedAt]
-      .filter(([clientId]) => !recorded.has(clientId))
-      .map(([clientId, lastUsedAt]) => ({
-        clientId,
-        connectedAt: null,
-        lastUsedAt,
-        redirectHost: null,
-      })),
-  ]
-    .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
-    .slice(0, LIST_LIMIT)
-  const clients = new Map(
-    (
-      await mcpOAuthClients()
-        .find({ _id: { $in: rows.map((row) => row.clientId) } })
-        .toArray()
-    ).map((client) => [client._id, client]),
-  )
-
-  return rows.map((row) => {
-    const client = clients.get(row.clientId)
-    const host = row.redirectHost ?? registeredHost(client?.redirectUris ?? [])
-
-    return {
-      id: row.clientId,
-      name: client?.clientName ?? null,
-      /** The tool signs in on the computer it runs on, so `host` says nothing. */
-      local: host === 'localhost',
-      host: host === 'localhost' ? null : host,
-      connectedAt: row.connectedAt?.toISOString() ?? null,
-      lastUsedAt: row.lastUsedAt.toISOString(),
-    }
-  })
 }
 
 /**

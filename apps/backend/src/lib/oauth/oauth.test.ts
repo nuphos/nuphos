@@ -102,6 +102,7 @@ describe('access token', () => {
     const token = signAccessToken({
       userId: 'user-123',
       clientId: 'mcp_abc',
+      grantId: 'grant-1',
       resource,
       issuer: base,
       ttlSec: 3600,
@@ -118,6 +119,7 @@ describe('access token', () => {
     const token = signAccessToken({
       userId: 'user-123',
       clientId: 'mcp_abc',
+      grantId: 'grant-1',
       resource,
       issuer: base,
       ttlSec: 3600,
@@ -131,6 +133,7 @@ describe('access token', () => {
     const token = signAccessToken({
       userId: 'user-123',
       clientId: 'mcp_abc',
+      grantId: 'grant-1',
       resource,
       issuer: 'https://other-issuer.test',
       ttlSec: 3600,
@@ -144,6 +147,7 @@ describe('access token', () => {
     const expired = signAccessToken({
       userId: 'u',
       clientId: 'mcp_abc',
+      grantId: 'grant-1',
       resource,
       issuer: base,
       ttlSec: -1,
@@ -154,6 +158,7 @@ describe('access token', () => {
     const good = signAccessToken({
       userId: 'u',
       clientId: 'mcp_abc',
+      grantId: 'grant-1',
       resource,
       issuer: base,
       ttlSec: 3600,

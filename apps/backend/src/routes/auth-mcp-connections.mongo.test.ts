@@ -231,7 +231,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
       await signIn(first)
       await signIn(second)
 
-      expect((await list()).map((row) => row.id).sort()).toEqual([first, second].sort())
+      const ids = (await list()).map((row) => row.id)
+
+      expect(ids).toHaveLength(2)
+      expect(new Set(ids)).toEqual(new Set([first, second]))
     })
 
     test('moves "last used" with a request, at most once in five minutes', async () => {

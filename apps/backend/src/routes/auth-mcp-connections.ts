@@ -1,12 +1,13 @@
 import { Hono } from 'hono'
 
-import type { AuthVariables } from '@/middleware/auth'
-import type { Context } from 'hono'
-
 import { AppError } from '@/lib/errors'
-import { endConnection, listConnections } from '@/lib/oauth/connections'
+import { listConnections } from '@/lib/oauth/connection-list'
+import { endConnection } from '@/lib/oauth/connections'
 import { requireAuth } from '@/middleware/auth'
 import { createRouter } from '@/routes/registry/router'
+
+import type { AuthVariables } from '@/middleware/auth'
+import type { Context } from 'hono'
 
 /** The AI tools the account is connected to over MCP, mounted at /auth/mcp-connections. */
 const router = createRouter('/auth/mcp-connections', new Hono<{ Variables: AuthVariables }>())
