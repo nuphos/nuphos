@@ -1,0 +1,31 @@
+<resources>
+    <string name="team_key_title">Clé d’équipe</string>
+    <string name="team_key_load_failed">Impossible de charger la clé d’équipe.</string>
+    <string name="team_key_none">Cette équipe n’a pas encore de clé d’équipe.</string>
+    <string name="team_key_none_admin">Créez-la dans Nuphos sur un ordinateur présent dans votre coffre.</string>
+    <string name="team_key_none_member">Un administrateur de l’équipe la crée. Vous pourrez ensuite demander l’accès.</string>
+    <string name="team_key_phone_without">Ce téléphone n’a pas la clé d’équipe.</string>
+    <string name="team_key_needs_vault">Il doit d’abord être dans votre coffre. Configurez-le là, puis approuvez-le depuis un appareil que vous utilisez déjà.</string>
+    <string name="team_key_can_request">Demandez l’accès, puis demandez à un administrateur de l’équipe d’approuver ce téléphone.</string>
+    <string name="team_key_phone_waiting">Ce téléphone attend la clé d’équipe.</string>
+    <string name="team_key_compare">Demandez à un administrateur de l’équipe de l’approuver et de vérifier qu’il voit cette même empreinte :</string>
+    <string name="team_key_phone_holds">Ce téléphone détient la clé d’équipe.</string>
+    <string name="team_key_incomplete">Ce téléphone a été approuvé mais ne peut pas ouvrir la clé d’équipe. Retirez-le, puis demandez à nouveau l’accès.</string>
+    <string name="team_key_not_encryption">Configurer la clé d’équipe n’active pas le chiffrement de bout en bout.</string>
+    <string name="team_key_rotate">La clé d’équipe a besoin d’une nouvelle version.</string>
+    <string name="team_key_rotate_body">Renouvelez-la dans Nuphos sur un ordinateur qui détient la clé d’équipe.</string>
+    <string name="team_key_requests">Demandes d’accès</string>
+    <string name="team_key_requests_note">Seul un administrateur de l’équipe peut approuver, sur un appareil qui détient la clé d’équipe. Nuphos ne reçoit jamais la clé sous une forme lisible.</string>
+    <string name="team_key_holders">Appareils avec la clé d’équipe</string>
+    <string name="team_key_request">Demander l’accès</string>
+    <string name="team_key_cancel_request">Annuler la demande</string>
+    <string name="team_key_decline">Refuser</string>
+    <string name="team_key_approve">Approuver…</string>
+    <string name="team_key_approve_body">Vérifiez qu’il affiche cette même empreinte. L’approuver lui donne la clé d’équipe : il peut alors lire tout le contenu chiffré de bout en bout de cette équipe.\n\n%1$s</string>
+    <string name="team_key_open_vault">Ouvrir le coffre</string>
+    <string name="team_key_this_phone">Ce téléphone</string>
+    <string name="team_key_computer">Ordinateur</string>
+    <string name="team_key_unknown_member">Membre inconnu</string>
+    <string name="team_key_request_changed">Cette demande a changé après son ouverture. Rien n’a été approuvé.</string>
+    <string name="team_key_limit">La clé d’équipe a atteint sa limite d’appareils. Retirez-en un d’abord.</string>
+</resources>

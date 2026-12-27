@@ -69,6 +69,7 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     var showingConnectors by remember(auth.generation) { mutableStateOf(false) }
     var choosingWorkspace by remember(auth.generation) { mutableStateOf(false) }
     var showingTeam by remember(auth.generation, teamId) { mutableStateOf(false) }
+    var showingTeamKey by remember(auth.generation, teamId) { mutableStateOf(false) }
     var showingMembers by remember(auth.generation, teamId) { mutableStateOf(false) }
     var appIcon by remember(user.id) { mutableStateOf(false) }
     var edit by remember(user.id) { mutableStateOf(false) }
@@ -158,9 +159,11 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
         if (showingTeam && team != null) {
             // As iOS's `TeamDetailView`: the team, then Team members, which pushes over this page.
             PushedPage(team.name, { showingTeam = false }, titleTag = "team-detail-title") {
-                TeamDetailContent(team, onMembers = if (membersPage != null) ({ showingMembers = true }) else null)
+                TeamDetailContent(team, onMembers = if (membersPage != null) ({ showingMembers = true }) else null,
+                    onTeamKey = { showingTeamKey = true })
             }
         }
+        if (showingTeamKey && team != null) ai.nuphos.android.ui.vault.TeamKeyPage(team, onDismiss = { showingTeamKey = false })
         if (choosingWorkspace && teamSwitcher != null) {
             PushedPage(stringResource(R.string.home_toolbar_switch_team), { choosingWorkspace = false }, titleTag = "team-switcher-title") {
                 teamSwitcher { choosingWorkspace = false }
@@ -377,9 +380,9 @@ private fun ProfileDivider(modifier: Modifier = Modifier) {
         thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 }
 
-/** iOS's `TeamDetailView`: the team's avatar and name, then Team members. */
+/** iOS's `TeamDetailView`: the team's avatar and name, then Team members; the team key is under it. */
 @Composable
-private fun TeamDetailContent(team: ai.nuphos.android.model.Team, onMembers: (() -> Unit)?) {
+private fun TeamDetailContent(team: ai.nuphos.android.model.Team, onMembers: (() -> Unit)?, onTeamKey: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
             .testTag("team-detail"),
@@ -393,9 +396,16 @@ private fun TeamDetailContent(team: ai.nuphos.android.model.Team, onMembers: (()
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        if (onMembers != null) Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
-            ProfileAction(stringResource(R.string.members_title), icon = R.drawable.home_lucide_users, onClick = onMembers,
-                modifier = Modifier.testTag("team-members"))
+        Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+            Column {
+                if (onMembers != null) {
+                    ProfileAction(stringResource(R.string.members_title), icon = R.drawable.home_lucide_users, onClick = onMembers,
+                        modifier = Modifier.testTag("team-members"))
+                    ProfileDivider()
+                }
+                ProfileAction(stringResource(R.string.team_key_title), icon = R.drawable.composer_lucide_key_round, onClick = onTeamKey,
+                    modifier = Modifier.testTag("team-key"))
+            }
         }
     }
 }

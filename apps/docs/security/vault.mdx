@@ -188,6 +188,21 @@ and its **Items** list appears.
 - **Copy** puts a value on the clipboard and removes it after 1 minute on iOS
   and 45 seconds on Android. On iOS, the copied value stays on that iPhone.
 
+### Team key on Android
+
+A team's end-to-end encryption uses one more key, the team key. Setting it up
+does not turn end-to-end encryption on. A team administrator creates it in
+Nuphos on a computer. After that, open **Account → Team key** in the Android
+app to give a phone its own copy:
+
+1. Add the phone to your vault, then choose **Request access**.
+2. Ask a team administrator to check that they see the fingerprint your phone
+   shows, and to approve it.
+
+An administrator whose phone holds the team key can also approve other devices
+there. Compare the fingerprint on both screens before you choose **Approve**.
+After approval, a device can read all end-to-end encrypted content in the team.
+
 ## Use the vault from the CLI
 
 ```bash

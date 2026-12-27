@@ -1,0 +1,31 @@
+<resources>
+    <string name="team_key_title">คีย์ของทีม</string>
+    <string name="team_key_load_failed">ไม่สามารถโหลดคีย์ของทีมได้</string>
+    <string name="team_key_none">ทีมนี้ยังไม่มีคีย์ของทีม</string>
+    <string name="team_key_none_admin">สร้างใน Nuphos บนคอมพิวเตอร์ที่อยู่ในห้องนิรภัยของคุณ</string>
+    <string name="team_key_none_member">ผู้ดูแลทีมเป็นผู้สร้างคีย์ จากนั้นคุณจึงขอสิทธิ์เข้าถึงได้</string>
+    <string name="team_key_phone_without">โทรศัพท์เครื่องนี้ไม่มีคีย์ของทีม</string>
+    <string name="team_key_needs_vault">ต้องเพิ่มเครื่องนี้ในห้องนิรภัยของคุณก่อน ตั้งค่าที่นั่น แล้วอนุมัติจากอุปกรณ์ที่คุณใช้อยู่แล้ว</string>
+    <string name="team_key_can_request">ขอสิทธิ์เข้าถึง แล้วขอให้ผู้ดูแลทีมอนุมัติโทรศัพท์เครื่องนี้</string>
+    <string name="team_key_phone_waiting">โทรศัพท์เครื่องนี้กำลังรอคีย์ของทีม</string>
+    <string name="team_key_compare">ขอให้ผู้ดูแลทีมอนุมัติเครื่องนี้ และตรวจสอบว่าเห็นลายนิ้วมือเดียวกันนี้:</string>
+    <string name="team_key_phone_holds">โทรศัพท์เครื่องนี้มีคีย์ของทีม</string>
+    <string name="team_key_incomplete">โทรศัพท์เครื่องนี้ได้รับการอนุมัติแล้วแต่เปิดคีย์ของทีมไม่ได้ ให้นำออก แล้วขอสิทธิ์เข้าถึงอีกครั้ง</string>
+    <string name="team_key_not_encryption">การตั้งค่าคีย์ของทีมไม่ได้เปิดการเข้ารหัสต้นทางถึงปลายทาง</string>
+    <string name="team_key_rotate">คีย์ของทีมต้องมีเวอร์ชันใหม่</string>
+    <string name="team_key_rotate_body">เปลี่ยนคีย์ใน Nuphos บนคอมพิวเตอร์ที่มีคีย์ของทีม</string>
+    <string name="team_key_requests">คำขอเข้าถึง</string>
+    <string name="team_key_requests_note">เฉพาะผู้ดูแลทีมเท่านั้นที่อนุมัติได้ โดยต้องทำบนอุปกรณ์ที่มีคีย์ของทีม Nuphos ไม่เคยได้รับคีย์ในรูปแบบที่อ่านได้</string>
+    <string name="team_key_holders">อุปกรณ์ที่มีคีย์ของทีม</string>
+    <string name="team_key_request">ขอสิทธิ์เข้าถึง</string>
+    <string name="team_key_cancel_request">ยกเลิกคำขอ</string>
+    <string name="team_key_decline">ปฏิเสธ</string>
+    <string name="team_key_approve">อนุมัติ…</string>
+    <string name="team_key_approve_body">ตรวจสอบว่าเครื่องนั้นแสดงลายนิ้วมือเดียวกันนี้ การอนุมัติจะมอบคีย์ของทีมให้เครื่องนั้น จึงอ่านเนื้อหาทั้งหมดที่เข้ารหัสต้นทางถึงปลายทางในทีมนี้ได้\n\n%1$s</string>
+    <string name="team_key_open_vault">เปิดห้องนิรภัย</string>
+    <string name="team_key_this_phone">โทรศัพท์เครื่องนี้</string>
+    <string name="team_key_computer">คอมพิวเตอร์</string>
+    <string name="team_key_unknown_member">สมาชิกที่ไม่รู้จัก</string>
+    <string name="team_key_request_changed">คำขอนั้นเปลี่ยนไปหลังจากที่คุณเปิด จึงยังไม่มีการอนุมัติใด ๆ</string>
+    <string name="team_key_limit">คีย์ของทีมมีอุปกรณ์ครบตามจำนวนสูงสุดแล้ว นำออกหนึ่งเครื่องก่อน</string>
+</resources>

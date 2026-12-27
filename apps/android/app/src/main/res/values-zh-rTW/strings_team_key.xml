@@ -1,0 +1,31 @@
+<resources>
+    <string name="team_key_title">團隊金鑰</string>
+    <string name="team_key_load_failed">無法載入團隊金鑰。</string>
+    <string name="team_key_none">這個團隊還沒有團隊金鑰。</string>
+    <string name="team_key_none_admin">請在已加入你的保險庫的電腦上，用 Nuphos 建立。</string>
+    <string name="team_key_none_member">由團隊管理員建立。之後你可以要求存取權。</string>
+    <string name="team_key_phone_without">這支手機沒有團隊金鑰。</string>
+    <string name="team_key_needs_vault">這支手機必須先加入你的保險庫。請在保險庫中設定它，再從你已在使用的裝置核准。</string>
+    <string name="team_key_can_request">要求存取權，再請團隊管理員核准這支手機。</string>
+    <string name="team_key_phone_waiting">這支手機正在等待團隊金鑰。</string>
+    <string name="team_key_compare">請團隊管理員核准它，並確認對方看到的指紋與此相同：</string>
+    <string name="team_key_phone_holds">這支手機持有團隊金鑰。</string>
+    <string name="team_key_incomplete">這支手機已獲核准，但無法開啟團隊金鑰。請移除它，然後重新要求存取權。</string>
+    <string name="team_key_not_encryption">設定團隊金鑰並不會開啟端對端加密。</string>
+    <string name="team_key_rotate">團隊金鑰需要新版本。</string>
+    <string name="team_key_rotate_body">請在持有團隊金鑰的電腦上，用 Nuphos 輪替。</string>
+    <string name="team_key_requests">存取要求</string>
+    <string name="team_key_requests_note">只有團隊管理員可以核准，且必須在持有團隊金鑰的裝置上操作。Nuphos 絕不會收到可讀形式的金鑰。</string>
+    <string name="team_key_holders">持有團隊金鑰的裝置</string>
+    <string name="team_key_request">要求存取權</string>
+    <string name="team_key_cancel_request">取消要求</string>
+    <string name="team_key_decline">拒絕</string>
+    <string name="team_key_approve">核准…</string>
+    <string name="team_key_approve_body">請確認它顯示的指紋與此相同。核准後它會取得團隊金鑰，因此可以讀取這個團隊中所有端對端加密的內容。\n\n%1$s</string>
+    <string name="team_key_open_vault">開啟保險庫</string>
+    <string name="team_key_this_phone">這支手機</string>
+    <string name="team_key_computer">電腦</string>
+    <string name="team_key_unknown_member">未知成員</string>
+    <string name="team_key_request_changed">那項要求在你開啟之後變更了。沒有核准任何裝置。</string>
+    <string name="team_key_limit">團隊金鑰的裝置數量已達上限。請先移除一台。</string>
+</resources>
