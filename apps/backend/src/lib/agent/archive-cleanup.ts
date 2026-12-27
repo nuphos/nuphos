@@ -174,7 +174,7 @@ export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
 
   await mapPool(conversations, ARCHIVE_STOP_CONCURRENCY, async (conversation) => {
     await stopConversationTurn(conversation).catch((error: unknown) => {
-      // A removed or unshared runtime has no turn left to stop.
+      // A removed or unshared runtime is out of the owner's reach: expected, not ours to page on.
       const gone = error instanceof AppError && error.code === 'runtime_not_found'
 
       logError(
