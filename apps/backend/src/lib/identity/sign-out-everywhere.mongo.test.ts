@@ -7,7 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { errorHandler } from '@/lib/errors'
+import { AppError, errorHandler } from '@/lib/errors'
+import { useEmailOtp } from '@/lib/test/doubles/email-otp'
 
 // Seals the authenticator secret, as in mfa.test.ts.
 process.env.LINODE_BYOK_ENCRYPTION_KEY ??= 'a'.repeat(64)
@@ -15,7 +16,7 @@ process.env.LINODE_BYOK_ENCRYPTION_KEY ??= 'a'.repeat(64)
 const { redeemDeviceJoinToken, issueDeviceJoinToken } =
   await import('@/lib/agent/devices/join-tokens')
 const { agentDevices } = await import('@/lib/agent/devices/store')
-const { closeDb, connectDb } = await import('@/lib/db')
+const { closeDb, connectDb, db } = await import('@/lib/db')
 const { authenticateToken, signInWithVerifiedEmail } = await import('@/lib/identity')
 const { authenticateCliToken, cliTokens, mintCliToken } = await import('@/lib/identity/cli-tokens')
 const { pollDeviceLogin, startDeviceLogin } = await import('@/lib/identity/device-login')
@@ -23,9 +24,12 @@ const mfa = await import('@/lib/identity/mfa')
 const { createMfaChallenge, verifyMfaChallenge } = await import('@/lib/identity/mfa-challenge')
 const { base32Decode, totpCode } = await import('@/lib/identity/mfa-codes')
 const { signOutEverywhere } = await import('@/lib/identity/password')
-const { createUserSession } = await import('@/lib/identity/sessions')
+const { createUserSession, userSessions } = await import('@/lib/identity/sessions')
 const { users } = await import('@/lib/identity/shared')
 const native = await import('@/lib/native-auth')
+const store = await import('@/lib/oauth/store')
+const { auth } = await import('@/routes/auth')
+const { oauthRoutes } = await import('@/routes/oauth')
 const { createCliAuthRoutes } = await import('@/routes/cli-auth')
 const { createDeviceApproval } = await import('@/routes/device-approval')
 
@@ -33,6 +37,16 @@ const EMAIL = `signout-${randomBytes(4).toString('hex')}@example.com`
 
 /** As `signInTime()` dates a check, so this file also runs against code without it. */
 const checkedNow = () => new Date(Date.now() - 1000)
+const OTP = '123456'
+
+useEmailOtp({
+  requestEmailOtp: async () => {},
+  verifyEmailOtp: async (email: string, code: string) => {
+    if (email !== EMAIL || code !== OTP) throw new AppError(400, 'invalid_code', 'Incorrect code')
+
+    return signInWithVerifiedEmail(email)
+  },
+})
 
 let userId = ''
 
@@ -150,5 +164,60 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sign out everywhere', () => {
 
     expect(device!.credentialIssuedAt!.getTime()).toBeLessThan(Date.now() - 50_000)
     await agentDevices().deleteOne({ deviceId: joined!.deviceId })
+  })
+
+  test('a consent waiting for its second factor is dated from before its first', async () => {
+    const { secret } = await mfa.startTotpSetup(userId)
+    const key = base32Decode(secret)
+
+    await mfa.confirmTotpSetup(userId, totpCode(key, Math.floor(Date.now() / 30_000)))
+    const redirectUri = 'http://127.0.0.1:33418/callback'
+    const client = await store.registerClient({
+      clientName: 'Test client',
+      redirectUris: [redirectUri],
+      scope: 'mcp',
+    })
+    const params = {
+      response_type: 'code',
+      client_id: client._id,
+      redirect_uri: redirectUri,
+      scope: 'mcp',
+      code_challenge: 'a'.repeat(43),
+      code_challenge_method: 'S256',
+    }
+    // Signed in long enough ago that consenting asks for the second factor again.
+    const session = await createUserSession(userId, {}, new Date(Date.now() - 3_600_000))
+    const headers = { Cookie: `nuphos_token=${session}` }
+    const page = await oauthRoutes.request(`/authorize?${new URLSearchParams(params)}`, { headers })
+    const consentToken = /name="consent_token" value="([^"]+)"/.exec(await page.text())![1]!
+    const challenges = db().collection<{ userId: string; signedInAt: Date }>('mfa_challenges')
+
+    for (const factor of [{ consent_token: consentToken }, { email: EMAIL, code: OTP }]) {
+      await challenges.deleteMany({ userId })
+      const before = Date.now()
+      const response = await oauthRoutes.request('/authorize', {
+        method: 'POST',
+        headers: 'consent_token' in factor ? headers : {},
+        body: new URLSearchParams(Object.entries({ ...params, ...factor })),
+      })
+
+      expect(await response.text()).toContain('name="mfa_token"')
+      expect((await challenges.findOne({ userId }))!.signedInAt.getTime()).toBeLessThan(before)
+    }
+    await store.mcpOAuthClients().deleteOne({ _id: client._id })
+  })
+
+  test('a password setup session is dated at its reset, so a later reset ends it', async () => {
+    const response = await auth.request('/password/set', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: EMAIL, password: 'a new password 123', code: OTP }),
+    })
+
+    expect(response.status).toBe(200)
+    const session = await userSessions().findOne({ userId })
+    const user = await users().findOne({ _id: new ObjectId(userId) })
+
+    expect(session!.createdAt.getTime()).toBeLessThanOrEqual(user!.updatedAt!.getTime())
   })
 })

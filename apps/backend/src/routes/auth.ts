@@ -90,12 +90,11 @@ router.handle('auth.password.signIn.create', async (c) =>
 
 router.handle('auth.password.set.create', async (c) => {
   // Creates the account when the email is new.
-  const user = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
+  const signIn = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
 
-  await recordSignupSource(user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
+  await recordSignupSource(signIn.user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  // Dated now: setting the password has just signed everyone else out.
-  return c.json(await startSession(c, { user, signedInAt: new Date() }))
+  return c.json(await startSession(c, signIn))
 })
 
 // Email OTP sign-in/sign-up for teams not on Google Workspace. Errors follow

@@ -142,13 +142,14 @@ export async function setPasswordWithEmailCode(input: unknown) {
   const passwordHash = await passwordWork(() =>
     Bun.password.hash(password, { algorithm: 'argon2id' }),
   )
+  const signedInAt = new Date()
   const result = await users().updateOne(
     { _id: new ObjectId(user.id), deletedAt: { $exists: false } },
     {
       $set: {
         passwordHash,
-        sessionsInvalidBefore: Math.floor(Date.now() / 1000),
-        updatedAt: new Date(),
+        sessionsInvalidBefore: Math.floor(signedInAt.getTime() / 1000),
+        updatedAt: signedInAt,
       },
     },
   )
@@ -158,7 +159,8 @@ export async function setPasswordWithEmailCode(input: unknown) {
 
   await signOutEverywhere(user.id)
 
-  return user
+  // The session this starts is dated at this reset, so a later one ends it.
+  return { user, signedInAt }
 }
 
 /**
