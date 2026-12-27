@@ -40,7 +40,7 @@
     <string name="profile_retry">Reintentar</string>
     <string name="profile_devices_sign_out_all">Cerrar sesión en los demás dispositivos</string>
     <string name="profile_devices_sign_out_all_confirm">¿Cerrar sesión en los demás dispositivos?</string>
-    <string name="profile_devices_sign_out_all_body">Todos los dispositivos, excepto este, tendrán que volver a iniciar sesión.</string>
+    <string name="profile_devices_sign_out_all_body">Todos los dispositivos, excepto este, tendrán que volver a iniciar sesión. Las herramientas de IA conectadas siguen conectadas.</string>
     <string name="profile_devices_sign_out_device_body">Ese dispositivo tendrá que volver a iniciar sesión.</string>
     <string name="profile_devices_this_device">Este dispositivo</string>
     <string name="profile_devices_last_active_unknown">Última actividad: desconocida</string>

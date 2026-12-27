@@ -40,7 +40,7 @@
     <string name="profile_retry">再試行</string>
     <string name="profile_devices_sign_out_all">他のすべてのデバイスからサインアウト</string>
     <string name="profile_devices_sign_out_all_confirm">他のすべてのデバイスからサインアウトしますか？</string>
-    <string name="profile_devices_sign_out_all_body">このデバイス以外のすべてのデバイスで再度サインインが必要になります。</string>
+    <string name="profile_devices_sign_out_all_body">このデバイス以外のすべてのデバイスで再度サインインが必要になります。接続中の AI ツールは接続されたままです。</string>
     <string name="profile_devices_sign_out_device_body">そのデバイスで再度サインインが必要になります。</string>
     <string name="profile_devices_this_device">このデバイス</string>
     <string name="profile_devices_last_active_unknown">最終アクティブ：不明</string>

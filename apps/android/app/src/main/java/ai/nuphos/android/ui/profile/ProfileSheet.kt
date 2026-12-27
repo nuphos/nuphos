@@ -233,7 +233,7 @@ internal fun ProfileContent(
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
             ProfileGroup(stringResource(R.string.account)) {
-                ProfileAction(stringResource(R.string.profile_devices_title), disclosure = true, onClick = onDevices)
+                ProfileAction(stringResource(R.string.profile_devices_page_title), disclosure = true, onClick = onDevices)
                 ProfileDivider(Modifier.testTag("profile-account-line-devices"))
                 if (onVault != null) {
                     ProfileAction(stringResource(R.string.vault_title), disclosure = true, onClick = onVault)

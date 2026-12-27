@@ -217,4 +217,37 @@ class AccountApiTest {
         try { api.signInSessions(); fail() }
         catch (e: NuphosApi.Failure.Http) { assertFalse(e.isSessionRequired()) }
     }
+
+    @Test fun connectedToolsUseTheConnectionsEndpoints() = runTest {
+        response = """{"connections":[{"id":"mcp_4f1c-A9","name":"Claude Code","local":true,"host":null,"connectedAt":"2026-10-20T00:00:00.000Z","lastUsedAt":"2026-10-26T00:00:00.000Z","extra":1},{"id":"mcp_Zk_02","name":null,"local":false,"host":null,"connectedAt":null,"lastUsedAt":"2026-10-25T00:00:00.000Z"}]}"""
+        val tools = api.connectedTools()!!
+        assertEquals(listOf("Claude Code", null), tools.map { it.name })
+        assertEquals(listOf(true, false), tools.map { it.local })
+        assertEquals("GET", requests.last().method)
+        assertEquals("https://api.nuphos.ai/auth/mcp-connections", requests.last().url.toString())
+        assertEquals("Bearer fixture-token", requests.last().header("Authorization"))
+
+        status = 204; response = ""
+        api.disconnectTool("mcp_Zk_02")
+        assertEquals("DELETE", requests.last().method)
+        assertEquals("/auth/mcp-connections/mcp_Zk_02", requests.last().url.encodedPath)
+    }
+
+    @Test fun connectedToolsAnswersThatAreNotErrors() = runTest {
+        status = 404; response = """{"error":{"code":"not_found","message":"Not found"}}"""
+        // A backend without the list, and a tool that is already gone.
+        assertNull(api.connectedTools())
+        api.disconnectTool("mcp_Zk_02")
+
+        status = 500; response = ""
+        try { api.connectedTools(); fail() } catch (e: NuphosApi.Failure.Http) { assertEquals(500, e.code) }
+        try { api.disconnectTool("mcp_Zk_02"); fail() } catch (e: NuphosApi.Failure.Http) { assertEquals(500, e.code) }
+    }
+
+    @Test fun disconnectToolOnlySendsAConnectionId() = runTest {
+        for (id in listOf("", "../me", "a/b", "a?b")) {
+            try { api.disconnectTool(id); fail() } catch (_: IllegalArgumentException) { }
+        }
+        assertTrue(requests.isEmpty())
+    }
 }

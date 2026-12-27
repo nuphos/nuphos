@@ -50,7 +50,7 @@ class AccountIosParityDeviceTest {
     @Test fun vaultSitsBetweenDevicesAndTwoFactorLikeIos() {
         render()
         val line = compose.onNodeWithTag("profile-account-line-vault").fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("Signed-in devices") < top("Vault"))
+        assertTrue(top("Devices & AI tools") < top("Vault"))
         assertTrue(top("Vault") < line && line < top("Two-factor authentication"))
         compose.onNodeWithText("Vault").performClick()
         compose.onNodeWithText("Two-factor authentication").performClick()

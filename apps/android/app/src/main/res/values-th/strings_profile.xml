@@ -40,7 +40,7 @@
     <string name="profile_retry">ลองอีกครั้ง</string>
     <string name="profile_devices_sign_out_all">ออกจากระบบอุปกรณ์อื่นทั้งหมด</string>
     <string name="profile_devices_sign_out_all_confirm">ออกจากระบบอุปกรณ์อื่นทั้งหมดใช่ไหม</string>
-    <string name="profile_devices_sign_out_all_body">อุปกรณ์ทุกเครื่องยกเว้นเครื่องนี้จะต้องลงชื่อเข้าใช้อีกครั้ง</string>
+    <string name="profile_devices_sign_out_all_body">อุปกรณ์ทุกเครื่องยกเว้นเครื่องนี้จะต้องลงชื่อเข้าใช้อีกครั้ง เครื่องมือ AI ที่เชื่อมต่ออยู่จะยังคงเชื่อมต่อ</string>
     <string name="profile_devices_sign_out_device_body">อุปกรณ์นั้นจะต้องลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="profile_devices_this_device">อุปกรณ์นี้</string>
     <string name="profile_devices_last_active_unknown">ใช้งานล่าสุด: ไม่ทราบ</string>

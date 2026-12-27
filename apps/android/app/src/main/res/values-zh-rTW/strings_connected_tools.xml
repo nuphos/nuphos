@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_devices_page_title">裝置與 AI 工具</string>
+    <string name="profile_devices_tools_stay">已連接的 AI 工具會維持連接。</string>
+    <string name="profile_tools_title">已連接的 AI 工具</string>
+    <string name="profile_tools_intro">可以使用你 Nuphos 帳號的 AI 工具。30 天未使用的連接會自動結束。</string>
+    <string name="profile_tools_empty">目前沒有已連接的 AI 工具</string>
+    <string name="profile_tools_load_failed">無法載入已連接的 AI 工具。</string>
+    <string name="profile_tools_unnamed">未命名的工具</string>
+    <string name="profile_tools_on_a_computer">在電腦上執行</string>
+    <string name="profile_tools_connected">連接於 %1$s</string>
+    <string name="profile_tools_connected_unknown">連接日期不明</string>
+    <string name="profile_tools_last_used">上次使用：%1$s</string>
+    <string name="profile_tools_disconnect">中斷連接</string>
+    <string name="profile_tools_disconnecting">正在中斷連接…</string>
+    <string name="profile_tools_disconnect_confirm">要中斷「%1$s」的連接嗎？</string>
+    <string name="profile_tools_disconnect_body">連接於 %1$s，上次使用：%2$s。該工具需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。</string>
+    <string name="profile_tools_disconnect_body_no_date">上次使用：%1$s。該工具需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。</string>
+    <string name="profile_tools_disconnect_body_kept">已啟動的任務會繼續執行，建立的 Webhook 也會保留。</string>
+    <string name="profile_tools_disconnect_failed">無法中斷「%1$s」的連接，請再試一次。</string>
+    <string name="profile_tools_disconnected">已中斷「%1$s」的連接</string>
+</resources>

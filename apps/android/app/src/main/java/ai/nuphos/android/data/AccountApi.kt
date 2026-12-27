@@ -95,6 +95,23 @@ class AccountApi internal constructor(private val token: String, private val cli
     /** Signs out every device but this one; returns how many were signed out. */
     suspend fun signOutOtherSessions(): Int = execute<SignedOutSessions>("sessions", "DELETE").revoked
 
+    /** The AI tools connected to the account over MCP; null from a backend without the list. */
+    suspend fun connectedTools(): List<ConnectedTool>? = try {
+        execute<ConnectedToolsEnvelope>("mcp-connections", "GET").connections
+    } catch (e: NuphosApi.Failure.Http) {
+        if (e.code == 404) null else throw e
+    }
+
+    /** Ends the tool's access. One that is already gone is disconnected too. */
+    suspend fun disconnectTool(id: String) {
+        require(id.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid connection." }
+        try {
+            execute<Unit>("mcp-connections/$id", "DELETE")
+        } catch (e: NuphosApi.Failure.Http) {
+            if (e.code != 404) throw e
+        }
+    }
+
     // Two-factor authentication (Profile -> Two-factor authentication).
 
     /** The second step of a sign-in that answered with [NuphosApi.Failure.MfaRequired]. */

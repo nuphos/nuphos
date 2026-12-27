@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_devices_page_title">Perangkat &amp; alat AI</string>
+    <string name="profile_devices_tools_stay">Alat AI yang terhubung tetap terhubung.</string>
+    <string name="profile_tools_title">Alat AI yang terhubung</string>
+    <string name="profile_tools_intro">Alat AI yang dapat menggunakan akun Nuphos Anda. Koneksi yang tidak digunakan berakhir setelah 30 hari.</string>
+    <string name="profile_tools_empty">Tidak ada alat AI yang terhubung</string>
+    <string name="profile_tools_load_failed">Tidak dapat memuat alat AI yang terhubung.</string>
+    <string name="profile_tools_unnamed">Alat tanpa nama</string>
+    <string name="profile_tools_on_a_computer">Berjalan di komputer</string>
+    <string name="profile_tools_connected">Terhubung %1$s</string>
+    <string name="profile_tools_connected_unknown">Tanggal koneksi tidak diketahui</string>
+    <string name="profile_tools_last_used">Terakhir digunakan %1$s</string>
+    <string name="profile_tools_disconnect">Putuskan</string>
+    <string name="profile_tools_disconnecting">Memutuskan…</string>
+    <string name="profile_tools_disconnect_confirm">Putuskan %1$s?</string>
+    <string name="profile_tools_disconnect_body">Terhubung %1$s, terakhir digunakan %2$s. Alat ini harus masuk lagi sebelum dapat menggunakan akun Anda. Perangkat Anda dan alat AI lainnya tidak terpengaruh.</string>
+    <string name="profile_tools_disconnect_body_no_date">Terakhir digunakan %1$s. Alat ini harus masuk lagi sebelum dapat menggunakan akun Anda. Perangkat Anda dan alat AI lainnya tidak terpengaruh.</string>
+    <string name="profile_tools_disconnect_body_kept">Tugas yang sudah dimulainya tetap berjalan, dan webhook yang dibuatnya tetap ada.</string>
+    <string name="profile_tools_disconnect_failed">Tidak dapat memutuskan %1$s. Coba lagi.</string>
+    <string name="profile_tools_disconnected">%1$s diputuskan</string>
+</resources>

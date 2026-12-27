@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_devices_page_title">Appareils et outils d’IA</string>
+    <string name="profile_devices_tools_stay">Les outils d’IA connectés restent connectés.</string>
+    <string name="profile_tools_title">Outils d’IA connectés</string>
+    <string name="profile_tools_intro">Outils d’IA autorisés à utiliser votre compte Nuphos. Les connexions inutilisées prennent fin après 30 jours.</string>
+    <string name="profile_tools_empty">Aucun outil d’IA connecté</string>
+    <string name="profile_tools_load_failed">Impossible de charger vos outils d’IA connectés.</string>
+    <string name="profile_tools_unnamed">Outil sans nom</string>
+    <string name="profile_tools_on_a_computer">S’exécute sur un ordinateur</string>
+    <string name="profile_tools_connected">Connexion : %1$s</string>
+    <string name="profile_tools_connected_unknown">Date de connexion inconnue</string>
+    <string name="profile_tools_last_used">Dernière utilisation : %1$s</string>
+    <string name="profile_tools_disconnect">Déconnecter</string>
+    <string name="profile_tools_disconnecting">Déconnexion…</string>
+    <string name="profile_tools_disconnect_confirm">Déconnecter %1$s ?</string>
+    <string name="profile_tools_disconnect_body">Connexion : %1$s. Dernière utilisation : %2$s. Cet outil devra se reconnecter pour pouvoir utiliser votre compte. Vos appareils et vos autres outils d’IA ne sont pas concernés.</string>
+    <string name="profile_tools_disconnect_body_no_date">Dernière utilisation : %1$s. Cet outil devra se reconnecter pour pouvoir utiliser votre compte. Vos appareils et vos autres outils d’IA ne sont pas concernés.</string>
+    <string name="profile_tools_disconnect_body_kept">Les tâches déjà lancées par cet outil se poursuivent et les webhooks qu’il a créés sont conservés.</string>
+    <string name="profile_tools_disconnect_failed">Impossible de déconnecter %1$s. Réessayez.</string>
+    <string name="profile_tools_disconnected">%1$s déconnecté</string>
+</resources>

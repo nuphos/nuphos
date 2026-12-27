@@ -40,7 +40,7 @@
     <string name="profile_retry">Coba lagi</string>
     <string name="profile_devices_sign_out_all">Keluarkan semua perangkat lain</string>
     <string name="profile_devices_sign_out_all_confirm">Keluarkan semua perangkat lain?</string>
-    <string name="profile_devices_sign_out_all_body">Semua perangkat kecuali perangkat ini harus masuk lagi.</string>
+    <string name="profile_devices_sign_out_all_body">Semua perangkat kecuali perangkat ini harus masuk lagi. Alat AI yang terhubung tetap terhubung.</string>
     <string name="profile_devices_sign_out_device_body">Perangkat itu harus masuk lagi.</string>
     <string name="profile_devices_this_device">Perangkat ini</string>
     <string name="profile_devices_last_active_unknown">Terakhir aktif: tidak diketahui</string>

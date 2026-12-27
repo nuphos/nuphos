@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_devices_page_title">อุปกรณ์และเครื่องมือ AI</string>
+    <string name="profile_devices_tools_stay">เครื่องมือ AI ที่เชื่อมต่ออยู่จะยังคงเชื่อมต่อ</string>
+    <string name="profile_tools_title">เครื่องมือ AI ที่เชื่อมต่ออยู่</string>
+    <string name="profile_tools_intro">เครื่องมือ AI ที่ใช้บัญชี Nuphos ของคุณได้ การเชื่อมต่อที่ไม่ได้ใช้งานจะสิ้นสุดหลังจาก 30 วัน</string>
+    <string name="profile_tools_empty">ไม่มีเครื่องมือ AI ที่เชื่อมต่ออยู่</string>
+    <string name="profile_tools_load_failed">โหลดเครื่องมือ AI ที่เชื่อมต่ออยู่ไม่สำเร็จ</string>
+    <string name="profile_tools_unnamed">เครื่องมือไม่มีชื่อ</string>
+    <string name="profile_tools_on_a_computer">ทำงานบนคอมพิวเตอร์</string>
+    <string name="profile_tools_connected">เชื่อมต่อเมื่อ %1$s</string>
+    <string name="profile_tools_connected_unknown">ไม่ทราบวันที่เชื่อมต่อ</string>
+    <string name="profile_tools_last_used">ใช้ล่าสุด %1$s</string>
+    <string name="profile_tools_disconnect">ยกเลิกการเชื่อมต่อ</string>
+    <string name="profile_tools_disconnecting">กำลังยกเลิกการเชื่อมต่อ…</string>
+    <string name="profile_tools_disconnect_confirm">ยกเลิกการเชื่อมต่อ %1$s ไหม</string>
+    <string name="profile_tools_disconnect_body">เชื่อมต่อเมื่อ %1$s ใช้ล่าสุด %2$s เครื่องมือนี้ต้องลงชื่อเข้าใช้อีกครั้งก่อนจึงจะใช้บัญชีของคุณได้ อุปกรณ์ของคุณและเครื่องมือ AI อื่นๆ จะไม่ได้รับผลกระทบ</string>
+    <string name="profile_tools_disconnect_body_no_date">ใช้ล่าสุด %1$s เครื่องมือนี้ต้องลงชื่อเข้าใช้อีกครั้งก่อนจึงจะใช้บัญชีของคุณได้ อุปกรณ์ของคุณและเครื่องมือ AI อื่นๆ จะไม่ได้รับผลกระทบ</string>
+    <string name="profile_tools_disconnect_body_kept">งานที่เครื่องมือนี้เริ่มไว้แล้วจะทำงานต่อไป และเว็บฮุคที่สร้างไว้จะยังคงอยู่</string>
+    <string name="profile_tools_disconnect_failed">ยกเลิกการเชื่อมต่อ %1$s ไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="profile_tools_disconnected">ยกเลิกการเชื่อมต่อ %1$s แล้ว</string>
+</resources>

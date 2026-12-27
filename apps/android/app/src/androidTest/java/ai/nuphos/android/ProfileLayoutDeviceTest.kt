@@ -65,7 +65,7 @@ class ProfileLayoutDeviceTest {
         for (gone in listOf("Edit profile", "Sign out", "Synthetic Profile", "NAME", "EMAIL")) compose.onNodeWithText(gone).assertDoesNotExist()
         val order = listOf("Account", "Voice input", "Appearance", "Privacy", "Danger zone")
         assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().positionInRoot.y })
-        for ((labelText, call) in listOf("Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "App icon" to "app-icon", "Privacy policy" to "privacy", "Withdraw AI sharing consent" to "withdraw", "Delete account" to "delete")) {
+        for ((labelText, call) in listOf("Devices & AI tools" to "devices", "Two-factor authentication" to "twoFactor", "App icon" to "app-icon", "Privacy policy" to "privacy", "Withdraw AI sharing consent" to "withdraw", "Delete account" to "delete")) {
             compose.onNodeWithText(labelText).performScrollTo().assertIsDisplayed().performClick()
             assertTrue(calls.contains(call))
         }
@@ -197,7 +197,7 @@ class ProfileLayoutDeviceTest {
     @Test fun visualAccountLarge() = captureAccount(true)
     private fun captureAccount(large: Boolean) {
         render(large = large)
-        compose.onNodeWithText("Signed-in devices").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Devices & AI tools").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         val args = InstrumentationRegistry.getArguments()
         val stage = args.getString("captureStage") ?: "after"
@@ -215,7 +215,7 @@ class ProfileLayoutDeviceTest {
     }
     @Test fun accountRulesAlignToTextAndHaveNoTrailingBottomRule() {
         render()
-        compose.onNodeWithText("Signed-in devices").performScrollTo()
+        compose.onNodeWithText("Devices & AI tools").performScrollTo()
         val group = compose.onNodeWithTag("profile-group-Account").fetchSemanticsNode().boundsInRoot
         val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         for (suffix in listOf("devices")) {
@@ -223,8 +223,8 @@ class ProfileLayoutDeviceTest {
             assertEquals(16f * density, line.left - group.left, 1f)
             assertEquals(16f * density, group.right - line.right, 1f)
         }
-        compose.onNodeWithTag("profile-disclosure-Signed-in devices", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Signed-in devices").performClick()
+        compose.onNodeWithTag("profile-disclosure-Devices & AI tools", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Devices & AI tools").performClick()
         assertEquals(listOf("devices"), calls)
     }
     private fun capture(name: String) {

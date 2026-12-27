@@ -40,7 +40,7 @@
     <string name="profile_retry">Réessayer</string>
     <string name="profile_devices_sign_out_all">Déconnecter tous les autres appareils</string>
     <string name="profile_devices_sign_out_all_confirm">Déconnecter tous les autres appareils ?</string>
-    <string name="profile_devices_sign_out_all_body">Tous les appareils, sauf celui-ci, devront se reconnecter.</string>
+    <string name="profile_devices_sign_out_all_body">Tous les appareils, sauf celui-ci, devront se reconnecter. Les outils d’IA connectés restent connectés.</string>
     <string name="profile_devices_sign_out_device_body">Cet appareil devra se reconnecter.</string>
     <string name="profile_devices_this_device">Cet appareil</string>
     <string name="profile_devices_last_active_unknown">Dernière activité : inconnue</string>

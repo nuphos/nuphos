@@ -270,7 +270,7 @@ class AccountParityFixtureDeviceTest {
         screenshot("consent")
         assertEquals("Home loaded teams before explicit agreement", 0, count("GET", "/teams"))
         tap("Not now — manage my account")
-        awaitText("Signed-in devices")
+        awaitText("Devices & AI tools")
     }
     /**
      * Leaves Account with its own close button. A system Back goes to whichever window the system has focused,
@@ -550,7 +550,7 @@ class AccountParityFixtureDeviceTest {
         assertEquals("Profile save initialized teams before agreement", 0, count("GET", "/teams"))
         assertEquals("Expected one conflict and one successful profile save", 2, count("PATCH", "/auth/me"))
         closeAccount()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Signed-in devices").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Devices & AI tools").fetchSemanticsNodes().isEmpty() }
         awaitText("Agree and continue")
         tap("Agree and continue")
         compose.waitUntil(8_000) { count("GET", "/teams") > 0 }
@@ -694,10 +694,10 @@ class AccountParityFixtureDeviceTest {
         compose.onNodeWithText("Agree and continue").assertDoesNotExist()
         assertEquals("Failed consent read initialized teams", 0, count("GET", "/teams"))
         tap("Manage my account")
-        awaitText("Signed-in devices")
+        awaitText("Devices & AI tools")
         assertNotNull("Consent error removed authenticated account access", app.authSession.user)
         closeAccount()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Signed-in devices").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Devices & AI tools").fetchSemanticsNodes().isEmpty() }
         consentReadMode = "unsupported"
         tap("Retry loading consent")
         awaitText("This privacy notice has changed. Please update Nuphos before using AI.")

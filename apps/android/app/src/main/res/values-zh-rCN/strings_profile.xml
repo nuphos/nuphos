@@ -40,7 +40,7 @@
     <string name="profile_retry">重试</string>
     <string name="profile_devices_sign_out_all">退出所有其他设备</string>
     <string name="profile_devices_sign_out_all_confirm">要退出所有其他设备吗？</string>
-    <string name="profile_devices_sign_out_all_body">除此设备外，所有设备都需要重新登录。</string>
+    <string name="profile_devices_sign_out_all_body">除此设备外，所有设备都需要重新登录。已连接的 AI 工具会保持连接。</string>
     <string name="profile_devices_sign_out_device_body">该设备需要重新登录。</string>
     <string name="profile_devices_this_device">此设备</string>
     <string name="profile_devices_last_active_unknown">上次活动：未知</string>

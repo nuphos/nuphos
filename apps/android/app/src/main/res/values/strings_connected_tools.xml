@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_devices_page_title">Devices &amp; AI tools</string>
+    <string name="profile_devices_tools_stay">Connected AI tools stay connected.</string>
+    <string name="profile_tools_title">Connected AI tools</string>
+    <string name="profile_tools_intro">AI tools that can use your Nuphos account. Unused connections end after 30 days.</string>
+    <string name="profile_tools_empty">No connected AI tools</string>
+    <string name="profile_tools_load_failed">Couldn’t load your connected AI tools.</string>
+    <string name="profile_tools_unnamed">Unnamed tool</string>
+    <string name="profile_tools_on_a_computer">Runs on a computer</string>
+    <string name="profile_tools_connected">Connected %1$s</string>
+    <string name="profile_tools_connected_unknown">Connection date unknown</string>
+    <string name="profile_tools_last_used">Last used %1$s</string>
+    <string name="profile_tools_disconnect">Disconnect</string>
+    <string name="profile_tools_disconnecting">Disconnecting…</string>
+    <string name="profile_tools_disconnect_confirm">Disconnect %1$s?</string>
+    <string name="profile_tools_disconnect_body">Connected %1$s, last used %2$s. It has to sign in again before it can use your account. Your devices and other AI tools aren’t affected.</string>
+    <string name="profile_tools_disconnect_body_no_date">Last used %1$s. It has to sign in again before it can use your account. Your devices and other AI tools aren’t affected.</string>
+    <string name="profile_tools_disconnect_body_kept">Tasks it already started keep running, and webhooks it created stay.</string>
+    <string name="profile_tools_disconnect_failed">Couldn’t disconnect %1$s. Try again.</string>
+    <string name="profile_tools_disconnected">Disconnected %1$s</string>
+</resources>
