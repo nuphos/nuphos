@@ -33,11 +33,15 @@ export async function revokeComputerUse(
 
 /**
  * Ends every turn in a team about to be deleted, on anyone's computer, then the members' open
- * streams to its computers. It runs first: a deleted team's computers accept no one. Bounded, so a
- * computer never holds up deletion.
+ * streams to its computers. It runs first: a deleted team's computers accept no one. The cancels
+ * are bounded, so a computer never holds up deletion, and the streams close either way.
  */
 export async function stopTeamTurns(teamId: string): Promise<void> {
-  const stop = async () => {
+  const failed = (error: unknown) => {
+    logError('agent.revoked_turns.lookup_failed', error, { team_id: teamId }, 'warn')
+  }
+
+  try {
     const members = (await getTeamMembers(teamId)).map((member) => member.id)
     const sender = members[0]
 
@@ -46,19 +50,17 @@ export async function stopTeamTurns(teamId: string): Promise<void> {
 
       return
     }
-    await cancelTurns({ teamId }, teamId, sender)
     const boxes = await listTeamBoxes(teamId)
     const granted = await listDevicesGrantedInTeam(teamId)
 
+    await Promise.race([
+      cancelTurns({ teamId }, teamId, sender).catch(failed),
+      setTimeout(10_000, undefined, { ref: false }),
+    ])
     await revokeBoxStreams([...boxes, ...granted], members, teamId)
+  } catch (error) {
+    failed(error)
   }
-
-  await Promise.race([
-    stop().catch((error: unknown) => {
-      logError('agent.revoked_turns.lookup_failed', error, { team_id: teamId }, 'warn')
-    }),
-    setTimeout(10_000, undefined, { ref: false }),
-  ])
 }
 
 /**
