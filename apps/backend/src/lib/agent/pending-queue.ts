@@ -92,6 +92,7 @@ export async function hasWaitingMessageFrom(
   return (await listPendingUserMessages(userId, sessionId)).some(
     (message) =>
       // An agent or an event speaks for no person, on whichever route it came.
+      !message.byAgent &&
       (message.metadata?.sender.type ?? 'user') === 'user' &&
       (message.actorUserId ?? userId) === actorUserId,
   )

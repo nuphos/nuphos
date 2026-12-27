@@ -93,6 +93,7 @@ agent.post('/chat', async (c) => {
     conversation: conversationForResume,
     clientView,
     credentialAccess: requested.credentialAccess,
+    byAgent: fromAgent,
     context: queuedChatContext(c, locale, body, kubeContext),
   }
 
@@ -125,7 +126,6 @@ agent.post('/chat', async (c) => {
   const runtimeSnapshot = conversationForResume?.claudeCodePreview
     ? await conversationExecutionState(conversationForResume)
     : undefined
-  const runtimeOwnsAdmission = runtimeSnapshot?.schemaVersion === 2
 
   if (!readOnlyResume) {
     // A runtime that does not answer cannot say what it waits for: a new message queues for it.
@@ -163,7 +163,7 @@ agent.post('/chat', async (c) => {
         replying: Boolean(body.resumeReason),
         read: conversationExecutionState,
       })
-      if (!runtimeOwnsAdmission)
+      if (runtimeSnapshot?.schemaVersion !== 2)
         releaseAgentRunClaim = await claimAgentRunForSession(runOwnerUserId, id)
     }
   }

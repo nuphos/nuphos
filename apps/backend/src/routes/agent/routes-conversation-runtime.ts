@@ -105,7 +105,7 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
   // A waiting message stays queued until the runtime accepts the steer, so a
   // refused steer has nothing to put back.
   const claimed = queuedId ? await ownQueued(conversation, userId, queuedId) : null
-  const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const fromAgent = c.get('cliToken')?.kind === 'agent'
 
   // A waiting answer to a card stays its person's: steering replaces its text.
   if (fromAgent && claimed?.chat?.decisionReplyTo)
