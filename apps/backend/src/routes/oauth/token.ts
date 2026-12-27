@@ -1,10 +1,10 @@
-import { getNuphosUserForCredential } from '@/lib/identity'
 import {
-  authCodeIssuedAt,
+  authCodeApprovedAt,
   consumeAuthCode,
   consumeRefreshToken,
+  getGrantUser,
   issueRefreshToken,
-  refreshTokenIssuedAt,
+  refreshTokenApprovedAt,
 } from '@/lib/oauth/store'
 import {
   exchangeConversationToken,
@@ -91,8 +91,10 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         return tokenError(c, 'invalid_grant', 'PKCE verification failed')
       }
       // Like a session, a grant ends with its account: deleted, or signed out
-      // everywhere (a password or two-factor reset) since it was issued.
-      if (!(await getNuphosUserForCredential(record.userId, authCodeIssuedAt(record)))) {
+      // everywhere (a password or two-factor reset) since it was approved.
+      const approvedAt = authCodeApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
       }
 
@@ -102,6 +104,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       const refreshToken = await issueRefreshToken({
@@ -109,6 +112,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         userId: record.userId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({
@@ -131,7 +135,9 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
 
       if (!record) return tokenError(c, 'invalid_grant', 'Refresh token is invalid or expired')
       if (record.clientId !== clientId) return tokenError(c, 'invalid_grant', 'client_id mismatch')
-      if (!(await getNuphosUserForCredential(record.userId, refreshTokenIssuedAt(record)))) {
+      const approvedAt = refreshTokenApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
       }
 
@@ -141,6 +147,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       // Rotate: issue a fresh refresh token, invalidating the consumed one.
@@ -149,6 +156,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         userId: record.userId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({

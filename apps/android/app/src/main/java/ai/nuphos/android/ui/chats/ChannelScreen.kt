@@ -1592,9 +1592,9 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
         },
         canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
         // `@` offers the chat's own agents first, by name, then the viewer's other Bots and tasks, as their links (#6301).
-        // Their presence changes with every read and the menu does not show it, so it does not re-read the list.
+        // Their presence and turns change while the chat is open and the menu shows neither, so they do not re-read the list.
         mentions = if (store.selectedTeam?.id != session.teamId) null
-        else session.agents.map { it.copy(presence = null) }.let { agents ->
+        else session.agents.map { it.copy(presence = null, runtimeState = null) }.let { agents ->
             remember(store, session.teamId, session.botId, agents) {
                 ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId, agents.mapTo(mutableSetOf()) { it.sessionId }) {
                     ai.nuphos.android.ui.chat.SessionMention.chatFirst(agents, store.mentionableSessions(session.teamId))

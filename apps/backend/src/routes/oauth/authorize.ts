@@ -95,6 +95,9 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
 
   // POST /oauth/authorize — verify OTP, mint the code, redirect back.
   router.handle('oauth.authorize.create', async (c) => {
+    // Taken before anything about the person is checked, so a sign-out
+    // everywhere that happens meanwhile is later than the grant.
+    const approvedAt = new Date()
     const form = await c.req.parseBody()
     const get = (k: string) => (typeof form[k] === 'string' ? (form[k] as string) : '')
 
@@ -224,6 +227,7 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
       codeChallenge: validation.params.codeChallenge,
       scope: validation.params.scope,
       resource: validation.params.resource,
+      approvedAt,
     })
 
     const url = new URL(validation.params.redirectUri)
