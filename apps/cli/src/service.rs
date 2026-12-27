@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 
 use crate::agent;
+use crate::config::write_private;
 
 pub const UNIT: &str = "nuphos-agent.service";
 
@@ -243,15 +244,9 @@ fn config_home() -> Result<PathBuf> {
     }
 }
 
+/// Mode 0600: the environment may hold the join token.
 fn write(path: &Path, contents: &str) -> Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::create_dir_all(path.parent().context("no parent directory")?)?;
-    // 0600 from the start: the environment may hold the join token.
-    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
-    // Also when it existed with a wider mode.
-    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    file.write_all(contents.as_bytes()).with_context(|| format!("could not write {}", path.display()))
+    write_private(path, contents.as_bytes()).with_context(|| format!("could not write {}", path.display()))
 }
 
 /// Joined once the credential is there; not when the service stopped for good
@@ -401,5 +396,25 @@ mod tests {
         let vars = [("PATH", "/usr/bin:/bin".to_owned()), ("NUPHOS_API_URL", "https://api.dev".to_owned())];
         assert_eq!(env_file(&vars, None), "PATH=/usr/bin:/bin\nNUPHOS_API_URL=https://api.dev\n");
         assert!(env_file(&vars, Some("nbj_1")).ends_with("NUPHOS_JOIN_TOKEN=nbj_1\n"));
+    }
+
+    #[test]
+    fn a_save_replaces_the_file_instead_of_rewriting_it() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agent.env");
+        std::fs::write(&path, "PATH=/old\n").unwrap();
+        std::fs::set_permissions(&path, PermissionsExt::from_mode(0o644)).unwrap();
+        let mut reader = std::fs::File::open(&path).unwrap();
+        write(&path, "PATH=/new\n").unwrap();
+
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "PATH=/old\n");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "PATH=/new\n");
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }
