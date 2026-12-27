@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
+import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { mcpServerAuthType, teamMcpServers } from '@/lib/mcp/team-servers'
@@ -10,7 +11,6 @@ import { pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { CUSTOM_MCP_PROVIDER, personalCredentialPendingOAuth, personalCredentials } from '@/models'
 
-import { customMcpClientMetadata, customMcpOAuthCallbackUrl } from './custom-mcp-client'
 import {
   buildOAuth21AuthorizeUrl,
   clearCachedOAuth21Client,
@@ -27,7 +27,6 @@ import { open, seal } from './seal'
 import type { OAuth21Fetch } from './oauth21'
 import type { PersonalOAuth21Metadata } from '@/models'
 
-export { customMcpClientMetadata, customMcpOAuthCallbackUrl }
 export {
   customMcpOAuthStatuses,
   disconnectCustomMcpOAuth,
@@ -47,6 +46,14 @@ const trimSlash = (value: string): string => {
   while (end > 0 && value[end - 1] === '/') end -= 1
 
   return value.slice(0, end)
+}
+
+export function customMcpOAuthCallbackUrl(): string | null {
+  const base = publicBackendUrl()
+
+  return base?.startsWith('https://')
+    ? `${base.replace(/\/$/u, '')}/personal-credentials/${CUSTOM_MCP_PROVIDER}/callback`
+    : null
 }
 
 async function loadOAuthServer(teamId: string, serverId: string) {
@@ -83,15 +90,7 @@ export async function startCustomMcpOAuth(
   const meta = await discoverOAuth21Metadata(server.url, fetchFn)
   const clientId =
     server.oauth?.clientId ??
-    (await registerCustomMcpClient(
-      meta.registrationEndpoint,
-      redirectUri,
-      fetchFn,
-      // The document declares a public client, so it cannot be used with a stored secret.
-      meta.clientIdMetadataDocumentSupported && !server.oauth?.encryptedClientSecret
-        ? customMcpClientMetadata()?.client_id
-        : undefined,
-    ))
+    (await registerCustomMcpClient(meta.registrationEndpoint, redirectUri, fetchFn))
   const tokenEndpointAuthMethod = pickTokenAuthMethod(
     Boolean(server.oauth?.encryptedClientSecret),
     meta.tokenEndpointAuthMethods,
