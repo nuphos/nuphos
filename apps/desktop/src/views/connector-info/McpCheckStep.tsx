@@ -28,6 +28,10 @@ function failureText(failure: McpConnectionFailure): { title: string; body: stri
         }
       }
 
+      if (status >= 500) {
+        return { title, body: t('The server returned an error. Try again later.') }
+      }
+
       return {
         title,
         body:
@@ -36,7 +40,7 @@ function failureText(failure: McpConnectionFailure): { title: string; body: stri
             : t('Check the URL.'),
       }
     case 'timeout':
-      return { title, body: t('It did not answer within 8 seconds.') }
+      return { title, body: t('It did not answer in time.') }
     case 'blocked':
       return { title, body: t('This address is not allowed. Use a public address.') }
     case 'invalid_response':

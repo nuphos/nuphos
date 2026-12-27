@@ -1,11 +1,13 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import dns from 'node:dns/promises'
+
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
-import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
 import { connectionCheckLimits } from '@/lib/mcp/connection-check'
+import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
@@ -612,6 +614,9 @@ describe('team MCP server routes', () => {
 describe('POST /mcp-servers/:id/test', () => {
   let offersSignIn = false
   let hangDiscovery = false
+  let authorizationServer: string | undefined
+  let authenticated = 0
+  let restoreLookup: (() => void) | undefined
   const limits = { ...connectionCheckLimits }
   const fake = Bun.serve({
     hostname: '127.0.0.1',
@@ -621,6 +626,17 @@ describe('POST /mcp-servers/:id/test', () => {
 
       if (hangDiscovery && pathname.startsWith('/.well-known/')) return new Promise<never>(() => {})
       if (pathname === '/slow') await Bun.sleep(400)
+      if (pathname.startsWith('/.well-known/oauth-protected-resource') && authorizationServer) {
+        return Response.json({ authorization_servers: [authorizationServer] })
+      }
+      if (req.headers.get('authorization') === SECRET) authenticated += 1
+      if (pathname === '/endless') {
+        const { id = 0 } = (await req.json()) as { id?: number }
+
+        await Bun.sleep(100)
+
+        return Response.json({ jsonrpc: '2.0', id, result: { tools: [], nextCursor: String(id) } })
+      }
       if (pathname.startsWith('/.well-known/oauth-authorization-server') && offersSignIn) {
         return Response.json({
           issuer: origin,
@@ -629,6 +645,17 @@ describe('POST /mcp-servers/:id/test', () => {
         })
       }
       if (pathname === '/html') return new Response('<html></html>')
+      if (pathname.startsWith('/stalled-')) {
+        // The status and headers arrive, and the body never ends.
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{'))
+            },
+          }),
+          { status: Number(pathname.slice('/stalled-'.length)) },
+        )
+      }
       if (pathname === '/forbidden') return new Response(SECRET, { status: 403 })
       if (pathname !== '/mcp' && pathname !== '/slow') return new Response(SECRET, { status: 404 })
       // Echoes what it was sent, as a careless server might.
@@ -655,7 +682,14 @@ describe('POST /mcp-servers/:id/test', () => {
     agent.publicBackendUrl = 'https://api.nuphos.test'
     offersSignIn = false
     hangDiscovery = false
+    authorizationServer = undefined
+    authenticated = 0
     Object.assign(connectionCheckLimits, limits)
+  })
+
+  afterEach(() => {
+    restoreLookup?.()
+    restoreLookup = undefined
   })
 
   afterAll(async () => {
@@ -663,6 +697,21 @@ describe('POST /mcp-servers/:id/test', () => {
     agent.publicBackendUrl = publicBackendUrl
     await fake.stop(true)
   })
+
+  /** Answers lookups of `host` with loopback, but only after `delay` settles. */
+  function delayLookup(host: string, delay: () => Promise<unknown>) {
+    const real = dns.lookup.bind(dns) as (name: string, options: object) => Promise<unknown>
+    const spy = spyOn(dns, 'lookup').mockImplementation((async (name: string, options: object) => {
+      if (name !== host) return await real(name, options)
+      await delay()
+
+      return [{ address: '127.0.0.1', family: 4 }]
+    }) as unknown as typeof dns.lookup)
+
+    restoreLookup = () => {
+      spy.mockRestore()
+    }
+  }
 
   async function check(url: string, value = SECRET) {
     const { id } = await create({
@@ -717,6 +766,74 @@ describe('POST /mcp-servers/:id/test', () => {
     connectionCheckLimits.toolListMs = 600
 
     expect((await check(fakeUrl('/slow'))).body).toEqual({ ok: false, reason: 'timeout' })
+  })
+
+  test('answers that the headers were rejected while the authorization server does not resolve', async () => {
+    authorizationServer = `http://auth.localhost:${String(fake.port)}`
+    delayLookup('auth.localhost', () => new Promise<never>(() => {}))
+    connectionCheckLimits.signInProbeMs = 200
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('starts no further lookup once sign-in discovery has run out of time', async () => {
+    authorizationServer = `http://auth.localhost:${String(fake.port)}`
+    let lookups = 0
+
+    delayLookup('auth.localhost', () => {
+      lookups += 1
+
+      return Bun.sleep(300)
+    })
+    connectionCheckLimits.signInProbeMs = 100
+
+    await check(fakeUrl('/mcp'), 'Bearer wrong-token')
+    await Bun.sleep(500)
+    expect(lookups).toBe(1)
+  })
+
+  test('sends nothing more once it has given up on a tool list', async () => {
+    connectionCheckLimits.toolListMs = 350
+
+    expect((await check(fakeUrl('/endless'))).body).toEqual({ ok: false, reason: 'timeout' })
+    const sent = authenticated
+
+    await Bun.sleep(500)
+    expect(authenticated).toBe(sent)
+  })
+
+  test('never sends the headers to a server that resolves after the check gave up', async () => {
+    delayLookup('mcp.localhost', () => Bun.sleep(300))
+    connectionCheckLimits.toolListMs = 100
+
+    expect((await check(`http://mcp.localhost:${String(fake.port)}/mcp`)).body).toEqual({
+      ok: false,
+      reason: 'timeout',
+    })
+    await Bun.sleep(500)
+    expect(authenticated).toBe(0)
+  })
+
+  test.each([200, 500])('calls an HTTP %d body that stalls a timeout', async (status) => {
+    // Shortens only the limit each tool list request has of its own.
+    const real = AbortSignal.timeout.bind(AbortSignal)
+    const spy = spyOn(AbortSignal, 'timeout').mockImplementation((ms) =>
+      real(ms === 8_000 ? 200 : ms),
+    )
+
+    try {
+      expect((await check(fakeUrl(`/stalled-${String(status)}`))).body).toEqual({
+        ok: false,
+        reason: 'timeout',
+      })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   test('does not suggest browser sign-in where this deployment cannot offer it', async () => {

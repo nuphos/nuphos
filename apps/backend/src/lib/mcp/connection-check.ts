@@ -3,7 +3,12 @@ import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 import { customMcpOAuthCallbackUrl } from '@/lib/personal-credentials/custom-mcp-oauth'
 import { discoverOAuth21Metadata } from '@/lib/personal-credentials/oauth21-discovery'
 
-import { isMcpTimeout, listRemoteMcpDeclaration, McpListError } from './remote-declaration'
+import {
+  isMcpTimeout,
+  listRemoteMcpDeclaration,
+  McpListError,
+  pinnedPost,
+} from './remote-declaration'
 import { resolveServerHeaders } from './server-headers'
 
 import type { TeamMcpServer } from './team-servers'
@@ -21,16 +26,23 @@ export type McpConnectionCheck =
 /** Desktop stops waiting after 15 s, so both steps together have to answer well within that. */
 export const connectionCheckLimits = { toolListMs: 9_000, signInProbeMs: 3_000 }
 
-/** Rejects like an aborted request once `ms` pass. Each request still ends by its own timeout. */
-function within<T>(ms: number, work: Promise<T>): Promise<T> {
+/**
+ * Gives `work` at most `ms`, then rejects like an aborted request. Its signal ends
+ * the requests, and the race covers what a signal cannot, such as a DNS lookup.
+ */
+function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(new DOMException('Timed out', 'TimeoutError'))
+      const timedOut = new DOMException('Timed out', 'TimeoutError')
+
+      reject(timedOut)
+      controller.abort(timedOut)
     }, ms)
   })
 
-  return Promise.race([work, deadline]).finally(() => {
+  return Promise.race([work(controller.signal), deadline]).finally(() => {
     clearTimeout(timer)
   })
 }
@@ -52,11 +64,14 @@ function failureOf(err: unknown): Extract<McpConnectionCheck, { ok: false }> {
 async function offersBrowserSignIn(url: string): Promise<boolean> {
   if (!customMcpOAuthCallbackUrl()) return false
 
-  // One signal for every request discovery makes: each alone may take far longer.
-  const signal = AbortSignal.timeout(connectionCheckLimits.signInProbeMs)
+  // One deadline for every request discovery makes: each alone may take far longer.
+  return await within(connectionCheckLimits.signInProbeMs, (signal) =>
+    discoverOAuth21Metadata(url, async (input, init) => {
+      // Discovery moves on to its next address after a failure, and that needs a lookup.
+      signal.throwIfAborted()
 
-  return await discoverOAuth21Metadata(url, (input, init) =>
-    pinnedFetch(input, { ...init, signal }),
+      return await pinnedFetch(input, { ...init, signal })
+    }),
   ).then(
     () => true,
     () => false,
@@ -64,16 +79,20 @@ async function offersBrowserSignIn(url: string): Promise<boolean> {
 }
 
 /** Reads the tool list with the stored headers, exactly as a conversation would. */
-export async function checkMcpServerConnection(server: TeamMcpServer): Promise<McpConnectionCheck> {
-  const resolved = await resolveServerHeaders(server)
+export async function checkMcpServerConnection(
+  server: TeamMcpServer,
+  staticHeadersAllowed: boolean,
+): Promise<McpConnectionCheck> {
+  const resolved = await resolveServerHeaders(server, staticHeadersAllowed)
 
   if ('notice' in resolved) {
     throw new AppError(409, 'mcp_headers_unreadable', resolved.notice)
   }
   try {
-    await within(
-      connectionCheckLimits.toolListMs,
-      listRemoteMcpDeclaration(server.url, resolved.headers),
+    await within(connectionCheckLimits.toolListMs, (deadline) =>
+      listRemoteMcpDeclaration(server.url, resolved.headers, (url, headers, body) =>
+        pinnedPost(url, headers, body, deadline),
+      ),
     )
 
     return { ok: true }

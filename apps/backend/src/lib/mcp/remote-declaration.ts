@@ -209,11 +209,15 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
   return Buffer.concat(chunks).toString('utf8')
 }
 
-async function pinnedPost(
+/** Posts one message. `deadline` ends a request in flight and refuses any later one. */
+export async function pinnedPost(
   url: string,
   headers: Record<string, string>,
   body: unknown,
+  deadline?: AbortSignal,
 ): Promise<McpHttpResponse> {
+  deadline?.throwIfAborted()
+  const signal = AbortSignal.any([AbortSignal.timeout(8_000), ...(deadline ? [deadline] : [])])
   const response = await pinnedFetch(url, {
     method: 'POST',
     headers: {
@@ -222,13 +226,17 @@ async function pinnedPost(
       accept: 'application/json, text/event-stream',
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8_000),
+    signal,
   })
 
   return {
     status: response.status,
     contentType: response.headers.get('content-type') ?? '',
-    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES),
+    // A body cut off by the limit fails as a stream error that does not say it timed out.
+    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES).catch((err: unknown) => {
+      signal.throwIfAborted()
+      throw err
+    }),
     sessionId: response.headers.get('mcp-session-id') ?? undefined,
   }
 }
