@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.profile
 
 import ai.nuphos.android.R
 import ai.nuphos.android.model.ConnectedTools
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -58,6 +59,6 @@ internal fun ConnectedToolsSection(state: ConnectedToolsState, onDisconnect: (Co
 /** A message with Retry at its end. */
 @Composable
 internal fun DevicesFailedRow(message: String, onRetry: () -> Unit) = DevicesRow(first = true, verticalPadding = 2.dp) {
-    DevicesRowMessage(message)
+    DevicesRowMessage(message, modifier = Modifier.padding(vertical = 8.dp))
     DevicesButton(stringResource(R.string.profile_retry), onClick = onRetry)
 }

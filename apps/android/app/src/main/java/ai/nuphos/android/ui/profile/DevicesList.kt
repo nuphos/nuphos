@@ -191,8 +191,8 @@ internal fun RowScope.DevicesRowText(name: String, lines: List<String>, badge: S
 
 /** A sentence in a row, wrapping, with an optional line under it. */
 @Composable
-internal fun RowScope.DevicesRowMessage(text: String, detail: String? = null) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+internal fun RowScope.DevicesRowMessage(text: String, detail: String? = null, modifier: Modifier = Modifier) {
+    Column(modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(text, style = IosText.body, color = NuphosTheme.colors.textPrimary)
         if (detail != null) Text(detail, style = IosText.footnote, color = NuphosTheme.colors.textTertiary)
     }

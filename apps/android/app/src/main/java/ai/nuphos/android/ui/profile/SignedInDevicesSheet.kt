@@ -204,7 +204,7 @@ private fun DevicesList(
     onRetry: () -> Unit,
 ) {
     DevicesSection(
-        title = stringResource(R.string.profile_devices_title),
+        title = if (load == DevicesLoad.SignInAgain) null else stringResource(R.string.profile_devices_title),
         footer = if (load == DevicesLoad.Failed) null else stringResource(R.string.profile_devices_intro),
     ) {
         when (load) {
