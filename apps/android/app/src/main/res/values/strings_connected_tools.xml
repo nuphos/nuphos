@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">Disconnect %1$s?</string>
     <string name="profile_tools_disconnect_body">Connected %1$s, last used %2$s. It has to sign in again before it can use your account. Your devices and other AI tools aren’t affected.</string>
     <string name="profile_tools_disconnect_body_no_date">Last used %1$s. It has to sign in again before it can use your account. Your devices and other AI tools aren’t affected.</string>
-    <string name="profile_tools_disconnect_body_kept">Tasks it already started keep running, and webhooks it created stay.</string>
+    <string name="profile_tools_disconnect_body_kept">Anything the tool already created stays.</string>
     <string name="profile_tools_disconnect_failed">Couldn’t disconnect %1$s. Try again.</string>
     <string name="profile_tools_disconnected">Disconnected %1$s</string>
 </resources>

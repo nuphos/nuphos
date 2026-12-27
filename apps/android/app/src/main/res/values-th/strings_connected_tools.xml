@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">ยกเลิกการเชื่อมต่อ %1$s ไหม</string>
     <string name="profile_tools_disconnect_body">เชื่อมต่อเมื่อ %1$s ใช้ล่าสุด %2$s เครื่องมือนี้ต้องลงชื่อเข้าใช้อีกครั้งก่อนจึงจะใช้บัญชีของคุณได้ อุปกรณ์ของคุณและเครื่องมือ AI อื่นๆ จะไม่ได้รับผลกระทบ</string>
     <string name="profile_tools_disconnect_body_no_date">ใช้ล่าสุด %1$s เครื่องมือนี้ต้องลงชื่อเข้าใช้อีกครั้งก่อนจึงจะใช้บัญชีของคุณได้ อุปกรณ์ของคุณและเครื่องมือ AI อื่นๆ จะไม่ได้รับผลกระทบ</string>
-    <string name="profile_tools_disconnect_body_kept">งานที่เครื่องมือนี้เริ่มไว้แล้วจะทำงานต่อไป และเว็บฮุคที่สร้างไว้จะยังคงอยู่</string>
+    <string name="profile_tools_disconnect_body_kept">สิ่งที่เครื่องมือนี้สร้างไว้แล้วจะยังคงอยู่</string>
     <string name="profile_tools_disconnect_failed">ยกเลิกการเชื่อมต่อ %1$s ไม่สำเร็จ ลองอีกครั้ง</string>
     <string name="profile_tools_disconnected">ยกเลิกการเชื่อมต่อ %1$s แล้ว</string>
 </resources>

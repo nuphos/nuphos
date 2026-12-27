@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">%1$s の接続を解除しますか？</string>
     <string name="profile_tools_disconnect_body">接続日：%1$s、最終使用：%2$s。再度サインインするまで、このツールはあなたのアカウントを使用できません。デバイスや他の AI ツールには影響しません。</string>
     <string name="profile_tools_disconnect_body_no_date">最終使用：%1$s。再度サインインするまで、このツールはあなたのアカウントを使用できません。デバイスや他の AI ツールには影響しません。</string>
-    <string name="profile_tools_disconnect_body_kept">このツールがすでに開始したタスクは実行を続け、作成した Webhook も残ります。</string>
+    <string name="profile_tools_disconnect_body_kept">このツールがすでに作成したものは残ります。</string>
     <string name="profile_tools_disconnect_failed">%1$s の接続を解除できませんでした。もう一度お試しください。</string>
     <string name="profile_tools_disconnected">%1$s の接続を解除しました</string>
 </resources>

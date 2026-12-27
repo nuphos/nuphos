@@ -43,7 +43,7 @@ class ConnectedToolsTest {
         assertEquals("Last used just now", ConnectedTools.lastUsed(rows(tool("a", lastUsedAt = "2026-10-26T11:59:30.000Z"))[0]))
         assertTrue(ConnectedTools.disconnectMessage(rows[0]).startsWith("Connected Oct 20, last used 3 hrs ago. "))
         assertTrue(ConnectedTools.disconnectMessage(rows[2]).startsWith("Last used 2 days ago. "))
-        assertTrue(ConnectedTools.disconnectMessage(rows[2]).endsWith("\n\nTasks it already started keep running, and webhooks it created stay."))
+        assertTrue(ConnectedTools.disconnectMessage(rows[2]).endsWith("\n\nAnything the tool already created stays."))
     }
 
     @Test fun addsTheYearOnlyForAnotherYear() {

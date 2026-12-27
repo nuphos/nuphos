@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">Putuskan %1$s?</string>
     <string name="profile_tools_disconnect_body">Terhubung %1$s, terakhir digunakan %2$s. Alat ini harus masuk lagi sebelum dapat menggunakan akun Anda. Perangkat Anda dan alat AI lainnya tidak terpengaruh.</string>
     <string name="profile_tools_disconnect_body_no_date">Terakhir digunakan %1$s. Alat ini harus masuk lagi sebelum dapat menggunakan akun Anda. Perangkat Anda dan alat AI lainnya tidak terpengaruh.</string>
-    <string name="profile_tools_disconnect_body_kept">Tugas yang sudah dimulainya tetap berjalan, dan webhook yang dibuatnya tetap ada.</string>
+    <string name="profile_tools_disconnect_body_kept">Semua yang sudah dibuat alat ini tetap ada.</string>
     <string name="profile_tools_disconnect_failed">Tidak dapat memutuskan %1$s. Coba lagi.</string>
     <string name="profile_tools_disconnected">%1$s diputuskan</string>
 </resources>

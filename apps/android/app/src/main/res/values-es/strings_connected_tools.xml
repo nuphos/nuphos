@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">¿Desconectar %1$s?</string>
     <string name="profile_tools_disconnect_body">Conexión: %1$s. Último uso: %2$s. Tendrá que volver a iniciar sesión para poder usar tu cuenta. Tus dispositivos y las demás herramientas de IA no se ven afectados.</string>
     <string name="profile_tools_disconnect_body_no_date">Último uso: %1$s. Tendrá que volver a iniciar sesión para poder usar tu cuenta. Tus dispositivos y las demás herramientas de IA no se ven afectados.</string>
-    <string name="profile_tools_disconnect_body_kept">Las tareas que ya inició siguen en curso y los webhooks que creó se conservan.</string>
+    <string name="profile_tools_disconnect_body_kept">Todo lo que la herramienta ya creó se conserva.</string>
     <string name="profile_tools_disconnect_failed">No se pudo desconectar %1$s. Inténtalo de nuevo.</string>
     <string name="profile_tools_disconnected">%1$s desconectado</string>
 </resources>

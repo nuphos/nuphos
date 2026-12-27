@@ -18,7 +18,7 @@
     <string name="profile_tools_disconnect_confirm">Déconnecter %1$s ?</string>
     <string name="profile_tools_disconnect_body">Connexion : %1$s. Dernière utilisation : %2$s. Cet outil devra se reconnecter pour pouvoir utiliser votre compte. Vos appareils et vos autres outils d’IA ne sont pas concernés.</string>
     <string name="profile_tools_disconnect_body_no_date">Dernière utilisation : %1$s. Cet outil devra se reconnecter pour pouvoir utiliser votre compte. Vos appareils et vos autres outils d’IA ne sont pas concernés.</string>
-    <string name="profile_tools_disconnect_body_kept">Les tâches déjà lancées par cet outil se poursuivent et les webhooks qu’il a créés sont conservés.</string>
+    <string name="profile_tools_disconnect_body_kept">Tout ce que l’outil a déjà créé est conservé.</string>
     <string name="profile_tools_disconnect_failed">Impossible de déconnecter %1$s. Réessayez.</string>
     <string name="profile_tools_disconnected">%1$s déconnecté</string>
 </resources>
