@@ -388,6 +388,27 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     )
   })
 
+  test('deleting the team closes streams even when a cancel does not finish', async () => {
+    const device = await computer(owner)
+
+    await turn(mate, device)
+    connect.mockImplementationOnce((() => new Promise(() => undefined)) as never)
+    const closed: string[] = []
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation(((channel: string) => {
+      closed.push(channel)
+
+      return Promise.resolve()
+    }) as never)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    publish.mockRestore()
+    expect(response.status).toBe(204)
+    expect(closed).toContain(holderChannel(device.userId, device.deviceId))
+  }, 20_000)
+
   test('someone who may not delete the team stops nothing', async () => {
     const device = await computer(owner)
 
