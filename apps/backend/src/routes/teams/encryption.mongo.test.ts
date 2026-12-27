@@ -132,6 +132,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     expect(body.encryption.state).toBe('enabling')
     expect(body.capabilities).toEqual({
       cloudSearch: false,
+      memory: false,
       pushPreviews: false,
       serverTitles: false,
       liveVoice: 'notice',

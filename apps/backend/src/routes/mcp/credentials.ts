@@ -23,7 +23,7 @@ async function requireOwnSessionInTeam(
 ): Promise<AgentConversation | ToolResult> {
   const conversation = await getConversationBySessionId(sessionId)
 
-  if (!conversation || conversation.userId !== ctx.userId) {
+  if (!conversation || conversation.external || conversation.userId !== ctx.userId) {
     return toolError(`Session not found: ${sessionId}`)
   }
   if ((conversation.teamId ?? undefined) !== teamId) {

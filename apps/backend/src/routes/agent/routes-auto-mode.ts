@@ -25,7 +25,7 @@ agent.get('/auto-mode/policy/rules', (c) => c.json({ enabled: true, rules: [] })
 async function assertCanSetMode(sessionId: string, userId: string) {
   const conversation = await getConversationBySessionId(sessionId)
 
-  if (!conversation || conversation.userId !== userId) {
+  if (!conversation || conversation.external || conversation.userId !== userId) {
     throw new AppError(404, 'not_found', 'Conversation not found')
   }
 }
@@ -39,7 +39,7 @@ async function modeOwner(c: Context<{ Variables: AuthVariables }>, sessionId: st
   const conversation = await getConversationBySessionId(sessionId)
   const notFound = new AppError(404, 'not_found', 'Conversation not found')
 
-  if (!conversation) throw notFound
+  if (!conversation || conversation.external) throw notFound
   if (conversation.userId === userId) return userId
   const teamId = conversation.teamId && (await resolveVerifiedTeamId(c, conversation.teamId))
 
