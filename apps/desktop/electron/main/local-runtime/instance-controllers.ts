@@ -69,7 +69,9 @@ export class InstanceControllers {
     if (!userId) return
     const records = readInstances(userDir(this.deps.dataDir(), userId))
 
-    for (const record of records) this.add(movedVaultRef(record, this.instanceDir, userId), userId)
+    for (const record of records)
+      if (!this.removals.has(record.instanceId))
+        this.add(movedVaultRef(record, this.instanceDir, userId), userId)
     if (records.some(({ vault }) => vault)) this.persist(userId)
     await Promise.all(
       [...this.entries.values()].map(({ controller }) => controller.setUser(userId)),
@@ -195,7 +197,7 @@ export class InstanceControllers {
   async remove(instanceId: string, userId: string): Promise<void> {
     const entry = this.entries.get(instanceId)
 
-    if (!entry) return
+    if (!entry) return this.removals.wait(instanceId)
     const dir = this.instanceDir(instanceId)
 
     clearTimeout(entry.expiry)
@@ -207,12 +209,10 @@ export class InstanceControllers {
       await deleteInstance(this.deps, dir, userId, entry.metadata.provider, this.removeCredential)
     }
 
-    await this.removals.run(this.deps.dataDir(), userId, entry.metadata, erase).catch((error) => {
-      if (this.userId === userId) {
-        this.entries.set(instanceId, entry)
-        this.changed()
-      }
-      throw error
+    await this.removals.run(this.deps.dataDir(), userId, entry.metadata, erase, () => {
+      if (this.userId !== userId) return
+      this.entries.set(instanceId, entry)
+      this.start(entry, userId)
     })
   }
 
@@ -274,7 +274,7 @@ export class InstanceControllers {
         instances: [...this.entries.values()].map(({ metadata }) => publicMetadata(metadata)),
       }
     if (method !== 'create') throw new Error('Unsupported instance method')
-    const metadata = parseInstance(request)
+    const metadata = this.removals.refusing(parseInstance(request))
     const existing = this.entries.get(metadata.instanceId)
 
     if (existing) {

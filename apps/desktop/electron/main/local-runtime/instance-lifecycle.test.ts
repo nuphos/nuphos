@@ -457,3 +457,80 @@ test('two Antigravity instances each get their own home for their own account', 
   assert.notEqual(dirOf(ids[0]), dirOf(ids[1]))
   await instances.shutdown()
 })
+
+/** An agent whose removal waits for its start, which `release` ends. */
+async function held(t: Parameters<typeof setup>[0], credentialStays = false) {
+  const context = setup(t, { slowStart: true, credentialStays })
+  const agent = claude()
+  const create = () => context.instances.request({ method: 'create', ...agent }, 'alice')
+  const remove = () =>
+    context.instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+
+  await context.instances.load('alice')
+  await create()
+  const { release } = context.fakeOf(agent.instanceId)
+
+  return { ...context, agent, create, remove, release: release! }
+}
+
+const settled = () => new Promise((resolve) => setImmediate(resolve))
+
+test('an agent being removed cannot be added again under its id', async (t) => {
+  const { create, remove, release, inventory } = await held(t)
+  const removal = remove()
+
+  await assert.rejects(create(), /being removed/u)
+  assert.equal(inventory().length, 1)
+  release()
+  await removal
+  assert.deepEqual(inventory(), [])
+})
+test('an account loaded again does not start an agent it is still removing', async (t) => {
+  const { instances, remove, release, inventory } = await held(t)
+  const removal = remove()
+
+  await instances.load(null)
+  await instances.load('alice')
+  assert.deepEqual(instances.status(), [])
+  assert.deepEqual(await instances.request({ method: 'list' }, 'alice'), { instances: [] })
+  release()
+  await removal
+  assert.deepEqual(inventory(), [])
+})
+test('a second removal waits for the first and fails with it', async (t) => {
+  const { remove, release } = await held(t, true)
+  const first = remove()
+  let second = 'pending'
+  const again = remove().then(
+    () => {
+      second = 'removed'
+    },
+    () => {
+      second = 'failed'
+    },
+  )
+
+  await settled()
+  assert.equal(second, 'pending')
+  release()
+  await assert.rejects(first, /Keychain/u)
+  await again
+  assert.equal(second, 'failed')
+})
+test('an agent whose removal failed is started again', async (t) => {
+  const { instances, fakeOf, agent, remove, release } = await held(t, true)
+  const removal = remove()
+
+  release()
+  await assert.rejects(removal, /Keychain/u)
+  assert.equal(fakeOf(agent.instanceId).stopped, true)
+  // A new start of the same controller: the one the failed removal had shut down.
+  assert.notEqual(fakeOf(agent.instanceId).release, release)
+  fakeOf(agent.instanceId).release!()
+  await settled()
+  assert.deepEqual(
+    ((await instances.request({ method: 'list' }, 'alice')) as { instances: unknown[] }).instances
+      .length,
+    1,
+  )
+})
