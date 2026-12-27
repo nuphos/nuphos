@@ -643,7 +643,7 @@
 			packageReferences = (
 				000000000000000000000220 /* XCRemoteSwiftPackageReference "PostHog" */,
 				000000000000000000000210 /* XCRemoteSwiftPackageReference "ChatLayout" */,
-				000000000000000000000200 /* XCRemoteSwiftPackageReference "MarkdownView" */,
+				000000000000000000000200 /* XCLocalSwiftPackageReference "Vendor/MarkdownView" */,
 				000000000000000000000230 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 			);
 			preferredProjectObjectVersion = 90;
@@ -1326,6 +1326,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		000000000000000000000200 /* XCLocalSwiftPackageReference "Vendor/MarkdownView" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/MarkdownView;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		000000000000000000000220 /* XCRemoteSwiftPackageReference "PostHog" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1336,14 +1343,6 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ekazaev/ChatLayout";
 			requirement = { kind = exactVersion; version = 2.5.2; };
-		};
-		000000000000000000000200 /* XCRemoteSwiftPackageReference "MarkdownView" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Lakr233/MarkdownView";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 4.8.5;
-			};
 		};
 		000000000000000000000230 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1365,7 +1364,7 @@
 		};
 		000000000000000000000201 /* MarkdownView */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 000000000000000000000200 /* XCRemoteSwiftPackageReference "MarkdownView" */;
+			package = 000000000000000000000200 /* XCLocalSwiftPackageReference "Vendor/MarkdownView" */;
 			productName = MarkdownView;
 		};
 		000000000000000000000231 /* SwiftTerm */ = {

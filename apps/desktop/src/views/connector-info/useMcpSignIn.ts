@@ -55,7 +55,7 @@ export function useMcpSignIn(
       if (detail.error) {
         setState({
           phase: 'failed',
-          reason: customMcpCallbackFailureReason(detail.error),
+          reason: customMcpCallbackFailureReason(detail.error, detail.reason),
           fixInForm: customMcpFixedInServerForm(detail.error),
         })
 

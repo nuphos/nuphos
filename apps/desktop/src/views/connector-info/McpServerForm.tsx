@@ -32,7 +32,11 @@ export function McpServerForm({
 
   return (
     <div className="space-y-4 px-5 py-4">
-      <ServerNameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
+      <ServerNameField
+        name={draft.name}
+        saved={original?.name}
+        onChange={(name) => setDraft({ ...draft, name })}
+      />
       <Field label={t('URL')}>
         <input
           value={draft.url}

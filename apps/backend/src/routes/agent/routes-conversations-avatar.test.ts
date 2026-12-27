@@ -58,7 +58,7 @@ let currentAvatar: string | undefined
 let member = true
 let claimWins = true
 let parentSessionId: string | undefined
-// What the token is besides its person: an agent run or a CLI token.
+// The CLI token the request came with, when it came with one.
 let signedInAs: Record<string, unknown> = {}
 
 useIdentity({
@@ -322,11 +322,8 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
   ])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s creates a Bot without Full Access, which stays its person’s', async (_who, as) => {
-  signedInAs = as
+test('an agent token creates a Bot without Full Access, which stays its person’s', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await createBot()
   const { sessionId } = (await response.json()) as { sessionId: string }
 
@@ -334,11 +331,8 @@ test.each([
   expect(bypass.get(`${caller}:${sessionId}`)).toBe(false)
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s cannot create a public Bot, which is its person’s to share', async (_who, as) => {
-  signedInAs = as
+test('an agent token cannot create a public Bot, which is its person’s to share', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await createBot({ public: true })
 
   expect(response.status).toBe(403)

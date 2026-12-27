@@ -1,4 +1,5 @@
 import { credentialSource } from '@/lib/agent/db'
+import { credentialArrayKeys } from '@/lib/agent/trigger-credential-access'
 import { isExplicitOptInPersonalProvider } from '@/models'
 
 import { getAgentCredentialOptions } from './credential-options'
@@ -229,49 +230,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
   if (!access) return true
   if (access.allCredentials || access.allDevices) return false
 
-  return (
-    (access.awsRoleIds?.length ?? 0) +
-      (access.gcpServiceAccountIds?.length ?? 0) +
-      (access.linodeAccountIds?.length ?? 0) +
-      (access.hetznerAccountIds?.length ?? 0) +
-      (access.tencentAccountIds?.length ?? 0) +
-      (access.aliyunAccountIds?.length ?? 0) +
-      (access.volcengineAccountIds?.length ?? 0) +
-      (access.azureAccountIds?.length ?? 0) +
-      (access.huaweiAccountIds?.length ?? 0) +
-      (access.onpremClusterIds?.length ?? 0) +
-      (access.betterStackIntegrationIds?.length ?? 0) +
-      (access.uptimeKumaInstanceIds?.length ?? 0) +
-      (access.linearWorkspaceIds?.length ?? 0) +
-      (access.jiraSiteIds?.length ?? 0) +
-      (access.asanaAccountIds?.length ?? 0) +
-      (access.sentryAccountIds?.length ?? 0) +
-      (access.posthogIntegrationIds?.length ?? 0) +
-      (access.plaudAccountIds?.length ?? 0) +
-      (access.tailscaleClientIds?.length ?? 0) +
-      (access.zeaburIds?.length ?? 0) +
-      (access.vantaIntegrationIds?.length ?? 0) +
-      (access.secureframeIntegrationIds?.length ?? 0) +
-      (access.resendIntegrationIds?.length ?? 0) +
-      (access.monidIntegrationIds?.length ?? 0) +
-      (access.trelloIntegrationIds?.length ?? 0) +
-      (access.figmaIntegrationIds?.length ?? 0) +
-      (access.supabaseIntegrationIds?.length ?? 0) +
-      (access.vercelIntegrationIds?.length ?? 0) +
-      (access.canvaIntegrationIds?.length ?? 0) +
-      (access.githubInstallationIds?.length ?? 0) +
-      (access.gitlabBindingIds?.length ?? 0) +
-      (access.grafanaInstanceIds?.length ?? 0) +
-      (access.sonarqubeIntegrationIds?.length ?? 0) +
-      (access.notionIntegrationIds?.length ?? 0) +
-      (access.upstashAccountIds?.length ?? 0) +
-      (access.cloudflareAccountIds?.length ?? 0) +
-      (access.instaboxAccountIds?.length ?? 0) +
-      (access.managedConnectorIds?.length ?? 0) +
-      (access.deviceIds?.length ?? 0) +
-      (access.mcpServerIds?.length ?? 0) ===
-    0
-  )
+  return ![...credentialArrayKeys, 'deviceIds' as const].some((key) => access[key]?.length)
 }
 
 export function credentialAccessResponse(access: AgentCredentialAccess) {

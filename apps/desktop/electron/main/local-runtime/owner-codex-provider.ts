@@ -14,11 +14,14 @@ const TABLE_END = '# Terminal model provider table (end)'
 
 /** Codex's own providers, which need no table of the user's. */
 const BUILT_IN = new Set(['openai', 'oss', 'ollama', 'lmstudio'])
-/** The root keys taken along with the provider: which one to use, and the model it serves. */
-const ROOT_KEYS = new Set(['model_provider', 'model'])
+/**
+ * The root keys taken along with the provider: which one to use, the model it serves, and the
+ * catalog that lists its models for a provider whose `/models` returns none.
+ */
+const ROOT_KEYS = new Set(['model_provider', 'model', 'model_catalog_json'])
 
 export type OwnerCodexProvider = {
-  /** `model_provider` and `model`, as the terminal's config.toml writes them. */
+  /** `model_provider`, `model` and `model_catalog_json`, as the terminal's config.toml writes them. */
   root: string[]
   /**
    * The `[model_providers.<id>]` table and its subtables, headers included, as written, without
@@ -38,6 +41,39 @@ const stringValue = (line: string | undefined) => {
 
   return match ? (match[1] ?? match[2]) : undefined
 }
+
+/**
+ * The `model_catalog_json` path as Codex reads it: a basic string with its escapes decoded (a
+ * Windows path writes each backslash as `\\`), or a literal string. Null when the value cannot be
+ * read, so the key is dropped rather than copied with a path that would not resolve.
+ */
+function catalogPath(line: string): string | null {
+  // Anchored to the key's own `=`, so an `=` inside a trailing comment is not read as the value.
+  const literal = /^[^=]*=\s*'([^']*)'\s*(?:#.*)?$/u.exec(line)?.[1]
+
+  if (literal !== undefined) return literal
+  const basic = /^[^=]*=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/u.exec(line)?.[1]
+
+  if (!basic) return null
+  try {
+    // TOML's basic-string escapes are JSON's, plus \UXXXXXXXX. Escapes are read in pairs, so the
+    // `\U` after an escaped backslash (`C:\\Users`) stays a backslash followed by `U`.
+    const decoded: unknown = JSON.parse(
+      basic.replace(/\\(?:U([0-9A-Fa-f]{8})|.)/gu, (escape, hex?: string) =>
+        hex === undefined
+          ? escape
+          : JSON.stringify(String.fromCodePoint(Number.parseInt(hex, 16))).slice(1, -1),
+      ),
+    )
+
+    return typeof decoded === 'string' ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+/** `~` and `~/...` (or `~\\...`), which Codex expands to the user's home before resolving. */
+const HOME_RELATIVE = /^~(?:$|[/\\])/u
 
 /**
  * The provider id in a `[model_providers.<id>]` header, quoted or bare, and the rest of the path
@@ -97,11 +133,26 @@ function withoutEnvHeaders(table: string[], id: string): string[] {
  * read, so its MCP servers, profiles, instructions and other settings stay out. Undefined when the
  * file sets no such provider, or writes it in a form this does not read (an inline table).
  */
-export function ownerCodexProvider(contents: string): OwnerCodexProvider | undefined {
+export function ownerCodexProvider(
+  contents: string,
+  ownerHome?: string,
+): OwnerCodexProvider | undefined {
   const lines = contents.split(/\r?\n/u)
   const first = lines.findIndex(isHeader)
   const rootLines = first === -1 ? lines : lines.slice(0, first)
-  const root = rootLines.filter((line) => ROOT_KEYS.has(keyOf(line) ?? ''))
+  const root = rootLines
+    .filter((line) => ROOT_KEYS.has(keyOf(line) ?? ''))
+    .flatMap((line) => {
+      if (keyOf(line) !== 'model_catalog_json') return [line]
+      const catalog = catalogPath(line)
+
+      if (catalog === null) return []
+      // Codex runs with the user's real HOME, so a `~` path names the same file as in the terminal.
+      // A relative path means the terminal's Codex home, not the one it is copied into.
+      if (!ownerHome || HOME_RELATIVE.test(catalog) || path.isAbsolute(catalog)) return [line]
+
+      return [`model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, catalog))}`]
+    })
   const id = stringValue(root.find((line) => keyOf(line) === 'model_provider'))
 
   if (!id || BUILT_IN.has(id)) return
@@ -128,7 +179,7 @@ export function ownerCodexProvider(contents: string): OwnerCodexProvider | undef
 /** Reads the terminal's provider from its Codex home; undefined without one or without the file. */
 export function readOwnerCodexProvider(ownerHome: string): OwnerCodexProvider | undefined {
   try {
-    return ownerCodexProvider(readFileSync(path.join(ownerHome, 'config.toml'), 'utf8'))
+    return ownerCodexProvider(readFileSync(path.join(ownerHome, 'config.toml'), 'utf8'), ownerHome)
   } catch {
     return
   }
@@ -157,10 +208,16 @@ export function ownerCodexProviderConfig(
   let body = rest
 
   while (body.endsWith('\n')) body = body.slice(0, -1)
+  const lines = body.split(/\r?\n/u)
+  const first = lines.findIndex(isHeader)
+  // A second root `model_catalog_json` would make the file invalid: the home's own line wins.
+  const own = (first === -1 ? lines : lines.slice(0, first)).some(
+    (line) => keyOf(line) === 'model_catalog_json',
+  )
 
   return [
     ROOT_BEGIN,
-    ...provider.root,
+    ...provider.root.filter((line) => !own || keyOf(line) !== 'model_catalog_json'),
     ROOT_END,
     ...(body ? [body, ''] : []),
     TABLE_BEGIN,

@@ -122,16 +122,7 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         signIn(app, email: "monica.hall+\(run)@example.com")
         XCTAssertTrue(waitFor(tour(app), timeout: 30, never: [home(app)]),
                       "a new account with no workspace landed on Home instead of the onboarding tour")
-        let claim = app.buttons["Claim my computer"]
-        for _ in 0..<20 where !(claim.exists && claim.isHittable) {
-            if let next = ["Continue", "Next", "Later", "Skip"].lazy.map({ app.buttons[$0].firstMatch })
-                .first(where: { $0.exists && $0.isHittable }) {
-                next.tap()
-            }
-            sleep(2)
-        }
-        XCTAssertTrue(claim.isHittable, "the tour never offered the free computer")
-        claim.tap()
+        try claimComputer(app)
 
         let slow = app.descendants(matching: .any)["onboarding.claim.slow"].firstMatch
         XCTAssertTrue(waitFor(slow, timeout: 120, never: [home(app)]),
@@ -147,6 +138,36 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 15), "Home did not ask for notifications")
         capture("Notification prompt on Home")
         dismissSystemAlert()
+    }
+
+    /// Claiming makes the account's team, so an app closed before the first Bot has one when it opens
+    /// again. It returns to the free computer until the onboarding is finished, not to an empty Home.
+    func testReopeningAfterTheClaimReturnsToTheFreeComputerUntilFinished() throws {
+        let app = launch()
+        signIn(app, email: "bertram.gilfoyle+\(run)@example.com")
+        XCTAssertTrue(waitFor(tour(app), timeout: 30, never: [home(app)]),
+                      "a new account with no workspace landed on Home instead of the onboarding tour")
+        try claimComputer(app)
+        let starting = app.descendants(matching: .any)["onboarding.claim.status"].firstMatch
+        XCTAssertTrue(waitFor(starting, timeout: 20, never: [home(app)]), "the claimed computer never started")
+        sleep(3)
+        capture("Claimed, before closing the app")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(waitFor(starting, timeout: 40, never: [home(app)]),
+                      "reopening after the claim left the onboarding for a Home with no Bots")
+        capture("Back at the free computer after reopening")
+
+        // Continue on the slow computer finishes the onboarding, so the next launch goes Home.
+        let slow = app.descendants(matching: .any)["onboarding.claim.slow"].firstMatch
+        XCTAssertTrue(waitFor(slow, timeout: 120, never: [home(app)]))
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(waitFor(home(app), timeout: 20, never: []), "Continue on a slow computer did not lead Home")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(waitFor(home(app), timeout: 20, never: [tour(app), checking(app)]),
+                      "a finished onboarding opened again")
     }
 
     // MARK: App
@@ -187,6 +208,20 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
             if tour(app).exists || home(app).exists { return }
             usleep(200_000)
         }
+    }
+
+    /// Moves through the tour to the free computer and claims it.
+    private func claimComputer(_ app: XCUIApplication) throws {
+        let claim = app.buttons["Claim my computer"]
+        for _ in 0..<20 where !(claim.exists && claim.isHittable) {
+            if let next = ["Continue", "Next", "Later", "Skip"].lazy.map({ app.buttons[$0].firstMatch })
+                .first(where: { $0.exists && $0.isHittable }) {
+                next.tap()
+            }
+            sleep(2)
+        }
+        XCTAssertTrue(claim.isHittable, "the tour never offered the free computer")
+        claim.tap()
     }
 
     /// Moves through the tour to the free computer, then chooses the person's own computer.

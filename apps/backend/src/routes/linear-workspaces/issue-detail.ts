@@ -5,8 +5,7 @@ import { zv } from '@/lib/validate'
 import { requireLinearMemberAccess } from '@/middleware/auth'
 import { linearTeamUrl, queryBindingGraphql } from '@/routes/linear-workspaces/graphql'
 
-import type { LinearWorkspaceVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { LinearWorkspaceRouter } from '@/routes/linear-workspaces/router'
 
 const ISSUE_DETAIL_QUERY = `
   query NuphosIssueDetail($id: String!) {
@@ -67,13 +66,11 @@ type RawIssueDetail = {
   }
 }
 
-export function registerLinearIssueDetailRoute(
-  bindingScoped: Hono<{ Variables: LinearWorkspaceVariables }>,
-) {
+export function registerLinearIssueDetailRoute(router: LinearWorkspaceRouter): void {
   // Reading issue data still counts as "using this Linear workspace binding",
   // same as the credential handout, so it is gated the same way.
-  bindingScoped.get(
-    '/issues/:identifier',
+  router.handle(
+    'teams.linearWorkspaces.issues.get',
     requireLinearMemberAccess(),
     zv('param', issueIdentifierSchema),
     async (c) => {

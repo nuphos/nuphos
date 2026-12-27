@@ -4,7 +4,7 @@
 // on a new streamId once it has decided).
 import { randomUUID } from 'node:crypto'
 
-import { unstoreRequeuedMessages } from '@/lib/agent/db'
+import { getConversationBySessionId, unstoreRequeuedMessages } from '@/lib/agent/db'
 import { takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { usageResetsAtOf } from '@/lib/agent/reply-failed'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
@@ -128,9 +128,11 @@ export async function requeueUnsent(
   const queued = stopped && turn.direct ? undefined : turn.queued
   const { teamId, userId, endpoint } = turn
   const usage = outOfUsageUntilReset(error) && {
-    until: await usageResetsAtOf({ teamId, userId, runtimeId: endpoint.runtimeId }).catch(
-      () => undefined,
-    ),
+    until: await getConversationBySessionId(turn.sessionId)
+      .then((conversation) =>
+        usageResetsAtOf({ ...conversation, teamId, userId, runtimeId: endpoint.runtimeId }),
+      )
+      .catch(() => undefined),
   }
 
   // A send that never left the queue is counted where it waits, unless taken back.

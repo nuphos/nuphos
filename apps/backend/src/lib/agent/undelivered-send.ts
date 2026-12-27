@@ -38,7 +38,7 @@ export async function keepUndeliveredSend(
         id: `${message.id}-undelivered`,
         role: 'user',
         parts: [{ type: 'text', text: notice }],
-        metadata: systemSender('nuphos', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
       },
     ],
   }).catch((error: unknown) => {
@@ -132,7 +132,7 @@ async function sayTurnCutOff(
         id: randomUUID(),
         role: 'user',
         parts: [{ type: 'text', text }],
-        metadata: systemSender('nuphos', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
       },
     ],
   }).catch((error: unknown) => {

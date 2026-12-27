@@ -2,7 +2,7 @@ import { routes } from '@/generated/route-registry'
 
 import type { RouteDef, RoutePath } from './types'
 import type { Hono } from 'hono'
-import type { BlankInput, Env, H, Input } from 'hono/types'
+import type { BlankInput, Env, H, Input, MiddlewareHandler } from 'hono/types'
 
 type Registry = typeof routes
 type RouteId = keyof Registry
@@ -29,6 +29,17 @@ export function routeIdOf(handler: unknown): string | undefined {
 
 export type Router<P extends RoutePath, E extends Env> = {
   readonly prefix: P
+  /**
+   * Runs the middleware for every path under the prefix, served or not, in
+   * front of what is registered after it, exactly as Hono's `use('*', …)`.
+   */
+  use<E1 extends Env = E>(middleware: MiddlewareHandler<E1>): void
+  /**
+   * The same for one path, relative to the prefix. It runs for every method,
+   * including those no route serves, so it is not the same as passing the
+   * middleware to the route's `handle()`.
+   */
+  use<E1 extends Env = E>(path: RoutePath, middleware: MiddlewareHandler<E1>): void
   /**
    * Serves a registry route: the method and path come from the route's id, so
    * the call site names the route instead of restating it. Middleware is passed
@@ -79,6 +90,11 @@ export type Router<P extends RoutePath, E extends Env> = {
     handler: H<E, RelativePath<P, Id>, I4>,
   ): void
   /**
+   * Mounts another router here, at its own prefix, which must be this one or
+   * lie under it. Its routes take their place in the order at this call.
+   */
+  include<E1 extends Env>(child: Router<RoutePath & (P | `${P}/${string}`), E1>): void
+  /**
    * Returns the sub-app for the parent's `route()`. Hono copies a sub-app's
    * routes when it is mounted, so a later `handle()` would never be served;
    * after this call it throws instead.
@@ -104,8 +120,12 @@ export function createRouter<const P extends RoutePath, E extends Env>(
   let mounted = false
   const handled = new Set<string>()
 
+  function assertOpen(what: string): void {
+    if (mounted) throw new Error(`${what} after the router for ${prefix} was mounted`)
+  }
+
   function handle(id: string, ...handlers: H[]): void {
-    if (mounted) throw new Error(`${id} is handled after the router for ${prefix} was mounted`)
+    assertOpen(`${id} is handled`)
     const def = registry[id]
 
     if (!def) throw new Error(`${id} is not in the route registry`)
@@ -134,7 +154,19 @@ export function createRouter<const P extends RoutePath, E extends Env>(
 
   return {
     prefix,
+    use(...args: [MiddlewareHandler] | [RoutePath, MiddlewareHandler]) {
+      assertOpen('Middleware is added')
+      if (args.length === 1) app.use('*', args[0])
+      else app.use(...args)
+    },
     handle,
+    include(child) {
+      assertOpen(`${child.prefix} is included`)
+      const path = relativePath(prefix, child.prefix)
+
+      if (path === undefined) throw new Error(`${child.prefix} is not under ${prefix}`)
+      app.route(path, child.mount())
+    },
     mount() {
       mounted = true
 

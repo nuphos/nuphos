@@ -85,8 +85,11 @@ export function customMcpFixedInServerForm(code: string | undefined): boolean {
 }
 
 /** Why the browser step came back without a sign-in. The code arrives in a deep link, so only a
- *  spec-shaped one is ever repeated. */
-export function customMcpCallbackFailureReason(error: string): string | undefined {
+ *  spec-shaped one is ever repeated. A code with no wording here takes the backend's own reason. */
+export function customMcpCallbackFailureReason(
+  error: string,
+  backendReason?: string,
+): string | undefined {
   const known: Record<string, string> = {
     access_denied: t('Access was denied on the sign-in page.'),
     exchange_failed: t('The server did not issue a token.'),
@@ -102,6 +105,7 @@ export function customMcpCallbackFailureReason(error: string): string | undefine
   }
 
   if (Object.hasOwn(known, error)) return known[error]
+  if (backendReason) return backendReason
   // The desktop app's own failure to finish says nothing a reader can use.
   if (error === 'complete_failed') return undefined
   const code = /^[a-z_]{1,64}$/.exec(error)?.[0]

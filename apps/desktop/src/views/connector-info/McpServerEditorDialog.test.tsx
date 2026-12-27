@@ -180,12 +180,18 @@ const signInServer: TeamMcpServer = {
 }
 
 /** What the app dispatches when the browser comes back with a claimed or refused callback. */
-function returnFromBrowser(payload: { serverId?: string; error?: string }) {
+function returnFromBrowser(payload: { serverId?: string; error?: string; reason?: string }) {
   return act(() => {
     window.dispatchEvent(
       new window.CustomEvent(CUSTOM_MCP_OAUTH_CHANGED, { detail: payload, cancelable: true }),
     )
   })
+}
+
+function failureActions(container: HTMLElement) {
+  return [...container.querySelectorAll('button')]
+    .map((button) => button.textContent)
+    .filter((label) => ['Close', 'Try again', 'Edit server'].includes(label))
 }
 
 test('saving a browser sign-in server continues to sign-in, and a refusal can be retried', async () => {
@@ -209,11 +215,9 @@ test('saving a browser sign-in server continues to sign-in, and a refusal can be
   assert.deepEqual(opened, ['https://mcp.example.com/authorize'])
   assert.match(view.container.textContent, /Finish signing in in your browser/)
 
-  await returnFromBrowser({ error: 'invalid_client' })
-  assert.match(
-    view.container.textContent,
-    /The server refused the Client ID or secret\. Check them under Advanced\./,
-  )
+  await returnFromBrowser({ error: 'access_denied' })
+  assert.match(view.container.textContent, /Access was denied on the sign-in page\./)
+  assert.deepEqual(failureActions(view.container), ['Close', 'Try again'])
 
   await view.click('Try again')
   assert.equal(opened.length, 2)
@@ -236,6 +240,28 @@ test('changing the URL of a browser sign-in server warns that everyone is signed
   assert.match(view.container.textContent, warning)
   await view.typeUrl(signInServer.url)
   assert.doesNotMatch(view.container.textContent, warning)
+  await view.unmount()
+})
+
+test('a refused claim shows the reason the backend gave', async () => {
+  const view = await renderBrowserSignIn(redirectUrl, {
+    atlasCreateMcpServer: () => Promise.resolve(signInServer),
+    atlasStartMcpServerOAuth: () =>
+      Promise.resolve({ authorizeUrl: 'https://mcp.example.com/authorize' }),
+    appOpenExternal: () => Promise.resolve(),
+  })
+
+  await view.type('Example')
+  await view.typeUrl(signInServer.url)
+  await view.click('Save')
+  await view.click('Sign in')
+  await returnFromBrowser({
+    serverId: signInServer.id,
+    error: 'reauth_required',
+    reason: 'Enter a code.',
+  })
+  assert.match(view.container.textContent, /Enter a code\./)
+  assert.doesNotMatch(view.container.textContent, /reauth_required/)
   await view.unmount()
 })
 
@@ -264,6 +290,12 @@ test('a refused Client ID leads back to the form, which updates the server just 
   await view.click('Save')
   await view.click('Sign in')
   await returnFromBrowser({ serverId: signInServer.id, error: 'invalid_client' })
+  assert.match(
+    view.container.textContent,
+    /The server refused the Client ID or secret\. Check them under Advanced\./,
+  )
+  // Trying again cannot work until the form is fixed, so the dialog does not offer it.
+  assert.deepEqual(failureActions(view.container), ['Close', 'Edit server'])
   await view.click('Edit server')
 
   assert.equal(view.container.querySelector('h2')?.textContent, 'Edit MCP server')

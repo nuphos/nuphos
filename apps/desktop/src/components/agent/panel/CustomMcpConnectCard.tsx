@@ -154,7 +154,7 @@ export function CustomMcpConnectCard({
       }
       event.preventDefault()
       if (detail.error) {
-        const why = customMcpCallbackFailureReason(detail.error)
+        const why = customMcpCallbackFailureReason(detail.error, detail.reason)
 
         setErrorReasons((prev) => ({ ...prev, [normalized]: why }))
         setPhase(normalized, 'error')

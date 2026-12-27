@@ -51,6 +51,7 @@ export function McpServerEditorDialog({
   // Once saved, a further save from this dialog edits that server.
   const current = saved ?? target
   const originalUrl = current && current !== 'new' ? current.url : undefined
+  const savedName = current && current !== 'new' ? current.name : undefined
   const signInServer = signingIn ? saved : null
   const signIn = useMcpSignIn(teamId, signInServer, target !== null, onClose)
 
@@ -140,7 +141,7 @@ export function McpServerEditorDialog({
               type="button"
               variant="primary"
               size="sm"
-              disabled={saving || serverNameProblem(draft.name) !== null}
+              disabled={saving || serverNameProblem(draft.name, savedName) !== null}
               onClick={() => void save()}
             >
               {saving ? t('Saving…') : t('Save')}

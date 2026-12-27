@@ -70,14 +70,14 @@ Sign-ins can expire, or the model provider can revoke them. Sign in again from t
     In **Settings** → **Computers**, select the greyed-out runtime icon on the computer's card.
   </Step>
   <Step title="Start the sign-in">
-    Choose **Sign in**. If the runtime was signed in before, you can also open its **⋯** menu and choose **Sign in again**.
+    Choose **Sign in**. You can also open the runtime's **⋯** menu and choose **Sign in** there.
   </Step>
   <Step title="Approve access">
     Choose **Sign in with** your account, such as **Sign in with Claude**. Approve access on the provider's page. If the page shows a code, paste it back into Nuphos.
   </Step>
 </Steps>
 
-{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in again */}
+{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in */}
 
 You'll know it worked when Nuphos says the runtime **is now signed in** and its icon reads **Online**.
 
@@ -111,7 +111,12 @@ The Nuphos tools use the same settings as the rest of the runtime:
 
 <AccordionGroup>
   <Accordion title="On your laptop">
-    The Nuphos app reads these from your terminal's shell. Add them to your shell's startup file, such as `~/.zshrc`:
+    The Nuphos app uses the HTTP or HTTPS proxy in your system settings, so you don't need to set it again. Set a proxy yourself when:
+
+    - Your system settings use a SOCKS proxy, which isn't supported here.
+    - The Nuphos tools need a different proxy. Any proxy set in your shell is used instead of the one in your system settings.
+
+    The app reads these variables from your terminal's shell. Add the ones you need to your shell's startup file, such as `~/.zshrc`:
 
     ```bash
     export HTTPS_PROXY=http://proxy.example.com:3128

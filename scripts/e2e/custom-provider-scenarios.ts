@@ -128,6 +128,8 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
   },
   {
     name: 'Antigravity on a Gemini API gateway runs a turn, its key only in the environment',
+    // The app's model read can cross the cleanup's removal of the runtime (#8269).
+    expected: /_antigravity\/model-config","status":404,"error_code":"runtime_not_found"/u,
     run: async (page, stack) => {
       const seen: { url: string; key?: string }[] = []
       // The Gemini API: a wrong key is a 400, and a turn streams its reply as server-sent events.
@@ -135,6 +137,13 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         const key = req.headers['x-goog-api-key'] as string | undefined
 
         seen.push({ url: req.url ?? '', key })
+        if (req.url === '/moved/v1beta/models')
+          return res.writeHead(302, { location: '/gemini/v1beta/models' }).end()
+        // The same gateway under another name, so a request it should not get is seen.
+        if (req.url === '/away/v1beta/models')
+          return res
+            .writeHead(302, { location: `${base}/v1beta/models`.replace('127.0.0.1', 'localhost') })
+            .end()
         if (key !== 'gm-e2e-fictional') return res.writeHead(400).end()
         if (req.url === '/gemini/v1beta/models') return res.writeHead(200).end('{"models":[]}')
         if (!/^\/gemini\/v1beta\/models\/[\w.-]+:streamGenerateContent\b/u.test(req.url ?? ''))
@@ -179,6 +188,23 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await card.getByRole('button', { name: 'Test connection' }).click()
         await card.getByText('Key accepted').waitFor()
         await shots(page, 'antigravity-provider-1-tested')
+        // A redirect is followed within the host; one to another host is reported, not asked.
+        const testUrl = async (path: string, says: string) => {
+          const asked = seen.length
+
+          await card.getByLabel('Base URL').fill(base.replace(/gemini$/u, path))
+          await card.getByRole('button', { name: 'Test connection' }).click()
+          await card.getByText(says).waitFor()
+
+          return seen.slice(asked).map(({ url }) => url)
+        }
+        const followed = await testUrl('moved', 'Key accepted')
+        const refused = await testUrl('away', 'This URL redirects to another address.')
+
+        await shots(page, 'antigravity-provider-1-redirect')
+        if (followed.length !== 2 || refused.length !== 1)
+          throw new Error(`The gateway was asked ${JSON.stringify([followed, refused])}`)
+        await card.getByLabel('Base URL').fill(base)
         await card.getByRole('button', { name: 'Save', exact: true }).click()
         await page.getByText('Custom provider saved').first().waitFor()
         await shots(page, 'antigravity-provider-2-saved')

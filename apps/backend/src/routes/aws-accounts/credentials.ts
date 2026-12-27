@@ -3,16 +3,13 @@ import { assumeRoleAsConnector, sanitizeSessionName } from '@/lib/byos/aws'
 import { AppError } from '@/lib/errors'
 import { requireTeamRole } from '@/middleware/auth'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
 /** Team-scoped credential export declared by the public API contract. Minting
  * cloud credentials is write-level, so viewers are excluded. */
-export function registerAwsCredentialRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  accountScoped.get('/credentials', async (c) => {
+export function registerAwsCredentialRoutes(router: AwsAccountRouter): void {
+  router.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.awsCredentials.get', async (c) => {
     const binding = c.get('awsBinding')
 
     // Match the GCP credential route: IAM-write break-glass credentials must

@@ -99,14 +99,16 @@ export function McpSignInFooter({
       <Button type="button" variant="secondary" size="sm" onClick={onClose}>
         {labels[0]}
       </Button>
-      {state.phase === 'failed' && state.fixInForm && (
-        <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
+      {state.phase === 'failed' && state.fixInForm ? (
+        // Trying again fails the same way until the server's settings change.
+        <Button type="button" variant="primary" size="sm" onClick={onEdit}>
           {t('Edit server')}
         </Button>
+      ) : (
+        <Button type="button" variant="primary" size="sm" onClick={onStart}>
+          {labels[1]}
+        </Button>
       )}
-      <Button type="button" variant="primary" size="sm" onClick={onStart}>
-        {labels[1]}
-      </Button>
     </div>
   )
 }
