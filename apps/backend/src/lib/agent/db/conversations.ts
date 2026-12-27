@@ -71,6 +71,7 @@ export async function upsertConversationShell(
     ...(data.instructions ? { instructions: data.instructions } : {}),
     ...(data.botOnboarding ? { botOnboarding: data.botOnboarding } : {}),
     ...(data.workspace ? { workspace: data.workspace } : {}),
+    ...(data.initialCredentialAccess ? { credentialAccess: data.initialCredentialAccess } : {}),
     metadata: {
       locale: data.locale,
       provider: data.provider,
@@ -87,7 +88,7 @@ export async function upsertConversationShell(
     ...(title ? { title } : {}),
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
   }
-  const result = await agentConversations().updateOne(
+  const { matchedCount, upsertedCount } = await agentConversations().updateOne(
     withTeamScope({ sessionId: data.sessionId, userId: data.userId }, data.teamId),
     data.delegation
       ? { $setOnInsert: { ...setOnInsert, ...set } }
@@ -96,13 +97,12 @@ export async function upsertConversationShell(
     { upsert: Boolean(data.agentRuntime) || data.kind === 'channel' },
   )
 
-  if (result.matchedCount === 0 && result.upsertedCount === 0)
+  if (matchedCount === 0 && upsertedCount === 0)
     throw new AppError(409, 'runtime_required', 'Choose an agent before starting a conversation.')
 
-  if (result.upsertedCount > 0 && data.webhookId)
-    queueWebhookEvents(data.sessionId, 'session.started')
+  if (upsertedCount > 0 && data.webhookId) queueWebhookEvents(data.sessionId, 'session.started')
 
-  return { isNew: result.upsertedCount > 0 }
+  return { isNew: upsertedCount > 0 }
 }
 
 // Per-turn memory resolution read (Phase 2 chat-path swap): the stamp is a

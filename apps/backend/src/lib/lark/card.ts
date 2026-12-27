@@ -3,6 +3,9 @@
 // the run produces text and tool steps. Lark caps a card at 30KB; we stay well
 // under by clamping the body and step details.
 
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
+import { redactTokenShapesSync } from '@/lib/secrets/scan'
+
 export type LarkStepStatus = 'in_progress' | 'complete' | 'error'
 
 export type LarkStep = {
@@ -27,7 +30,8 @@ const TITLE_LIMIT = 80
 const MAX_STEPS = 20
 
 function clamp(text: string, limit: number): string {
-  const trimmed = text.trim()
+  // Redacted before it is cut, or a cut value goes unrecognized.
+  const trimmed = redactTokenShapesSync(redactSignedTokens(text)).trim()
 
   return trimmed.length > limit ? `${trimmed.slice(0, limit - 1)}…` : trimmed
 }

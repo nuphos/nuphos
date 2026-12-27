@@ -1,16 +1,23 @@
 // Where a token may begin. A word boundary is not enough: callers also scan JSON-encoded text
 // and URLs, where the escape in front of a token ends in a letter or digit (`\n`, `\u000b`,
 // `%3D`, `%253D`) and hides the boundary its decoded form has.
-const ESCAPES = String.raw`\\[bfnrt]|\\u[0-9A-Fa-f]{4}|%(?:25)?[0-9A-Fa-f]{2}`
+const TEXT_ESCAPES = String.raw`\\[bfnrt]|\\u[0-9A-Fa-f]{4}|%(?:25)?[0-9A-Fa-f]{2}`
+// The same goes for a terminal's color codes, raw or with the escape character written out
+// (`\u001b`, `\x1b`, `\033`, `\e`, `^[`). A real code is far shorter than the limit.
+const ESC = String.raw`(?:\u001b|\\u001[bB]|\\x1[bB]|\\033|\\e|\^\[)`
+const CODE_START = String.raw`(?:${ESC}\[|\u009b)[0-9;:?]{0,32}`
+const TERMINAL_CODES = String.raw`${CODE_START}[A-Za-z]|${ESC}[()][0-9A-Z]`
+// Terminal codes first: a written-out `\u001b[32m` also begins with a text escape.
+const ESCAPES = `${TERMINAL_CODES}|${TEXT_ESCAPES}`
 const AFTER_ESCAPE = `(?<=${ESCAPES})`
 
-const ESCAPE_ENDING = String.raw`(?:\\(?:u[0-9A-Fa-f]{0,3})?|%(?:25)?[0-9A-Fa-f]?)$`
+const ESCAPE_ENDING = String.raw`(?:${CODE_START}|${ESC}[()]?|\\(?:u[0-9A-Fa-f]{0,3}|x1?|03?)?|\^|%(?:25)?[0-9A-Fa-f]?)$`
 
 /** The escapes AFTER_ESCAPE reads, or as much of one as ends the text. */
 export const ESCAPE_SO_FAR = new RegExp(`${ESCAPE_ENDING}|${ESCAPES}`, 'g')
 
 /** The longest escape AFTER_ESCAPE reads, for a scan that has to keep what came before. */
-export const ESCAPE_CHARS = 6
+export const ESCAPE_CHARS = 40
 
 /**
  * `pattern`, matched only where a token may begin: after an escape, or where `boundary` holds.

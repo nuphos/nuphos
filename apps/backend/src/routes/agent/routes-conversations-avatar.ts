@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
 import { faceUnavailable } from '@/lib/agent/bot-faces'
 import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
@@ -14,7 +15,6 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { pruneAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
-import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { avatarBodyLimit } from '@/routes/auth'
 
 import { agent } from './router'
@@ -200,11 +200,10 @@ agent.post('/bots', async (c) => {
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
-  const fromAgent = isAgentCredential(c.get('agentRun'), c.get('cliToken'))
-  const fullAccess = !fromAgent
+  const principal = c.get('principal')
 
   // Making a Bot public shares it with the team: that is its person's to choose.
-  if (body.data.public && fromAgent)
+  if (body.data.public && !principal.person)
     throw new AppError(
       403,
       'cli_token_forbidden',
@@ -212,7 +211,7 @@ agent.post('/bots', async (c) => {
     )
 
   return c.json(
-    await createBot(c.get('userId'), teamId, fullAccess, {
+    await createBot(c.get('userId'), teamId, fullAccessFrom(principal), {
       source: { via: 'new_bot' },
       onboarding: body.data.onboarding,
       persona: body.data.persona,

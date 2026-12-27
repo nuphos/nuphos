@@ -2,8 +2,10 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { options } from '@/lib/test/credential-options-fixture'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
@@ -20,13 +22,14 @@ let existing: AgentConversation | null = null
 let syncIsNew = true
 const synced: ConversationTranscriptSync[] = []
 const bypassInits: [string, string, boolean][] = []
-// What the token is besides its person: an agent run or a CLI token.
+// What the token is besides its person: a CLI token, or nothing for a sign-in.
 let caller: Record<string, unknown> = {}
 
 useIdentity({
   authenticateToken: () => Promise.resolve({ user: { id: OWNER }, ...caller }),
   getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
 })
+useCredentialOptions({ getAgentCredentialOptions: () => Promise.resolve(options) })
 useSlackAgentBot({ getSlackAgentThreadBySessionId: () => Promise.resolve(null) })
 useRuntimeCatalog({
   requireRuntimeInstance: (_teamId, runtimeId) =>
@@ -48,10 +51,12 @@ useAgentDb({
   },
 })
 useAutoModeStore({
-  initializeSessionBypass: (sessionId, userId, enabled) => {
+  startMode: (sessionId, userId, start) => {
+    const enabled = start !== 'ask'
+
     bypassInits.push([sessionId, userId, enabled])
 
-    return Promise.resolve()
+    return Promise.resolve(enabled)
   },
 })
 useDb({
@@ -134,11 +139,8 @@ test('import with auto permissionMode initializes bypass as false', async () => 
   expect(bypassInits).toEqual([['fork-auto', OWNER, false]])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s imports a new session without Full Access, even when it asks for it', async (_who, as) => {
-  caller = as
+test('an agent token imports a new session without Full Access, even when it asks for it', async () => {
+  caller = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await putTranscript('fork-agent', {
     title: 'Project task',
     agentRuntime: 'claude-code',
@@ -168,6 +170,42 @@ test('a personal token imports a new session with Full Access when it asks for i
   expect(bypassInits).toEqual([['fork-personal', OWNER, true]])
 })
 
+const agentToken = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+const importWith = (credentialAccess?: unknown) =>
+  putTranscript('fork-fewer', { title: 'Task', messages: [], import: true, credentialAccess })
+
+test('an agent token can import a session with fewer connections', async () => {
+  caller = agentToken
+  const response = await importWith({
+    githubInstallationIds: [],
+    deviceIds: ['mac'],
+    allDevices: true,
+  })
+
+  expect(response.status).toBe(200)
+  // The computer it also asked for is not given.
+  expect(synced[0]?.initialCredentialAccess).toMatchObject({
+    githubInstallationIds: [],
+    deviceIds: [],
+    updatedBy: OWNER,
+  })
+  expect(synced[0]?.initialCredentialAccess).not.toHaveProperty('allDevices')
+  // One created by its person meanwhile keeps what they chose.
+  expect(synced[0]?.credentialAccess).toBeUndefined()
+})
+
+test('an agent token imports with the default when it asks for more or nothing', async () => {
+  caller = agentToken
+  await importWith({ allCredentials: true, allDevices: true })
+  await importWith()
+
+  expect(synced).toHaveLength(2)
+  for (const sync of synced) {
+    expect(sync.credentialAccess).toBeUndefined()
+    expect(sync.initialCredentialAccess).toBeUndefined()
+  }
+})
+
 test('subsequent import chunks and non-new syncs do not overwrite workspace or permissionMode', async () => {
   existing = {
     sessionId: 'fork-chunked',
@@ -192,10 +230,13 @@ test('subsequent import chunks and non-new syncs do not overwrite workspace or p
     import: true,
     workspace: { kind: 'folder', path: '/Users/dev/other' },
     permissionMode: 'bypass',
+    credentialAccess: { githubInstallationIds: [] },
   })
 
   expect(response.status).toBe(200)
   expect(synced).toHaveLength(1)
+  expect(synced[0]?.credentialAccess).toBeUndefined()
+  expect(synced[0]?.initialCredentialAccess).toBeUndefined()
   expect(synced[0]?.workspace).toBeUndefined()
   expect(bypassInits).toEqual([])
 })

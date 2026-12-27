@@ -26,6 +26,15 @@ const PANEL_WIDTH = 'min(560px,48cqw)'
 // Matches .t-agent-panel's width transition in agents.css.
 const PANEL_CLOSE_MS = 300
 
+// Escape from the overview or the panel, but not from a dialog opened on top: those
+// portal outside both and handle their own Escape, though React still bubbles it here.
+function closeFromInside(event: KeyboardEvent<HTMLElement>, close: () => void) {
+  if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node)) return
+  // Claiming the key keeps the Settings page, which listens further out, open.
+  event.preventDefault()
+  close()
+}
+
 export function AgentSection({
   teamId,
   isAdmin,
@@ -69,11 +78,8 @@ export function AgentSection({
     setSelectedId(id)
     setOpen(true)
   }
-  // Escape from the overview or the panel, but not from a dialog opened on top: those
-  // portal outside both and handle their own Escape, though React still bubbles it here.
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape' || !open) return
-    if (event.currentTarget.contains(event.target as Node)) close()
+    if (open) closeFromInside(event, close)
   }
 
   const { isActive } = useWorkspaceTab()

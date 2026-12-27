@@ -39,7 +39,7 @@ const VALUE_NAMES = [
 // Only the value is held: the name in front of it is not secret.
 const NAMED_VALUE = atTokenStart(
   new RegExp(
-    String.raw`(?:${VALUE_NAMES.join('|')})\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]*)$`,
+    String.raw`(?:${VALUE_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
     'dgi',
   ),
 )
@@ -61,7 +61,7 @@ const NAME_ENDING: Ending = {
   ...NAMED_ENDING,
   pattern: atTokenStart(
     new RegExp(
-      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?)?|${opened(VALUE_NAMES, '')})$`,
+      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(VALUE_NAMES, '')})$`,
       'gi',
     ),
   ),
@@ -70,7 +70,7 @@ const NAME_ENDING: Ending = {
 // begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
+    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
     'gi',
   ),
 )

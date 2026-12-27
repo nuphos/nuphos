@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { systemSender } from './message-metadata'
-import { TRIGGER_SENDER_PREFIX } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 
 import type { PendingUserMessage } from './pending-messages'
@@ -14,13 +13,13 @@ const event = (id: string) =>
     id,
     source: 'agent.resource',
     renderedText: 'fixture',
-    metadata: systemSender(`${TRIGGER_SENDER_PREFIX}${id}`, 'Fixture', '/test'),
+    metadata: systemSender({ kind: 'trigger', triggerId: id }, 'Fixture', '/test'),
   }) as PendingUserMessage
 const other = {
   id: 'other',
   source: 'agent.resource',
   renderedText: 'fixture',
-  metadata: systemSender('github', 'GitHub', '/test'),
+  metadata: systemSender({ kind: 'github' }, 'GitHub', '/test'),
 } as PendingUserMessage
 
 describe('liveTriggerMessages', () => {

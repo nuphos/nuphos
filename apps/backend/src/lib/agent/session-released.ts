@@ -55,11 +55,14 @@ function start(userId: string, sessionId: string, released = false): void {
       // Best effort: a failed lookup must not hide the failure being logged.
       const team = await getConversationBySessionId(sessionId).catch(() => null)
 
+      const gone = error instanceof AppError && error.code === 'runtime_not_found'
+
       logError(
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        isUpstreamRateLimit(error) ? 'warn' : 'error',
+        // A removed or unshared runtime is the owner's to fix, not ours to page on.
+        gone || isUpstreamRateLimit(error) ? 'warn' : 'error',
       )
     }
   })

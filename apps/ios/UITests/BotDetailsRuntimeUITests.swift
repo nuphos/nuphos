@@ -116,13 +116,13 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(log.contains("PATCH"), log)
     }
 
-    private func quota(used: Int) -> (inout [String: Any]) -> Void {
+    private func quota(used: Int, provider: String = "claude-code", label: String = "5-hour") -> (inout [String: Any]) -> Void {
         { responses in
             let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
             responses["\(team)/quota"] = ["status": 200, "body": ["quotas": [[
-                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
+                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": provider,
                 "fetchedAt": ISO8601DateFormatter().string(from: Date()), "available": true,
-                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": used,
+                "windows": [["id": "five_hour", "label": label, "usedPercent": used,
                              "resetsAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))]],
             ]]]]
         }
@@ -138,6 +138,17 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             shot("bot-details-ios-usage-\(name)")
             app.terminate()
         }
+    }
+
+    /// #8195: Antigravity's bar says whose limit it is.
+    func testAntigravityUsageNamesTheModelFamily() throws {
+        let app = try launch(owner: true, responses: quota(used: 100, provider: "antigravity", label: "Claude & GPT · 5-hour"))
+        openDetails(app)
+        let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Limit reached · resets in ")).firstMatch
+        XCTAssertTrue(usage.waitForExistence(timeout: 10), "No usage bar")
+        XCTAssertTrue(usage.label.hasPrefix("Claude & GPT · "), usage.label)
+        XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
+        shot("bot-details-ios-usage-antigravity")
     }
 
     /// Task and Desktop sit side by side, and wrap rather than clip at a large text size.

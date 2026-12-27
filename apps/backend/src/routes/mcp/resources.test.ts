@@ -6,6 +6,7 @@ import { ObjectId } from 'mongodb'
 import { TOOL_DEFINITIONS } from '@/lib/mcp/protocol'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { signIn } from '@/lib/test/sign-in'
 
 let member = true
 let queried = false
@@ -50,7 +51,7 @@ useAgentDb({
 })
 const lookup = async (args: Record<string, unknown>) => {
   const { toolsForContext } = await import('./tools')
-  const handler = toolsForContext({ userId: 'u1' }).nuphos_find_pr_sessions
+  const handler = toolsForContext({ userId: 'u1', principal: signIn('u1') }).nuphos_find_pr_sessions
 
   if (!handler) throw new Error('MCP tool is not registered')
 

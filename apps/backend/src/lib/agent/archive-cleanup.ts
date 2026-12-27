@@ -88,7 +88,7 @@ export async function retryArchivedTaskTriggers(sessionIds?: string[]): Promise<
 /**
  * The sweep reclaims the home generations archives queued; one whose runtime is
  * offline waits. Only the sweep: two reclaims of one home at once let the second
- * find it set aside and call it gone while the first is still removing it (#4629).
+ * race over one removal (#4629).
  */
 export async function retryArchivedHomes(): Promise<void> {
   const { reclaimPendingArchiveHome } =

@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
+  copilotHeldCalls,
   copilotMcpNames,
   copilotMcpServers,
   copilotOffers,
@@ -132,8 +133,13 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (_, __, env, session) => ({
+    home: (providerHome, sessionHome, env, session) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
+      // link in a conversation's home is often longer, so name the file it leads to (#8349).
+      ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
+        ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
+        : {}),
       ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
     }),
     // The hidden skills are read when OpenCode starts: another list needs another process.
@@ -238,11 +244,10 @@ export const PROVIDERS = {
     shared: ['.copilot'],
     instruct: null,
     serialPrompts: true,
-    refuse: (message) => {
-      copilotMcpServers(message)
-      return copilotRefusal(message)
-    },
-    offers: (message) => copilotMcpNames(copilotOffers(message)),
+    refuse: copilotRefusal,
+    mcpServers: (_env, servers) => copilotMcpServers(servers),
+    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
+    unsent: copilotHeldCalls,
   },
   omp: {
     name: 'Oh My Pi',
@@ -749,7 +754,7 @@ export function runShim({
   let warmSession
   let warming
 
-  const start = async (env, withoutStatus = false) => {
+  const start = async (env, failedStarts = 0) => {
     const previous = agent
 
     agent = undefined
@@ -757,7 +762,7 @@ export function runShim({
     for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
-    if (provider === 'opencode' && !withoutStatus) {
+    if (provider === 'opencode' && !failedStarts) {
       try {
         endpoint = await openCodeEndpoint()
       } catch {
@@ -796,16 +801,20 @@ export function runShim({
     let initialized = false
     child.on('exit', (code, signal) => {
       if (agent !== child) return
-      if (endpoint && !initialized) {
+      // The first retry drops the endpoint flags, which OpenCode 2.x refuses. The second is for
+      // starts that ran the database's migrations at the same time: all but one exit (#8353).
+      if (provider === 'opencode' && !initialized && failedStarts < 2 && !input.readableEnded) {
         const retry = pendingInitialize
 
-        restarting = start(originalEnv, true).then(() => {
+        restarting = start(originalEnv, failedStarts + 1).then(() => {
           if (retry && pendingInitialize === retry) send(retry)
         })
         void restarting.catch(() => onExit(code ?? 1))
         return
       }
-      if (!signal) return onExit(code ?? 1)
+      spec.unsent?.().forEach(fromAgent)
+      // Exiting drops what the output pipe has not taken yet.
+      if (!signal) return void output.write('', () => onExit(code ?? 1))
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -845,7 +854,7 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(message) ?? [message]
+      const messages = spec.offers?.(message, fromAgent) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1226,7 +1235,8 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
-    spec.mcpServers?.(agentEnvironment, params.mcpServers)
+    // An agent that has another name for a server gets the list the hook returns.
+    params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every

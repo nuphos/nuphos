@@ -2,7 +2,7 @@
 export type ArchiveActor = {
   source:
     | 'user' // the owner, in the app, the CLI or the REST API
-    | 'agent_run' // an agent run calling the REST API with its owner's run token
+    | 'agent_run' // an agent calling the REST API with its agent token; some older entries say `user`
     | 'mcp' // an MCP client's archive tool
     | 'archive_thread' // an agent's archive_thread
     | 'create_thread' // a thread whose model pick was refused, hidden as it was made

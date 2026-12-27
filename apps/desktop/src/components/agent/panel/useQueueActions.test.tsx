@@ -140,3 +140,29 @@ test('Retry must not send again when the server could not drop the original', as
   assert.equal(await a.removeQueued('tab-1', 'q1'), false)
   assert.equal(a.queued()?.[0]?.failed, 'Network error')
 })
+
+test('a message that could not be opened is not sent into the running turn', async () => {
+  const sent: string[] = []
+  const tab = {
+    id: 'tab-1',
+    sessionId: 'session-1',
+    runtimeState: { schemaVersion: 2, actions: { steer: true } },
+    queued: [
+      { id: 'q1', text: 'This message cannot be shown', filePaths: [], unreadable: true },
+      { id: 'q2', text: 'Water the office plants', filePaths: [] },
+    ],
+  } as unknown as Tab
+  const { steerQueued } = useQueueActions({
+    tabsRef: { current: [tab] },
+    setTabs: () => {},
+    teamId: 'team-1',
+    sendSteering: async (_tab: string, _text: string, _files: string[], id: string) => {
+      sent.push(id)
+    },
+  } as never)
+
+  await steerQueued('tab-1', 'q1')
+  await steerQueued('tab-1', 'q2')
+
+  assert.deepEqual(sent, ['q2'])
+})

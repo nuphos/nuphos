@@ -1,14 +1,9 @@
-import type { MessageMetadata } from '../message-metadata'
-import type { AgentConversation } from './shared'
+import { parseSystemSenderOrigin } from '../message-system-sender'
+
 import { agentConversations } from './shared'
 
-/** The sender id a chat's wake notice carries, which also picks its instructions. */
-export const CHANNEL_SENDER_PREFIX = 'channel:'
-/**
- * A Slack channel's or Telegram chat's notice (#3702) carries this instead: the apps draw `channel:`
- * as a chat to open, and a Slack channel's record is never opened in Nuphos.
- */
-export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
+import type { MessageMetadata } from '../message-metadata'
+import type { AgentConversation } from './shared'
 
 /**
  * A channel's wake notice as queued: fixed per channel, so the queue keeps one.
@@ -31,11 +26,10 @@ export const unansweredNotice = (channel: Pick<AgentConversation, 'sessionId' | 
 
 /** The chat whose wake notice a sender id is, if it is one. */
 export function noticeChannelId(senderId: string | undefined): string | undefined {
-  const prefix = [CHANNEL_SENDER_PREFIX, SLACK_CHANNEL_SENDER_PREFIX].find((candidate) =>
-    senderId?.startsWith(candidate),
-  )
+  if (!senderId) return undefined
+  const origin = parseSystemSenderOrigin(senderId)
 
-  return prefix && senderId ? senderId.slice(prefix.length) || undefined : undefined
+  return origin.kind === 'channel' || origin.kind === 'slack-channel' ? origin.channelId : undefined
 }
 
 /** Who may read a Slack channel or Telegram chat (#3702). */

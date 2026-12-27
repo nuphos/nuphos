@@ -383,6 +383,32 @@ describe('device runtime tunnel route', () => {
     older.close()
   })
 
+  test('a taken-over app does not get the computer back while its presence cannot be read', async () => {
+    const unreadable: typeof presence = {
+      ...presence,
+      get: (userId, deviceId, options) =>
+        options?.orThrow
+          ? Promise.reject(new Error('Device presence unavailable'))
+          : Promise.resolve(null),
+    }
+    const host = serve(
+      'owner',
+      deps({ holder: { bus, presence: unreadable, heartbeatMs: 20, isMember: async () => true } }),
+    )
+    const older = new WebSocket(`ws://${host}/agent/devices/d1/runtime-tunnel?reclaim=1`)
+    let opened = false
+
+    older.addEventListener('open', () => {
+      opened = true
+    })
+    await waitFor<void>((resolve) => {
+      older.addEventListener('close', () => {
+        resolve()
+      })
+    })
+    expect(opened).toBe(false)
+  })
+
   test('revoking the device closes its tunnel with 4003', async () => {
     const host = serve('owner')
     const desktop = new WebSocket(`ws://${host}/agent/devices/d1/runtime-tunnel`)

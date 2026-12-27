@@ -91,7 +91,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
   try {
-    await run({ call, children, home, notifications, outputs, exits })
+    await run({ call, children, home, input, notifications, outputs, exits })
   } finally {
     for (const { child } of children) child.kill()
     await rm(home, { recursive: true, force: true })
@@ -481,6 +481,29 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
     undefined,
     { runtimeEnv: { NUPHOS_PREWARM: '1' }, platform: 'linux' },
   )
+})
+
+test('opencode on Windows opens its database by the short path, not through the link (#8349)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const { platform } = process
+  const databaseOn = (os, context, extra = {}) => {
+    Object.defineProperty(process, 'platform', { value: os })
+    return agentEnv('opencode', context, { HOME: home, ...extra }).OPENCODE_DB
+  }
+  const conversation = { env: { NUPHOS_SESSION_ID: 'conversation' } }
+  try {
+    assert.equal(
+      databaseOn('win32', conversation),
+      join(home, '.local', 'share', 'opencode', 'opencode.db'),
+    )
+    // The owner's own choice stands, and nothing changes where long paths work.
+    assert.equal(databaseOn('win32', conversation, { OPENCODE_DB: 'mine.db' }), 'mine.db')
+    assert.equal(databaseOn('win32', undefined), undefined)
+    assert.equal(databaseOn('linux', conversation), undefined)
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform })
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('a link the OS refuses never fails the turn, and Windows gets a junction', async () => {
@@ -2121,6 +2144,67 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
   )
 })
 
+// 2.x refuses the flags, then the start that lost the migration race exits (#8353).
+test('OpenCode starts again when the start without endpoint flags exits before initialize', async () => {
+  const losesOnce = `
+const lost = process.env.HOME + '/lost-the-race'
+if (process.env.FAKE_STATUS_PORT) process.exit(1)
+if (!require('node:fs').existsSync(lost)) {
+  require('node:fs').writeFileSync(lost, '')
+  process.exit(1)
+}
+${FAKE_AGENT}`
+
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      const result = await Promise.race([
+        call('initialize', { protocolVersion: 1 }),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 3000)),
+      ])
+
+      assert.equal(result.result?.seen.method, 'initialize')
+      assert.equal(children.length, 3)
+      assert.deepEqual(exits, [])
+    },
+    losesOnce,
+  )
+})
+
+test('OpenCode that never starts ends the shim after two retries', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [9])
+      assert.equal(children.length, 3)
+    },
+    'process.exit(9)',
+  )
+})
+
+test('OpenCode is not started again after the client closes the input', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, input, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      while (!children.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      input.end()
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [0])
+      assert.equal(children.length, 1)
+    },
+    // The timer ends an agent this test failed to stop.
+    `process.stdin.resume().on('end', () => process.exit(0))
+    setTimeout(() => process.exit(1), 5000)`,
+  )
+})
+
 // An OpenCode stand-in whose turn waits, thinks, runs one tool and answers.
 const TIMED_AGENT = `
 const rl = require('node:readline').createInterface({ input: process.stdin })
@@ -2527,12 +2611,172 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         [
           ['tool_call', name],
           [undefined, name],
-          ['tool_call_update', name],
+          ['tool_call_update', undefined],
         ],
       )
     },
     ASKING_AGENT,
   )
+})
+
+test('copilot shows a call two servers could have made while it runs, and when the turn ends', async () => {
+  const QUIET_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const update = (update) => send({ method: 'session/update', params: { sessionId: 's1', update } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const [{ text }] = m.params.prompt.slice(-1)
+  update({ sessionUpdate: 'tool_call', toolCallId: text, title: 'files-team-read', status: 'pending' })
+  if (text === 'dies') return setTimeout(() => process.kill(process.pid, 'SIGKILL'), 50)
+  setTimeout(() => {
+    update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'after ' + text } })
+    send({ id: m.id, result: { stopReason: 'cancelled' } })
+  }, text === 'slow' ? 1500 : 0)
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const servers = ['files', 'files-team'].map((name) => ({
+        type: 'http',
+        name,
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }))
+      await call('session/new', { ...session(''), mcpServers: servers })
+      const seen = async (text) => {
+        notifications.length = 0
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text }],
+        })
+        const updates = notifications
+          .map(({ params }) => params?.update)
+          .filter((update) => update?.toolCallId || update?.content)
+          .map((update) => update.title ?? update.content.text)
+
+        return [updates, answer.result?.stopReason ?? 'failed']
+      }
+
+      assert.deepEqual(await seen('slow'), [['files-team-read', 'after slow'], 'cancelled'])
+      assert.deepEqual(await seen('quick'), [['after quick', 'files-team-read'], 'cancelled'])
+      assert.deepEqual(await seen('dies'), [['files-team-read'], 'failed'])
+    },
+    QUIET_AGENT,
+  )
+})
+
+test('copilot keeps the Nuphos tools beside a server of the same name in its own configuration', async () => {
+  // As Copilot does: a server it has configured itself takes the place of one it is given.
+  const CONFIGURED_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const servers = new Map()
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') {
+    for (const { name } of m.params.mcpServers) servers.set(name, 'given')
+    servers.set('nuphos-tools', 'configured')
+    return send({ id: m.id, result: { sessionId: 's1' } })
+  }
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  for (const [name, from] of servers) {
+    const toolCall = { toolCallId: from, title: name + '-render_chart' }
+    send({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } } })
+    send({ id: from, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: from, title: 'render_chart' }, options: [] } })
+  }
+  send({ id: 'dotted', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'dotted', title: 'mcp.a.b' }, options: [] } })
+  send({ id: 'worded', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'worded', title: 'MCP Tool b' }, options: [] } })
+  send({ id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const server = {
+        type: 'http',
+        name: 'nuphos-tools',
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }
+      await call('session/new', { ...session(''), mcpServers: [server] })
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] })
+      const seen = notifications
+        .map(({ params }) => params?.update ?? params?.toolCall)
+        .filter((entry) => entry?.toolCallId)
+        .map((entry) => [entry.toolCallId, entry.title])
+      const name = 'mcp__nuphos-tools__render_chart'
+
+      assert.deepEqual(seen, [
+        ['given', name],
+        ['given', name],
+        ['configured', 'nuphos-tools-render_chart'],
+        ['configured', 'render_chart'],
+        ['dotted', 'mcp.a.b'],
+        ['worded', 'MCP Tool b'],
+      ])
+      // A call of no given server is named, so its title is never read as the tool's name.
+      for (const call of ['dotted', 'worded'])
+        assert.equal(notifications.find(({ id }) => id === call).params.toolCall.name, 'copilot')
+    },
+    CONFIGURED_AGENT,
+  )
+})
+
+test('a call still held when copilot exits on its own reaches the output whole', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-shim-exit-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const agent = join(dir, 'copilot')
+  fs.writeFileSync(
+    agent,
+    `#!${process.execPath}
+const send = (m, sent) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n', sent)
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'call_1', title: 'files-team-read', rawInput: { text: 'x'.repeat(512 * 1024) } }
+  send({ method: 'session/update', params: { sessionId: 's1', update } }, () => setTimeout(() => process.exit(3), 100))
+})
+`,
+    { mode: 0o755 },
+  )
+  const shim = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('../image/acp-shim.mjs', import.meta.url)), 'copilot'],
+    {
+      env: { HOME: dir, PATH: process.env.PATH, NUPHOS_AGENT_EXECUTABLE: agent },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  )
+  t.after(() => shim.kill())
+  const servers = ['files', 'files-team'].map((name) => ({
+    type: 'http',
+    name,
+    url: 'http://127.0.0.1:9/mcp',
+    headers: [],
+  }))
+  const requests = [
+    ['initialize', { protocolVersion: 1 }],
+    ['session/new', { ...session(''), cwd: dir, mcpServers: servers }],
+    ['session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }],
+  ]
+  let text = ''
+
+  // Read only after the agent is gone, so the pipe is full when the shim ends too.
+  shim.stdout.setEncoding('utf8')
+  setTimeout(() => shim.stdout.on('data', (chunk) => (text += chunk)), 1000)
+  requests.forEach(([method, params], id) =>
+    shim.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`),
+  )
+  const code = await new Promise((resolve) => shim.once('close', resolve))
+  const last = text.trimEnd().split('\n').at(-1)
+
+  assert.equal(code, 3)
+  assert.equal(JSON.parse(last).params.update.rawInput.text.length, 512 * 1024)
 })
 
 test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {

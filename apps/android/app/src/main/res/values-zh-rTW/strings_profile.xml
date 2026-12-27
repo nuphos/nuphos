@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">重新整理申請狀態</string>
     <string name="profile_close">關閉</string>
     <string name="profile_devices_title">已登入的裝置</string>
-    <string name="profile_devices_intro">你的帳號目前登入的位置。若有不認得的裝置，請將其登出，然後變更密碼。</string>
+    <string name="profile_devices_intro">你的帳號目前登入的位置。若有不認得的裝置，請將其登出，並確保你用來登入的電子郵件或社群帳號安全。若尚未開啟兩步驟驗證，也請將其開啟。</string>
     <string name="profile_devices_sign_in_again_title">請重新登入以管理你的裝置。</string>
     <string name="profile_devices_sign_in_again_body">此裝置是在推出裝置管理功能之前登入的。</string>
     <string name="profile_sign_out_and_sign_in_again">登出後重新登入</string>

@@ -1,5 +1,6 @@
 import { readBoundedBody } from '@/lib/agent/inbound-files'
 import { logEvent } from '@/lib/observability'
+import { shownJson } from '@/lib/secrets/shown-text'
 
 import { getTenantAccessToken, larkApi, larkApiHost } from './api-core'
 
@@ -158,7 +159,7 @@ export async function replyLarkMessage(args: {
     method: 'POST',
     path: `/open-apis/im/v1/messages/${args.messageId}/reply`,
     body: {
-      content: args.content,
+      content: await shownJson(args.content),
       msg_type: args.msgType,
       ...(args.replyInThread ? { reply_in_thread: true } : {}),
     },
@@ -179,7 +180,11 @@ export async function sendLarkMessage(args: {
     method: 'POST',
     path: '/open-apis/im/v1/messages',
     query: { receive_id_type: args.receiveIdType },
-    body: { receive_id: args.receiveId, msg_type: args.msgType, content: args.content },
+    body: {
+      receive_id: args.receiveId,
+      msg_type: args.msgType,
+      content: await shownJson(args.content),
+    },
   })
 
   return { messageId: (json.data?.message_id as string | undefined) ?? null }
@@ -195,7 +200,7 @@ export async function patchLarkCard(args: {
     ctx: args.ctx,
     method: 'PATCH',
     path: `/open-apis/im/v1/messages/${args.messageId}`,
-    body: { content: args.content },
+    body: { content: await shownJson(args.content) },
   })
 }
 

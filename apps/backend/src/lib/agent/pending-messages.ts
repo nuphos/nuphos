@@ -6,6 +6,7 @@ import type { MessageMetadata } from './message-metadata'
 import type { Redis } from 'ioredis'
 
 import { config } from '@/config'
+import { cutUnsealed } from '@/lib/identity/encryption'
 import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
@@ -56,7 +57,7 @@ export function buildPendingUserMessage(args: {
 }): PendingUserMessage {
   return {
     id: randomUUID(),
-    renderedText: args.renderedText.slice(0, PENDING_TEXT_CHARS),
+    renderedText: cutUnsealed(args.renderedText, PENDING_TEXT_CHARS),
     source: args.source,
     ...(args.metadata ? { metadata: args.metadata } : {}),
     ...(args.actorUserId ? { actorUserId: args.actorUserId } : {}),

@@ -20,6 +20,7 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { answerMcp } from '@/lib/mcp/http-answer'
 import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
@@ -93,8 +94,11 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
   }
 
   c.set('userId', userId)
+  c.set(
+    'principal',
+    mintPrincipal(claims ? 'mcp-oauth' : cliToken ? cliTokenKind(cliToken) : 'session', userId),
+  )
   c.set('mcpOauthClientId', claims?.client_id)
-  if (result && 'agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken) {
     c.set('cliToken', cliToken)
     c.set('authToken', token)
@@ -122,9 +126,9 @@ export function createMcpRoutes(quietMs?: number) {
     const cliToken = c.get('cliToken')
     const tools = toolsForContext({
       userId: c.get('userId'),
+      principal: c.get('principal'),
       client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
       ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
-      ...(c.get('agentRun') ? { agentRun: true } : {}),
     })
 
     let payload: unknown

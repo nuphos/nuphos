@@ -35,9 +35,8 @@ tools. Nuphos uses it in two directions:
 </Steps>
 
 You'll know it worked when `/mcp` lists **nuphos** as connected. Claude Code
-keeps you signed in after that, until your account is signed out everywhere,
-for example when you reset your password. Then run `/mcp` and authenticate
-again.
+keeps you signed in after that. If it asks you to sign in again, run `/mcp` and
+authenticate again.
 
 Now try it. Ask Claude Code something like *"Ask Nuphos why the staging deploy
 is failing."* It starts a Task in your team, waits for the answer and shows it
@@ -86,6 +85,19 @@ Authorization: Bearer <your Nuphos token>
 Keep the token in your client's settings, never in a prompt or a repository.
 See [agent tokens](/developers/cli#agent-tokens) for how to create one.
 
+## Sign an app out
+
+An app you connected by signing in has its own sign-in. It isn't on your
+**Signed-in devices** list, and signing out a device, or all other devices,
+doesn't disconnect it. To sign it out, run one of these on the computer where
+the app runs. This clears the sign-in stored on that computer.
+
+- Claude Code: `claude mcp logout nuphos`, in the folder where you added the server
+- Codex: `codex mcp logout nuphos`
+
+In another MCP client, use the client's own sign-out. If your client sends a
+Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-revoke).
+
 ## What your AI tool can do
 
 Everything your AI tool does through Nuphos happens as you:
@@ -126,6 +138,9 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | `nuphos_update_credentials` | Replaces the set of connectors a Task may use. |
 | `nuphos_capabilities` | Shows what the team's runtime and Nuphos can do. |
 | `nuphos_webhooks` | Lists, creates, changes, deletes or tests team webhooks. Admins only. |
+
+In an end-to-end encrypted team, Nuphos refuses a prompt sent with
+`nuphos_ask`, because MCP clients don't encrypt it.
 
 To follow a long Task without waiting on one request:
 
@@ -196,7 +211,11 @@ or **Browser sign-in** (there is no stdio transport):
 
 - **Static headers (Admins only).** Shared across Admin Tasks. Only Admins can
   see or select static-header servers; an Admin's Task with **All** selected in
-  its **Credentials** picker can use them right away.
+  its **Credentials** picker can use them right away. Both the person who sends
+  the message and the owner of the conversation must be Admins. This is checked
+  each time the server is used; if either is not an Admin, the agent cannot use
+  the server. You may not see a notice, so if its tools are missing or refused,
+  check both people's roles.
 - **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
   URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
   Registration, with optional **Advanced** Client ID, Client secret, and
@@ -218,9 +237,9 @@ server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use
 `https://` with no query string, and the server name must start with a letter or
 digit using only letters, digits, hyphens and underscores (up to 64 characters),
 so it cannot contain spaces. `nuphos`, `nuphos-tools`, `nuphos-credentials` and
-names that read like them, such as `nuphos_tools` or `nuphos-tools-2`, are
-reserved. Desktop says so under the **Name** field. A server saved with such a
-name earlier can still be edited under it. If the name is `nuphos-tools`,
+similar names, such as `nuphos_tools` or `nuphos-tools-2`, are reserved.
+Desktop says so under the **Name** field. Existing servers with those names can
+still be edited without renaming them. If the name is `nuphos-tools`,
 `nuphos-credentials` or either followed by an underscore, such as
 `nuphos-tools_x`, conversations leave the server out until you rename it.
 

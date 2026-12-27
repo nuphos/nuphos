@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use crate::cli::{row, Ctx};
 use crate::render::clean;
 use crate::shared::{self, label};
+use crate::step_up::step_up;
 
 /// The backend's title limit, counted in UTF-16 units like zod's `max`.
 const MAX_TITLE_UNITS: usize = 120;
@@ -100,7 +101,8 @@ fn token_body(team: &str, bot: &Value) -> Value {
 async fn mint_token(ctx: &Ctx, team: &str, name: &str) -> Result<()> {
     let (bots, _) = ctx.api.bots(team).await?;
     let bot = find_bot(&bots, name)?;
-    let minted = ctx.api.mint_cli_token(&token_body(team, bot)).await?;
+    let body = token_body(team, bot);
+    let minted = step_up(&ctx.api, || ctx.api.mint_cli_token(&body)).await?;
     if ctx.json {
         println!("{}", serde_json::to_string_pretty(&minted)?);
         return Ok(());

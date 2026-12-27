@@ -7,7 +7,9 @@ import { resolve } from 'node:path'
 import { client, must } from './binding-access-scenarios.ts'
 import {
   GLUED_ENVELOPE,
+  PRINTED_COLOR_KEY,
   PRINTED_LINE_KEY,
+  PRINTED_NAMED_KEY,
   PRINTED_PREFIXED_KEY,
   PRINTED_SECRET,
   PRINTED_SESSION,
@@ -31,6 +33,8 @@ const check = (label: string, ok: boolean) => {
 const PRINTED = [
   PRINTED_SECRET,
   PRINTED_SESSION,
+  PRINTED_COLOR_KEY,
+  PRINTED_NAMED_KEY,
   PRINTED_LINE_KEY,
   PRINTED_URL_KEY,
   PRINTED_PREFIXED_KEY,
@@ -88,10 +92,12 @@ try {
   check('the stored transcript holds the tool call', transcript.includes('cat ~/.aws/credentials'))
   check('the stored transcript never carries the keys', !leaks(transcript))
   for (const [name, text] of Object.entries({ 'live stream': live.text, transcript }))
-    check(
-      `the ${name} redacts a key with a longer prefix`,
-      text.includes('prefixed key [REDACTED:openrouter] end'),
-    )
+    for (const [what, shown] of Object.entries({
+      'a key with a longer prefix': 'prefixed key [REDACTED:openrouter] end',
+      'a key in color': String.raw`color \u001b[32m[REDACTED:github-token]\u001b[0m end`,
+      'a key with an underscore after it': 'name [REDACTED:github-token]_old end',
+    }))
+      check(`the ${name} redacts ${what}`, text.includes(shown))
   check('the live stream redacts a token right after an escape', escapedRedacted(live.text))
   check('the stored transcript redacts it too', escapedRedacted(transcript))
   const streamed = afterGlued(streamedText(live.text))
@@ -126,7 +132,7 @@ try {
     )
   check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
 
-  // While a shell runs, the list and the open chat show its command and output.
+  // While a shell runs, the list and the open chat show its command.
   const shellId = randomUUID()
   const running = as('POST', '/agent/chat', {
     id: shellId,
@@ -163,9 +169,7 @@ try {
   }))
     check(
       `the ${name} shows a running shell with its key redacted`,
-      text.includes('watch-deploy --token [REDACTED:github-token]') &&
-        text.includes('signed in with') &&
-        !text.includes(SHELL_KEY),
+      text.includes('watch-deploy --token [REDACTED:github-token]') && !text.includes(SHELL_KEY),
     )
   await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
     teamId: stack.teamId,

@@ -130,9 +130,9 @@ Bot 在消息中提到某个任务时，消息会以卡片显示该任务当前�
   <Step title="选择登录方式">
     按照该运行环境显示的步骤操作。对于 **Antigravity**，运行环境会让你三选一：
 
-    - **Google 账号**（**Google account**）：在浏览器打开 Google 登录页面并批准访问。
-    - **Gemini API 密钥**（**Gemini API key**）：选择 **Google Gemini API** 或自定义网关（**A gateway that serves it**，并填入 **Base URL**），再在隐藏输入框中输入密钥。
-    - **Google Cloud**：输入 **Google Cloud project ID** 和 **Location**（例如 `global` 或 `us-central1`），然后选择该电脑上已有的 `gcloud` 应用默认凭据（Application Default Credentials），或在隐藏输入框中粘贴单行 JSON 格式的服务账号密钥（**Service account key (JSON on one line)**）。
+    - **Google account**：在浏览器打开 Google 登录页面并批准访问。
+    - **Gemini API key**：选择 **Google Gemini API** 或 **A gateway that serves it**（填入你自己的 **Base URL**），再在隐藏输入框中输入密钥。
+    - **Google Cloud**：输入 **Google Cloud project ID** 和 **Location**（`global`、`us` 或 `eu`），然后选择 **This computer's gcloud sign-in**（该电脑须已配置好 `gcloud`），或选择 **A service account key** 并在隐藏输入框中粘贴单行 JSON 密钥。
   </Step>
 </Steps>
 
@@ -176,7 +176,11 @@ Bot 在消息中提到某个任务时，消息会以卡片显示该任务当前�
   </Step>
 </Steps>
 
-该手机或电脑从列表中消失时，就说明成功了。它必须重新登录才能使用 Nuphos。
+该手机或电脑从列表中消失时，就说明成功了。它必须重新登录。
+
+命令行和 Agent 令牌是分开管理的：它们不在这份列表上，退出设备也不会撤销它们。用 `nuphos login --device` 登录的 CLI 也是如此。请用 `nuphos token revoke <id>` 撤销，在 Nuphos Cloud 上也可以到 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 撤销。请参阅[查看与撤销](/zh-Hans/developers/cli#查看与撤销)。
+
+通过 [MCP](/zh-Hans/connectors/mcp) 登录连接的应用（例如 Claude Code 或 Codex）也不在这份列表上。退出某台设备或所有其他设备，都不会断开它们的连接。请参阅[退出已连接的应用](/zh-Hans/connectors/mcp#退出已连接的应用)。
 
 登录状态在 30 天没有使用后也会自动结束；使用该设备会重新计算这 30 天。
 
