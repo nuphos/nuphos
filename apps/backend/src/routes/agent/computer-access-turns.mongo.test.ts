@@ -7,6 +7,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from '
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { persistPreviewTurnContext } from './chat-preview-prepare'
+import { createAgentDeviceRoutes } from './routes-devices'
+import { createDeviceShareRoutes } from './routes-devices-share'
+
+import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { TeamAuthVariables } from '@/middleware/auth'
+import type { Handler } from 'hono'
+
 import { clearConversationPreviewTurn } from '@/lib/agent/db'
 import { agentConversations } from '@/lib/agent/db/shared'
 import {
@@ -23,15 +31,9 @@ import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams, users } from '@/lib/identity/shared'
 import { requireTeamMember } from '@/middleware/auth'
+import { registerAdminDirectoryRoutes } from '@/routes/admin/directory'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
-
-import { persistPreviewTurnContext } from './chat-preview-prepare'
-import { createAgentDeviceRoutes } from './routes-devices'
-import { createDeviceShareRoutes } from './routes-devices-share'
-
-import type { AgentDevice } from '@/lib/agent/devices/store'
-import type { TeamAuthVariables } from '@/middleware/auth'
 
 const TEAM = new ObjectId()
 const ADMIN = new ObjectId()
@@ -55,6 +57,11 @@ registerTeamManagementRoutes(scoped)
 app.route('/teams/:teamId', scoped)
 app.route('/', createAgentDeviceRoutes())
 app.route('/', createDeviceShareRoutes())
+registerAdminDirectoryRoutes({
+  handle: (name: string, handler: Handler) => {
+    if (name === 'admin.directory.teams.delete') app.delete('/admin/teams/:id', handler)
+  },
+} as never)
 app.onError(errorHandler)
 
 const request = async (actor: string, method: string, path: string, body?: unknown) => {
@@ -320,6 +327,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
     expect(response.status).toBe(204)
     await expectStopped(...turns)
+  })
+
+  test('deleting the team reaches every computer, running turns first', async () => {
+    const turns: string[] = []
+
+    for (let index = 0; index < 6; index += 1)
+      turns.push(await turn(mate, await computer(owner), mate, { ended: true }))
+    const running = await turn(mate, await computer(mate), mate)
+
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...turns, running)
+    // In the first batch of cancels, ahead of the ended conversations.
+    expect(stopped.indexOf(running)).toBeLessThan(4)
+  })
+
+  test('an instance admin deleting the team stops every turn', async () => {
+    const theirs = [await turn(mate, await computer(owner)), await turn(mate, await computer(mate))]
+    const response = await app.request(`/admin/teams/${teamId}`, { method: 'DELETE' })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...theirs)
   })
 
   test('someone who may not delete the team stops nothing', async () => {
