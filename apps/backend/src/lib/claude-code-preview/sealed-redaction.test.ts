@@ -8,6 +8,8 @@ import type { OpenAbSessionUpdate } from './openab-acp-updates'
 
 // Random ciphertext that happens to spell a provider key shape.
 const SPELLS_A_KEY = `e2e1.1.${'q7'.repeat(20)}-hf_${'Ab3d'.repeat(9)}-${'z9'.repeat(10)}`
+// The same, as an answer recorded in a channel names the conversation it is sealed for.
+const NAMED = `sealed-for:asker:${SPELLS_A_KEY}`
 const KEY = `hf_${'Ab3d'.repeat(9)}`
 
 function streamed(piece: string, sealed: boolean) {
@@ -40,6 +42,7 @@ async function stored(text: string, sealed: boolean) {
 test('an encrypted team keeps ciphertext whole, live and stored', async () => {
   expect(streamed(SPELLS_A_KEY, true).split(SPELLS_A_KEY)).toHaveLength(3)
   expect(await stored(SPELLS_A_KEY, true)).toContain(SPELLS_A_KEY)
+  expect(await stored(NAMED, true)).toContain(NAMED)
 })
 
 test('a team without encryption redacts as before', async () => {

@@ -1,7 +1,7 @@
 import { BSON } from 'mongodb'
 
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
 import { mapStrings } from '@/lib/secrets/shown-text'
 
@@ -56,7 +56,7 @@ async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
   // Per string, so a match can never span two JSON values. In an end-to-end encrypted team a
   // string that is nothing but ciphertext is kept: rewriting it would destroy it.
   return (await mapStrings(JSON.parse(clean), async (text) =>
-    sealed && isEnvelope(text) ? text : redactTokenShapes(text),
+    sealed && SEALED_TEXT.test(text) ? text : redactTokenShapes(text),
   )) as unknown[]
 }
 
