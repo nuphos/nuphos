@@ -1,43 +1,71 @@
-// The agent's reply on its way to being sealed (turns.ts). Chunks of one shape are held for
+// A session's reply on its way to being sealed (turns.ts). Chunks of one frame are held for
 // COALESCE_MS and sealed as one envelope. Keys are redacted first: once sealed, the backend can
-// no longer find them. What may be the start of a key waits for the rest of it until the turn
-// ends, as the backend holds it in a plaintext reply.
+// no longer find them. As the backend does in a plaintext reply, messages and thoughts are read
+// apart, and what may be the start of a key waits for the rest of it until the turn ends.
 
 import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
 
+import { record } from './turn-frames.ts'
+
 const COALESCE_MS = 100
+/** The runtime states and phases no more of a reply follows. */
+const ENDED = new Set(['idle', 'interrupted'])
+const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
-/** Reply text of one shape: what came since the last flush, and `keys`, which sends the rest. */
-type Held = { text: string; shape: string; keys: ReturnType<typeof streamedKeyShapes> }
+export function ended(state: unknown) {
+  const { state: name, phase } = record(state) ?? {}
 
-export function heldReply() {
-  let held: Held | undefined
+  return ENDED.has(String(name)) || ENDED_PHASES.has(String(phase))
+}
+
+/** One kind of chunk: the last one's frame, its text not read yet, and what holds back a key. */
+type Stream = { frame: string; text: string; keys: ReturnType<typeof streamedKeyShapes> }
+
+/** `send` gets each piece that can go, with the frame (a chunk without its text) it came in. */
+export function heldReply(send: (frame: string, plain: string) => void) {
+  const streams = new Map<string, Stream>()
+  let last: Stream | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
-  /** Sends what is held; the start of a possible key only when `whole`. */
-  const flush = (whole: boolean) => {
+  /** Sends what is held, but not what may be the start of a key. */
+  const release = () => {
     clearTimeout(timer)
     timer = undefined
-    if (!held) return
-    held.keys.push(held.text)
-    held.text = ''
-    if (!whole) return
-    held.keys.flush()
-    held = undefined
+    if (!last) return
+    const { text, frame, keys } = last
+
+    last.text = ''
+    keys.push(text, { messageId: frame })
   }
+  const open = (kind: string, frame: string) => {
+    const stream: Stream = {
+      frame,
+      text: '',
+      // A key that began in one message and ended in another goes with the later one.
+      keys: streamedKeyShapes((plain, owner) => send(owner?.messageId ?? stream.frame, plain)),
+    }
+
+    streams.set(kind, stream)
+
+    return stream
+  }
+  const boundary = (except?: Stream) =>
+    streams.forEach((stream) => stream !== except && stream.keys.boundary())
 
   return {
-    flush,
-    /** Holds a chunk; `send` gets each piece of its shape's text that can go. */
-    add(shape: string, text: string, send: (plain: string) => void) {
-      if (held && held.shape !== shape) flush(true)
-      held ??= { text: '', shape, keys: streamedKeyShapes(send) }
-      held.text += text
-      timer ??= setTimeout(() => flush(false), COALESCE_MS)
+    release,
+    add(kind: string, frame: string, text: string) {
+      if (last?.frame !== frame) release()
+      last = streams.get(kind) ?? open(kind, frame)
+      last.frame = frame
+      last.text += text
+      boundary(last)
+      timer ??= setTimeout(release, COALESCE_MS)
     },
-    /** Another frame goes by, after what can go; `ended` when no more of the reply follows. */
-    before(ended: boolean) {
-      flush(ended)
-      held?.keys.boundary()
+    /** Another frame goes by, after what can go; `whole` when no more of the reply follows. */
+    before(whole: boolean) {
+      release()
+      if (whole) streams.forEach((stream) => stream.keys.flush())
+      boundary()
     },
   }
 }

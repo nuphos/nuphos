@@ -64,6 +64,11 @@ const chunk = (text: string, sessionUpdate = 'agent_message_chunk', sessionId = 
   method: 'session/update',
   params: { sessionId, update: { sessionUpdate, content: { type: 'text', text } } },
 })
+const named = (text: string, messageId: string) => {
+  const { params, ...frame } = chunk(text)
+
+  return { ...frame, params: { ...params, update: { ...params.update, messageId } } }
+}
 const update = (frame: unknown) =>
   (frame as { params: { update: { content: { text: string }; title?: string } } }).params.update
 /** The text of the reply frame at `index`, opened. */
@@ -441,6 +446,60 @@ test('a provider key split by a flush or by another frame is still redacted', as
     (update(out.at(-1)) as { snapshot?: { state: string } }).snapshot?.state,
     'idle',
     'the end of a turn comes after the last of its text',
+  )
+})
+
+test('a provider key split by a thought, a message or a session is still redacted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { out, reply, ask } = setup()
+  const read = (kind: string, sessionId = 's1') =>
+    out
+      .map((frame) => (frame as ReturnType<typeof chunk>).params)
+      .filter((params) => params?.sessionId === sessionId && params.update.sessionUpdate === kind)
+      .map((params) => open(params.update.content.text))
+      .join('')
+
+  await ask(prompt(seal('go')))
+  await ask(prompt(seal('go'), E2E, 2, 's2'))
+  reply(named(`one ${GITHUB.slice(0, 20)}`, 'm1'))
+  reply(chunk(`hm ${OPENAI.slice(0, 20)}`, 'agent_thought_chunk'))
+  reply(named(`${GITHUB.slice(20)} two ${GITHUB.slice(0, 20)}`, 'm1'))
+  t.mock.timers.tick(100)
+  reply(named(`${GITHUB.slice(20)} three`, 'm2'))
+  reply(chunk(`${OPENAI.slice(20)} so`, 'agent_thought_chunk'))
+  reply(named(` ${GITHUB.slice(0, 20)}`, 'm2'))
+  reply(chunk('other', 'agent_message_chunk', 's2'))
+  reply({ jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } })
+  reply(named(GITHUB.slice(20), 'm2'))
+  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+  assert.equal(
+    read('agent_message_chunk'),
+    'one [REDACTED:github-token] two [REDACTED:github-token] three [REDACTED:github-token]',
+  )
+  assert.equal(read('agent_thought_chunk'), 'hm [REDACTED:openai] so')
+  assert.equal(read('agent_message_chunk', 's2'), 'other')
+})
+
+test('text of each message leaves in its own frame', async () => {
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(named('first ', 'm1'))
+  reply(named('part', 'm1'))
+  reply(named('second', 'm2'))
+  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+  assert.deepEqual(
+    out.slice(0, -1).map((frame) => {
+      const { messageId, content } = update(frame) as ReturnType<typeof update> & {
+        messageId?: string
+      }
+
+      return [messageId, open(content.text)]
+    }),
+    [
+      ['m1', 'first part'],
+      ['m2', 'second'],
+    ],
   )
 })
 

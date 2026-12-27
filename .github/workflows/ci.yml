@@ -186,6 +186,7 @@ jobs:
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
               - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
               - 'apps/backend/src/lib/claude-code-preview/text-owners.ts'
+              - 'apps/backend/src/lib/identity/encryption.ts'
               - 'apps/backend/src/lib/secrets/**'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
               - 'apps/runtime/image/**'
