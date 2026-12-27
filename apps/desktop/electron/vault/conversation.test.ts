@@ -152,6 +152,38 @@ test('what a tool answered is sealed again when its message is sent back or uplo
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
 })
 
+test('notices, file paths and memory notes are uploaded sealed, and what a memory says is not', async () => {
+  const at = '2026-01-01T00:00:00.000Z'
+  const interrupted = { type: 'turn-interrupted', id: 'i', reason: 'error', createdAt: at }
+  const note = { type: 'memory-ingest', id: 'n', sessionId: SESSION, kind: 'ok', createdAt: at }
+  const recalled = { type: 'memory-provenance', id: 'p', personalIds: ['a'], teamIds: [] }
+  const parts = [
+    { type: 'local-file', path: '/home/ann/plan.md' },
+    { ...interrupted, message: 'The deploy script stopped' },
+    { ...note, text: 'Saved a note' },
+    recalled,
+  ]
+  const history = [
+    {
+      id: 'm4',
+      role: 'assistant',
+      parts: [
+        parts[0],
+        parts[1],
+        { ...parts[2], memories: [{ title: 'Ann likes tea' }] },
+        { ...recalled, labels: { a: 'Ann likes tea' } },
+      ],
+    },
+  ]
+  const { messages } = await sealTranscript(TEAM, SESSION, { title: 'plan', messages: history })
+
+  assert.doesNotMatch(JSON.stringify(messages), /plan\.md|deploy script|Saved a note|likes tea/)
+  assert.deepEqual(await openConversation(TEAM, SESSION, messages), [{ ...history[0], parts }])
+  const plain = await sealTranscript(PLAIN_TEAM, SESSION, { title: 'plan', messages: history })
+
+  assert.equal(plain.messages, history)
+})
+
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {
   await sealMessages(TEAM, SESSION, turn)
   assert.notEqual(await sealText(TEAM, SESSION, 'steer'), 'steer')
