@@ -4164,7 +4164,7 @@
   "Review not submitted": "審查未送出",
   "Review security findings": "檢閱安全性問題",
   "Review security posture": "檢視安全態勢",
-  "Review the open pull requests in our main repo.": "檢視我們主要儲存庫中尚未合併的 pull request。",
+  "Review the open pull requests in our main repo.": "檢視我們主要儲存庫中尚未合併的 Pull Request。",
   "Review the text and screenshot, then send to a task.": "檢查文字和截圖，再傳送到任務。",
   "Review the trust policy — it should show both the {aud} and {sub} conditions — then click {button}": "檢查信任原則，應同時包含 {aud} 和 {sub} 條件，然後按一下 {button}",
   "Reviewers": "審查者",
