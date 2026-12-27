@@ -245,6 +245,7 @@ export async function claimPersonalCredential(
   // Switching between a team-client grant and a Composio connection drops the other's fields, and a reconnect clears the flag.
   const other: Record<string, ''> = {
     reconnectRequiredAt: '',
+    revokeStartedAt: '',
     ...(ready.staged.composioAccountId ? { encryptedAccessToken: '' } : { composioAccountId: '' }),
   }
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose

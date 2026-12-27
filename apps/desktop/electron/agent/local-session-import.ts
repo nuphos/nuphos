@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 
 import { readLocalSessionTranscript } from '../main/local-session-transcript.ts'
 import { listLocalAgentSessions, validateLocalSessionSource } from '../main/local-sessions.ts'
+import { sealTranscript } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -111,10 +112,12 @@ async function importOne(
     'PUT',
     `/agent/conversations/${encodeURIComponent(sessionId)}/transcript${teamQuery(args.teamId)}`,
     {
-      title: transcript.title,
+      ...(await sealTranscript(args.teamId, sessionId, {
+        title: transcript.title,
+        messages: transcript.messages,
+      })),
       agentRuntime: args.agentRuntime,
       runtimeId: args.runtimeId,
-      messages: transcript.messages,
       import: true,
     },
   )

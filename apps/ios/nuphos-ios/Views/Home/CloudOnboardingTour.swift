@@ -13,6 +13,10 @@ struct CloudOnboardingTour<More: View>: View {
     var onFinish: () -> Void = {}
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    /// Opens at the free computer, already claimed: the last run stopped before the first Bot.
+    var resuming = false
+    /// The claim is starting, which makes the account's team.
+    var onClaim: () -> Void = {}
 
     enum Page: Int, Hashable { case computer = 1, tools, notifications, claim }
 
@@ -24,17 +28,21 @@ struct CloudOnboardingTour<More: View>: View {
     @AppStorage("onboarding.toolPicks") private var toolPicks = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in }) {
+    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in },
+         resuming: Bool = false, onClaim: @escaping () -> Void = {}) {
         self.more = more
         self.onFinish = onFinish
         self.session = session
         self.onOpenBot = onOpenBot
+        self.resuming = resuming
+        self.onClaim = onClaim
+        _claimed = State(initialValue: resuming)
         #if DEBUG
         let start = UserDefaults.standard.integer(forKey: "cloudTourPage")
         if start > 0 {
             _path = State(initialValue: (1...min(start, 4)).compactMap(Page.init(rawValue:)))
         }
-        _claimed = State(initialValue: UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
+        _claimed = State(initialValue: resuming || UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
         #endif
     }
 
@@ -48,11 +56,11 @@ struct CloudOnboardingTour<More: View>: View {
             // phone's cover): the pages set their copy beside the art instead.
             .environment(\.tourLandscape, landscape)
             .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
-            // A new run of the tour starts with nothing picked.
+            // A new run of the tour starts with nothing picked; a resumed one keeps its picks.
             .onAppear {
                 guard !started else { return }
                 started = true
-                toolPicks = ""
+                if !resuming { toolPicks = "" }
             }
             // Pages keep their layout under the keyboard; a field sits high enough to stay in view.
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -61,7 +69,7 @@ struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder private var tour: some View {
         if claimed {
             NavigationStack {
-                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks)
                     .modifier(TourChrome(more: more))
             }
         } else {
@@ -85,7 +93,7 @@ struct CloudOnboardingTour<More: View>: View {
                         }
                     case .claim:
                         tourPage(4) { animate, done in
-                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks)
                         }
                     }
                 }
@@ -1211,6 +1219,7 @@ private struct ClaimFlow: View {
     let onFinish: () -> Void
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    var onClaim: () -> Void = {}
     var toolPicks = ""
 
     @State private var face = ""
@@ -1239,6 +1248,8 @@ private struct ClaimFlow: View {
     @State private var peel = 0.0
     @State private var leaving = false
     @State private var picking: Task<Void, Never>?
+    /// The faces the workspace can pick, read once it is known; nil, before then or with no account, lists every bundled face.
+    @State private var pickable: Set<String>?
     @FocusState private var typing: Bool
 
     private static let side: CGFloat = 160
@@ -1246,6 +1257,7 @@ private struct ClaimFlow: View {
     private static let sticker: CGFloat = 42
     private static let face: CGFloat = 104
     private static let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    private var faces: [String] { Self.faces.filter { pickable?.contains($0) ?? true } }
     private static let checks: [LocalizedStringKey] = [
         "Allocating your computer", "Installing OpenCode", "Connecting to Nuphos",
     ]
@@ -1321,12 +1333,16 @@ private struct ClaimFlow: View {
                 primaryButton(buttonTitle, action: primaryAction)
                     .disabled(creating
                               || (claimError != nil && !naming && !created))
-                Button("I’ll use my own computer", action: leave)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minHeight: 44)
-                    .opacity(showSkip ? 1 : 0)
-                    .disabled(!showSkip)
+                // Added when it shows, not faded in: after a second failure, UI tests found the
+                // faded-in button but could not press it.
+                ZStack {
+                    if showSkip {
+                        Button(skipTitle, action: leave)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .frame(minHeight: 44)
             }
         }
         .navigationBarBackButtonHidden(claimed)
@@ -1369,8 +1385,13 @@ private struct ClaimFlow: View {
         return claimed ? "Continue" : "Claim my computer"
     }
 
-    /// The skip row stays in the layout. It comes back after the computer fails to appear.
-    private var showSkip: Bool { !claimed || claimError != nil }
+    /// The skip row stays in the layout. It comes back when the computer or the first Bot fails.
+    private var showSkip: Bool {
+        FreeComputerClaim.canSkip(claimed: claimed, claimFailed: claimError != nil, createFailed: createError != nil)
+    }
+
+    /// While naming the Bot the computer is already theirs, so leaving is only skipping the Bot.
+    private var skipTitle: LocalizedStringKey { naming ? "Skip" : "I’ll use my own computer" }
 
     /// Shown with the buttons when the status line is not on screen.
     private var actionError: String? {
@@ -1452,8 +1473,7 @@ private struct ClaimFlow: View {
         .frame(height: height)
     }
 
-    private var selectedAvatar: String { face.isEmpty ? "14-napoleon" : face }
-    private var suggestedName: String { Self.defaultName(selectedAvatar) }
+    private var suggestedName: String { Self.defaultName(face.isEmpty ? "14-napoleon" : face) }
 
     private var nameField: some View {
         TextField("Name your Bot", text: $name, prompt: Text(verbatim: suggestedName).foregroundStyle(Theme.muted))
@@ -1492,7 +1512,7 @@ private struct ClaimFlow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             // Sized so the last column on screen is cut in half, which shows the row scrolls.
             LazyHGrid(rows: [GridItem(.fixed(56)), GridItem(.fixed(56))], spacing: 12) {
-                ForEach(Self.faces, id: \.self) { name in
+                ForEach(faces, id: \.self) { name in
                     Button { pick(name) } label: {
                         BotFace(face: name, size: 50)
                             .padding(3)
@@ -1566,6 +1586,7 @@ private struct ClaimFlow: View {
         name = ""
         claimError = nil
         if let token = session?.token {
+            onClaim()
             provisionTask = Task { await startComputer(token: token) }
         }
         Task {
@@ -1578,7 +1599,7 @@ private struct ClaimFlow: View {
                 (0.4, .easeOut(duration: 0.3), {
                     if session?.token == nil {
                         ready = true
-                        if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+                        if face.isEmpty, let any = faces.randomElement() { pick(any) }
                     } else {
                         animationDone = true
                         revealIfReady()
@@ -1609,7 +1630,7 @@ private struct ClaimFlow: View {
         guard animationDone, runtime != nil, claimError == nil, !ready else { return }
         withAnimation(.easeOut(duration: 0.3)) {
             ready = true
-            if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+            if face.isEmpty, let any = faces.randomElement() { pick(any) }
         }
     }
 
@@ -1620,6 +1641,17 @@ private struct ClaimFlow: View {
             let team = try await resolveTeam(token: token)
             guard !Task.isCancelled else { return }
             teamId = team.id
+            pickable = try await pickableFaces(token: token, teamId: team.id)
+            // A face picked while the list was read may be one the backend would refuse.
+            if !face.isEmpty, !faces.contains(face) {
+                if let open = faces.randomElement() {
+                    pick(open)
+                } else {
+                    picking?.cancel()
+                    face = ""
+                    displayedSticker = ""
+                }
+            }
             runtime = try await waitForOpenCode(token: token, teamId: team.id)
             guard !Task.isCancelled else { return }
             revealIfReady()
@@ -1635,12 +1667,25 @@ private struct ClaimFlow: View {
 
     private func resolveTeam(token: String) async throws -> Team {
         let teams = try await NuphosAPI.teams(token: token)
-        if let owned = teams.first(where: { $0.isOwner == true }) { return owned }
+        if let owned = MobileOnboardingGate.claimedTeam(in: teams) { return owned }
         let created: WorkspaceAPI.TeamEnvelope = try await WorkspaceAPI.request(
             "teams", token: token, method: "POST",
             body: .object(["name": .string("My workspace")])
         )
         return created.team
+    }
+
+    /// Read up to three times, a second apart. Still unread, none is offered: any of them could be one the backend refuses.
+    private func pickableFaces(token: String, teamId: String) async throws -> Set<String> {
+        for attempt in 1...3 {
+            do {
+                return try await AgentChatAPI.botFaces(token: token, teamId: teamId)
+            } catch {
+                try Task.checkCancellation()
+                if attempt < 3 { try await Task.sleep(for: .seconds(1)) }
+            }
+        }
+        return []
     }
 
     /// Polls until OpenCode on this workspace's Box can be selected. About three minutes
@@ -1681,7 +1726,7 @@ private struct ClaimFlow: View {
         let title = input.isEmpty ? suggestedName : input
         guard let token = session?.token else { name = title; created = true; return }
         guard !creating, !created, let teamId, let runtime else { return }
-        let avatar = selectedAvatar
+        let avatar = face.isEmpty ? nil : face
         let selected = Set(toolPicks.split(separator: ",").map(String.init))
         let connectors = Array(selected)
         creating = true

@@ -61,6 +61,24 @@ test('a provider out of usage reaches clients as a named product state', () => {
   )
 })
 
+test('Grok’s spent free allowance is out of usage, not a passing throttle', () => {
+  const error = new OpenAbRpcError(
+    "**Server Error** (code: -32003)\nRate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok",
+    -32003,
+  )
+  const frame = agentStreamErrorFrame(error, undefined)
+
+  expect(frame.errorCode).toBe('runtime_usage_exhausted')
+  expect(frame.errorText).toBe(
+    "This agent’s provider account has no usage left (You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok). Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.",
+  )
+  expect(classifyPreviewInterruption(error, false)).toEqual({
+    reason: 'error',
+    message: frame.errorText as string,
+    cause: 'usage_limit',
+  })
+})
+
 test('a Claude usage limit reaches clients as its own notice', () => {
   const frame = agentStreamErrorFrame(
     new OpenAbRpcError(
@@ -278,4 +296,44 @@ test('unrecognized upstream errors strip OpenRouter workspace/key management URL
   )
   expect(JSON.stringify(frame.details)).not.toContain('example-workspace')
   expect(JSON.stringify(frame.details)).not.toContain('0123456789abcdef')
+})
+
+test('Nuphos tools startup failure keeps its reason in both stream errors and saved transcripts', () => {
+  const notice =
+    'The Nuphos tools could not start: Nuphos MCP request failed: ENOTFOUND (getaddrinfo backend.example). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.'
+  const withAdapter = new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603, {
+    code: -32603,
+    message: notice,
+  })
+  const legacyWrapped = new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603)
+  const timeoutCause = new OpenAbRpcError(
+    `**Internal Error** (code: -32603)\nThe Nuphos tools could not start: Nuphos MCP request failed: ETIMEDOUT (request timed out). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
+    -32603,
+  )
+
+  for (const error of [
+    withAdapter,
+    legacyWrapped,
+    new Error('Turn failed', { cause: withAdapter }),
+  ]) {
+    expect(classifyPreviewInterruption(error, false)).toEqual({
+      reason: 'error',
+      message: notice,
+    })
+
+    const frame = agentStreamErrorFrame(error, undefined)
+
+    expect(frame.errorCode).toBe('runtime_nuphos_tools_failed')
+    expect(frame.errorText).toBe(notice)
+  }
+
+  expect(classifyPreviewInterruption(timeoutCause, false)).toEqual({
+    reason: 'error',
+    message:
+      'The Nuphos tools could not start: Nuphos MCP request failed: ETIMEDOUT (request timed out). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.',
+  })
+  expect(classifyPreviewInterruption(withAdapter, true)).toEqual({
+    reason: 'cancelled',
+    message: 'The turn was stopped before the agent finished.',
+  })
 })

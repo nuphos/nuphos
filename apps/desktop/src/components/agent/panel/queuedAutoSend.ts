@@ -73,7 +73,7 @@ export function sendingDraftIds(): Set<string> {
  */
 export function syncQueued(
   tab: Tab,
-  server: { id: string; mine: boolean; text: string }[],
+  server: { id: string; mine: boolean; text: string; unreadable?: boolean }[],
   held?: { until?: string },
   runtime?: RuntimeExecution,
 ): Tab {
@@ -83,11 +83,11 @@ export function syncQueued(
     .filter((item) => item.mine && !takenBack.has(item.id))
     .map((item) => {
       // The server holds it, so it was sent after all (a request that threw can still arrive).
-      const { failed: _failed, ...waits } = local.get(item.id) ?? {
-        id: item.id,
-        text: item.text,
-        filePaths: [],
-      }
+      const kept = local.get(item.id)
+      const { failed: _failed, ...waits } =
+        kept && !kept.unreadable
+          ? kept
+          : { id: item.id, text: item.text, filePaths: [], unreadable: item.unreadable }
 
       return waits
     })
@@ -260,6 +260,20 @@ export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
     ...tab,
     queued: tab.queued?.map((item) => (item.id === queuedId ? { ...item, failed } : item)),
   }
+}
+
+/**
+ * A send refused before its turn began is only in this tab's transcript, and the next
+ * turn's messages replace that. It waits in the strip with why instead (#8262).
+ */
+export function keepRefusedSend(tab: Tab): Tab {
+  const why = tab.error ?? tab.agentSetupRequired?.message
+  const last = tab.messages.at(-1)
+  const draft = [...dispatchedDrafts.values()].find((sent) => sent.id === last?.id)
+
+  if (!why || !draft || tab.streaming || tab.connected) return tab
+
+  return failQueued(showTurnQueued(tab, draft), draft.id, why)
 }
 
 export function withoutQueued(tab: Tab, queuedId: string): Tab {

@@ -8,6 +8,7 @@ import {
 import { verifyAgentForActor } from '@/lib/agents/identity'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
+import { mintPrincipal } from '@/lib/identity/principal'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
 import { requireAuth } from '@/middleware/auth'
 import { agentSessions } from '@/routes/agent-sessions'
@@ -64,6 +65,7 @@ export const requireUserOrConversationAuth: MiddlewareHandler<{
 
     if (!agent) throw new AppError(403, 'forbidden', 'This dashboard panel no longer exists')
     c.set('userId', panelClaims.sub)
+    c.set('principal', mintPrincipal('panel', panelClaims.sub))
     c.set('authToken', token)
     c.set('conversationAgent', agent)
 
@@ -89,6 +91,7 @@ export const requireUserOrConversationAuth: MiddlewareHandler<{
     throw new AppError(403, 'forbidden', 'Conversation not found or not owned by caller')
   }
   c.set('userId', claims.sub)
+  c.set('principal', mintPrincipal('conversation', claims.sub))
   c.set('authToken', token)
   c.set('conversationAgent', claims.lim ? { ...agent, credentialLimit: claims.lim } : agent)
   await next()

@@ -11,8 +11,7 @@ import { zv } from '@/lib/validate'
 
 import { handleFor } from './handle'
 
-import type { GcpProjectVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { GcpProjectRouter } from './router'
 
 const timeSeriesQuerySchema = z.object({
   metricType: z.string().trim().min(1),
@@ -50,50 +49,52 @@ const dashboardWidgetQuerySchema = z.object({
 // Cloud Monitoring (metrics explorer) — read-only pass-through.
 // ---------------------------------------------------------------------------
 
-export function registerGcpMonitoringRoutes(
-  projectScoped: Hono<{ Variables: GcpProjectVariables }>,
-): void {
-  projectScoped.get('/monitoring/metric-descriptors', async (c) => {
+export function registerGcpMonitoringRoutes(router: GcpProjectRouter): void {
+  router.handle('teams.gcpProjects.monitoring.metricDescriptors.list', async (c) => {
     const descriptors = await listGcpMetricDescriptors(handleFor(c))
 
     return c.json({ descriptors })
   })
 
-  projectScoped.get('/monitoring/timeseries', zv('query', timeSeriesQuerySchema), async (c) => {
-    const q = c.req.valid('query')
+  router.handle(
+    'teams.gcpProjects.monitoring.timeseries.list',
+    zv('query', timeSeriesQuerySchema),
+    async (c) => {
+      const q = c.req.valid('query')
 
-    if (q.endMs <= q.startMs) {
-      throw new AppError(400, 'invalid_range', 'endMs must be after startMs')
-    }
-    const result = await queryGcpTimeSeries(handleFor(c), {
-      metricType: q.metricType,
-      startMs: q.startMs,
-      endMs: q.endMs,
-      alignmentSec: q.alignmentSec,
-      aligner: q.aligner,
-      reducer: q.reducer,
-      groupByFields: q.groupBy
-        ? q.groupBy
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : undefined,
-    })
+      if (q.endMs <= q.startMs) {
+        throw new AppError(400, 'invalid_range', 'endMs must be after startMs')
+      }
+      const result = await queryGcpTimeSeries(handleFor(c), {
+        metricType: q.metricType,
+        startMs: q.startMs,
+        endMs: q.endMs,
+        alignmentSec: q.alignmentSec,
+        aligner: q.aligner,
+        reducer: q.reducer,
+        groupByFields: q.groupBy
+          ? q.groupBy
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined,
+      })
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 
   // Custom Monitoring dashboards stay provider-owned. The desktop receives a
   // normalized read-only definition, then identifies a saved widget/dataset when
   // requesting data; the backend reloads and executes that exact provider query.
-  projectScoped.get('/monitoring/dashboards', async (c) => {
+  router.handle('teams.gcpProjects.monitoring.dashboards.list', async (c) => {
     const dashboards = await listGcpMonitoringDashboards(handleFor(c))
 
     return c.json({ dashboards })
   })
 
-  projectScoped.get(
-    '/monitoring/dashboards/:dashboardId',
+  router.handle(
+    'teams.gcpProjects.monitoring.dashboards.get',
     zv('param', dashboardPathSchema),
     async (c) => {
       const { dashboardId } = c.req.valid('param')
@@ -102,8 +103,8 @@ export function registerGcpMonitoringRoutes(
     },
   )
 
-  projectScoped.post(
-    '/monitoring/dashboards/:dashboardId/widgets/:widgetRef/query',
+  router.handle(
+    'teams.gcpProjects.monitoring.dashboards.widgets.query.create',
     zv('param', dashboardWidgetQueryPathSchema),
     zv('json', dashboardWidgetQuerySchema),
     async (c) => {

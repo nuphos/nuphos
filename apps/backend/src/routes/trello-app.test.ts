@@ -12,7 +12,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { trelloAppRoutes } from './trello-app'
 import { persistTrelloBinding, publicView, trelloIntegrationsRoutes } from './trello-integrations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { TrelloIntegrationBinding } from '@/models'
 
 // A new binding's default share reads the team; these tests run without one.
@@ -175,7 +175,7 @@ function app() {
 
   outer.onError(errorHandler)
   outer.use('/trello-integrations/*', async (c, next) => {
-    c.set('teamId', TEAM.toHexString())
+    c.set('teamId', TEAM.toHexString() as VerifiedTeamId)
     c.set('userId', MEMBER)
     c.set('teamRole', role)
     await next()

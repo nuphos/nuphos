@@ -17,13 +17,16 @@ import { requireAuth } from '@/middleware/auth'
 import { registerAgentJournalExportRoute } from '@/routes/agent-journal/export'
 import { registerAgentJournalListRoute } from '@/routes/agent-journal/list'
 import { registerAgentJournalSessionRoute } from '@/routes/agent-journal/session'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
-export const agentJournal = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/agent-journal', new Hono<{ Variables: AuthVariables }>())
 
-agentJournal.use('*', requireAuth)
+router.use(requireAuth)
 
-registerAgentJournalListRoute(agentJournal)
-registerAgentJournalExportRoute(agentJournal)
-registerAgentJournalSessionRoute(agentJournal)
+registerAgentJournalListRoute(router)
+registerAgentJournalExportRoute(router)
+registerAgentJournalSessionRoute(router)
+
+export const agentJournal = router.mount()

@@ -54,6 +54,13 @@ export const sealers = {
     keyId: () => config.byos.gitlab.encryptionKeyId,
     recovery: 'Re-bind the GitLab account.',
   }),
+  // Google OAuth client secrets share the Linear key of the grants they issue.
+  googleOAuthClient: createSealer({
+    subject: 'Google OAuth client secret',
+    keyEnvs: [LINEAR],
+    keyId: () => config.byos.linear.encryptionKeyId,
+    recovery: 'Re-enter the Google OAuth client in Team settings.',
+  }),
   grafana: createSealer({
     subject: 'Grafana credentials',
     keyEnvs: byok('GRAFANA_BYOK_ENCRYPTION_KEY'),
@@ -219,6 +226,8 @@ export const { seal: encryptCloudflareApiKey, open: decryptCloudflareApiKey } = 
 export const { seal: encryptCustomMcpSecret, open: decryptCustomMcpSecret } = sealers.customMcp
 export const { seal: encryptGithubSecret, open: decryptGithubSecret } = sealers.github
 export const { seal: encryptGitlabSecret, open: decryptGitlabSecret } = sealers.gitlab
+export const { seal: encryptGoogleOAuthClientSecret, open: decryptGoogleOAuthClientSecret } =
+  sealers.googleOAuthClient
 export const { seal: encryptGrafanaSecret, open: decryptGrafanaSecret } = sealers.grafana
 export const { seal: encryptHetznerToken, open: decryptHetznerToken } = sealers.hetzner
 export const { seal: encryptInstaboxSecret, open: decryptInstaboxSecret } = sealers.instabox

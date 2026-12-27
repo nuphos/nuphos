@@ -4,6 +4,7 @@ import { resolvePreviewDecisionByRef } from '@/lib/claude-code-preview/decision-
 import { mongo } from '@/lib/db'
 import { sendDiscordApproval } from '@/lib/discord/api'
 import { discordDecisions, discordInstallations, discordChannelMappings } from '@/lib/discord/store'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import type { DiscordDecision } from '@/lib/discord/store'
 import type { ClientSession } from 'mongodb'
@@ -22,8 +23,9 @@ export async function postDiscordToolApproval(args: {
 
   if (!toolCallId) return
   const decisionId = randomBytes(18).toString('base64url')
-  const label =
-    typeof args.request.toolLabel === 'string' ? args.request.toolLabel : 'Run the requested tool'
+  const label = await shownText(
+    typeof args.request.toolLabel === 'string' ? args.request.toolLabel : 'Run the requested tool',
+  )
 
   const session = mongo.startSession()
   let created = false

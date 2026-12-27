@@ -79,4 +79,6 @@ export type PersonalCredentialDeepLinkPayload = {
   serverId?: string
   teamId?: string
   error?: string
+  /** Why the claim failed, when the backend said so. */
+  reason?: string
 }

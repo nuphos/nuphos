@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 export const feedbackRequestSchema = z.object({
   type: z.enum(['bug', 'feature']).describe('`bug` for a defect, `feature` for a request.'),
@@ -26,11 +26,8 @@ const feedbackResponseSchema = z.object({
   id: z.string().describe('Id of the recorded report.'),
 })
 
-export const feedbackApiOperations = [
-  {
-    operationId: 'feedback.create',
-    method: 'post',
-    path: '/feedback',
+export const feedbackApiOperations = {
+  'feedback.create': {
     tags: ['Feedback'],
     summary: 'Report a Nuphos bug or request a feature',
     description:
@@ -41,4 +38,4 @@ export const feedbackApiOperations = [
     requestSchema: feedbackRequestSchema,
     responseSchema: feedbackResponseSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

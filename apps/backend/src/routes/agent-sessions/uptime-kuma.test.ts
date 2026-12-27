@@ -5,9 +5,11 @@ import { ObjectId } from 'mongodb'
 import { UptimeKumaApiError } from '@/lib/byos/uptime-kuma-core'
 import { errorHandler } from '@/lib/errors'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
+import { useCredentialRole } from '@/lib/test/doubles/byos-credential-role'
 import { useByosUptimeKuma } from '@/lib/test/doubles/byos-uptime-kuma'
 import { useModels } from '@/lib/test/doubles/models'
 
+import type { VerifiedTeamId } from '@/middleware/auth'
 import type { AgentUptimeKumaVars } from '@/routes/agent-sessions/shared'
 
 const TEAM_ID = new ObjectId()
@@ -15,6 +17,7 @@ const USER_ID = new ObjectId().toHexString()
 const INSTANCE_ID = new ObjectId()
 
 let monitorError: Error | null = null
+let changed: string[] = []
 
 useModels({
   teamByosBindings: () => ({
@@ -38,28 +41,42 @@ useAgentSessionsShared({
   getAgentCredentialAccess: async () => ({ uptimeKumaInstanceIds: [INSTANCE_ID.toHexString()] }),
 })
 
+useCredentialRole({ canMintCredentials: async () => true })
+
 useByosUptimeKuma({
   getUptimeKumaMonitor: async () => {
     if (monitorError) throw monitorError
 
-    return { id: 7, name: 'API' } as never
+    return { id: 7, name: 'API' }
+  },
+  pauseUptimeKumaMonitor: async (_handle, id) => {
+    changed.push(`pause ${id}`)
+  },
+  resumeUptimeKumaMonitor: async (_handle, id) => {
+    changed.push(`resume ${id}`)
   },
 })
 
 const { uptimeKumaScoped } = await import('@/routes/agent-sessions/uptime-kuma')
 
-async function getMonitor(): Promise<{ status: number; code?: string }> {
+function mounted() {
   const outer = new Hono<{ Variables: AgentUptimeKumaVars }>()
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', USER_ID)
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentUptimeKumaVars['agent'])
     await next()
   })
-  outer.route('/uptime-kuma-instances/:instanceId', uptimeKumaScoped)
-  const res = await outer.request(`/uptime-kuma-instances/${INSTANCE_ID.toHexString()}/monitors/7`)
+  outer.route('/uptime-kuma-instances/:instanceId', uptimeKumaScoped.mount())
+
+  return (path: string, init?: RequestInit) =>
+    outer.request(`/uptime-kuma-instances/${INSTANCE_ID.toHexString()}${path}`, init)
+}
+
+async function getMonitor(): Promise<{ status: number; code?: string }> {
+  const res = await mounted()('/monitors/7')
   const body = (await res.json()) as { error?: { code: string } }
 
   return { status: res.status, code: body.error?.code }
@@ -79,4 +96,14 @@ describe('GET uptime-kuma-instances/:id/monitors/:monitorId (session)', () => {
 
     expect(await getMonitor()).toEqual({ status: 503, code: 'uptime_kuma_api_error' })
   })
+})
+
+test('pause pauses the monitor and resume resumes it', async () => {
+  changed = []
+  const request = mounted()
+
+  expect((await request('/monitors/7/pause', { method: 'POST' })).status).toBe(204)
+  expect(changed).toEqual(['pause 7'])
+  expect((await request('/monitors/7/resume', { method: 'POST' })).status).toBe(204)
+  expect(changed).toEqual(['pause 7', 'resume 7'])
 })

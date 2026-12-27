@@ -1,9 +1,10 @@
 // Runs a first turn on the OpenCode that findAgentCli picks, through the runtime's ACP shim, as
 // Desktop does: the shim spawns the CLI without a shell. It must not pick npm's opencode.cmd, which
-// Node refuses to spawn that way (EINVAL).
+// Node refuses to spawn that way (EINVAL). The turn is a teammate's in Desktop's own directory
+// layout, whose database link is longer than the path Windows allows by default (#8349).
 // Usage: node windows-npm-opencode-turn.ts <agent-cli-find module> <acp-shim.mjs>
 import { spawn } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -23,11 +24,14 @@ if (!cli || cli.toLowerCase().endsWith('.cmd')) throw new Error('no spawnable Op
 
 // Desktop's shimEnv: an empty home of its own, so no login; OpenCode's free models need none.
 const home = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-home-'))
+const openabHome = path.join(home, 'users', '0'.repeat(24), 'openab-home-opencode')
+
+mkdirSync(openabHome, { recursive: true })
 const shim = spawn(process.execPath, [path.resolve(shimPath), 'opencode'], {
   env: {
     ...process.env,
-    HOME: home,
-    USERPROFILE: home,
+    HOME: openabHome,
+    USERPROFILE: openabHome,
     NUPHOS_AGENT_EXECUTABLE: cli,
     NUPHOS_AGENT_HOME: home,
     OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: process.env.OPENCODE_MODEL }),
@@ -77,7 +81,15 @@ async function request(method: string, params: unknown): Promise<Record<string, 
 }
 
 await request('initialize', { protocolVersion: 1, clientCapabilities: {} })
-const { sessionId } = await request('session/new', { cwd: home, mcpServers: [] })
+const { sessionId } = await request('session/new', {
+  cwd: home,
+  mcpServers: [],
+  _meta: {
+    'ai.nuphos/session': {
+      env: { NUPHOS_SESSION_ID: 'conversation', NUPHOS_SESSION_ACTOR: 'teammate' },
+    },
+  },
+})
 const { stopReason } = await request('session/prompt', {
   sessionId,
   prompt: [{ type: 'text', text: 'Reply with the single word pong and nothing else.' }],

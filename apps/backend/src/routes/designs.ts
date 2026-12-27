@@ -15,15 +15,16 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { designs } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Design, DesignPage } from '@/models'
 
-export const designsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter('/teams/:teamId/designs', new Hono<{ Variables: TeamAuthVariables }>())
 
 // Well above the HTML total a design may hold, so the size check below is what
 // a too-large design hits, as a readable error.
-designsRoutes.use('*', bodyLimit({ maxSize: 20 * 1024 * 1024 }))
+router.use(bodyLimit({ maxSize: 20 * 1024 * 1024 }))
 
 const name = z.string().trim().min(1).max(100)
 
@@ -92,7 +93,7 @@ function newPage(): DesignPage {
   return { id: new ObjectId().toHexString(), name: 'Page 1', objects: [], links: [] }
 }
 
-designsRoutes.get('/', async (c) => {
+router.handle('teams.designs.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const docs = await designs()
     .find({ teamId }, { projection: { 'pages.objects.html': 0 } })
@@ -102,8 +103,8 @@ designsRoutes.get('/', async (c) => {
   return c.json({ designs: docs.map(summarizeDesign) })
 })
 
-designsRoutes.post(
-  '/',
+router.handle(
+  'teams.designs.create',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', createSchema),
   async (c) => {
@@ -130,7 +131,7 @@ designsRoutes.post(
 )
 
 /** Only when it last changed: what a client polls to learn whether to fetch the rest. */
-designsRoutes.get('/:designId/stamp', async (c) => {
+router.handle('teams.designs.stamp.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const designId = parseObjectId(c.req.param('designId'), 'designId')
   const doc = await designs().findOne({ _id: designId, teamId }, { projection: { updatedAt: 1 } })
@@ -140,7 +141,7 @@ designsRoutes.get('/:designId/stamp', async (c) => {
   return c.json({ updatedAt: doc.updatedAt.toISOString() })
 })
 
-designsRoutes.get('/:designId', async (c) => {
+router.handle('teams.designs.get', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const designId = parseObjectId(c.req.param('designId'), 'designId')
   const doc = await designs().findOne({ _id: designId, teamId })
@@ -151,8 +152,8 @@ designsRoutes.get('/:designId', async (c) => {
 })
 
 /** Rename, or replace every page of a design the caller has just read. */
-designsRoutes.put(
-  '/:designId',
+router.handle(
+  'teams.designs.put',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', replaceSchema),
   async (c) => {
@@ -189,8 +190,8 @@ designsRoutes.put(
 )
 
 /** Apply a batch of operations atomically against the current document. */
-designsRoutes.post(
-  '/:designId/ops',
+router.handle(
+  'teams.designs.ops.create',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', opsSchema),
   async (c) => {
@@ -217,7 +218,7 @@ designsRoutes.post(
   },
 )
 
-designsRoutes.delete('/:designId', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
+router.handle('teams.designs.delete', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const designId = parseObjectId(c.req.param('designId'), 'designId')
   const result = await designs().deleteOne({ _id: designId, teamId })
@@ -226,3 +227,5 @@ designsRoutes.delete('/:designId', requireTeamRole('ADMINISTRATOR', 'EDITOR'), a
 
   return c.body(null, 204)
 })
+
+export const designsRoutes = router.mount()

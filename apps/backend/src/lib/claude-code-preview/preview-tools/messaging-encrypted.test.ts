@@ -25,6 +25,7 @@ useDb({
 })
 // Past the check, each tool goes on to send; that is all these tests need to see.
 const spies = [
+  spyOn(threadBridge, 'createAgentThread'),
   spyOn(threadBridge, 'sendAgentThreadMessage'),
   spyOn(taskReports, 'reportTask'),
   spyOn(agentDb, 'getConversationBySessionId'),
@@ -41,6 +42,10 @@ const report = async (summary: string, data?: Record<string, unknown>) =>
     { toolCallId: 't', messages: [] },
   )
 const calls: Record<string, (text: string) => Promise<unknown>> = {
+  create_thread: async (prompt) =>
+    threadToolModule({ publish: async () => {} })
+      .handlers(ctx as PreviewToolContext)
+      .create_thread?.({ label: 'x', title: 'x', prompt }),
   send_message_to_thread: async (prompt) =>
     threadToolModule({ publish: async () => {} })
       .handlers(ctx as PreviewToolContext)
@@ -70,4 +75,21 @@ test('report_task takes no data in an encrypted team, as nothing seals it', asyn
   expect(await settled(report(SEALED, { result: 'the result' }))).toContain('end-to-end encrypted')
   state = 'off'
   expect(await settled(report('the result', { result: 'the result' }))).toContain('went on')
+})
+
+test('channel_post takes no card in an encrypted team, as nothing seals it', async () => {
+  const post = () =>
+    settled(
+      channelToolModule().handlers(ctx as PreviewToolContext).channel_post!({
+        label: 'x',
+        channelId: ID,
+        text: SEALED,
+        decision: { category: 'preference', question: 'Which one?', body: 'the details' },
+      }),
+    )
+
+  state = 'on'
+  expect(await post()).toContain('end-to-end encrypted')
+  state = 'off'
+  expect(await post()).toContain('went on')
 })

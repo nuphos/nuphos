@@ -6,7 +6,7 @@ import {
   handleOpenAbPermissionRequest,
 } from './openab-permission-bridge'
 
-import type { KnownTool } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
 
 type BridgeDeps = NonNullable<Parameters<typeof handleOpenAbPermissionRequest>[1]>
 
@@ -805,7 +805,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
 describe('host tools Nuphos asks about itself', () => {
   const hostRequest = (title: string, rawInput: unknown = { command: 'uname -a' }) => ({
     ...request,
-    toolCall: { toolCallId: 'tool-host', title, rawInput },
+    toolCall: { toolCallId: 'tool-host', title, name: title, rawInput },
   })
 
   async function decide(
@@ -869,9 +869,11 @@ describe('host tools Nuphos asks about itself', () => {
   })
 
   test('allows a Codex request that names the host tool only by its call', async () => {
-    const result = await decide(hostRequest('Approve tool call', null), {
-      mcpToolName: 'local_cua',
-    })
+    const unnamed = { toolCallId: 'tool-host', title: 'Approve tool call' }
+    const result = await decide(
+      { ...request, toolCall: unnamed },
+      { mcpToolName: 'local_cua', toolNamed: true },
+    )
 
     expect(result.outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
     expect(result.waited).toBe(false)
@@ -879,6 +881,7 @@ describe('host tools Nuphos asks about itself', () => {
 
   test.each([
     ['mcp__nuphos-tools__channel_post'],
+    ['mcp__nuphos-tools__not_in_the_table'],
     ['mcp__other-server__local_exec'],
     ['Run shell command'],
   ])('still asks about %p', async (title) => {
@@ -886,5 +889,12 @@ describe('host tools Nuphos asks about itself', () => {
 
     expect(result.waited).toBe(true)
     expect(result.frames.some((frame) => frame.type === 'tool-approval-request')).toBe(true)
+  })
+
+  test('still asks about a call known by its title alone', async () => {
+    const titled = { toolCallId: 'tool-host', title: 'mcp__nuphos-tools__local_exec' }
+    const result = await decide({ ...request, toolCall: titled })
+
+    expect(result.waited).toBe(true)
   })
 })

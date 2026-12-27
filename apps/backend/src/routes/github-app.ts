@@ -37,11 +37,12 @@ import {
   githubUserInstallationIds,
   revokeGithubToken,
 } from '@/lib/personal-credentials/github'
+import { createRouter } from '@/routes/registry/router'
 
 import type { InstallFlowState } from '@/lib/byos/github-install-flow'
 import type { Context } from 'hono'
 
-export const githubAppRoutes = new Hono()
+const router = createRouter('/github-app', new Hono())
 
 function normalizeSetupRedirect(target: string): URL {
   let url: URL
@@ -63,7 +64,7 @@ function normalizeSetupRedirect(target: string): URL {
 // Opened by the client with the ticket from GET .../install-url. Clients append
 // their own correlation `state`, which GitHub cannot carry next to ours, so it
 // travels inside the signed state and is handed back at the end.
-githubAppRoutes.get('/install', (c) => {
+router.handle('githubApp.install.list', (c) => {
   const ticket = verifyInstallFlowState(c.req.query('ticket'))
 
   if (!ticket) invalidFlow()
@@ -90,7 +91,7 @@ githubAppRoutes.get('/install', (c) => {
 
 // Both GitHub legs return here: first from the installation (installation_id),
 // then from the user authorization (code), which leads to the confirm page.
-githubAppRoutes.get('/setup', async (c) => {
+router.handle('githubApp.setup.list', async (c) => {
   const state = browserFlowState(c, c.req.query('state'))
   const code = c.req.query('code')
   const client = githubOAuthClient()
@@ -174,7 +175,7 @@ githubAppRoutes.get('/setup', async (c) => {
 })
 
 // The person who proved access confirms the destination team; only then bind.
-githubAppRoutes.post('/confirm', async (c) => {
+router.handle('githubApp.confirm.create', async (c) => {
   const form = await c.req.parseBody()
   const state = browserFlowState(c, typeof form.state === 'string' ? form.state : undefined)
 
@@ -219,7 +220,7 @@ type InstallationEvent = {
   installation?: { id?: number; account?: { login?: string } | null }
 }
 
-githubAppRoutes.post('/webhook', async (c) => {
+router.handle('githubApp.webhook.create', async (c) => {
   if (!config.byos.github.webhookSecret) {
     throw new AppError(503, 'webhook_not_configured', 'GITHUB_APP_WEBHOOK_SECRET is not set')
   }
@@ -294,3 +295,5 @@ githubAppRoutes.post('/webhook', async (c) => {
 
   return c.body(null, 204)
 })
+
+export const githubAppRoutes = router.mount()

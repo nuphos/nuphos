@@ -15,6 +15,7 @@ out=
 prev=
 for arg in "$@"; do
   if [[ "$prev" == -o ]]; then out=$arg; fi
+  if [[ "$arg" == @- ]]; then cat >/dev/null; fi
   prev=$arg
 done
 cat >"$out" <<'JSON'

@@ -8,6 +8,8 @@ import { useCredentialRole } from '@/lib/test/doubles/byos-credential-role'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 
+import type { BetterStackIntegrationVariables } from '@/middleware/auth'
+
 const TEAM_ID = new ObjectId()
 const INTEGRATION_ID = new ObjectId()
 const EDITORS = new Set(['editor'])
@@ -36,12 +38,14 @@ useCredentialRole({
     Promise.resolve(userIds.every((id) => EDITORS.has(id))),
 })
 useAgentSessionsShared({
-  getAgentCredentialAccess: async () =>
-    ({ betterStackIntegrationIds: [INTEGRATION_ID.toHexString()] }) as never,
+  getAgentCredentialAccess: async () => ({
+    betterStackIntegrationIds: [INTEGRATION_ID.toHexString()],
+  }),
 })
 
 const { requireBetterStackIntegration } = await import('@/middleware/auth')
 const { betterStackScoped } = await import('@/routes/agent-sessions/betterstack')
+const { createRouter } = await import('@/routes/registry/router')
 const { registerBetterStackIntegrationRoutes } = await import('./integration-scoped')
 
 const PATH = `/betterstack-integrations/${INTEGRATION_ID.toHexString()}/credentials`
@@ -64,11 +68,14 @@ function request(vars: Record<string, unknown>, mount: (router: Hono) => void) {
 
 function desktop(teamRole: string) {
   return request({ userId: 'member', teamRole }, (router) => {
-    const scoped = new Hono()
+    const scoped = createRouter(
+      '/teams/:teamId/betterstack-integrations/:integrationId',
+      new Hono<{ Variables: BetterStackIntegrationVariables }>(),
+    )
 
-    scoped.use('*', requireBetterStackIntegration() as never)
-    registerBetterStackIntegrationRoutes(scoped as never)
-    router.route('/betterstack-integrations/:integrationId', scoped)
+    scoped.use(requireBetterStackIntegration())
+    registerBetterStackIntegrationRoutes(scoped)
+    router.route('/betterstack-integrations/:integrationId', scoped.mount())
   })
 }
 
@@ -76,7 +83,7 @@ function agent(sender: string) {
   const conversation = { userId: sender, sessionId: 's', conversationOwnerUserId: sender }
 
   return request({ userId: sender, agent: conversation }, (router) => {
-    router.route('/betterstack-integrations/:integrationId', betterStackScoped as never)
+    router.route('/betterstack-integrations/:integrationId', betterStackScoped.mount() as never)
   })
 }
 

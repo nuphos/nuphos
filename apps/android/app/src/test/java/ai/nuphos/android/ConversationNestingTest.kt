@@ -7,6 +7,7 @@ import ai.nuphos.android.model.ConversationWorkspace
 import ai.nuphos.android.model.InputRequest
 import java.time.Instant
 import ai.nuphos.android.session.ConversationNesting
+import ai.nuphos.android.session.HistoryStatus
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -69,7 +70,7 @@ class ConversationNestingTest {
         val rows = listOf(row("root"), row("child", "root"), row("leaf", "child"), row("other"))
         val folded = ConversationNesting.nest(rows, folded = setOf("root", "child")).rows
         assertEquals(listOf("child", "leaf"), folded.first().hidden.map { it.sessionId })
-        assertEquals("Running", ConversationNesting.status(folded.first()) { if (it.sessionId == "leaf") "Running" else null })
+        assertEquals(HistoryStatus.Indicator.Running, ConversationNesting.status(folded.first()) { if (it.sessionId == "leaf") HistoryStatus.Indicator.Running else null })
         assertNull(ConversationNesting.status(folded.last()) { null })
         assertTrue(ConversationNesting.nest(rows).rows.all { it.hidden.isEmpty() })
     }
@@ -197,8 +198,8 @@ class ConversationNestingTest {
         val rows = listOf(row("root"), runningChild, waitingChild)
         val folded = ConversationNesting.nest(rows, folded = setOf("root")).rows.single()
         assertEquals(
-            "Needs your input",
-            ConversationNesting.status(folded) { if (it.sessionId == "child-run") "Running" else null },
+            HistoryStatus.Indicator.Waiting,
+            ConversationNesting.status(folded) { if (it.sessionId == "child-run") HistoryStatus.Indicator.Running else null },
         )
     }
 

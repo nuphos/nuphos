@@ -223,6 +223,13 @@ export async function keepFirstSessionPick(
   )
 }
 
+export async function markConversationRetracted(sessionId: string, teamId: string): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { claudeCodePreviewRetractedAt: new Date() } },
+  )
+}
+
 /** Reads and clears a retraction's mark atomically: whether the runtime holds a taken-back prompt. */
 export async function consumeConversationRetracted(
   sessionId: string,

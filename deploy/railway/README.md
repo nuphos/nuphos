@@ -42,10 +42,10 @@ password in the environment does not rotate the password in an existing database
 The backend JWT secret must also remain stable.
 
 Voice is optional and off by default. `GEMINI_API_KEY` turns on live voice calls
-in Desktop (Google bills the key's project), with `VOICE_CALL_MONTHLY_MINUTES`
-capping each team's minutes a month (unset is unlimited). `OPENAI_API_KEY` turns
-on voice input in the mobile apps (OpenAI bills the key's account). Uncomment
-the ones you want in `.env` before planning.
+in Desktop, the iOS app and the Android app (Google bills the key's project),
+with `VOICE_CALL_MONTHLY_MINUTES` capping each team's minutes a month (unset is
+unlimited). `OPENAI_API_KEY` turns on voice input in the mobile apps (OpenAI
+bills the key's account). Uncomment the ones you want in `.env` before planning.
 
 Remote desktops over WebRTC are optional too. A computer's desktop reaches its
 viewers over the backend's WebSocket stream; with STUN or TURN servers set, a

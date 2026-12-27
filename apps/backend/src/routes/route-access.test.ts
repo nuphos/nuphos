@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs'
 
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -81,6 +81,10 @@ function enforcedTeamLevel(method: string, path: string): Access {
 const split = (key: string) => key.split(' ') as [string, string]
 const teamRoutes = endpoints.filter((key) => split(key)[1].startsWith('/teams/:teamId'))
 const signedIn = endpoints.filter((key) => table[key] && table[key] !== 'public')
+
+// Two tests below send about a thousand requests each, so on a busy CI runner
+// they can pass bun's 5 s default.
+setDefaultTimeout(30_000)
 
 describe('route access table', () => {
   test('declares every route the app serves, and nothing else', () => {

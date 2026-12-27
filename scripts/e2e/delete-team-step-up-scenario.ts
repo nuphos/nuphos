@@ -4,6 +4,7 @@ import { backendLog } from './backend-log.ts'
 import { must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { REFUSALS, signIn, signedInAgo, turnOnMfa } from './step-up-scenarios.ts'
+import { avatarMenu, currentTeam } from './team-menu.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -18,15 +19,15 @@ export const deleteTeamStepUpScenario: Scenario = {
     const as = await signIn(stack, stack.email)
     const created = await as('POST', '/teams', { name: 'E2E delete me' })
     const teamId = (created.body as { team: { id: string } }).team.id
-    const switcher = page.getByRole('button', { name: /E2E delete me$/ }).first()
-
     const reload = page.getByRole('button', { name: 'Reload teams' })
 
     await desktop.openDeepLink(`nuphos://open?path=/teams/${teamId}`)
     // The app has not listed the new team yet: it says so and offers to reload.
-    await switcher.or(reload).first().waitFor()
+    await avatarMenu(page).or(reload).first().waitFor()
     if (await reload.isVisible()) await reload.click()
-    await switcher.waitFor()
+    await until('the app to show the new team', async () =>
+      /E2E delete me$/.test(await currentTeam(page)),
+    )
     const authenticator = await turnOnMfa(as)
 
     signedInAgo(stack.mongoUri, stack.email, 11)
@@ -81,9 +82,6 @@ export const deleteTeamStepUpScenario: Scenario = {
     must(off.status === 204, `two-factor authentication off, got ${off.text}`)
     // Back in E2E, where the scenarios after this one expect the app.
     await desktop.openDeepLink(`nuphos://open?path=/teams/${stack.teamId}`)
-    await page
-      .getByRole('button', { name: /^\S*\s*E2E$/ })
-      .first()
-      .waitFor()
+    await until('the app to show E2E', async () => /E2E$/.test(await currentTeam(page)))
   },
 }

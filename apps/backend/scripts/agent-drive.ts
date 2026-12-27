@@ -12,9 +12,9 @@
 // --require / --forbid are regexes matched against `<toolName> <toolInput>` for
 // every tool call in the turn. Repeatable.
 //
-// Auth: mints a short-lived session token for --user with the backend's own
-// signing key, so it needs the same env the backend runs with (run it from
-// apps/backend, where .env is picked up). It never reads a token from a
+// Auth: creates a sign-in session for --user in the backend's database, so it
+// needs the same env the backend runs with (run it from apps/backend, where
+// .env is picked up). It never reads a token from a
 // browser or the desktop app.
 //
 // Exit codes: 0 = turn finished and every assertion held, 1 = assertion failed
@@ -24,7 +24,8 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { connectDb, db } from '@/lib/db'
-import { signNuphosToken, getMyTeams } from '@/lib/identity'
+import { getMyTeams } from '@/lib/identity'
+import { createUserSession } from '@/lib/identity/sessions'
 
 import { consume, fail, parseArgs, resolveCredentialAccess } from './agent-drive-lib'
 
@@ -73,7 +74,7 @@ async function main() {
 
   if (!user) fail(`no user matches ${args.user}`)
   const userId = user._id.toHexString()
-  const token = signNuphosToken(userId, 15 * 60)
+  const token = await createUserSession(userId)
 
   let teamId = args.team
 

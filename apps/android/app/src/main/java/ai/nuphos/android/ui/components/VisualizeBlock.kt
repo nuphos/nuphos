@@ -202,15 +202,33 @@ root.setAttribute('data-theme',api.theme);
         if (!html.contains("shadowroot", ignoreCase = true)) html
         else SHADOW_ATTR.replace(html, "data-removed-shadowroot")
 
-    /** An HTML artifact's document: the same content policy as an inline page, ahead of anything the page writes. */
+    private val META_TAG = Regex("<meta\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
+    private val CONTENT = Regex("(?<![\\w-])content\\s*=\\s*[\"']?", RegexOption.IGNORE_CASE)
+    private val SHRUNK = Regex("(?<![\\w-])width\\s*=\\s*\\d|-scale\\s*=\\s*0?\\.\\d", RegexOption.IGNORE_CASE)
+
+    /**
+     * A later viewport tag replaces ours whole, so a page that brings its own gets `minimum-scale=1` inside it. It goes
+     * first because the last value wins: a scale the page names itself still counts.
+     * A page drawn for a fixed width, or that opens zoomed out, is left alone.
+     */
+    internal fun holdPageScale(page: String): String = META_TAG.replace(page) { tag ->
+        val own = tag.value
+        val at = if (!VIEWPORT.containsMatchIn(own) || SHRUNK.containsMatchIn(own)) null else CONTENT.find(own)
+        if (at == null) own else own.replaceRange(at.range.last + 1, at.range.last + 1, "minimum-scale=1,")
+    }
+
+    /**
+     * An HTML artifact's document: the same content policy as an inline page, ahead of anything the page writes.
+     * Its scale is held as a Board's is, so a sticky header stays on screen when the page is wider than the phone.
+     */
     fun artifactDocument(html: String): String =
         "<!doctype html><html><head>" +
             "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta charset=\"utf-8\">" +
             "<script>$SANDBOX_HARDENING</script>" +
-            (if (VIEWPORT.containsMatchIn(html)) "" else "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">") +
-            "</head>" + stripResourceHints(html)
+            (if (VIEWPORT.containsMatchIn(html)) "" else "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1\">") +
+            "</head>" + holdPageScale(stripResourceHints(html))
 
     /** What the running page is told when the app's theme changes. */
     fun themeMessage(dark: Boolean, vars: Map<String, String>): String = buildJsonObject {

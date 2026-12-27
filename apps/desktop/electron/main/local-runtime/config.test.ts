@@ -57,6 +57,18 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
   assert.match(openabConfigToml(launch), /^CLAUDE_CONFIG_DIR = "\/data\/users\/u1\/claude-home"$/mu)
 })
 
+test('the agent is told where the backend proxy is kept, never given it as its own', () => {
+  const file = '/data/backend-proxy'
+  const env = agentEnv({ ...launch, env: { ...launch.env, NUPHOS_BACKEND_PROXY_FILE: file } })
+
+  assert.equal(env.NUPHOS_BACKEND_PROXY_FILE, file)
+  assert.deepEqual(
+    Object.keys(env).filter((key) => /^(?:https?|all)_proxy$/iu.test(key)),
+    [],
+  )
+  assert.equal('NUPHOS_BACKEND_PROXY_FILE' in agentEnv(launch), false)
+})
+
 test('a custom terminal credential store does not load personal settings', () => {
   const env = agentEnv({
     ...launch,
@@ -78,6 +90,17 @@ test('Claude keeps the host home for Keychain access and filters the owner’s e
   assert.equal(env.ELECTRON_RUN_AS_NODE, '1')
   assert.equal(env.NUPHOS_RUNTIME_WORKSPACE, launch.workspace)
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
+})
+
+test('an agent keeps the temp folder of a Windows user', () => {
+  const temp = 'C:\\Users\\me\\AppData\\Local\\Temp'
+
+  for (const provider of ['claude-code', 'codex', 'dsh'] as const) {
+    const env = agentEnv({ ...launch, provider, env: { ...launch.env, TEMP: temp, TMP: temp } })
+
+    assert.equal(env.TEMP, temp)
+    assert.equal(env.TMP, temp)
+  }
 })
 
 test('an agent sees a proxy its terminal sets only through ALL_PROXY', () => {

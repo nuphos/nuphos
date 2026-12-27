@@ -1,4 +1,5 @@
 import { logEvent } from '@/lib/observability'
+import { shownText } from '@/lib/secrets/shown-text'
 import { postSlackMessage } from '@/lib/slack/api'
 import { escapeSlackMrkdwn } from '@/lib/slack/mrkdwn'
 import { truncatePlain } from '@/routes/slack/shared'
@@ -82,7 +83,8 @@ function interopFallbackText(args: NuphosInteropArgs): string {
 export async function postNuphosInteropMessage(
   args: NuphosInteropArgs & { token: string; channel: string; threadTs: string },
 ): Promise<void> {
-  const notification = truncatePlain(`${args.displayName} says: ${args.question}`, 200)
+  const shown = { ...args, question: await shownText(args.question) }
+  const notification = truncatePlain(`${shown.displayName} says: ${shown.question}`, 200)
 
   try {
     await postSlackMessage({
@@ -90,7 +92,7 @@ export async function postNuphosInteropMessage(
       channel: args.channel,
       threadTs: args.threadTs,
       text: notification || `${args.displayName} says:`,
-      blocks: buildNuphosInteropBlocks(args),
+      blocks: buildNuphosInteropBlocks(shown),
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -101,7 +103,7 @@ export async function postNuphosInteropMessage(
           token: args.token,
           channel: args.channel,
           threadTs: args.threadTs,
-          text: interopFallbackText(args),
+          text: interopFallbackText(shown),
         })
 
         return

@@ -8,6 +8,9 @@ import ai.nuphos.android.ui.boards.TeamBoardsPage
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.theme.NuphosTheme
 import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,11 +40,16 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -120,6 +128,34 @@ class TeamBoardsFixtureDeviceTest {
         val dir = inst.targetContext.getExternalFilesDir(null)!!.apply { mkdirs() }
         File(dir, "boards-$name-${if (dark) "dark" else "light"}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
+    }
+
+    private fun webView(): WebView = compose.runOnUiThread {
+        fun all(view: View): Sequence<View> = sequenceOf(view) +
+            ((view as? ViewGroup)?.let { group -> (0 until group.childCount).asSequence().flatMap { all(group.getChildAt(it)) } } ?: emptySequence())
+        val root = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single().window.decorView
+        all(root).filterIsInstance<WebView>().single()
+    }
+
+    /** What [script] gives in the open Board's page, as JSON. */
+    private fun eval(web: WebView, script: String): String {
+        val done = CountDownLatch(1)
+        var answer = "null"
+        compose.runOnUiThread { web.evaluateJavascript(script) { answer = it ?: "null"; done.countDown() } }
+        assertTrue("No answer to: $script", done.await(10, TimeUnit.SECONDS))
+        return answer
+    }
+
+    /** A made-up dashboard: a sticky tab row over a `fr` grid whose tables do not wrap, so each is wider than a phone. */
+    private val wideGridBoard = run {
+        fun card(id: String, rows: Int) = "<div class='card' id='$id'><h2>Section $id</h2><div class='scroll'><table>" +
+            (1..rows).joinToString("") { "<tr><td>Row $it</td><td>${it * 7}</td><td>Example metric label</td><td>2026-12-01 00:00</td></tr>" } +
+            "</table></div></div>"
+        "<style>body{padding:16px 24px 48px}.tabs{position:sticky;top:0;display:flex;gap:6px;background:#f7f6f3;padding:8px 0}" +
+            ".card{border:1px solid #e6e3de;border-radius:12px;padding:16px;margin-bottom:16px}" +
+            ".two-col{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}.scroll{overflow-x:auto}td{white-space:nowrap;padding:4px 12px}</style>" +
+            "<div class='tabs' id='tabs'><a href='#a'>Overview</a><a href='#b'>Signups</a><a href='#c'>Teams</a></div>" +
+            card("a", 20) + "<div class='two-col'>" + card("b", 10) + card("c", 10) + "</div>" + card("d", 40) + card("e", 30)
     }
 
     @Test fun theListShowsPinnedThenFoldersThenLooseBoardsAndOpensOne() {
@@ -269,6 +305,52 @@ class TeamBoardsFixtureDeviceTest {
         compose.waitUntil(8_000) { calls.count { it == "GET teams/team-1/boards/b1" } == 2 }
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chats_back)).performClick()
         compose.runOnIdle { assertEquals(1, back) }
+    }
+
+    /** Opens a Board that shows [html] and waits until the element [id] is in its page. */
+    private fun openPage(html: String, id: String): WebView {
+        board = { JSONObject().put("id", "b1").put("title", "Q4 Release Readiness").put("html", html).toString() }
+        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        waitTag("boards.webview")
+        val web = webView()
+        compose.waitUntil(15_000) { eval(web, "document.getElementById('$id')!==null&&document.readyState==='complete'") == "true" }
+        return web
+    }
+
+    private fun assertTheTabRowStaysAtTheTop(html: String, shotName: String) {
+        val web = openPage(html, "tabs")
+        fun number(script: String) = eval(web, script).toDouble()
+        fun state() = eval(web, "JSON.stringify({innerWidth:innerWidth,visualWidth:visualViewport.width,scrollY:scrollY,visualTop:visualViewport.offsetTop})")
+        // pageDown does nothing until the WebView has measured the page, and a second call restarts the scroll, so wait and ask once.
+        compose.waitUntil(8_000) { compose.runOnUiThread { web.canScrollVertically(1) } }
+        compose.runOnUiThread { web.pageDown(true) }
+        compose.waitUntil(8_000) { number("scrollY+visualViewport.offsetTop") > 1_000 }
+        Thread.sleep(500)
+        assertEquals("The tab row stays at the top of the screen (${state()})", 0.0,
+            number("document.getElementById('tabs').getBoundingClientRect().top-visualViewport.offsetTop"), 1.0)
+        assertEquals("The page is laid out as wide as the screen (${state()})", number("visualViewport.width"), number("innerWidth"), 1.0)
+        val side = "(function(){scrollBy(120,0);var x=scrollX;scrollBy(-120,0);return x})()"
+        assertTrue("The part of the page past the screen's right edge can be scrolled to (${state()})", number(side) > 0)
+        shot(shotName)
+    }
+
+    @Test fun theTabRowStaysAtTheTopOfABoardWhoseGridIsWiderThanThePhone() =
+        assertTheTabRowStaysAtTheTop(wideGridBoard, "board-sticky-grid")
+
+    @Test fun theTabRowStaysAtTheTopOfAWideBoardThatBringsItsOwnViewport() = assertTheTabRowStaysAtTheTop(
+        "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body>$wideGridBoard</body></html>",
+        "board-sticky-own-viewport")
+
+    @Test fun aSmallTableBesideTextKeepsItsWidthAndDoesNotCoverTheText() {
+        val rows = (1..4).joinToString("") { "<tr><td>Pro</td><td>12</td><td>80</td></tr>" }
+        val web = openPage("<style>body{padding:16px}.row{display:flex;gap:16px}p{margin:0}td{white-space:nowrap;padding:4px 12px;border:1px solid #bbb}</style>" +
+            "<div class='row'><div><table id='table' style='border-collapse:collapse'>$rows</table></div>" +
+            "<p id='text'>This paragraph sits beside the table and explains what the numbers mean.</p></div>", "table")
+        fun edge(id: String, side: String) = eval(web, "document.getElementById('$id').getBoundingClientRect().$side").toDouble()
+        shot("board-small-table")
+        val table = edge("table", "right")
+        val text = edge("text", "left")
+        assertTrue("The table ends at ${table}px, over the text that starts at ${text}px", table <= text)
     }
 
     @Test fun aBoardThatCannotBeReadOffersARetryAndADeletedOneDoesNot() {

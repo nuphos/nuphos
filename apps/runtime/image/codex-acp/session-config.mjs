@@ -37,6 +37,8 @@ export function nuphosCodexSessionConfig(config, meta, processEnv = process.env)
       'LC_ALL',
       'TERM',
       'TMPDIR',
+      'TEMP',
+      'TMP',
       'GOMEMLIMIT',
       'NODE_OPTIONS',
       'GOFLAGS',

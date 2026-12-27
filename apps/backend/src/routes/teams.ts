@@ -12,8 +12,8 @@ import { getTeamUsageSeries } from '@/lib/agent/usage-summary'
 import { QUOTA_HISTORY_RANGES } from '@/lib/claude-code-preview/runtime-quota-history'
 import { zv } from '@/lib/validate'
 import { requireTeamMember } from '@/middleware/auth'
-import { agentRemindersRoutes } from '@/routes/agent-reminders'
-import { agentTriggersRoutes } from '@/routes/agent-triggers'
+import { teamAgentRemindersRoutes } from '@/routes/agent-reminders'
+import { teamAgentTriggersRoutes } from '@/routes/agent-triggers'
 import { aliyunAccountsRoutes } from '@/routes/aliyun-accounts'
 import { architectureDiagramsRoutes } from '@/routes/architecture-diagrams'
 import { asanaAccountsRoutes } from '@/routes/asana-accounts'
@@ -25,7 +25,7 @@ import { boardsRoutes } from '@/routes/boards'
 import { cloudflareAccountsRoutes } from '@/routes/cloudflare-accounts'
 import { teamClusters } from '@/routes/clusters'
 import { connectorOAuthRoutes } from '@/routes/connector-oauth'
-import { nuphosDashboardsRoutes } from '@/routes/dashboards'
+import { costDashboardsRoutes, nuphosDashboardsRoutes } from '@/routes/dashboards'
 import { databaseConnectionsRoutes } from '@/routes/database-connections'
 import { designsRoutes } from '@/routes/designs'
 import { discordAgentRoutes } from '@/routes/discord-agent'
@@ -56,6 +56,7 @@ import {
 } from '@/routes/personal-credential-handouts'
 import { plaudAccountsRoutes } from '@/routes/plaud-accounts'
 import { posthogIntegrationsRoutes } from '@/routes/posthog-integrations'
+import { createRouter } from '@/routes/registry/router'
 import { runtimeFallbackRoutes } from '@/routes/runtime-fallback'
 import { secureframeIntegrationsRoutes } from '@/routes/secureframe-integrations'
 import { sentryAccountsRoutes } from '@/routes/sentry-accounts'
@@ -151,9 +152,11 @@ registerSignInRequestRoutes(teamScoped)
 registerVaultTeamKeyRoutes(teamScoped)
 registerTeamEncryptionRoutes(teamScoped)
 
+const router = createRouter('/teams/:teamId', teamScoped)
+
 // `/billing/usage` is read-only compatibility for dashboard scripts and older desktop clients.
-for (const path of ['/usage', '/billing/usage']) {
-  teamScoped.get(path, async (c) =>
+for (const id of ['teams.usage.list', 'teams.billing.usage.list'] as const) {
+  router.handle(id, async (c) =>
     c.json(
       await getTeamUsageSeries(c.get('teamId'), {
         userId: c.get('userId'),
@@ -162,23 +165,23 @@ for (const path of ['/usage', '/billing/usage']) {
     ),
   )
 }
-teamScoped.get('/agent-changes', teamAgentChanges)
+router.handle('teams.agentChanges.list', teamAgentChanges)
 // Every member sees the whole team's activity and stats; only an administrator
 // sees the titles of other members' sessions.
-teamScoped.get('/agent-activity', zv('query', activityQuerySchema), async (c) => {
+router.handle('teams.agentActivity.list', zv('query', activityQuerySchema), async (c) => {
   const activity = await getTeamActivity(c.get('teamId'), c.req.valid('query').range)
 
   return c.json(
     c.get('teamRole') === 'ADMINISTRATOR' ? activity : withOwnTitles(activity, c.get('userId')),
   )
 })
-teamScoped.get('/agent-stats', zv('query', statsQuerySchema), async (c) =>
+router.handle('teams.agentStats.list', zv('query', statsQuerySchema), async (c) =>
   c.json(
     await getAgentStats(c.get('teamId'), { viewerId: c.get('userId'), ...c.req.valid('query') }),
   ),
 )
 // The team's token usage, grouped and filtered by any dimension; names follow the viewer's role.
-teamScoped.get('/usage/query', zv('query', usageQuerySchema), async (c) => {
+router.handle('teams.usage.query.list', zv('query', usageQuerySchema), async (c) => {
   const { from, to, bucket, timeZone, groupBy, ...rest } = c.req.valid('query')
   // The schema spreads the dimension lists in, so their keys are lost to the type.
   const lists: Partial<Record<UsageDimension, string[]>> = rest
@@ -197,10 +200,10 @@ teamScoped.get('/usage/query', zv('query', usageQuerySchema), async (c) => {
   return c.json({ rows, names: await usageNames(c.get('teamId'), viewer, groupBy, rows) })
 })
 // The team's vCPU limit and use for computers from Nuphos. Older clients ask under `/box-usage`.
-for (const path of ['/computer-usage', '/box-usage']) {
-  teamScoped.get(path, async (c) => c.json(await boxUsageView(c.get('teamId'))))
-  teamScoped.get(
-    `${path}/history`,
+for (const area of ['teams.computerUsage', 'teams.boxUsage'] as const) {
+  router.handle(`${area}.list`, async (c) => c.json(await boxUsageView(c.get('teamId'))))
+  router.handle(
+    `${area}.history.list`,
     zv(
       'query',
       z.object({
@@ -213,8 +216,8 @@ for (const path of ['/computer-usage', '/box-usage']) {
   )
 }
 // What the objects a message points to are now, for the viewer (#6602).
-teamScoped.post(
-  '/entity-refs/resolve',
+router.handle(
+  'teams.entityRefs.resolve.create',
   zv('json', z.object({ refs: z.array(entityRef).max(50) }).strict()),
   async (c) =>
     c.json({
@@ -249,9 +252,9 @@ teamScoped.route('/board-folders', boardFoldersRoutes)
 teamScoped.route('/boards', boardsRoutes)
 teamScoped.route('/dashboards', nuphosDashboardsRoutes)
 // Alias for desktop builds that predate the Dashboards rename.
-teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
-teamScoped.route('/agent-triggers', agentTriggersRoutes)
-teamScoped.route('/agent-reminders', agentRemindersRoutes)
+teamScoped.route('/cost-dashboards', costDashboardsRoutes)
+teamScoped.route('/agent-triggers', teamAgentTriggersRoutes)
+teamScoped.route('/agent-reminders', teamAgentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
 teamScoped.route('/monid', monidRoutes)
 teamScoped.route('/meetings', teamMeetingsRoutes)

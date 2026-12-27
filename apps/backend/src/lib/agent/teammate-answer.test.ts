@@ -1,6 +1,7 @@
 // The turn a person's answer to a question starts runs as that person: a
 // teammate's answer or dismissal acts with the teammate's access, never the
-// owner's, while it waits in the queue or for its agent too.
+// owner's, while it waits in the queue or for its agent too. The turn a browser
+// hand-back starts follows the same rule.
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -9,6 +10,7 @@ import { useConversationComputer } from '@/lib/test/doubles/conversation-compute
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
+import { wakeOnHandBack } from './browser-hand-back'
 import { answerDecision, dismissDecision } from './decision-answer'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { systemSender } from './message-metadata'
@@ -51,7 +53,6 @@ const conversations: Record<string, Partial<AgentConversation>> = {
 const replyAccess = new Set<string>()
 const members = new Set(['owner', 'teammate'])
 const runs: Parameters<TurnRunner['runAgentForTrigger']>[0][] = []
-const signed: string[] = []
 const updates: Record<string, unknown>[] = []
 let waiting: unknown[] = []
 
@@ -60,11 +61,6 @@ useConversationChatRoute({
 })
 useIdentity({
   getTeamMembership: async (userId) => (members.has(userId) ? { role: 'MEMBER' } : null),
-  signNuphosToken: (userId) => {
-    signed.push(String(userId))
-
-    return `token-for-${userId}`
-  },
 })
 useConversationComputer({
   canReplyIn: async (conversation, userId) =>
@@ -125,7 +121,6 @@ const actedAs = () =>
     userId: run.userId,
     owner: run.conversationOwnerUserId ?? run.userId,
     humanTurn: run.humanTurn === true,
-    token: run.nuphosToken,
   }))
 const idle: Partial<TurnRunner> = {
   claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
@@ -139,7 +134,6 @@ const idle: Partial<TurnRunner> = {
 
 beforeEach(() => {
   runs.length = 0
-  signed.length = 0
   updates.length = 0
   waiting = []
   replyAccess.clear()
@@ -164,7 +158,6 @@ test("the owner's answer runs as the owner, as before", async () => {
       userId: 'owner',
       owner: 'owner',
       humanTurn: false,
-      token: 'token-for-owner',
     },
   ])
 })
@@ -179,10 +172,17 @@ test("a teammate's answer runs as the teammate, in the owner's conversation", as
       userId: 'teammate',
       owner: 'owner',
       humanTurn: true,
-      token: 'token-for-teammate',
     },
   ])
-  expect(signed).not.toContain('owner')
+})
+
+test('a teammate handing the browser back runs as the teammate', async () => {
+  await wakeOnHandBack(asker, 'team', 3, 'teammate')
+  await settle()
+
+  expect(actedAs()).toEqual([
+    { session: 'asker', userId: 'teammate', owner: 'owner', humanTurn: true },
+  ])
 })
 
 test("a teammate's dismissal with a reason runs as the teammate", async () => {
@@ -215,7 +215,7 @@ test("a teammate's answer queued behind a busy turn keeps the teammate and runs 
       renderedText: 'CI passed',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender('nuphos:ci', 'Nuphos'),
+      metadata: systemSender({ kind: 'nuphos', subkind: 'ci' }, 'Nuphos'),
     }),
   })
   await answer(teammate)
@@ -242,7 +242,7 @@ test("a teammate's answer kept for an agent that was away is redelivered as the 
           renderedText: 'Your question (requestId q1) was answered.',
           source: 'agent.resource',
           actorUserId: 'teammate',
-          metadata: systemSender('nuphos:decision', 'Nuphos'),
+          metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
         }),
         answers: question,
       },
