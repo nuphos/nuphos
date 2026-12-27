@@ -9,6 +9,7 @@ import { CUSTOM_MCP_PROVIDER } from '@/models'
 
 import {
   claimCustomMcpOAuth,
+  customMcpClientMetadata,
   customMcpOAuthStatuses,
   disconnectCustomMcpOAuth,
   personalCustomMcpToken,
@@ -325,6 +326,52 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
       code: 'oauth_registration_failed',
       message: expect.stringContaining(`allow ${callback} and try again`),
       details: { httpStatus: 400, oauthError: 'invalid_redirect_uri', redirectUri: callback },
+    })
+  })
+
+  test.each([
+    ['registration is refused', true],
+    ['there is no registration endpoint', false],
+  ])('identifies itself by metadata document URL when %s', async (_name, hasEndpoint) => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'MetadataDocument',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const readsDocuments: OAuth21Fetch = async (url, init) => {
+      if (url.endsWith('/oauth/register')) {
+        return new Response(JSON.stringify({ error: 'invalid_redirect_uri' }), { status: 400 })
+      }
+      const res = await upstream.fetch(url, init)
+
+      if (!url.endsWith('/.well-known/oauth-authorization-server')) return res
+      const metadata = (await res.json()) as Record<string, unknown>
+
+      if (!hasEndpoint) delete metadata.registration_endpoint
+
+      return Response.json({ ...metadata, client_id_metadata_document_supported: true })
+    }
+
+    const started = await startCustomMcpOAuth(
+      'alice',
+      'team-1',
+      serverId.toHexString(),
+      readsDocuments,
+    )
+    const clientId = 'https://api.nuphos.test/personal-credentials/custom-mcp/client-metadata.json'
+
+    expect(new URL(started.authorizeUrl).searchParams.get('client_id')).toBe(clientId)
+    expect(customMcpClientMetadata()).toMatchObject({
+      client_id: clientId,
+      redirect_uris: ['https://api.nuphos.test/personal-credentials/custom-mcp/callback'],
+      token_endpoint_auth_method: 'none',
     })
   })
 

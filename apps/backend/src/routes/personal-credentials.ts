@@ -14,6 +14,7 @@ import {
 } from '@/lib/personal-credentials'
 import {
   claimCustomMcpOAuth,
+  customMcpClientMetadata,
   stageCustomMcpOAuth,
 } from '@/lib/personal-credentials/custom-mcp-oauth'
 import { requireAuth } from '@/middleware/auth'
@@ -97,6 +98,15 @@ personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {
   )
 
   return c.body(null, 204)
+})
+
+// Public: authorization servers fetch this to identify Nuphos by URL (CIMD).
+personalCredentialRoutes.get(`/${CUSTOM_MCP_PROVIDER}/client-metadata.json`, (c) => {
+  const metadata = customMcpClientMetadata()
+
+  if (!metadata) throw new AppError(404, 'not_found', 'Browser sign-in is not available here.')
+
+  return c.json(metadata)
 })
 
 // Public: the provider redirects the browser here. The state ties the code to
