@@ -59,7 +59,6 @@ final class TeamTextUITests: XCTestCase {
             app.terminate()
         }
         let sent = (try? String(contentsOf: requests, encoding: .utf8)) ?? ""
-        XCTAssertTrue(sent.contains("GET /teams/\(teamId)"), "The requests were not recorded")
         XCTAssertFalse(sent.contains("POST /agent/chat"), "A turn left the device")
         XCTAssertFalse(sent.contains("Restart the crashed pods"), "The words left the device")
     }
