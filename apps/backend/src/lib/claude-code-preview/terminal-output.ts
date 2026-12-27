@@ -96,9 +96,6 @@ export function createTerminalOutputRedactor(createFilter: (emit: EmitText) => S
 
       return { data: safe, mode }
     },
-    delete(toolCallId: string) {
-      streams.delete(toolCallId)
-    },
     finish(toolCallId: string) {
       streams.delete(toolCallId)
       finished.add(toolCallId)

@@ -43,11 +43,3 @@ export function watchTurnEncryption(teamId: string): {
     allowPlaintextTerminal: () => plaintextConfirmed,
   }
 }
-
-/**
- * For a handler that cannot await: whether the team is end-to-end encrypted, false until the
- * lookup says so and when it fails.
- */
-export function watchSealed(teamId: string): () => boolean {
-  return watchTurnEncryption(teamId).sealed
-}

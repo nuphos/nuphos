@@ -10,15 +10,13 @@ import {
   redactSignedTokens,
 } from './signed-token-redaction'
 import { streamedKeyShapes } from './streamed-key-shapes'
-import { createTerminalOutputRedactor, MAX_TERMINAL_OUTPUT_TAIL_CHARS } from './terminal-output'
+import { createTerminalOutputRedactor } from './terminal-output'
 import { commonPrefix, textOwners } from './text-owners'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
 import type { TerminalOutputRedactor } from './terminal-output'
 import type { EmitText } from './text-owners'
-
-export { MAX_TERMINAL_OUTPUT_TAIL_CHARS }
 
 // How a token this backend signs begins. Every JWT starts `eyJ`; an ES256 one, signed with
 // an internal-token signer, has another header than this HS256 one.
@@ -259,7 +257,7 @@ export function redactStreamedUpdates(
           terminals.finish(rest.toolCallId)
           handler({ kind: 'agent', update: redactedTool })
         } else if (!allowPlaintextTerminal()) {
-          terminals.delete(rest.toolCallId)
+          if (terminalOutput) terminals.redact(rest.toolCallId, terminalOutput)
           handler({ kind: 'agent', update: redactedTool })
         } else if (terminalOutput) {
           const safe = terminals.redact(rest.toolCallId, terminalOutput)

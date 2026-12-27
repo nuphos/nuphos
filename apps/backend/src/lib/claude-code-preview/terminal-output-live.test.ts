@@ -386,6 +386,81 @@ describe('redactStreamedUpdates for live terminal output', () => {
     expect(promptOut + observerOut).toBe('start [REDACTED:github-token] end\n')
     expect(observerOut).not.toContain(GITHUB_KEY.slice(12))
   })
+
+  test('keeps per-tool stream state intact while live output is temporarily gated', () => {
+    const samples = [
+      { name: 'github', key: GITHUB_KEY },
+      { name: 'anthropic', key: ANTHROPIC_KEY },
+      { name: 'aws', key: AWS_KEY },
+      { name: 'slack', key: SLACK_KEY },
+    ]
+
+    for (const { name, key } of samples) {
+      // Case 1: prefix arrives while allowed, an output-less update arrives while gated, remainder arrives after.
+      let allowed = true
+      const seen1: OpenAbSessionUpdate[] = []
+      const live1 = redactStreamedUpdates(
+        (update) => seen1.push(update),
+        () => false,
+        () => allowed,
+      )
+
+      live1.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-gated-1-${name}`, {
+          _meta: { terminal_output: { data: `x ${key.slice(0, 12)}` } },
+        }),
+      })
+      allowed = false
+      live1.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-gated-1-${name}`, { status: 'in_progress' }),
+      })
+      allowed = true
+      live1.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-gated-1-${name}`, {
+          _meta: { terminal_output: { data: `${key.slice(12)} y\n` } },
+        }),
+      })
+      const joined1 = toolUpdates(seen1)
+        .map((u) => u.terminalOutput?.data ?? '')
+        .join('')
+
+      expect(joined1).not.toContain(key.slice(12))
+      expect(joined1).not.toContain(key)
+
+      // Case 2: prefix itself arrives while gated, remainder arrives after.
+      allowed = false
+      const seen2: OpenAbSessionUpdate[] = []
+      const live2 = redactStreamedUpdates(
+        (update) => seen2.push(update),
+        () => false,
+        () => allowed,
+      )
+
+      live2.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-gated-2-${name}`, {
+          _meta: { terminal_output: { data: `x ${key.slice(0, 12)}` } },
+        }),
+      })
+      expect(toolUpdates(seen2)[0]?.terminalOutput).toBeUndefined()
+      allowed = true
+      live2.deliver({
+        kind: 'agent',
+        update: parseToolUpdate(`call-gated-2-${name}`, {
+          _meta: { terminal_output: { data: `${key.slice(12)} y\n` } },
+        }),
+      })
+      const joined2 = toolUpdates(seen2)
+        .map((u) => u.terminalOutput?.data ?? '')
+        .join('')
+
+      expect(joined2).not.toContain(key.slice(12))
+      expect(joined2).not.toContain(key)
+    }
+  })
 })
 
 describe('handlePreviewToolUpdate live tool-output-delta', () => {
