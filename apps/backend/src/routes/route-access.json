@@ -1052,6 +1052,7 @@
   "PUT /slack/user-mappings": "user",
   "PUT /slack/user-mappings/self": "user",
   "PUT /teams/:teamId/agent-memory": "admin",
+  "PUT /teams/:teamId/instructions/scopes/:scope": "member",
   "PUT /teams/:teamId/agent-runtime": "admin",
   "PUT /teams/:teamId/aliyun-accounts/:accountId/access": "member",
   "PUT /teams/:teamId/allowed-email-domains": "admin",

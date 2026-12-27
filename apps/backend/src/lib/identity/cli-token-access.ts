@@ -50,6 +50,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   ],
   // Agents reach memory through save_memory and memory_get, which a team can switch off.
   [/./, /^\/agent\/memories(\/|$)/],
+  // Turning Instructions off is a person's choice, not an agent's.
+  [/^PUT$/, /^\/teams\/[^/]+\/instructions\/scopes(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
   // runtime's files and sign-in requests. A new write route is denied
   // until it is listed in the exception.
