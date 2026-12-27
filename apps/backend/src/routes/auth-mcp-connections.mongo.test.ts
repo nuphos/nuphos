@@ -19,6 +19,7 @@ const { mcpConnections } = connections
 const store = await import('@/lib/oauth/store')
 const { signAccessToken } = await import('@/lib/oauth/tokens')
 const { auth } = await import('@/routes/auth')
+const { cliAuthRoutes } = await import('@/routes/cli-auth')
 const { mcp } = await import('@/routes/mcp')
 const { oauthRoutes } = await import('@/routes/oauth')
 const { baseUrl, resourceUrl } = await import('@/routes/oauth/shared')
@@ -30,7 +31,7 @@ const LOOPBACK = 'http://127.0.0.1:33418/callback'
 const HOSTED = 'https://claude.example/callback'
 const verifier = randomBytes(32).toString('base64url')
 const codeChallenge = createHash('sha256').update(verifier).digest('base64url')
-const app = new Hono().onError(errorHandler).route('/auth', auth)
+const app = new Hono().onError(errorHandler).route('/auth', auth).route('/auth', cliAuthRoutes)
 
 type Row = {
   id: string
