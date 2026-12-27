@@ -3821,6 +3821,20 @@ async fn handle_session_cancel(
             .get(k)
             .map(|session| session.channel_id.clone())
             .or_else(|| derive_channel_id(k));
+        // Asked for when the sender lost access: what earlier turns left running ends too.
+        let stop_background =
+            params.is_some_and(|p| p["_meta"]["dev.openab/stopBackground"].as_bool() == Some(true));
+        if let (true, Some(channel), Some(stop)) = (
+            stop_background,
+            channel_id.clone(),
+            state.acp_session_stop_background.clone(),
+        ) {
+            tokio::spawn(async move {
+                if let Err(error) = stop(channel).await {
+                    warn!(?error, "ACP: could not stop background tasks");
+                }
+            });
+        }
         if let Some(channel_id) = channel_id.clone() {
             if let Some(cancel_native) = state.acp_session_cancel.clone() {
                 let cancellation = state.acp_session_automation.cancel_with(&channel_id, || {
@@ -8153,6 +8167,41 @@ mod acp_review_fixes {
                 .await
                 .is_err(),
             "gateway must not claim completion before the runtime terminates"
+        );
+    }
+
+    // Only a cancel that says so ends background work; a person's Stop does not.
+    #[tokio::test]
+    async fn background_work_is_stopped_only_when_the_cancel_asks() {
+        let sessions = sessions_map();
+        let (event_tx, _event_rx) = tokio::sync::broadcast::channel::<String>(4);
+        let (stopped_tx, mut stopped) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let mut state = crate::AppState::test_default(event_tx.clone());
+        state.acp_session_stop_background = Some(Arc::new(move |channel: String| {
+            let stopped_tx = stopped_tx.clone();
+            Box::pin(async move { stopped_tx.send(channel).map_err(|e| e.to_string()) })
+        }));
+        let state = Arc::new(state);
+        let sid = format!("sess_{}", Uuid::new_v4());
+        for params in [
+            json!({"sessionId": sid}),
+            json!({"sessionId": sid, "_meta": {"dev.openab/stopBackground": true}}),
+        ] {
+            handle_session_cancel(
+                &state,
+                &sessions,
+                &event_tx,
+                Value::Null,
+                Some(&params),
+                true,
+            )
+            .await;
+        }
+        assert_eq!(stopped.recv().await, derive_channel_id(&sid));
+        tokio::task::yield_now().await;
+        assert!(
+            stopped.try_recv().is_err(),
+            "a plain Stop must keep the work"
         );
     }
 

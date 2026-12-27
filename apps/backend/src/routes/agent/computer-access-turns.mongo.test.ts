@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { persistPreviewTurnContext } from './chat-preview-prepare'
+import { defaultDependencies } from './routes-device-runtime'
 import { createAgentDeviceRoutes } from './routes-devices'
 import { createDeviceShareRoutes } from './routes-devices-share'
 
@@ -36,6 +37,7 @@ import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 
 const TEAM = new ObjectId()
+const OTHER_TEAM = new ObjectId()
 const ADMIN = new ObjectId()
 const OWNER = new ObjectId()
 const MATE = new ObjectId()
@@ -138,6 +140,12 @@ async function turn(userId: string, device: AgentDevice, sender?: string, { ende
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
   const stopped: string[] = []
+  const endedBackground: boolean[] = []
+  let offline = false
+  const connects = ({ userId, deviceId }: AgentDevice) => {
+    offline = false
+    defaultDependencies().holder.connectionChanged?.(userId, deviceId, true)
+  }
   let connect: ReturnType<typeof spyOn>
   const expectStopped = async (...turns: string[]) => {
     await Bun.sleep(500)
@@ -151,12 +159,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     }) => {
       const to = parseLocalRuntimeUrl(endpoint.url)
 
+      if (offline) throw new Error('The computer is offline')
       if (!to || !(await isActiveTeamMember(to.actorId, to.teamId)))
         throw new Error('You are not in this team')
 
       return {
         initialize: () => Promise.resolve(),
-        cancel: (sessionId: string) => stopped.push(sessionId),
+        cancel: (sessionId: string, _delivery: boolean, stopBackground: boolean) => {
+          stopped.push(sessionId)
+          endedBackground.push(stopBackground)
+        },
         getSessionExecutionState: () => Promise.resolve({}),
         close: () => null,
       }
@@ -165,6 +177,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
   beforeEach(async () => {
     stopped.length = 0
+    endedBackground.length = 0
+    offline = false
+    await teams().deleteOne({ _id: OTHER_TEAM })
     await agentConversations().deleteMany({ teamId })
     await agentDevices().deleteMany({ 'access.teamId': teamId })
     await teams().deleteOne({ _id: TEAM })
@@ -192,6 +207,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
   afterAll(async () => {
     connect.mockRestore()
+    await teams().deleteOne({ _id: OTHER_TEAM })
     await agentConversations().deleteMany({ teamId })
     await agentDevices().deleteMany({ 'access.teamId': teamId })
     await teams().deleteOne({ _id: TEAM })
@@ -353,6 +369,53 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
     expect(response.status).toBe(204)
     await expectStopped(...theirs)
+  })
+
+  test('a computer that was offline is told again when it connects', async () => {
+    const device = await computer(owner)
+    const theirs = await turn(mate, device, undefined, { ended: true })
+
+    await turn(owner, device)
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
+    expect(endedBackground).toEqual([true])
+  })
+
+  test('connecting stops nothing of people who may still use the computer', async () => {
+    const shared = await computer(owner)
+    const cloud = await computer(owner, owner)
+
+    for (const device of [shared, cloud]) {
+      await turn(mate, device)
+      await turn(owner, device)
+      connects(device)
+    }
+    await expectStopped()
+  })
+
+  test('a computer offline while its team was deleted is told when it connects', async () => {
+    await teams().insertOne({
+      _id: OTHER_TEAM,
+      name: 'Another test team',
+      ownerID: MATE,
+      members: [{ userId: MATE, role: 'ADMINISTRATOR', joinedAt: new Date() }],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as never)
+    const device = await computer(mate)
+    const theirs = await turn(mate, device)
+
+    offline = true
+    await app.request(`/teams/${teamId}`, { method: 'DELETE', headers: { 'x-test-user': admin } })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
   })
 
   test('someone who may not delete the team stops nothing', async () => {

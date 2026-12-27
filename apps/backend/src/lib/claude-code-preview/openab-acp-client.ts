@@ -151,9 +151,9 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
       ...this.promptWindows,
     )
   }
-  cancel(sessionId: string, requireDelivery = false): void {
+  cancel(sessionId: string, requireDelivery = false, stopBackground = false): void {
     if (this.sessionUpdateHandlers.has(sessionId)) this.cancelledSessions.add(sessionId)
-    const delivered = cancelSession(this.socket, sessionId)
+    const delivered = cancelSession(this.socket, sessionId, stopBackground)
 
     this.closeRetiredTransportIfDrained()
     if (requireDelivery && !delivered) throw new Error('Failed to send runtime cancellation')

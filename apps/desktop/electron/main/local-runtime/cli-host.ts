@@ -185,10 +185,10 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION_VALUE,
         }
 
-        // A 404 is a computer removed while its tunnel was down; one removed while it is up
-        // hears 4003. Either way it stops, rather than dialing into 404s forever (#7462).
+        // A 404, or for a device credential a 401, is a computer removed while its tunnel was
+        // down; one removed while it is up hears 4003. Either way it stops (#7462).
         return dialBackend(tunnelUrlFor(apiUrl(), deviceId, reclaim), headers, (refused) => {
-          if (refused === 404) removed()
+          if (refused === 404 || (deviceCredential && refused === 401)) removed()
         })
       },
       onRevoked: removed,
