@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { agentUpdate, npmPrefix, npmUpdate } from './agent-update-request.ts'
+import { agentUpdate, npmAged, npmPrefix, npmUpdate } from './agent-update-request.ts'
 
 const CODEX = '/home/u/.npm-global/lib/node_modules/@openai/codex/bin/codex.js'
 
@@ -45,6 +45,7 @@ function host(over: { file?: string | null; install?: () => Promise<void> } = {}
       if (!status().agentUpdate.updating) finish()
     },
     latest: async () => null,
+    aged: async () => null,
   })
   const [status, handle] = updates.wrap(
     () => ({ cliVersion: '1.0.0' }),
@@ -188,6 +189,8 @@ test(
       ])
       if (lines[5]) assert.equal(lines[5], 'held')
       assert.equal(existsSync(path.join(dir, 'pwned')), false)
+      await npmUpdate('/p', '@openai/codex', env, '1.1.0')
+      assert.equal(readFileSync(log, 'utf8').split('\n')[4], '@openai/codex@<=1.1.0')
       await assert.rejects(npmUpdate('/p', 'opencode-ai', { ...env, NPM_FAIL: '1' }), {
         message: 'npm error code E404',
       })
@@ -197,7 +200,38 @@ test(
   },
 )
 
-/** A host whose one npm CLI is Codex, installed at 1.0.0 with `release` the newest. */
+test('an automatic update goes no further than the newest release that is 7 days old', async (t) => {
+  const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60_000).toISOString()
+  const fetched = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      'dist-tags': { latest: '1.10.0' },
+      versions: {
+        '1.2.0': {},
+        '1.9.0': {},
+        '1.9.1': { deprecated: 'broken' },
+        '1.9.2-linux-x64': {},
+        '1.10.0': {},
+        // Published under another tag, past what `latest` offers.
+        '2.0.0': {},
+      },
+      time: {
+        '1.2.0': ago(30),
+        '1.9.0': ago(8),
+        '1.9.1': ago(8),
+        '1.9.2-linux-x64': ago(8),
+        '1.10.0': ago(6),
+        '2.0.0': ago(30),
+      },
+    }),
+  )
+
+  assert.equal(await npmAged('cooling'), '1.9.0')
+  // The registry answer is large and checks are frequent.
+  assert.equal(await npmAged('cooling'), '1.9.0')
+  assert.equal(fetched.mock.callCount(), 1)
+})
+
+/** A host whose one npm CLI is Codex, installed at 1.0.0 with `release` the newest old enough. */
 function outdated(release: string, install: () => Promise<void> = async () => {}) {
   const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-'))
   const root = path.join(prefix, 'lib', 'node_modules', '@openai', 'codex')
@@ -205,10 +239,13 @@ function outdated(release: string, install: () => Promise<void> = async () => {}
   mkdirSync(root, { recursive: true })
   writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}')
   const calls = { installs: 0, restarts: 0 }
+  const asked: (string | undefined)[] = []
   const updates = agentUpdate({
     locate: async (provider) => (provider === 'codex' ? path.join(root, 'bin', 'codex.js') : null),
-    latest: async () => release,
-    install: async () => {
+    latest: async () => '9.0.0',
+    aged: async () => release,
+    install: async (_prefix, _pkg, upTo) => {
+      asked.push(upTo)
       calls.installs++
       await install()
     },
@@ -219,7 +256,7 @@ function outdated(release: string, install: () => Promise<void> = async () => {}
 
   updates.wrap(() => ({ agents: { codex: {} } }))
 
-  return { updates, calls, root }
+  return { updates, calls, root, asked }
 }
 
 test('a CLI whose version cannot be read is skipped, not fatal to the check', async () => {
@@ -242,6 +279,17 @@ test('an automatic update takes an outdated CLI, only while no task runs', async
 
   await current.updates.updateOutdated(async () => false)
   assert.equal(current.calls.installs, 0)
+})
+
+test('an automatic update installs up to the old enough release, not the newest', async () => {
+  const { updates, asked, root } = outdated('1.1.0', async () => {
+    writeFileSync(path.join(root, 'package.json'), '{"version":"1.1.0"}')
+  })
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(asked, ['1.1.0'])
+  assert.deepEqual(updates.wrap(() => ({}))[0]().agentUpdate, {})
 })
 
 test('a task that starts during an automatic install keeps running: the restart waits', async () => {
@@ -295,6 +343,7 @@ async function updateCodex(installed: string, latest: string | null) {
       if (!status().agentUpdate.updating) finish()
     },
     latest: async () => latest,
+    aged: async () => null,
   }).wrap(() => ({}))
 
   try {
@@ -342,6 +391,7 @@ function twoOutdated(
         ? path.join(roots[provider], 'bin', 'cli.js')
         : null,
     latest: async () => '1.1.0',
+    aged: async () => '1.1.0',
     install: async (_prefix, pkg) => {
       if (failing.has(pkg)) throw new Error(`EACCES ${pkg}`)
       writeFileSync(path.join(prefix, 'lib', 'node_modules', pkg, 'package.json'), manifest)

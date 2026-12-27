@@ -126,6 +126,10 @@ An agent session you start yourself on the server, such as over SSH, does not
 count as a Task. A release that fails to install shows its error on the
 computer's card and isn't retried until a newer one is out or Nuphos restarts.
 
+A CLI release installs automatically only once it is 7 days old, which leaves
+time for a bad one to be withdrawn. The **Update** button on the computer's card
+installs the newest release right away.
+
 To turn this off, open the computer's **⋯** menu, choose **Settings…**, then turn
 off **Install updates automatically**. This also stops Nuphos updating itself.
 
