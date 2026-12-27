@@ -34,13 +34,15 @@ class TeamTextInterceptorTest {
     private var clock = 0L
     private var opens = 0
 
-    private val client = OkHttpClient.Builder().addInterceptor(TeamTextInterceptor()).addInterceptor { chain ->
+    private val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(TeamTextInterceptor(ask = { ask(it) })).addInterceptor { chain ->
         val request = chain.request()
         sent += request to Buffer().also { request.body?.writeTo(it) }.readUtf8()
         val about = request.url.encodedPath == "/api/teams/$team"
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("").code(if (about) stateCode else 200)
             .body((if (about) state else reply).toResponseBody((if (about) "application/json" else type).toMediaType())).build()
     }.build()
+
+    private fun ask(request: Request) = client.newCall(request).execute()
 
     @Before fun signedIn() {
         TeamKeys.identityReset()
@@ -99,12 +101,54 @@ class TeamTextInterceptorTest {
         assertFalse("plain" in sent.last().second)
     }
 
+    @Test fun `an envelope read in a team that does not encrypt leaves sending alone, without the key`() =
+        readsAnEnvelopeInAPlainTeam(TeamKeys.Held(emptyMap(), TeamKeys.Missing.NoAccess))
+
+    @Test fun `an envelope read in a team that does not encrypt leaves sending alone, with the key`() =
+        readsAnEnvelopeInAPlainTeam(TeamKeys.Held(mapOf(1 to key)))
+
+    private fun readsAnEnvelopeInAPlainTeam(held: TeamKeys.Held) {
+        hold(held)
+        state = """{"encryption":{"state":"off"}}"""
+        val body = """{"messageId":"m","text":"plain"}"""
+        val typed = """{"text":"e2e1.1.${"A".repeat(60)}"}"""
+        assertEquals(200 to "{}", call("POST", "conversations/s-1/steer", body))
+        reply = typed
+        val read = call("GET", "conversations/s-1").second
+        reply = "{}"
+        assertEquals(200 to "{}", call("POST", "conversations/s-1/steer", body))
+        assertEquals(body, sent.last().second)
+        assertEquals("the words are shown as they were typed", typed, read)
+        assertEquals(0, opens)
+    }
+
     @Test fun `nothing is sent while it is unknown whether the team encrypts`() {
         stateCode = 503
         assertEquals(503, call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""").first)
         stateCode = 200; state = "<html>"
         assertThrows(IOException::class.java) { call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""") }
         assertTrue(sent.all { it.first.url.encodedPath == "/api/teams/$team" })
+    }
+
+    @Test fun `an envelope is not opened or kept while it is unknown whether the team encrypts`() {
+        reply = """{"text":"${sealed("SECRET")}"}"""
+        stateCode = 503
+        assertThrows(IOException::class.java) { call("GET", "conversations/s-1") }
+        stateCode = 200; state = "<html>"
+        assertThrows(IOException::class.java) { call("GET", "conversations/s-1") }
+        assertEquals(0, opens)
+        assertFalse(TeamKeys.encrypts(team))
+    }
+
+    @Test fun `the team is asked about once for a whole stream, and not at all without an envelope`() {
+        type = "text/event-stream"
+        reply = "data: {\"delta\":\"plain\"}\n"
+        call("GET", "conversations/s-1/stream")
+        assertEquals(1, sent.size)
+        state = """{"encryption":{"state":"off"}}"""
+        reply = "data: {\"delta\":\"${sealed("one")}\"}\n".repeat(3)
+        assertEquals(reply, call("GET", "conversations/s-1/stream").second)
+        assertEquals(3, sent.size)
     }
 
     @Test fun `without the key a send is refused with the reason, and nothing leaves`() {

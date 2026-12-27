@@ -30,7 +30,11 @@ import java.io.IOException
  * (nuphos/nuphos#7149), so nothing above the network ever sees an envelope. Last on [Http.client]: what
  * other interceptors read and retry is already sealed. Without the team key a send is refused here.
  */
-class TeamTextInterceptor(private val teams: TeamKeys = TeamKeys) : Interceptor {
+class TeamTextInterceptor(
+    private val teams: TeamKeys = TeamKeys,
+    /** A call of its own: while an answer is being read, its chain cannot carry another request. */
+    private val ask: (Request) -> Response = { Http.client.newCall(it).execute() },
+) : Interceptor {
     /** A conversation's request; [action] is what follows its id, or `chat` for a turn. */
     private class Route(val method: String, val sessionId: String?, val action: String) {
         val seals get() = when (action) {
@@ -60,12 +64,13 @@ class TeamTextInterceptor(private val teams: TeamKeys = TeamKeys) : Interceptor 
         var sent = request
 
         if (body != null) {
-            if (!teams.encrypts(teamId)) {
+            // Decided once for the whole request.
+            val encrypted = teams.encrypts(teamId) || run {
                 val team = chain.proceed(teamRequest(request, teamId))
                 if (!team.isSuccessful) return team
-                if (encrypts(team.use { it.body.string() })) teams.markEncrypted(teamId)
+                encrypts(team, teamId)
             }
-            if (teams.encrypts(teamId)) {
+            if (encrypted) {
                 // A sentence standing for a message this phone could not open must not replace it.
                 if (TeamText.UNREADABLE in body.toString()) return refused(request, Words(R.string.team_text_send_failed))
                 val held = teams.keys(teamId, emptySet(), sending = true)
@@ -74,7 +79,14 @@ class TeamTextInterceptor(private val teams: TeamKeys = TeamKeys) : Interceptor 
                 sent = request.newBuilder().method(request.method, sealed.toRequestBody(Http.jsonMedia)).build()
             }
         }
-        return opened(chain.proceed(sent), teamId, sessionId)
+        // Asked only once an envelope is seen: anyone can type one, so it says nothing about the team.
+        val encrypted by lazy {
+            teams.encrypts(teamId) || ask(teamRequest(request, teamId)).let { team ->
+                if (!team.isSuccessful) team.use { throw IOException("Nuphos answered ${it.code} about this team.") }
+                encrypts(team, teamId)
+            }
+        }
+        return opened(chain.proceed(sent), teamId, sessionId) { encrypted }
     }
 
     private fun seal(body: JsonObject, action: String, text: TeamText, sessionId: String): JsonObject {
@@ -94,13 +106,13 @@ class TeamTextInterceptor(private val teams: TeamKeys = TeamKeys) : Interceptor 
         })
     }
 
-    private fun opened(response: Response, teamId: String, sessionId: String): Response {
+    private fun opened(response: Response, teamId: String, sessionId: String, encrypted: () -> Boolean): Response {
         val type = response.body.contentType()
         fun open(json: String): String? {
             val versions = TeamText.versions(json)
             if (versions.isEmpty()) return null
             val value = parse(json) ?: return null
-            teams.markEncrypted(teamId)
+            if (!encrypted()) return null
             val held = teams.keys(teamId, versions)
             return TeamText(teamId, held.keys) { why ->
                 Words(if (why == TeamText.Why.NoKey) (held.missing ?: TeamKeys.Missing.NoAccess).read else R.string.team_text_elsewhere)
@@ -130,10 +142,12 @@ class TeamTextInterceptor(private val teams: TeamKeys = TeamKeys) : Interceptor 
             .header("Accept", "application/json").build()
     }
 
-    private fun encrypts(team: String): Boolean {
-        val reply = parse(team) as? JsonObject ?: throw IOException("Nuphos returned something we could not read.")
-        val encryption = reply["encryption"] as? JsonObject
-        return (encryption?.text("state") ?: "off") != "off"
+    /** The team's own state, the only thing that marks it as encrypted. */
+    private fun encrypts(team: Response, teamId: String): Boolean {
+        val reply = parse(team.use { it.body.string() }) as? JsonObject
+            ?: throw IOException("Nuphos returned something we could not read.")
+        val state = (reply["encryption"] as? JsonObject)?.text("state") ?: "off"
+        return (state != "off").also { if (it) teams.markEncrypted(teamId) }
     }
 
     /** An answer as the server would refuse it, so the composer keeps its words and nothing is sent again. */

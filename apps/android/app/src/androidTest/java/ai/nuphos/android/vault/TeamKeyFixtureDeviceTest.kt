@@ -16,8 +16,10 @@ import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chat.ConversationScreen
 import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.profile.ProfileSheet
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -81,6 +84,7 @@ class TeamKeyFixtureDeviceTest {
     private lateinit var store: AgentStore
     private var dark by mutableStateOf(false)
     private var chat by mutableStateOf<String?>(null)
+    private var task by mutableStateOf<ChatSession?>(null)
 
     /** The phone's Vault device once set up, as JSON for the Vault routes. */
     @Volatile private var phone: JSONObject? = null
@@ -170,6 +174,15 @@ class TeamKeyFixtureDeviceTest {
     private fun awaitTag(tag: String) = await(tag) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun click(id: Int) = compose.onNodeWithText(str(id)).performScrollTo().performClick()
 
+    /** Types [words] into the conversation in front, sends them and waits until they stand in it, readable. */
+    private fun say(words: String) {
+        await("the composer") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput(words)
+        compose.onNodeWithTag("composer-send").performClick()
+        await(words) { compose.onAllNodes(hasText(words, substring = true) and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("e2e1.", substring = true).assertDoesNotExist()
+    }
+
     private fun open(role: String) {
         val app = context.applicationContext as NuphosApplication
         val auth = AuthSession(app, app.tokenStore)
@@ -189,7 +202,10 @@ class TeamKeyFixtureDeviceTest {
                     val shown = chat
                     if (shown != null) Surface(Modifier.fillMaxSize().systemBarsPadding()) {
                         TeamKeyHost()
-                        CompositionLocalProvider(LocalAgentStore provides store) { ChannelScreen(shown, onBack = {}, onLink = {}) }
+                        CompositionLocalProvider(LocalAgentStore provides store) {
+                            task?.let { ConversationScreen(it.sessionId, fresh = true, onBack = {}, nav = rememberNavController()) }
+                                ?: ChannelScreen(shown, onBack = {}, onLink = {})
+                        }
                     } else if (liveToken != null) ProfileSheet(user, Team(team, "Acme", role = role), teamSwitcher = {}, teamId = team, membersPage = {}, onDismiss = {})
                     else TeamKeyPage(Team(team, "Acme", role = role), onDismiss = {}, newApi = { VaultApi(it, client) },
                         readMembers = { listOf(TeamMember("u-hiro", "Hiro Tanaka"), TeamMember(user.id, "Ada Lin")) })
@@ -336,15 +352,15 @@ class TeamKeyFixtureDeviceTest {
         }
         // Both sentences as the stack has them.
         awaitText("The studio is booked for Friday.")
-        val reply = "Thanks, I will bring the drafts."
-        await("the composer") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasSetTextAction()).performTextInput(reply)
-        compose.onNodeWithTag("composer-send").performClick()
-        await("the answer in the chat") {
-            compose.onAllNodes(hasText(reply) and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("e2e1.", substring = true).assertDoesNotExist()
+        say("Thanks, I will bring the drafts.")
         shot("live-chat")
+        // A Task on the computer the stack put online. Its agent gets the words, the backend never does.
+        runBlocking { store.loadCredentialOptions() }
+        compose.runOnUiThread { task = store.newSession() }
+        say("Draft the launch note.")
+        awaitText("The launch note is ready.")
+        compose.onNodeWithText("e2e1.", substring = true).assertDoesNotExist()
+        shot("live-turn")
         compose.runOnUiThread { chat = null; store.disposeForConsent() }
     }
 
