@@ -40,20 +40,13 @@ export async function markAgentRunAdopting(
   await withRedis((c) => c.set(adoptingKey(userId, streamId), randomUUID(), 'EX', ttlSec))
 }
 
-export async function clearAgentRunAdopting(
+async function clearAgentRunAdopting(
   userId: string,
   streamId: string,
-  token?: string,
+  token: string,
 ): Promise<void> {
   if (!redisEnabled()) return
-  const key = adoptingKey(userId, streamId)
-
-  if (token === undefined) {
-    await withRedis((c) => c.del(key))
-
-    return
-  }
-  await withRedis((c) => c.eval(RELEASE_ADOPTING_LUA, 1, key, token))
+  await withRedis((c) => c.eval(RELEASE_ADOPTING_LUA, 1, adoptingKey(userId, streamId), token))
 }
 
 /** Advertise `(userId, streamId)` as adopting while a non-resume `/agent/chat`

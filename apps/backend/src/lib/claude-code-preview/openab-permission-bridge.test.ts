@@ -1,16 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
-
-import type { KnownTool } from './requested-nuphos-tool'
-
-const installRunStore = useAgentRunStore({})
-
-const {
+import {
   OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
   PERMISSION_TIMED_OUT_TEXT,
   handleOpenAbPermissionRequest,
-} = await import('./openab-permission-bridge')
+} from './openab-permission-bridge'
+
+import type { KnownTool } from './requested-nuphos-tool'
 
 type BridgeDeps = NonNullable<Parameters<typeof handleOpenAbPermissionRequest>[1]>
 
@@ -900,58 +896,5 @@ describe('host tools Nuphos asks about itself', () => {
     const result = await decide({ ...request, toolCall: titled })
 
     expect(result.waited).toBe(true)
-  })
-
-  test('clears adopting marker when resolved without onDecision (autonomous turn)', async () => {
-    const cleared: { userId: string; streamId: string }[] = []
-
-    installRunStore({
-      clearAgentRunAdopting: (userId: string, streamId: string) => {
-        cleared.push({ userId, streamId })
-
-        return Promise.resolve()
-      },
-    })
-    const deps: BridgeDeps = {
-      getSessionBypass: () => Promise.resolve(false),
-      registerWait: (args) => Promise.resolve({ ...args, waitId: 'wait-auto', createdAt: 1 }),
-      awaitDecision: () =>
-        Promise.resolve({
-          timedOut: false as const,
-          decision: {
-            payload: { decision: 'approved' },
-            streamId: 'st-unadopted',
-            resolvedAt: 2,
-          },
-        }),
-    }
-
-    await handleOpenAbPermissionRequest(
-      {
-        userId: 'actor-1',
-        conversationOwnerUserId: 'owner-1',
-        conversationId: 'conversation-1',
-        request,
-        emit: () => {},
-        handleTool: () => {},
-      },
-      deps,
-    )
-    expect(cleared).toEqual([{ userId: 'owner-1', streamId: 'st-unadopted' }])
-
-    cleared.length = 0
-    await handleOpenAbPermissionRequest(
-      {
-        userId: 'actor-1',
-        conversationOwnerUserId: 'owner-1',
-        conversationId: 'conversation-1',
-        request,
-        emit: () => {},
-        handleTool: () => {},
-        onDecision: () => {},
-      },
-      deps,
-    )
-    expect(cleared).toEqual([])
   })
 })
