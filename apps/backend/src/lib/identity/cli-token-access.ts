@@ -99,6 +99,10 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // conversation still manages its team's Slack channels through its own scoped routes.
   [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
   [/^(PUT|DELETE)$/, /^\/lark\/mappings(\/[^/]+)?\/?$/],
+  // So is connecting the team's Lark app, or removing its Slack, Lark or Discord app, which
+  // drops every channel connected through it, and turning a Discord channel on or off.
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/(slack|lark|discord)-installations\/?$/],
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/discord-installations\/channels\/[^/]+\/?$/],
   // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
   [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]
