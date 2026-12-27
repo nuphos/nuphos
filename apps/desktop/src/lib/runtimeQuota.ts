@@ -2,7 +2,7 @@ import { t } from '../i18n/index.ts'
 
 import type { RuntimeQuota, RuntimeQuotaWindow } from '../types/runtime'
 
-export type QuotaTone = 'ok' | 'warning' | 'exhausted'
+export type QuotaTone = 'ok' | 'warning' | 'danger' | 'exhausted'
 
 export function mostConstrainedWindow(quota: RuntimeQuota | undefined): RuntimeQuotaWindow | null {
   if (!quota?.available || quota.windows.length === 0) return null
@@ -72,10 +72,17 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
 }
 
-export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
-  if (window.usedPercent >= 100) return 'exhausted'
+/** Warning from 80% used and danger from 95%, as on iOS and Android. `exhausted` is danger too,
+ *  but only a spent window reads "Limit". */
+export function usageTone(usedPercent: number): QuotaTone {
+  if (usedPercent >= 100) return 'exhausted'
+  if (usedPercent >= 95) return 'danger'
 
-  return window.usedPercent >= 80 ? 'warning' : 'ok'
+  return usedPercent >= 80 ? 'warning' : 'ok'
+}
+
+export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
+  return usageTone(window.usedPercent)
 }
 
 export function quotaTone(quota: RuntimeQuota | undefined): QuotaTone {

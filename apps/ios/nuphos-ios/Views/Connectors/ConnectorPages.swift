@@ -335,7 +335,7 @@ private struct AccountSummary: View {
             if account.reconnectRequired || account.workspaceName != nil {
                 Text(detail)
                     .font(.system(size: 12))
-                    .foregroundStyle(account.reconnectRequired ? Theme.warning : Theme.muted)
+                    .foregroundStyle(account.reconnectRequired ? Theme.attention : Theme.muted)
             }
         }
         .padding(.vertical, 2)

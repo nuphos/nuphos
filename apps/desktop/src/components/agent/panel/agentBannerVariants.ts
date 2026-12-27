@@ -23,9 +23,9 @@ import type { ComputerNotice } from './useComputerNotice'
 export const BANNER = {
   signIn: {
     Icon: KeyRound,
-    icon: 'text-warning',
-    border: 'border-warning/35',
-    tint: 'bg-warning/10',
+    icon: 'text-status-attention',
+    border: 'border-status-attention/35',
+    tint: 'bg-status-attention/10',
   },
   offline: { Icon: WifiOff, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
   gone: { Icon: Ban, icon: 'text-error', border: 'border-error/35', tint: 'bg-error/10' },
