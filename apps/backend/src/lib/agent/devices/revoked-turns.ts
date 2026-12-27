@@ -1,6 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 
 import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
+import { onDevice } from '@/lib/agent/deliver-waiting-answers'
 import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
 import { getMyTeams, getTeamMembers } from '@/lib/identity'
@@ -72,7 +73,7 @@ export async function stopRevokedTurns(userId: string, deviceId: string): Promis
 
   if (!device) return
   const held = await agentConversations()
-    .find({ runtimeId: onComputer(device), 'claudeCodePreview.openabSessionId': { $exists: true } })
+    .find({ ...onDevice(userId, deviceId), 'claudeCodePreview.openabSessionId': { $exists: true } })
     .toArray()
 
   for (const teamId of new Set(held.map((conversation) => conversation.teamId))) {
@@ -87,16 +88,19 @@ export async function stopRevokedTurns(userId: string, deviceId: string): Promis
       (id) => !(shared && members.has(id) && deviceAccess(device, id, teamId)),
     )
 
-    if (lost.length) await stopTurns([device], lost, teamId)
+    // What an earlier connect or change already delivered a cancel for is not sent one again.
+    const unsent = { 'claudeCodePreviewContext.revokedStopAt': { $exists: false } }
+
+    if (lost.length) await stopTurns([device], lost, teamId, unsent)
   }
 }
 
-/** This computer's runtime id, alone or followed by an agent's own suffix. */
-function onComputer({ userId, deviceId }: AgentDevice) {
-  return { $regex: `^${localRuntimeId({ userId, deviceId, provider: 'claude-code' })}(_|$)` }
-}
-
-async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: string) {
+async function stopTurns(
+  devices: AgentDevice[],
+  actorIds: string[],
+  teamId: string,
+  only?: Filter<AgentConversation>,
+) {
   const members = (await getTeamMembers(teamId)).map((member) => member.id)
 
   await mapPool(devices, 4, async (device) => {
@@ -122,8 +126,16 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
     await cancelTurns(
       {
         teamId,
-        $or: [{ [actor]: { $in: lost } }, { [actor]: { $exists: false }, userId: { $in: lost } }],
-        runtimeId: onComputer(device),
+        $and: [
+          onDevice(device.userId, device.deviceId),
+          {
+            $or: [
+              { [actor]: { $in: lost } },
+              { [actor]: { $exists: false }, userId: { $in: lost } },
+            ],
+          },
+        ],
+        ...only,
       },
       viaTeamId,
       sender,
@@ -141,9 +153,15 @@ async function cancelTurns(
     .find({ ...filter, 'claudeCodePreview.openabSessionId': { $exists: true } })
     // Running turns first.
     .sort({ 'claudeCodePreviewContext.activeTurnKey': -1 })
+    .project<Pick<AgentConversation, 'sessionId'>>({ sessionId: 1 })
     .toArray()
 
-  await mapPool(conversations, 8, async (conversation) => {
+  await mapPool(conversations, 8, async ({ sessionId }) => {
+    // Read again: someone who may still use the computer may have sent a turn since the list.
+    const current = { ...filter, sessionId }
+    const conversation = await agentConversations().findOne(current)
+
+    if (!conversation) return
     // The conversation's own lookup is now refused, so the stored address is used.
     const attachment = liveAttachment(conversation)
     const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
@@ -151,15 +169,14 @@ async function cancelTurns(
     if (!ref) return
     const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
 
-    await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId, true).catch(
-      (error: unknown) => {
-        logError(
-          'agent.revoked_turns.cancel_failed',
-          error,
-          { session_id: conversation.sessionId },
-          'warn',
-        )
-      },
-    )
+    try {
+      await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId, true)
+      // The next turn replaces the whole context, and this with it.
+      await agentConversations().updateOne(current, {
+        $set: { 'claudeCodePreviewContext.revokedStopAt': new Date() },
+      })
+    } catch (error) {
+      logError('agent.revoked_turns.cancel_failed', error, { session_id: sessionId }, 'warn')
+    }
   })
 }

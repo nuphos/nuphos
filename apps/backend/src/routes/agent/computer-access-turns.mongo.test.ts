@@ -386,6 +386,67 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     connects(device)
     await expectStopped(theirs)
     expect(endedBackground).toEqual([true])
+    // Delivery was confirmed: later connects send nothing more.
+    connects(device)
+    await Bun.sleep(500)
+    connects(device)
+    await Bun.sleep(500)
+    expect(stopped).toEqual([theirs])
+  })
+
+  test('connecting leaves a turn begun after the lookup by someone who may use it', async () => {
+    const device = await computer(owner)
+
+    // Eight running turns fill the first batch; the ended one is read again only after it.
+    for (let index = 0; index < 8; index += 1) await turn(mate, device, mate)
+    const later = await turn(mate, device, mate, { ended: true })
+    const { sessionId } = (await agentConversations().findOne({
+      'claudeCodePreview.openabSessionId': later,
+    }))!
+
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    const computerEnd = connect.getMockImplementation() as (endpoint: unknown) => Promise<unknown>
+    const gate = Promise.withResolvers<null>()
+
+    connect.mockImplementation((async (endpoint: unknown) => {
+      await gate.promise
+
+      return computerEnd(endpoint)
+    }) as never)
+    connects(device)
+    await Bun.sleep(500)
+    await persistPreviewTurnContext(
+      { sessionId, teamId, userId: mate, actorUserId: owner, origin: 'user' } as never,
+      randomUUID(),
+    )
+    gate.resolve(null)
+    await Bun.sleep(500)
+    connect.mockImplementation(computerEnd as never)
+    expect(stopped).toHaveLength(8)
+    expect(stopped).not.toContain(later)
+  })
+
+  test('connecting stops what every agent on the computer has for them', async () => {
+    const device = await computer(owner)
+    const theirs = await turn(mate, device)
+
+    await agentConversations().updateOne(
+      { 'claudeCodePreview.openabSessionId': theirs },
+      { $set: { runtimeId: `${localRuntimeId({ ...device, provider: 'claude-code' })}_codex` } },
+    )
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
   })
 
   test('connecting stops nothing of people who may still use the computer', async () => {
