@@ -55,12 +55,12 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
   },
   // The secret key and session token have no shape of their own, so they are
-  // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
-  // backslash may precede a quote: callers also scan JSON-encoded text.
+  // caught by the names AWS's CLI, SDKs and STS JSON print them under. Any
+  // number of backslashes may precede a quote, as in JSON encoded again.
   {
     kind: 'aws-secret',
     pattern: atTokenStart(
-      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]{40,})/dgi,
     ),
     group: 1,
     arriving: null,

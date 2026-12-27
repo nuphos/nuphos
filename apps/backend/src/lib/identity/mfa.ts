@@ -12,7 +12,7 @@ import {
   normalizeRecoveryCode,
   otpauthUrl,
 } from '@/lib/identity/mfa-codes'
-import { notify } from '@/lib/identity/mfa-notify'
+import { NOT_YOU, notify } from '@/lib/identity/mfa-notify'
 import { answeredWithPasskey, freshChallenge, publicPasskeys } from '@/lib/identity/mfa-passkeys'
 import { signOutEverywhere } from '@/lib/identity/password'
 import { users } from '@/lib/identity/shared'
@@ -131,6 +131,7 @@ export async function confirmTotpSetup(userId: string, code: unknown) {
     account.email,
     'Two-factor authentication turned on',
     'Two-factor authentication was turned on for your Nuphos account.',
+    NOT_YOU.on,
   )
 
   return { recoveryCodes: codes }
@@ -144,6 +145,7 @@ export async function disableMfa(userId: string, code: unknown): Promise<void> {
     email,
     'Two-factor authentication turned off',
     'Two-factor authentication was turned off for your Nuphos account.',
+    NOT_YOU.off,
   )
 }
 
@@ -170,6 +172,7 @@ export async function resetMfaForSupport(userId: string): Promise<boolean> {
     account.email,
     'Two-factor authentication was reset',
     'Nuphos support turned off two-factor authentication on your account at your request, and signed it out everywhere, CLI tokens included.',
+    NOT_YOU.reset,
   )
 
   return true
@@ -245,6 +248,7 @@ export async function verifySecondFactor(
         account.email,
         'A recovery code was used',
         `A recovery code was used to verify your Nuphos account. ${String(mfa.recoveryCodes.length - 1)} remain.`,
+        NOT_YOU.recoveryCode,
       )
 
       return account.email

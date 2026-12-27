@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { cleanUpArchived, stopArchivedTurns } from '@/lib/agent/archive-cleanup'
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
 import {
   archiveConversationAs,
@@ -22,6 +23,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { shownTitle } from '@/lib/secrets/shown-text'
+import { assertTranscriptSealed } from '@/lib/team-encryption'
 
 import { isTranscriptSyncBlockedBySlackBinding } from './chat-slack-bound'
 import { hydrateStoredPrefix } from './chat-validate'
@@ -224,6 +226,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   ) {
     return c.json({ ok: true, skipped: 'server_authoritative', ...importedCount(body, existing) })
   }
+  await assertTranscriptSealed(teamId ?? existing?.teamId, messages)
   if (baseIndex > 0) {
     // Same suffix protocol as /chat: hydrate the stored prefix so the sync
     // below still receives the full transcript and can't delete messages the
@@ -276,9 +279,9 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   })
 
   if (importing && isNew && requestedPermissionMode) {
-    const bypass = requestedPermissionMode === 'bypass' && !fromAgent
+    const wanted = requestedPermissionMode === 'bypass'
 
-    await initializeSessionBypass(sessionId, userId, bypass)
+    await startMode(sessionId, userId, wanted ? fullAccessFrom(c.get('principal')) : 'ask')
   }
 
   return c.json({ ok: true })

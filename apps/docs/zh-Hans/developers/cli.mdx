@@ -146,8 +146,6 @@ nuphos token revoke <id>
 
 在 **Nuphos Cloud** 上，你也可以在浏览器中前往 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 查看并撤销通过代码建立的登录和 Agent 令牌（页面会列出名称、类型、团队、创建时间和最后使用时间；**Revoke** 会立即将其登出；浏览器和桌面版的登录不会列出）。
 
-更改密码会撤销以上所有登录和令牌。
-
 ## 将这台电脑作为运行环境
 
 `nuphos agent` 会把这台机器变成你团队的一台[电脑](/zh-Hans/concepts)，并把其中的 Claude Code 和 Codex 作为运行环境来运行，就像桌面版 App 一样，但不需要 App。请在服务器或没有显示器的机器上使用它。它需要 Node.js 22 或更高版本。
@@ -223,6 +221,8 @@ sudo loginctl enable-linger "$USER"
 | `nuphos vault team approve <id>` | 以管理员身份，在你核对指纹之后，把团队密钥交给一台等待中的手机或电脑 |
 
 在端到端加密的团队里，没有装桌面版 App、只运行 `nuphos agent` 的电脑也能处理团队的对话。先从桌面版 App 把这台电脑加入你的保险库，再请管理员把团队密钥交给它。在那之前，它会拒绝处理团队的对话。
+
+开启双重验证后，如果最近 10 分钟内没有确认过，`nuphos vault approve`、`nuphos vault team approve` 和 `nuphos bots NAME --token` 会要求你输入身份验证器应用的验证码或恢复码。这适用于通过浏览器或桌面版登录的 CLI。如果没有可以输入验证码的终端，命令会停止并告诉你。
 
 **账号与设置**
 

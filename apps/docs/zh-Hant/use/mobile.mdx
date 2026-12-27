@@ -176,7 +176,9 @@ Bot 在訊息中提到某個任務時，訊息會以卡片顯示該任務目前�
   </Step>
 </Steps>
 
-該手機或電腦從清單中消失時，就代表成功了。它必須重新登入才能使用 Nuphos。
+該手機或電腦從清單中消失時，就代表成功了。它必須重新登入。
+
+命令列與 Agent 權杖是分開管理的：它們不在這份清單上，登出裝置也不會撤銷它們。用 `nuphos login --device` 登入的 CLI 也是如此。請用 `nuphos token revoke <id>` 撤銷，在 Nuphos Cloud 上也可以到 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 撤銷。請參閱[檢視與撤銷](/zh-Hant/developers/cli#檢視與撤銷)。
 
 登入狀態在 30 天沒有使用後也會自動結束；使用該裝置會重新計算這 30 天。
 

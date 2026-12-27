@@ -1,6 +1,6 @@
 import type { ConversationMoveCheck } from '../../src/api/agent-types'
 import type { AgentProvider } from '../../src/types/runtime'
-import { openConversation, sealText } from '../vault/conversation.ts'
+import { openConversation, sealText, sealTranscript } from '../vault/conversation.ts'
 
 import { AtlasHttpError, callJson, teamQuery } from './http.ts'
 import { importInChunks } from './transcript-import.ts'
@@ -165,6 +165,7 @@ export async function syncConversationTranscript(args: {
   workspace?: { kind: 'folder'; path: string }
   permissionMode?: 'auto' | 'bypass'
 }): Promise<void> {
+  const sealed = await sealTranscript(args.teamId, args.sessionId, args)
   const put = (messages: typeof args.messages, baseIndex: number | undefined) => {
     const firstChunk = !baseIndex || baseIndex <= 0
 
@@ -172,7 +173,7 @@ export async function syncConversationTranscript(args: {
       'PUT',
       `/agent/conversations/${encodeURIComponent(args.sessionId)}/transcript${teamQuery(args.teamId)}`,
       {
-        title: args.title,
+        title: sealed.title,
         agentRuntime: args.agentRuntime,
         runtimeId: args.runtimeId,
         messages,
@@ -185,11 +186,11 @@ export async function syncConversationTranscript(args: {
   }
 
   // An import has no stored prefix to window against: it goes in chunks.
-  if (args.import) return importInChunks(args.messages, put)
+  if (args.import) return importInChunks(sealed.messages, put)
   // `messages` is already the current turn's tail (the preload windows it, see
   // transcript-window.ts); the PUT is delete-absent over the hydrated transcript.
   try {
-    await put(args.messages, args.baseIndex)
+    await put(sealed.messages, args.baseIndex)
   } catch (err) {
     // A rejection carrying the server's stored count: retry the same tail at that count.
     const storedCount =
@@ -202,7 +203,7 @@ export async function syncConversationTranscript(args: {
       sessionId: args.sessionId,
       storedCount,
     })
-    await put(args.messages, storedCount)
+    await put(sealed.messages, storedCount)
   }
 }
 

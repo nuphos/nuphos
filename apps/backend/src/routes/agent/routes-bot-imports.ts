@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { Hono } from 'hono'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { withBotImportAdmission } from '@/lib/agent/bot-import/admission'
 import { applyImportBatch, assertImportSelection } from '@/lib/agent/bot-import/batch'
 import { BUNDLE_LIMITS } from '@/lib/agent/bot-import/manifest'
@@ -20,7 +21,6 @@ import { readBoundedBody } from '@/lib/agent/inbound-files'
 import { getBuiltinSkillsDirectory } from '@/lib/agent/skill-store/inject'
 import { resolveNewConversationRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { listRuntimeInstances } from '@/lib/claude-code-preview/runtime-catalog'
-import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { assertRuntimeFileImportSupported } from '@/lib/claude-code-preview/runtime-file-import-capability'
 import { AppError } from '@/lib/errors'
@@ -170,8 +170,8 @@ botImportRoutes.post('/bot-imports/:batchId/apply', (c) =>
       const archive = await readStagedBotBundle(claimed.batch)
       // A task or agent token is refused before this (`cli-token-access`); were one let
       // through, its Bots would still start without Full Access.
-      const fullAccess = !isAgentCredential(c.get('cliToken'))
-      const operations = importOperations(claimed.batch, archive, claimed.save, fullAccess)
+      const mode = fullAccessFrom(c.get('principal'))
+      const operations = importOperations(claimed.batch, archive, claimed.save, mode)
 
       await applyImportBatch(claimed.batch, owner, parsed.data, operations)
 

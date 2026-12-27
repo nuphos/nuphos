@@ -16,6 +16,7 @@ import {
   verifyDashboardPanelToken,
 } from '@/lib/dashboards/panel-principal'
 import { AppError, errorHandler, notFoundHandler } from '@/lib/errors'
+import { mintPrincipal } from '@/lib/identity/principal'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
 import { answerMcp } from '@/lib/mcp/http-answer'
 import { createPersonalMcpProxyHandler } from '@/lib/mcp/personal-proxy'
@@ -55,9 +56,7 @@ import type { Context, MiddlewareHandler } from 'hono'
  */
 const router = createRouter('/agent-sessions', new Hono<{ Variables: AgentVars }>())
 
-function bearerOf(header: string | undefined): string | undefined {
-  return header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined
-}
+const bearerOf = (header = '') => (header.startsWith('Bearer ') ? header.slice(7) : undefined)
 
 // Accept normal session tokens or runtime MCP tokens. A runtime bearer must match
 // this path's session/team and pass the conversation-capability gates; never fall
@@ -79,6 +78,7 @@ const previewMcpOrSessionAuth: MiddlewareHandler<{ Variables: AuthVariables }> =
     throw new AppError(403, 'forbidden', 'This token is not valid for this path')
   }
   c.set('userId', claims.sub)
+  c.set('principal', mintPrincipal('conversation', claims.sub))
   c.set('previewConversationOwnerUserId', claims.own)
   if (claims.lim) c.set('previewCredentialLimit', claims.lim)
   await next()
@@ -100,6 +100,7 @@ const dashboardPanelSessionAuth: MiddlewareHandler<{ Variables: AgentVars }> = a
 
   if (!agent) throw new AppError(403, 'forbidden', 'This token is not valid for this path')
   c.set('userId', claims.sub)
+  c.set('principal', mintPrincipal('panel', claims.sub))
   c.set('agent', agent)
   await next()
 }
