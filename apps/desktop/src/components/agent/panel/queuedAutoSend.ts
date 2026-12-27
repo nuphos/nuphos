@@ -73,7 +73,7 @@ export function sendingDraftIds(): Set<string> {
  */
 export function syncQueued(
   tab: Tab,
-  server: { id: string; mine: boolean; text: string }[],
+  server: { id: string; mine: boolean; text: string; unreadable?: boolean }[],
   held?: { until?: string },
   runtime?: RuntimeExecution,
 ): Tab {
@@ -83,11 +83,11 @@ export function syncQueued(
     .filter((item) => item.mine && !takenBack.has(item.id))
     .map((item) => {
       // The server holds it, so it was sent after all (a request that threw can still arrive).
-      const { failed: _failed, ...waits } = local.get(item.id) ?? {
-        id: item.id,
-        text: item.text,
-        filePaths: [],
-      }
+      const kept = local.get(item.id)
+      const { failed: _failed, ...waits } =
+        kept && !kept.unreadable
+          ? kept
+          : { id: item.id, text: item.text, filePaths: [], unreadable: item.unreadable }
 
       return waits
     })

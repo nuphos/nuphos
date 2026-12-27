@@ -48,7 +48,9 @@ export type RetractTarget =
 export function retractTarget(
   tab: Pick<Tab, 'queued' | 'streaming' | 'streamId' | 'messages' | 'unsaved' | 'retracting'>,
 ): RetractTarget | null {
-  const item = waitingMessages(tab).findLast((queued) => !queued.steering && !queued.failed)
+  const item = waitingMessages(tab).findLast(
+    (queued) => !queued.steering && !queued.failed && !queued.unreadable,
+  )
 
   if (item) return { kind: 'queued', item }
   if (!tab.streaming || !tab.streamId || tab.unsaved || tab.retracting) return null

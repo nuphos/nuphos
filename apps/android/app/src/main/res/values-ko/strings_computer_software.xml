@@ -16,6 +16,7 @@
     <string name="software_restarting_cli_body">%2$s의 %1$s 작업은 돌아올 때까지 기다립니다. 다른 작업은 중단되지 않습니다.</string>
     <string name="software_failed">%1$s을(를) 업데이트할 수 없음</string>
     <string name="software_failed_body">%1$s은(는) 여전히 %2$s입니다. 다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다. 다시 시도하세요.</string>
+    <string name="software_failed_reason_body">다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다.</string>
     <string name="software_cli_updated">%1$s 업데이트됨</string>
     <string name="software_cli_updated_body">멈춘 %1$s 작업을 이어가려면 메시지를 보내세요. 새 작업은 %2$s을(를) 사용합니다.</string>
     <string name="software_up_to_date_body">Nuphos와 CLI가 최신 버전입니다.</string>

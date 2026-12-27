@@ -68,6 +68,15 @@ Authorization: Bearer <your Nuphos token>
 
 请把令牌保存在客户端的设置中，绝不要放在提示词或代码库里。如何创建令牌，请参阅[Agent 令牌](/zh-Hans/developers/cli#agent-令牌)。
 
+## 退出已连接的应用
+
+通过登录连接的应用有自己的登录状态。它不在你的**已登录设备**列表上，退出某台设备或所有其他设备也不会断开它的连接。要让它退出登录，请在运行该应用的电脑上执行下列命令之一。这会清除保存在那台电脑上的登录信息。
+
+- Claude Code：在你添加服务器的文件夹中运行 `claude mcp logout nuphos`
+- Codex：`codex mcp logout nuphos`
+
+其他 MCP 客户端请使用它自带的退出功能。如果你的客户端改为在请求头中发送 Nuphos 令牌，请[撤销该令牌](/zh-Hans/developers/cli#查看与撤销)。
+
 ## 你的 AI 工具能做什么
 
 你的 AI 工具通过 Nuphos 所做的一切，都是以你的身份进行：
@@ -102,6 +111,8 @@ Authorization: Bearer <your Nuphos token>
 | `nuphos_update_credentials` | 替换任务可以使用的连接器组合。 |
 | `nuphos_capabilities` | 显示团队的运行环境与 Nuphos 能做什么。 |
 | `nuphos_webhooks` | 列出、创建、更改、删除或测试团队 webhook。仅限管理员。 |
+
+在端到端加密的团队中，Nuphos 会拒绝用 `nuphos_ask` 发送的提示词，因为 MCP 客户端不会加密它。
 
 若要跟踪一个长时间的任务，而不必卡在单一请求上等待：
 

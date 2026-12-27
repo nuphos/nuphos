@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "Ke mana Nuphos harus melapor?",
   "Where this Bot works. Moving it takes effect right away, without Save.": "Tempat Bot ini bekerja. Pemindahan langsung berlaku, tanpa Simpan.",
   "Where this runtime landed": "Tempat runtime ini berjalan",
-  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication, and secure the email or social account you use to sign in.": "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Lalu aktifkan autentikasi dua faktor, dan amankan email atau akun sosial yang Anda gunakan untuk masuk.",
+  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Lalu aktifkan autentikasi dua faktor jika belum aktif, dan amankan email atau akun sosial yang Anda gunakan untuk masuk.",
   "Which runtimes did the work, by share of work time.": "Runtime mana yang bekerja, menurut bagian waktu kerja.",
   "While local tasks are running": "Saat tugas lokal berjalan",
   "While signed in to Nuphos": "Saat masuk ke Nuphos",

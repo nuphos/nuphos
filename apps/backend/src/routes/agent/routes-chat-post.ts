@@ -6,6 +6,7 @@ import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { logEvent } from '@/lib/observability'
 
 import { buildChatCtx } from './chat-context'
@@ -45,7 +46,7 @@ agent.post('/chat', async (c) => {
   const localToolsEnabled = body.clientCapabilities?.localTools === true
   const conversationForResume = await resolveChatConversation(body, userId, teamId)
   const runOwnerUserId = conversationForResume?.userId ?? userId
-  const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const fromAgent = isAgentCredential(c.get('cliToken'))
   const counted = () => captureHumanChatTurn(c, body, teamId)
 
   if (fromAgent) delete body.decisionReplyTo // Only its person's message closes a card.

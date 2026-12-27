@@ -8,10 +8,10 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import type * as dbActual from '@/lib/db'
 
 /**
- * An agent token or an agent run acts as its person but may not share what the
- * person owns (a conversation, a Bot, use of a computer) or link a chat account
- * to them. These go through the real app and auth middleware, so a route that
- * moves or a rule that stops matching fails here.
+ * An agent token acts as its person but may not share what the person owns (a
+ * conversation, a Bot, use of a computer) or link a chat account to them. These
+ * go through the real app and auth middleware, so a route that moves or a rule
+ * that stops matching fails here.
  */
 const USER = '64b5f1c2e4b0a1d2c3e4f5ab'
 const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
@@ -19,7 +19,6 @@ const user = { id: USER, email: 'ada@example.com', name: 'Ada' }
 
 const signedIn: Record<string, Record<string, unknown>> = {
   agent: { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } },
-  run: { agentRun: true },
   personal: { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } },
 }
 
@@ -98,22 +97,20 @@ const call = async (key: string, path: string, token: string, body: unknown = {}
   return { status: res.status, code: json.error?.code }
 }
 
-describe('agent tokens and runs cannot share or link for their person', () => {
+describe('agent tokens cannot share or link for their person', () => {
   test('every route listed here is one the app serves', () => {
     const missing = [...sharing, ...linking, ...open].filter(([key]) => !routeKeys.has(key))
 
     expect(missing).toEqual([])
   })
 
-  for (const token of ['agent', 'run']) {
-    test.each([...sharing, ...linking])(`${token}: %s is refused`, async (key, path) => {
-      expect(await call(key, path, token)).toEqual({ status: 403, code: 'cli_token_forbidden' })
-    })
+  test.each([...sharing, ...linking])('an agent token cannot reach %s', async (key, path) => {
+    expect(await call(key, path, 'agent')).toEqual({ status: 403, code: 'cli_token_forbidden' })
+  })
 
-    test.each(open)(`${token}: %s stays open`, async (key, path) => {
-      expect((await call(key, path, token)).code).not.toBe('cli_token_forbidden')
-    })
-  }
+  test.each(open)('an agent token still reaches %s', async (key, path) => {
+    expect((await call(key, path, 'agent')).code).not.toBe('cli_token_forbidden')
+  })
 
   test.each([...sharing, ...linking])('a personal token still reaches %s', async (key, path) => {
     expect((await call(key, path, 'personal')).code).not.toBe('cli_token_forbidden')

@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 @testable import nuphos_ios
@@ -19,6 +20,8 @@ enum LocalAgentTests {
         measuresWhatIsLeft()
         marksAWindowUsedUpOnlyAtTheLimit()
         saysWhenUsageResets()
+        namesTheFamilyAntigravityMeters()
+        neverWrapsUsageInsideTheTime()
         print("Local agents passed")
     }
 
@@ -212,6 +215,62 @@ enum LocalAgentTests {
     private static func marksAWindowUsedUpOnlyAtTheLimit() {
         let used = [0, 99, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
         #expect(used == [false, false, false, false, true, true])
+    }
+
+    /// #8195: the names are the backend's own, read out of its window labels as Desktop does.
+    private static func namesTheFamilyAntigravityMeters() {
+        func family(_ provider: String?, _ windows: [(String, Int)], available: Bool = true) -> String? {
+            var body: [String: Any] = ["runtimeId": "rt", "available": available,
+                                       "windows": windows.map { ["label": $0.0, "usedPercent": $0.1] }]
+            body["provider"] = provider
+            return try! JSONDecoder().decode(RuntimeQuota.self, from: JSONSerialization.data(withJSONObject: body)).tightestFamily
+        }
+        #expect(family("antigravity", [("Gemini · 5-hour", 4), ("Claude & GPT · Weekly", 100)]) == "Claude & GPT")
+        #expect(family("antigravity", [("Gemini · 5-hour", 38), ("Claude & GPT · Weekly", 12)]) == "Gemini")
+        #expect(family("antigravity", [("Gemini Argon · Weekly", 50)]) == "Gemini Argon")
+        #expect(family("antigravity", [("Weekly", 50)]) == nil && family("antigravity", [("Rolling window", 50)]) == nil)
+        #expect(family("antigravity", []) == nil)
+        #expect(family("antigravity", [("Gemini · 5-hour", 100)], available: false) == nil)
+        // Every other runtime, and a backend that names no provider, reads as before.
+        #expect(family("claude-code", [("Weekly · Opus", 60)]) == nil && family("opencode", [("Free credit", 60)]) == nil)
+        #expect(family(nil, [("Gemini · Weekly", 60)]) == nil)
+    }
+
+    /// #8195: at every width that fits the time, no line breaks inside it, in the words of each language.
+    private static func neverWrapsUsageInsideTheTime() {
+        let font = CTFontCreateUIFontForLanguage(.system, 12, nil)!
+        func typesetter(_ text: String) -> CTTypesetter {
+            CTTypesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font]))
+        }
+        func width(_ text: String) -> Double {
+            CTLineGetTypographicBounds(CTTypesetterCreateLine(typesetter(text), CFRange()), nil, nil, nil)
+        }
+        func splits(_ time: String, in text: String) -> Bool {
+            let setter = typesetter(text), length = (text as NSString).length, held = (text as NSString).range(of: time)
+            #expect(held.length > 0, "\(text)")
+            return stride(from: width(time) + 1, to: width(text), by: 2).contains { limit in
+                var start = 0
+                while start < length {
+                    start += CTTypesetterSuggestLineBreak(setter, start, limit)
+                    if start > held.location && start < NSMaxRange(held) { return true }
+                }
+                return false
+            }
+        }
+        for (reset, time) in [
+            ("resets in 2h 12m", "2h 12m"), ("3h 20m", "3h 20m"), ("se restablece en 2 d 5 h", "2 d 5 h"),
+            ("direset dalam 2 j 12 m", "2 j 12 m"), ("2 小時 12 分後重設", "2 小時 12 分"), ("2 天 5 小时后重置", "2 天 5 小时"),
+            ("12 分钟", "12 分钟"), ("2 時間 12 分後にリセット", "2 時間 12 分"), ("2日5時間", "2日5時間"),
+            ("2시간 12분 후 재설정", "2시간 12분"), ("รีเซ็ตใน 2 ชม. 12 นาที", "2 ชม. 12 นาที"),
+        ] {
+            let kept = RuntimeQuota.keepingTimeWhole(reset)
+            let whole = time.map { $0 == " " ? "\u{A0}" : String($0) }.joined(separator: "\u{2060}")
+            // Only the time changes: the words around it still wrap.
+            #expect(kept == reset.replacingOccurrences(of: time, with: whole), "\(reset)")
+            let before = "Claude & GPT · Limit reached · "
+            #expect(splits(time, in: before + reset) && !splits(whole, in: before + kept), "\(reset)")
+        }
+        #expect(RuntimeQuota.keepingTimeWhole("soon") == "soon")
     }
 
     private static func saysWhenUsageResets() {

@@ -473,13 +473,12 @@ isolated package restriction and optionally `-e refreshEvidence true` for captur
 
 ### Native email sign-in fixture
 
-Email codes create accounts only after verification. The optional password control
-uses the same email code to set or reset a password. Existing Google and password
-sign-in remain available. The backend owns code validity and rate limits; the UI
-shows its 60-second resend cooldown and 10-minute expiry. Cancellation invalidates
-local results; an already accepted reset cannot be undone by canceling the UI.
-Only email and non-secret delivery progress survive saved-state restoration;
-codes and passwords must be entered again. Nothing sends automatically on restore.
+Email codes create accounts only after verification. They sign in; the app does
+not set or reset passwords. Existing Google and password sign-in remain available.
+The backend owns code validity and rate limits; the UI shows its 60-second resend
+cooldown and 10-minute expiry. Cancellation invalidates local results. Only email
+and non-secret delivery progress survive saved-state restoration; codes and
+passwords must be entered again. Nothing sends automatically on restore.
 
 `AccountApiTest` covers unauthenticated wire contracts and invalid responses.
 `EmailLoginFixtureDeviceTest` uses synthetic Compose content and an injected
