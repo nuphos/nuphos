@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mock, test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 
 const requests: string[] = []
 
@@ -23,6 +24,22 @@ const { uploadFiles } = await import('./upload.ts')
 
 const temporaryZips = () =>
   readdirSync(tmpdir()).filter((name) => name.startsWith('nuphos-upload-'))
+
+// Linux only: the files under `root` this process still holds open.
+const openFiles = (root: string) =>
+  process.platform !== 'linux'
+    ? []
+    : readdirSync('/proc/self/fd').flatMap((fd) => {
+        try {
+          const target = readlinkSync(`/proc/self/fd/${fd}`)
+
+          return target.startsWith(root) ? [target] : []
+        } catch {
+          return []
+        }
+      })
+
+let leftOpen: string[] = []
 
 // Uploads a one-file folder and returns the temporary ZIPs that existed while it was being sent.
 async function attachFolder(bytes: number) {
@@ -46,6 +63,9 @@ async function attachFolder(bytes: number) {
 
     return tempFiles
   } finally {
+    // Closing a destroyed stream takes one more turn of the event loop.
+    await setTimeout(100)
+    leftOpen = openFiles(root)
     mock.restoreAll()
     rmSync(root, { recursive: true, force: true })
   }
@@ -59,4 +79,5 @@ test('a folder is uploaded without a temporary ZIP on disk', async () => {
 test('a folder over the size limit is refused before the server is asked', async () => {
   await assert.rejects(attachFolder(101 * 1024 * 1024), /over 100 MB/)
   assert.deepEqual(requests, [])
+  assert.deepEqual(leftOpen, [])
 })

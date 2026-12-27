@@ -1,10 +1,14 @@
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
+import { finished } from 'node:stream/promises'
 
 import { ZipArchive } from 'archiver'
 
 import { buildAtlasError } from '../atlas/error.ts'
 
 import type { LocalEntry } from './types'
+import type { ReadStream } from 'node:fs'
 
 // fetch().body is a web ReadableStream; Node's pipeline/archiver want a Node
 // Readable. (cast: undici's web stream type vs the global lib.dom one.)
@@ -30,24 +34,32 @@ export async function zipEntries(entries: LocalEntry[], maxBytes: number): Promi
   const archive = new ZipArchive({ zlib: { level: 6 } })
   const chunks: Buffer[] = []
   let size = 0
+  let reading: ReadStream | undefined
+  // With a code, the toast shows this sentence instead of dropping it.
+  const tooLarge = () =>
+    buildAtlasError(
+      `The zipped attachments are over ${String(maxBytes / 1024 / 1024)} MB. Attach fewer files, or add the folder as a project instead.`,
+      'attachments_too_large',
+    )
 
-  for (const e of entries) {
-    archive.file(e.path, { name: e.relPath })
-  }
-  // A failure also reaches the loop below, which reports it.
-  archive.finalize().catch(() => undefined)
-  for await (const chunk of archive as AsyncIterable<Buffer>) {
+  archive.on('data', (chunk: Buffer) => {
     size += chunk.length
-    if (size > maxBytes) {
-      archive.abort()
-      // With a code, the toast shows this sentence instead of dropping it.
-      throw buildAtlasError(
-        `The zipped attachments are over ${String(maxBytes / 1024 / 1024)} MB. Attach fewer files, or add the folder as a project instead.`,
-        'attachments_too_large',
-      )
-    }
-    chunks.push(chunk)
+    if (size > maxBytes) reading?.destroy(tooLarge())
+    else chunks.push(chunk)
+  })
+  archive.on('error', (err) => reading?.destroy(err))
+  // Files are opened one at a time, by us: `archive.abort()` would leave the one
+  // being read open, so a refused (then deleted) file would still hold disk space.
+  for (const e of entries) {
+    const stats = await stat(e.path)
+
+    reading = createReadStream(e.path)
+    archive.append(reading, { name: e.relPath, stats })
+    await finished(reading)
+    if (size > maxBytes) throw tooLarge()
   }
+  await archive.finalize()
+  if (size > maxBytes) throw tooLarge()
 
   return Buffer.concat(chunks)
 }
