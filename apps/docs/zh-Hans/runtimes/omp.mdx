@@ -63,7 +63,7 @@ Oh My Pi 可以用 **Anthropic、OpenAI、Google Gemini、OpenRouter、DeepSeek�
 
 当电脑卡片上的 Oh My Pi 显示为**在线**，就代表成功了。Nuphos 会将 Oh My Pi 的登录、设置与会话保存在该电脑上独立的主文件夹中，与你终端的 `~/.omp` 分开。Nuphos 不会沿用你终端里的 Oh My Pi 登录，因为 Oh My Pi 把它们存放在加密的数据库中，所以请在 Nuphos 中登录一次。
 
-在 Nuphos 中退出 Oh My Pi，会删除这个主文件夹里它的数据库。这个数据库存放所有登录，也存放部分设置、用量计数与缓存。存放在 Oh My Pi 配置文件中的设置会保留，会话也会保留。
+在 Nuphos 中退出 Oh My Pi 登录，会删除这个主文件夹里它的数据库。这个数据库存放所有登录，也存放部分设置、用量计数与缓存。存放在 Oh My Pi 配置文件中的设置会保留，会话也会保留。
 
 ## 模型、用量与限制
 
@@ -72,11 +72,11 @@ Oh My Pi 可以用 **Anthropic、OpenAI、Google Gemini、OpenRouter、DeepSeek�
 - **无独立 Docker 镜像：** 请在笔记本电脑、Nuphos 提供的电脑，或运行 `nuphos agent` 的服务器上运行 Oh My Pi。
 - **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 Oh My Pi 用量耗尽或离线时自动接手。
 
-## 故障排除
+## 故障排查
 
 <AccordionGroup>
   <Accordion title="Nuphos 提示这台电脑上的 Nuphos 太旧，无法添加 Oh My Pi">
-    运行 Oh My Pi 的电脑需要 Nuphos Desktop 0.178.1 或更新版本，或 Nuphos CLI 0.41.5 或更新版本。请在该电脑上更新 Nuphos 后，再重新添加 Oh My Pi。
+    运行 Oh My Pi 的电脑需要 Nuphos Desktop 0.181.5 或更新版本，或 Nuphos CLI 0.41.14 或更新版本。请在该电脑上更新 Nuphos 后，再重新添加 Oh My Pi。
   </Accordion>
   <Accordion title="Oh My Pi 没有沿用我的终端登录">
     这是预期行为。Nuphos 不会沿用你终端 `~/.omp/agent` 里的登录，请在 Nuphos 中登录一次。
