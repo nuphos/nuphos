@@ -27,14 +27,16 @@ const MEMBER = 'member-1'
 
 let installations: () => Response
 
-/** What the handouts noted, as [conversation, accounts]; `noteFails` breaks the write. */
-let noted: [string, string[]][] = []
+/** What the handouts noted, as [conversation, account]; `noteFails` breaks the write. */
+let noted: [string, string][] = []
 let noteFails = false
 
 useHeldAccounts({
-  noteHeld: async (sessionId, accounts) => {
+  handOut: async (sessionId, given) => {
     if (noteFails) throw new Error('write failed')
-    noted.push([sessionId, accounts])
+    noted.push([sessionId, given.account])
+
+    return given
   },
 })
 useGithubHttp({
@@ -122,7 +124,7 @@ describe('GET /github-installations/:id/token for a member with a Personal Crede
       token: 'ghu_member',
       actor: { kind: 'personal', login: 'octocat' },
     })
-    expect(noted).toEqual([['conv-1', [accountKeyOf(stored as never)]]])
+    expect(noted).toEqual([['conv-1', accountKeyOf(stored as never)]])
   })
 
   test('hands out nothing when the account cannot be noted', async () => {

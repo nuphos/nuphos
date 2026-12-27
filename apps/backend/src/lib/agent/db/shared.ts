@@ -128,8 +128,8 @@ export type AgentConversation = ConversationTaskState & {
   // Native Mongo parent reference. Legacy vendor fields stay stored but unused.
   conversationTraceParent?: string
   credentialAccess?: AgentCredentialAccess
-  // Keys of the personal accounts it could ever use (accountKeyOf). Only grows; absent = not recorded.
-  personalHeld?: { v: 1; accounts: string[]; unknown?: true }
+  // Keys of the personal accounts it was given (accountKeyOf). Only grows, never sent to clients; absent = not recorded.
+  personalHeld?: { v: 1; accounts: string[] }
   // Execution runtime is chosen once when the conversation is created and is
   // changed only by an explicit move. Team settings are defaults for NEW conversations;
   // they must never migrate an existing conversation between agent engines.

@@ -7,7 +7,6 @@ import { waitPastSessionCutoffs } from '@/lib/internal-token/revocation'
 import { selectedPersonalMcpServers } from '@/lib/mcp/personal-proxy'
 import { selectedConversationMcpServers } from '@/lib/mcp/session-servers'
 import { logEvent } from '@/lib/observability'
-import { noteUsableAccounts } from '@/lib/personal-credentials/held'
 import type { PreviewSessionAccess } from '@/lib/mcp/session-servers'
 
 import { listSelectedCredentials } from './credential-listing'
@@ -143,13 +142,6 @@ export async function previewSessionAccess(
   if (!base || !userId) return { mcpServers: [], notices: [] }
   const mount = `${base.endsWith('/') ? base.slice(0, -1) : base}/agent-sessions/${conversationId}/teams/${teamId}`
 
-  await noteUsableAccounts({
-    sessionId: conversationId,
-    teamId,
-    actorUserId: userId,
-    ownerUserId: conversationOwnerUserId,
-    humanTurn: options?.humanTurn,
-  })
   // Cutoffs only move up, so a token minted in the second the session was
   // archived would stay revoked: mint past it. Best effort, it only costs a turn.
   await waitPastSessionCutoffs([conversationId]).catch(() => undefined)

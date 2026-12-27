@@ -55,7 +55,7 @@ useDb({
     },
   }),
 })
-useHeldAccounts({ noteHeld: async () => {} })
+useHeldAccounts({ handOut: async (_sessionId, given) => given })
 
 // The roles in team-1, which a test may change; the admin-only filter itself is the real one.
 const roles = new Map<string, NuphosTeamRole>()

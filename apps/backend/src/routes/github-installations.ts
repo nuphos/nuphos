@@ -20,7 +20,7 @@ import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
 import { parseObjectId } from '@/lib/objectid'
 import { personalCredentialSubjectFor, personalGithubToken } from '@/lib/personal-credentials'
-import { noteHeld } from '@/lib/personal-credentials/held'
+import { handOut } from '@/lib/personal-credentials/held'
 import { zv } from '@/lib/validate'
 import {
   disconnectBinding,
@@ -225,9 +225,8 @@ installationRouter.handle(
         c.req.header('Authorization'),
         c.req.query('identity'),
       )
-      const personal = subject ? await personalGithubToken(subject.userId, installationId) : null
-
-      if (subject && personal) await noteHeld(subject.sessionId, [personal.account])
+      const own = subject ? await personalGithubToken(subject.userId, installationId) : null
+      const personal = subject && own ? await handOut(subject.sessionId, own) : null
       const { token, expiresAt } = personal ?? (await getInstallationToken(installationId))
 
       // Conversation auth sets userId to the current actor, not the runtime owner.

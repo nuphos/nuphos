@@ -30,12 +30,14 @@ const BROKEN: EncryptedSecret = {
 type Doc = Record<string, unknown>
 const rows: Doc[] = []
 
-/** What the proxy noted, as [conversation, accounts]. */
-const noted: [string, string[]][] = []
+/** What the proxy noted, as [conversation, account]. */
+const noted: [string, string][] = []
 
 useHeldAccounts({
-  noteHeld: async (sessionId, accounts) => {
-    noted.push([sessionId, accounts])
+  handOut: async (sessionId, given) => {
+    noted.push([sessionId, given.account])
+
+    return given
   },
 })
 useDb({
@@ -393,7 +395,7 @@ describe('createTeamMcpProxyHandler', () => {
     })
 
     expect(okRes.status).toBe(200)
-    expect(noted.map(([, accounts]) => accounts)).toEqual([['acct']])
+    expect(noted.map(([, account]) => account)).toEqual(['acct'])
     expect(seenActor).toBe('admin-1')
     expect(seenAuth).toBe('Bearer actor-personal-token')
 

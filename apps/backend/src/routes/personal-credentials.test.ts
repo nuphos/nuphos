@@ -25,7 +25,7 @@ import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Next } from 'hono'
 
 // Revocation has its own suite; these tokens are never revoked.
-useHeldAccounts({ noteHeld: async () => {} })
+useHeldAccounts({ handOut: async (_sessionId, given) => given })
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
 
 type Doc = Record<string, unknown>

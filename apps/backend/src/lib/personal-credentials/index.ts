@@ -1,4 +1,5 @@
-// A member's own GitHub / Linear / Google grant: connect, list, disconnect (handout: ./handout).
+// Personal Credentials: a member's own GitHub / Linear / Google grant. Connect,
+// list and disconnect live here; the agent-facing handout is in ./handout.
 import { createHash, randomBytes } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'

@@ -31,7 +31,7 @@ export type PersonalToken = {
   token: string
   expiresAt: Date | null
   login: string
-  /** The account's key, for `noteHeld`. */
+  /** The account's key, for `handOut`. */
   account: string
 }
 

@@ -3,13 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
-
 import { previewSessionPrincipalChanged } from './agent-chat-runtime'
 import { previewSessionAccess } from './credentials-mcp'
 import { personalCredentialSubject } from './mcp-token'
-
-useHeldAccounts({ noteUsableAccounts: async () => {} })
 
 // The runtime image derives each turn's HOME from this env. Imported by path:
 // it ships with the runtime, not the backend.

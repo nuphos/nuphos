@@ -19,12 +19,14 @@ import type { EncryptedSecret } from '@/lib/byos/secrets'
 // the real router and the real handout, so a path with no route here (the 404 of
 // #6107) fails them. Only the stores and the team-member lookup are doubled.
 
-/** What the handouts noted, as [conversation, accounts]. */
-let noted: [string, string[]][] = []
+/** What the handouts noted, as [conversation, account]. */
+let noted: [string, string][] = []
 
 useHeldAccounts({
-  noteHeld: async (sessionId, accounts) => {
-    noted.push([sessionId, accounts])
+  handOut: async (sessionId, given) => {
+    noted.push([sessionId, given.account])
+
+    return given
   },
 })
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
@@ -127,7 +129,7 @@ describe('Personal credentials on the agent-session mount', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ token: 'owner-gh', login: 'owner-github' })
-    expect(noted).toEqual([['conv-1', [accountKeyOf(saved[0] as never)]]])
+    expect(noted).toEqual([['conv-1', accountKeyOf(saved[0] as never)]])
   })
 
   test('an All selection stored before the credential was connected still reaches it', async () => {

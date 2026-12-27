@@ -25,14 +25,16 @@ import type { Context, Next } from 'hono'
 
 // Gmail and Google Drive through Nuphos's Composio project, for teams without
 // their own Google OAuth client. Composio's API is mocked: no key is used.
-/** What the handouts noted, as [conversation, accounts]; `noteFails` breaks the write. */
-let noted: [string, string[]][] = []
+/** What the handouts noted, as [conversation, account]; `noteFails` breaks the write. */
+let noted: [string, string][] = []
 let noteFails = false
 
 useHeldAccounts({
-  noteHeld: async (sessionId, accounts) => {
+  handOut: async (sessionId, given) => {
     if (noteFails) throw new Error('write failed')
-    noted.push([sessionId, accounts])
+    noted.push([sessionId, given.account])
+
+    return given
   },
 })
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
@@ -551,7 +553,7 @@ describe('agents running tools through Composio', () => {
         },
       },
     ])
-    expect(noted).toEqual([['conv-1', [accountKeyOf(saved[0] as never)]]])
+    expect(noted).toEqual([['conv-1', accountKeyOf(saved[0] as never)]])
   })
 
   test('runs nothing when the account cannot be noted', async () => {
