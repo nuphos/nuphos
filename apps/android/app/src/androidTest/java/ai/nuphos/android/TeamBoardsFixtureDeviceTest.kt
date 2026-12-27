@@ -130,6 +130,7 @@ class TeamBoardsFixtureDeviceTest {
         bitmap.recycle()
     }
 
+    /** The open Board's WebView, found in the resumed activity's views. */
     private fun webView(): WebView = compose.runOnUiThread {
         fun all(view: View): Sequence<View> = sequenceOf(view) +
             ((view as? ViewGroup)?.let { group -> (0 until group.childCount).asSequence().flatMap { all(group.getChildAt(it)) } } ?: emptySequence())
@@ -367,14 +368,6 @@ class TeamBoardsFixtureDeviceTest {
         waitTag("boards.detail.error")
         compose.onNodeWithText(inst.targetContext.getString(R.string.boards_deleted)).assertIsDisplayed()
         assertTrue(!has("boards.detail.retry"))
-    }
-
-    /** The open Board's WebView, found in the resumed activity's views. */
-    private fun webView(): WebView = compose.runOnUiThread {
-        fun all(view: View): Sequence<View> = sequenceOf(view) +
-            ((view as? ViewGroup)?.let { group -> (0 until group.childCount).asSequence().flatMap { all(group.getChildAt(it)) } } ?: emptySequence())
-        val root = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single().window.decorView
-        all(root).filterIsInstance<WebView>().single()
     }
 
     @Test fun tappingTheTitleScrollsALongBoardBackToItsTop() {
