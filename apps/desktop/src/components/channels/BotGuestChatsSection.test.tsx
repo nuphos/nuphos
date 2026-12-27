@@ -22,6 +22,16 @@ mock.module('../../lib/query/team', () => ({
   }),
 }))
 
+// A Bot's face loads from the app; the dialog only has to hand it the face and tint (#7293).
+void mock.module('../agent/AgentAvatar', () => ({
+  AgentAvatar: (props: { agentId: string; avatar?: string; avatarBackground?: string }) =>
+    createElement('span', {
+      'data-agent-avatar': props.agentId,
+      'data-face': props.avatar,
+      'data-tint': props.avatarBackground,
+    }),
+}))
+
 const dom = new Window()
 const browser: Record<string, unknown> = {
   window: dom,
@@ -235,4 +245,97 @@ test('keeps a long unbroken path inside its bubble in the read-only dialog', asy
   // or the path pushes the bubble out of the dialog on the side it is aligned to.
   assert.ok(bubble?.classList.contains('max-w-full'))
   assert.ok(bubble?.parentElement?.classList.contains('min-w-0'))
+})
+
+/** Opens a chat whose messages are these, waits until the last one shows, and returns its dialog. */
+async function openWith(list: BotGuestMessage[]) {
+  chats = [chatAt(0)]
+  messages = list
+  const container = await mount()
+  const row = [...container.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('Room 0'),
+  )
+
+  assert.ok(row)
+  await act(async () => {
+    row.click()
+  })
+  const last = list.at(-1)?.text ?? ''
+
+  for (
+    let attempt = 0;
+    attempt < 100 && !dom.document.body.textContent?.includes(last);
+    attempt++
+  ) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    })
+  }
+  // Dialogs earlier tests opened stay in the document; this one holds the last message.
+  const dialog = [...dom.document.querySelectorAll('[role="dialog"]')].findLast((node) =>
+    node.textContent?.includes(last),
+  )
+
+  assert.ok(dialog)
+
+  return dialog
+}
+
+const local = (date: number, hour: number) => new Date(2026, 0, date, hour).toISOString()
+
+/** A day in January 2026 as the dialog's date line reads it, spelled out here rather than imported. */
+const day = (date: number) =>
+  new Date(2026, 0, date).toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(new Date().getFullYear() === 2026 ? {} : { year: 'numeric' }),
+  })
+
+test('shows each sender’s photo or Bot face in the read-only dialog (#7293)', async () => {
+  const dialog = await openWith([
+    {
+      index: 0,
+      text: 'Can you sum up the interviews?',
+      sentAt: local(5, 9),
+      sender: {
+        id: 'u1',
+        type: 'user',
+        name: 'Alice',
+        avatarURL: 'https://lh3.googleusercontent.com/a/alice',
+      },
+    },
+    {
+      index: 1,
+      text: 'Done, five points.',
+      sentAt: local(5, 10),
+      sender: {
+        id: 'bot',
+        type: 'agent',
+        name: 'Nova',
+        avatar: '09-frida',
+        avatarBackground: 'sky',
+      },
+    },
+  ])
+
+  assert.ok(dialog.querySelector('img[src="https://lh3.googleusercontent.com/a/alice"]'))
+  const face = dialog.querySelector('[data-agent-avatar="bot"]')
+
+  assert.equal(face?.getAttribute('data-face'), '09-frida')
+  assert.equal(face?.getAttribute('data-tint'), 'sky')
+})
+
+test('puts the date above the first post of each day in the read-only dialog (#7293)', async () => {
+  const dialog = await openWith([
+    { index: 0, text: 'Monday one', sentAt: local(5, 9), sender: null },
+    { index: 1, text: 'Monday two', sentAt: local(5, 17), sender: null },
+    { index: 2, text: 'No time', sentAt: null, sender: null },
+    { index: 3, text: 'Tuesday one', sentAt: local(6, 8), sender: null },
+  ])
+  const lines = [...dialog.querySelectorAll('div')]
+    .filter((node) => node.classList.contains('text-center'))
+    .map((node) => node.textContent)
+
+  assert.deepEqual(lines, [day(5), day(6)])
 })

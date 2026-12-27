@@ -18,7 +18,7 @@ import {
 import { watchPreviewTurnPauses } from '@/lib/claude-code-preview/preview-turn-pause'
 import { fallBackAfterFailure } from '@/lib/claude-code-preview/runtime-fallback'
 import { noteOutdated, queuedRefusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
-import { steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
+import { recordedReceipt, steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { createTurnDiagnostics } from '@/lib/claude-code-preview/turn-diagnostics'
 import { RunHandoff } from '@/lib/lifecycle'
 import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
@@ -172,8 +172,8 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
           orderedParts.appendSteering(placed)
           state.personJoined()
-          void takeSteerSender(sessionId, update.id).then((metadata) => {
-            const receipt = { ...placed, ...(metadata ? { metadata } : {}) }
+          void takeSteerSender(sessionId, update.id).then((recorded) => {
+            const receipt = recordedReceipt(placed, recorded)
 
             orderedParts.appendSteering(receipt)
             state.emit({ type: 'data-steering', data: receipt })

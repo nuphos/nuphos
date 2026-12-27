@@ -31,6 +31,7 @@ useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }) as never,
 })
 useAgentDb({
+  getConversationBySessionId: async () => null,
   getReadableConversation: async (id, _viewer, team) =>
     id === 'bot' && team === TEAM ? conversation : null,
 })

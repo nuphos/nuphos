@@ -62,20 +62,37 @@ function uploadGroupId(id: string): string | undefined {
  */
 export function steeringReceipt(id: string, text: string): SteeringReceipt {
   const receipt = { id, text }
-  const groupId = uploadGroupId(id)
   const names = (text.split('\n\n').at(-1) ?? '')
     .split('\n')
     .map((line) => ATTACHED_LINE.exec(line)?.[1])
 
-  if (!groupId || names.some((name) => name === undefined)) return receipt
+  if (names.some((name) => name === undefined)) return receipt
+  const upload = steeringUpload(id, names as string[])
+
+  return upload ? { ...receipt, upload } : receipt
+}
+
+/** An echoed receipt with what was recorded when it was sent: sender, files and text. */
+export function recordedReceipt(
+  placed: SteeringReceipt,
+  sent: { metadata?: MessageMetadata; fileNames?: string[]; text?: string },
+): SteeringReceipt {
+  const { metadata, fileNames = [], text = placed.text } = sent
+  const upload = placed.upload ?? steeringUpload(placed.id, fileNames)
+
+  return { ...placed, text, ...(upload ? { upload } : {}), ...(metadata ? { metadata } : {}) }
+}
+
+/** The files of a steer as its receipt shows them, under the upload group its id names. */
+export function steeringUpload(id: string, fileNames: string[]): SteeringUpload | undefined {
+  const groupId = uploadGroupId(id)
+
+  if (!groupId || !fileNames.length) return undefined
 
   return {
-    ...receipt,
-    upload: {
-      type: 'transfer-upload',
-      groupId,
-      status: 'ready',
-      files: (names as string[]).map((fileName) => ({ fileName, size: null, status: 'ready' })),
-    },
+    type: 'transfer-upload',
+    groupId,
+    status: 'ready',
+    files: fileNames.map((fileName) => ({ fileName, size: null, status: 'ready' })),
   }
 }

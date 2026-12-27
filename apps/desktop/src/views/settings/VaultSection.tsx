@@ -59,7 +59,7 @@ export function VaultSection({ userId }: { userId: string }) {
 }
 
 /** Adding this computer, or the fingerprint it shows while it waits for approval. */
-function ThisComputer({
+export function ThisComputer({
   userId,
   mine,
   first,

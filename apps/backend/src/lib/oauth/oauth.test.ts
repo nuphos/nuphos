@@ -104,6 +104,7 @@ describe('access token', () => {
       clientId: 'mcp_abc',
       resource,
       issuer: base,
+      approvedAt: new Date(),
       ttlSec: 3600,
     })
     const claims = verifyAccessToken(token, resource, base)
@@ -120,6 +121,7 @@ describe('access token', () => {
       clientId: 'mcp_abc',
       resource,
       issuer: base,
+      approvedAt: new Date(),
       ttlSec: 3600,
     })
 
@@ -133,6 +135,7 @@ describe('access token', () => {
       clientId: 'mcp_abc',
       resource,
       issuer: 'https://other-issuer.test',
+      approvedAt: new Date(),
       ttlSec: 3600,
     })
 
@@ -146,6 +149,7 @@ describe('access token', () => {
       clientId: 'mcp_abc',
       resource,
       issuer: base,
+      approvedAt: new Date(),
       ttlSec: -1,
     })
 
@@ -156,6 +160,7 @@ describe('access token', () => {
       clientId: 'mcp_abc',
       resource,
       issuer: base,
+      approvedAt: new Date(),
       ttlSec: 3600,
     })
     const tampered = good.slice(0, -2) + (good.endsWith('a') ? 'bb' : 'aa')
