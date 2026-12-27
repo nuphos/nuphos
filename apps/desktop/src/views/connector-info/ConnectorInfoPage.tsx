@@ -239,11 +239,13 @@ export function ConnectorInfoPage({
                   <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        connection.attention || connection.statusTone === 'warning'
-                          ? 'bg-warning'
-                          : connection.statusTone === 'neutral'
-                            ? 'bg-line-control'
-                            : 'bg-status-success'
+                        connection.attention
+                          ? 'bg-status-attention'
+                          : connection.statusTone === 'warning'
+                            ? 'bg-warning'
+                            : connection.statusTone === 'neutral'
+                              ? 'bg-line-control'
+                              : 'bg-status-success'
                       }`}
                     />
                     {connection.attention ?? connection.statusLabel ?? t('Connected')}

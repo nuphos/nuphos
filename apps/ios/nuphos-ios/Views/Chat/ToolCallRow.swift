@@ -80,7 +80,7 @@ struct ToolCallRow: View {
     private var tint: Color {
         switch part.state {
         case .inputStreaming, .inputAvailable, .approvalResponded: .blue
-        case .approvalRequested: .orange
+        case .approvalRequested: Theme.attention
         case .outputAvailable: .green
         case .outputError: .red
         case .outputDenied: Theme.muted
@@ -160,7 +160,7 @@ struct ApprovalActions: View {
             }
         }
         .padding(12)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.attention.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

@@ -48,7 +48,7 @@ function InstalledConnector({
           <IntegrationPlatformIcon provider={row.provider} size={20} />
         </span>
         {attention && (
-          <span className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-warning" />
+          <span className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-status-attention" />
         )}
         {rows.length > 1 && (
           <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-line-control px-1 text-[9px] font-medium leading-none text-secondary shadow-sm">

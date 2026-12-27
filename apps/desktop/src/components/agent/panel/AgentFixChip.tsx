@@ -20,7 +20,13 @@ export function AgentFixChip({ fix, fixes }: { fix: AgentFix; fixes: PickerFixes
   if (!label) return null
   if (fixes.busy(fix) && !ask)
     return (
-      <span className={clsx(CHIP, 'border-warning/30 bg-warning/10 text-warning')} role="status">
+      <span
+        className={clsx(
+          CHIP,
+          'border-status-attention/30 bg-status-attention/10 text-status-attention',
+        )}
+        role="status"
+      >
         <Loader2 aria-hidden className="h-2.5 w-2.5 animate-spin motion-reduce:animate-none" />
         {t('Checking…')}
       </span>
@@ -31,7 +37,7 @@ export function AgentFixChip({ fix, fixes }: { fix: AgentFix; fixes: PickerFixes
       type="button"
       className={clsx(
         CHIP,
-        'cursor-pointer border-warning/40 bg-warning/10 text-warning transition-colors hover:bg-warning/20',
+        'cursor-pointer border-status-attention/40 bg-status-attention/[0.08] text-status-attention transition-colors hover:bg-status-attention/10',
       )}
       // Inside a menu item: the fix neither picks this agent nor lets the item act on its own.
       onPointerDown={(event) => event.stopPropagation()}

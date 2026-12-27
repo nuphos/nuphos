@@ -45,7 +45,10 @@ export function SetupScreen({
 const PILL: Record<LocalAgentStatus, { label: string; className: string }> = {
   unavailable: { label: t('Unavailable'), className: 'bg-surface-sunken text-tertiary' },
   ready: { label: t('Ready'), className: 'bg-success/15 text-success' },
-  'signed-out': { label: t('Not signed in'), className: 'bg-warning/15 text-warning' },
+  'signed-out': {
+    label: t('Not signed in'),
+    className: 'bg-status-attention/10 text-status-attention',
+  },
   unknown: { label: t('Unknown'), className: 'bg-surface-sunken text-secondary' },
   missing: { label: t('Not installed'), className: 'bg-surface-sunken text-tertiary' },
   found: { label: t('Installed'), className: 'bg-surface-sunken text-secondary' },

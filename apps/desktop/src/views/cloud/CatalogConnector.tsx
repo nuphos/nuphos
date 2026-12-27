@@ -73,7 +73,7 @@ export function CatalogConnector({
                 <span
                   className={clsx(
                     'h-1.5 w-1.5 flex-none rounded-full',
-                    connectedSummary.attention ? 'bg-warning' : 'bg-success',
+                    connectedSummary.attention ? 'bg-status-attention' : 'bg-success',
                   )}
                 />
               </Tooltip>
