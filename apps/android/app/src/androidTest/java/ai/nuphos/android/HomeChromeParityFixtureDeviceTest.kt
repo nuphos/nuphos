@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.ConnectorApi
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.NuphosUser
@@ -9,6 +10,7 @@ import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.PlansStore
+import ai.nuphos.android.session.WhatsNew
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalConnectorsStore
@@ -349,5 +351,43 @@ class HomeChromeParityFixtureDeviceTest {
             SemanticsProperties.ContentDescription,
             listOf(app.getString(R.string.shell_tasks_badge, 1)),
         ))
+    }
+
+    /** The avatar and Account's What's New row share one dot, which opening the list clears. Nuphos Cloud only. */
+    @Test fun whatsNewDotLeadsFromTheAvatarToTheListAndSelfHostedHasNone() {
+        val preferences = app.getSharedPreferences("home-chrome-whats-new", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val feed = listOf("Share a Bot with your team", "Boards your whole team can edit", "Talk to a Bot").joinToString(",", """{"version":1,"entries":[""", "]}") {
+            val slug = it.lowercase().replace(' ', '-')
+            """{"slug":"$slug","title":"$it","summary":"What changed, on which apps, and how to try it.","date":"2026-12-20","url":"https://nuphos.ai/changelog/$slug"}"""
+        }
+        val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
+        val saved = field.get(app)
+        val store = WhatsNew(preferences, download = { feed })
+        field.set(app, lazyOf(store))
+        try {
+            mount()
+            val announced = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.home_toolbar_account_new))
+            compose.waitUntil(8_000) { store.unread }
+            compose.onNodeWithTag("home-account").assert(announced)
+            compose.onNodeWithTag("home-account-unread").assertIsDisplayed()
+            capture("whats-new-home")
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+            compose.onNodeWithTag("home-account").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-sheet-title").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("account-whats-new").assertDoesNotExist()
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
+            compose.onNodeWithTag("account-whats-new").assertIsDisplayed()
+            capture("whats-new-account")
+            compose.onNodeWithTag("account-whats-new").performClick()
+            compose.waitUntil(8_000) { !store.unread }
+            compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
+            capture("whats-new-list")
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+        } finally {
+            field.set(app, saved)
+        }
     }
 }

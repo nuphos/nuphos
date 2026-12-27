@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,12 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     var showingTeam by remember(auth.generation, teamId) { mutableStateOf(false) }
     var showingMembers by remember(auth.generation, teamId) { mutableStateOf(false) }
     var appIcon by remember(user.id) { mutableStateOf(false) }
+    var showingWhatsNew by remember(auth.generation) { mutableStateOf(false) }
+    var article by remember(auth.generation) { mutableStateOf<String?>(null) }
+    val whatsNew = (context.applicationContext as NuphosApplication).whatsNew
+    // News about Nuphos Cloud and its apps; a self-hosted server never asks nuphos.ai for it.
+    val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
+    if (offersWhatsNew) LaunchedEffect(whatsNew) { whatsNew.refresh() }
     var edit by remember(user.id) { mutableStateOf(false) }
     var deletion by remember(user.id) { mutableStateOf(false) }
     var devices by remember(user.id) { mutableStateOf(false) }
@@ -83,6 +90,12 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     AccountSheet({ closeMembers(); onDismiss() }) { close ->
         PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
             ProfileContent(
+                whatsNew = if (offersWhatsNew) ({
+                    val title = stringResource(R.string.whats_new_title)
+                    ProfileAction(title, disclosure = true, icon = R.drawable.composer_lucide_sparkles, unread = whatsNew.unread,
+                        spokenLabel = if (whatsNew.unread) stringResource(R.string.whats_new_unread) else title,
+                        onClick = { showingWhatsNew = true }, modifier = Modifier.testTag("account-whats-new"))
+                }) else null,
                 canWithdraw = auth.aiAllowed,
                 consentBusy = auth.consentBusy,
                 consentError = auth.consentError,
@@ -145,6 +158,10 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
                     }
                 }) else null,
             )
+        }
+        if (showingWhatsNew && offersWhatsNew) {
+            ai.nuphos.android.ui.whatsnew.WhatsNewPage(whatsNew, onBack = { showingWhatsNew = false }, onOpen = { article = it.url })
+            article?.let { ai.nuphos.android.ui.whatsnew.ChangelogArticlePage(it, onBack = { article = null }) }
         }
         if (showingConnectors && showIntegrations && auth.aiAllowed) {
             val connectors = ai.nuphos.android.ui.connectors.rememberConnectorsNavigation()
@@ -216,6 +233,7 @@ internal fun ProfileContent(
     accounts: (@Composable () -> Unit)? = null,
     appearanceSettings: (@Composable () -> Unit)? = null,
     integrations: (@Composable () -> Unit)? = null,
+    whatsNew: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier
@@ -224,11 +242,12 @@ internal fun ProfileContent(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Same order as iOS ProfileSheet: team, accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
+        // Same order as iOS ProfileSheet: what's new, team, accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
+            if (whatsNew != null) Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) { whatsNew() }
             if (teamSection != null) ProfileGroup(stringResource(R.string.profile_workspace)) { teamSection() }
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
@@ -333,6 +352,9 @@ private fun ProfileAction(
     modifier: Modifier = Modifier,
     /** In place of [icon]: a 24dp mark, such as a team's avatar, whose label lines up with the icon rows'. */
     leading: (@Composable () -> Unit)? = null,
+    unread: Boolean = false,
+    /** What a screen reader says for [label], which the dot of [unread] alone doesn't. */
+    spokenLabel: String = label,
     onClick: () -> Unit,
 ) {
     TextButton(
@@ -352,12 +374,14 @@ private fun ProfileAction(
                 modifier = Modifier.padding(start = 4.dp, end = 20.dp).size(16.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Text(label, style = MaterialTheme.typography.bodyLarge,
+                    modifier = if (spokenLabel == label) Modifier else Modifier.semantics { contentDescription = spokenLabel })
                 subtitle?.takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
+            if (unread) ai.nuphos.android.ui.whatsnew.UnreadDot(Modifier.padding(start = 8.dp).testTag("profile-unread-$label"))
             if (disclosure) Icon(
                 painterResource(R.drawable.chats_lucide_chevron_right),
                 contentDescription = null,
