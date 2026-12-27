@@ -48,7 +48,7 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // until it is listed in the exception.
   [
     /^(POST|PUT|PATCH|DELETE)$/,
-    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
+    /^\/teams\/[^/]+\/(runtime-fallbacks|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
@@ -57,6 +57,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+  // So is handing back a browser the person took over: it tells the agent they are done there.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/browser\/hand-back\/?$/],
   // So is a permission change an agent proposed: approving or rejecting it is the person's call.
   [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
   // So is what a conversation may use, which also answers a credential ask.
@@ -96,7 +98,7 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // there, and disconnecting it deletes what it held: a team admin's call, in the app. A
   // conversation still manages its team's Slack channels through its own scoped routes.
   [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
-  [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/lark\/mappings(\/[^/]+)?\/?$/],
+  [/^(PUT|DELETE)$/, /^\/lark\/mappings(\/[^/]+)?\/?$/],
   // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
   [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]
@@ -109,6 +111,9 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
 const RUN_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/agent\/conversations\/[^/]+\/messages\/[^/]+\/reactions(\/|$)/],
 ]
+
+/** Every rule above, for the test that checks each one against the served routes. */
+export const TOKEN_RULES = { SESSION_ONLY, AGENT_DENIED, RUN_DENIED }
 
 /** All a Bot's token may do: read and post in a channel (its Bot's: `routes-channels-bot`). */
 const BOT_ONLY = /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/

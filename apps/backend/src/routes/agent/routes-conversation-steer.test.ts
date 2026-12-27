@@ -26,6 +26,8 @@ let waiting: Record<string, unknown>[] = []
 const removed: string[] = []
 let refuse = false
 let fromAgent = false
+let encryption: { state: 'on' } | undefined
+const forwarded: string[] = []
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 const pulled: unknown[] = []
 
@@ -48,6 +50,7 @@ useSessionExecutionState({
   conversationExecutionState: async () => ({ state: 'active', actions: { steer: true } }),
   steerConversationRuntime: async (_conversation, steer) => {
     if (refuse) throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+    forwarded.push(steer.text)
 
     return steer.text
   },
@@ -66,6 +69,7 @@ useDb({
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
         inputRequests: [{ id: filter['inputRequests.id'], question: 'Q' }],
+        encryption,
       }),
       updateOne: async (_filter: unknown, update: { $pull?: { inputRequests?: unknown } }) => {
         pulled.push(update.$pull?.inputRequests)
@@ -90,6 +94,8 @@ beforeEach(() => {
   removed.length = 0
   refuse = false
   fromAgent = false
+  encryption = undefined
+  forwarded.length = 0
   events = []
 })
 
@@ -173,4 +179,17 @@ test('a refused steer and an agent’s steer are not captured', async () => {
   fromAgent = true
   expect((await steer({ text: 'also this' })).status).toBe(200)
   expect(events).toEqual([])
+})
+
+test('an end-to-end encrypted team takes a steer only with sealed text', async () => {
+  encryption = { state: 'on' }
+  const res = await steer({ text: 'also this' })
+
+  expect(res.status).toBe(409)
+  expect(await res.json()).toMatchObject({ error: { code: 'team_end_to_end_encrypted' } })
+  expect(forwarded).toEqual([])
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+
+  expect((await steer({ text: sealed })).status).toBe(200)
+  expect(forwarded).toEqual([sealed])
 })

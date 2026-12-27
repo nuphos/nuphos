@@ -18,6 +18,7 @@ import * as grants from '@/lib/byos/connector-grants'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
@@ -32,6 +33,8 @@ const conversation = { sessionId: 'shared-control', userId: 'owner', teamId, par
 
 let agentToken: { id: string; kind: 'agent'; name: string } | undefined
 
+// No team record, so the team is not end-to-end encrypted.
+useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useIdentity({
   authenticateToken: async () => ({
     user: { id: me },

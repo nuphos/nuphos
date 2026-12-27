@@ -559,7 +559,7 @@ export const teamsPolicies = {
   'teams.runtimeDesktop.runtime.create': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.runtimeDesktop.runtime.get': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.runtimeFallbacks.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'teams.runtimeFallbacks.put': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.runtimeFallbacks.put': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.runtimeTerminal.get': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.secureframeIntegrations.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical', panel: 'canonical' } },
   'teams.secureframeIntegrations.create': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
