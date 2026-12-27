@@ -10,8 +10,8 @@ export class OpenAbRpcError extends Error {
     readonly code?: number,
     readonly adapter?: AcpAdapterError,
     /**
-     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes before
-     * v0.1.121 send none: delete the text matches that back it up once they are unsupported.
+     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes up to
+     * v0.1.123 send none: delete the text matches that back it up once they are unsupported.
      */
     readonly kind?: string,
   ) {
