@@ -63,7 +63,7 @@ import java.io.File
 
 /**
  * The Team key page on a real device against an in-memory backend, with the phone's real Vault key.
- * That key needs a screen lock: with a PIN of 1234 every test runs, without one only the first does.
+ * That key needs a screen lock: with a PIN of 1234 every test runs, without one only those that never unlock it do.
  *
  * [aRealBackendAndTheDesktopVaultCodeAgree] needs `scripts/e2e/android-team-key-stack.ts` instead: a build with
  * `-PnuphosDebugApiBaseUrl` on that backend, `adb reverse` for its port, and its `team-key.json` as the arguments
@@ -269,6 +269,21 @@ class TeamKeyFixtureDeviceTest {
         awaitText(str(R.string.team_key_none_admin))
         compose.onNodeWithText(str(R.string.team_key_request)).assertDoesNotExist()
         shot("0-no-key")
+    }
+
+    @Test fun thisPhoneShowsTheFingerprintOfTheKeyItHolds() {
+        val held = VaultCrypto.generateDeviceKey().publicKey
+        val listed = VaultCrypto.generateDeviceKey().publicKey
+        VaultKeys(context, user.id).store("d-phone", VaultCrypto.b64(held), ByteArray(0))
+        phone = JSONObject().put("id", "d-phone").put("name", "Pixel").put("publicKey", VaultCrypto.b64(listed)).put("state", "enrolled")
+        put(recipient("phone", "Pixel", listed, "pending", user.id))
+        open("EDITOR")
+        awaitTag("team-key-phone:Waiting")
+        compose.onNodeWithText(VaultCrypto.fingerprint(held)).assertExists()
+        synchronized(this) { approvePhone() }
+        awaitTag("team-key-phone:Holds")
+        compose.onNodeWithText(VaultCrypto.fingerprint(held)).assertExists()
+        compose.onNodeWithText(VaultCrypto.fingerprint(listed)).assertDoesNotExist()
     }
 
     @Test fun thePhoneGetsTheKeyThenApprovesAnotherDevice() {
