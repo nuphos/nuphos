@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, test, setSystemTime } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useModels } from '@/lib/test/doubles/models'
@@ -161,3 +161,16 @@ test('a move after the reset is not counted', async () => {
 
   expect(events).toEqual([])
 })
+
+test.each([['2026-12-27T12:59:59.600Z'], ['2026-12-27T13:00:00.400Z']])(
+  'a reset read at %s is counted in the same hour',
+  async (until) => {
+    conversation.resetSuggestion = { runtimeId: 'b', at: new Date(), until: new Date(until) }
+    setSystemTime(new Date('2026-12-27T12:00:00Z'))
+    noteResetSwitch(conversation, 'b')
+    await Bun.sleep(5)
+    setSystemTime()
+
+    expect(events).toMatchObject([{ properties: { resets_at: '2026-12-27T13:00Z' } }])
+  },
+)

@@ -75,7 +75,8 @@ async function preferred(conversation: AgentConversation & { teamId: string; run
 }
 
 /** To the hour: providers that report seconds-to-reset jitter between readings. */
-const resetHour = (at: Date) => `${at.toISOString().slice(0, 13)}:00Z`
+const resetHour = (at: Date) =>
+  `${new Date(Math.round(at.getTime() / 3_600_000) * 3_600_000).toISOString().slice(0, 13)}:00Z`
 
 async function suggest(conversation: AgentConversation | null, userId: string): Promise<void> {
   // Only the owner can move it; one open suggestion per conversation.
@@ -86,8 +87,13 @@ async function suggest(conversation: AgentConversation | null, userId: string): 
   if (!found) return
   const at = new Date()
   const until = new Date(found.resetsAt)
+  // Not if it moved while this looked: the suggestion was for the agent it was on.
   const stored = await agentConversations().updateOne(
-    { sessionId: conversation.sessionId, 'resetSuggestion.until': { $not: { $gt: at } } },
+    {
+      sessionId: conversation.sessionId,
+      runtimeId: conversation.runtimeId,
+      'resetSuggestion.until': { $not: { $gt: at } },
+    },
     { $set: { resetSuggestion: { runtimeId: found.instance.id, at, until } } },
   )
 
