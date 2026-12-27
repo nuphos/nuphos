@@ -636,9 +636,10 @@ export function runShim({
   // the block away, so it leads the next prompt again.
   const pendingInstructions = new Map()
   const givenInstructions = new Map()
-  // The instructions the session's latest prompt led with, if any.
-  const ledInstructions = new Map()
   const contextUsed = new Map()
+  // What the session's latest prompt started from: the instructions it led with, if any, and
+  // the context size before it.
+  const promptStart = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
@@ -999,12 +1000,14 @@ export function runShim({
         sessionDirectories.get(promptSession),
         timings.get(promptSession)?.sentAt,
       ).then((forgotten) => {
-        // The instructions the prompt led with went with it. The empty context a refused turn
-        // reports is not a compaction, so nothing else has to lead the next prompt.
+        // The history is as it was before the prompt. The empty context a refused turn reports
+        // is no compaction, and must not hide the next one.
         if (forgotten) {
-          const text = ledInstructions.get(promptSession)
+          const { text, used } = promptStart.get(promptSession)
           if (text) pendingInstructions.set(promptSession, text)
           else pendingInstructions.delete(promptSession)
+          if (used === undefined) contextUsed.delete(promptSession)
+          else contextUsed.set(promptSession, used)
         }
         fromAgent(message)
       })
@@ -1438,7 +1441,7 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
-    ledInstructions.set(sessionId, text)
+    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
     send(
       text
         ? {
