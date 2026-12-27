@@ -325,7 +325,7 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
   }
 })
 
-test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {
+test('a Copilot shell command that reads like an MCP call gets the plain name of an unknown call', () => {
   const [tools] = given('nuphos-tools')
   // Copilot titles a command with its own text, in the update and in the request.
   const title = `${tools}-local_exec`
