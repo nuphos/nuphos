@@ -132,7 +132,7 @@ try {
     )
   check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
 
-  // While a shell runs, the list and the open chat show its command and output.
+  // While a shell runs, the list and the open chat show its command.
   const shellId = randomUUID()
   const running = as('POST', '/agent/chat', {
     id: shellId,
@@ -169,14 +169,20 @@ try {
   }))
     check(
       `the ${name} shows a running shell with its key redacted`,
-      text.includes('watch-deploy --token [REDACTED:github-token]') &&
-        text.includes('signed in with') &&
-        !text.includes(SHELL_KEY),
+      text.includes('watch-deploy --token [REDACTED:github-token]') && !text.includes(SHELL_KEY),
     )
   await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
     teamId: stack.teamId,
   })
-  check('its live stream never carries the key', !(await running).text.includes(SHELL_KEY))
+  const shellLive = (await running).text
+
+  check(
+    'its live stream shows the running shell output with its key redacted',
+    streamedText(shellLive, 'tool-output-delta').includes(
+      'signed in with\n[REDACTED:github-token]\nwatching',
+    ),
+  )
+  check('its live stream never carries the key', !shellLive.includes(SHELL_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)

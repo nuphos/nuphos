@@ -12,6 +12,7 @@ import ai.nuphos.android.ui.components.PageEmptyState
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.isLargeText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -752,7 +753,7 @@ internal fun ConversationRow(
                         Modifier.weight(1f).testTag("task-meta:${conversation.sessionId}"),
                         style = IosText.subheadline,
                         color = heading.copy(alpha = 0.52f),
-                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Int.MAX_VALUE else 1,
+                        maxLines = if (isLargeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (threads > 0) {

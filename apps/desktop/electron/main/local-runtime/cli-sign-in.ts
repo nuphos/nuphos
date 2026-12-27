@@ -3,6 +3,8 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
 import { findAgentCli } from './agent-cli.ts'
 import { agentCliEnv } from './config.ts'
 
@@ -32,8 +34,11 @@ export async function signInClaude(
       ? 'Sign Claude Code in for Nuphos (updates the Claude login used by your terminal):'
       : 'Sign Claude Code in for Nuphos (a separate sign-in from your own terminal):',
   )
+  const command = cmdShell(cliPath, ['auth', 'login', '--claudeai'])
+
   await new Promise((resolve) => {
-    spawn(cliPath, ['auth', 'login', '--claudeai'], {
+    spawn(command.file, command.args, {
+      shell: command.shell,
       env: agentCliEnv({ provider: 'claude-code', env: process.env, cliPath, agentHome }),
       stdio: 'inherit',
     })

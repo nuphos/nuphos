@@ -419,7 +419,7 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
                     return@markdownAnnotator true
                 }
             }
-            leadTarget(child, content, linkLead)?.let { appendInlineContent(LINK_LEAD + it, LINK_LEAD_TEXT) }
+            leadTarget(child, content, linkLead)?.let { appendInlineContent(LINK_LEAD + it, WORD_JOINER) }
             if (child.type != GFMTokenTypes.GFM_AUTOLINK) return@markdownAnnotator false
             val literal = child.getUnescapedTextInNode(content)
             val url = literal.take(bareUrlEnd(literal))
@@ -437,8 +437,8 @@ class LinkLead(val marks: (url: String, label: String) -> Boolean, val content: 
 
 private const val LINK_LEAD = "nuphos-link-lead:"
 
-/** A mark's place in the words: a word joiner, which TalkBack and a copy pass over, never the link's URL. */
-private const val LINK_LEAD_TEXT = "\u2060"
+/** No width, and no line break beside it. A mark's place in the words, which TalkBack and a copy pass over, never the link's URL. */
+internal const val WORD_JOINER = "\u2060"
 
 /** Where a link node points when [lead] marks it; a link's words, or a bare link's URL, are its label. */
 private fun leadTarget(node: ASTNode, content: String, lead: LinkLead?): String? {

@@ -124,6 +124,7 @@ export type McpAccessClaims = {
   scope: string
   client_id: string
   iat: number
+  auth_time?: number // when the grant was approved
   exp: number
   from: 'mcp'
 }
@@ -134,6 +135,7 @@ export function signAccessToken(params: {
   resource: string
   issuer: string
   scope?: string
+  approvedAt: Date
   ttlSec: number
 }): string {
   const now = Math.floor(Date.now() / 1000)
@@ -144,6 +146,7 @@ export function signAccessToken(params: {
     scope: params.scope ?? MCP_SCOPE,
     client_id: params.clientId,
     iat: now,
+    auth_time: Math.floor(params.approvedAt.getTime() / 1000),
     exp: now + params.ttlSec,
     from: 'mcp',
   }

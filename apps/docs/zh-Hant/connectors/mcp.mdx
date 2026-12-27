@@ -22,7 +22,7 @@ description: "從 Claude Code、Codex 或其他 MCP 用戶端把工作交給你�
     開啟 Claude Code 並執行 `/mcp`。選擇 **nuphos**，再選擇 **Authenticate**。瀏覽器會開啟一個 Nuphos 頁面。
   </Step>
   <Step title="核准">
-    按一下 **Authorize**。如果你還沒登入 Nuphos，請先用你的電子郵件與 Nuphos 寄給你的驗證碼登入。如果你的帳號啟用了雙重驗證，也請輸入驗證器 App 中的驗證碼或一組復原碼。
+    按一下 **Authorize**。如果你還沒登入 Nuphos，請先用你的電子郵件與 Nuphos 寄給你的驗證碼登入。如果你的帳號啟用了兩步驟驗證，也請輸入驗證器 App 中的驗證碼或一組復原碼。
   </Step>
 </Steps>
 
@@ -84,6 +84,7 @@ Authorization: Bearer <your Nuphos token>
 - 它只看得到你所屬的團隊，以及你能開啟的任務。
 - 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
 - 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
+- 使用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)啟動的新任務，一開始也不會開啟你的電腦和自訂 MCP 伺服器。任務需要時，請在任務中開啟。
 - 破壞性或高風險的雲端變更仍會等待你的[核准](/zh-Hant/use/approvals)，而且任務的[權限模式](/zh-Hant/security/auto-mode)會套用到每個指令，與在應用程式中相同。
 
 屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。

@@ -21,6 +21,7 @@ type PreviewChannelCredentialArgs = {
   channelOriginated: boolean
   selectAllCredentials?: boolean
   appDefaults?: boolean
+  byAgent?: boolean
   sessionId: string
   teamId: string
   actorUserId: string
@@ -69,7 +70,7 @@ export async function ensurePreviewChannelCredentials(
     args.conversationOwnerUserId,
     args.teamId,
     args.appDefaults
-      ? defaultCredentialAccessFromOptions(options, args.actorUserId)
+      ? defaultCredentialAccessFromOptions(options, args.actorUserId, args.byAgent)
       : allCredentialAccessFromOptions(options, args.actorUserId, args.selectAllCredentials),
   )
 }
