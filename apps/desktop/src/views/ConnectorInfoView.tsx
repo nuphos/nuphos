@@ -18,6 +18,7 @@ import { hasConnectorManagement } from './connector-info/managementProviders'
 import { mcpServerConnectionMeta, useCustomMcpOAuthReload } from './connector-info/mcpServerActions'
 import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
 import { useEscapeToExit } from './connector-info/useEscapeToExit'
+import { withManageAccess } from './connector-info/withManageAccess'
 import { ManageOnpremCredentialDialog } from './ManageOnpremCredentialDialog'
 import { ReplaceInstaboxKeyDialog } from './ReplaceInstaboxKeyDialog'
 import { useResetOnKey } from './useResetOnKey'
@@ -38,17 +39,6 @@ export {
   CONNECTOR_INFO_LABELS,
   type ConnectorInfoProvider,
 } from '../lib/appRoutes'
-
-/** On-prem clusters edit their access credential from the detail view. */
-function withManageAccess(
-  actions: ConnectorInfoAction[],
-  cluster: OnpremCluster | undefined,
-  open: (cluster: OnpremCluster) => void,
-): ConnectorInfoAction[] {
-  return cluster
-    ? [...actions, { label: t('Manage access'), onOpen: () => open(cluster) }]
-    : actions
-}
 
 /**
  * Shared connector-info page. Fetches its own binding by id so a deep-linked
