@@ -130,6 +130,8 @@ function sealPart(part: unknown, seal: Seal) {
 
 /** Steering text, sealed as the turn's messages are. */
 export async function sealText(teamId: string | undefined, sessionId: string, text: string) {
+  // A steer with only files has nothing to seal, and an empty envelope would reach the agent.
+  if (!text) return text
   const [sealed] = await sealMessages(teamId, sessionId, [{ parts: [{ type: 'text', text }] }])
 
   return (sealed as { parts: { text: string }[] }).parts[0].text

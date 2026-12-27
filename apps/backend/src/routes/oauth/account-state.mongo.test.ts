@@ -34,12 +34,18 @@ useEmailOtp({
   verifyEmailOtp: async (email: string, code: string) => {
     if (email !== EMAIL || code !== OTP) throw new AppError(400, 'invalid_code', 'Incorrect code')
 
-    return signInWithVerifiedEmail(email)
+    const user = await signInWithVerifiedEmail(email)
+
+    await whileVerifying?.()
+
+    return user
   },
 })
 
 let clientId = ''
 let userId = ''
+/** Runs while an approval is still checking who is approving. */
+let whileVerifying: (() => Promise<unknown>) | undefined
 let recoveryCodes: string[] = []
 let totpSecret = ''
 
@@ -159,6 +165,13 @@ async function connect() {
 
 /** `sessionsInvalidBefore` has one-second precision, like a token's `iat`. */
 const nextSecond = () => Bun.sleep(1100)
+
+const signOutEverywhereAt = (second: number) =>
+  users().updateOne({ _id: new ObjectId(userId) }, { $set: { sessionsInvalidBefore: second } })
+
+const thisSecond = () => Math.floor(Date.now() / 1000)
+
+type Tokens = { access_token: string; refresh_token: string }
 
 async function expectRefused(grant: Awaited<ReturnType<typeof connect>>) {
   const mcpResponse = await ping(grant.accessToken)
@@ -284,6 +297,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
 
     expect(await grantsHeld()).toBe(0)
     await expectRefused(grant)
+    await nextSecond()
     expect((await ping((await connect()).accessToken)).status).toBe(200)
   })
 
@@ -319,5 +333,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
 
     expect(await grantsHeld()).toBe(2)
     await expectRefused(grant)
+  })
+
+  test('new tokens keep the time their grant was approved', async () => {
+    const grant = await connect()
+    const approved = thisSecond()
+
+    await nextSecond()
+    const issuedLater = [
+      (await (await refresh(grant.refreshToken)).json()) as Tokens,
+      (await (await exchange(grant.pendingCode)).json()) as Tokens,
+    ]
+
+    await signOutEverywhereAt(approved)
+
+    for (const tokens of issuedLater) {
+      expect((await ping(tokens.access_token)).status).toBe(401)
+      expect((await refresh(tokens.refresh_token)).status).toBe(400)
+    }
+  })
+
+  test('a grant is dated from before its approval was checked', async () => {
+    whileVerifying = () => signOutEverywhereAt(thisSecond())
+    const code = codeFrom(await authorize({ email: EMAIL, code: OTP }))
+
+    whileVerifying = undefined
+    const response = await exchange(code)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: 'invalid_grant' })
+  })
+
+  test('a grant stored without an approval time is dated by its issue', async () => {
+    const grant = await connect()
+
+    await store.mcpRefreshTokens().updateMany({ userId }, { $unset: { approvedAt: '' } })
+    const response = await refresh(grant.refreshToken)
+
+    expect(response.status).toBe(200)
+    expect((await ping(((await response.json()) as Tokens).access_token)).status).toBe(200)
   })
 })

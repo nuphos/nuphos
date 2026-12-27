@@ -18,7 +18,13 @@ import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import { keepUndelivered, LOST_TURN, runtimeRestarted, requeuedAfter } from './undelivered-send'
+import {
+  keepUndelivered,
+  keptForArchived,
+  LOST_TURN,
+  runtimeRestarted,
+  requeuedAfter,
+} from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -103,7 +109,7 @@ export async function runTurn(
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
     taken = pending
-    if (pending.length === 0) return
+    if (pending.length === 0 || (await keptForArchived(data, pending))) return
     // A teammate's answer runs as that teammate, never together with anyone else's messages.
     const { answerer, pending: mine } = await teammateTurn(data, target, pending)
 
@@ -255,7 +261,7 @@ export async function reportUndelivered(
     try {
       const sender = await getConversationBySessionId(senderId)
 
-      // The same owner and team the delivery was authorized for; an archived one is restored.
+      // The same owner and team the delivery was authorized for. An archived one is restored, unless a person archived it.
       if (
         sender?.userId !== data.userId ||
         !sender.teamId ||
