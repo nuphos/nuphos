@@ -1,0 +1,64 @@
+name: iOS team key shots
+on:
+  push:
+    branches: [ci/ios-team-key-shots]
+permissions:
+  contents: read
+concurrency:
+  group: ios-team-key-shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: contains(github.event.head_commit.message, '[run]')
+    runs-on: xcode-27
+    timeout-minutes: 70
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Build, sync the strings, test
+        working-directory: apps/ios
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
+          runtime=$(xcrun simctl list runtimes -j | node -e '
+            const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
+              .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
+              .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
+              .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+            console.log(ios.at(-1).identifier)')
+          udid=$(xcrun simctl create iphone "$type" "$runtime")
+          status=0
+          xcodebuild build-for-testing -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -derivedDataPath build > "$out/build.log" 2>&1 || status=$?
+          grep -E "error:|warning: .*TeamKey" "$out/build.log" | sort -u | head -40
+          if [ "$status" != 0 ]; then tail -20 "$out/build.log"; exit "$status"; fi
+          bash tests/sync-strings.sh build
+          cp Shared/Localizable.xcstrings "$out/"
+          git diff --stat
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
+            -derivedDataPath build -testLanguage en -testRegion US -parallel-testing-enabled NO \
+            -only-testing:nuphos-iosTests/TeamKeyStoreTests -only-testing:nuphos-iosTests/TeamKeyTests \
+            -only-testing:nuphos-iosUITests/TeamKeyUITests \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" > "$out/test.log" 2>&1 || status=$?
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$out/tests.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui.xcresult" --output-path "$out/shots" || true
+          grep -E "^Test Case .*(passed|failed)|✔|✘|error:|TEST (EXECUTE )?(FAILED|SUCCEEDED)" "$out/test.log" | head -60
+          exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-team-key
+          path: ${{ runner.temp }}/out
+          retention-days: 7
