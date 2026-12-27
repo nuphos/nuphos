@@ -55,11 +55,16 @@ internal class DesktopSession(
     /** The viewer that shows the desktop, once its picture does; input goes on its channels. */
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
-    private var noRtc = false
+    @Volatile private var noRtc = false
+    /** Set when a connection ended while the person held control, without them stopping it: the next one takes it back. */
+    @Volatile private var resumeControl = false
     /** A picture was shown on this connection, or on an earlier one since the session started. */
     @Volatile private var shown = false
     @Volatile private var wasLive = false
-    private fun showing() { shown = true; wasLive = true; phase = Phase.Live }
+    private fun showing() {
+        shown = true; wasLive = true; phase = Phase.Live
+        if (resumeControl) { resumeControl = false; control(true) }
+    }
     private var lastButtons = 0
     private data class Keystroke(val code: Int, val modifiers: Set<Int>)
     private val pendingText = ArrayDeque<Keystroke>()
@@ -79,9 +84,10 @@ internal class DesktopSession(
             var failures=0
             while(active(owner)) {
                 phase=Phase.Connecting; canFitWindow=false; showsWindow=true; controlling=false; error=null; shown=false
+                val withRtc=!noRtc
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; /* A refusal ends a desktop that never showed; one that was live counts it against its retries, its computer may be coming back (a 404 meanwhile). */ if(e is IllegalArgumentException && !wasLive) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
@@ -96,7 +102,7 @@ internal class DesktopSession(
             socket?.send(RfbProtocol.pointer(0,pointerX,pointerY).toByteString().base64())
             socket?.send("{\"t\":\"control\",\"owner\":\"agent\"}")
         }
-        generation++; cancelText(); controlling=false; resetInput(); job?.cancel(); job=null
+        generation++; resumeControl=false; cancelText(); controlling=false; resetInput(); job?.cancel(); job=null
         opening?.cancel(); opening=null; if(hadControl) socket?.close(1000,null) else socket?.cancel(); socket=null; protocol=null
         picture=null; cursor=null; width=0; height=0; shown=false; wasLive=false; phase=Phase.Closed
     }
@@ -376,7 +382,7 @@ internal class DesktopSession(
             }
         } finally {
             refresh.cancel(); viewer.getAndSet(null)?.let { if(rtc===it) rtc=null; it.close() }; if(active(owner)) ws.cancel() else ws.close(1000,null); chunks.cancel()
-            if(active(owner)) { cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
+            if(active(owner)) { if(controlling) resumeControl=true; cancelText(); socket=null; protocol=null; controlling=false; resetInput(); phase=Phase.Connecting }
         }
     }
     private fun ensureCurrent(owner: Int) { if(!active(owner)) throw CancellationException() }

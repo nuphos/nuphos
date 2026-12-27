@@ -145,9 +145,14 @@ export function bindingOwner(access: AccessState | undefined): string | undefine
  * Everyone in the team sees a shared binding; only its owner sees a personal
  * one. Admins get no exception. An emptied list with no owner belongs to no
  * one, so everyone sees it, no one can use it, and an Admin can disconnect it.
+ * An older list naming other members reads the same way: its owner may have
+ * left the team before retire-binding-member-lists ran, so an Admin must still
+ * be able to find it and disconnect it. No one but its owner can use it.
  */
 export function canSeeBinding(access: BindingAccess | undefined, userId: string): boolean {
-  return !isPrivateAccess(access) || (bindingOwner(access) ?? userId) === userId
+  return (
+    !isPrivateAccess(access) || namesOthers(access) || (bindingOwner(access) ?? userId) === userId
+  )
 }
 
 /** The bindings in `items` that `canSeeBinding` lets this member see. */
@@ -165,7 +170,9 @@ export function canEditAccess(access: BindingAccess | undefined, userId: string)
 
 /**
  * Its owner may disconnect a personal binding, and an admin a shared one or
- * one with no owner. Otherwise an admin could disconnect a member's personal
+ * one with no owner. An older list naming other members, which the script has
+ * not yet shared with the team, may also be disconnected by an admin, because
+ * its owner may have left and no one else could remove it. Otherwise an admin could disconnect a member's personal
  * cloud binding and connect the same role again as their own.
  */
 export function canDisconnectBinding(
@@ -175,7 +182,10 @@ export function canDisconnectBinding(
 ): boolean {
   const owner = bindingOwner(access)
 
-  if (isPrivateAccess(access) && owner) return owner === userId
+  if (isPrivateAccess(access) && owner) {
+    if (owner === userId) return true
+    if (!namesOthers(access)) return false
+  }
 
   return teamRole === 'ADMINISTRATOR'
 }
@@ -193,6 +203,20 @@ export function canUseBinding(
   if (teamRole === 'VIEWER' && !isPrivateAccess(access)) return false
 
   return canUseAccess(access, userId)
+}
+
+/**
+ * The access of a binding that has no list of its own: closed, not shared with
+ * the team. Trello and a few others treat a missing list this way, so the
+ * credential picker and the route check must both read it through this.
+ */
+export function closedWithoutList(access: BindingAccess | undefined): BindingAccess {
+  return {
+    updatedAt: new Date(0),
+    updatedBy: '',
+    ...access,
+    memberAllowList: access?.memberAllowList ?? [],
+  }
 }
 
 /** A binding is usable only when every principal a request acts for may use it. */

@@ -4,9 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    " " : {
-      "shouldTranslate" : false
-    },
     " · %lld running" : {
       "localizations" : {
         "es" : {
@@ -5112,6 +5109,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新的執行環境需要一點時間啟動。"
+          }
+        }
+      }
+    },
+    "A new version is available. Update now or keep using this version." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una nueva versión. Puedes actualizar ahora o seguir usando esta versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une nouvelle version est disponible. Vous pouvez mettre à jour l’app maintenant ou continuer à utiliser cette version."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi baru tersedia. Perbarui sekarang atau tetap gunakan versi ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンがあります。今すぐアップデートするか、今のバージョンを使い続けることができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전이 있습니다. 지금 업데이트하거나 현재 버전을 계속 사용할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีเวอร์ชันใหม่ให้ดาวน์โหลด อัปเดตตอนนี้หรือใช้เวอร์ชันนี้ต่อไปได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版本可用。你可以立即更新，也可以继续使用当前版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版本了。你可以立即更新，也可以繼續使用目前的版本。"
           }
         }
       }
@@ -13704,7 +13753,6 @@
       }
     },
     "Close %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14026,6 +14074,58 @@
         }
       }
     },
+    "Close details" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar detalles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer les détails"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutup detail"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세부 정보 닫기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิดรายละเอียด"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭详情"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉詳細資料"
+          }
+        }
+      }
+    },
     "Close question" : {
       "localizations" : {
         "es" : {
@@ -14131,7 +14231,6 @@
       }
     },
     "Close tab" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -21218,7 +21317,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加载两步验证。%@"
+            "value" : "无法加载双重验证。%@"
           }
         },
         "zh-Hant" : {
@@ -22686,54 +22785,106 @@
         }
       }
     },
-    "Danger zone" : {
+    "Dark" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zona de peligro"
+            "value" : "Oscuro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zone de danger"
+            "value" : "Sombre"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zona berbahaya"
+            "value" : "Gelap"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "危険ゾーン"
+            "value" : "ダーク"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "위험 구역"
+            "value" : "다크"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "โซนอันตราย"
+            "value" : "มืด"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "危险区域"
+            "value" : "深色"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "危險區域"
+            "value" : "深色"
+          }
+        }
+      }
+    },
+    "Data sharing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso compartido de datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage de données"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berbagi data"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データ共有"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터 공유"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การแชร์ข้อมูล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料共享"
           }
         }
       }
@@ -25294,7 +25445,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入你在开启两步验证时保存的任一恢复码。"
+            "value" : "输入你在开启双重验证时保存的任一恢复码。"
           }
         },
         "zh-Hant" : {
@@ -26814,7 +26965,6 @@
       }
     },
     "Forward" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -27877,7 +28027,6 @@
       }
     },
     "Hand back" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -28664,6 +28813,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖片"
+          }
+        }
+      }
+    },
+    "Image %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gambar %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像 %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 %lld"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รูปภาพ %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片 %lld"
           }
         }
       }
@@ -30294,7 +30495,6 @@
       }
     },
     "I’m done" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -31390,7 +31590,6 @@
       }
     },
     "Let them reply" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -31490,6 +31689,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即使你自己的電腦關機，Bot 也能繼續工作。"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이트"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สว่าง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浅色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淺色"
           }
         }
       }
@@ -34836,7 +35087,6 @@
       }
     },
     "New tab" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -37816,58 +38066,6 @@
         }
       }
     },
-    "Off by default. Choose which computers you want to hear about." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivadas por defecto. Elige de qué computadoras quieres recibir avisos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivé par défaut. Choisissez les ordinateurs pour lesquels vous souhaitez être averti."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nonaktif secara default. Pilih komputer yang ingin Anda terima notifikasinya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "初期設定ではオフです。通知を受け取るコンピュータを選んでください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기본적으로 꺼져 있습니다. 알림을 받을 컴퓨터를 선택하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ปิดไว้ตามค่าเริ่มต้น เลือกคอมพิวเตอร์ที่คุณต้องการรับการแจ้งเตือน"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "默认关闭。选择你想接收通知的电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "預設關閉。選擇你想接收通知的電腦。"
-          }
-        }
-      }
-    },
     "Off by default. Selected computers notify you after 2 minutes offline and when they reconnect. Only your account is affected." : {
       "localizations" : {
         "es" : {
@@ -39910,6 +40108,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "Other CLIs, Nuphos and Tasks on other CLIs were not affected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI อื่น Nuphos และงานบน CLI อื่นไม่ได้รับผลกระทบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 CLI、Nuphos 和其他 CLI 上的任務都沒有受到影響。"
           }
         }
       }
@@ -42014,6 +42264,58 @@
         }
       }
     },
+    "Preferences" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préférences"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferensi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環境設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "환경설정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การตั้งค่า"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏好设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏好設定"
+          }
+        }
+      }
+    },
     "Prep a meeting" : {
       "localizations" : {
         "es" : {
@@ -42218,58 +42520,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在準備工具…"
-          }
-        }
-      }
-    },
-    "Privacy" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confidentialité"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privasi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プライバシー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "개인정보 보호"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ความเป็นส่วนตัว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐私"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隱私權"
           }
         }
       }
@@ -47758,6 +48008,7 @@
       }
     },
     "Runtime: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -49003,6 +49254,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "機密在你的裝置上加密。Nuphos 只儲存密文，永遠無法讀取。"
+          }
+        }
+      }
+    },
+    "Security & privacy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguridad y privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sécurité et confidentialité"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keamanan dan privasi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティとプライバシー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보안 및 개인정보 보호"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความปลอดภัยและความเป็นส่วนตัว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全与隐私"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全性與隱私權"
           }
         }
       }
@@ -51619,6 +51922,7 @@
       }
     },
     "Show task triggers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -55792,6 +56096,58 @@
         }
       }
     },
+    "System" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistem"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระบบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随系统"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨系統"
+          }
+        }
+      }
+    },
     "Take back" : {
       "localizations" : {
         "es" : {
@@ -59295,6 +59651,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手錶只顯示已勾選的頁面，順序固定如此。關閉的頁面不會傳送到手錶，手錶上留存的內容也會清除。至少保留一項開啟。"
+          }
+        }
+      }
+    },
+    "Theme" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thème"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テーマ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "테마"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ธีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主題"
           }
         }
       }
@@ -64662,6 +65070,58 @@
         }
       }
     },
+    "Update Nuphos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar Nuphos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour Nuphos"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbarui Nuphos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphosをアップデート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 업데이트"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Nuphos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Nuphos"
+          }
+        }
+      }
+    },
     "Update Nuphos runtime?" : {
       "localizations" : {
         "es" : {
@@ -66936,6 +67396,58 @@
         }
       }
     },
+    "Video %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidéo %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画 %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 %lld"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วิดีโอ %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片 %lld"
+          }
+        }
+      }
+    },
     "View fullscreen" : {
       "localizations" : {
         "es" : {
@@ -69033,54 +69545,54 @@
         }
       }
     },
-    "Where your account is signed in. Sign out anything you don’t recognize, then change your password." : {
+    "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña."
+            "value" : "Dónde está iniciada la sesión de tu cuenta. Cierra la sesión en lo que no reconozcas. Después, activa la verificación en dos pasos si está desactivada y protege el correo o la cuenta social con los que inicias sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe."
+            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas. Activez ensuite la double authentification si elle est désactivée, et sécurisez l’adresse e-mail ou le compte social que vous utilisez pour vous connecter."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali, lalu ganti kata sandi Anda."
+            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Lalu aktifkan autentikasi dua faktor jika belum aktif, dan amankan email atau akun sosial yang Anda gunakan untuk masuk."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。"
+            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。二要素認証がオフの場合は、オンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃한 후 비밀번호를 변경하세요."
+            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃하고, 로그인에 사용하는 이메일이나 소셜 계정을 안전하게 보호하세요. 2단계 인증이 꺼져 있으면 켜세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน"
+            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก จากนั้นเปิดการยืนยันตัวตนแบบสองขั้นตอนหากยังปิดอยู่ และรักษาความปลอดภัยของอีเมลหรือบัญชีโซเชียลที่คุณใช้ลงชื่อเข้าใช้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，然后更改密码。"
+            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，并确保你用来登录的邮箱或社交账号安全。如果双重验证尚未开启，也请将其开启。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出，然後變更密碼。"
+            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出，並確保你用來登入的電子郵件或社群帳號安全。若尚未開啟兩步驟驗證，也請將其開啟。"
           }
         }
       }

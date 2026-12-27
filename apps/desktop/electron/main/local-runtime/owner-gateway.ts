@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { hostProviderName } from './host-provider.ts'
+import { ownerCodexKeyEnv } from './owner-codex-provider.ts'
 import { claudeEndpointEnv, hasClaudeCredential, ownerClaudeEnv } from './owner-login.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -17,8 +18,13 @@ function gateway(
   provider: string,
   agentHome: string | undefined,
   owner: NodeJS.ProcessEnv,
+  runtimeEnv: NodeJS.ProcessEnv = {},
 ): Record<string, string> {
-  if (provider !== 'claude-code' || !agentHome || hostProviderName('claude-code', owner)) return {}
+  if (!agentHome) return {}
+  // Codex's terminal provider is in its home already (agent-home.ts); only its key is env. A
+  // provider saved in Nuphos or set by the host replaces that import, which leaves no key to pass.
+  if (provider === 'codex') return ownerCodexKeyEnv(agentHome, { ...owner, ...runtimeEnv })
+  if (provider !== 'claude-code' || hostProviderName('claude-code', owner)) return {}
   // A key or token the agent was signed in with is used alone, never mixed with the terminal's.
   if (hasClaudeCredential(claudeEndpointEnv(path.join(agentHome, 'settings.json')))) return {}
   const dir = owner.CLAUDE_CONFIG_DIR ?? path.join(owner.HOME ?? os.homedir(), '.claude')
@@ -37,7 +43,7 @@ export function withOwnerGateway(
 
       return cli.installed &&
         !cli.loggedIn &&
-        Object.keys(gateway(provider, agentHome, owner)).length
+        Object.keys(gateway(provider, agentHome, owner, env)).length
         ? { ...cli, loggedIn: true }
         : cli
     },
@@ -46,7 +52,7 @@ export function withOwnerGateway(
 
       return {
         start: (options) => {
-          const env = gateway(options.provider, options.agentHome, owner)
+          const env = gateway(options.provider, options.agentHome, owner, options.env)
 
           return process.start(
             Object.keys(env).length

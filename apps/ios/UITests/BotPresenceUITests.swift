@@ -148,7 +148,7 @@ final class BotPresenceUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         // The chat has read Scribe as offline by now, and says nothing of it above the composer.
-        app.buttons["Done"].tap()
+        app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(scribe.waitForNonExistence(timeout: 10), "The group chat's Bots did not close")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH %@", "’s computer is offline.")).firstMatch.exists,
                        "The group chat named a member Bot whose computer is away")

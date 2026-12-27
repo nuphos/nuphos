@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { HeaderEdge } from '../components/ui/header-edge'
 
@@ -57,6 +57,7 @@ export function SettingsPage({
   const [landing, setLanding] = useState(() => settingsLanding(initialSection))
   const { section, instructionsScope } = landing
   const [pointAndAsk, setPointAndAsk] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.api.pointState().then(
@@ -69,7 +70,9 @@ export function SettingsPage({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      // A detail pane open in a section closes on this Escape; Settings stays.
+      if (!root.current?.querySelector('.t-detail-sidebar-frame')) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
 
@@ -110,7 +113,7 @@ export function SettingsPage({
   const navGroups = settingsNavGroups(scope, pointAndAsk)
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
+    <div ref={root} className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
       {/* Match the titlebar row the operation pages sit under, so the settings
           content starts at the same vertical offset. */}
       <div className="titlebar-drag desk-titlebar-row flex-shrink-0" />

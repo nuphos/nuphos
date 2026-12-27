@@ -55,11 +55,14 @@ function start(userId: string, sessionId: string, released = false): void {
       // Best effort: a failed lookup must not hide the failure being logged.
       const team = await getConversationBySessionId(sessionId).catch(() => null)
 
+      const gone = error instanceof AppError && error.code === 'runtime_not_found'
+
       logError(
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        isUpstreamRateLimit(error) ? 'warn' : 'error',
+        // A removed or unshared runtime is the owner's to fix, not ours to page on.
+        gone || isUpstreamRateLimit(error) ? 'warn' : 'error',
       )
     }
   })
@@ -119,12 +122,13 @@ export async function requeueTurnQueue(
 
     return
   }
-  const attempts = (queued.attempts ?? 0) + 1
+  // A try that found the computer away is no refusal: the count starts over.
+  const attempts = queued.offlineSince ? 1 : (queued.attempts ?? 0) + 1
   const now = Date.now()
   // Each try reads the whole history. A runtime still refusing after a few quick
   // ones is busy for minutes, so every replica's backstop and retry wait it out.
   // A known end of the wait, such as a usage reset, is waited out from the first try.
-  const waited = !queued.offlineSince && attempts >= QUICK_REFUSALS
+  const waited = attempts >= QUICK_REFUSALS
   const reset = Math.min(Date.parse((usage || undefined)?.until ?? ''), now + USAGE_WAIT_MS)
   const retryAfter =
     reset > now

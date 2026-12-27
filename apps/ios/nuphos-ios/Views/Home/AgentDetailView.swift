@@ -75,6 +75,7 @@ struct AgentDetailView: View {
                     get: { current.status == .active },
                     set: { update(["status": .string($0 ? "active" : "disabled")]) }
                 ))
+                .tint(Theme.toggleOn)
             }
             Section {
                 Button("Remove Runtime", role: .destructive) { confirmRemoval = true }

@@ -11,17 +11,21 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { assertMayBindRole, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { aliyunAccountScoped } from '@/routes/aliyun-accounts-scoped'
+import { aliyunAccountRouter } from '@/routes/aliyun-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AliyunAccountBinding } from '@/models'
 
-export const aliyunAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/aliyun-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as a RAM OIDC
 // identity provider and pin their role's trust policy: issuer URL, audience
 // (client id), and this team's subject claim. Team-scoped; safe to expose.
-aliyunAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.aliyunAccounts.oidcInfo.list', (c) => {
   return c.json(aliyunOidcInfo(c.get('teamId')))
 })
 
@@ -45,7 +49,7 @@ export function aliyunAccountsView(
   }))
 }
 
-aliyunAccountsRoutes.get('/', async (c) => {
+router.handle('teams.aliyunAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -57,8 +61,8 @@ aliyunAccountsRoutes.get('/', async (c) => {
   })
 })
 
-aliyunAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.aliyunAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', aliyunConnectorSchema),
   async (c) => {
@@ -108,4 +112,6 @@ aliyunAccountsRoutes.post(
   },
 )
 
-aliyunAccountsRoutes.route('/:accountId', aliyunAccountScoped)
+router.include(aliyunAccountRouter)
+
+export const aliyunAccountsRoutes = router.mount()

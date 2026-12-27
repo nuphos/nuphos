@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ApiOperation } from './registry'
+import type { ApiOperations } from './registry'
 
 const objectIdStringSchema = z.string().regex(/^[a-f0-9]{24}$/i)
 const zeaburIdStringSchema = z.string().trim().min(1).max(120)
@@ -63,11 +63,8 @@ const zeaburServersResponseSchema = z.object({
   servers: z.array(zeaburServerSchema),
 })
 
-export const zeaburProviderApiOperations = [
-  {
-    operationId: 'teams.zeaburProviders.list',
-    method: 'get',
-    path: '/teams/{teamId}/zeabur-providers',
+export const zeaburProviderApiOperations = {
+  'teams.zeaburProviders.list': {
     tags: ['Zeabur providers'],
     summary: 'List bound Zeabur providers',
     description:
@@ -76,10 +73,7 @@ export const zeaburProviderApiOperations = [
     pathSchema: teamPathSchema,
     responseSchema: zeaburProvidersResponseSchema,
   },
-  {
-    operationId: 'teams.zeaburProjects.list',
-    method: 'get',
-    path: '/teams/{teamId}/zeabur-providers/{zeaburId}/projects',
+  'teams.zeaburProjects.list': {
     tags: ['Zeabur providers'],
     summary: 'List Zeabur projects',
     description:
@@ -88,10 +82,7 @@ export const zeaburProviderApiOperations = [
     pathSchema: zeaburProviderPathSchema,
     responseSchema: zeaburProjectsResponseSchema,
   },
-  {
-    operationId: 'teams.zeaburServers.list',
-    method: 'get',
-    path: '/teams/{teamId}/zeabur-providers/{zeaburId}/servers',
+  'teams.zeaburServers.list': {
     tags: ['Zeabur providers'],
     summary: 'List Zeabur servers',
     description:
@@ -100,4 +91,4 @@ export const zeaburProviderApiOperations = [
     pathSchema: zeaburProviderPathSchema,
     responseSchema: zeaburServersResponseSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

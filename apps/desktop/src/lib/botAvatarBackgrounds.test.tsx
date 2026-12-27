@@ -26,3 +26,21 @@ test('the Winter grove scene is a safe vector with three lights', () => {
   assert.doesNotMatch(svg, /<image|<script|<foreignObject|\son\w+=|data:|href=/)
   assert.equal(svg.match(/<g class="shine" opacity="0">/g)?.length, 3)
 })
+
+// Mobile bundles its own copy of each scene, as it does for the faces.
+test('iOS and Android bundle the exact Winter grove scene', () => {
+  const desktop = readFileSync(
+    new URL('../../public/bot-avatar-backgrounds/winter-grove.svg', import.meta.url),
+  )
+  const ios = new URL(
+    '../../../ios/BotAvatars/BotAvatars.xcassets/bot-background-winter-grove.imageset/winter-grove.svg',
+    import.meta.url,
+  )
+  const android = new URL(
+    '../../../android/app/src/main/assets/bot-avatar-backgrounds/winter-grove.svg',
+    import.meta.url,
+  )
+
+  assert.deepEqual(readFileSync(ios), desktop)
+  assert.deepEqual(readFileSync(android), desktop)
+})

@@ -1,3 +1,4 @@
+import MarkdownView
 import SwiftUI
 
 /// A chat: people and agents talking, as the desktop's `ChannelPane` shows it.
@@ -216,18 +217,18 @@ struct ChannelView: View {
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
-    /// has seen their runtimes. A turn about anything else, such as a direct
+    /// has seen their runtimes, or as the chat's listing says for an agent whose
+    /// runtime it cannot read. A turn about anything else, such as a direct
     /// message in the agent's own conversation, shows no line here.
-    /// Seen from the conversation list's poll, not this chat's, so it only
+    /// Mostly seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
     /// turn shows above the line: the agent is still working. A turn held on a
     /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
-        channel.agents.filter { agent in
-            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
-            return observation.typing(in: channel.channelId) && !observation.holdsRequest
+        channel.agents.filter {
+            $0.working(in: channel.channelId, own: store.observations.value(team: channel.teamId, session: $0.sessionId))
         }
     }
 
@@ -245,7 +246,7 @@ struct ChannelView: View {
         }
             .sheet(isPresented: Binding(get: { sizeClass != .regular && shownBot != nil }, set: { if !$0 { shownBot = nil } })) {
                 if let shownBot {
-                    details(of: shownBot).presentationDetents([.large]).presentationDragIndicator(.visible)
+                    details(of: shownBot).presentationDetents([.large])
                 }
             }
             .navigationTitle(channel.title)
@@ -853,6 +854,9 @@ private struct ChannelPostRow: View {
 
     @State private var selectionRequest = 0
     @State private var pickingReaction = false
+    @State private var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// The tapped chip's file, until the card above the text opens it.
+    @State private var openingRef: AttachmentRefs.Ref?
 
     private static let avatar: CGFloat = 20
 
@@ -882,7 +886,7 @@ private struct ChannelPostRow: View {
         // Stop reading while this post is read.
         let reading = reader.isReading(post.id)
         HStack(spacing: 0) {
-            if mine { Spacer(minLength: 48) }
+            if mine, !hasTable { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                 VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                     if first, !mine { header }
@@ -890,9 +894,13 @@ private struct ChannelPostRow: View {
                         TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
                                      names: post.uploads.flatMap { $0.files.map(\.fileName) },
                                      files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                            .referencing(AttachmentReferences(refs: attachments, groups: 0..<post.uploads.count,
+                                                              referenced: attachments.referenced(in: post.text),
+                                                              opening: $openingRef) { thumbnails[$0] = $1 },
+                                         sizes: post.uploads.reduce(into: [:]) { $0.merge($1.sizes) { first, _ in first } })
                     }
                     if let upload { localAttachments(upload.attachments) }
-                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if !post.text.isEmpty || post.replyTo != nil { message }
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
@@ -927,7 +935,7 @@ private struct ChannelPostRow: View {
                 MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
                                      onAdd: canReact ? { pickingReaction = true } : nil)
             }
-            if !mine { Spacer(minLength: 48) }
+            if !mine, !hasTable { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .sheet(isPresented: $pickingReaction) {
@@ -1007,16 +1015,68 @@ private struct ChannelPostRow: View {
         .padding(.horizontal, 4)
     }
 
-    private var bubble: some View {
+    private var attachments: AttachmentRefs {
+        AttachmentRefs(groups: post.uploads.map { $0.files.map(\.fileName) })
+    }
+
+    /// The words as shown, split around tables.
+    private var blocks: [MarkdownTables.Block] {
+        MarkdownTables.blocks(of: SessionMention.named(post.text) { store.title(ofSession: $0) })
+    }
+
+    private var hasTable: Bool {
+        post.text.contains("|") && blocks.contains { if case .table = $0 { return true }; return false }
+    }
+
+    /// The message's bubble. A table leaves it and takes the whole reading
+    /// width, with the words before and after it in bubbles of their own.
+    @ViewBuilder
+    private var message: some View {
+        if hasTable {
+            let blocks = blocks
+            let firstText = blocks.firstIndex { if case .text = $0 { return true }; return false }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
+                if let reply = post.replyTo, firstText != 0 { inset(bubble(reply: reply, text: nil)) }
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    switch block {
+                    case .text(let text):
+                        inset(bubble(reply: index == 0 ? post.replyTo : nil, text: text,
+                                     selectionRequest: index == firstText ? selectionRequest : 0))
+                    case .table(let text):
+                        markdown(text, theme: AssistantMarkdown.theme)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        } else {
+            bubble(reply: post.replyTo,
+                   text: post.text.isEmpty ? nil : SessionMention.named(post.text) { store.title(ofSession: $0) },
+                   selectionRequest: selectionRequest)
+        }
+    }
+
+    /// Keeps a bubble off the far edge where the row gives up its margin to a table.
+    private func inset(_ bubble: some View) -> some View {
+        bubble.padding(mine ? .leading : .trailing, 48)
+    }
+
+    private func markdown(_ text: String, theme: MarkdownTheme, selectionRequest: Int = 0) -> some View {
+        AssistantMarkdown(text: text, theme: theme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: { url in
+            if AttachmentRefs.Ref(url: url) != nil { openingRef = AttachmentRefs.Ref(url: url) } else { onLink(url) }
+        }, resolveTransfer: channel.transferGroup, chips: chips, attachments: post.uploads.isEmpty ? nil : attachments, thumbnails: thumbnails)
+    }
+
+    private func bubble(reply: ChannelReply?, text: String?, selectionRequest: Int = 0) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let reply = post.replyTo { quote(reply) }
-            if !post.text.isEmpty {
-                AssistantMarkdown(text: SessionMention.named(post.text) { store.title(ofSession: $0) }, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: onLink, resolveTransfer: channel.transferGroup, chips: chips)
+            if let reply { quote(reply) }
+            if let text {
+                markdown(text, theme: mine && !flashed ? AssistantMarkdown.sentBubbleTheme : AssistantMarkdown.bubbleTheme,
+                         selectionRequest: selectionRequest)
             }
         }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.brand.opacity(0.14) : Theme.sunken,
+            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.sentBubble : Theme.sunken,
                         in: UnevenRoundedRectangle(cornerRadii: .init(
                             topLeading: !mine && first ? 6 : 18, bottomLeading: 18,
                             bottomTrailing: 18, topTrailing: mine && first ? 6 : 18), style: .continuous))

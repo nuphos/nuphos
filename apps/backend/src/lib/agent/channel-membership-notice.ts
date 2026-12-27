@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { channelKind } from './db/channel-notes'
@@ -7,8 +8,6 @@ import { agentConversations } from './db/shared'
 import { systemSender } from './message-metadata'
 
 import type { AgentConversation } from './db'
-
-const SENDER = 'nuphos:channel-membership'
 
 /** What a running turn is told as its agent joins or leaves a channel. */
 export const membershipNotice = (
@@ -51,11 +50,13 @@ export async function steerMembershipNotice(
       {
         text: membershipNotice(channel, joined),
         userId: agent.userId,
-        metadata: systemSender(SENDER, 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos', subkind: 'channel-membership' }, 'Nuphos'),
       },
       randomUUID(),
     )
   } catch (error) {
+    // The expected refusal, left to the next turn's lead: not an error to alert on.
+    if (error instanceof AppError && error.code === 'runtime_steering_unavailable') return
     logError('agent.channel.membership_notice_failed', error, {
       channel_id: channel.sessionId,
       session_id: agentSessionId,

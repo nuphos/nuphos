@@ -169,8 +169,7 @@ private struct WidgetFace: View {
     let size: CGFloat
 
     var body: some View {
-        Circle()
-            .fill(Theme.avatarBackground(bot.avatarBackground))
+        AvatarBackground(name: bot.avatarBackground)
             .overlay {
                 if BotAvatars.enabled, let asset = bot.avatar.flatMap(BotAvatars.asset(named:)) {
                     Image(asset).resizable().widgetAccentedRenderingMode(.desaturated)

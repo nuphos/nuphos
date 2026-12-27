@@ -8,7 +8,7 @@ import { useByosAccount } from '@/lib/test/doubles/byos-account'
 import { posthogIntegrationsRoutes } from './posthog-integrations'
 import { tailscaleClientsRoutes } from './tailscale-clients'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const id = new ObjectId()
 const access = {
@@ -27,7 +27,7 @@ function app(routes: Hono<{ Variables: TeamAuthVariables }>) {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'admin')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

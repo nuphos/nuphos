@@ -101,9 +101,18 @@ struct ChatComposerBar<Controls: View>: View {
             // would close the sheet the user is typing in.
             if hasControls {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) { controls() }
+                    HStack(spacing: 6) { controls() }
                         .padding(.horizontal, 12)
                 }
+                // A soft edge on the right marks that the row scrolls instead
+                // of cutting the last chip off hard.
+                .mask(
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
                 .frame(height: expanded ? nil : 0)
                 .opacity(expanded ? 1 : 0)
                 .allowsHitTesting(expanded)
@@ -165,6 +174,9 @@ struct ChatComposerBar<Controls: View>: View {
         .onTapGesture { if dictation == nil { focused = true } }
         .gesture(pullDown)
         .accessibilityAction(.escape) { focused = false }
+        // Keep high-contrast media from bleeding through the draft as it scrolls
+        // under the glass. Leave a faint tint from the transcript.
+        .background(Theme.chatCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glass(interactive: true, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .animation(.snappy(duration: 0.28), value: expanded)
         .animation(.snappy(duration: 0.25), value: attachments)
@@ -776,10 +788,12 @@ struct ComposerChip: View {
                 LucideIcon("chevron-down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
             }
         }
-        .foregroundStyle(isActive ? Theme.heading : Theme.body)
-        .padding(.horizontal, 10)
+        .foregroundStyle(Theme.heading)
+        .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Theme.bubble.opacity(isActive ? 1 : 0.7), in: Capsule())
+        // Tinted from the text colour, so it stands out from the glass in light and dark alike.
+        .background(Theme.heading.opacity(isActive ? 0.14 : 0.10), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.heading.opacity(0.12), lineWidth: 0.5))
     }
 }
 

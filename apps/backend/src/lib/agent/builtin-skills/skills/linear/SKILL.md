@@ -34,6 +34,8 @@ bash skills/linear/scripts/setup-credentials.sh <teamId> <bindingId>
 
 Identity: when the turn's member connected a Personal Credential for this workspace, Linear calls are authored by their own account. That member is the sender of a member's message, or the session owner for automated turns. Otherwise they are authored by the team's Linear app. Add `--team` as a third argument to use the app identity on purpose.
 
+If the member's connected account cannot be used right now, setup fails instead of switching to the team identity. A 409 `personal_credential_reconnect_required` means the member has to reconnect it under **Connectors** → **Personal**; tell them, and use `--team` only if they agree the work may be authored by the team app. A 503 `personal_credential_refresh_unavailable` is a temporary refresh failure: retry once a little later, then report it. A 501 `personal_credential_not_configured` means this server cannot refresh personal tokens at all: do not retry; tell the member, and use `--team` only if they agree the work may be authored by the team app.
+
 Without a team workspace binding: when `list_credentials` lists a selected `personal` / `linear` entry, the conversation owner chose their own Linear account for this conversation. Load it with `bash skills/linear/scripts/setup-credentials.sh <teamId> personal`.
 
 Several Linear accounts: `list_credentials` shows each account with its `connectionId`. When more than one is connected and the request does not say which, ask the user; never pick one yourself. Pass the chosen id as `LINEAR_CONNECTION_ID=<id>` before `setup-credentials.sh <teamId> personal`. A 409 `personal_credential_account_required` lists the choices.

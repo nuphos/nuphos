@@ -20,6 +20,12 @@ export const WEBHOOK_EVENTS = [
 
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number]
 
+/**
+ * What Desktop v0.177.0 and older know. They crash on an event they have no
+ * label for, so the list route keeps returning only these as `events`.
+ */
+export const LEGACY_WEBHOOK_EVENTS = WEBHOOK_EVENTS.filter((e) => e !== 'session.started')
+
 export type WebhookAttempt = { at: Date; status: number | null; ok: boolean; error?: string }
 
 /** An HTTPS endpoint a team administrator registered for lifecycle events. */

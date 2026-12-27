@@ -27,6 +27,12 @@ const HIDDEN_BINDING = /"error_code":"(?:gitlab_binding|sonarqube_integration)_n
 const NOT_RESUMABLE =
   /code":"stream_not_resumable"|"path":"\/agent\/chat","status":404,"error_code":"not_found"|"client_phase":"fresh_start_fallback"/
 
+// A chat between two Bots that a scenario stored, listed and deleted (#7440). Desktop keeps the
+// listed row until its next refresh and loads its recent chats ahead, so it can ask for the
+// deleted chat after the scenario ended, inside the next one.
+const BOT_DM_DELETED =
+  /"path":"\/agent\/conversations\/e2e-bot-dm(?:\/[a-z]+)?","status":404,"error_code":"not_found"/
+
 // A computer card's desktop stream that a card may ask for before the computer reports the
 // screen it just opened (404), or that its view leaves before the stream opens as a scenario
 // moves on, which the backend answers 499 client_closed (#5879). Any other 499 there counts.
@@ -52,6 +58,7 @@ export function backendFailures(from: number, expected?: RegExp): string[] {
       !HOST_STOPPED.test(line) &&
       !NOT_RESUMABLE.test(line) &&
       !HIDDEN_BINDING.test(line) &&
+      !BOT_DM_DELETED.test(line) &&
       !expected?.test(line),
   )
 }

@@ -53,8 +53,10 @@ keeps secrets in a local `.env` file, so do not expose it to the internet.
     docker compose exec backend nuphos-admin bootstrap --email you@example.com --team Ops
     ```
 
-    It prints the team ID and a sign-in code that works for 10 minutes. Running
-    it again reuses the same user and team.
+    It prints the team ID, a sign-in code that works for 10 minutes, and an
+    `ATLAS_ADMIN_TEAM_ID=<id>` line. Set that line in your backend's environment
+    to turn on `/admin` for the team. Running it again reuses the same user and
+    team.
 
   </Step>
   <Step title="Point the app at your server">
@@ -105,11 +107,11 @@ Computers** and you can start a Task on it.
 
 ## Live voice calls
 
-Desktop and the iOS app can hold a live voice call with a conversation's agent
-once your backend has a Gemini API key. Your backend issues short-lived Gemini
-Live API tokens with the key, the call's audio goes from the app straight to
-Google, and Google bills the key's project. You can cap the minutes each team
-may talk a month. The cap counts minutes in blocks of up to five minutes, as
+Desktop, the iOS app and the Android app can hold a live voice call with a
+conversation's agent once your backend has a Gemini API key. Your backend issues
+short-lived Gemini Live API tokens with the key, the call's audio goes from the
+app straight to Google, and Google bills the key's project. You can cap the
+minutes each team may talk a month. The cap counts minutes in blocks of up to five minutes, as
 [Voice minutes](/billing#voice-minutes) describes. Each guide shows the
 settings.
 
@@ -171,6 +173,10 @@ personal or shared. After you upgrade, a connector that still names other
 members works only for the member who connected it, and one whose list has no
 owner works for no one, until you retire those lists. Nothing is widened
 until you do.
+
+In the meantime every member can see such a connector, and a team Admin can
+disconnect or delete it, even when the member who connected it has left the
+team. Only the member who connected it can use it.
 
 Preview the change, apply it, and undo it if you need to:
 

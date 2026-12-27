@@ -85,6 +85,11 @@ const METHODS: Record<string, (params: Record<string, string>) => object> = {
 
     return { ok: true }
   },
+  // A Slack Connect file the app may read; Slack refuses any other.
+  'files.info': (params) =>
+    params.file === 'FE2ECONNECT'
+      ? { ok: true, file: { url_private: slackFileUrl('TE2E-FE2ECONNECT/connect.png') } }
+      : { ok: false, error: 'access_denied' },
   // The connected channel, as the settings describe it.
   'conversations.info': (params) => ({
     ok: true,

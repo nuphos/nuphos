@@ -122,6 +122,7 @@ final class BotWidgetsUITests: XCTestCase {
         let account = app.buttons["Account"]
         XCTAssertTrue(account.waitForExistence(timeout: 10), "No Account button to sign out from")
         account.tap()
+        app.buttons["account.current"].tap()
         let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account options for'")).firstMatch
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         options.tap()

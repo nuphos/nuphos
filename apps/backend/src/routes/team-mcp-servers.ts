@@ -3,9 +3,10 @@ import { ObjectId } from 'mongodb'
 
 import { urlForReader } from '@/lib/byos/redact-url'
 import { AppError } from '@/lib/errors'
-import { mcpServerAuthType, teamMcpServers } from '@/lib/mcp/team-servers'
+import { mcpServerAuthType, ownMcpServerName, teamMcpServers } from '@/lib/mcp/team-servers'
 import { parseObjectId } from '@/lib/objectid'
 import {
+  customMcpOAuthCallbackUrl,
   customMcpOAuthStatuses,
   disconnectCustomMcpOAuth,
   revokeAllGrantsForCustomMcpServer,
@@ -121,6 +122,11 @@ function buildServerPatch(
   }
 }
 
+// The redirect URL a server with an allow list has to accept. Null without a public HTTPS backend URL.
+teamMcpServersRoutes.get('/oauth-callback', (c) =>
+  c.json({ redirectUri: customMcpOAuthCallbackUrl() }),
+)
+
 // Administrators see every server; members see only browser sign-in (OAuth) servers.
 teamMcpServersRoutes.get('/', async (c) => {
   const isAdmin = c.get('teamRole') === 'ADMINISTRATOR'
@@ -200,7 +206,12 @@ teamMcpServersRoutes.patch(
     const input = c.req.valid('json')
     const server = await findServer(c.get('teamId'), c.req.param('id'))
 
-    if (input.name !== undefined) await assertNameAvailable(server.teamId, input.name, server._id)
+    if (input.name !== undefined) {
+      // The editor sends the name with every change, so one saved before the rule still passes.
+      if (input.name !== server.name && ownMcpServerName(input.name))
+        throw new AppError(400, 'mcp_server_name_reserved', 'This name is reserved')
+      await assertNameAvailable(server.teamId, input.name, server._id)
+    }
     const patch = buildServerPatch(server, input)
     let updated: TeamMcpServer | null
 

@@ -9,6 +9,10 @@ struct AIConsentView: View {
     @State private var showAccount = false
     @State private var busy = false
     @State private var error: String?
+    @State private var recorded = OnboardingEvents()
+
+    /// Only the page RootView shows counts; the previews send nothing.
+    private var events: OnboardingEvents? { embedded || previewAgree != nil ? nil : recorded }
 
     var body: some View {
         if embedded { content } else { NavigationStack { content } }
@@ -57,9 +61,15 @@ struct AIConsentView: View {
                             return
                         }
                         busy = true
+                        let account = session.generation
                         Task {
-                            do { try await session.setAIConsent(accepted: true) }
-                            catch { self.error = error.localizedDescription }
+                            do {
+                                try await session.setAIConsent(accepted: true)
+                                if session.generation == account, session.aiConsentAccepted { events?.completed(.aiConsent) }
+                            } catch {
+                                self.error = error.localizedDescription
+                                if session.generation == account { events?.failed(.aiConsent, .init(error)) }
+                            }
                             busy = false
                         }
                     } label: {
@@ -67,7 +77,10 @@ struct AIConsentView: View {
                     }
                     .buttonStyle(DesignPrimaryButtonStyle())
                     .disabled(busy || (previewAgree == nil && session.aiConsentVersion == nil))
-                    Button("Not now — manage my account") { showAccount = true }
+                    Button("Not now — manage my account") {
+                        events?.skipped(.aiConsent)
+                        showAccount = true
+                    }
                         .font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted).frame(minHeight: 44)
                         .disabled(busy)
                 }
@@ -78,6 +91,7 @@ struct AIConsentView: View {
             .background(Theme.canvas)
         }
         .background(Theme.canvas)
+        .onAppear { events?.viewed(.aiConsent) }
         .sheet(isPresented: $showAccount) { ProfileSheet(user: user) }
     }
 }

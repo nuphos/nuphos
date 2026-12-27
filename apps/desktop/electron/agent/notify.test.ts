@@ -138,3 +138,34 @@ test('only the focused window can suppress alerts for its visible sessions', asy
   stop('c')
   assert.equal(FakeNotification.shown.length, 4)
 })
+
+test('a Bot’s burst of posts is one alert, and its mention is not a second one', async (t) => {
+  const { notifyBotPost, notifyMention, setVisibleSessions } = await import('./notify.ts')
+  const front = win(true)
+  const titles = () => FakeNotification.shown.map((n) => n.options.title)
+  const post = (activitySeq: number, sessionId = 'bot-chat') =>
+    notifyBotPost({ activitySeq, title: `post ${String(activitySeq)}`, body: '', sessionId })
+  const mention = (messageId: string, byBot: boolean) =>
+    notifyMention({ messageId, byBot, title: messageId, body: '', sessionId: 'bot-chat' })
+
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  windows.push(front)
+  setVisibleSessions(front.webContents as never, ['bot-chat'])
+  // On screen: nothing shows, and it does not hold back the next one.
+  post(1)
+  setVisibleSessions(front.webContents as never, [])
+  post(2)
+  post(2)
+  post(3)
+  mention('by-bot', true)
+  mention('by-person', false)
+  assert.deepEqual(titles(), ['post 2', 'by-person'])
+  t.mock.timers.tick(20_000)
+  // Another window's poll finds the announced post again.
+  post(2)
+  post(4)
+  assert.deepEqual(titles(), ['post 2', 'by-person', 'post 4'])
+  // At most eight a minute, across chats.
+  for (let i = 0; i < 10; i++) post(1, `other-${String(i)}`)
+  assert.equal(FakeNotification.shown.length, 9)
+})

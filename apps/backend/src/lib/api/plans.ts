@@ -6,7 +6,7 @@ export {
   planLifecycleStatusSchema,
   planSchema,
 } from './plans/core-schemas'
-export { planApiOperations, planGetOperation, planListOperation } from './plans/operations'
+export { planApiOperations } from './plans/operations'
 export type { ListPlansAgentInput } from './plans/update-schemas'
 export {
   listPlansAgentInputSchema,

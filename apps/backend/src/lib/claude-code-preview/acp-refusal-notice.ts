@@ -43,7 +43,7 @@ export const RUNTIME_AUTH_REQUIRED_MESSAGE =
 const ACP_WRAPPED = /^\*\*[^*\n]+\*\* \(code: (-?\d+)\)\n([\s\S]*)/u
 
 /** The adapter's own error behind the gateway's -32603, from runtime v0.1.50 on its `data`. */
-function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
+export function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
   if (error.code !== -32603) return undefined
   if (error.adapter) return error.adapter
   const wrapped = ACP_WRAPPED.exec(error.message)
@@ -56,10 +56,12 @@ export function acpErrorCode(error: OpenAbRpcError): number | undefined {
 }
 
 /**
- * The provider answered HTTP 402: no usage left (Grok Build: `usage balance exhausted`). Only
- * credits or a reset fix it, so it is a product state, not a transport failure.
+ * No usage left: the provider answered HTTP 402 (Grok Build: `usage balance exhausted`), or Grok
+ * Build's 429 for a spent free allowance. Only credits or a reset fix it, so it is a product
+ * state, not a transport failure or a passing throttle.
  */
-const PROVIDER_PAYMENT_REQUIRED = /\(status 402 Payment Required\): ?([^\n]*)/u
+const PROVIDER_USAGE_SPENT =
+  /\(status (?:402 Payment Required\)|429 Too Many Requests\): subscription:free-usage-exhausted): ?([^\n]*)/u
 
 /** Claude: -32603 `Internal error: <notice>`. Codex: bare `Internal error`, notice on a `> ` line. */
 const CLAUDE_NOTICE = /^Internal error: (?:.* automatic compaction failed: )?([^\n]*)/u
@@ -129,13 +131,6 @@ export function claudeNotice(error: unknown): string | undefined {
   return notice || (detail && isProductStateNotice(detail) ? detail : undefined)
 }
 
-/** Claude Code's notice when it names a usage limit or a sign-in failure, or undefined. */
-export function claudeProductStateNotice(error: unknown): string | undefined {
-  const notice = claudeNotice(error)
-
-  return notice && isProductStateNotice(notice) ? notice : undefined
-}
-
 /** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
 function subscriptionInactive(error: OpenAbRpcError): boolean {
   const messages = [adapterError(error)?.message, error.message]
@@ -150,6 +145,21 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
   return notice && CLAUDE_SUBSCRIPTION_INACTIVE.test(notice)
     ? SUBSCRIPTION_RENEW_URL.exec(notice)?.[1]
     : undefined
+}
+
+/** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
+function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
+  return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
+}
+
+/** The sentence for a Claude subscription Claude Code can no longer use, naming where to renew. */
+export function subscriptionRenewMessage(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl, ', so it could not start the turn')}, then resend your message.`
+}
+
+/** The same sentence for the agent's owner, outside any one turn: a channel push or a Trigger pause (#7807). */
+export function subscriptionRenewNotice(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl)}.`
 }
 
 export function isRuntimeAuthRequired(error: unknown): boolean {
@@ -181,7 +191,7 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   let cause = error
 
   while (!match && cause instanceof Error) {
-    match = PROVIDER_PAYMENT_REQUIRED.exec(cause.message)
+    match = PROVIDER_USAGE_SPENT.exec(cause.message)
     cause = cause.cause
   }
   if (!match) return undefined
@@ -231,13 +241,14 @@ export function isUpstreamRateLimit(error: unknown): boolean {
  * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
  * transport and runtime failures; only the busy wording without a status is matched with it.
  * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
- * and a key's `monthly spend cap`. The user's provider account or plan decides it, not our code.
+ * (or its session one) and a key's `monthly spend cap`. The user's provider account or plan
+ * decides it, not our code.
  */
 const PROVIDER_REFUSED = [
   /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
   /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
   /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
-  /\bhave reached your (?:hourly|daily|weekly|monthly) usage limit\b/u,
+  /\bhave reached your (?:session|hourly|daily|weekly|monthly) usage limit\b/u,
   /\bmonthly spend cap on this API key\b/u,
 ]
 

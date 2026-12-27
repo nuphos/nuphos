@@ -3,8 +3,9 @@ import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
-import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
+import { ADMIN_ONLY_CODE, ADMIN_ONLY_REASON, canUseStaticHeaders } from './server-headers'
 import { mcpServerAuthType, mcpServerUrlReason, teamMcpServers } from './team-servers'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -70,7 +71,9 @@ export type TeamMcpProxyDeps = {
  * session to a team's registered remote MCP server.
  *
  * Every request is authorized against the conversation's live `mcpServerIds`
- * selection, decrypted headers are attached only on the backend, and the
+ * selection. A server with static headers also needs the sender and the
+ * conversation owner to be team Admins at that moment.
+ * Decrypted headers are attached only on the backend, and the
  * outbound dial uses `pinnedFetch` (DNS-pinned per call, private hosts blocked
  * unless `OUTBOUND_ALLOW_PRIVATE_HOSTS` is set, and redirects refused).
  */
@@ -139,6 +142,13 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
       }
       headers.set('Authorization', `Bearer ${auth.token}`)
     } else {
+      if (!(await canUseStaticHeaders(teamId, agentPrincipals(c)))) {
+        throw new AppError(
+          403,
+          ADMIN_ONLY_CODE,
+          `${server.name} cannot be used here: ${ADMIN_ONLY_REASON}`,
+        )
+      }
       try {
         for (const header of server.headers) {
           headers.set(header.name, decryptCustomMcpSecret(header.value))

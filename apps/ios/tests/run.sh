@@ -12,6 +12,12 @@ swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swif
 "$test_dir/onboarding-connectors-tests" Shared/Localizable.xcstrings
 swiftc -parse-as-library ShareSupport/ShareSendGate.swift tests/ShareSendGateTests.swift -o "$test_dir/share-send-gate-tests"
 "$test_dir/share-send-gate-tests"
+# The [Image #N] references a message makes to its attachments (#8043).
+swiftc -parse-as-library nuphos-ios/Services/Chat/MarkdownFence.swift nuphos-ios/Services/Chat/AttachmentRefs.swift tests/AttachmentRefsTests.swift -o "$test_dir/attachment-refs-tests"
+"$test_dir/attachment-refs-tests"
+# A chat message's tables, which leave the bubble.
+swiftc -parse-as-library nuphos-ios/Services/Chat/MarkdownFence.swift nuphos-ios/Services/Chat/MarkdownTables.swift tests/MarkdownTablesTests.swift -o "$test_dir/markdown-tables-tests"
+"$test_dir/markdown-tables-tests"
 # Read aloud's speakable text and its language (#6007).
 swiftc nuphos-ios/Services/ReadAloudText.swift tests/ReadAloudTextTests.swift -o "$test_dir/read-aloud-text-tests"
 "$test_dir/read-aloud-text-tests"
@@ -34,15 +40,15 @@ for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests Cha
   "$test_dir/$chat_test"
 done
 
-swiftc BotAvatars/BotWidgetSnapshot.swift tests/BotWidgetSnapshotTests.swift -o "$test_dir/bot-widget-snapshot-tests"
+swiftc BotAvatars/BotWidgetSnapshot.swift BotAvatars/SingleTilde.swift tests/BotWidgetSnapshotTests.swift -o "$test_dir/bot-widget-snapshot-tests"
 "$test_dir/bot-widget-snapshot-tests"
 # The widget lists the Bots itself, so a force-quit app cannot leave it stale (#6057).
-swiftc BotAvatars/BotWidgetSnapshot.swift NuphosWidgets/BotWidgetFeed.swift ShareSupport/SharedShareSession.swift tests/BotWidgetFeedTests.swift -o "$test_dir/bot-widget-feed-tests"
+swiftc BotAvatars/BotWidgetSnapshot.swift BotAvatars/SingleTilde.swift NuphosWidgets/BotWidgetFeed.swift ShareSupport/SharedShareSession.swift tests/BotWidgetFeedTests.swift -o "$test_dir/bot-widget-feed-tests"
 "$test_dir/bot-widget-feed-tests"
 # Its rows decide a Bot, its chat and a question as AgentConversation does.
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
-  "${chat_sources[@]}" BotAvatars/BotWidgetSnapshot.swift NuphosWidgets/BotWidgetFeed.swift tests/BotWidgetFeedParityTests.swift -o "$test_dir/bot-widget-feed-parity-tests"
+  "${chat_sources[@]}" BotAvatars/BotWidgetSnapshot.swift BotAvatars/SingleTilde.swift NuphosWidgets/BotWidgetFeed.swift tests/BotWidgetFeedParityTests.swift -o "$test_dir/bot-widget-feed-parity-tests"
 "$test_dir/bot-widget-feed-parity-tests"
 # Managing a team: each change's route and body, the 204 answers, and the refusal codes (#6502).
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
@@ -55,7 +61,7 @@ for store_test in BotShareListingTests GroupChatBotRowTests ChannelListCatchUpTe
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
   "${chat_sources[@]}" \
-  BotAvatars/BotWidgetSnapshot.swift \
+  BotAvatars/BotWidgetSnapshot.swift BotAvatars/SingleTilde.swift \
   nuphos-ios/Services/AgentStore.swift \
   nuphos-ios/Services/Chat/ChatSession.swift \
   nuphos-ios/Services/Chat/UIStreamReducer.swift \

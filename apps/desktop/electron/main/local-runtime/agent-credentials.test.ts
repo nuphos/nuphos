@@ -65,6 +65,24 @@ test('Grok Build loses its login file only', (t) => {
   assert.deepEqual(left(), ['.grok/settings.json'])
 })
 
+test('Oh My Pi loses its database with its WAL, and keeps its models, config and sessions', (t) => {
+  const { root, left } = home(t, {
+    '.omp/agent/agent.db': 'sqlite',
+    '.omp/agent/agent.db-wal': 'wal',
+    '.omp/agent/agent.db-shm': 'shm',
+    '.omp/agent/models.db': 'sqlite',
+    '.omp/agent/config.yml': '{}',
+    '.omp/agent/sessions/one.jsonl': '{}',
+  })
+
+  deleteAgentCredentials('omp', root)
+  assert.deepEqual(left(), [
+    '.omp/agent/models.db',
+    '.omp/agent/config.yml',
+    '.omp/agent/sessions/one.jsonl',
+  ])
+})
+
 test('the copies of a login in each conversation home go too, and their sessions stay', (t) => {
   const session = '.nuphos/session-homes/abc'
   const { root, left } = home(t, {
@@ -133,6 +151,19 @@ test('OpenCode loses every provider login and its Bedrock key and OpenRouter ent
       'amazon-bedrock': { options: { region: 'us-east-1' } },
     },
   })
+})
+
+test('a reset of OpenCode also clears its data in the gateway home beside it', (t) => {
+  const gateway = 'openab-home-opencode/.local/share/opencode'
+  const { root, left } = home(t, {
+    [`${gateway}/auth.json`]: '{}',
+    [`${gateway}/opencode.db-wal`]: '',
+    'openab-home-opencode/.openab/thread_map.json': '{}',
+    'opencode-home/keep': '',
+  })
+
+  deleteAgentCredentials('opencode', path.join(root, 'opencode-home'))
+  assert.deepEqual(left(), ['openab-home-opencode/.openab/thread_map.json', 'opencode-home/keep'])
 })
 
 test('a config that is not plain JSON, or holds no credential, is left as it is', (t) => {

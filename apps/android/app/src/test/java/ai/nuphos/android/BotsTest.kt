@@ -189,4 +189,16 @@ class BotsTest {
         assertEquals("30-christmas-napoleon.svg", BotAvatars.named("30-christmas-napoleon"))
         assertNull(BotAvatars.named("99-unknown"))
     }
+    @Test fun aTeamIsOfferedOnlyTheFacesItCanPickAndABotKeepsItsOwn() {
+        val names = BotAvatars.files.map { it.removeSuffix(".svg") }
+        assertEquals("An unread list offers every bundled face", names, BotAvatars.offered(null))
+        assertEquals(listOf("05-rembrandt", "07-ada"), BotAvatars.offered(setOf("07-ada", "05-rembrandt", "99-unknown")))
+        assertEquals(listOf("05-rembrandt", "30-christmas-napoleon"), BotAvatars.offered(setOf("05-rembrandt"), keep = "30-christmas-napoleon"))
+    }
+    @Test fun aNewBotsFaceIsOneOfTheFirst28UntilTheListIsReadThenOneTheTeamCanPick() {
+        val first28 = BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).map { it.removeSuffix(".svg") }
+        repeat(200) { assertTrue(BotAvatars.draw(null) in first28) }
+        repeat(50) { assertEquals("30-christmas-napoleon", BotAvatars.draw(setOf("30-christmas-napoleon"))) }
+        assertNull("A team that can pick nothing gets no face", BotAvatars.draw(emptySet()))
+    }
 }

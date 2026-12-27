@@ -28,7 +28,12 @@ export type TeamWebhook = {
   updatedAt: string
 }
 
-export type WebhookListing = { webhooks: TeamWebhook[]; events: WebhookEvent[] }
+export type WebhookListing = {
+  webhooks: TeamWebhook[]
+  /** Frozen for old builds; a backend that has `allEvents` lists the rest there. */
+  events: WebhookEvent[]
+  allEvents?: WebhookEvent[]
+}
 
 export type WebhookInput = {
   name: string

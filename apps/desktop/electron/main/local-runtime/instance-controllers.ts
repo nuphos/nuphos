@@ -163,15 +163,15 @@ export class InstanceControllers {
     entry.expiry.unref?.()
   }
 
-  /** Signed in: kept. Otherwise a final check removes it, unless its legacy login is unreadable. */
-  async settle(entry: Entry, final: boolean): Promise<boolean> {
+  /** Signed in, or unknown after a reported sign-in: kept. Else a final check may remove it. */
+  async settle(entry: Entry, final: boolean, signedInReported = false): Promise<boolean> {
     const userId = this.userId
 
     if (!userId || this.entries.get(entry.metadata.instanceId) !== entry) return false
     const cli = entry.controller.state().agents[entry.metadata.provider].cli
     const loggedIn = cli?.installed ? cli.loggedIn : undefined
 
-    if (loggedIn === true) {
+    if (loggedIn === true || (signedInReported && loggedIn === null)) {
       if (entry.metadata.state !== 'ready') {
         clearTimeout(entry.expiry)
         const { createdAt: _created, ...kept } = entry.metadata
@@ -250,7 +250,8 @@ export class InstanceControllers {
     if (method === 'reset') return this.reset(entry, userId)
     await entry.starting?.catch(() => {})
     await entry.controller.refresh(method === 'restart', undefined, method === 'commit')
-    if (!(await this.settle(entry, false))) throw new Error('The runtime is not signed in yet')
+    if (!(await this.settle(entry, false, method === 'commit')))
+      throw new Error('The runtime is not signed in yet')
 
     return { instance: publicMetadata(entry.metadata) }
   }

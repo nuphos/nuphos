@@ -13,6 +13,7 @@ import { liveActivityDeps, registerLiveActivityToken } from '@/lib/push/live-act
 import { forgetLiveActivityToken } from '@/lib/push/live-activity-idle'
 import { zv } from '@/lib/validate'
 import { requireAuth } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SessionExecutionState } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import type { PushDeviceStore } from '@/lib/push/devices'
@@ -71,9 +72,9 @@ const registrationSchema = z.preprocess(
 )
 
 export function createPushDeviceRoutes(store: PushDeviceStore) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const router = createRouter('/push', new Hono<{ Variables: AuthVariables }>())
 
-  routes.put('/devices', zv('json', registrationSchema), async (c) => {
+  router.handle('push.devices.put', zv('json', registrationSchema), async (c) => {
     const body = c.req.valid('json')
 
     await store.register(c.get('userId'), {
@@ -91,8 +92,8 @@ export function createPushDeviceRoutes(store: PushDeviceStore) {
     return c.json({ ok: true })
   })
 
-  routes.delete(
-    '/devices/:token',
+  router.handle(
+    'push.devices.delete',
     zv('param', z.object({ token: fcmToken })),
     zv('query', z.object({ platform: z.enum(['ios', 'android']).default('ios') })),
     async (c) => {
@@ -107,7 +108,7 @@ export function createPushDeviceRoutes(store: PushDeviceStore) {
     },
   )
 
-  return routes
+  return router
 }
 
 const liveActivitySchema = z.object({
@@ -138,9 +139,9 @@ export function createLiveActivityRoutes(
   /** Drops a card the user dismissed or that ended; a token the user does not own is ignored. */
   forget: (userId: string, token: string) => Promise<void>,
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const router = createRouter('/push', new Hono<{ Variables: AuthVariables }>())
 
-  routes.put('/live-activities', zv('json', liveActivitySchema), async (c) => {
+  router.handle('push.liveActivities.put', zv('json', liveActivitySchema), async (c) => {
     const { token, teamId, sessionId, environment, deviceId } = c.req.valid('json')
     const userId = c.get('userId')
     const conversation = await readConversation(userId, teamId, sessionId)
@@ -160,8 +161,8 @@ export function createLiveActivityRoutes(
     return c.json({ ok: true })
   })
 
-  routes.delete(
-    '/live-activities/:token',
+  router.handle(
+    'push.liveActivities.delete',
     zv('param', z.object({ token: apnsToken })),
     async (c) => {
       await forget(c.get('userId'), c.req.valid('param').token.toLowerCase())
@@ -170,7 +171,7 @@ export function createLiveActivityRoutes(
     },
   )
 
-  return routes
+  return router
 }
 
 async function readConversation(userId: string, teamId: string, sessionId: string) {
@@ -191,13 +192,13 @@ async function readConversation(userId: string, teamId: string, sessionId: strin
 export function createComputerSubscriptionRoutes(
   store: Pick<typeof computerSubscriptions, 'list' | 'set'>,
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const router = createRouter('/push', new Hono<{ Variables: AuthVariables }>())
 
-  routes.get('/computer-subscriptions', async (c) =>
+  router.handle('push.computerSubscriptions.list', async (c) =>
     c.json({ deviceIds: await store.list(c.get('userId')) }),
   )
-  routes.put(
-    '/computer-subscriptions/:deviceId',
+  router.handle(
+    'push.computerSubscriptions.put',
     zv('param', z.object({ deviceId })),
     zv('json', z.object({ enabled: z.boolean() })),
     async (c) => {
@@ -208,16 +209,15 @@ export function createComputerSubscriptionRoutes(
     },
   )
 
-  return routes
+  return router
 }
 
-export const pushRoutes = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/push', new Hono<{ Variables: AuthVariables }>())
 
-pushRoutes.use('*', requireAuth)
-pushRoutes.route('/', createComputerSubscriptionRoutes(computerSubscriptions))
-pushRoutes.route('/', createPushDeviceRoutes(pushDeviceStore))
-pushRoutes.route(
-  '/',
+router.use(requireAuth)
+router.include(createComputerSubscriptionRoutes(computerSubscriptions))
+router.include(createPushDeviceRoutes(pushDeviceStore))
+router.include(
   createLiveActivityRoutes(
     (sessionId, token, row, state) =>
       registerLiveActivityToken(liveActivityDeps, sessionId, token, row, state),
@@ -225,3 +225,5 @@ pushRoutes.route(
     (userId, token) => forgetLiveActivityToken(liveActivityDeps, userId, token),
   ),
 )
+
+export const pushRoutes = router.mount()

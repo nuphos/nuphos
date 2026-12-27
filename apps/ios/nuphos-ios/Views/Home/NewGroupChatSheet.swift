@@ -78,7 +78,7 @@ struct NewGroupChatSheet: View {
             .navigationTitle("New Group Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(creating) }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() }.disabled(creating) }
                 ToolbarItem(placement: .confirmationAction) {
                     if creating { ProgressView() } else { Button("Create", action: create) }
                 }

@@ -40,6 +40,11 @@ enum BotWidgetSnapshotTests {
         // The bubble shows the first paragraph as plain text.
         precondition(BotWidgetSnapshot.plain("**Q4 brief** is [ready](https://example.com).\n\nDetails follow.") == "Q4 brief is ready.")
         precondition(BotWidgetSnapshot.plain(String(repeating: "a", count: 400)).count == 280)
+        // Two lone tildes in the first paragraph stay as written, as in the chat (#7815); `~~` still strikes.
+        let tildes = BotWidgetSnapshot.plain("Moved ~/a and~/b, about ~3 GB.\n\nDetails follow.")
+        precondition(tildes == "Moved ~/a and~/b, about ~3 GB.", "plain kept \(tildes)")
+        let struck = BotWidgetSnapshot.plain("~~old~~ new")
+        precondition(struck == "old new", "plain kept \(struck)")
         // The viewer's own message is never the Bot's post (#6570).
         precondition(BotWidgetSnapshot.post("**Done**", mine: nil) == "Done" && BotWidgetSnapshot.post("**Done**", mine: false) == "Done")
         precondition(BotWidgetSnapshot.post("Thanks!", mine: true) == nil)

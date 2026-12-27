@@ -108,6 +108,26 @@ export async function getTenantAccessToken(ctx: LarkAppContext): Promise<string>
 }
 
 // ─── HTTP ────────────────────────────────────────────────────────────────────
+// Feishu refuses to mint a tenant_access_token for apps its access policy
+// blocks, which includes apps created under a Doubao account and some personal
+// tenants. The request is fine and a retry gets the same answer, so it is the
+// user's to fix (recreate the app under a Feishu organization account), not a
+// server fault. Lark's log id lets them take it to Feishu support.
+const LARK_PLATFORM_POLICY_CODE = 21001
+const PLATFORM_POLICY_MESSAGE =
+  'Feishu / Lark refused this app under its platform policy (code 21001), so trying again will ' +
+  'not help. Apps created with a Doubao account, and some personal tenants, cannot connect. ' +
+  'Create the app under a Feishu organization account, then connect it again.'
+
+function platformPolicyError(logId: string | null): AppError {
+  const support = logId ? ` If it still fails, contact Feishu support with log ID ${logId}.` : ''
+
+  return new AppError(422, 'lark_platform_policy', `${PLATFORM_POLICY_MESSAGE}${support}`, {
+    larkCode: LARK_PLATFORM_POLICY_CODE,
+    ...(logId ? { logId } : {}),
+  })
+}
+
 // Unauthenticated call to the token endpoint; asserts Lark's {code:0} envelope.
 async function larkFetch(
   domain: LarkDomain,
@@ -139,6 +159,9 @@ async function larkFetch(
     json = (await response.json()) as Record<string, unknown>
   } catch {
     throw new AppError(502, 'lark_api_error', `Lark ${path} returned an unparseable response`)
+  }
+  if (json.code === LARK_PLATFORM_POLICY_CODE) {
+    throw platformPolicyError(response.headers.get('x-tt-logid'))
   }
   if (typeof json.code === 'number' && json.code !== 0) {
     const msg = typeof json.msg === 'string' && json.msg ? json.msg : 'Lark error'

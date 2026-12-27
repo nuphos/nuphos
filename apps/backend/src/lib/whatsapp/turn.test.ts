@@ -24,7 +24,6 @@ useDb({
 })
 useIdentity({
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
-  signNuphosToken: () => 'token',
 })
 useMessageAttribution({
   createMessageMetadata: async () =>

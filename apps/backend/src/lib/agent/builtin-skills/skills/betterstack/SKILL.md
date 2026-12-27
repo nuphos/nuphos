@@ -70,8 +70,8 @@ If the requested destination is Slack, call `slack_list_destinations` before cre
 2. **Create an outgoing webhook integration** pointing at the trigger. Keep the secret out of the URL and use Better Stack's custom header support:
 
    ```bash
-   curl -sS -X POST 'https://uptime.betterstack.com/api/v2/outgoing-webhooks' \
-     -H @<(printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN") \
+   printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN" | curl -sS -X POST 'https://uptime.betterstack.com/api/v2/outgoing-webhooks' \
+     -H @- \
      -H 'content-type: application/json' \
      -d '{
        "name": "nuphos-<trigger name>",

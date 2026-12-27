@@ -20,6 +20,7 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChannelSession
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.decodeFromString
 import org.junit.Assert.*
@@ -270,6 +271,20 @@ class ChannelTest {
             if (wake) wakeConflict?.let { throw it }
             return statusChecks.size > onlineAfter
         }
+    }
+
+    /** With the chat closed nothing takes a failed post back into the composer before the next one fails. */
+    @Test fun twoFailedPostsBothComeBackAndKeepNoDisputedReply() = runTest {
+        val transport = FakeTransport().apply { failPost = true }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.replying = ai.nuphos.android.model.ChannelReply("m1", "D", "hi")
+        session.send(ComposerSubmission("First"), "me", "Me", null, this)
+        advanceUntilIdle()
+        session.replying = ai.nuphos.android.model.ChannelReply("m2", "D", "other")
+        session.send(ComposerSubmission("Second"), "me", "Me", null, this)
+        advanceUntilIdle()
+        assertEquals("First\n\nSecond", session.unsent?.text)
+        assertNull(session.replying)
     }
 
     @Test fun aPostToAPausedComputerWaitsUntilItIsUpThenGoesOut() = runTest {

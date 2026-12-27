@@ -64,6 +64,34 @@ test('a well-known key an agent printed is redacted inside its own string', asyn
   expect(stored).toContain('-----BEGIN PRIVATE KEY-----')
 })
 
+const onOwnLines = (value: string) => `$ show\n${value}\n\t${value}`
+
+// The provider rules, such as npm's, look for a boundary that a JSON escape hides.
+test.each([
+  ['github-token', 'ghp_abcdefghijklmnopqrstuvwxyz0123'],
+  ['aws-access-key-id', `AKIA${'A1B2'.repeat(4)}`],
+  ['npm', `npm_${'a1B2'.repeat(9)}`],
+  ['openrouter', `sk-or-v1-${'0123456789abcdef'.repeat(4)}`],
+])('a %s key on its own line is redacted', async (kind, key) => {
+  const sync = {
+    sessionId: 'conv-1',
+    userId: 'u1',
+    teamId: 't1',
+    firstMessage: '',
+    messages: [{ id: 'm1', role: 'assistant', parts: [{ type: 'text', text: onOwnLines(key) }] }],
+  } as Parameters<typeof messageWrites>[0]
+  const writes = await messageWrites(sync, {
+    attribution: new Map(),
+    runtimeToolParts: [],
+    storedAt: new Map(),
+    now: new Date(0),
+  })
+
+  expect(writes).toMatchObject([
+    { updateOne: { update: { $set: { parts: [{ text: onOwnLines(`[REDACTED:${kind}]`) }] } } } },
+  ])
+})
+
 test("a computer's sealed chunks are stored whole, and a key dressed as one is not", async () => {
   const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
   const sealed = `e2e1.1.${'Zm9v'.repeat(48)}e2e1.1.${'cXV4'.repeat(48)}`

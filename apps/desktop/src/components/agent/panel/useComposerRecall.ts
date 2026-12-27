@@ -65,6 +65,7 @@ export function useComposerRecall(
   state: ComposerState,
   readOnly: boolean,
   recall: ComposerRecall | undefined,
+  hasPendingPaste: () => boolean,
 ) {
   const cursor = useRef(IDLE_CURSOR)
   const history = recall?.history
@@ -90,7 +91,9 @@ export function useComposerRecall(
     // Any other key that edits ends browsing; the text is now your own draft.
     if (!key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete'))
       cursor.current = IDLE_CURSOR
-    if (!recall || !key) return false
+    // A pending image has no serialized text or local path yet. Replacing
+    // the draft would erase its marker before the clipboard read finishes.
+    if (!recall || !key || hasPendingPaste()) return false
     if (key === 'retract') {
       // Only an empty composer, so a draft is never swapped out. With nothing
       // to take back, Esc falls through to stopping the turn.
@@ -100,11 +103,11 @@ export function useComposerRecall(
       e.preventDefault()
       void retracted.then((draft) => {
         // Typed into meanwhile: what you typed wins.
-        if (!draft || state.readText().trim()) return
+        if (!draft || hasPendingPaste() || state.readText().trim()) return
         replaceDraft(state, draft.text, draft.filePaths)
         void draft.undone?.then((undone) => {
           // The message stayed sent: drop the copy, unless it was edited since.
-          if (!undone || state.readText().trim() !== draft.text.trim()) return
+          if (!undone || hasPendingPaste() || state.readText().trim() !== draft.text.trim()) return
           state.setFilePaths((prev) => prev.filter((path) => !draft.filePaths.includes(path)))
           replaceDraft(state, '')
         })

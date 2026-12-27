@@ -9,6 +9,7 @@ import {
   openCodeLogout,
 } from './agent-cli-opencode.ts'
 import { agentCliEnv } from './config.ts'
+import { dropOwnerCodexProvider } from './owner-codex-provider.ts'
 import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { LOGIN_FILE } from './providers.ts'
 
@@ -31,6 +32,9 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   opencode: ['.local/share/opencode/auth.json'],
   // The token file beside MiniMax's LOGIN_FILE state.
   minimax: ['.minimax/auth/prod/en/mcode-public/auth.json'],
+  // Oh My Pi's database of logins, with the settings, usage and cache it also keeps there. It runs in
+  // WAL mode, so a login can still be in the -wal file, and a leftover one would replay into a new store.
+  omp: ['.omp/agent/agent.db', '.omp/agent/agent.db-wal', '.omp/agent/agent.db-shm'],
 }
 
 /** What opencode-login.mjs saves in OpenCode's config for Bedrock; its region stays. */
@@ -88,16 +92,25 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
 
   for (const at of homes) for (const file of files) rmSync(path.join(at, file), { force: true })
   // The terminal's own login stays; this home just stops linking it (or, for Pi, copying its
-  // API keys), or the next start would.
+  // API keys, and for Claude Code and Codex, taking its gateway or model provider), or the next
+  // start would.
   if (
-    (OWNER_LOGIN_PROVIDERS.includes(provider) || provider === 'pi' || provider === 'claude-code') &&
+    (OWNER_LOGIN_PROVIDERS.includes(provider) ||
+      provider === 'pi' ||
+      provider === 'claude-code' ||
+      provider === 'codex') &&
     existsSync(home)
   )
     writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
+  if (provider === 'codex') for (const at of homes) dropOwnerCodexProvider(at)
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {
     const config = path.join(home, '.config', 'opencode', 'opencode.json')
+    // OpenCode data in the gateway's home beside this one: no agent reads it.
+    const gatewayData = path.join(home, '..', 'openab-home-opencode', '.local', 'share', 'opencode')
+
+    rmSync(gatewayData, { recursive: true, force: true })
 
     dropJsonKeys(config, ['provider', 'amazon-bedrock', 'options'], BEDROCK_SECRETS)
     // The OpenRouter key a new account's free Box comes with (box-openrouter.ts in the backend),

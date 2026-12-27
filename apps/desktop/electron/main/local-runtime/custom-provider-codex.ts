@@ -7,6 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { azureOrigin } from './custom-provider-probe.ts'
+import { ownerCodexProviderConfig } from './owner-codex-provider.ts'
 
 import type { CustomProvider } from './custom-provider.ts'
 
@@ -60,8 +61,9 @@ export function codexProviderConfig(
 export function applyCodexProvider(config: string, provider: CustomProvider | undefined): void {
   const current = existsSync(config) ? readFileSync(config, 'utf8') : ''
   const catalog = path.join(path.dirname(config), CATALOG)
+  // A provider of Nuphos's own (saved, or the host's) replaces one taken from the terminal.
   const next = codexProviderConfig(
-    current,
+    provider ? ownerCodexProviderConfig(current, undefined) : current,
     provider,
     provider && provider.models.length > 1 && existsSync(catalog) ? catalog : undefined,
   )

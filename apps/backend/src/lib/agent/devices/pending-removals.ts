@@ -7,6 +7,7 @@ import { runtimePresenceStore } from './local-runtime/presence'
 import { agentDevices, isActiveTeamMember } from './store'
 
 import type { PendingRemoval } from './agent-registry'
+import type { LocalRuntimePresence } from './local-runtime/presence'
 import type { LocalRuntimeStatus } from './local-runtime/protocol'
 
 /** A computer's pending removals and its current owner, who is not always its transport user. */
@@ -141,10 +142,32 @@ function logFailure(deviceId: string, error: unknown, removalId?: string): void 
   })
 }
 
-/** Settles at once when the computer is connected right now: one that reconnected while its
- *  removal was being saved has already reported in, and would not report again. */
-export async function settleIfConnected(userId: string, deviceId: string): Promise<void> {
-  const status = (await runtimePresenceStore().get(userId, deviceId))?.status
+/**
+ * Settles on the latest report of a computer connected right now: one that reconnected while the
+ * work was being saved has already reported in, and would not report again. A presence that
+ * cannot be read says nothing about the computer, so it is read again. `read` must throw then.
+ */
+export async function settleIfReported(
+  read: () => Promise<LocalRuntimePresence | null>,
+  settle: (status: LocalRuntimeStatus) => unknown,
+  later: PendingRemovalDeps['later'],
+  attempt = 0,
+): Promise<void> {
+  const presence = await read().catch(() => undefined)
 
-  if (status) await settlePendingRemovals(userId, deviceId, status)
+  if (presence?.status) await settle(presence.status)
+  else if (presence === undefined && attempt < RETRIES)
+    later(() => void settleIfReported(read, settle, later, attempt + 1), RETRY_MS)
+}
+
+export function settleIfConnected(
+  userId: string,
+  deviceId: string,
+  deps: PendingRemovalDeps = defaultDeps,
+): Promise<void> {
+  return settleIfReported(
+    () => runtimePresenceStore().get(userId, deviceId, { orThrow: true }),
+    (status) => settlePendingRemovals(userId, deviceId, status, deps),
+    deps.later,
+  )
 }

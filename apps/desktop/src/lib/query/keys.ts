@@ -68,6 +68,7 @@ export const queryKeys = {
     [...queryKeys.teamBoard(teamId, boardId), 'items'] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
   mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
+  mcpOAuthCallback: (teamId: string) => [...queryKeys.team(teamId), 'mcp-oauth-callback'] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,
   /** Under `grafanaInstances`, so refreshing the bindings refreshes what was read through them. */
   grafana: (teamId: string, instanceId: string, ...rest: string[]) =>
