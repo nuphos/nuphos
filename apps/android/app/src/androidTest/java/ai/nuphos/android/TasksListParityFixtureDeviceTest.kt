@@ -440,5 +440,10 @@ class TasksListParityFixtureDeviceTest {
 
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("conversation-row:task-page-2").assertIsDisplayed()
+
+        // The next poll puts the list back to page 1 alone, so page 2 has to be read again.
+        val next = compose.runOnIdle { MainScope().launch { agent.reload() } }
+        compose.waitUntil(8_000) { next.isCompleted }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
     }
 }
