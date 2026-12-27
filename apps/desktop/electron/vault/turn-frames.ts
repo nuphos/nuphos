@@ -25,7 +25,7 @@ type Params = {
   [field: string]: unknown
 }
 /** Seals one text of a tool's answer; `key` is the field that holds it. */
-type Seal = (text: string, key: string) => string
+export type Seal = (text: string, key: string) => string
 export type Rpc = { id?: unknown; method?: string; params?: Params; [field: string]: unknown }
 
 const CHUNKS = new Set(['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk'])
@@ -120,7 +120,7 @@ const SHAPE = new Set([
 ])
 
 /** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
-function answered(value: unknown, seal: Seal, key = ''): unknown {
+export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (typeof value === 'string')
     return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
   if (Array.isArray(value)) return value.map((item) => answered(item, seal))
