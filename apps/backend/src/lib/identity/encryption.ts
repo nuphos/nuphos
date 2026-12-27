@@ -42,8 +42,19 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
  */
 export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
-/** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
-export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+/**
+ * Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. A run
+ * that belongs to another conversation than the text around it follows that one's name.
+ */
+export const ENVELOPE_RUNS =
+  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
+
+/**
+ * `text` with its envelopes named as sealed for `conversationId`, for an agent that reads them
+ * outside it: a chat's posts, in a page of JSON. Its computer opens them there as JSON text.
+ */
+export const sealedFor = (conversationId: string, text: string) =>
+  text.replace(ENVELOPE_RUNS, (_, run: string) => `sealed-for:${conversationId}:${run}`)
 
 /** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
 export function endsSealed(text: string): boolean {

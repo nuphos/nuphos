@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, test } from 'node:test'
 
-import { openField } from './envelope.ts'
+import { openField, sealField } from './envelope.ts'
 import { sealingTurns } from './turns.ts'
 
 import type { SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net'
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
 // The backend's nuphos-tools endpoint: it keeps what reaches it and answers each call.
+let answering = '{"result":"done"}'
 const reached: { url?: string; authorization?: string; body: Record<string, any> }[] = []
 const backend = createServer((request, response) => {
   let body = ''
@@ -26,7 +27,7 @@ const backend = createServer((request, response) => {
       // As the backend reads it, a leading byte order mark dropped.
       body: JSON.parse(body.replace(/^\uFEFF/, '')),
     })
-    response.writeHead(200, { 'content-type': 'application/json' }).end('{"result":"done"}')
+    response.writeHead(200, { 'content-type': 'application/json' }).end(answering)
   })
 })
 const listening = new Promise<number>((resolve) =>
@@ -106,6 +107,29 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.equal(open(report.summary, 'parent-1'), 'done it')
   assert.throws(() => open(post.text, 'other'), 'it opens only where it is stored')
   assert.deepEqual(read, { channelId: 'channel-1' })
+})
+
+test('a chat read by an encrypted turn’s agent answers with its posts opened', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const seal = (text: string, recordId: string) =>
+    sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)
+  const bare = seal('no chat named', 'task-2')
+  const page = {
+    messages: [
+      { text: `sealed-for:channel-1:${seal('say "hi" <now>\n', 'channel-1')}` },
+      { text: bare },
+    ],
+  }
+  const result = { content: [{ type: 'text', text: JSON.stringify(page) }] }
+
+  answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result })
+  const [, body] = await call(endpoint, 'channel_read', { channelId: 'channel-1' })
+
+  answering = '{"result":"done"}'
+  const { text } = JSON.parse(body).result.content[0]
+
+  assert.deepEqual(JSON.parse(text).messages, [{ text: 'say "hi" &lt;now>\n' }, { text: bare }])
 })
 
 test('a plaintext team’s tools stay direct', async () => {

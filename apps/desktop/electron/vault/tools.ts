@@ -1,22 +1,29 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it. A messaging call it cannot seal is
-// answered here and never sent, so its text does not leave unsealed whatever the backend checks.
+// tool carries is sealed for the conversation that stores it, and a chat's posts in an answer are
+// opened. A messaging call it cannot seal is answered here and never sent, so its text does not
+// leave unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
-import { sealField } from './envelope.ts'
+import { openPost, openRuns, sealField } from './envelope.ts'
 import { parse, record } from './turn-frames.ts'
 
 import type { Fields } from './turn-frames.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-/** A turn's place and key, with the conversation above it when the session is a Task's. */
-export type Sealing = { teamId: string; version: number; key: Buffer; parentId?: unknown }
+/** A turn's place and keys, with the conversation above it when the session is a Task's. */
+export type Sealing = {
+  teamId: string
+  version: number
+  key: Buffer
+  keys: Map<number, Buffer>
+  parentId?: unknown
+}
 type Tool = { field: string; at: (args: Fields, turn: Sealing) => unknown; unsealed?: string }
 
 /** Each messaging tool's text, the conversation it is stored in, and what it cannot carry. */
@@ -63,6 +70,19 @@ function sealed(body: string, turn: Sealing): { body: string } | { refusal: stri
   return { body: JSON.stringify(sent) }
 }
 
+/** A tool's JSON answer with the chat posts in it opened, for the chats they name. */
+function openedPosts(answer: string, { keys, teamId }: Sealing): string {
+  if (!answer.includes('sealed-for:')) return answer
+
+  return JSON.stringify(
+    JSON.parse(answer, (_, value: unknown) =>
+      typeof value === 'string'
+        ? openRuns(value, (run, chatId) => (chatId ? openPost(keys, teamId, chatId, run) : run))
+        : value,
+    ),
+  )
+}
+
 async function read(request: IncomingMessage) {
   const chunks: Buffer[] = []
 
@@ -106,6 +126,8 @@ export function toolsEndpoint() {
 
       response.writeHead(answer.status, Object.fromEntries(kept))
       if (!answer.body) return response.end()
+      if (call && answer.headers.get('content-type')?.startsWith('application/json'))
+        return response.end(openedPosts(await answer.text(), route.turn))
       Readable.fromWeb(answer.body as never)
         .on('error', () => response.destroy())
         .pipe(response)

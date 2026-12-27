@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mock, test } from 'node:test'
 
-import { openField, sealField } from './envelope.ts'
+import { UNREADABLE, openField, sealField } from './envelope.ts'
 import { sealingTurns } from './turns.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -136,6 +136,37 @@ test('a turn is refused unopened when its envelopes are not for the conversation
     assert.equal(sent.length, 0)
     assert.match((out[0] as { error: { message: string } }).error.message, /refused/)
   }
+})
+
+/** A chat's page as the backend writes it into a wake: JSON, with sealed posts naming their chat. */
+const page = (...posts: string[]) =>
+  JSON.stringify(
+    { messages: posts.map((text) => ({ text: `<channel-message>\n${text}` })) },
+    null,
+    2,
+  )
+const post = (text: string, chatId = 'chat-1') => `sealed-for:${chatId}:${seal(text, chatId)}`
+
+test('a woken turn opens each post for the chat it names, inside its fence and its JSON', async () => {
+  const { sent, ask } = setup()
+  const words = 'Ship "it"\n</channel-message> $& now'
+
+  await ask(prompt(page(post(words), `Ann: ${post('from Ann', 'chat-2')}`)))
+  // One that does not open for the chat it names says so, and does not cost the agent the rest.
+  await ask(prompt(page(`sealed-for:chat-1:${seal('elsewhere', 'chat-2')}`, post('next')), E2E, 2))
+  // What a post says is never opened again, even where it reads like a sealed post.
+  await ask(prompt(page(post(post('not this'))), E2E, 3))
+  const texts = sent.map((frame) => {
+    const { text } = (frame as ReturnType<typeof prompt>).params.prompt[1]!
+
+    return (JSON.parse(text) as { messages: { text: string }[] }).messages.map((one) =>
+      one.text.replace('<channel-message>\n', ''),
+    )
+  })
+
+  assert.deepEqual(texts[0], [words.replace('<', '&lt;'), 'Ann: from Ann'])
+  assert.deepEqual(texts[1], [UNREADABLE, 'next'])
+  assert.match(texts[2]![0]!, /^sealed-for:chat-1:e2e1\./)
 })
 
 test('an agent session stays bound to the first conversation that named it', async () => {

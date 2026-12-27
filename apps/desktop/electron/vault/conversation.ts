@@ -7,12 +7,10 @@ import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
 
-import { SEALED, envelopes, openField, sealField } from './envelope.ts'
+import { SEALED, UNREADABLE, envelopes, openField, openRuns, sealField } from './envelope.ts'
 import { teamKeys } from './team.ts'
 
 import type { Place } from './envelope.ts'
-
-export const UNREADABLE = 'Can’t decrypt this message on this device.'
 
 const place = (teamId: string, sessionId: string, key?: string): Place =>
   key === 'title'
@@ -137,7 +135,7 @@ function versionsIn(value: unknown): Set<number> {
   const versions = new Set<number>()
 
   walk(value, (text) => {
-    for (const [run] of text.matchAll(SEALED))
+    for (const [, , run] of text.matchAll(SEALED))
       for (const one of envelopes(run)) versions.add(Number(one.split('.')[1]))
 
     return text
@@ -183,10 +181,12 @@ export async function openConversation<T>(teamId: string | undefined, sessionId:
   const at = (key?: string) => place(teamId ?? '', sessionId, key)
 
   return walk(value, (text, key) =>
-    text.replace(SEALED, (run) => {
+    openRuns(text, (run, chatId) => {
       try {
+        const from = chatId ? place(teamId ?? '', chatId) : at(key)
+
         return envelopes(run)
-          .map((one) => openField(open, at(key), one))
+          .map((one) => openField(open, from, one))
           .join('')
       } catch (error) {
         return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`

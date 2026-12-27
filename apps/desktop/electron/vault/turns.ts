@@ -2,11 +2,12 @@
 // relays a turn without reading it: its prompt arrives sealed and is opened here for the agent,
 // and the agent's reply is sealed here before it leaves. A turn names its team and conversation
 // (`ai.nuphos/e2e`), every envelope in it must open for exactly that place, and an agent session
-// stays bound to the first conversation that named it; anything else is refused unopened.
+// stays bound to the first conversation that named it; anything else is refused unopened. Only a
+// chat's post names its own chat instead, and one that does not open there reads as unreadable.
 // Sealed text keeps its conversation, not its order: nothing stops reordering within one. What
 // the agent sends with its Nuphos tools is sealed on the way too (tools.ts).
 
-import { SEALED, envelopes, openField, sealField } from './envelope.ts'
+import { SEALED, envelopes, openField, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, parse, retitled, stateRetitled } from './turn-frames.ts'
 import { redactTokens, unfinishedToken } from './turn-redact.ts'
@@ -22,6 +23,7 @@ type Bound = {
   conversationId: string
   version: number
   key: Buffer
+  keys: Map<number, Buffer>
   parentId?: unknown
 }
 type Held = { message: Rpc; text: string; shape: string; bound: Bound }
@@ -70,10 +72,12 @@ function opened(
     const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
 
     if (type !== 'text' || typeof text !== 'string') return block
-    const open = text.replace(SEALED, (run) =>
-      envelopes(run)
-        .map((one) => openOne(key, bound, one))
-        .join(''),
+    const open = openRuns(text, (run, chatId) =>
+      chatId
+        ? openPost(keys, bound.teamId, chatId, run)
+        : envelopes(run)
+            .map((one) => openOne(key, bound, one))
+            .join(''),
     )
 
     sealed?.set(open, text)
@@ -157,7 +161,7 @@ function sealedSocket(
       const key = held.get(version)
 
       if (!key) throw new Error('This computer holds no team key.')
-      const turn = { teamId, conversationId, version, key, parentId }
+      const turn = { teamId, conversationId, version, key, keys: held, parentId }
       const prompt = opened(params.prompt, turn, held)
       const meta = await tools(params._meta, sessionId, turn)
 

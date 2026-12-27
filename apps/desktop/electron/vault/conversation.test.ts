@@ -3,7 +3,7 @@ import { beforeEach, mock, test } from 'node:test'
 
 import { buildAtlasError } from '../atlas/error.ts'
 
-import { sealField } from './envelope.ts'
+import { UNREADABLE, sealField } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -47,8 +47,7 @@ mock.module('./team.ts', {
   },
 })
 
-const { UNREADABLE, inOrder, openConversation, sealMessages, sealText } =
-  await import('./conversation.ts')
+const { inOrder, openConversation, sealMessages, sealText } = await import('./conversation.ts')
 
 const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
 const sealed = (text: string, at: Partial<Place> = {}, version = 1) =>
@@ -103,6 +102,13 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
       (part as { text?: string }).text,
       `${UNREADABLE} It was not sealed for this conversation.`,
     )
+  // A chat's post in an agent's own transcript names the chat it opens for.
+  const post = await sealText(TEAM, 'chat-1', 'from the chat')
+
+  assert.equal(
+    await openConversation(TEAM, SESSION, `<channel-message>\nsealed-for:chat-1:${post}`),
+    '<channel-message>\nfrom the chat',
+  )
 })
 
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {
