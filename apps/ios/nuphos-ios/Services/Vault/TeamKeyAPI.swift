@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// `/teams/:teamId/vault/team-key`: names, device public keys and wrapped keys only, never a readable team key.
@@ -26,6 +27,18 @@ enum TeamKeyAPI {
         let recipients: [Recipient]
         let versions: [Version]
         let rotationRequired: Bool?
+
+        /// Every version of the key, opened with this device's Vault key.
+        func open(teamId: String, deviceId: String, with privateKey: Curve25519.KeyAgreement.PrivateKey) throws -> [Int: Data] {
+            try TeamKey.open(
+                teamId: teamId, deviceId: deviceId,
+                recipients: recipients.map { .init(id: $0.id, deviceId: $0.deviceId, approved: $0.state == .approved) },
+                versions: versions.map { version in
+                    .init(version: version.version, wraps: Dictionary(version.wraps.map { ($0.recipientId, $0.wrapped) }) { first, _ in first })
+                },
+                with: privateKey
+            )
+        }
     }
 
     private static func path(_ teamId: String) -> String { "teams/\(teamId)/vault/team-key" }
