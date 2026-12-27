@@ -6,6 +6,7 @@ import { lintSource } from '@secretlint/core'
 import { secretLintProfiler } from '@secretlint/profiler'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
+import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { scanView } from './scan-view'
@@ -124,6 +125,13 @@ export async function findSecrets(
   profile: ScanProfile = 'everything',
 ): Promise<SecretFinding[]> {
   if (text.length === 0) return []
+  const codeless = codelessView(text)
+  const found = await findInText(text, profile)
+
+  return codeless ? codeless.join(found, await findInText(codeless.text, profile)) : found
+}
+
+async function findInText(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
   const view = scanView(text)
   const findings = await scanFindings(text, profile)
   const sealed = sealedSpans(text)
@@ -208,17 +216,25 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
  * already covers the key shapes, assignments, auth headers and entropy sweep.
  */
 export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, findSecretsSync(text, 'everything'))
+  return replaceFindings(text, findWithoutCodesSync(text, 'everything'))
 }
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, findTokenShapesSync(text))
+  return replaceFindings(text, findWithoutCodesSync(text, 'tokenShapes'))
 }
 
-/** What `redactTokenShapesSync` replaces. */
+/** The known key shapes in `text` as it is, for text that is read without its codes elsewhere. */
 export function findTokenShapesSync(text: string): SecretFinding[] {
   return findSecretsSync(text, 'tokenShapes')
+}
+
+/** Reads `text` as it is and also without its terminal codes, like findSecrets. */
+function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
+  const codeless = codelessView(text)
+  const found = findSecretsSync(text, profile)
+
+  return codeless ? codeless.join(found, findSecretsSync(codeless.text, profile)) : found
 }
 
 // The synchronous scan reads the original and the invisible-character-free view, like findSecrets.
