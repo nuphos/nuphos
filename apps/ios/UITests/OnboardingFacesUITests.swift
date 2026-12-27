@@ -98,10 +98,8 @@ final class OnboardingFacesUITests: XCTestCase {
         XCTAssertTrue(connected.waitForExistence(timeout: 10), "the AI subscription step did not open")
         XCTAssertTrue(connected.wait(for: \.isEnabled, toEqual: true, timeout: 10), "the connected subscription was not found")
         connected.tap()
-        XCTAssertTrue(app.staticTexts["Next, give your first Bot a name."].waitForExistence(timeout: 10), "the first Bot step did not open")
-        app.buttons["Continue"].firstMatch.tap()
         let create = app.buttons["Create"].firstMatch
-        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertTrue(create.waitForExistence(timeout: 10), "the first Bot step did not open")
         capture("Naming the first Bot")
         create.tap()
         let opened = app.descendants(matching: .any)["onboarding.tour"].firstMatch.waitForNonExistence(timeout: 15)

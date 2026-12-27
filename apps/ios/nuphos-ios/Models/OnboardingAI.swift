@@ -51,6 +51,4 @@ final class OnboardingProgress {
     var connectingAI = false
     var aiConnected = false
     var naming = false
-    /// Naming is pushed on top of the connect-AI page.
-    var namingPushed = false
 }

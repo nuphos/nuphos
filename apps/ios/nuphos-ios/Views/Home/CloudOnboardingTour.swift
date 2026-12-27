@@ -1225,7 +1225,7 @@ private struct ClaimFlow: View {
     var toolPicks = ""
     /// What the claim has done so far, kept above this page so the connect-AI page can come and go.
     let progress: OnboardingProgress
-    /// This is the naming page pushed on top of connect-AI, so it never pushes connect-AI again.
+    /// This is the naming page that follows connect-AI, so it never pushes connect-AI again.
     var pushedNaming = false
     /// The tour's top-right menu, so the pages pushed from here keep the same bar.
     var more: AnyView?
@@ -1262,7 +1262,7 @@ private struct ClaimFlow: View {
             _runtime = State(initialValue: progress.runtime)
             _face = State(initialValue: progress.face)
             _displayedSticker = State(initialValue: progress.face)
-            // Naming pushed on top of connect-AI is its own page: this one stays on the claim.
+            // Naming after connect-AI is its own page: this one stays on the claim.
             _naming = State(initialValue: pushedNaming || progress.naming)
         }
     }
@@ -1414,24 +1414,24 @@ private struct ClaimFlow: View {
             get: { progress.connectingAI && !pushedNaming },
             set: { if !pushedNaming { progress.connectingAI = $0 } }
         )) {
-            if let team = progress.team, let deviceId = progress.runtime?.local?.deviceId {
-                ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
-                    progress.runtime = connected
-                    progress.aiConnected = true
-                    finishConnectStep()
-                })
-                .modifier(TourChrome(more: { more ?? AnyView(EmptyView()) }))
-                // The computer is already claimed, so there is nothing to go back to. This also turns off swipe back.
-                .navigationBarBackButtonHidden(true)
-                // Naming is pushed from the right on top of this page, not reached by popping back.
-                .navigationDestination(isPresented: Binding(
-                    get: { progress.namingPushed }, set: { progress.namingPushed = $0 }
-                )) {
+            // One pushed page for both steps: a second push from here sent the full tour back to the claim.
+            Group {
+                if progress.aiConnected {
                     ClaimFlow(animate: animate, startClaimed: true, done: done, skip: skip, onFinish: onFinish,
                               session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks,
                               progress: progress, pushedNaming: true, more: more)
+                        .transition(.push(from: .trailing))
+                } else if let team = progress.team, let deviceId = progress.runtime?.local?.deviceId {
+                    ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
+                        progress.runtime = connected
+                        withAnimation(animate ? .easeInOut(duration: 0.35) : nil) { progress.aiConnected = true }
+                    })
+                    .transition(.push(from: .trailing))
                 }
             }
+            .modifier(TourChrome(more: { more ?? AnyView(EmptyView()) }))
+            // The computer is already claimed, so there is nothing to go back to. This also turns off swipe back.
+            .navigationBarBackButtonHidden(true)
         }
         #endif
         // A Box can stay listed as starting for good, which never fails the claim: a minute in,
@@ -1483,11 +1483,6 @@ private struct ClaimFlow: View {
             if session?.token != nil && !progress.aiConnected { progress.connectingAI = true; return }
             startNaming()
         } else { claim() }
-    }
-
-    /// The connect-AI page is done. Naming is what this page shows when it is built again on the way back.
-    private func finishConnectStep() {
-        progress.namingPushed = true
     }
 
     private func startNaming() {
