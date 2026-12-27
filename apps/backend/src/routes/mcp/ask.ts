@@ -239,6 +239,7 @@ export async function nuphosAsk(
         firstMessage: prompt,
         source: 'mcp',
         client: ctx.client,
+        ...(ctx.principal.person ? {} : { byAgent: true }),
         ...(start.runtimeId ? { runtimeId: start.runtimeId } : {}),
         ...(start.pick ? { initialSessionConfig: start.pick } : {}),
         ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),

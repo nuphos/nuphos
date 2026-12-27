@@ -75,6 +75,7 @@ Authorization: Bearer <your Nuphos token>
 - 它只看得到你所屬的團隊，以及你能開啟的任務。
 - 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
 - 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
+- 使用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)啟動的新任務，一開始也不會開啟你的電腦和自訂 MCP 伺服器。任務需要時，請在任務中開啟。
 - 破壞性或高風險的雲端變更仍會等待你的[核准](/zh-Hant/use/approvals)，而且任務的[權限模式](/zh-Hant/security/auto-mode)會套用到每個指令，與在應用程式中相同。
 
 屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。

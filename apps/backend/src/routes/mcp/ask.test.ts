@@ -630,6 +630,12 @@ describe('nuphos_ask starting a session from an agent token', () => {
     expect(events).toEqual([])
   })
 
+  test('its first turn is marked as an agent’s, for the connections it starts with', async () => {
+    await startNew({}, agentToken)
+
+    expect(runs.at(-1)).toMatchObject({ byAgent: true })
+  })
+
   test('it cannot start one with Full Access', async () => {
     const { result } = await startNew({ full_access: true }, agentToken)
 
@@ -648,6 +654,7 @@ describe('nuphos_ask starting a session from an agent token', () => {
     const { id } = await startNew({}, personal)
 
     expect(steps).toEqual([`mode ${String(id)} ${ME} true`, `run ${String(id)}`])
+    expect(runs.at(-1)).not.toHaveProperty('byAgent')
   })
 })
 

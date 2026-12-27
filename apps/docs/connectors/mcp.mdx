@@ -94,6 +94,9 @@ Everything your AI tool does through Nuphos happens as you:
   It can't reach anything you can't reach in the app.
 - A new Task may use all your connectors except
   [Resend](/connectors/resend), which sends email and is off until you turn it on.
+- A new Task started with an [agent token](/developers/cli#agent-tokens) also
+  starts without your computers and custom MCP servers. Turn them on in the
+  Task if it needs them.
 - Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
   the Task's [permission mode](/security/auto-mode) applies to every command,
   the same as in the app.

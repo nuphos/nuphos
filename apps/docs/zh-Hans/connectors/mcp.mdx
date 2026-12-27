@@ -75,6 +75,7 @@ Authorization: Bearer <your Nuphos token>
 - 它只看得到你所属的团队，以及你能打开的任务。
 - 它只会使用你获准使用的[连接器](/zh-Hans/connectors/overview)，无法访问任何你在应用中访问不到的内容。
 - 新任务可以使用你所有的连接器，但[Resend](/zh-Hans/connectors/resend) 除外；它会发送邮件，在你启用之前都是关闭的。
+- 使用 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)启动的新任务，一开始也不会启用你的电脑和自定义 MCP 服务器。任务需要时，请在任务中启用。
 - 破坏性或高风险的云端更改仍会等待你的[审批](/zh-Hans/use/approvals)，而且任务的[权限模式](/zh-Hans/security/auto-mode)会应用到每个命令，与在应用中相同。
 
 属于 Bot 的令牌则会改以该 Bot 的身份运行，而且只限于该 Bot 所在的团队。

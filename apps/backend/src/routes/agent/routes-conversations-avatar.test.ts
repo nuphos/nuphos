@@ -331,6 +331,31 @@ test('an agent token creates a Bot without Full Access, which stays its person�
   expect(bypass.get(`${caller}:${sessionId}`)).toBe(false)
 })
 
+test('an agent token creates a Bot without its person’s computers and custom MCP servers', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  optionsLoad = () =>
+    Promise.resolve({
+      ...options,
+      mcpServers: [{ id: 'srv', name: 'Internal', authType: 'headers' }],
+    } as never)
+  try {
+    expect((await createBot()).status).toBe(201)
+  } finally {
+    optionsLoad = () => Promise.resolve(options)
+  }
+  const { credentialAccess } = shells[0] as { credentialAccess: Record<string, unknown> }
+
+  expect(credentialAccess).toMatchObject({
+    awsRoleIds: ['role-1'],
+    githubInstallationIds: ['github'],
+    deviceIds: [],
+    mcpServerIds: [],
+  })
+  // No "All": it would fill both in again on a later turn.
+  expect(credentialAccess).not.toHaveProperty('allCredentials')
+  expect(credentialAccess).not.toHaveProperty('allDevices')
+})
+
 test('an agent token cannot create a public Bot, which is its person’s to share', async () => {
   signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await createBot({ public: true })
