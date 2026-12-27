@@ -391,6 +391,11 @@ describe('what each token kind may call', () => {
       ['PUT', '/agent/devices/d1/share'],
       ['POST', `/teams/${TEAM}/computers/d1/app-update`],
       ['PUT', `/teams/${TEAM}/agent-runtime`],
+      ['PUT', `/teams/${TEAM}/agent-memory`],
+      ['GET', '/agent/memories'],
+      ['GET', '/agent/memories/m1'],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/team`],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/personal`],
       ['POST', `/teams/${TEAM}/agent-runtimes`],
       ['POST', `/teams/${TEAM}/agent-runtimes/external`],
       ['POST', `/teams/${TEAM}/agent-runtimes/pair`],
@@ -405,7 +410,7 @@ describe('what each token kind may call', () => {
       ['PUT', `/teams/${TEAM}/codex-runtimes/r1/keys`],
       ['DELETE', `/teams/${TEAM}/codex-runtimes/r1`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/some-new-write`],
-      ['PUT', `/teams/${TEAM}/runtime-fallback`],
+      ['PUT', `/teams/${TEAM}/runtime-fallbacks/r1`],
       ['POST', '/agent/conversations/c1/decisions/q1/answer'],
       ['POST', '/agent/conversations/c1/decisions/q1/resolve'],
       ['POST', '/agent/conversations/c1/tool-approvals/t1'],
@@ -422,11 +427,14 @@ describe('what each token kind may call', () => {
     }
   })
 
-  test('only a person or a personal token answers a question card', () => {
-    const answer = '/agent/conversations/c1/decisions/q1/answer'
+  test('only a person or a personal token answers or snoozes a question card', () => {
+    for (const action of ['answer', 'resolve', 'snooze']) {
+      const path = `/agent/conversations/c1/decisions/q1/${action}`
 
-    expect(cliTokenDenied(personal, 'POST', answer)).toBeNull()
-    expect(cliTokenDenied(run, 'POST', '/agent/conversations/c1/decisions/q1/snooze')).toBeNull()
+      expect(cliTokenDenied(personal, 'POST', path)).toBeNull()
+      expect(cliTokenDenied(agent, 'POST', path)).not.toBeNull()
+      expect(cliTokenDenied(run, 'POST', path)).not.toBeNull()
+    }
   })
 
   test('only a person or a personal token approves a tool call or changes Full Access', () => {
@@ -435,6 +443,14 @@ describe('what each token kind may call', () => {
     // Reading the mode stays open to them all.
     expect(cliTokenDenied(run, 'GET', '/agent/auto-mode/bypass')).toBeNull()
     expect(cliTokenDenied(agent, 'GET', '/agent/auto-mode/bypass')).toBeNull()
+  })
+
+  test('only a person or a personal token hands a browser back', () => {
+    const handBack = '/agent/conversations/c1/browser/hand-back'
+
+    expect(cliTokenDenied(personal, 'POST', handBack)).toBeNull()
+    expect(cliTokenDenied(agent, 'POST', handBack)).not.toBeNull()
+    expect(cliTokenDenied(run, 'POST', handBack)).not.toBeNull()
   })
 
   test('a task reacts as itself with message_react, not through the reactions route', () => {
@@ -448,6 +464,12 @@ describe('what each token kind may call', () => {
   })
 
   const teamAccess: [string, string][] = [
+    ['GET', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
+    ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/claude-code-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/codex-runtimes/r1/login`],
     ['GET', `/teams/${TEAM}/runtime-terminal/s1`],
     ['GET', `/teams/${TEAM}/runtime-desktop/s1`],
     ['POST', `/teams/${TEAM}/runtime-desktop/s1`],
@@ -466,7 +488,7 @@ describe('what each token kind may call', () => {
     ['POST', `/teams/${TEAM}/vault/team-key/versions`],
   ]
 
-  test('runtime screens, browser tabs and team encryption take a person or a personal token', async () => {
+  test('runtime sign-in and screens, browser tabs and team encryption take a person or a personal token', async () => {
     const { requireAuth } = await import('@/middleware/auth')
     const app = new Hono()
 
@@ -499,11 +521,8 @@ describe('what each token kind may call', () => {
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/status`],
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/files`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/files/transfer`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
-      ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
       ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],
-      ['GET', `/teams/${TEAM}/runtime-fallback`],
+      ['GET', `/teams/${TEAM}/runtime-fallbacks`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],
       ['GET', `/teams/${TEAM}/claude-code-runtimes`],
       ['POST', `/teams/${TEAM}/agent-triggers`],

@@ -1,5 +1,5 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { encryptedTurn } from '@/lib/team-encryption'
+import { encryptedTurn, teamCapabilities } from '@/lib/team-encryption'
 
 import type { EncryptedTurn } from '@/lib/team-encryption'
 
@@ -15,4 +15,31 @@ export async function e2eTurn(target: EncryptedTurn) {
   const parentId = (await getConversationBySessionId(turn.conversationId))?.parentSessionId
 
   return parentId ? { ...turn, parentId } : turn
+}
+
+/**
+ * For a handler that cannot await: `sealed` is false until the lookup says the
+ * team is end-to-end encrypted, while `allowPlaintextTerminal` fails closed
+ * (false until plaintext turns are confirmed, and false on lookup error) so
+ * live terminal stdout never leaks for an encrypted team.
+ */
+export function watchTurnEncryption(teamId: string): {
+  sealed: () => boolean
+  allowPlaintextTerminal: () => boolean
+} {
+  let sealed = false
+  let plaintextConfirmed = false
+
+  void teamCapabilities(teamId).then(
+    ({ plaintextTurns }) => {
+      sealed = !plaintextTurns
+      plaintextConfirmed = plaintextTurns
+    },
+    () => {},
+  )
+
+  return {
+    sealed: () => sealed,
+    allowPlaintextTerminal: () => plaintextConfirmed,
+  }
 }

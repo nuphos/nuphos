@@ -7,7 +7,7 @@ import { logError, logEvent } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
 import { noteReplyFailed } from './reply-failed'
-import { appendConversationMessages } from './db'
+import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
@@ -142,6 +142,40 @@ async function sayTurnCutOff(
 
 export const LOST_TURN =
   'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
+
+// Notices Nuphos writes by itself. Others under `nuphos:` follow a person's act, such as an answered card.
+const OWN_NOTICE = /^nuphos(:(thread-reminder|channel-reminder):.*|:fallback)?$/
+
+/**
+ * Archiving stops a conversation's work: when all that waits for one a person archived is Nuphos's
+ * own notices, they are kept in its transcript and start no turn, so they never bring it back.
+ */
+export async function keptForArchived(
+  data: { userId: string; teamId: string; targetSessionId: string },
+  messages: readonly PendingUserMessage[],
+): Promise<boolean> {
+  const own = ({ source, metadata }: PendingUserMessage) =>
+    source === 'agent.resource' && OWN_NOTICE.test(metadata?.sender.id ?? '')
+
+  if (!messages.every(own)) return false
+  const target = await getConversationBySessionId(data.targetSessionId)
+
+  // One an agent or the idle sweep filed away still wakes, so it hears a hand-off failed.
+  if (!target?.archivedAt || target.archiveLog?.at(-1)?.source !== 'user') return false
+  await appendConversationMessages({
+    sessionId: data.targetSessionId,
+    userId: data.userId,
+    teamId: data.teamId,
+    messages: messages.map((message) => ({
+      id: message.id,
+      role: 'user',
+      parts: [{ type: 'text', text: message.renderedText }],
+      metadata: message.metadata,
+    })),
+  })
+
+  return true
+}
 
 /**
  * Keeps a message that will not run: a channel's wake notice as that channel's

@@ -254,7 +254,9 @@ async function promptTurn(args: {
       runtimeUrl: session.endpoint.url,
       openabSessionId: session.openabSessionId,
     }
-    const text = redactedPromptUpdates(args.onTextDelta, args.onAgentUpdate, target)
+    const e2e = await e2eTurn(target)
+    const { onTextDelta, onAgentUpdate } = args
+    const text = redactedPromptUpdates(onTextDelta, onAgentUpdate, target, Boolean(e2e), session)
 
     if (args.renewRuntimeEnv)
       renewal = renewTurnCredentials({
@@ -279,7 +281,7 @@ async function promptTurn(args: {
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text, e2e: await e2eTurn(target) },
+        { ...nextContext, instructionsUpdate: update.text, e2e },
         attachments,
         lead,
       )
@@ -292,8 +294,6 @@ async function promptTurn(args: {
   } finally {
     renewal?.stop()
     args.signal.removeEventListener('abort', onAbort)
-    if (session.activeTurn === activeTurn) {
-      session.activeTurn = undefined
-    }
+    if (session.activeTurn === activeTurn) session.activeTurn = undefined
   }
 }

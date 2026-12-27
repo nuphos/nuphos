@@ -6,8 +6,9 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { previewSessionAccess } from '@/lib/claude-code-preview/credentials-mcp'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
-import { useDb } from '@/lib/test/doubles/db'
+import { real, useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
 
@@ -16,6 +17,7 @@ import {
   ANTIGRAVITY_NUPHOS_RESERVE,
   appendMcpServerNotices,
 } from './declaration-budget'
+import { selectedPersonalMcpServers } from './personal-proxy'
 import {
   listRemoteMcpDeclaration,
   mcpListFailure,
@@ -88,12 +90,23 @@ function collection(name: string) {
   }
 }
 
-useDb({ db: () => ({ collection }) })
+let dbFailure: Error | undefined
+const errors: string[] = []
+
+useDb({
+  db: () => {
+    if (dbFailure) throw dbFailure
+
+    return { collection }
+  },
+})
 useObservability({
   logEvent: (_level, event, properties) => {
     logs.push({ event, properties })
   },
-  logError: () => {},
+  logError: (event) => {
+    errors.push(event)
+  },
 })
 useCredentialListing({
   listSelectedCredentials: async () => [],
@@ -122,6 +135,8 @@ const sse = (message: unknown) => `event: message\r\ndata: ${JSON.stringify(mess
 beforeEach(() => {
   tables.clear()
   logs.length = 0
+  errors.length = 0
+  dbFailure = undefined
   config.byos.outbound.allowPrivateHosts = false
 })
 
@@ -490,6 +505,42 @@ describe('selectedConversationMcpServers', () => {
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }
+  })
+})
+
+describe('a selection that cannot be read', () => {
+  const read = async () => {
+    const args = { conversationId: 'conversation', teamId: 'team-1', actorUserId: 'user-1' }
+
+    await selectedConversationMcpServers(args)
+    await selectedPersonalMcpServers({
+      ...args,
+      conversationOwnerUserId: 'user-1',
+      humanTurn: true,
+      isSubAgent: false,
+      isEnabled: () => true,
+    } as never)
+  }
+
+  test('is silent without a database', async () => {
+    // What `db()` itself throws before `connectDb()`.
+    try {
+      real.db()
+    } catch (err) {
+      dbFailure = err as Error
+    }
+    expect(dbFailure).toBeInstanceOf(DatabaseNotConnectedError)
+    await read()
+    expect(errors).toEqual([])
+  })
+
+  test('is logged for any other error, whatever its message says', async () => {
+    dbFailure = new Error('Database not connected, the server said')
+    await read()
+    expect(errors).toEqual([
+      'agent.mcp.selection_unreadable',
+      'agent.personal_mcp.selection_unreadable',
+    ])
   })
 })
 

@@ -130,8 +130,8 @@ An agent token:
 - can do in that team what you can do, except manage tokens, approve sign-in
   codes, change your account or profile, manage members and roles, change
   billing, manage the team's runtimes and computers, import Bots, change the
-  Vault's devices or items, open a runtime's terminal, desktop or browser tabs,
-  change the team key or encryption, or answer your questions, tool approvals,
+  Vault's devices or items, sign a runtime in or out, open a runtime's terminal,
+  desktop or browser tabs, change the team key or encryption, or answer your questions, tool approvals,
   permission requests, and credential choices. Full Access and the connections a Task may use stay
   yours to change too, so a Bot or Task it creates starts without Full
   Access;
@@ -146,7 +146,8 @@ An agent token:
   Lark account, or start a Slack or Discord install;
 - cannot hand out new access: it cannot open a shell on an AWS, Lightsail or
   Google Cloud instance, replace an on-prem cluster's relay token, connect or
-  disconnect a Slack or Lark channel, or connect or remove your WhatsApp;
+  disconnect a Slack, Lark or Discord channel or the team's Slack, Lark or
+  Discord app, or connect or remove your WhatsApp;
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
@@ -282,7 +283,7 @@ computer.
 
 | Command | What it does |
 | --- | --- |
-| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a computer from Nuphos in to its provider. `NAME` alone is refused |
+| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a computer from Nuphos in to its provider (not with an agent token). `NAME` alone is refused |
 | `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access when you are signed in as yourself, and without it when signed in with an agent token; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a [Bot token](#bot-tokens) |
 | `nuphos agent` | [Run this computer as a runtime](#run-this-computer-as-a-runtime) |
 | `nuphos agent-profile` | Change an agent token's name (`--name`) or avatar (`--avatar`) |
@@ -303,6 +304,12 @@ computer.
 | `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
 In an end-to-end encrypted team, a computer that runs `nuphos agent` without the desktop app can serve the team's turns. Add the computer to your Vault from the desktop app, then have an administrator approve it for the team key. Until then, it refuses the team's turns.
+
+With two-factor authentication on, `nuphos vault approve`,
+`nuphos vault team approve` and `nuphos bots NAME --token` ask for a code from
+your authenticator app or a recovery code if you haven't confirmed it in the last
+10 minutes. This applies when the CLI is signed in through the browser or
+Desktop. Without a terminal to type the code in, the command stops and says so.
 
 **Account and setup**
 
@@ -353,7 +360,7 @@ Add these to any command:
 - The install script supports macOS and Linux only. There is no Windows build.
 - An agent token cannot create tokens, approve sign-in codes, or manage
   members, roles, billing, runtimes, computers, or Vault devices and items,
-  open a runtime's terminal, desktop or browser tabs, change the team key or encryption,
+  sign a runtime in or out, open a runtime's terminal, desktop or browser tabs, change the team key or encryption,
   import Bots, grant Full Access, switch a connection between personal and
   shared, or answer your questions, tool approvals, permission requests, and
   credential choices. It also cannot share what you own, link a chat account to

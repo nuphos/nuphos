@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { captureHumanChatTurn } from '@/lib/agent/human-interaction'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { logEvent } from '@/lib/observability'
 
 import { buildChatCtx } from './chat-context'
 import { resolveChatConversation } from './chat-conversation'
-import { shouldInitializePermissionMode } from './chat-permission-mode'
+import { requestedStartMode, shouldInitializePermissionMode } from './chat-permission-mode'
 import { launchAcceptedChatTurn, persistAppTurn } from './chat-post-run'
 import { awaitAdoptedPreviewRun, resolvePreviewWaitFromChat } from './chat-preview-resume'
 import { handleExistingRun, resumeFromRedisOrThrow } from './chat-resume'
@@ -45,11 +46,11 @@ agent.post('/chat', async (c) => {
   const localToolsEnabled = body.clientCapabilities?.localTools === true
   const conversationForResume = await resolveChatConversation(body, userId, teamId)
   const runOwnerUserId = conversationForResume?.userId ?? userId
-  const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
+  const fromAgent = isAgentCredential(c.get('cliToken'))
   const counted = () => captureHumanChatTurn(c, body, teamId)
 
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {
-    await initializeSessionBypass(id, userId, body.permissionMode === 'bypass' && !fromAgent)
+    await startMode(id, userId, requestedStartMode(body, c.get('principal')))
   }
   const readOnlyResume = body.resume === true && runOwnerUserId !== userId
   const clientView = await acceptClientTail(
@@ -125,7 +126,6 @@ agent.post('/chat', async (c) => {
   const runtimeSnapshot = conversationForResume?.claudeCodePreview
     ? await conversationExecutionState(conversationForResume)
     : undefined
-  const runtimeOwnsAdmission = runtimeSnapshot?.schemaVersion === 2
 
   if (!readOnlyResume) {
     // A runtime that does not answer cannot say what it waits for: a new message queues for it.
@@ -163,7 +163,7 @@ agent.post('/chat', async (c) => {
         replying: Boolean(body.resumeReason),
         read: conversationExecutionState,
       })
-      if (!runtimeOwnsAdmission)
+      if (runtimeSnapshot?.schemaVersion !== 2)
         releaseAgentRunClaim = await claimAgentRunForSession(runOwnerUserId, id)
     }
   }

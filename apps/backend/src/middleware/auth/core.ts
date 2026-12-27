@@ -6,6 +6,7 @@ import { authenticateToken, getTeamMembership } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
 import { isStepUpRequest, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
@@ -32,13 +33,11 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
 
   const { user } = result
   const cliToken = 'cliToken' in result ? result.cliToken : undefined
-  const limited =
-    cliToken ?? ('agentRun' in result && result.agentRun ? { kind: 'run' as const } : null)
-  const denied = limited && cliTokenDenied(limited, c.req.method, c.req.path)
+  const denied = cliToken && cliTokenDenied(cliToken, c.req.method, c.req.path)
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
-  // CLI tokens and agent runs are exempt: minting them already took a step-up.
-  if (!limited && isStepUpRequest(c)) {
+  // CLI tokens are exempt: minting them already took a step-up.
+  if (!cliToken && isStepUpRequest(c)) {
     await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
   }
 
@@ -66,13 +65,13 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   }
 
   c.set('userId', user.id)
+  c.set('principal', mintPrincipal(cliToken ? cliTokenKind(cliToken) : 'session', user.id))
   c.set('userEmail', user.email)
   c.set('userName', user.name)
   c.set('user', user)
   c.set('authToken', token)
   if ('sessionId' in result && result.sessionId) c.set('sessionId', result.sessionId)
   if (cliToken) c.set('cliToken', cliToken)
-  if ('agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken?.teamId) return runInTokenTeamScope(cliToken.teamId, next)
   await next()
 }

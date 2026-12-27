@@ -39,6 +39,7 @@ useIdentity({
   getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
 })
 useAgentDb({
+  getConversationBySessionId: async () => null,
   getReadableConversation: (id, _viewer, team) =>
     Promise.resolve(id === sessionId && team === teamId ? chat : null),
 })

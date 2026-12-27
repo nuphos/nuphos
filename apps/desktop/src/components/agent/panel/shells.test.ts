@@ -28,6 +28,35 @@ test('keeps only running terminals, in wire order', () => {
   ])
 })
 
+test('fills running terminal output from live SSE outputs and falls back to snapshot output', () => {
+  const snapshot = {
+    state: 'active',
+    tools: [
+      {
+        id: 't-live',
+        status: 'in_progress',
+        terminal: { terminalId: 'term-live', command: 'npm test', status: 'running' },
+      },
+      {
+        id: 't-legacy',
+        status: 'in_progress',
+        terminal: {
+          terminalId: 'term-legacy',
+          command: 'make build',
+          output: 'legacy output\n',
+          status: 'running',
+        },
+      },
+    ],
+  } as RuntimeExecution
+  const live = new Map([['t-live', { stdout: 'tick 1\ntick 2\n', stderr: '' }]])
+
+  assert.deepEqual(shellsFromRuntimeState(snapshot, live), [
+    { id: 't-live', terminalId: 'term-live', command: 'npm test', output: 'tick 1\ntick 2\n' },
+    { id: 't-legacy', terminalId: 'term-legacy', command: 'make build', output: 'legacy output\n' },
+  ])
+})
+
 test('no running terminals yields an empty list', () => {
   assert.deepEqual(shellsFromRuntimeState(undefined), [])
   assert.deepEqual(

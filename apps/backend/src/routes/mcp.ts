@@ -18,13 +18,14 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
+import { authenticateToken } from '@/lib/identity'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { answerMcp } from '@/lib/mcp/http-answer'
 import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
 import { mcpResourceUrl } from '@/lib/oauth/metadata'
-import { getClient } from '@/lib/oauth/store'
+import { getClient, getGrantUser } from '@/lib/oauth/store'
 import { verifyAccessToken } from '@/lib/oauth/tokens'
 import { botIsLive } from '@/routes/mcp/bot-scope'
 import { subscribeMcpSession } from '@/routes/mcp/notifications'
@@ -66,9 +67,9 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
       ? await authenticateCliToken(token)
       : await authenticateToken(token)
   // An OAuth access token ends with its account, as a session does: deleted,
-  // or signed out everywhere since the token was issued.
+  // or signed out everywhere since its grant was approved.
   const userId = claims
-    ? (await getNuphosUserForCredential(claims.sub, new Date(claims.iat * 1000)))?.id
+    ? (await getGrantUser(claims.sub, new Date((claims.auth_time ?? claims.iat) * 1000)))?.id
     : result?.user.id
   const cliToken = result && 'cliToken' in result ? result.cliToken : undefined
 
@@ -93,6 +94,10 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
   }
 
   c.set('userId', userId)
+  c.set(
+    'principal',
+    mintPrincipal(claims ? 'mcp-oauth' : cliToken ? cliTokenKind(cliToken) : 'session', userId),
+  )
   c.set('mcpOauthClientId', claims?.client_id)
   if (cliToken) {
     c.set('cliToken', cliToken)
@@ -121,6 +126,7 @@ export function createMcpRoutes(quietMs?: number) {
     const cliToken = c.get('cliToken')
     const tools = toolsForContext({
       userId: c.get('userId'),
+      principal: c.get('principal'),
       client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
       ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
     })

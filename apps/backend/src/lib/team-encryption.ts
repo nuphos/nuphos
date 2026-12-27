@@ -5,6 +5,7 @@ import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
+import { knownSealedParts } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
@@ -50,10 +51,10 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   if (!teamId || !ObjectId.isValid(teamId)) return capabilities()
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
-    { projection: { encryption: 1 } },
+    { projection: { encryption: 1, memoryOff: 1 } },
   )
 
-  return capabilities(team?.encryption?.state)
+  return capabilities(team?.encryption?.state, team?.memoryOff)
 }
 
 export type EncryptedTurn = { teamId: string; conversationId: string }
@@ -85,31 +86,51 @@ export async function plaintextRefused(
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
-const conversationText = (part: unknown) => {
-  const { type, text, data } = (part ?? {}) as {
+/** Part types that carry no words, or whose words the server wrote or already holds. */
+const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool(-.+)?)$/
+
+/**
+ * What an uploaded part says, which an encrypted team takes only sealed. Any other kind of part,
+ * an attachment among them, cannot be sealed yet and counts whole.
+ */
+const unsealedContent = (part: unknown) => {
+  const { type, text, data, message, path } = (part ?? {}) as {
     type?: unknown
     text?: unknown
-    data?: { text?: unknown }
+    message?: unknown
+    path?: unknown
+    data?: { text?: unknown; upload?: unknown }
   }
 
-  if (type === 'text' || type === 'reasoning') return text
+  if (type === 'text' || type === 'reasoning' || type === 'memory-ingest') return text ?? part
 
-  return type === 'data-steering' ? data?.text : undefined
+  if (type === 'turn-interrupted') return message ?? part
+
+  if (type === 'local-file') return path ?? part
+
+  if (type === 'data-steering') return data?.upload ? part : (data?.text ?? part)
+
+  return typeof type === 'string' && WORDLESS.test(type) ? undefined : part
 }
 
-/** An end-to-end encrypted team takes an uploaded transcript only with its text sealed. */
+/**
+ * An end-to-end encrypted team takes an uploaded transcript only with its content sealed, and
+ * stores only the fields of it that are known: `messages` is left holding just those.
+ */
 export async function assertTranscriptSealed(
   teamId: string | undefined,
   messages: { parts: unknown[] }[],
 ): Promise<void> {
-  const texts = messages.flatMap(({ parts }) => parts.map(conversationText))
+  if ((await teamCapabilities(teamId ?? '')).plaintextTurns) return
+  const content = messages.flatMap(({ parts }) => parts.map(unsealedContent))
 
-  if (await plaintextRefused(teamId ?? '', ...texts))
+  if (await plaintextRefused(teamId ?? '', ...content))
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes message text only when sealed. Update Nuphos, then try again.',
+      'This team is end-to-end encrypted, so it takes message text, local file paths and notices only when sealed, and no attachments yet.',
     )
+  for (const message of messages) message.parts = knownSealedParts(message.parts)
 }
 
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */

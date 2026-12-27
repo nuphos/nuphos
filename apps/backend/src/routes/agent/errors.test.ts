@@ -61,6 +61,24 @@ test('a provider out of usage reaches clients as a named product state', () => {
   )
 })
 
+test('Grok’s spent free allowance is out of usage, not a passing throttle', () => {
+  const error = new OpenAbRpcError(
+    "**Server Error** (code: -32003)\nRate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok",
+    -32003,
+  )
+  const frame = agentStreamErrorFrame(error, undefined)
+
+  expect(frame.errorCode).toBe('runtime_usage_exhausted')
+  expect(frame.errorText).toBe(
+    "This agent’s provider account has no usage left (You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok). Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.",
+  )
+  expect(classifyPreviewInterruption(error, false)).toEqual({
+    reason: 'error',
+    message: frame.errorText as string,
+    cause: 'usage_limit',
+  })
+})
+
 test('a Claude usage limit reaches clients as its own notice', () => {
   const frame = agentStreamErrorFrame(
     new OpenAbRpcError(

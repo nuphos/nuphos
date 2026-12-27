@@ -22,7 +22,7 @@ let existing: AgentConversation | null = null
 let syncIsNew = true
 const synced: ConversationTranscriptSync[] = []
 const bypassInits: [string, string, boolean][] = []
-// What the token is besides its person: an agent run or a CLI token.
+// What the token is besides its person: a CLI token, or nothing for a sign-in.
 let caller: Record<string, unknown> = {}
 
 useIdentity({
@@ -51,10 +51,12 @@ useAgentDb({
   },
 })
 useAutoModeStore({
-  initializeSessionBypass: (sessionId, userId, enabled) => {
+  startMode: (sessionId, userId, start) => {
+    const enabled = start !== 'ask'
+
     bypassInits.push([sessionId, userId, enabled])
 
-    return Promise.resolve()
+    return Promise.resolve(enabled)
   },
 })
 useDb({
@@ -137,11 +139,8 @@ test('import with auto permissionMode initializes bypass as false', async () => 
   expect(bypassInits).toEqual([['fork-auto', OWNER, false]])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s imports a new session without Full Access, even when it asks for it', async (_who, as) => {
-  caller = as
+test('an agent token imports a new session without Full Access, even when it asks for it', async () => {
+  caller = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await putTranscript('fork-agent', {
     title: 'Project task',
     agentRuntime: 'claude-code',
@@ -171,15 +170,12 @@ test('a personal token imports a new session with Full Access when it asks for i
   expect(bypassInits).toEqual([['fork-personal', OWNER, true]])
 })
 
-const agents: [string, Record<string, unknown>][] = [
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-]
+const agentToken = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
 const importWith = (credentialAccess?: unknown) =>
   putTranscript('fork-fewer', { title: 'Task', messages: [], import: true, credentialAccess })
 
-test.each(agents)('%s can import a session with fewer connections', async (_who, as) => {
-  caller = as
+test('an agent token can import a session with fewer connections', async () => {
+  caller = agentToken
   const response = await importWith({
     githubInstallationIds: [],
     deviceIds: ['mac'],
@@ -198,20 +194,17 @@ test.each(agents)('%s can import a session with fewer connections', async (_who,
   expect(synced[0]?.credentialAccess).toBeUndefined()
 })
 
-test.each(agents)(
-  '%s imports with the default when it asks for more or nothing',
-  async (_who, as) => {
-    caller = as
-    await importWith({ allCredentials: true, allDevices: true })
-    await importWith()
+test('an agent token imports with the default when it asks for more or nothing', async () => {
+  caller = agentToken
+  await importWith({ allCredentials: true, allDevices: true })
+  await importWith()
 
-    expect(synced).toHaveLength(2)
-    for (const sync of synced) {
-      expect(sync.credentialAccess).toBeUndefined()
-      expect(sync.initialCredentialAccess).toBeUndefined()
-    }
-  },
-)
+  expect(synced).toHaveLength(2)
+  for (const sync of synced) {
+    expect(sync.credentialAccess).toBeUndefined()
+    expect(sync.initialCredentialAccess).toBeUndefined()
+  }
+})
 
 test('subsequent import chunks and non-new syncs do not overwrite workspace or permissionMode', async () => {
   existing = {

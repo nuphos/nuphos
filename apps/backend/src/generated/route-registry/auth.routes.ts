@@ -52,5 +52,6 @@ export const authRoutes = {
   'auth.social.device.list': { method: 'get', path: "/auth/social/device" },
   'auth.social.device.create': { method: 'post', path: "/auth/social/device" },
   'auth.social.login.list': { method: 'get', path: "/auth/social/login" },
+  'auth.social.mfa.create': { method: 'post', path: "/auth/social/mfa" },
   'auth.social.session.list': { method: 'get', path: "/auth/social/session" },
 } as const satisfies RouteArea

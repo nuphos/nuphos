@@ -1,7 +1,7 @@
 // The mode a new conversation starts in, as `POST /agent/chat` sets it on the
-// first turn. Full Access is its person's to give: an agent run or an agent token
-// that starts a conversation starts it without. So is its credential selection:
-// such a caller can only ask for less than the conversation gets by default.
+// first turn. Full Access is its person's to give: an agent token that starts a
+// conversation starts it without. So is its credential selection: such a caller
+// can only ask for less than the conversation gets by default.
 import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
@@ -20,6 +20,7 @@ import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useSessionQueueSignIn } from '@/lib/test/doubles/session-queue-sign-in'
 import { useSessionQueueTurn } from '@/lib/test/doubles/session-queue-turn'
 import { useTeamScope } from '@/lib/test/doubles/team-scope'
+import { signIn } from '@/lib/test/sign-in'
 
 import type { AgentConversation } from '@/lib/agent/db'
 
@@ -41,13 +42,16 @@ let existing: AgentConversation | null
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)
+    c.set('principal', signIn(USER, caller.cliToken))
     for (const [key, value] of Object.entries(caller)) c.set(key, value)
     await next()
   },
 })
 useAutoModeStore({
-  initializeSessionBypass: async (_session, _user, enabled) => {
-    modes.push(enabled)
+  startMode: async (_session, _user, start) => {
+    modes.push(start !== 'ask')
+
+    return start !== 'ask'
   },
 })
 useTeamScope({ resolveVerifiedTeamId: () => Promise.resolve('team-1') })
@@ -133,18 +137,12 @@ beforeEach(() => {
   existing = null
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])(
-  '%s starts a new conversation without Full Access, even when it asks for it',
-  async (_who, as) => {
-    caller = as
-    await start(`agent-${String(Object.keys(as)[0])}`, 'bypass')
+test('an agent token starts a new conversation without Full Access, even when it asks for it', async () => {
+  caller = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  await start('agent-token', 'bypass')
 
-    expect(modes).toEqual([false])
-  },
-)
+  expect(modes).toEqual([false])
+})
 
 test.each([
   ['the person', {}],
@@ -156,8 +154,8 @@ test.each([
   expect(modes).toEqual([true])
 })
 
-test('an agent run still starts one in Auto Mode', async () => {
-  caller = { agentRun: true }
+test('an agent token still starts one in Auto Mode', async () => {
+  caller = agentToken
   await start('agent-auto', 'auto')
 
   expect(modes).toEqual([false])
@@ -165,14 +163,11 @@ test('an agent run still starts one in Auto Mode', async () => {
 
 // What the conversation picker sends: everything the person may use, computers included.
 const everything = { allCredentials: true, allDevices: true }
-const agents: [string, Record<string, unknown>][] = [
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-]
+const agentToken = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
 
-test.each(agents)('%s cannot ask for more than the default', async (_who, as) => {
-  caller = as
-  await start(`agent-credentials-${String(Object.keys(as)[0])}`, 'auto', {
+test('an agent token cannot ask for more than the default', async () => {
+  caller = agentToken
+  await start('agent-credentials', 'auto', {
     credentialAccess: everything,
   })
 
@@ -191,9 +186,9 @@ test.each([
   expect(selections).toEqual([expect.objectContaining({ ...everything, updatedBy: USER })])
 })
 
-test.each(agents)('%s can start a conversation with fewer connections', async (_who, as) => {
-  caller = as
-  await start(`agent-fewer-${String(Object.keys(as)[0])}`, 'auto', {
+test('an agent token can start a conversation with fewer connections', async () => {
+  caller = agentToken
+  await start('agent-fewer', 'auto', {
     credentialAccess: { githubInstallationIds: [], deviceIds: ['mac'], allDevices: true },
   })
 
@@ -206,10 +201,10 @@ test.each(agents)('%s can start a conversation with fewer connections', async (_
   expect([...selections, ...queued]).toEqual([undefined, undefined])
 })
 
-test.each(agents)('%s leaves the selection of an existing conversation alone', async (_who, as) => {
-  caller = as
+test('an agent token leaves the selection of an existing conversation alone', async () => {
+  caller = agentToken
   existing = { sessionId: 'c1', userId: USER, teamId: 'team-1' } as AgentConversation
-  await start(`agent-existing-${String(Object.keys(as)[0])}`, 'auto', {
+  await start('agent-existing', 'auto', {
     credentialAccess: { githubInstallationIds: [] },
   })
 

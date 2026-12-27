@@ -22,7 +22,7 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
 /**
  * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
  * the user's account, their tokens, their computers, the team's agents (including runtime
- * terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
+ * sign-in, terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
  * what the user owns or link a chat account to them. Other teams are refused by
  * `token-team-scope`, not here.
  */
@@ -35,6 +35,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
   [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(runtime-terminal|runtime-desktop|browser-tabs)(\/|$)/],
+  // Which provider account or endpoint a runtime is signed in to, pending codes included.
+  [/./, /^\/teams\/[^/]+\/agent-runtimes\/[^/]+\/login(\/|$)/],
   // The team key and encryption: reading them stays open.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(vault|encryption)(\/|$)/],
   [/./, /^\/invitations(\/|$)/],
@@ -42,21 +44,30 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/teams\/?$/],
   [/^POST$/, /^\/teams\/discoverable\//],
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
+  [
+    /^(PUT|PATCH|DELETE)$/,
+    /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,
+  ],
+  // Agents reach memory through save_memory and memory_get, which a team can switch off.
+  [/./, /^\/agent\/memories(\/|$)/],
+  // Turning Instructions off is a person's choice, not an agent's.
+  [/^PUT$/, /^\/teams\/[^/]+\/instructions\/scopes(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
-  // runtime's files, login and sign-in requests. A new write route is denied
+  // runtime's files and sign-in requests. A new write route is denied
   // until it is listed in the exception.
   [
     /^(POST|PUT|PATCH|DELETE)$/,
-    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
+    /^\/teams\/[^/]+\/(runtime-fallbacks|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|sign-in-requests)(\/|$)))(\/|$)/,
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
-  // A question card is the person's to answer: what they choose there is their say-so.
-  [/^POST$/, /^\/agent\/conversations\/[^/]+\/decisions\/[^/]+\/(answer|resolve)\/?$/],
+  // A question card is the person's to answer or put off: what they do there is their say-so.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/decisions\/[^/]+\/(answer|resolve|snooze)\/?$/],
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],
+  // So is handing back a browser the person took over: it tells the agent they are done there.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/browser\/hand-back\/?$/],
   // So is a permission change an agent proposed: approving or rejecting it is the person's call.
   [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
   // So is what a conversation may use, which also answers a credential ask.
@@ -96,7 +107,11 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // there, and disconnecting it deletes what it held: a team admin's call, in the app. A
   // conversation still manages its team's Slack channels through its own scoped routes.
   [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
-  [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/lark\/mappings(\/[^/]+)?\/?$/],
+  [/^(PUT|DELETE)$/, /^\/lark\/mappings(\/[^/]+)?\/?$/],
+  // So is connecting the team's Lark app, or removing its Slack, Lark or Discord app, which
+  // drops every channel connected through it, and turning a Discord channel on or off.
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/(slack|lark|discord)-installations\/?$/],
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/discord-installations\/channels\/[^/]+\/?$/],
   // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
   [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]
@@ -109,6 +124,9 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
 const RUN_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/agent\/conversations\/[^/]+\/messages\/[^/]+\/reactions(\/|$)/],
 ]
+
+/** Every rule above, for the test that checks each one against the served routes. */
+export const TOKEN_RULES = { SESSION_ONLY, AGENT_DENIED, RUN_DENIED }
 
 /** All a Bot's token may do: read and post in a channel (its Bot's: `routes-channels-bot`). */
 const BOT_ONLY = /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/

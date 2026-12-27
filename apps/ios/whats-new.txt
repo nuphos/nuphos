@@ -1,11 +1,11 @@
-Feature: Tables, headings, lists, quotes and code blocks in chat are easier to read. You can select text inside a table, and copy or expand it from the menu.
+Fix: A group chat now shows when a teammate's Bot is working on an answer, not only your own Bots.
 
-Feature: Images and videos in a message show as thumbnails. When the text mentions [Image #1], that picture carries the same number, and tapping the mention opens it.
+Fix: Creating your first Bot no longer fails when the face you picked is not available in your workspace.
 
-Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app after claiming it, you return to your computer and can go on to create the Bot. You can also skip a Bot that could not be created.
+Fix: Usage for Antigravity now says which models a limit covers, such as Claude & GPT or Gemini.
 
-Fix: When updating a command line tool on a computer fails, the app now says why.
+Fix: When updating a command line tool on a computer finds nothing newer, the app no longer says the current version twice.
 
-Fix: A link to a Nuphos conversation or plan inside an interactive diagram opens in the app.
+Fix: The chat list no longer shows a new message's preview before the chat itself has that message, so opening the chat right away shows the latest messages.
 
-Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries.
+Fix: The advice above your signed-in devices now asks you to turn on two-factor authentication only if it is off.

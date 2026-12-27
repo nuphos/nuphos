@@ -34,6 +34,8 @@ With it on, every sign-in path ends in `401 mfa_required` instead of a session.
 `error.details.mfaToken` is a single-use challenge valid for five minutes; send
 it with a code to `POST /auth/mfa/verify` for the usual `{ token, user }`. An
 app that predates this shows the error message, which asks the user to update.
+The browser sign-in under `/auth/social` asks for the code on its own page
+instead, which posts it to `POST /auth/social/mfa`.
 
 An authenticator code is accepted once (the last accepted time step is kept),
 a recovery code is spent when used. Every attempt is counted before its code
@@ -79,9 +81,10 @@ For an account with MFA on, these need a recent check (`STEP_UP_ROUTES` in
 `lib/identity/step-up.ts`): connecting or changing a tool, chat app or cloud credential
 (including starting its OAuth flow and completing a connector or personal
 credential), creating a CLI token, approving a device sign-in, creating a device
-join token, deleting a team, changing a member's role, transferring ownership and
-deleting the account. CLI tokens and agent runs are exempt: minting one already
-took a check, and they cannot answer a prompt. The two pages the server renders
+join token, inviting a member, approving a Vault device, giving a device the team
+key, setting the team key's recovery code, deleting a team, changing a member's
+role, transferring ownership and deleting the account.
+CLI tokens and agent runs are exempt: minting one already took a check, and they cannot answer a prompt. A terminal that holds a sign-in session (from the browser or Desktop) is asked: `vault approve`, `vault team approve` and `bots NAME --token` take the code and repeat the request. The two pages the server renders
 itself, the sign-in approval page (`/auth/social/device`) and the one-click MCP
 consent (`/oauth/authorize`), ask for the code in place and then finish what the
 person started.
@@ -104,8 +107,9 @@ other live sessions (each used in the last 30 days, the longest a session sits u
 City and country only describe the sign-in in the email.
 
 The email leads with what the server saw, the time (UTC) and IP, then the
-approximate location and device as hints, and says how to sign that device out
-and reset the password. Sending is best effort and never blocks the sign-in.
+approximate location and device as hints. It then says how to sign that device out, to
+turn on two-factor authentication if it is off, and to secure the email or social account
+used to sign in. Sending is best effort and never blocks the sign-in.
 
 The device name in any email is never the request's header text: `x-atlas-client`
 and `User-Agent` are whatever the caller sends, and the sign-in code endpoint is

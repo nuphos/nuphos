@@ -338,11 +338,10 @@ struct SelectorAgentRow: View {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: 12)).foregroundStyle(Theme.muted)
-        } else if let window = quota?.tightest {
+        } else if let quota, let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 28)
-                Text([window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", RuntimeQuota.resetsDuration(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
-                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(window.labelTint ?? Theme.muted)
+                QuotaText(family: quota.tightestFamily, window: window, left: window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", resets: RuntimeQuota.resetsDuration(window.resetsAt))
             }
         }
     }
@@ -471,8 +470,8 @@ struct ModelSettingsSheet: View {
     }
 }
 
-/// "62% left · resets in 2h 10m" for the window closest to its limit,
-/// or the reason there's nothing to show.
+/// "62% left · resets in 2h 10m" for the window closest to its limit, after the model
+/// family it covers on Antigravity, or the reason there's nothing to show.
 struct QuotaLine: View {
     let quota: RuntimeQuota
 
@@ -480,10 +479,7 @@ struct QuotaLine: View {
         if let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 44)
-                Text([window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(window.labelTint ?? Theme.muted)
+                QuotaText(family: quota.tightestFamily, window: window, left: window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), resets: RuntimeQuota.resetsIn(window.resetsAt))
             }
             .accessibilityElement(children: .combine)
         } else if quota.needsSignIn {
@@ -491,6 +487,28 @@ struct QuotaLine: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.warning)
         }
+    }
+}
+
+/// The words beside a usage bar. With a model family in front they can need a second line,
+/// which never starts inside the time.
+private struct QuotaText: View {
+    let family: String?
+    let window: RuntimeQuota.Window
+    let left: String
+    let resets: String?
+
+    var body: some View {
+        let shown = family == nil ? resets : resets.map(RuntimeQuota.keepingTimeWhole)
+        Text(line(shown))
+            .font(.system(size: 12))
+            .monospacedDigit()
+            .foregroundStyle(window.labelTint ?? Theme.muted)
+            .accessibilityLabel(line(resets))
+    }
+
+    private func line(_ resets: String?) -> String {
+        [family, left, resets].compactMap(\.self).joined(separator: " · ")
     }
 }
 

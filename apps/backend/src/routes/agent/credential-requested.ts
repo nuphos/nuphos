@@ -18,7 +18,7 @@ export type RequestedAccess = {
 /** The selection a request sends, as the conversation is to store it; undefined changes nothing. */
 export async function requestedCredentialAccess(params: {
   selection: unknown
-  /** An agent run or an agent token sent it, not the person. */
+  /** An agent token sent it, not the person. */
   fromAgent: boolean
   /** Undefined or null when this request starts the conversation. */
   conversation: Pick<AgentConversation, 'credentialAccess'> | null | undefined

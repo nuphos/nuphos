@@ -353,10 +353,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (!key) throw new LoginError('failed')
       storeApiKey(configDir, key)
       process.stdout.write(`${JSON.stringify({ type: 'authenticated' })}\n`)
-    } else
+    } else {
+      const cli = process.env.CLAUDE_CODE_EXECUTABLE || 'claude'
+
       // The only place the environment is read: the runtime's own home and config dir.
       await runClaudeLogin({
-        executable: process.env.CLAUDE_CODE_EXECUTABLE || 'claude',
+        // Before 2.1.113 a Windows npm or pnpm install is a script, which only Node starts.
+        ...(cli.endsWith('.js') ? { executable: 'node', args: [cli] } : { executable: cli }),
         home: process.env.HOME ?? '/home/node',
         configDir: process.env.CLAUDE_CONFIG_DIR || undefined,
         secureStorageConfigDir: process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR,
@@ -364,6 +367,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         signal: controller.signal,
         longLived: process.argv.includes('--long-lived'),
       })
+    }
   } catch (error) {
     // Provider output can contain sensitive values; report only a fixed reason.
     const reason = error instanceof LoginError ? error.reason : 'failed'

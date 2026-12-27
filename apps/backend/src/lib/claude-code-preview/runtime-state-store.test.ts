@@ -315,6 +315,14 @@ test('a very large snapshot is logged by its size, once per quiet period', () =>
     })
     expect(JSON.parse(lines[0]!).bytes).toBeGreaterThan(300_000)
     expect(lines[0]).not.toContain('xxxx')
+    // A cut snapshot is small by now, and named apart from the merely large.
+    rememberRuntimeState(
+      'team-a',
+      'sess-a',
+      { ...(snapshot as object), cutFrom: 2_000_000 } as never,
+      'conv-a',
+    )
+    expect(JSON.parse(String(warn.mock.calls[1]![0]))).toMatchObject({ cut_from_chars: 2_000_000 })
   } finally {
     warn.mockRestore()
   }
