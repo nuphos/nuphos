@@ -173,11 +173,13 @@ export async function runtimeDesktopTarget(
       },
     ))
 
+  // A host that answered no has no screen to connect to, though it may still list the session.
   if (
-    !reopened &&
-    !(host.desktops ?? []).some(
-      (desktop) => desktop.display === display && desktop.sessionId === sessionId,
-    )
+    (refusal instanceof AppError && refusal.code === 'agent_instance_failed') ||
+    (!reopened &&
+      !(host.desktops ?? []).some(
+        (desktop) => desktop.display === display && desktop.sessionId === sessionId,
+      ))
   )
     // The host's own refusal (a missing permission) says why; not-found says nothing.
     throw refusal instanceof AppError && refusal.status !== 404 ? refusal : notFound()

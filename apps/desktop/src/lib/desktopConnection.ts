@@ -18,22 +18,26 @@ export type DesktopPhase =
 /**
  * What the backend's answer instead of a desktop means for the person, or undefined
  * when trying again may help (a token to renew, a server error, no answer at all).
+ * `reason` is the computer's own, which an older backend does not pass on.
  */
-export function refusalMessage(status: number | undefined): string | undefined {
+export function refusalMessage(status: number | undefined, reason?: string): string | undefined {
   if (status === 403 || status === 404) return t('This desktop isn’t available to you right now.')
   if (status === 409)
-    return t(
-      'The computer couldn’t open its screen. Check that it’s online, and on a Mac that Nuphos has Screen Recording and Accessibility.',
+    return (
+      reason ??
+      t(
+        'The computer couldn’t open its screen. Check that it’s online, and on a Mac that Nuphos has Screen Recording and Accessibility.',
+      )
     )
 }
 
 /**
  * Connects; reports the connection opening and closing, with the status the backend
- * answered when it refused, and returns how to drop it.
+ * answered when it refused and the reason, and returns how to drop it.
  */
 export type DesktopAttach = (events: {
   opened: () => void
-  closed: (refused?: number) => void
+  closed: (refused?: number, reason?: string) => void
 }) => () => void
 
 type Timers = {
@@ -107,14 +111,14 @@ export function keepDesktopConnected({
         shown = true
         onPhase({ kind: 'connected' })
       },
-      closed: (refused) => {
+      closed: (refused, reason) => {
         if (run !== generation || closed) return
         closed = true
         // Torn down off this call stack: the view may still be dispatching the close.
         queueMicrotask(drop)
         // The backend forgets a computer while its tunnel is down, so a desktop that was
         // shown answers 404 until the computer is back.
-        const message = shown && refused === 404 ? undefined : refusalMessage(refused)
+        const message = shown && refused === 404 ? undefined : refusalMessage(refused, reason)
 
         if (message) {
           onPhase({ kind: 'stopped', reason: 'denied', message })

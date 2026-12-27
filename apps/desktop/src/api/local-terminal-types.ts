@@ -14,11 +14,11 @@ export type DesktopTarget = TerminalTarget & { display: number; deviceId?: strin
 
 /**
  * Frames of a desktop stream, RFB bytes (base64 from an older backend); `open` once the backend
- * accepted the viewer, `refused` the status it answered with instead.
+ * accepted the viewer, `refused` the status it answered with instead and `reason` why, if it said.
  */
 export type RuntimeDesktopEvent =
   | { id: string; type: 'open' }
   | { id: string; type: 'data'; data: string | ArrayBuffer }
-  | { id: string; type: 'close'; refused?: number }
+  | { id: string; type: 'close'; refused?: number; reason?: string }
 
 export type DockTerminalRequest = { id: string; teamId: string; sessionId: string }

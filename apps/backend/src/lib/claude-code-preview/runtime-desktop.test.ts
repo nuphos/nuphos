@@ -205,10 +205,16 @@ test('a host that refuses to open on connecting says why instead of answering no
   await expect(
     runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
   ).rejects.toMatchObject({ status: 409, message: 'Screen Recording is not allowed yet' })
-  // A desktop the host still lists connects though the reopen failed.
+  // A Mac still lists the session for three minutes after its last viewer, with no screen behind it.
   await presence.put('owner', 'box', { conn: 'conn', status, seenAt: Date.now() })
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).rejects.toMatchObject({ status: 409, message: 'Screen Recording is not allowed yet' })
+  // No answer in time is not a refusal: a desktop the host lists still connects.
   expect(
-    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, async () => {
+      throw new AppError(504, 'agent_instance_timeout', 'The computer did not answer in time.')
+    }),
   ).toMatchObject({ sessionId: 'chat', display: 2 })
 })
 

@@ -26,17 +26,27 @@ subscribe('undici:client:connectError', (message) => {
   connectErrors.set(connectParams.hostname, error.code ?? error.name)
 })
 
-// Nor does it carry the status of a handshake the server answered without upgrading.
-const refusals = new Map<string, number>()
+// Nor does it carry the status of a handshake the server answered without upgrading, or its reason.
+const refusals = new Map<string, { status: number; reason?: string } | undefined>()
 
 subscribe('undici:request:headers', (message) => {
   const { request, response } = message as {
     request: { origin: string; path: string }
-    response: { statusCode: number }
+    response: { statusCode: number; headers: Buffer[] }
   }
   const dialed = new URL(request.origin).host + request.path
 
-  if (refusals.has(dialed)) refusals.set(dialed, response.statusCode)
+  if (!refusals.has(dialed)) return
+  // Names and values take turns.
+  const headers = response.headers.map(String)
+  const named = headers.findIndex(
+    (name, at) => at % 2 === 0 && name.toLowerCase() === 'x-nuphos-refusal',
+  )
+
+  refusals.set(dialed, {
+    status: response.statusCode,
+    ...(named >= 0 && { reason: decodeURIComponent(headers[named + 1] ?? '') }),
+  })
 })
 
 /**
@@ -167,18 +177,18 @@ export function routeBackendSocketsThroughSystemProxy(
 
 /**
  * The one way this app opens a WebSocket to its backend. `url` may be http(s) or ws(s).
- * `onRefused` gets the status the server answered with instead of upgrading.
+ * `onRefused` gets the status the server answered with instead of upgrading, and the reason if it gave one.
  */
 export function dialBackend(
   url: URL | string,
   headers: Record<string, string>,
-  onRefused?: (status: number) => void,
+  onRefused?: (status: number, reason?: string) => void,
 ): WebSocket {
   const target = new URL(String(url).replace(/^http/u, 'ws'))
   const dialed = target.host + target.pathname + target.search
 
   connectErrors.delete(target.hostname)
-  refusals.set(dialed, 0)
+  refusals.set(dialed, undefined)
   const entries = proxyEntries(proxyRules.get(target.host) ?? 'DIRECT')
   const tried = (proxyTries.get(target.host) ?? 0) % entries.length
   const entry = entries[tried] ?? 'DIRECT'
@@ -198,10 +208,10 @@ export function dialBackend(
   })
   socket.addEventListener('error', () => {
     if (opened) return
-    const status = refusals.get(dialed)
+    const refusal = refusals.get(dialed)
 
     refusals.delete(dialed)
-    if (status) onRefused?.(status)
+    if (refusal) onRefused?.(refusal.status, refusal.reason)
     // No answer from the backend: this proxy may be the one that is down, so the next dial
     // uses the next entry. A backend that answered was reached, and the proxy stays.
     else proxyTries.set(target.host, tried + 1)

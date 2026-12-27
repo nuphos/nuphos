@@ -43,6 +43,9 @@ export const notFoundHandler: NotFoundHandler = (c: Context) => {
 export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof AppError) {
     captureHttpError(err, c, err.status, err.code)
+    // A WebSocket client sees the status and headers of a refused handshake, never its body.
+    if (c.req.header('upgrade'))
+      c.header('x-nuphos-refusal', encodeURIComponent(err.message.slice(0, 500).toWellFormed()))
 
     return c.json(
       {

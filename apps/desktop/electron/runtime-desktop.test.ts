@@ -32,7 +32,7 @@ class FakeSocket extends EventTarget {
 }
 const sockets: FakeSocket[] = []
 /** How each dialed socket reports the status the backend refused it with. */
-const refusals: ((status: number) => void)[] = []
+const refusals: ((status: number, reason?: string) => void)[] = []
 
 const urls: string[] = []
 
@@ -158,17 +158,17 @@ test('binary frames reach the page as bytes; an older backend’s base64 text as
   desktops.close(owner, 'view')
 })
 
-test('the status the backend refused a desktop with reaches the view', async () => {
+test('the status and reason the backend refused a desktop with reach the view', async () => {
   const desktops = new RuntimeDesktopSessions()
   const { owner, sent } = page()
 
   await desktops.start(owner, 'refused', target)
-  refusals.at(-1)?.(409)
+  refusals.at(-1)?.(409, 'Stopped.')
   sockets.at(-1)?.dispatchEvent(new Event('close'))
   await desktops.start(owner, 'dropped', target)
   sockets.at(-1)?.dispatchEvent(new Event('close'))
   assert.deepEqual(sent, [
-    { id: 'refused', type: 'close', refused: 409 },
-    { id: 'dropped', type: 'close', refused: undefined },
+    { id: 'refused', type: 'close', refused: 409, reason: 'Stopped.' },
+    { id: 'dropped', type: 'close' },
   ])
 })
