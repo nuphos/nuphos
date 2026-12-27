@@ -17,7 +17,7 @@ async function refusedHost(status: number) {
     response.end(JSON.stringify({ userId: 'u1', deviceId: 'd1', credential: 'nbx_1' }))
   })
 
-  let secondDial: () => void = () => {}
+  let secondDial!: () => void
   const redialed = new Promise<void>((resolve) => {
     secondDial = resolve
   })
