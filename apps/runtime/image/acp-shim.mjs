@@ -101,6 +101,7 @@ function grokMcpServers(servers) {
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
+    grokTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
     ['channel_read', 'channel_post', 'message_react'].find(
       (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,

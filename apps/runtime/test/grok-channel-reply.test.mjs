@@ -107,7 +107,10 @@ test('Grok’s other calls are passed on as they are', async () => {
 })
 
 test('a later open without our tools server recognizes no earlier name', async () => {
-  const [call] = await permissionRequests(['$own__channel_post'], [[TOOLS_SERVER], []])
+  const calls = await permissionRequests(
+    ['$own__channel_post', 'undefined__channel_post'],
+    [[TOOLS_SERVER], []],
+  )
 
-  assert.equal(call.title, call.rawInput.tool_name)
+  for (const { title, rawInput } of calls) assert.equal(title, rawInput.tool_name)
 })
