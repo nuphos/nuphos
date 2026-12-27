@@ -41,6 +41,7 @@ export function ComposerAttachmentMenu({
   onImportSession,
   onSelectAttachment,
   onSelectFolderAttachment,
+  foldersAsPaths,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -56,6 +57,7 @@ export function ComposerAttachmentMenu({
   onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
   onSelectAttachment: () => void
   onSelectFolderAttachment: () => void
+  foldersAsPaths?: boolean
 }) {
   const sessionSubmenu = (
     source: LocalSessionSource,
@@ -112,7 +114,9 @@ export function ComposerAttachmentMenu({
             <MenuItem
               icon={<UiIcon size={14} icon={FolderIcon} className="w-3.5 h-3.5" />}
               onClick={() => onSelectFolderAttachment()}
-              title={t('Attach a folder (uploaded with its structure)')}
+              title={
+                foldersAsPaths ? undefined : t('Attach a folder (uploaded with its structure)')
+              }
             >
               {t('Folder')}
             </MenuItem>

@@ -1,4 +1,3 @@
-import { createWriteStream } from 'node:fs'
 import { Readable } from 'node:stream'
 
 import { ZipArchive } from 'archiver'
@@ -21,21 +20,30 @@ export function safeZipEntryName(rel: string, fallback: string): string {
   return parts.join('/') || fallback.replace(/[\\/]+/g, '_') || 'file'
 }
 
-// Zip the collected entries into a temp file, preserving relPath structure and
-// UTF-8 filename flags (cross-platform). Used for the folder / multi-file path.
-export async function zipEntriesToFile(entries: LocalEntry[], dest: string): Promise<void> {
-  const output = createWriteStream(dest)
+// Zip the collected entries in memory, preserving relPath structure and UTF-8
+// filename flags (cross-platform). Used for the folder / multi-file path. Stops
+// once the archive passes `maxBytes`, so a huge folder is never packed whole and
+// nothing is left on disk.
+export async function zipEntries(entries: LocalEntry[], maxBytes: number): Promise<Buffer> {
   const archive = new ZipArchive({ zlib: { level: 6 } })
-  const done = new Promise<void>((resolve, reject) => {
-    output.on('close', () => resolve())
-    archive.on('error', reject)
-    output.on('error', reject)
-  })
+  const chunks: Buffer[] = []
+  let size = 0
 
-  archive.pipe(output)
   for (const e of entries) {
     archive.file(e.path, { name: e.relPath })
   }
-  await archive.finalize()
-  await done
+  // A failure also reaches the loop below, which reports it.
+  archive.finalize().catch(() => {})
+  for await (const chunk of archive as AsyncIterable<Buffer>) {
+    size += chunk.length
+    if (size > maxBytes) {
+      archive.abort()
+      throw new Error(
+        `The zipped attachments are over ${String(maxBytes / 1024 / 1024)} MB. Attach fewer files, or add the folder as a project instead.`,
+      )
+    }
+    chunks.push(chunk)
+  }
+
+  return Buffer.concat(chunks)
 }

@@ -1,19 +1,17 @@
 import { promises as fs } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 import { postFileTransfer } from '../atlas'
 
 import { collectEntries, deriveArchiveName } from './local-entries'
 import { uploadEntriesIndividually } from './upload-entries.ts'
-import { zipEntriesToFile } from './zip'
+import { zipEntries } from './zip'
 
 import type { CreatedTransfer, LocalEntry, TransferGroup } from './types'
 
-let uploadTmpSeq = 0
-
 // The backend's per-transfer file cap (config.fileTransfer.maxFiles).
 const MAX_FILES_PER_TRANSFER = 20
+// The backend's per-file size cap (config.fileTransfer.maxBytes).
+const MAX_BYTES_PER_FILE = 100 * 1024 * 1024
 
 // Upload local files/directories as a transfer group:
 //  - picked files upload as-is, one object each, so the agent reads them
@@ -52,7 +50,7 @@ export async function uploadFiles(args: {
   )
 }
 
-// Archive path: zip everything to one temp object → create intent → PUT → finalize.
+// Archive path: zip everything in memory → create intent → PUT → finalize.
 async function uploadEntriesAsArchive(
   teamId: string,
   sessionId: string | undefined,
@@ -60,36 +58,34 @@ async function uploadEntriesAsArchive(
   archiveName: string,
   label?: string,
 ): Promise<TransferGroup> {
-  const tmpZip = join(tmpdir(), `nuphos-upload-${String(Date.now())}-${String(uploadTmpSeq++)}.zip`)
+  const zip = await zipEntries(entries, MAX_BYTES_PER_FILE)
+  const created = await postFileTransfer<CreatedTransfer>(teamId, sessionId, '', {
+    direction: 'upload',
+    ...(label ? { label } : {}),
+    files: [
+      {
+        fileName: archiveName,
+        relPath: archiveName,
+        size: zip.length,
+        contentType: 'application/zip',
+      },
+    ],
+  })
+  const item = created.files[0]
 
-  try {
-    await zipEntriesToFile(entries, tmpZip)
-    const size = (await fs.stat(tmpZip)).size
-    const created = await postFileTransfer<CreatedTransfer>(teamId, sessionId, '', {
-      direction: 'upload',
-      ...(label ? { label } : {}),
-      files: [
-        { fileName: archiveName, relPath: archiveName, size, contentType: 'application/zip' },
-      ],
-    })
-    const item = created.files[0]
+  if (!item) throw new Error('Upload was not accepted by the server')
+  const res = await fetch(item.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/zip' },
+    body: new Uint8Array(zip),
+  })
 
-    if (!item) throw new Error('Upload was not accepted by the server')
-    const res = await fetch(item.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/zip' },
-      body: await fs.readFile(tmpZip),
-    })
+  if (!res.ok) throw new Error(`Upload failed for ${archiveName}: HTTP ${String(res.status)}`)
+  const group = await postFileTransfer<TransferGroup>(
+    teamId,
+    sessionId,
+    `/${created.groupId}/finalize`,
+  )
 
-    if (!res.ok) throw new Error(`Upload failed for ${archiveName}: HTTP ${String(res.status)}`)
-    const group = await postFileTransfer<TransferGroup>(
-      teamId,
-      sessionId,
-      `/${created.groupId}/finalize`,
-    )
-
-    return { ...group, archive: true, archiveEntryCount: entries.length }
-  } finally {
-    await fs.unlink(tmpZip).catch(() => {})
-  }
+  return { ...group, archive: true, archiveEntryCount: entries.length }
 }
