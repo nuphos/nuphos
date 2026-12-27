@@ -148,14 +148,12 @@ export async function nuphosInjectInstructions(codexClient, request) {
 
 // Codex merges a session server over a configured one of the same name field by
 // field, so no layer may define a name Nuphos gives its own servers.
-export async function nuphosRefuseConfiguredServers(codexClient, cwd, requested) {
-  const names = requested
-    .map(({ name }) => name)
-    .filter((name) => name === 'nuphos-tools' || name === 'nuphos-credentials')
-  if (names.length === 0) return
+export async function nuphosRefuseConfiguredServers(codexClient, cwd) {
   const { layers } = await codexClient.configRead({ includeLayers: true, cwd })
   for (const { name: source, config } of layers) {
-    const taken = names.find((name) => Object.hasOwn(config?.mcp_servers ?? {}, name))
+    const taken = ['nuphos-tools', 'nuphos-credentials'].find((name) =>
+      Object.hasOwn(config?.mcp_servers ?? {}, name),
+    )
     if (!taken) continue
     const file =
       source.file ??

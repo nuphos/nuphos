@@ -209,13 +209,12 @@ export function patchAdapter(source, helper, runtime) {
       '  openWebSearches = /* @__PURE__ */ new Set();\n  activeImageGenerationItems = ',
     )
   // See nuphosRefuseConfiguredServers.
-  const servers = '    let serversToConfigure = requestedServers;\n'
+  const servers = '    if (mcpServers.length === 0) {\n      return configWithWorkspaceRoots;\n'
   if (searching.split(servers).length !== 2)
     throw new Error('Expected one Codex session MCP server list')
   const reserved = searching.replace(
     servers,
-    '    await nuphosRefuseConfiguredServers(this.codexClient, projectPath, requestedServers);\n' +
-      servers,
+    '    await nuphosRefuseConfiguredServers(this.codexClient, projectPath);\n' + servers,
   )
   // request_user_input asks through Nuphos; see native-question.mjs.
   const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(reserved)))

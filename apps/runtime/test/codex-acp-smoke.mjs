@@ -457,11 +457,12 @@ child.on('exit', code => process.exit(code ?? 1));
     resumeCalls.slice(0, -1).every((call) => !call.params.excludeTurns),
     'a load still replays history',
   )
-  // A config file must not take a name Nuphos gives its own servers.
+  // A config file must not take a name Nuphos gives its own servers, even in a
+  // session that brings none.
   const taken = await request('session/new', {
     ...args('actor-a'),
     cwd: '/workspace/configured',
-    mcpServers: [{ name: 'nuphos-tools', command: 'node', args: [], env: [] }],
+    mcpServers: [],
   })
 
   assert.match(
