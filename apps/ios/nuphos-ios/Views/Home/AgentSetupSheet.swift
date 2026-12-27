@@ -129,7 +129,7 @@ struct AgentSetupView: View {
                 Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
-        .navigationTitle(runtime.label)
+        .navigationTitle(runtime.providerName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -186,8 +186,9 @@ struct AgentSetupView: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.providerName)")
+                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.label)")
                     .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
                 Text(headline(runtime))
                     .font(.subheadline)
                     .foregroundStyle(Theme.body)
