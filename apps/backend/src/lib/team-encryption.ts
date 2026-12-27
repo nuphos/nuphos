@@ -1,6 +1,7 @@
 // Turning on an end-to-end encrypted team (nuphos/nuphos#7147).
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { capabilities, isEnvelope } from '@/lib/identity/encryption'
@@ -19,7 +20,14 @@ import type { NuphosTeam } from '@/lib/identity/types'
  * Turns end-to-end encryption on, once losing every device would still leave a way back in.
  * Under the team key's lock, so no device removal slips between the check and the switch.
  */
-export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
+export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
+  if (!config.teamEncryptionEnabled)
+    throw new AppError(
+      403,
+      'team_encryption_unavailable',
+      'End-to-end encryption is not available on this server',
+    )
+
   return exclusive(lockOf(teamId), async () => {
     if (!(await backupStatus(teamId)).satisfied)
       throw new AppError(
