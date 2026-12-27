@@ -224,7 +224,6 @@ test('after Stop Sharing a viewer that reconnects does not start the host, and o
     await assert.rejects(open(), /^Error: Screen sharing was stopped on this Mac/u)
     t.mock.timers.tick(15_000)
   }
-  t.mock.timers.tick(60_000)
   assert.equal(await open(), 0)
   stopHost()
 })

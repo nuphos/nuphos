@@ -129,8 +129,8 @@ let host: ChildProcess | undefined
 
 /** The Mac host's exit code after macOS's Stop Sharing. */
 const STOPPED = 3
-/** Longer than a viewer still open waits between its own reconnections. */
-const STOPPED_MS = 60_000
+/** Longer than a viewer keeps reconnecting by itself: its waits add up to 45 seconds. */
+const STOPPED_MS = 2 * 60_000
 let stoppedUntil = 0
 
 /**
@@ -147,10 +147,8 @@ export async function startHost(
   if (await listening(socket)) return
   // Whoever stopped sharing on this Mac must not see it start again because a viewer reconnects:
   // it takes someone opening the screen once those attempts have ended.
-  if (Date.now() < stoppedUntil) {
-    stoppedUntil = Date.now() + STOPPED_MS
-    throw new Error('Screen sharing was stopped on this Mac. Open it again in a minute.')
-  }
+  if (Date.now() < stoppedUntil)
+    throw new Error('Screen sharing was stopped on this Mac. Open it again in two minutes.')
   host?.kill()
   // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with
   // the Mac's host, only this process connects (0600), and it exits a minute
