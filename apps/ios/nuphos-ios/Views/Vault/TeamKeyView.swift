@@ -171,7 +171,7 @@ struct TeamKeyView: View {
     }
 
     private func fingerprint(_ recipient: TeamKeyAPI.Recipient) -> some View {
-        Text(recipient.fingerprint).font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.heading)
+        Text(store.fingerprint(of: recipient)).font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.heading)
     }
 
     private func action(_ title: LocalizedStringKey, _ perform: @escaping () -> Void) -> some View {
@@ -225,7 +225,7 @@ private struct TeamKeyApproval: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
-            .navigationTitle("Approve \(recipient.name)?")
+            .navigationTitle("Approve device?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
