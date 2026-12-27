@@ -4,8 +4,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { appManagedCli, claudeDesktopClis, findFile } from './agent-cli-apps.ts'
-import { findAgentCli, probeAgentCli } from './agent-cli.ts'
+import {
+  appManagedCli,
+  claudeDesktopClis,
+  findFile,
+  forgetWindowsStorePackages,
+} from './agent-cli-apps.ts'
+import { findAgentCli, locateAgentCli, probeAgentCli } from './agent-cli.ts'
+
+import type { TestContext } from 'node:test'
 
 /** Lays out what the Claude desktop app downloads for its Code tab on this platform. */
 function desktopClaude(home: string, version: string): string {
@@ -182,3 +189,65 @@ test(
     assert.equal(findAgentCli('opencode', env), cli)
   },
 )
+
+/** A Windows profile, with the platform faked for this test. */
+function windowsProfile(t: TestContext) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-claude-win-'))
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const local = path.join(root, 'AppData', 'Local')
+
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform)
+    rmSync(root, { recursive: true, force: true })
+  })
+  const file = (...parts: string[]) => {
+    const target = path.join(root, ...parts)
+
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, '', { mode: 0o755 })
+
+    return target
+  }
+
+  return { root, file, env: { USERPROFILE: root, LOCALAPPDATA: local, PATH: '' } }
+}
+
+test('on Windows, the Claude Store package is not searched: its claude.exe is the app', async (t) => {
+  if (process.platform === 'win32') return t.skip('fakes PowerShell with a shell script')
+  const { root, file, env } = windowsProfile(t)
+  const app = file('WindowsApps', 'Claude_1.0_x64__id', 'app', 'claude.exe')
+  // Stands in for Get-AppxPackage, listing only the Claude desktop app.
+  const powershell = file('System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const systemRoot = process.env.SystemRoot
+
+  writeFileSync(powershell, `#!/bin/sh\necho 'Claude|${path.dirname(path.dirname(app))}'\n`)
+  process.env.SystemRoot = root
+  forgetWindowsStorePackages()
+  t.after(() => {
+    if (systemRoot === undefined) delete process.env.SystemRoot
+    else process.env.SystemRoot = systemRoot
+    forgetWindowsStorePackages()
+  })
+
+  assert.equal(await locateAgentCli('claude-code', env), null)
+})
+
+test("on Windows, an older Claude Desktop's alias is not taken for Claude Code", (t) => {
+  const { file, env } = windowsProfile(t)
+  const alias = file('AppData', 'Local', 'Microsoft', 'WindowsApps', 'claude.exe')
+  const aliased = { ...env, PATH: path.dirname(alias) }
+
+  assert.equal(findAgentCli('claude-code', aliased), null)
+  const cli = file('.local', 'bin', 'claude.exe')
+
+  assert.equal(findAgentCli('claude-code', aliased), cli)
+})
+
+test("on Windows, the desktop app's Claude Code is found in Claude-Data", (t) => {
+  const { file, env } = windowsProfile(t)
+  const cli = file('AppData', 'Local', 'Claude-Data', 'claude-code', '2.1.128', 'claude.exe')
+
+  assert.equal(findAgentCli('claude-code', env), cli)
+  assert.equal(appManagedCli(cli, env), true)
+})
