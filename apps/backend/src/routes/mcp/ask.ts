@@ -70,7 +70,7 @@ async function answerQuestion(
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
       byAgent: !ctx.principal.person,
       teamId,
     })
