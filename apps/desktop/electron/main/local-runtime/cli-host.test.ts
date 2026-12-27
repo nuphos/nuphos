@@ -24,6 +24,8 @@ async function refusedHost(status: number) {
   })
 
   server.on('upgrade', (_request, socket) => {
+    // A host that exits resets the connection.
+    socket.on('error', () => socket.destroy())
     dials += 1
     if (dials === 2) secondDial()
     socket.end(`HTTP/1.1 ${String(status)} Refused\r\nContent-Length: 0\r\n\r\n`)
@@ -49,8 +51,10 @@ async function refusedHost(status: number) {
   )
   const exit = once(host, 'exit')
 
-  // An exit can take longer than the next redial, so a host still dialing gets a while to stop.
-  await Promise.race([exit, redialed.then(() => sleep(5000))])
+  // A refused host shuts down before it exits and may redial meanwhile, so only its exit counts.
+  await (status === 401
+    ? Promise.race([exit, sleep(20_000, undefined, { ref: false })])
+    : Promise.race([exit, redialed]))
   const code = host.exitCode
 
   host.kill('SIGKILL')

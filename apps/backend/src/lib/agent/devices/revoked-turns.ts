@@ -8,7 +8,7 @@ import { getMyTeams, getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
 import { deviceAccess, deviceOwner, revokeBoxStreams } from './box-access'
-import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
+import { localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
 import { getAgentDevice, listDevicesGrantedInTeam, listTeamBoxes } from './store'
 
 import type { AgentDevice } from './store'
