@@ -2,6 +2,8 @@ import { Readable } from 'node:stream'
 
 import { ZipArchive } from 'archiver'
 
+import { buildAtlasError } from '../atlas/error.ts'
+
 import type { LocalEntry } from './types'
 
 // fetch().body is a web ReadableStream; Node's pipeline/archiver want a Node
@@ -38,8 +40,10 @@ export async function zipEntries(entries: LocalEntry[], maxBytes: number): Promi
     size += chunk.length
     if (size > maxBytes) {
       archive.abort()
-      throw new Error(
+      // With a code, the toast shows this sentence instead of dropping it.
+      throw buildAtlasError(
         `The zipped attachments are over ${String(maxBytes / 1024 / 1024)} MB. Attach fewer files, or add the folder as a project instead.`,
+        'attachments_too_large',
       )
     }
     chunks.push(chunk)
