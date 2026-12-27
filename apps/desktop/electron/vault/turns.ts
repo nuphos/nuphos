@@ -7,11 +7,11 @@
 // Sealed text keeps its conversation, not its order: nothing stops reordering within one. What
 // the agent sends with its Nuphos tools is sealed on the way too (tools.ts).
 
-import { SEALED, envelopes, openField, openPost, openRuns, sealField } from './envelope.ts'
+import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed } from './turn-frames.ts'
 import { ended, heldReply } from './turn-reply.ts'
-import { at, sealer } from './turn-seal.ts'
+import { at, openOne, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 import type { Rpc } from './turn-frames.ts'
@@ -77,20 +77,6 @@ function opened(
 
     return { ...(block as object), text: open }
   })
-}
-
-/** Opened as what `sealer` seals for `bound`'s conversation: its text, or a field named `title`. */
-function openOne(key: (version: number) => Buffer, bound: Bound, one: string) {
-  try {
-    return openField(key, at(bound), one)
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('team key')) throw error
-  }
-  try {
-    return openField(key, at(bound, 'title'), one)
-  } catch (error) {
-    throw new Error('Its text was not sealed for this conversation.', { cause: error })
-  }
 }
 
 /** A frame of an agent session bound to an encrypted conversation, with that conversation. */

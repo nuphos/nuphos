@@ -4,7 +4,7 @@
 
 import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import { sealField } from './envelope.ts'
+import { openField, sealField } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -31,6 +31,24 @@ export const sealer =
   (turn: Turn): Seal =>
   (text, field) =>
     sealField(turn.key, turn.version, at(turn, field), redacted(text))
+
+/** Opened as what `sealer` seals for `bound`'s conversation: its text, or a field named `title`. */
+export function openOne(
+  key: (version: number) => Buffer,
+  bound: Pick<Turn, 'teamId' | 'conversationId'>,
+  one: string,
+) {
+  try {
+    return openField(key, at(bound), one)
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('team key')) throw error
+  }
+  try {
+    return openField(key, at(bound, 'title'), one)
+  } catch (error) {
+    throw new Error('Its text was not sealed for this conversation.', { cause: error })
+  }
+}
 
 export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
