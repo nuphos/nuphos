@@ -202,7 +202,7 @@ export function ModelEffortPanel({
                 inputRef={sliderRef}
                 getAriaValueText={() => (current ? effortLabel(current) : '')}
                 className={clsx(
-                  'h-7 w-7 rounded-full border border-black/10 bg-white shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-status-warning/60',
+                  'h-7 w-7 rounded-full border border-black/70 bg-white shadow-sm [html.light_&]:border-black/10 outline-none focus-visible:ring-1 focus-visible:ring-status-warning/60',
                   index < 0 && 'opacity-0',
                 )}
               />

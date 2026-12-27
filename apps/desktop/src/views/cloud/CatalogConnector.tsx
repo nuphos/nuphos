@@ -11,7 +11,7 @@ import { OverflowMarquee } from './overflow-marquee'
 import type { IntegrationPlatformRow } from './team-home-bind'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
-type ConnectedSummary = { text: string; attention: boolean }
+type ConnectedSummary = { text: string; attention: boolean; limitReached?: boolean }
 
 /** One catalog row. The whole row opens the connector: its detail view once connected, the add flow before. */
 export function CatalogConnector({
@@ -73,7 +73,11 @@ export function CatalogConnector({
                 <span
                   className={clsx(
                     'h-1.5 w-1.5 flex-none rounded-full',
-                    connectedSummary.attention ? 'bg-status-attention' : 'bg-success',
+                    !connectedSummary.attention
+                      ? 'bg-success'
+                      : connectedSummary.limitReached
+                        ? 'bg-status-danger'
+                        : 'bg-status-attention',
                   )}
                 />
               </Tooltip>

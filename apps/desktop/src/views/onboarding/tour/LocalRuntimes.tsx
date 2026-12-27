@@ -41,7 +41,7 @@ export function RuntimeTiles({ statuses }: { statuses: RuntimeStatuses }) {
             {status === 'signed-out' && (
               <i
                 aria-hidden
-                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-status-attention ring-2 ring-surface"
+                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning ring-2 ring-surface"
               />
             )}
           </li>
