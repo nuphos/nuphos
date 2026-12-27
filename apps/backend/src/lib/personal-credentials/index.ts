@@ -16,6 +16,7 @@ import {
   personalCredentials,
 } from '@/models'
 
+import { signInFields } from './account-key'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { googleTeamFor, isGoogleProvider } from './google'
@@ -264,7 +265,7 @@ export async function claimPersonalCredential(
       ...same,
     },
     {
-      $set: { ...ready.staged, updatedAt: now },
+      $set: { ...ready.staged, ...signInFields(ready.staged, provider), updatedAt: now },
       $unset: other,
       $setOnInsert: { _id: newId, createdAt: now },
     },
