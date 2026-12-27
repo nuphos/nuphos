@@ -10,6 +10,8 @@ struct WhatsNewView: View {
     /// Articles stay marked for this visit, although showing the list already counts as seeing them.
     @State private var seenBefore: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Half the height of a capital in a title, which grows with the text.
+    @ScaledMetric(relativeTo: .body) private var halfCapital: CGFloat = 6
 
     init(store: WhatsNew? = nil) {
         let store = store ?? .shared
@@ -72,6 +74,8 @@ struct WhatsNewView: View {
         let lines = typeSize.isAccessibilitySize ? 6 : 2
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             ListRowMetrics.dot().opacity(isNew ? 1 : 0)
+                // Level with the middle of the title's first line at every text size, not standing on its baseline.
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + halfCapital }
                 .accessibilityElement().accessibilityLabel(String(localized: "whats-new.new-post", defaultValue: "New post")).accessibilityHidden(!isNew)
             VStack(alignment: .leading, spacing: 3) {
                 Text(english(entry.title)).font(.body.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(lines)
