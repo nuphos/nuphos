@@ -19,6 +19,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.BotFaces
+import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.botsList
 import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.CredentialCatalog
@@ -603,6 +604,9 @@ class AgentStore(
     /** The runtime state last seen for an agent in an open chat: its own check, else its row in the list. */
     fun agentRuntime(sessionId: String): JsonValue? =
         agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
+
+    /** The same for a chat's member: what its own check or row says, else the chat's member list, all there is of a teammate's Bot. */
+    fun agentRuntime(agent: ChannelAgent): JsonValue? = agentRuntime(agent.sessionId) ?: agent.runtimeState
 
     /** When each checked agent's current run started; null when its check found no run or no start. */
     private var agentRunStarts by mutableStateOf<Map<String, Instant?>>(emptyMap())

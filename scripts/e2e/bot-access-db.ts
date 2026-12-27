@@ -120,3 +120,18 @@ export function storeMessages(stack: Stack, sessionId: string, messages: object[
     JSON.stringify(messages),
   )
 }
+
+/** Gives the team's custom MCP server a name no route would, as if saved before a rule. */
+export function renameMcpServer(stack: Stack, name: string) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const servers = client.db('nuphos_e2e').collection('team_mcp_servers')
+    await servers.updateOne({ teamId: process.argv[2] }, { $set: { name: process.argv[3] } })
+    await client.close()`,
+    stack.teamId,
+    name,
+  )
+}

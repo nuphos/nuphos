@@ -1,4 +1,4 @@
-import { parseAtlasError } from '../src/api/errors.ts'
+import { decideErrorToast, parseAtlasError } from '../src/api/errors.ts'
 
 import type {
   PersonalCredential,
@@ -64,6 +64,14 @@ export function personalCredentialProviderOf(
     : null
 }
 
+function claimFailure(e: unknown): { error: string; reason?: string } {
+  const error = parseAtlasError(e).code ?? 'complete_failed'
+  // Only what an error toast may show: the backend's own words.
+  const toast = decideErrorToast(e)
+
+  return toast.action === 'show' ? { error, reason: toast.description } : { error }
+}
+
 export async function completePersonalCredentialUrl(
   rawUrl: string,
   complete: Complete,
@@ -95,6 +103,6 @@ export async function completePersonalCredentialUrl(
 
     return { provider, login: credential.login }
   } catch (e) {
-    return { provider, ...serverMeta, error: parseAtlasError(e).code ?? 'complete_failed' }
+    return { provider, ...serverMeta, ...claimFailure(e) }
   }
 }

@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { resolveNewConversationRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { defaultCredentialAccess } from '@/routes/agent/credential-access'
 
-import { initializeSessionBypass } from './auto-mode/store'
+import { startMode } from './auto-mode/store'
 import { derivedAvatar } from './bot-avatars'
 import { botChange, upsertConversationShell } from './db'
 import { botPersonaInstructions } from './bot-persona'
 import { botStarterInstructions } from './bot-starters'
 import { logError } from '@/lib/observability'
 
+import type { StartMode } from './auto-mode/start-mode'
 import type { BotAvatarBackground } from './bot-avatars'
 import type { BotPersona } from './bot-persona'
 import type { AgentConversation, AgentCredentialAccess } from './db'
@@ -43,13 +44,13 @@ export type NewBot = {
  * "+" on Bots and the create_bot tool. `userId` owns it, so it is their 1:1 chat.
  * A person's Bot may use everything its owner may use, as a new chat does (#4158);
  * an agent's, what that agent may.
- * `bypass` is its permission mode: full access when a person chose it, the
+ * `mode` is its permission mode: full access when a person chose it, the
  * caller's own mode when an agent made it.
  */
 export async function createBot(
   userId: string,
   teamId: string,
-  bypass: boolean,
+  mode: StartMode,
   bot: NewBot,
   sessionId: string = randomUUID(),
 ) {
@@ -98,7 +99,7 @@ export async function createBot(
     agentRuntime,
     ...(runtimeId ? { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) } : {}),
   })
-  await initializeSessionBypass(sessionId, userId, bypass)
+  await startMode(sessionId, userId, mode)
 
   return {
     sessionId,

@@ -26,8 +26,6 @@ const MEMBERS = [OWNER, TEAMMATE]
 let viewer = OWNER
 // The CLI token the request was signed with, as `requireAuth` sets it.
 let token: CliTokenPrincipal | undefined
-// The request came with a token minted for an agent run.
-let agentRun = false
 // The product events the routes captured.
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let memory = portabilityDb()
@@ -119,7 +117,6 @@ const app = new Hono<{ Variables: AuthVariables }>()
 app.use('*', async (c, next) => {
   c.set('userId', viewer)
   if (token) c.set('cliToken', token)
-  if (agentRun) c.set('agentRun', true)
   await next()
 })
 app.route('/', channelRoutes)
@@ -170,7 +167,6 @@ async function agentIds(channelId: string) {
 beforeEach(() => {
   viewer = OWNER
   token = undefined
-  agentRun = false
   events = []
   memory = portabilityDb()
   appended = []
@@ -643,6 +639,45 @@ describe('posting to a channel', () => {
   })
 })
 
+describe('posting in an end-to-end encrypted team', () => {
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const post = (channelId: string, body: unknown) =>
+    send('POST', `/conversations/${channelId}/channel-messages`, body)
+
+  test('takes sealed text, and neither unsealed text nor a file', async () => {
+    const channelId = await createChannel()
+
+    await memory
+      .collection('teams')
+      .insertOne({ _id: new ObjectId(TEAM), encryption: { state: 'on' } })
+    for (const body of [{ text: 'typed' }, { upload: 'u1' }, { text: sealed, upload: 'u1' }]) {
+      const response = await post(channelId, body)
+
+      expect(response.status).toBe(409)
+      expect(await response.text()).toContain('team_end_to_end_encrypted')
+    }
+    expect(appended).toHaveLength(0)
+    expect((await post(channelId, { text: sealed })).status).toBe(201)
+    expect(appended).toHaveLength(1)
+  })
+
+  test('holds a Bot token to the same rule', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('bot-a', OWNER, { avatar: 'x' })
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'bot-a' })
+    await memory
+      .collection('teams')
+      .insertOne({ _id: new ObjectId(TEAM), encryption: { state: 'on' } })
+    token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
+    const before = appended.length
+    const response = await post(channelId, { text: 'typed' })
+
+    expect(response.status).toBe(409)
+    expect(appended).toHaveLength(before)
+  })
+})
+
 describe('capturing a person posting to a channel', () => {
   const post = (channelId: string, headers: Record<string, string> = {}) =>
     send('POST', `/conversations/${channelId}/channel-messages`, { text: 'secret plan' }, headers)
@@ -690,7 +725,7 @@ describe('capturing a person posting to a channel', () => {
     expect(events).toHaveLength(1)
   })
 
-  test('a Bot token, an agent token and an agent run post as agents and are not captured', async () => {
+  test('a Bot token and an agent token post as agents and are not captured', async () => {
     const channelId = await createChannel()
 
     await seedAgent('bot-a', OWNER)
@@ -701,9 +736,6 @@ describe('capturing a person posting to a channel', () => {
     token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
     expect((await post(channelId)).status).toBe(201)
     token = { id: 't', kind: 'agent', name: 'Script', teamId: TEAM }
-    expect((await post(channelId)).status).toBe(201)
-    token = undefined
-    agentRun = true
     expect((await post(channelId)).status).toBe(201)
     expect(events).toEqual([])
   })

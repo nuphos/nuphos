@@ -9,6 +9,10 @@ Google Meet 讓 Bot 可以加入即時視訊會議、讀取即時逐字稿、在
 
 在對話中直接請 Bot 加入會議連結即可（例如：「加入 `https://meet.google.com/abc-defg-hij` 並幫我整理待辦事項」）。Bot 會建立該場會議專屬的 Task、以自己的名稱與頭像入會、在會議聊天室置頂說明自己是 AI 助理，並在被要求離場或所有人都離開後自動離場。
 
+啟用端對端加密的團隊目前無法讓 Bot 加入會議，不論是你要求或自動入會。會議 Task 的訊息由伺服器撰寫，因此不會被加密。
+
+若在 Bot 已經在會議中時啟用端對端加密，下次會議有內容要送進 Task 時，Bot 會離開會議。
+
 ## 本月使用分鐘數
 
 團隊的 Google Meet 卡片與詳情頁會顯示當月（UTC 日曆月）已使用的會議分鐘數，以及重設日期（下個月 1 日 UTC）。
@@ -49,7 +53,7 @@ Google Meet 讓 Bot 可以加入即時視訊會議、讀取即時逐字稿、在
 | `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | 單一團隊每 24 小時最多可派出入會的 Bot 次數，預設為 `20`。 |
 | `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | 選用的團隊每月內含會議分鐘上限（當團隊未個別覆寫時套用）。預設 `0` 表示不設硬上限，仍照常統計每月用量。 |
 
-若要使用行事曆自動入會，伺服器亦需設定 Composio 事件觸發器（`COMPOSIO_API_KEY` 與 `COMPOSIO_WEBHOOK_SECRET`）。
+若要使用行事曆自動入會，伺服器亦需設定 Composio 事件觸發器（`NUPHOS_COMPOSIO_API_KEY` 與 `NUPHOS_COMPOSIO_WEBHOOK_SECRET`）。
 
 ## 下一步
 

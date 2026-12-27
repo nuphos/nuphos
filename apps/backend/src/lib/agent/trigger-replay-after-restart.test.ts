@@ -137,7 +137,7 @@ async function fire() {
     conversation,
     'Nightly check',
     'agent.resource',
-    systemSender(`trigger:${TRIGGER}`, 'Nightly check'),
+    systemSender({ kind: 'trigger', triggerId: TRIGGER }, 'Nightly check'),
   )
   const finishReason = await run
 

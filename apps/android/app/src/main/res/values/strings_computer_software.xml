@@ -17,6 +17,7 @@
     <string name="software_restarting_cli_body">%1$s Tasks on %2$s wait until it is back. Other Tasks are not interrupted.</string>
     <string name="software_failed">Couldn\'t update %1$s</string>
     <string name="software_failed_body">%1$s is still %2$s. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.</string>
+    <string name="software_failed_reason_body">Other CLIs, Nuphos and Tasks on other CLIs were not affected.</string>
     <string name="software_cli_updated">%1$s updated</string>
     <string name="software_cli_updated_body">Send a message to continue a %1$s Task that stopped. New Tasks use %2$s.</string>
     <string name="software_up_to_date_body">Nuphos and its CLIs are on the latest version.</string>

@@ -38,7 +38,7 @@
     <string name="profile_deletion_refresh">Refresh request status</string>
     <string name="profile_close">Close</string>
     <string name="profile_devices_title">Signed-in devices</string>
-    <string name="profile_devices_intro">Where your account is signed in. Sign out anything you don’t recognize, then change your password.</string>
+    <string name="profile_devices_intro">Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.</string>
     <string name="profile_devices_sign_in_again_title">Sign in again to manage your devices.</string>
     <string name="profile_devices_sign_in_again_body">This device signed in before device management existed.</string>
     <string name="profile_sign_out_and_sign_in_again">Sign out and sign in again</string>

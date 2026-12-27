@@ -1,4 +1,4 @@
-import { descendantSessionIds, setConversationArchived } from './archive'
+import { descendantSessionIds, NOT_A_CHANNEL, setConversationArchived } from './archive'
 import { agentConversations } from './shared'
 
 import type { ArchiveActor, ArchiveUnit } from './archive'
@@ -25,6 +25,7 @@ export async function setMemberArchived(
   const descendants = await descendantSessionIds(sessionId, {
     userId: conversation.userId,
     teamId: conversation.teamId ?? { $exists: false },
+    ...(archived ? NOT_A_CHANNEL : {}),
   })
 
   if (archived) {

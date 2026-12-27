@@ -45,7 +45,6 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import * as failedRuns from './trigger-failed-runs'
-import { TRIGGER_SENDER_PREFIX } from './trigger-missed-runs'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -740,7 +739,11 @@ test("a Trigger's fire that outwaits its computer's grace is recorded as a misse
     renderedText: 'scheduled',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender(`${TRIGGER_SENDER_PREFIX}6a0000000000000000000001`, 'Nightly', '/t'),
+    metadata: systemSender(
+      { kind: 'trigger', triggerId: '6a0000000000000000000001' },
+      'Nightly',
+      '/t',
+    ),
   })
 
   runtimeDetached = true

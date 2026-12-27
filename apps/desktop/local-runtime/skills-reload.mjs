@@ -9,7 +9,7 @@
 // and, when its revision moved, has the session reload its plugins and list its
 // commands again (ACP `available_commands_update`).
 //
-// `plugin` is the session's wrapper: `dir` its skills links, `source` the team tree,
+// `plugin` is the session's wrapper: `dir` its skills links, `link` what makes one, `source` the team tree,
 // `hidden` the skills left out, `revision` the one it offers, `intact` the check
 // that the tree holds exactly that revision's files. A tree that fails the check is
 // not reloaded: a skill can carry hooks and allowed tools. A busy session reloads
@@ -36,10 +36,10 @@ export async function nuphosReloadSkillPlugins(agent, sessionId, plugin, options
         .map((entry) => entry.name),
     )
 
+    // Every skill is linked again, so one that had to be copied is not left stale.
     for (const name of await fs.readdir(plugin.dir).catch(() => []))
-      if (!wanted.delete(name)) await fs.rm(path.join(plugin.dir, name), { force: true })
-    for (const name of wanted)
-      await fs.symlink(path.join(plugin.source, name), path.join(plugin.dir, name), 'junction')
+      await fs.rm(path.join(plugin.dir, name), { recursive: true, force: true })
+    for (const name of wanted) await plugin.link(name)
     const attempts = options.attempts ?? 1
 
     for (let attempt = 1; ; attempt += 1) {

@@ -18,6 +18,7 @@ import {
   verifyTeamRecovery,
 } from '@/lib/vault-team-recovery'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
@@ -35,7 +36,9 @@ const everyVersion = z.array(z.object({ version, wrapped })).min(1).max(MAX_TEAM
 
 /** The team key (#7143): ciphertext only; a device wraps and unwraps it. */
 export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/vault/team-key', async (c) =>
+  const router = createRouter('/teams/:teamId', teamScoped)
+
+  router.handle('teams.vault.teamKey.list', async (c) =>
     c.json({
       ...(await getTeamKey(c.get('teamId'), c.get('userId'))),
       backup: await backupStatus(c.get('teamId')),
@@ -43,12 +46,12 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
   )
 
   // The recovery code (#7144): made and shown only on an administrator's device.
-  teamScoped.get('/vault/team-key/recovery', requireTeamRole('ADMINISTRATOR'), async (c) =>
+  router.handle('teams.vault.teamKey.recovery.list', requireTeamRole('ADMINISTRATOR'), async (c) =>
     c.json({ recovery: await getTeamRecovery(c.get('teamId')) }),
   )
 
-  teamScoped.put(
-    '/vault/team-key/recovery',
+  router.handle(
+    'teams.vault.teamKey.recovery.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', z.object({ publicKey, signingKey: publicKey, wraps: everyVersion })),
     async (c) => {
@@ -66,8 +69,8 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
 
-  teamScoped.post(
-    '/vault/team-key/recovery/verify',
+  router.handle(
+    'teams.vault.teamKey.recovery.verify.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', z.object({ signature })),
     async (c) => {
@@ -77,8 +80,8 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
 
-  teamScoped.post(
-    '/vault/team-key/recipients',
+  router.handle(
+    'teams.vault.teamKey.recipients.create',
     zv('json', z.object({ deviceId: z.string().uuid() })),
     async (c) =>
       c.json(
@@ -93,8 +96,8 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
       ),
   )
 
-  teamScoped.post(
-    '/vault/team-key/recipients/:id/approve',
+  router.handle(
+    'teams.vault.teamKey.recipients.approve.create',
     requireTeamRole('ADMINISTRATOR'),
     // `recoverySignature`: an administrator with no device left approves their own new one.
     zv('json', z.object({ wraps: everyVersion, recoverySignature: signature.optional() })),
@@ -112,7 +115,7 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
 
-  teamScoped.delete('/vault/team-key/recipients/:id', async (c) => {
+  router.handle('teams.vault.teamKey.recipients.delete', async (c) => {
     await removeTeamRecipient(
       c.get('teamId'),
       c.get('userId'),
@@ -123,8 +126,8 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     return c.body(null, 204)
   })
 
-  teamScoped.post(
-    '/vault/team-key/versions',
+  router.handle(
+    'teams.vault.teamKey.versions.create',
     zv(
       'json',
       z.object({

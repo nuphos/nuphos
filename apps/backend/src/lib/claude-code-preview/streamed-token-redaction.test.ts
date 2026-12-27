@@ -6,7 +6,7 @@ import { setInternalTokenSignerForTest } from '@/lib/internal-token'
 import { localSigner } from '@/lib/internal-token/signer'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 
-import { mintPreviewMcpToken } from './mcp-token'
+import { mintPreviewMcpToken, signClaims } from './mcp-token'
 import { chunkUpdate } from './openab-text-updates'
 import { parseRuntimeFrame } from './runtime-frame'
 import { mintRuntimeSkillsToken } from './runtime-skills-token'
@@ -435,7 +435,8 @@ test('three tokens of any kind with nothing between them are caught, split at ev
       expect(streamFrames([`see ${run.slice(0, at)}`, `${run.slice(at)} done`])).toMatch(
         /^see (?:[en]?\[redacted\]){1,3} done$/u,
       )
-})
+  // Every split of 27 runs: about 1 to 5 s on CI runners, past the default 5 s on a slow one.
+}, 30_000)
 
 test('an ES256 token between two other tokens is caught, split at every point', async () => {
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
@@ -966,14 +967,17 @@ test('text that goes on with a replaced run is dropped, and the next message is 
   }
 })
 
-test('the next message stays whole after a token whose signature spells the start of one', async () => {
+test('the next message stays whole after a token whose signature spells the start of one', () => {
   const has = (each: string) => /.eyJ/u.test(each.split('.').at(-1)!)
-  const claims = { userId: 'u1', sessionId: 'conv-1', teamId: 't1', apiOrigin: 'https://b.test' }
+  // About 6,500 tries each. Minting logs every token, which on CI alone outlasted the test's
+  // time limit, so sign the claims of a minted one directly.
+  const claims = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()) as object
   let signed = token
   let named = skills
+  let jti = 0
   let now = Date.now()
 
-  while (!has(signed)) signed = await mintPreviewMcpToken(claims)
+  while (!has(signed)) signed = signClaims({ ...claims, jti: String(jti++) })
   while (!has(named)) named = mintRuntimeSkillsToken('t1', 'u1', now++)
   for (const next of [signed, named, `${signed}.${named}`, `${named}${signed}`]) {
     for (const call of [true, false]) {

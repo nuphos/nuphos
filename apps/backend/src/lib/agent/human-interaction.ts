@@ -1,3 +1,4 @@
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { capture } from '@/lib/posthog'
 import { requestClient } from '@/lib/request-origin'
 
@@ -9,7 +10,7 @@ type Surface = 'chat' | 'channel' | 'decision'
 
 /**
  * Counts one genuine human action, once the server has accepted it, the same way for every
- * client. Agent runs and agent tokens (Bots included) act for an agent, so they are not counted.
+ * client. Agent tokens (a run's and a Bot's included) act for an agent, so they are not counted.
  * Only the surface, the app and the team are sent: no text, title or id of the conversation.
  */
 export function captureHumanInteraction(
@@ -18,7 +19,7 @@ export function captureHumanInteraction(
   teamId: string,
   channelKind?: 'group' | 'bot_chat',
 ): void {
-  if (c.get('agentRun') || c.get('cliToken')?.kind === 'agent') return
+  if (isAgentCredential(c.get('cliToken'))) return
   capture('user_interaction', {
     distinctId: c.get('userId'),
     properties: {

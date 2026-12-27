@@ -11,9 +11,10 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy'
+import { PROVIDER_SHAPES } from './provider-shapes'
 import { arriving, atTokenStart } from './token-start'
 
-import type { ArrivingToken } from './token-start'
+import type { Shape, TokenShape } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -23,18 +24,6 @@ export type NuphosRuleOptions = {
   contextual?: boolean
   /** Also report a lone PEM BEGIN line, as key material that was cut off. */
   pemHeaders?: boolean
-}
-
-type Shape = {
-  kind: string
-  pattern: RegExp
-  /** Capture group holding the secret; the rest of the match stays readable. */
-  group?: number
-}
-
-type TokenShape = Shape & {
-  /** How one still arriving ends a text; null when `arriving.ts` looks for it itself. */
-  arriving: ArrivingToken | null
 }
 
 const messages = {
@@ -62,16 +51,16 @@ const TOKEN_SHAPES: TokenShape[] = [
   },
   {
     kind: 'aws-access-key-id',
-    pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg),
+    pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/dg),
     arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
   },
   // The secret key and session token have no shape of their own, so they are
-  // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
-  // backslash may precede a quote: callers also scan JSON-encoded text.
+  // caught by the names AWS's CLI, SDKs and STS JSON print them under. Any
+  // number of backslashes may precede a quote, as in JSON encoded again.
   {
     kind: 'aws-secret',
     pattern: atTokenStart(
-      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]{40,})/dgi,
     ),
     group: 1,
     arriving: null,
@@ -85,7 +74,7 @@ const TOKEN_SHAPES: TokenShape[] = [
   // PostHog personal API keys and feature flag secure keys (phc_ is public).
   {
     kind: 'posthog-key',
-    pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}\b/dg),
+    pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}/dg),
     arriving: arriving(['phs_', 'phx_'], '[A-Za-z0-9]'),
   },
   // An unbounded header starts only at the head of a token run: from every
@@ -119,18 +108,22 @@ const TOKEN_SHAPES: TokenShape[] = [
   },
   {
     kind: 'github-token',
-    pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}\b/dg),
+    pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}/dg),
     arriving: arriving(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'], '[A-Za-z0-9]'),
   },
   {
     kind: 'slack-token',
-    pattern: atTokenStart(/xox[baprs]-[A-Za-z0-9-]{10,}\b/dg),
-    arriving: arriving(['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-'], '[A-Za-z0-9-]'),
+    // `sb` or `ghp` before an underscore is where the next token starts, not the end of this one.
+    pattern: atTokenStart(/(?:xox[baoprs]|xapp)-[A-Za-z0-9-]{10,}(?:\b|(?=_)(?<!-[a-z]{2,3}))/dg),
+    arriving: arriving(
+      ['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-', 'xoxo-', 'xapp-'],
+      '[A-Za-z0-9-]',
+    ),
   },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
   {
     kind: 'instabox-api-key',
-    pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}\b/dg),
+    pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}(?![A-Za-z0-9])/dg),
     arriving: arriving(['ibk_'], '[A-Za-z0-9]', '{0,52}'),
   },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.
@@ -149,6 +142,7 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: SK_ARRIVING,
   },
   { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
+  ...PROVIDER_SHAPES,
 ]
 
 /** How each token shape ends a text it is still arriving in. */

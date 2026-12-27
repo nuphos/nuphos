@@ -17,6 +17,7 @@ const { signInWithVerifiedEmail } = await import('@/lib/identity')
 const mfa = await import('@/lib/identity/mfa')
 const { base32Decode, totpCode } = await import('@/lib/identity/mfa-codes')
 const { setPasswordWithEmailCode } = await import('@/lib/identity/password')
+const { createUserSession, userSessions } = await import('@/lib/identity/sessions')
 const { users } = await import('@/lib/identity/shared')
 const store = await import('@/lib/oauth/store')
 const { mcp } = await import('@/routes/mcp')
@@ -42,20 +43,34 @@ let userId = ''
 let recoveryCodes: string[] = []
 let totpSecret = ''
 
-const authorize = (fields: Record<string, string>) =>
-  oauthRoutes.request('/authorize', {
-    method: 'POST',
-    body: new URLSearchParams({
-      response_type: 'code',
-      client_id: clientId,
-      redirect_uri: REDIRECT,
-      state: 'state-1',
-      scope: 'mcp',
-      code_challenge: codeChallenge,
-      code_challenge_method: 'S256',
-      ...fields,
-    }),
+const authorizeParams = (fields: Record<string, string> = {}) =>
+  new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: REDIRECT,
+    state: 'state-1',
+    scope: 'mcp',
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+    ...fields,
   })
+
+const authorize = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  oauthRoutes.request('/authorize', { method: 'POST', headers, body: authorizeParams(fields) })
+
+/** What the browser of someone signed in `minutesAgo` gets on pressing Authorize. */
+async function consentAfter(minutesAgo: number) {
+  const headers = { Cookie: `nuphos_token=${await createUserSession(userId)}` }
+
+  await userSessions().updateMany(
+    { userId },
+    { $set: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } },
+  )
+  const page = await oauthRoutes.request(`/authorize?${authorizeParams()}`, { headers })
+  const consentToken = /name="consent_token" value="([^"]+)"/.exec(await page.text())![1]!
+
+  return authorize({ consent_token: consentToken }, headers)
+}
 
 const tokenRequest = (fields: Record<string, string>) =>
   oauthRoutes.request('/token', { method: 'POST', body: new URLSearchParams(fields) })
@@ -221,6 +236,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
     const mfaToken = await mfaTokenFrom(await authorize({ email: EMAIL, code: OTP }))
 
     codeFrom(await authorize({ mfa_token: mfaToken, mfa_code: recoveryCodes.pop()! }))
+  })
+
+  test('one-click consent from a recent sign-in authorizes at once', async () => {
+    await enableMfa()
+
+    expect((await exchange(codeFrom(await consentAfter(1)))).status).toBe(200)
+  })
+
+  test('one-click consent without two-factor authentication never asks', async () => {
+    expect((await exchange(codeFrom(await consentAfter(60)))).status).toBe(200)
+  })
+
+  test('one-click consent from an older sign-in asks for a code, then authorizes', async () => {
+    await enableMfa()
+    const mfaToken = await mfaTokenFrom(await consentAfter(11))
+
+    expect(await grantsHeld()).toBe(0)
+    const wrong = await authorize({ mfa_token: mfaToken, mfa_code: '000000' })
+
+    expect(wrong.status).toBe(400)
+    expect(await mfaTokenFrom(wrong)).toBe(mfaToken)
+    expect(await grantsHeld()).toBe(0)
+
+    const code = codeFrom(await authorize({ mfa_token: mfaToken, mfa_code: nextTotp() }))
+    const { access_token: accessToken } = (await (await exchange(code)).json()) as {
+      access_token: string
+    }
+
+    expect((await ping(accessToken)).status).toBe(200)
   })
 
   test('a made-up challenge earns nothing', async () => {

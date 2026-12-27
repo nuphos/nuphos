@@ -5,6 +5,7 @@ import { noteReplyFailed } from './reply-failed'
 import { startConversationTurn } from './conversation-turn'
 import { getConversationBySessionId } from './db'
 import { agentConversations } from './db/shared'
+import { systemSender } from './message-metadata'
 
 import type { AgentConversation } from './db'
 
@@ -77,13 +78,11 @@ export async function startBotOnboarding(
         'Do not ask them to write a prompt or repeat setup. Do not start executing unrelated work. ' +
         'Save responsibilities and preferences with update_self as the conversation establishes them. This is a one-time introduction.',
       'agent.resource',
-      {
-        version: 1,
-        sender: { type: 'system', id: 'nuphos:bot-onboarding', displayName: 'Nuphos' },
-        source: 'agent.resource',
-        resourceUrl: `/teams/${teamId}/agent/${channelId}`,
-        sentAt: new Date().toISOString(),
-      },
+      systemSender(
+        { kind: 'nuphos', subkind: 'bot-onboarding' },
+        'Nuphos',
+        `/teams/${teamId}/agent/${channelId}`,
+      ),
     )
 
     void run.catch(async (error: unknown) => {
@@ -141,13 +140,11 @@ export async function greetFromTask(
         'and that your earlier work is still in your Task, which they can open from your Bot details. ' +
         'Do not ask questions or start any work. This is a one-time greeting.',
       'agent.resource',
-      {
-        version: 1,
-        sender: { type: 'system', id: 'nuphos:bot-greeting', displayName: 'Nuphos' },
-        source: 'agent.resource',
-        resourceUrl: `/teams/${teamId}/agent/${channelId}`,
-        sentAt: new Date().toISOString(),
-      },
+      systemSender(
+        { kind: 'nuphos', subkind: 'bot-greeting' },
+        'Nuphos',
+        `/teams/${teamId}/agent/${channelId}`,
+      ),
     )
 
     void run.catch(async (error: unknown) => {

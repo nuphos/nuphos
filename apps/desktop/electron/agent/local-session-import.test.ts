@@ -4,6 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, mock, test } from 'node:test'
 
+import { isEnvelope } from '../vault/envelope.ts'
+
+import { mockTeamKeys } from './team-keys.test-helper.ts'
+
 let importLocalSession: typeof import('./local-session-import.ts').importLocalSession
 const calls: { method: string; route: string; body: unknown }[] = []
 // Conversations whose import the backend fails.
@@ -30,6 +34,7 @@ before(async () => {
     sessionPath,
     `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'Scale the cluster' } })}\n`,
   )
+  mockTeamKeys()
   mock.module('./http.ts', {
     namedExports: {
       callJson: (method: string, route: string, body: unknown) => {
@@ -89,6 +94,21 @@ test('imports a listed session as a new conversation stamped with the runtime', 
     body.messages.map((message) => message.role),
     ['user'],
   )
+})
+
+test('an encrypted team imports the history only as ciphertext, without its title', async () => {
+  calls.length = 0
+  await importLocalSession({
+    source: 'claude-code',
+    id: sessionPath,
+    ...args,
+    teamId: 'sealed-team',
+  })
+  const body = calls[0]?.body as { title: string; messages: { parts: { text: string }[] }[] }
+
+  assert.equal(body.title, '')
+  assert.ok(isEnvelope(body.messages[0]!.parts[0]!.text))
+  assert.doesNotMatch(JSON.stringify(body), /Scale the cluster/u)
 })
 
 // Claude Desktop keeps one record per session; a side session names the record
