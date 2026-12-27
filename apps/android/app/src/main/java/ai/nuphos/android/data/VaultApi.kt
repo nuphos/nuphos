@@ -31,6 +31,27 @@ data class VaultKey(val deviceId: String, val wrapped: String)
 @Serializable
 data class VaultItem(val ciphertext: String, val keys: List<VaultKey>, val updatedAt: String)
 
+/** A device or computer that asked for a team's key; [state] is `pending` or `approved`. */
+@Serializable
+data class TeamKeyRecipient(
+    val id: String, val userId: String, val deviceId: String, val name: String, val publicKey: String, val state: String,
+    val computer: Boolean = false,
+) {
+    val approved get() = state == "approved"
+}
+
+@Serializable
+data class TeamKeyWrap(val recipientId: String, val wrapped: String)
+
+/** [wraps] holds only the ones for the caller's own approved recipients. */
+@Serializable
+data class TeamKeyVersion(val version: Int, val wraps: List<TeamKeyWrap> = emptyList())
+
+@Serializable
+data class TeamKeyState(
+    val recipients: List<TeamKeyRecipient>, val versions: List<TeamKeyVersion>, val rotationRequired: Boolean = false,
+)
+
 @Serializable
 private data class Devices(val devices: List<VaultDevice>)
 
@@ -44,7 +65,8 @@ private data class Items(val items: List<VaultItemSummary>)
 private data class ItemEnvelope(val item: VaultItem)
 
 /**
- * The signed-in user's Vault routes (`apps/backend/src/routes/vault.ts`). The backend stores only
+ * The signed-in user's Vault routes (`apps/backend/src/routes/vault.ts`) and a team's key
+ * (`apps/backend/src/routes/teams/vault-team-key.ts`). The backend stores only
  * ciphertext, wrapped item keys and device public keys; nothing here sees a plaintext value.
  */
 class VaultApi internal constructor(private val token: String, private val client: OkHttpClient) {
@@ -52,18 +74,18 @@ class VaultApi internal constructor(private val token: String, private val clien
 
     private val origin = BackendOrigin.forToken(token)
 
-    suspend fun devices() = call<Devices>("GET", "devices").devices
+    suspend fun devices() = call<Devices>("GET", "vault/devices").devices
 
     suspend fun addDevice(name: String, publicKey: String) =
-        call<Device>("POST", "devices", buildJsonObject { put("name", name); put("publicKey", publicKey) }).device
+        call<Device>("POST", "vault/devices", buildJsonObject { put("name", name); put("publicKey", publicKey) }).device
 
-    suspend fun approve(id: String) { call<Unit>("POST", "devices/${segment(id)}/approve") }
+    suspend fun approve(id: String) { call<Unit>("POST", "vault/devices/${segment(id)}/approve") }
 
-    suspend fun removeDevice(id: String) { call<Unit>("DELETE", "devices/${segment(id)}") }
+    suspend fun removeDevice(id: String) { call<Unit>("DELETE", "vault/devices/${segment(id)}") }
 
-    suspend fun items() = call<Items>("GET", "items").items
+    suspend fun items() = call<Items>("GET", "vault/items").items
 
-    suspend fun item(name: String) = call<ItemEnvelope>("GET", "items/${segment(name)}").item
+    suspend fun item(name: String) = call<ItemEnvelope>("GET", "vault/items/${segment(name)}").item
 
     /** [seen] is the item's `updatedAt` as last read, null for a new one: a changed item is refused. */
     suspend fun put(name: String, ciphertext: String, keys: List<VaultKey>, seen: String?) {
@@ -72,16 +94,38 @@ class VaultApi internal constructor(private val token: String, private val clien
             putJsonArray("keys") { keys.forEach { add(buildJsonObject { put("deviceId", it.deviceId); put("wrapped", it.wrapped) }) } }
             put("updatedAt", seen)
         }
-        call<Unit>("PUT", "items/${segment(name)}", body)
+        call<Unit>("PUT", "vault/items/${segment(name)}", body)
     }
 
-    suspend fun delete(name: String) { call<Unit>("DELETE", "items/${segment(name)}") }
+    suspend fun delete(name: String) { call<Unit>("DELETE", "vault/items/${segment(name)}") }
+
+    suspend fun teamKey(teamId: String) = call<TeamKeyState>("GET", teamKeyPath(teamId))
+
+    /** Asks for the team key for [deviceId], one of the user's own enrolled devices. */
+    suspend fun requestTeamKey(teamId: String, deviceId: String) {
+        call<Unit>("POST", "${teamKeyPath(teamId)}/recipients", buildJsonObject { put("deviceId", deviceId) })
+    }
+
+    /** [wraps] is every version of the key, by number, wrapped for that recipient. */
+    suspend fun approveTeamKey(teamId: String, recipientId: String, wraps: Map<Int, String>) {
+        val body = buildJsonObject {
+            putJsonArray("wraps") { wraps.forEach { (version, wrapped) -> add(buildJsonObject { put("version", version); put("wrapped", wrapped) }) } }
+        }
+        call<Unit>("POST", "${teamKeyPath(teamId)}/recipients/${segment(recipientId)}/approve", body)
+    }
+
+    /** Declines or cancels a request, or takes an approved device off later versions. */
+    suspend fun removeTeamKey(teamId: String, recipientId: String) {
+        call<Unit>("DELETE", "${teamKeyPath(teamId)}/recipients/${segment(recipientId)}")
+    }
+
+    private fun teamKeyPath(teamId: String) = "teams/${segment(teamId)}/vault/team-key"
 
     private fun segment(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     private suspend inline fun <reified T> call(method: String, path: String, body: JsonObject? = null): T =
         withContext(Dispatchers.IO) {
-            val request = Request.Builder().url("$origin/vault/$path")
+            val request = Request.Builder().url("$origin/$path")
                 .header("Accept", "application/json")
                 .header("x-atlas-client", Http.clientHeader())
                 .header("Authorization", "Bearer $token")
