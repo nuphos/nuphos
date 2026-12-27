@@ -8,9 +8,16 @@ import type { ReactNode } from 'react'
 
 const PHOTO = 'https://lh3.googleusercontent.com/a/pip'
 const calls: unknown[][] = []
+const read: string[] = []
+let rows: { sessionId: string; instructions: string }[] = []
 
 mock.module('../../api', () => ({
   api: {
+    agentResolveBotPersona: (instructions: string) => {
+      read.push(instructions)
+
+      return Promise.resolve({ current: null, overBy: {} })
+    },
     agentUploadConversationAvatar: (...args: unknown[]) => {
       calls.push(['upload', ...args])
 
@@ -30,8 +37,10 @@ mock.module('../../api', () => ({
 }))
 mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
 mock.module('./useTeamDirectory', () => ({ useTeamDirectory: () => null }))
-mock.module('../channels/channelShared', () => ({ listedConversation: () => null }))
-mock.module('../sidebar/agentSessions', () => ({ setChatInstructions: () => Promise.resolve() }))
+mock.module('../sidebar/agentSessions', () => ({
+  setChatInstructions: () => Promise.resolve(),
+  useAgentSessions: () => ({ data: rows }),
+}))
 mock.module('../ui/toast', () => ({
   toast: { apiError: (...args: unknown[]) => calls.push(['error', ...args]) },
 }))
@@ -99,5 +108,30 @@ test('Save after uploading a photo keeps the photo, not the character it replace
   assert.ok(closed)
   assert.deepEqual(calls, [['upload', 'pip', new Uint8Array([1, 2, 3]), 'team']])
   assert.equal(agentAvatarPick('pip'), PHOTO)
+  await act(async () => root.unmount())
+})
+
+test('instructions listed after the dialog opened replace the older ones it opened with', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const open = () =>
+    act(async () => {
+      root.render(
+        createElement(EditBotDialog, {
+          sessionId: 'pip',
+          teamId: 'team',
+          title: 'Pip',
+          onClose: () => {},
+        }),
+      )
+    })
+
+  rows = [{ sessionId: 'pip', instructions: '' }]
+  await open()
+  rows = [{ sessionId: 'pip', instructions: 'Keep every answer short.' }]
+  await open()
+  assert.equal(read.at(-1), 'Keep every answer short.')
   await act(async () => root.unmount())
 })
