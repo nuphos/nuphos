@@ -105,21 +105,12 @@ export function authCodeIssuedAt(record: McpAuthCode): Date {
   return new Date(record.expiresAt.getTime() - AUTH_CODE_TTL_MS)
 }
 
-/** The person's codes for one client that were issued by `cutoff`. */
-export const authCodesIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
-  userId,
-  clientId,
-  expiresAt: { $lte: new Date(cutoff.getTime() + AUTH_CODE_TTL_MS) },
-})
-
 // ─── Refresh tokens (rotated on use) ────────────────────────────────────────
 
 export type McpRefreshToken = {
   _id: string // hashToken(token)
   clientId: string
   userId: string
-  /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
-  grantId?: string
   scope: string
   resource: string
   expiresAt: Date
@@ -128,12 +119,11 @@ export type McpRefreshToken = {
 export const mcpRefreshTokens = (): Collection<McpRefreshToken> =>
   db().collection<McpRefreshToken>('mcp_oauth_refresh_tokens')
 
-export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 export async function issueRefreshToken(params: {
   clientId: string
   userId: string
-  grantId: string
   scope: string
   resource: string
 }): Promise<string> {
@@ -143,7 +133,6 @@ export async function issueRefreshToken(params: {
     _id: hashToken(token),
     clientId: params.clientId,
     userId: params.userId,
-    grantId: params.grantId,
     scope: params.scope,
     resource: params.resource,
     expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
@@ -166,12 +155,16 @@ export function refreshTokenIssuedAt(record: McpRefreshToken): Date {
   return new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
 }
 
-/** The person's refresh tokens for one client that were issued by `cutoff`. */
-export const refreshTokensIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
-  userId,
-  clientId,
-  expiresAt: { $lte: new Date(cutoff.getTime() + REFRESH_TOKEN_TTL_MS) },
-})
+/**
+ * Drops every code and refresh token the user holds, for "sign out
+ * everywhere". Access tokens are refused by their `iat` (routes/mcp.ts).
+ */
+export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
+  await Promise.all([
+    mcpAuthCodes().deleteMany({ userId }),
+    mcpRefreshTokens().deleteMany({ userId }),
+  ])
+}
 
 // TTL indexes so expired codes/tokens are reaped by Mongo, and a userId
 // index for revoking them all.

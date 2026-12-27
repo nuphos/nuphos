@@ -1,5 +1,4 @@
 import { getNuphosUserForCredential } from '@/lib/identity'
-import { openConnection, renewConnection } from '@/lib/oauth/connections'
 import {
   authCodeIssuedAt,
   consumeAuthCode,
@@ -96,21 +95,10 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       if (!(await getNuphosUserForCredential(record.userId, authCodeIssuedAt(record)))) {
         return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
       }
-      const grantId = await openConnection({
-        userId: record.userId,
-        clientId: record.clientId,
-        redirectUri: record.redirectUri,
-        approvedAt: authCodeIssuedAt(record),
-      })
-
-      if (!grantId) {
-        return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
-      }
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
-        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
@@ -119,7 +107,6 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       const refreshToken = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
-        grantId,
         scope: record.scope,
         resource: record.resource,
       })
@@ -147,20 +134,10 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       if (!(await getNuphosUserForCredential(record.userId, refreshTokenIssuedAt(record)))) {
         return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
       }
-      const grantId = await renewConnection({
-        userId: record.userId,
-        clientId: record.clientId,
-        grantId: record.grantId,
-        issuedAt: refreshTokenIssuedAt(record),
-      })
-
-      // Disconnected, even if only after this request spent the token.
-      if (!grantId) return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
-        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
@@ -170,7 +147,6 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       const rotated = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
-        grantId,
         scope: record.scope,
         resource: record.resource,
       })
