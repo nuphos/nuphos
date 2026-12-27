@@ -258,10 +258,16 @@ afterEach(async () => {
 
 const signedOut = () =>
   new AppError(409, 'runtime_login_required', 'Sign in to DeepSeek Harness first.')
-// What only the runtime's owner can fix.
-const OWNERS_TO_FIX = [
+const expiredSignIn = () =>
+  new OpenAbRpcError('Internal Error', -32603, {
+    code: -32603,
+    message: 'Internal error: Failed to authenticate. API Error: 401',
+  })
+// What only a person can fix, by signing in or restoring the runtime.
+const PERSONS_TO_FIX = [
   ['gone', runtimeGone],
   ['signed out', signedOut],
+  ['refused its sign-in by the provider', expiredSignIn],
 ] as const
 
 describe('waking a channel’s agents', () => {
@@ -1059,7 +1065,7 @@ describe('a person posting while an agent’s turn runs', () => {
     }
   })
 
-  test.each(OWNERS_TO_FIX)(
+  test.each(PERSONS_TO_FIX)(
     'a queued wake whose runtime is %s by then only warns',
     async (_, refusal) => {
       await agentConversations().updateOne(
@@ -1336,8 +1342,8 @@ describe('reading a channel', () => {
     )
   })
 
-  test.each(OWNERS_TO_FIX)(
-    'a wake for a %s runtime only warns, and is retried later',
+  test.each(PERSONS_TO_FIX)(
+    'a wake for a runtime that is %s only warns, and is retried later',
     async (_, refusal) => {
       await agentConversations().updateOne(
         { sessionId: 'channel' },
