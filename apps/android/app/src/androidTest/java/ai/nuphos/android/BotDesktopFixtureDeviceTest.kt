@@ -53,6 +53,8 @@ class BotDesktopFixtureDeviceTest {
     private lateinit var tokens: TokenStore
     private lateinit var original: OkHttpClient
     private var savedAccess: Any? = null
+    /** The screen's own settings, kept while a test changes its text size or width. */
+    private var savedConfiguration: android.content.res.Configuration? = null
     private var historicalPosts = false
     @Volatile private var denyBotTask = false
     @Volatile private var composerFixture = false
@@ -72,6 +74,10 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var refuseInstructions = false
     /** When non-null, serves a synthetic runtime quota window with this usedPercent for fixture-runtime. */
     @Volatile private var quotaUsedPercent: Double? = null
+    /** When true, fixture-runtime is an Antigravity out of its Claude & GPT pool with its Gemini one hardly used. */
+    @Volatile private var quotaAntigravity = false
+    @Volatile private var quotaResetsAfter = java.time.Duration.ofHours(3)
+    private val fixtureAgent get() = if (quotaAntigravity) "antigravity" else "claude-code"
     /** When true, serves a Sign in required quota state for fixture-runtime. */
     @Volatile private var quotaNeedsSignIn = false
     @Volatile private var sentTitle: String? = null
@@ -135,7 +141,7 @@ class BotDesktopFixtureDeviceTest {
     }
     private fun bot(bot: Bot): String {
         val desktop = if (bot.desktop) ""","canOpenDesktop":true""" else ""
-        val native = if (composerFixture) ""","agentRuntime":"claude-code","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box"""" else ""
+        val native = if (composerFixture) ""","agentRuntime":"$fixtureAgent","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box"""" else ""
         return """{"sessionId":"${bot.id}","title":"${bot.title}","avatar":"${bot.avatar}","isOwner":${!nonOwner},"canManage":${!nonOwner},"readOnly":$nonOwner$native,"messages":[
             {"id":"task-prompt","role":"user","parts":[{"type":"text","text":"Draft the 0.26 release notes."}]},
             {"id":"task-answer","role":"assistant","parts":[{"type":"text","text":"Release notes draft: Shared Bot Tasks keep the conversation and working context together."}]}],
@@ -226,6 +232,12 @@ class BotDesktopFixtureDeviceTest {
                         val resetsAt = java.time.Instant.now().plus(java.time.Duration.ofHours(3)).toString()
                         """{"quotas":[{"runtimeId":"fixture-runtime","available":true,"windows":[{"id":"five_hour","label":"5-hour","usedPercent":$quotaUsedPercent,"resetsAt":"$resetsAt"}]}]}"""
                     }
+                    quotaAntigravity -> {
+                        val resetsAt = java.time.Instant.now().plus(quotaResetsAfter).toString()
+                        """{"quotas":[{"runtimeId":"fixture-runtime","provider":"antigravity","available":true,"windows":[
+                            {"id":"gemini-weekly","label":"Gemini · Weekly","usedPercent":4,"resetsAt":"$resetsAt"},
+                            {"id":"3p-weekly","label":"Claude & GPT · Weekly","usedPercent":100,"resetsAt":"$resetsAt"}]}]}"""
+                    }
                     quotaNeedsSignIn ->
                         """{"quotas":[{"runtimeId":"fixture-runtime","available":false,"reason":"Sign in required","windows":[]}]}"""
                     else -> """{"quotas":[]}"""
@@ -273,6 +285,7 @@ class BotDesktopFixtureDeviceTest {
                 citesFile && path.endsWith("/teams/${team.id}/file-transfers/$citedGroup/download") ->
                     """{"groupId":"$citedGroup","expiresAt":"2099-01-01T00:00:00Z","createdAt":"2026-11-02T09:00:00Z","files":[
                         {"id":"f1","fileName":"release-notes.pdf","status":"ready","contentType":"application/pdf","downloadUrl":"https://storage.example.test/release-notes.pdf","size":2048}]}"""
+                path.endsWith("/model-config") && quotaAntigravity -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"claude-sonnet-4-6","options":[{"value":"claude-sonnet-4-6","name":"Claude Sonnet 4.6"}]}]}"""
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -283,7 +296,7 @@ class BotDesktopFixtureDeviceTest {
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("bots") == "true" -> """{"conversations":[${bots.values.joinToString(",") {
-                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":${!nonOwner},"readOnly":$nonOwner,"agentRuntime":"claude-code","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z",
+                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":${!nonOwner},"readOnly":$nonOwner,"agentRuntime":"$fixtureAgent","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z",
                         "instructions":"Ship the 2.4 release. Ask before tagging."}""" }}],"hasMore":false}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("kind") == "channel" -> """{"conversations":[],"hasMore":false}"""
                 path.endsWith("/agent/triggers") -> {
@@ -325,6 +338,7 @@ class BotDesktopFixtureDeviceTest {
 
     @After fun after() {
         inst.runOnMainSync {
+            savedConfiguration?.let(::configure)
             if (::store.isInitialized) store.disposeForConsent()
             if (::auth.isInitialized) auth.signOut()
             access().value = savedAccess
@@ -1023,6 +1037,92 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-usage").assertTextContains(inst.targetContext.getString(R.string.agent_limit_reached), substring = true)
         captureComposer("bot-details-android-usage-spent")
+    }
+
+    /** #8195: Antigravity meters each model family on its own, so the line says whose limit was reached. */
+    @Test fun usageBarNamesTheAntigravityModelFamily() {
+        composerFixture = true
+        quotaAntigravity = true
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        captureComposer("bot-details-android-usage-antigravity-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("bot-details-usage")
+            .assertTextContains("Claude & GPT · ${inst.targetContext.getString(R.string.agent_limit_reached)} · ", substring = true)
+        compose.onNodeWithTag("bot-details-usage").assertResetTimeOnOneLine()
+    }
+
+    @Test fun antigravityUsageSharesTheTitleRowAtTheDefaultTextSize() = antigravityUsageIsWhole(fontScale = 1f, below = false)
+
+    @Test fun antigravityUsageGoesUnderTheTitleInLargeText() = antigravityUsageIsWhole(fontScale = 2f, below = true)
+
+    @Test fun antigravityUsageIsWholeOnANarrowScreen() = antigravityUsageIsWhole(fontScale = 1f, below = false, widthDp = 320)
+
+    @Test fun antigravityUsageIsWholeOnANarrowScreenInLargeText() = antigravityUsageIsWhole(fontScale = 2f, below = true, widthDp = 320)
+
+    /** The Spanish title leaves too little room beside it for the time, whatever time is left. */
+    @Test fun antigravityUsageGoesUnderALongTitleOnA320dpScreen() = antigravityUsageIsWhole(fontScale = 1f, below = true, widthDp = 320, language = "es")
+
+    @Test fun antigravityUsageGoesUnderALongTitleOnA320dpScreenInLargerText() = antigravityUsageIsWhole(fontScale = 1.3f, below = true, widthDp = 320, language = "es")
+
+    @Test fun antigravityUsageGoesUnderALongTitleOnA360dpScreenInLargerText() = antigravityUsageIsWhole(fontScale = 1.3f, below = true, widthDp = 360, language = "es")
+
+    /** The same title on a wider screen leaves room for the time, so the line stays beside it. */
+    @Test fun antigravityUsageStaysBesideALongTitleWhereTheTimeFits() = antigravityUsageIsWhole(fontScale = 1f, below = false, widthDp = 360, language = "es")
+
+    /** A runtime without model families keeps its one line beside the title, whatever the text size. */
+    @Test fun otherUsageStaysBesideTheTitleInLargeText() {
+        quotaUsedPercent = 38.0
+        openPlainDetailsAt(fontScale = 2f)
+        assertUsagePlace(below = false)
+        assertEquals("One line", 1, compose.onNodeWithTag("bot-details-usage").textLayout().lineCount)
+    }
+
+    private fun antigravityUsageIsWhole(fontScale: Float, below: Boolean, widthDp: Int? = null, language: String? = null) {
+        quotaAntigravity = true
+        if (language != null) quotaResetsAfter = java.time.Duration.ofMinutes(23 * 60 + 59)
+        openPlainDetailsAt(fontScale, widthDp, language)
+        captureComposer("bot-details-android-usage-antigravity-${widthDp?.let { "${it}dp-" }.orEmpty()}${language?.let { "$it-" }.orEmpty()}font$fontScale-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("bot-details-usage").assertTextContains("Claude & GPT · ", substring = true)
+        assertUsagePlace(below)
+        compose.onNodeWithTag("bot-details-usage").assertResetTimeOnOneLine()
+        compose.onNodeWithTag("bot-details-usage").assertWordsWhole()
+    }
+
+    /** Opens Bot details, scrolled to its usage, at this text size and, when given, on a screen this wide and in this language. */
+    private fun openPlainDetailsAt(fontScale: Float, widthDp: Int? = null, language: String? = null) {
+        composerFixture = true
+        inst.runOnMainSync {
+            val current = compose.activity.resources.configuration
+            savedConfiguration = android.content.res.Configuration(current)
+            configure(android.content.res.Configuration(current).apply {
+                this.fontScale = fontScale
+                if (language != null) setLocale(java.util.Locale.forLanguageTag(language))
+                if (widthDp != null) {
+                    densityDpi = compose.activity.resources.displayMetrics.widthPixels * 160 / widthDp
+                    screenWidthDp = widthDp
+                }
+            })
+        }
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-usage").performScrollTo()
+        val density = compose.onNodeWithTag("bot-details-usage").textLayout().layoutInput.density
+        assertEquals("Text size", fontScale, density.fontScale, 0.01f)
+        if (widthDp != null) assertEquals("Screen width", widthDp.toFloat(), compose.activity.resources.displayMetrics.widthPixels / density.density, 1f)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun configure(configuration: android.content.res.Configuration) =
+        compose.activity.resources.updateConfiguration(configuration, compose.activity.resources.displayMetrics)
+
+    /** Whether the usage is on the card title's row or, from the same left edge, under it. */
+    private fun assertUsagePlace(below: Boolean) {
+        fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().run { androidx.compose.ui.geometry.Rect(positionInRoot, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())) }
+        val usage = bounds(compose.onNodeWithTag("bot-details-usage"))
+        val title = bounds(compose.onNode(hasText(compose.activity.getString(R.string.agent_runtime)) and
+            !hasAnyAncestor(hasTestTag("bot-details-runtime")), useUnmergedTree = true))
+        if (below) assertTrue("Under the title: $usage, $title", usage.top >= title.bottom && usage.left == title.left)
+        else assertTrue("Beside the title: $usage, $title", usage.left >= title.right && usage.top < title.bottom && title.top < usage.bottom)
     }
 
     /** Owner switches permission mode from Auto Mode to Full Access in Access card. */

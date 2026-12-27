@@ -13,6 +13,12 @@ enum FreeComputerClaim {
     /// still starting never fails, so without this the screen would wait on it indefinitely.
     static let slowAfter: TimeInterval = 60
 
+    /// Whether the claim screen offers a way out: before the claim, once the computer failed to
+    /// start, and while the last try at creating the first Bot has failed.
+    static func canSkip(claimed: Bool, claimFailed: Bool, createFailed: Bool) -> Bool {
+        !claimed || claimFailed || createFailed
+    }
+
     enum Step {
         /// OpenCode on this Box can be selected: the claim is done.
         case ready(RuntimeInstance)

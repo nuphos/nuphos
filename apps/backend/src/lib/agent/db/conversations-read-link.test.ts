@@ -56,3 +56,12 @@ test('a conversation on no one’s computer opens only to whom it is shared with
 test('without a team only the owner reads', async () => {
   expect(await getReadableConversation('on-mac', 'user')).toBeNull()
 })
+
+test('without a team the read scope matches the team one', async () => {
+  memory
+    .rows('agent_conversations')
+    .push({ sessionId: 'record', userId: 'owner', teamId: TEAM, external: 'slack' })
+
+  expect(await getReadableConversation('managed', 'owner')).toMatchObject({ sessionId: 'managed' })
+  expect(await getReadableConversation('record', 'owner')).toBeNull()
+})

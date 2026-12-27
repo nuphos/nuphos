@@ -23,12 +23,15 @@ const EMAIL_IN_FRAME =
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = /\b([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi
-const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})(["']?\s*[:=]\s*)/gi
+// Any number of backslashes may precede a quote, as in JSON encoded again.
+const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi
+const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',
   'api_key',
   'apikey',
   'aws_secret_access_key',
+  'aws_session_token',
   'client_secret',
   'passphrase',
   'passwd',
@@ -36,8 +39,46 @@ const SECRET_FIELDS = new Set([
   'private_key',
   'refresh_token',
   'secret_key',
+  'secretaccesskey',
+  'sessiontoken',
   'token',
 ])
+
+// Where the value that `opening` starts at `start` ends: after its closing quote,
+// or else at the end of the line.
+function scanQuoted(value: string, start: number, opening: string) {
+  const quote = opening.at(-1)
+  const depth = opening.length - 1
+  let backslashes = 0
+  let end = start + opening.length
+
+  while (end < value.length && value[end] !== '\n' && value[end] !== '\r') {
+    const character = value[end]
+
+    end += 1
+    // The closing quote has as many backslashes as the opening one, after
+    // any literal backslashes that end the value.
+    if (character === quote && backslashes % (2 * (depth + 1)) === depth) {
+      return { end, closed: true }
+    }
+    // With fewer backslashes than the opening one, the quote ends the string
+    // around the value, so the value was cut off before it.
+    if (character === quote && backslashes < depth) {
+      return { end: end - 1 - backslashes, closed: false }
+    }
+    backslashes = character === '\\' ? backslashes + 1 : 0
+  }
+
+  return { end, closed: false }
+}
+
+function unquotedEnd(value: string, start: number) {
+  let end = start
+
+  while (end < value.length && !/[\s"',;&}\]]/.test(value[end])) end += 1
+
+  return end
+}
 
 function redactSecretAssignments(value: string): string {
   let output = ''
@@ -51,38 +92,27 @@ function redactSecretAssignments(value: string): string {
 
     const valueStart = match.index + match[0].length
 
-    if (valueStart < copiedUntil) continue
-
-    const quote = value[valueStart]
-    let valueEnd = valueStart
+    OPENING_QUOTE.lastIndex = valueStart
+    const opening = OPENING_QUOTE.exec(value)?.[0]
+    let valueEnd: number
     let replacement = '[redacted]'
 
-    if (quote === '"' || quote === "'") {
-      let escaped = false
-      let closed = false
+    if (opening) {
+      const quoted = scanQuoted(value, valueStart, opening)
 
-      valueEnd += 1
-      while (valueEnd < value.length && value[valueEnd] !== '\n' && value[valueEnd] !== '\r') {
-        const character = value[valueEnd]
-
-        if (escaped) {
-          escaped = false
-        } else if (character === '\\') {
-          escaped = true
-        } else if (character === quote) {
-          closed = true
-          valueEnd += 1
-          break
-        }
-        valueEnd += 1
-      }
-      replacement = `${quote}[redacted]${closed ? quote : ''}`
+      valueEnd = quoted.end
+      replacement = `${opening}[redacted]${quoted.closed ? opening : ''}`
     } else {
-      while (valueEnd < value.length && !/[\s"',;&}\]]/.test(value[valueEnd])) valueEnd += 1
+      // An unquoted value stops at a quote or a space, so inside hidden text it adds
+      // nothing, and reading it again would take quadratic time.
+      if (valueStart < copiedUntil) continue
+      valueEnd = unquotedEnd(value, valueStart)
       if (valueEnd === valueStart) continue
     }
 
-    output += value.slice(copiedUntil, valueStart) + replacement
+    // An assignment that starts inside what is already hidden can reach past it.
+    if (valueEnd <= copiedUntil) continue
+    if (valueStart >= copiedUntil) output += value.slice(copiedUntil, valueStart) + replacement
     copiedUntil = valueEnd
   }
 
@@ -164,10 +194,20 @@ const redactMessage = (value: string) => redactIdentifiers(redactSecrets(value))
 const MAX_CAUSE_DEPTH = 5
 const STACK_FRAME = /^\s+at /
 
+// A string is redacted before JSON escaping, which would otherwise hide a
+// Windows path (`\\`) or a path at the start of a line (`\n`) from the caller's
+// redaction of the whole text. A string that is nothing but a path is left to
+// that pass: it sees the quotes and takes the path whole, spaces included.
+function redactJsonString(item: string): string {
+  return JSON.stringify(item).replace(QUOTED_PATH, '') === '' ? item : redactMessage(item)
+}
+
 function describeUnknown(value: unknown): string {
   if (typeof value === 'string') return value
   try {
-    const json = JSON.stringify(value)
+    const json = JSON.stringify(value, (_key, item: unknown) =>
+      typeof item === 'string' ? redactJsonString(item) : item,
+    )
 
     if (typeof json === 'string') return json
   } catch {

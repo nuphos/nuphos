@@ -1,10 +1,10 @@
-import { getNuphosUserForCredential } from '@/lib/identity'
 import {
-  authCodeIssuedAt,
+  authCodeApprovedAt,
   consumeAuthCode,
   consumeRefreshToken,
+  getGrantUser,
   issueRefreshToken,
-  refreshTokenIssuedAt,
+  refreshTokenApprovedAt,
 } from '@/lib/oauth/store'
 import {
   exchangeConversationToken,
@@ -14,7 +14,9 @@ import {
 import { signAccessToken, verifyPkceS256 } from '@/lib/oauth/tokens'
 import { ACCESS_TOKEN_TTL_SEC, baseUrl } from '@/routes/oauth/shared'
 
-import type { Context, Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { Context } from 'hono'
+import type { BlankEnv } from 'hono/types'
 
 // ─── Token endpoint ─────────────────────────────────────────────────────────
 
@@ -22,8 +24,8 @@ function tokenError(c: Context, error: string, description: string) {
   return c.json({ error, error_description: description }, 400)
 }
 
-export function registerOauthTokenRoute(oauthRoutes: Hono) {
-  oauthRoutes.post('/token', async (c) => {
+export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
+  router.handle('oauth.tokenExchange', async (c) => {
     // RFC 6749 §5.1: responses carrying tokens must not be cached.
     c.header('Cache-Control', 'no-store')
     c.header('Pragma', 'no-cache')
@@ -89,8 +91,10 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
         return tokenError(c, 'invalid_grant', 'PKCE verification failed')
       }
       // Like a session, a grant ends with its account: deleted, or signed out
-      // everywhere (a password or two-factor reset) since it was issued.
-      if (!(await getNuphosUserForCredential(record.userId, authCodeIssuedAt(record)))) {
+      // everywhere (a password or two-factor reset) since it was approved.
+      const approvedAt = authCodeApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
       }
 
@@ -100,6 +104,7 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       const refreshToken = await issueRefreshToken({
@@ -107,6 +112,7 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
         userId: record.userId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({
@@ -129,7 +135,9 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
 
       if (!record) return tokenError(c, 'invalid_grant', 'Refresh token is invalid or expired')
       if (record.clientId !== clientId) return tokenError(c, 'invalid_grant', 'client_id mismatch')
-      if (!(await getNuphosUserForCredential(record.userId, refreshTokenIssuedAt(record)))) {
+      const approvedAt = refreshTokenApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
       }
 
@@ -139,6 +147,7 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       // Rotate: issue a fresh refresh token, invalidating the consumed one.
@@ -147,6 +156,7 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
         userId: record.userId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({

@@ -108,6 +108,7 @@
                 "pages": [
                   "use/desktop-tour",
                   "use/bots",
+                  "use/change-model",
                   "use/inbox",
                   "use/tasks",
                   "use/boards",
@@ -342,6 +343,7 @@
                 "pages": [
                   "zh-Hant/use/desktop-tour",
                   "zh-Hant/use/bots",
+                  "zh-Hant/use/change-model",
                   "zh-Hant/use/inbox",
                   "zh-Hant/use/tasks",
                   "zh-Hant/use/boards",
@@ -580,6 +582,7 @@
                 "pages": [
                   "zh-Hans/use/desktop-tour",
                   "zh-Hans/use/bots",
+                  "zh-Hans/use/change-model",
                   "zh-Hans/use/inbox",
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/boards",

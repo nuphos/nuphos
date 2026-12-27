@@ -12,6 +12,9 @@ import type {
 /** `behindRequireAuth`: the route's middleware reaches `requireAuth`. */
 export type ServedRoute = { method: string; path: string; behindRequireAuth: boolean }
 
+/** A row of the committed `*.routes.ts` files. */
+export type CommittedRoute = { id: string; method: string; path: string }
+
 export type GeneratedRoute = {
   id: string
   method: RouteMethod
@@ -33,8 +36,6 @@ const VERBS: Record<string, string> = {
 
 const isParam = (segment: string) => segment.startsWith(':')
 
-const paramName = (segment: string) => segment.slice(1).split(/[{?]/u)[0] ?? ''
-
 function camel(text: string): string {
   const words = text.split(/[^a-zA-Z0-9]+/u).filter(Boolean)
   const joined = words
@@ -45,18 +46,12 @@ function camel(text: string): string {
   return /^\d/u.test(head) ? `n${head}` : head
 }
 
-/** `GET /teams/:teamId/boards/:boardId` is `teams.boards.get`; `withParams` adds `byBoardId`. */
-function derivedId(method: string, path: string, withParams: boolean): string {
+/** `GET /teams/:teamId/boards/:boardId` is `teams.boards.get`. */
+function derivedId(method: string, path: string): string {
   const segments = path.split('/').filter(Boolean)
-  const names: string[] = []
-
-  for (const segment of segments) {
-    if (isParam(segment)) {
-      if (withParams) names.push(camel(`by-${paramName(segment)}`))
-    } else {
-      names.push(segment === '*' ? 'any' : camel(segment))
-    }
-  }
+  const names = segments
+    .filter((segment) => !isParam(segment))
+    .map((segment) => (segment === '*' ? 'any' : camel(segment)))
   const last = segments.at(-1)
   const verb = method === 'get' && (last === undefined || !isParam(last)) ? 'list' : VERBS[method]
 
@@ -70,52 +65,54 @@ function scopeOf(path: string, access: RouteAccess): GeneratedRoute['scope'] {
   return access === 'public' ? 'none' : 'user'
 }
 
-/** Ids already published as OpenAPI operation ids keep that id. */
-function operationIds(
-  operations: readonly { method: string; path: string; operationId: string }[],
-) {
-  return new Map(
-    operations.map((op) => [
-      `${op.method.toLowerCase()} ${op.path.replace(/\{([^{}]+)\}/gu, ':$1')}`,
-      op.operationId,
-    ]),
-  )
+const areaOf = (id: string) => id.split('.')[0] ?? id
+
+const fileOf = (area: string) => area.replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)
+
+const routeKey = (route: { method: string; path: string }) =>
+  `${route.method.toUpperCase()} ${route.path}`
+
+/** The id of each committed route; a route may have one id only. */
+function committedIds(committed: readonly CommittedRoute[]): Map<string, string> {
+  const ids = new Map<string, string>()
+
+  for (const route of committed) {
+    const key = routeKey(route)
+    const other = ids.get(key)
+
+    if (other) throw new Error(`${key} has two ids, ${other} and ${route.id}. Remove one row.`)
+    ids.set(key, route.id)
+  }
+
+  return ids
 }
 
+/**
+ * A committed route keeps its id. Only a new one gets an id from its method and
+ * path, and never one that another route has: adding a route renames nothing.
+ */
 function assignIds(
   routes: readonly ServedRoute[],
-  published: Map<string, string>,
+  committed: readonly CommittedRoute[],
 ): Map<string, string> {
-  const keyOf = (route: ServedRoute) => `${route.method} ${route.path}`
-  const ids = new Map<string, string>()
-  const taken = new Set<string>()
+  const ids = committedIds(committed)
+  const holders = new Map(committed.map((route) => [route.id, routeKey(route)]))
 
   for (const route of routes) {
-    const id = published.get(keyOf(route))
+    const key = routeKey(route)
 
-    if (id) {
-      ids.set(keyOf(route), id)
-      taken.add(id)
+    if (ids.has(key)) continue
+    const id = derivedId(route.method, route.path)
+    const holder = holders.get(id)
+
+    if (holder) {
+      throw new Error(
+        `${key} would get the id ${id}, which ${holder} has. Pick another id, add its row to ` +
+          `src/generated/route-registry/${fileOf(areaOf(id))}.routes.ts and run this again.`,
+      )
     }
-  }
-  const rest = routes.filter((route) => !ids.has(keyOf(route)))
-  const counts = new Map<string, number>()
-
-  for (const route of rest) {
-    const id = derivedId(route.method, route.path, false)
-
-    counts.set(id, (counts.get(id) ?? 0) + 1)
-  }
-  for (const route of rest) {
-    const plain = derivedId(route.method, route.path, false)
-    const id =
-      counts.get(plain) === 1 && !taken.has(plain)
-        ? plain
-        : derivedId(route.method, route.path, true)
-
-    if (taken.has(id)) throw new Error(`Route id ${id} is derived twice (${keyOf(route)})`)
-    ids.set(keyOf(route), id)
-    taken.add(id)
+    ids.set(key, id)
+    holders.set(id, key)
   }
 
   return ids
@@ -127,15 +124,15 @@ const refineOf = (refine: RefineHookName | undefined) => (refine ? { refine } : 
 export function buildRegistry(
   served: readonly ServedRoute[],
   access: Readonly<Record<string, RouteAccess>>,
-  operations: readonly { method: string; path: string; operationId: string }[],
+  committed: readonly CommittedRoute[],
 ): GeneratedRoute[] {
   const routes = served
     .map((route) => ({ ...route, method: route.method.toLowerCase() }))
     .sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`))
-  const ids = assignIds(routes, operationIds(operations))
+  const ids = assignIds(routes, committed)
 
   return routes.map((route) => {
-    const key = `${route.method.toUpperCase()} ${route.path}`
+    const key = routeKey(route)
     const allMethods = route.method === 'all' ? ALL_METHOD_ACCESS[route.path] : undefined
     const declared = allMethods?.access ?? access[key]
 
@@ -153,7 +150,7 @@ export function buildRegistry(
     )
 
     return {
-      id: ids.get(`${route.method} ${route.path}`) ?? '',
+      id: ids.get(key) ?? '',
       method: route.method as RouteMethod,
       path: route.path,
       access: declared,
@@ -163,10 +160,6 @@ export function buildRegistry(
     }
   })
 }
-
-const areaOf = (id: string) => id.split('.')[0] ?? id
-
-const fileOf = (area: string) => area.replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)
 
 const HEADER =
   '// Generated from the served routes and the current access code. Do not edit by hand:\n' +

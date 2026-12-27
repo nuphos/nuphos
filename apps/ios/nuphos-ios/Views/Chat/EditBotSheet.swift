@@ -5,10 +5,12 @@ import SwiftUI
 /// it sits on, and its instructions. Save sends only what changed. A photo is the
 /// exception: like Desktop, it is uploaded and takes effect at once.
 struct EditBotSheet: View {
-    let title: String
-    let avatar: String
-    let background: String
-    let instructions: String
+    /// The Bot as the sheet opened. `@State` keeps these, so a Bot changed elsewhere meanwhile is
+    /// not mistaken for an edit and written back over (#8438).
+    @State private var title: String
+    @State private var avatar: String
+    @State private var background: String
+    @State private var instructions: String
     let save: (_ title: String?, _ face: (avatar: String, background: String)?, _ instructions: String?) async throws -> Void
     let pickableFaces: () async -> Set<String>?
     let uploadPhoto: (_ image: Data) async throws -> String
@@ -38,10 +40,10 @@ struct EditBotSheet: View {
          pickableFaces: @escaping () async -> Set<String>?,
          uploadPhoto: @escaping (Data) async throws -> String,
          save: @escaping (String?, (avatar: String, background: String)?, String?) async throws -> Void) {
-        self.title = title
-        self.avatar = avatar
-        self.background = background ?? "none"
-        self.instructions = instructions ?? ""
+        _title = State(initialValue: title)
+        _avatar = State(initialValue: avatar)
+        _background = State(initialValue: background ?? "none")
+        _instructions = State(initialValue: instructions ?? "")
         self.pickableFaces = pickableFaces
         self.uploadPhoto = uploadPhoto
         self.save = save

@@ -119,6 +119,7 @@ describe('prettifyToolTitle', () => {
   test('an Antigravity MCP call reads as a call to the tool it ran', () => {
     const update = parseToolUpdate('tc-9', {
       title: 'MCP Tool render_artifact',
+      name: 'call_mcp_tool',
       kind: 'execute',
       status: 'pending',
       rawInput: {
@@ -130,6 +131,7 @@ describe('prettifyToolTitle', () => {
 
     expect(update).toMatchObject({
       mcpToolId: 'mcp__nuphos-tools__render_artifact',
+      toolNamed: true,
       rawInput: { label: 'Showing the report', html: '<p/>' },
       title: 'Showing the report',
     })

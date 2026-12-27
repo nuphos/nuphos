@@ -193,7 +193,8 @@ fun ChannelScreen(
     // A turn held on a question or a tool approval shows none: its card answers it.
     var typing by remember(session) { mutableStateOf(emptyList<ChannelAgent>()) }
     val inTurn = session.agents.filter {
-        store.typingIn(it.sessionId, session.channelId) && !RuntimeObservation.holdsRequest(store.agentRuntime(it.sessionId))
+        val turn = store.agentRuntime(it)
+        RuntimeObservation.typingIn(turn, session.channelId) && !RuntimeObservation.holdsRequest(turn)
     }
     LaunchedEffect(session, lifecycle, inTurn.map { it.sessionId }) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -721,14 +722,25 @@ private fun BotRuntimeCard(
     val runtimeId = bot.runtimeId ?: store.botRow(bot.sessionId)?.runtimeId
     val quota = if (owns) runtimeId?.let(quotas::get) else null
     ai.nuphos.android.ui.chat.SummaryCard {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.agent_runtime), style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.weight(1f))
-            if (quota != null) BotQuotaLine(quota)
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val title = stringResource(R.string.agent_runtime)
+            // A usage line that names a model family is long. It goes under the title in large text, and where the room
+            // beside the title could not hold its reset time on one line.
+            val usageBelow = quota?.tightestFamily != null && (ai.nuphos.android.ui.theme.isLargeText ||
+                maxWidth - ai.nuphos.android.ui.agent.lineWidth(title, CardTitle) - TITLE_GAP * 2 - QUOTA_BAR - QUOTA_BAR_GAP <
+                    ai.nuphos.android.ui.agent.widestResetTime(QuotaLineStyle))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TITLE_GAP),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.weight(1f))
+                    if (quota != null && !usageBelow) BotQuotaLine(quota)
+                }
+                if (quota != null && usageBelow) BotQuotaLine(quota)
+            }
         }
         BotDetailRow(
             icon = { ai.nuphos.android.ui.components.RuntimeMark(bot.agentRuntime, 14.dp) },
@@ -750,7 +762,8 @@ private fun BotRuntimeCard(
 /**
  * Mirrors iOS `QuotaLine`: a 44dp capacity bar beside `"62% left · resets in 2h 10m"` (or
  * `"Limit reached"`), tinted with semantic `IosColor.link` / `LocalAttention` (>=80%) /
- * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired.
+ * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired. Antigravity's names the
+ * model family first, and wraps onto as many lines as it needs.
  */
 @Composable
 private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
@@ -761,26 +774,22 @@ private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
             window.usedPercent >= 80.0 -> LocalAttention.current
             else -> null
         }
-        val leftText = if (window.isExhausted) stringResource(R.string.agent_limit_reached)
-            else stringResource(R.string.agent_percent_left, window.leftPercent.toString())
-        val resetText = ai.nuphos.android.ui.agent.resetsInText(ai.nuphos.android.ui.agent.ResetsIn.of(window.resetsAt))
-        val summary = listOfNotNull(leftText, resetText).joinToString(" · ")
         Row(
             Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(QUOTA_BAR_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ai.nuphos.android.ui.agent.ContinuousUsageBar(
                 progress = window.leftPercent / 100f,
-                modifier = Modifier.width(44.dp),
+                modifier = Modifier.width(QUOTA_BAR),
                 color = statusTint ?: IosColor.link,
                 trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
             )
-            Text(
-                summary,
-                style = IosText.caption.copy(fontFeatureSettings = "tnum"),
+            ai.nuphos.android.ui.agent.QuotaText(
+                quota,
+                style = QuotaLineStyle,
                 color = statusTint ?: LocalMuted.current,
-                maxLines = 1,
+                maxLines = if (quota.tightestFamily == null) 1 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -922,6 +931,12 @@ private fun BotDetailRow(
 
 /** A Bot details card's title, as iOS's: 15sp semibold. */
 private val CardTitle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
+
+/** A Bot's usage line: its text, its bar, the gap after the bar, and the gap on each side of the spacer after the title. */
+private val QuotaLineStyle = IosText.caption.copy(fontFeatureSettings = "tnum")
+private val QUOTA_BAR = 44.dp
+private val QUOTA_BAR_GAP = 6.dp
+private val TITLE_GAP = 8.dp
 
 /** A chat with no posts yet: its icon, its name and how it works, in Desktop's words: a Bot's own chat introduces the Bot. */
 @Composable
@@ -1594,9 +1609,9 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
         },
         canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
         // `@` offers the chat's own agents first, by name, then the viewer's other Bots and tasks, as their links (#6301).
-        // Their presence changes with every read and the menu does not show it, so it does not re-read the list.
+        // Their presence and turns change while the chat is open and the menu shows neither, so they do not re-read the list.
         mentions = if (store.selectedTeam?.id != session.teamId) null
-        else session.agents.map { it.copy(presence = null) }.let { agents ->
+        else session.agents.map { it.copy(presence = null, runtimeState = null) }.let { agents ->
             remember(store, session.teamId, session.botId, agents) {
                 ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId, agents.mapTo(mutableSetOf()) { it.sessionId }) {
                     ai.nuphos.android.ui.chat.SessionMention.chatFirst(agents, store.mentionableSessions(session.teamId))

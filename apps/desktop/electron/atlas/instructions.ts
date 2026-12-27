@@ -4,6 +4,7 @@ import type {
   CreateInstructionInput,
   Instruction,
   InstructionListing,
+  InstructionScope,
   UpdateInstructionInput,
 } from '../../src/types/instructions'
 
@@ -30,6 +31,19 @@ export function updateInstruction(
   input: UpdateInstructionInput,
 ): Promise<Instruction> {
   return call<Instruction>('PATCH', path(teamId, instructionId), input, { retry: false })
+}
+
+export function setInstructionScope(
+  teamId: string,
+  scope: InstructionScope,
+  enabled: boolean,
+): Promise<InstructionListing> {
+  return call<InstructionListing>(
+    'PUT',
+    `${path(teamId)}/scopes/${scope}`,
+    { enabled },
+    { retry: false },
+  )
 }
 
 export async function deleteInstruction(teamId: string, instructionId: string): Promise<void> {

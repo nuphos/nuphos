@@ -6,13 +6,16 @@ import {
   shareRuntimeFile,
 } from '@/lib/claude-code-preview/runtime-file'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
 
 export function registerRuntimeFileRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/files/content',
+  const router = createRouter('/teams/:teamId', teamScoped)
+
+  router.handle(
+    'teams.agentRuntimes.files.content.list',
     zv(
       'query',
       z.object({
@@ -36,8 +39,8 @@ export function registerRuntimeFileRoutes(teamScoped: Hono<{ Variables: TeamAuth
       )
     },
   )
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/files',
+  router.handle(
+    'teams.agentRuntimes.files.list',
     zv(
       'query',
       z.object({
@@ -62,8 +65,8 @@ export function registerRuntimeFileRoutes(teamScoped: Hono<{ Variables: TeamAuth
     },
   )
   // A file too large for the inline preview, moved through the transfer store.
-  teamScoped.post(
-    '/agent-runtimes/:runtimeId/files/transfer',
+  router.handle(
+    'teams.agentRuntimes.files.transfer.create',
     zv(
       'json',
       z.object({

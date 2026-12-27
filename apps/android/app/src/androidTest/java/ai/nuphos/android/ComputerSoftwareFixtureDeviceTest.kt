@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,6 +17,7 @@ import ai.nuphos.android.data.ComputerUpdate.Update
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.agent.RuntimeInventory
 import ai.nuphos.android.ui.agent.computerSoftware
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -38,7 +40,7 @@ class ComputerSoftwareFixtureDeviceTest {
         Agent("grok", "0.1.0", "0.2.0")), listOf("all", "runtime", "claude-code", "codex"))
     @Volatile private var refusal: Exception? = null
     /** What the host does once an Update is asked, before the next read. */
-    private var onUpdate: (String) -> Unit = {}
+    private var onUpdate: suspend (String) -> Unit = {}
     private val asked = mutableListOf<Pair<String, String>>()
     private val runtime = AgentRuntime("rt-mac", "claude-code", "Synthetic Claude", "active", "local", local = RuntimeHost("mac", "Synthetic Mac", true))
     private var devices: List<RuntimeDevice>? = null
@@ -122,6 +124,22 @@ class ComputerSoftwareFixtureDeviceTest {
         shot("software-cli-updated.png")
     }
 
+    @Test fun aPressedUpdateShowsBeforeTheServerAnswers() {
+        // A slow connection: the request to update is still on its way.
+        val answer = CompletableDeferred<Unit>()
+        onUpdate = { answer.await() }
+        render()
+        open()
+        compose.onNodeWithTag("update-claude-code").performClick()
+        compose.onNodeWithTag("software-confirm").performClick()
+        compose.waitUntil(5_000) { asked == listOf("rt-mac" to "claude-code") }
+        shot("software-cli-sent.png")
+        compose.onNodeWithText("Installing 2.0.3…").assertIsDisplayed()
+        state("Restarting Claude Code…")
+        compose.onNodeWithTag("update-runtime").assertIsNotEnabled()
+        answer.complete(Unit)
+    }
+
     @Test fun anUpdateAskedHereIsFollowedAfterTheSheetCloses() {
         onUpdate = { update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(updating = true) else it }) }
         render()
@@ -180,6 +198,47 @@ class ComputerSoftwareFixtureDeviceTest {
         open()
         state("Up to date")
         shot("software-up-to-date.png")
+    }
+
+    /** Claude Code's last update failed, for [reason] as the computer reported it. */
+    private fun failedUpdate(reason: String) {
+        update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(error = reason) else it })
+        render()
+        open()
+        state("Couldn't update Claude Code")
+    }
+
+    /** The state's body is [reason] word for word, then what was not affected. */
+    private fun saysWhy(reason: String) = compose.onNode(hasText(reason, substring = true) and hasAnyAncestor(hasTestTag("software-state")), useUnmergedTree = true)
+        .assertTextEquals("$reason\nOther CLIs, Nuphos and Tasks on other CLIs were not affected.")
+
+    @Test fun aFailedUpdateSaysWhatTheComputerReported() {
+        // As long as a computer reports it: three lines of npm's own, 500 characters at most.
+        val reason = "npm error code EACCES\nnpm error syscall mkdir\n" + "npm error path /usr/local/lib/node_modules/@anthropic-ai/claude-code ".repeat(7).take(450).trim()
+        failedUpdate(reason)
+        compose.onNodeWithTag("software-state").performScrollTo()
+        shot("software-cli-failed.png")
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        saysWhy(reason).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        assertTrue("the whole reason is drawn", !layout.didOverflowHeight && (0 until layout.lineCount).none(layout::isLineEllipsized))
+        compose.onNodeWithTag("update-claude-code").performScrollTo().assertTextEquals("Retry").assertIsEnabled()
+    }
+
+    /** The computer's own words when npm had nothing newer: they name the version, so the sheet doesn't again. */
+    @Test fun aFailedUpdateNamesTheVersionOnce() {
+        val reason = "Claude Code is still 2.0.1: npm on this computer found nothing newer. Check its npm registry and release-age settings."
+        failedUpdate(reason)
+        saysWhy(reason)
+        shot("software-cli-nothing-newer.png")
+        val said = compose.onAllNodes(hasAnyAncestor(hasTestTag("software-sheet")), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty() }.joinToString("\n")
+        assertEquals(said, 1, Regex("is still").findAll(said).count())
+    }
+
+    @Test fun aFailedUpdateWithNoReasonSaysToTryAgain() {
+        failedUpdate("")
+        state("Claude Code is still 2.0.1. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")
     }
 
     @Test fun aRefusalShowsTheServersMessage() {
@@ -336,6 +395,28 @@ class ComputerSoftwareFixtureDeviceTest {
         reads("rt-codex", "Disabled")
         reads("rt-gone", "Deleting")
         reads("rt-other", null)
+    }
+
+    /** An Update an offline computer can't take isn't offered; its software still opens. */
+    @Test fun anOfflineComputerOffersNoUpdate() {
+        val entry = hasTestTag("software-device:mac")
+        rowStates()
+        render()
+        compose.onNode(entry and hasText("Update")).assertIsDisplayed()
+        goesOffline()
+        list().performScrollToIndex(0)
+        shot("software-chip-offline.png")
+        compose.onNode(entry and hasText("Update")).assertDoesNotExist()
+        compose.onNode(entry and hasContentDescription("Software")).assertIsDisplayed()
+        open()
+        state("Computer offline")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("software-sheet").fetchSemanticsNodes().isEmpty() }
+        // Back online, it offers it again.
+        online(true)
+        compose.runOnIdle { runtimes.refresh() }
+        compose.waitUntil(5_000) { runtimes.devices.all { it.online } }
+        compose.onNode(entry and hasText("Update")).assertIsDisplayed()
     }
 
     @Test fun aRestartHoldsThatComputersOtherActionsUntilItIsBack() {

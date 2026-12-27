@@ -1,16 +1,23 @@
-// A key an agent's tool prints is redacted in the live stream and in the stored transcript
-// (#4750), on a real backend and OpenAB runtime. The key and session token are fictional.
+// A key an agent's tool prints is redacted in the live stream, in the stored transcript (#4750)
+// and in the state of a shell still running, on a real backend and OpenAB runtime. The keys and
+// session token are fictional.
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import { client, must } from './binding-access-scenarios.ts'
 import {
   GLUED_ENVELOPE,
+  PRINTED_COLOR_KEY,
   PRINTED_LINE_KEY,
+  PRINTED_NAMED_KEY,
+  PRINTED_PREFIXED_KEY,
   PRINTED_SECRET,
   PRINTED_SESSION,
   PRINTED_URL_KEY,
+  STREAMED_KEY,
+  STREAMED_SKILLS_TOKEN,
 } from './fixture-commands.mjs'
+import { SHELL_KEY } from './fixture-shell-key.mjs'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -23,7 +30,15 @@ const check = (label: string, ok: boolean) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`)
   if (!ok) failed = true
 }
-const PRINTED = [PRINTED_SECRET, PRINTED_SESSION, PRINTED_LINE_KEY, PRINTED_URL_KEY]
+const PRINTED = [
+  PRINTED_SECRET,
+  PRINTED_SESSION,
+  PRINTED_COLOR_KEY,
+  PRINTED_NAMED_KEY,
+  PRINTED_LINE_KEY,
+  PRINTED_URL_KEY,
+  PRINTED_PREFIXED_KEY,
+]
 const leaks = (text: string) => PRINTED.some((key) => text.includes(key))
 // The three calls that hold nothing but one token right after an escape, as JSON carries them. Their
 // commands carry the same text, since the transcript keeps no output.
@@ -36,14 +51,12 @@ const escapedRedacted = (text: string) => ESCAPED.every((output) => text.include
 // What follows each sealed run the agent streamed a token glued to (#7150).
 const afterGlued = (text: string) => text.split(GLUED_ENVELOPE).slice(1)
 // The text a live chat stream carries, its deltas joined.
-const streamedText = (stream: string) =>
+const streamedText = (stream: string, type = 'text-delta') =>
   stream
     .split('\n')
     .filter((line) => line.startsWith('data: {'))
     .map((line) => JSON.parse(line.slice('data: '.length)) as { type?: string; delta?: unknown })
-    .map((event) =>
-      event.type === 'text-delta' && typeof event.delta === 'string' ? event.delta : '',
-    )
+    .map((event) => (event.type === type && typeof event.delta === 'string' ? event.delta : ''))
     .join('')
 
 try {
@@ -78,6 +91,13 @@ try {
   check('the live stream never carries the keys', !leaks(live.text))
   check('the stored transcript holds the tool call', transcript.includes('cat ~/.aws/credentials'))
   check('the stored transcript never carries the keys', !leaks(transcript))
+  for (const [name, text] of Object.entries({ 'live stream': live.text, transcript }))
+    for (const [what, shown] of Object.entries({
+      'a key with a longer prefix': 'prefixed key [REDACTED:openrouter] end',
+      'a key in color': String.raw`color \u001b[32m[REDACTED:github-token]\u001b[0m end`,
+      'a key with an underscore after it': 'name [REDACTED:github-token]_old end',
+    }))
+      check(`the ${name} redacts ${what}`, text.includes(shown))
   check('the live stream redacts a token right after an escape', escapedRedacted(live.text))
   check('the stored transcript redacts it too', escapedRedacted(transcript))
   const streamed = afterGlued(streamedText(live.text))
@@ -91,6 +111,78 @@ try {
     'the stored transcript redacts a glued token too',
     kept.length > 0 && kept.every((rest) => rest.startsWith('[redacted] glued')),
   )
+  // Its signature, which a cut-off token would leave behind.
+  const signature = STREAMED_SKILLS_TOKEN.slice(-20)
+
+  for (const [name, text] of Object.entries({
+    'live stream': streamedText(live.text),
+    'stored transcript': transcript,
+  }))
+    check(
+      `the ${name} redacts a skills token sent in small pieces`,
+      text.split('skills [redacted], end').length === 3 && !text.includes(signature),
+    )
+  for (const [name, text] of Object.entries({
+    reply: streamedText(live.text),
+    thoughts: streamedText(live.text, 'reasoning-delta'),
+  }))
+    check(
+      `a key the agent sends in small pieces is redacted in its live ${name}`,
+      text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
+    )
+  check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
+
+  // While a shell runs, the list and the open chat show its command.
+  const shellId = randomUUID()
+  const running = as('POST', '/agent/chat', {
+    id: shellId,
+    teamId: stack.teamId,
+    messages: [
+      {
+        id: randomUUID(),
+        role: 'user',
+        parts: [{ type: 'text', text: 'Watch it E2E_SHELL_KEY E2E_HOLD E2E_DELIVERY:shell-key' }],
+      },
+    ],
+  })
+
+  type Shown = { sessionId?: string; runtimeState?: { tools?: unknown } }
+
+  const shell = async (path: string) => {
+    const body = (await as('GET', `${path}?teamId=${stack.teamId}`)).body as Shown & {
+      conversations?: Shown[]
+    }
+    const shown = body.conversations?.find((row) => row.sessionId === shellId) ?? body
+
+    return JSON.stringify(shown.runtimeState?.tools ?? [])
+  }
+  let list = ''
+
+  await until('the running shell in the list', async () => {
+    list = await shell('/agent/conversations')
+
+    return list.includes('watch-deploy')
+  })
+  for (const [name, text] of Object.entries({
+    list,
+    'open chat': await shell(`/agent/conversations/${shellId}`),
+  }))
+    check(
+      `the ${name} shows a running shell with its key redacted`,
+      text.includes('watch-deploy --token [REDACTED:github-token]') && !text.includes(SHELL_KEY),
+    )
+  await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
+    teamId: stack.teamId,
+  })
+  const shellLive = (await running).text
+
+  check(
+    'its live stream shows the running shell output with its key redacted',
+    streamedText(shellLive, 'tool-output-delta').includes(
+      'signed in with\n[REDACTED:github-token]\nwatching',
+    ),
+  )
+  check('its live stream never carries the key', !shellLive.includes(SHELL_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)

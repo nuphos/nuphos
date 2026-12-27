@@ -10,7 +10,7 @@ import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
-import { agentRemindersRoutes } from '@/routes/agent-reminders'
+import { agentRemindersRoutes, teamAgentRemindersRoutes } from '@/routes/agent-reminders'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -55,7 +55,7 @@ turnApp.use('/teams/:teamId/*', async (c, next) => {
   })
   await next()
 })
-turnScoped.route('/agent-reminders', agentRemindersRoutes)
+turnScoped.route('/agent-reminders', teamAgentRemindersRoutes)
 turnApp.route('/teams/:teamId', turnScoped)
 turnApp.onError(errorHandler)
 

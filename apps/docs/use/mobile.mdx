@@ -12,6 +12,8 @@ phone.
 - **iPhone:** [Nuphos on the App Store](https://apps.apple.com/app/nuphos/id6812533633)
 - **Android:** [Nuphos on Google Play](https://play.google.com/store/apps/details?id=ai.nuphos.android)
 
+On iPhone, the app may offer an update when it opens to your Bots or Tasks list. Select **Update** to open the App Store page, or **Not now** to keep your version. It doesn’t ask again for that release.
+
 ## Sign in
 
 <Note>
@@ -180,7 +182,7 @@ your public Bot, see
 ## Sign in a runtime
 
 On Android, the first-run tour for Nuphos Cloud adds a step after you claim your
-free computer: **Connect your AI subscription**. Pick a provider, such as
+free computer: **Connect an AI subscription**. Pick a provider, such as
 Claude Code, Codex (ChatGPT), Grok, or CodeBuddy (Preview), and sign in on your
 computer. Your first Bot then uses that runtime. Other providers need the
 desktop app for now. If you have no subscription, the step explains which ones
@@ -208,7 +210,7 @@ sign-in from iPhone, iPad, or Android.
       serves it** (with your own **Base URL**), then enter your key in a hidden
       field.
     - **Google Cloud** — enter your **Google Cloud project ID** and
-      **Location** (such as `global` or `us-central1`), then choose that
+      **Location** (`global`, `us`, or `eu`), then choose that
       computer's `gcloud` Application Default Credentials (when already set up
       there) or paste a **Service account key (JSON on one line)** in a hidden
       field.
@@ -275,7 +277,17 @@ any you no longer use.
 </Steps>
 
 You'll know it worked when that phone or computer leaves the list. It has to
-sign in again before it can use Nuphos.
+sign in again.
+
+Command-line and agent tokens are separate: they aren't on this list, and
+signing out a device doesn't revoke them. That includes a CLI signed in with
+`nuphos login --device`. Revoke them with `nuphos token revoke <id>`, or on
+Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
+See [Review and revoke](/developers/cli#review-and-revoke).
+
+Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
+or Codex, aren't on this list either. Signing out a device, or all other
+devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

@@ -15,7 +15,7 @@ const CHANNEL: MessageMetadata = {
 test("a steer's receipt reads back the sender recorded under its id, for its session only", async () => {
   await recordSteerSender('s1', 'm1', CHANNEL)
 
-  expect(await takeSteerSender('s2', 'm1')).toBeUndefined()
-  expect(await takeSteerSender('s1', 'm1')).toEqual(CHANNEL)
-  expect(await takeSteerSender('s1', 'unknown')).toBeUndefined()
+  expect(await takeSteerSender('s2', 'm1')).toEqual({})
+  expect(await takeSteerSender('s1', 'm1')).toEqual({ metadata: CHANNEL })
+  expect(await takeSteerSender('s1', 'unknown')).toEqual({})
 })

@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
@@ -23,11 +23,15 @@ import {
   vercelPendingOAuth,
   teamByosBindings,
 } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { VercelIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, VercelIntegrationBinding } from '@/models'
 
-export const vercelIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/vercel-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Vercel connects through the deployment's own Vercel integration: installing it yields an
 // installation id, and the backend renews that installation's 1-hour tokens itself
@@ -46,7 +50,7 @@ export function publicView(binding: VercelIntegrationBinding) {
   }
 }
 
-vercelIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.vercelIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -58,35 +62,39 @@ vercelIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const { clientId, clientSecret, integrationSlug } = config.byos.vercel
+router.handle(
+  'teams.vercelIntegrations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + 10 * 60_000)
+    const { clientId, clientSecret, integrationSlug } = config.byos.vercel
 
-  if (!clientId || !clientSecret || !integrationSlug)
-    throw new AppError(503, 'vercel_not_configured', 'Vercel connection is not configured here')
-  requirePublicBackendUrl()
+    if (!clientId || !clientSecret || !integrationSlug)
+      throw new AppError(503, 'vercel_not_configured', 'Vercel connection is not configured here')
+    requirePublicBackendUrl()
 
-  await vercelPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    ...((await requestedWriteConsent(c)) && { writeConsent: true }),
-    _id: state,
-    teamId,
-    requesterUserId,
-    expiresAt,
-  })
+    await vercelPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      ...((await requestedWriteConsent(c)) && { writeConsent: true }),
+      _id: state,
+      teamId,
+      requesterUserId,
+      expiresAt,
+    })
 
-  const authorizeUrl = new URL(`/integrations/${integrationSlug}/new`, 'https://vercel.com')
+    const authorizeUrl = new URL(`/integrations/${integrationSlug}/new`, 'https://vercel.com')
 
-  authorizeUrl.searchParams.set('state', state)
+    authorizeUrl.searchParams.set('state', state)
 
-  return c.json({ state, authorizeUrl: authorizeUrl.href, expiresAt: expiresAt.toISOString() })
-})
+    return c.json({ state, authorizeUrl: authorizeUrl.href, expiresAt: expiresAt.toISOString() })
+  },
+)
 
-vercelIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.vercelIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const owner = {
@@ -104,13 +112,23 @@ vercelIntegrationsRoutes.delete(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: VercelIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/vercel-integrations/:integrationId',
+  new Hono<{ Variables: VercelIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireVercelIntegration())
-registerBindingAccessRoutes(integrationScoped, 'vercelIntegrations', (c) => c.get('vercelBinding'))
-integrationScoped.get('/', (c) => c.json(publicView(c.get('vercelBinding'))))
-integrationScoped.delete(
-  '/',
+integrationRouter.use(requireVercelIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.vercelIntegrations.access.list', put: 'teams.vercelIntegrations.access.put' },
+  'vercelIntegrations',
+  (c) => c.get('vercelBinding'),
+)
+integrationRouter.handle('teams.vercelIntegrations.get', (c) =>
+  c.json(publicView(c.get('vercelBinding'))),
+)
+integrationRouter.handle(
+  'teams.vercelIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('vercelAccess'),
   async (c) => {
@@ -125,7 +143,9 @@ integrationScoped.delete(
     return c.body(null, 204)
   },
 )
-vercelIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const vercelIntegrationsRoutes = router.mount()
 
 type Draft = Pick<
   VercelIntegrationBinding,

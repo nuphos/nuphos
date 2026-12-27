@@ -58,7 +58,7 @@ const fire = () =>
     renderedText: 'check the deploy',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender(`trigger:${TRIGGER.toHexString()}`, 'Hourly check'),
+    metadata: systemSender({ kind: 'trigger', triggerId: TRIGGER.toHexString() }, 'Hourly check'),
   })
 
 const lastRunAt = async () => (await agentTriggers().findOne({ _id: TRIGGER }))?.lastRunAt

@@ -3,12 +3,13 @@ import { Hono } from 'hono'
 import { db } from '@/lib/db'
 import { isShuttingDown, resourceLinksMoved } from '@/lib/lifecycle'
 import { pingRedis, redisClientEnded, redisEnabled } from '@/lib/redis'
+import { createRouter } from '@/routes/registry/router'
 
-export const health = new Hono()
+const router = createRouter('/health', new Hono())
 
 // Liveness probe. A Redis client that reached `end` fails every later command
 // while the pod still serves traffic, so restarting is the only recovery.
-health.get('/', (c) => {
+router.handle('health.list', (c) => {
   if (redisClientEnded()) {
     return c.json({ status: 'redis_client_ended' }, 503)
   }
@@ -20,13 +21,13 @@ health.get('/', (c) => {
   })
 })
 
-health.get('/db', async (c) => {
+router.handle('health.db.list', async (c) => {
   const result = await db().command({ ping: 1 })
 
   return c.json({ status: 'ok', ping: result })
 })
 
-health.get('/redis', async (c) => {
+router.handle('health.redis.list', async (c) => {
   if (!redisEnabled()) {
     return c.json({ status: 'disabled' })
   }
@@ -44,7 +45,7 @@ health.get('/redis', async (c) => {
 // deregistering the whole Service. The cross-replica paths degrade gracefully
 // when Redis is down, and same-replica traffic keeps working. Use
 // /health/redis to monitor Redis health independently.
-health.get('/ready', async (c) => {
+router.handle('health.ready.list', async (c) => {
   if (isShuttingDown()) {
     return c.json({ status: 'shutting_down' }, 503)
   }
@@ -59,3 +60,5 @@ health.get('/ready', async (c) => {
 
   return c.json({ status: 'ok' })
 })
+
+export const health = router.mount()

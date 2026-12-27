@@ -21369,7 +21369,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加载两步验证。%@"
+            "value" : "无法加载双重验证。%@"
           }
         },
         "zh-Hant" : {
@@ -25497,7 +25497,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入你在开启两步验证时保存的任一恢复码。"
+            "value" : "输入你在开启双重验证时保存的任一恢复码。"
           }
         },
         "zh-Hant" : {
@@ -28865,6 +28865,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖片"
+          }
+        }
+      }
+    },
+    "Image %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gambar %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像 %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 %lld"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รูปภาพ %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片 %lld"
           }
         }
       }
@@ -40108,6 +40160,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "Other CLIs, Nuphos and Tasks on other CLIs were not affected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI อื่น Nuphos และงานบน CLI อื่นไม่ได้รับผลกระทบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 CLI、Nuphos 和其他 CLI 上的任務都沒有受到影響。"
           }
         }
       }
@@ -67396,6 +67500,58 @@
         }
       }
     },
+    "Video %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidéo %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画 %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 %lld"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วิดีโอ %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片 %lld"
+          }
+        }
+      }
+    },
     "View fullscreen" : {
       "localizations" : {
         "es" : {
@@ -69493,54 +69649,54 @@
         }
       }
     },
-    "Where your account is signed in. Sign out anything you don’t recognize, then change your password." : {
+    "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña."
+            "value" : "Dónde está iniciada la sesión de tu cuenta. Cierra la sesión en lo que no reconozcas. Después, activa la verificación en dos pasos si está desactivada y protege el correo o la cuenta social con los que inicias sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe."
+            "value" : "Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas. Activez ensuite la double authentification si elle est désactivée, et sécurisez l’adresse e-mail ou le compte social que vous utilisez pour vous connecter."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali, lalu ganti kata sandi Anda."
+            "value" : "Tempat akun Anda sedang masuk. Keluarkan perangkat yang tidak Anda kenali. Lalu aktifkan autentikasi dua faktor jika belum aktif, dan amankan email atau akun sosial yang Anda gunakan untuk masuk."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。"
+            "value" : "アカウントにサインインしているデバイスです。心当たりのないものはサインアウトし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。二要素認証がオフの場合は、オンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃한 후 비밀번호를 변경하세요."
+            "value" : "계정이 로그인된 곳입니다. 모르는 기기가 있으면 로그아웃하고, 로그인에 사용하는 이메일이나 소셜 계정을 안전하게 보호하세요. 2단계 인증이 꺼져 있으면 켜세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน"
+            "value" : "อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก จากนั้นเปิดการยืนยันตัวตนแบบสองขั้นตอนหากยังปิดอยู่ และรักษาความปลอดภัยของอีเมลหรือบัญชีโซเชียลที่คุณใช้ลงชื่อเข้าใช้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，然后更改密码。"
+            "value" : "你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，并确保你用来登录的邮箱或社交账号安全。如果双重验证尚未开启，也请将其开启。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出，然後變更密碼。"
+            "value" : "你的帳號目前登入的位置。若有不認得的裝置，請將其登出，並確保你用來登入的電子郵件或社群帳號安全。若尚未開啟兩步驟驗證，也請將其開啟。"
           }
         }
       }

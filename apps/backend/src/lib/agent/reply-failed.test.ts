@@ -1,12 +1,14 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 
+import * as localRuntimes from '@/lib/claude-code-preview/local-runtime-catalog'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
+import * as runtimeQuota from '@/lib/claude-code-preview/runtime-quota'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { agentConversations } from './db'
-import { noteReplyFailed } from './reply-failed'
+import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 
 import type * as dbActual from '@/lib/db'
 
@@ -90,4 +92,35 @@ describe('a channel reply that failed (#4179)', () => {
 
     expect(told).toEqual([])
   })
+})
+
+test("a spent agent is waited for until the conversation's model family resets (#8120)", async () => {
+  const soon = new Date(Date.now() + 30 * 60_000).toISOString()
+  const later = new Date(Date.now() + 72 * 3_600_000).toISOString()
+  const spent = (id: string, resetsAt: string) => ({ id, label: id, usedPercent: 100, resetsAt })
+  const listed = spyOn(localRuntimes, 'listOwnLocalRuntimes').mockResolvedValue([
+    { id: 'agy', provider: 'antigravity', label: 'Agy', status: 'active' } as never,
+  ])
+  const read = spyOn(runtimeQuota, 'fetchRuntimeQuota').mockResolvedValue({
+    runtimeId: 'agy',
+    provider: 'antigravity',
+    fetchedAt: '',
+    available: true,
+    windows: [spent('gemini-5h', soon), spent('3p-weekly', later)],
+  })
+  const on = (model: string) =>
+    usageResetsAtOf({
+      teamId: 'team',
+      userId: 'owner',
+      runtimeId: 'agy',
+      initialSessionConfig: { model },
+    })
+
+  try {
+    expect(await on('gemini-3-pro')).toBe(soon)
+    expect(await on('claude-opus-4-6')).toBe(later)
+  } finally {
+    listed.mockRestore()
+    read.mockRestore()
+  }
 })

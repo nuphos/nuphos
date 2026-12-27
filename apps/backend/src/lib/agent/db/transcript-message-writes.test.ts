@@ -71,6 +71,7 @@ test.each([
   ['github-token', 'ghp_abcdefghijklmnopqrstuvwxyz0123'],
   ['aws-access-key-id', `AKIA${'A1B2'.repeat(4)}`],
   ['npm', `npm_${'a1B2'.repeat(9)}`],
+  ['openrouter', `sk-or-v1-${'0123456789abcdef'.repeat(4)}`],
 ])('a %s key on its own line is redacted', async (kind, key) => {
   const sync = {
     sessionId: 'conv-1',

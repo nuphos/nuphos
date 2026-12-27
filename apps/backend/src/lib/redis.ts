@@ -167,7 +167,13 @@ export async function withRedis<T>(op: (client: Redis) => Promise<T>): Promise<T
     const opPromise = op(client)
 
     tracked.sent()
-    opPromise.catch(() => {})
+    opPromise
+      .then((reply) => {
+        const slow = tracked?.slowReply(reply)
+
+        if (slow) logEvent('warn', 'redis.operation.slow', { replica_id: replicaId, ...slow })
+      })
+      .catch(() => {})
     const result = await Promise.race<T>([
       opPromise,
       new Promise<T>((_, reject) => {

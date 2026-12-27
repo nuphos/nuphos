@@ -29,6 +29,31 @@ export const providerUnreachableScenarios: Scenario[] = [
     },
   },
   {
+    // #8354: OpenCode words a reset connection its own way, and the chat showed it raw.
+    name: 'OpenCode losing its connection says to check the network, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /Cannot connect to API: ECONNRESET/,
+    run: async (page) => {
+      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
+      const checkNoRaw = async (when: string) => {
+        const raw = await page.getByText(/Cannot connect to API|ECONNRESET|verbose: true/).count()
+
+        if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Lose it E2E_OPENCODE_UNREACHABLE E2E_DELIVERY:opencode-unreachable')
+      await sentence.waitFor()
+      await checkNoRaw('live')
+      await page.screenshot({ path: `${artifacts}/opencode-unreachable.png` })
+      await page.reload()
+      await sentence.waitFor()
+      await checkNoRaw('after a reload')
+      await page.screenshot({ path: `${artifacts}/opencode-unreachable-reloaded.png` })
+    },
+  },
+  {
     name: 'a Codex install missing its binary says to reinstall, without the raw spawn error',
     // The fixture fails these turns on purpose; the backend still logs the agent's error.
     expected: /Codex process has exited with code 1:.*spawn \/Users\/e2e\/[^"]*ENOENT/,

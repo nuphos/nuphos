@@ -6,6 +6,7 @@ import { MIGRATION_LIMITS } from '@/lib/team-migration/format'
 import { importTeam } from '@/lib/team-migration/import'
 import { importedRows } from '@/lib/team-migration/records'
 import { validateTeamArchive } from '@/lib/team-migration/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
@@ -47,7 +48,9 @@ async function readZip(request: Request): Promise<Buffer> {
 
 // Static root routes: import cannot accept an existing destination team id.
 export function registerTeamImportRoutes(routes: Hono<{ Variables: AuthVariables }>) {
-  routes.use('/migration/*', async (c, next) => {
+  const router = createRouter('/teams', routes)
+
+  router.use('/migration/*', async (c, next) => {
     if (!c.get('sessionId') || c.get('cliToken'))
       throw new AppError(403, 'user_session_required', 'Sign in to import a team archive')
     const userId = c.get('userId')
@@ -135,6 +138,6 @@ export function registerTeamImportRoutes(routes: Hono<{ Variables: AuthVariables
       }
     }
 
-  routes.post('/migration/preview', handler('preview'))
-  routes.post('/migration/import', handler('import'))
+  router.handle('teams.migration.preview.create', handler('preview'))
+  router.handle('teams.migration.import.create', handler('import'))
 }

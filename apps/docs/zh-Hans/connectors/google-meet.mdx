@@ -3,11 +3,15 @@ title: "Google Meet"
 description: "让 Bot 加入 Google Meet 实时会议、查看团队本月会议分钟数，并按 Google 日历自动入会。"
 ---
 
-Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会议聊天室回复，并在会议结束后将完整记录保留在对应的 Task 中。当你的 Nuphos 服务器已启用 Google Meet 时，无需自行填写 API 密钥，可直接在 **Connectors → Communication** 查看和配置。
+Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会议聊天室回复，并在会议结束后将完整记录保留在对应的 Task 中。当你的 Nuphos 服务器已启用 Google Meet 时，无需自行填写 API 密钥，可直接在 **连接器 → 沟通** 查看和配置。
 
 ## 按需派 Bot 加入会议
 
 在对话中直接让 Bot 加入会议链接即可（例如：“加入 `https://meet.google.com/abc-defg-hij` 并整理待办事项”）。Bot 会为该会议创建专属 Task，以自己的名称与头像入会，在会议聊天室置顶说明自己是 AI 助手，并在被要求离开或所有与会者都离开后自动退场。
+
+启用端到端加密的团队目前无法让 Bot 加入会议，无论是你要求还是自动入会。会议 Task 的消息由服务器撰写，因此不会被加密。
+
+如果在 Bot 已经在会议中时启用端到端加密，下次会议有内容要送入 Task 时，Bot 会离开会议。
 
 ## 本月使用分钟数
 
@@ -21,10 +25,10 @@ Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会
 
 每位成员都可以指定自己的一个 Bot，自动加入 Google 日历上即将开始的 Google Meet 会议：
 
-1. 打开 **Connectors → Communication → Google Meet**。
-2. 如尚未连接个人 Google 日历，点击 **Connect Google Calendar**，会打开 Google Calendar connector 页面，在那里完成连接后再回到 Google Meet。
+1. 打开 **连接器 → 沟通 → Google Meet**。
+2. 如尚未连接个人 Google 日历，点击 **连接 Google 日历**，会打开 Google Calendar connector 页面，在那里完成连接后再回到 Google Meet。
 3. 从下拉菜单选择要派入会议的 **Bot**，以及要监听的 **Google Calendar** 账号。
-4. 开启 **Auto-join upcoming calls** 开关。
+4. 开启 **自动加入即将开始的会议** 开关。
 
 ### 自动入会规则
 
@@ -49,7 +53,7 @@ Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会
 | `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | 单个团队每 24 小时最多可派出入会的 Bot 次数，默认为 `20`。 |
 | `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | 可选的团队每月包含会议分钟数上限（当团队未单独覆盖时生效）。默认 `0` 表示不设硬上限，仍照常统计每月用量。 |
 
-若要使用日历自动入会，服务器还需配置 Composio 事件触发器（`COMPOSIO_API_KEY` 与 `COMPOSIO_WEBHOOK_SECRET`）。
+若要使用日历自动入会，服务器还需配置 Composio 事件触发器（`NUPHOS_COMPOSIO_API_KEY` 与 `NUPHOS_COMPOSIO_WEBHOOK_SECRET`）。
 
 ## 下一步
 

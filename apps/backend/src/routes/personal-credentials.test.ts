@@ -9,6 +9,8 @@ import { deleteAllPersonalCredentials } from '@/lib/personal-credentials'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
+import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -17,6 +19,7 @@ import { personalCredentialTokenRoutes } from './personal-credential-handouts'
 import { personalCredentialRoutes } from './personal-credentials'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
+import type * as dbActual from '@/lib/db'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Next } from 'hono'
 
@@ -929,5 +932,54 @@ describe('GitHub and Linear handout without a team binding', () => {
 
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ code: 'personal_credential_not_connected' })
+  })
+})
+
+// #8110: signing in again selects nothing new, so no selection save answers the open question.
+describe('signing in with an open question for a selected account', () => {
+  const request = {
+    id: 'q-own',
+    category: 'integration',
+    question: 'Use your own GitHub?',
+    credentials: [{ provider: 'personal', id: 'github' }],
+    askedAt: new Date(),
+    status: 'open',
+  }
+  const asking = {
+    sessionId: 'conv-1',
+    userId: 'alice',
+    teamId: TEAM,
+    credentialAccess: { personalCredentialIds: ['github'] },
+    inputRequests: [request],
+  }
+
+  useDb({
+    db: (() => ({
+      collection: () => ({
+        find: () => ({ toArray: () => Promise.resolve([asking]) }),
+        findOne: () => Promise.resolve(asking),
+        updateOne: () => {
+          request.status = 'answered'
+
+          return Promise.resolve({ matchedCount: 1 })
+        },
+      }),
+    })) as unknown as typeof dbActual.db,
+  })
+  useConversationTurn({
+    startConversationTurn: () =>
+      Promise.resolve({ status: 'started' as const, run: Promise.resolve(undefined) }),
+  })
+
+  test('the question is closed by the time the sign-in returns', async () => {
+    conversation = asking
+    const state = await start('github', 'alice')
+    const link = await callback('github', state)
+
+    expect(request.status).toBe('open')
+    const res = await complete('github', 'alice', state, link.searchParams.get('code') ?? '')
+
+    expect(res.status).toBe(200)
+    expect(request.status).toBe('answered')
   })
 })

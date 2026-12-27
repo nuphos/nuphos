@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
+import { postedKeys } from './posted-key-scenarios.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -290,6 +291,7 @@ try {
     nudgeTaskPushes: 0,
     reminderBodies: [reminderText],
   })
+  await postedKeys({ teamId, ownerId, botId: directBot.sessionId, api, teammate, forSession })
   await mongo.close()
   console.log('PASS')
 } finally {

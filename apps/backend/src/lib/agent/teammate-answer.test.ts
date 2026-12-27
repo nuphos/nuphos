@@ -1,6 +1,7 @@
 // The turn a person's answer to a question starts runs as that person: a
 // teammate's answer or dismissal acts with the teammate's access, never the
-// owner's, while it waits in the queue or for its agent too.
+// owner's, while it waits in the queue or for its agent too. The turn a browser
+// hand-back starts follows the same rule.
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -9,6 +10,7 @@ import { useConversationComputer } from '@/lib/test/doubles/conversation-compute
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
+import { wakeOnHandBack } from './browser-hand-back'
 import { answerDecision, dismissDecision } from './decision-answer'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { systemSender } from './message-metadata'
@@ -174,6 +176,15 @@ test("a teammate's answer runs as the teammate, in the owner's conversation", as
   ])
 })
 
+test('a teammate handing the browser back runs as the teammate', async () => {
+  await wakeOnHandBack(asker, 'team', 3, 'teammate')
+  await settle()
+
+  expect(actedAs()).toEqual([
+    { session: 'asker', userId: 'teammate', owner: 'owner', humanTurn: true },
+  ])
+})
+
 test("a teammate's dismissal with a reason runs as the teammate", async () => {
   await dismissDecision({
     conversation: asker,
@@ -204,7 +215,7 @@ test("a teammate's answer queued behind a busy turn keeps the teammate and runs 
       renderedText: 'CI passed',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender('nuphos:ci', 'Nuphos'),
+      metadata: systemSender({ kind: 'nuphos', subkind: 'ci' }, 'Nuphos'),
     }),
   })
   await answer(teammate)
@@ -231,7 +242,7 @@ test("a teammate's answer kept for an agent that was away is redelivered as the 
           renderedText: 'Your question (requestId q1) was answered.',
           source: 'agent.resource',
           actorUserId: 'teammate',
-          metadata: systemSender('nuphos:decision', 'Nuphos'),
+          metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
         }),
         answers: question,
       },

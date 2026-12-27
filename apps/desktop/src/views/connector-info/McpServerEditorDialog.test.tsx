@@ -14,9 +14,12 @@ mock.module('../../components/Modal', () => ({
 }))
 
 const { McpServerEditorDialog } = await import('./McpServerEditorDialog')
+const { queryClient } = await import('../../lib/query/client')
 
-async function render() {
+async function render(api: Record<string, unknown> = {}) {
   const dom = new Window()
+
+  Object.assign(dom, { api })
 
   for (const [key, value] of Object.entries({
     window: dom,
@@ -91,5 +94,36 @@ test('the placeholder suggests a name the dialog accepts', async () => {
   assert.match(suggested, /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
   await type(suggested)
   assert.deepEqual(state(), { invalid: false, saveDisabled: false })
+  await unmount()
+})
+
+/** Opens the dialog, picks Browser sign-in and waits for the redirect URL read. */
+async function renderBrowserSignIn(redirectUri: string | null) {
+  queryClient.clear()
+  const view = await render({ atlasGetMcpOAuthCallback: () => Promise.resolve(redirectUri) })
+  const radio = [...view.container.querySelectorAll('[role="radio"]')].find(
+    (b) => b.textContent === 'Browser sign-in',
+  )
+
+  assert.ok(radio)
+  await act(() => (radio as unknown as HTMLButtonElement).click())
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+
+  return view
+}
+
+test('browser sign-in shows the redirect URL to allow', async () => {
+  const url = 'https://api.example.com/personal-credentials/custom-mcp/callback'
+  const { container, unmount } = await renderBrowserSignIn(url)
+
+  assert.ok(container.textContent.includes(`Redirect URL${url}`))
+  await unmount()
+})
+
+test('a backend without a public HTTPS address says browser sign-in is unavailable', async () => {
+  const { container, unmount } = await renderBrowserSignIn(null)
+
+  assert.match(container.textContent, /Browser sign-in isn’t available on this Nuphos server/)
+  assert.match(container.textContent, /set NUPHOS_PUBLIC_BACKEND_URL\./)
   await unmount()
 })

@@ -3,7 +3,7 @@ import type { TailscaleSandboxAccess } from '../../types'
 
 export type ConnectorInfo = {
   name: string
-  fields: { label: string; value: string; mono?: boolean }[]
+  fields: { label: string; value: string; mono?: boolean; copy?: boolean }[]
   externalUrl: string | null
   externalLabel: string
   tailscaleSandboxAccess?: TailscaleSandboxAccess | null

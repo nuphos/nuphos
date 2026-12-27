@@ -1,4 +1,5 @@
 import { isEnvelope } from '@/lib/identity/encryption'
+import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { fallbackTitle } from '../title-fallback'
@@ -43,6 +44,7 @@ function conversationShell(data: ConversationTranscriptSync) {
     trigger: data.trigger,
     client: data.client,
     credentialAccess: data.credentialAccess,
+    initialCredentialAccess: data.initialCredentialAccess,
     agentRuntime: data.agentRuntime,
     runtimeId: data.runtimeId,
     runtimeLabel: data.runtimeLabel,
@@ -60,8 +62,9 @@ async function recordTranscript(
   setFirstMessage = true,
 ) {
   const { serverTitles: titles } = await teamCapabilities(data.teamId) // See upsertConversationShell.
+  const firstMessage = titles ? await shownText(data.firstMessage) : ''
   const set: Record<string, unknown> = {
-    ...(setFirstMessage ? { firstMessage: titles ? data.firstMessage.slice(0, 500) : '' } : {}),
+    ...(setFirstMessage ? { firstMessage: firstMessage.slice(0, 500) } : {}),
     messageCount: count,
     transcriptUpdatedAt: now,
     transcriptWrittenAt: now,
@@ -71,7 +74,7 @@ async function recordTranscript(
   }
 
   if (!data.preserveTitle && (titles || isEnvelope(data.title)))
-    set.title = data.title || fallbackTitle(data.firstMessage)
+    set.title = await shownTitle(data.title || fallbackTitle(firstMessage))
 
   await agentConversations().updateOne(
     withTeamScope({ sessionId: data.sessionId, userId: data.userId }, data.teamId),
@@ -145,7 +148,14 @@ export async function syncConversationTranscriptUnlocked(
     }
   }
 
-  const writes = await messageWrites(data, { attribution, runtimeToolParts, storedAt, now })
+  const sealed = !(await teamCapabilities(data.teamId)).plaintextTurns
+  const writes = await messageWrites(data, {
+    attribution,
+    runtimeToolParts,
+    storedAt,
+    now,
+    sealed,
+  })
 
   if (writes.length > 0) await agentMessages().bulkWrite(writes, { ordered: false })
   await recordTranscript(data, data.messages.length, now)
@@ -219,6 +229,7 @@ export async function appendTranscriptMessages(
       storedAt: new Map(),
       now,
       offset,
+      sealed: !(await teamCapabilities(data.teamId)).plaintextTurns,
     })
 
     if (writes.length > 0) await agentMessages().bulkWrite(writes, { ordered: false })

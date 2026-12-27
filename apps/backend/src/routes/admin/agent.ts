@@ -16,16 +16,15 @@ import {
 import { claimAgentRunForSession, runAgentForTrigger } from '@/routes/agent'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
-import type { AdminVars } from '@/routes/admin/auth'
+import type { AdminRouter } from '@/routes/admin/auth'
 import type { UIMessage } from 'ai'
-import type { Hono } from 'hono'
 
-export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVars }>) {
-  adminRoutes.get('/agent/stats', async (c) => {
+export function registerAdminAgentRoutes(router: AdminRouter) {
+  router.handle('admin.agent.stats.list', async (c) => {
     return c.json(await getAdminConversationStats())
   })
 
-  adminRoutes.get('/agent/events/:conversationId', async (c) => {
+  router.handle('admin.agent.events.get', async (c) => {
     const conversationId = c.req.param('conversationId')
 
     if (!conversationId) throw new AppError(400, 'invalid_request', 'Missing conversationId')
@@ -49,7 +48,7 @@ export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVar
     return c.json({ conversationId, events: mongoEvents })
   })
 
-  adminRoutes.get('/agent/conversations', async (c) => {
+  router.handle('admin.agent.conversations.list', async (c) => {
     const result = await getAdminConversations({
       limit: parseLimit(c.req.query('limit')),
       cursor: c.req.query('cursor') ?? undefined,
@@ -67,7 +66,7 @@ export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVar
     })
   })
 
-  adminRoutes.get('/agent/feedback', async (c) => {
+  router.handle('admin.agent.feedback.list', async (c) => {
     const rating = c.req.query('rating')
 
     return c.json(
@@ -79,7 +78,7 @@ export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVar
     )
   })
 
-  adminRoutes.get('/agent/conversations/:sessionId', async (c) => {
+  router.handle('admin.agent.conversations.get', async (c) => {
     const sessionId = c.req.param('sessionId')
     const result = await getAdminConversationWithMessages(sessionId)
 
@@ -108,7 +107,7 @@ export function registerAdminAgentRoutes(adminRoutes: Hono<{ Variables: AdminVar
   // turn — the user just sees their question answered next time they look.
   // Fires detached and returns immediately; progress is observable via the
   // admin session detail page and agent.chat.* events (source=admin.rewake).
-  adminRoutes.post('/agent/conversations/:sessionId/rewake', async (c) => {
+  router.handle('admin.agent.conversations.rewake.create', async (c) => {
     const sessionId = c.req.param('sessionId')
     const result = await getAdminConversationWithMessages(sessionId)
 

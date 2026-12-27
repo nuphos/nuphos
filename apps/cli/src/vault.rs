@@ -24,6 +24,7 @@ use crate::cli::Ctx;
 use crate::config;
 use crate::render::clean;
 use crate::secret;
+use crate::step_up::step_up;
 
 type PrivateKey = <X25519HkdfSha256 as Kem>::PrivateKey;
 type PublicKey = <X25519HkdfSha256 as Kem>::PublicKey;
@@ -260,7 +261,7 @@ pub async fn approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
         ),
         yes,
     )?;
-    let approved = ctx.api.vault_approve_device(wanted).await?;
+    let approved = step_up(&ctx.api, || ctx.api.vault_approve_device(wanted)).await?;
     if ctx.json {
         ctx.print_json(&approved);
     } else {
@@ -601,7 +602,7 @@ pub async fn team_approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
     for (version, key) in &keys {
         wraps.push(json!({ "version": version, "wrapped": wrap(key, &team_bound(&team, *version), &public)? }));
     }
-    let approved = ctx.api.team_key_approve(&team, wanted, &wraps).await?;
+    let approved = step_up(&ctx.api, || ctx.api.team_key_approve(&team, wanted, &wraps)).await?;
     if ctx.json {
         ctx.print_json(&approved);
     } else {

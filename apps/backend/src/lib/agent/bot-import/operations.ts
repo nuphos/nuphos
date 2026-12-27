@@ -22,6 +22,7 @@ import { startFirstTurn } from './first-turn'
 import { triggerKind, waitingRoutineFact, waitsForConnection } from './routine-trigger'
 import { saveTemplateOrigin } from './template-origin'
 
+import type { StartMode } from '../auto-mode/start-mode'
 import type { BotBundleArchive } from './archive'
 import type { ImportBatch, ImportItem, ImportOperations, ImportOwner } from './batch'
 import type { ImportedBot, ImportedChat } from './manifest'
@@ -46,7 +47,7 @@ export async function checkImportDestination(owner: ImportOwner) {
 
 async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[]) {
   // An end-to-end encrypted team's Bots run with memory off, so it keeps none of their memories (#7147).
-  if (!memories.length || !(await teamCapabilities(batch.teamId)).cloudSearch) return
+  if (!memories.length || !(await teamCapabilities(batch.teamId)).memory) return
   const records = getMemoryProvider('native')?.records
 
   if (!records?.importFacts) throw new Error('Private memory import is unavailable')
@@ -170,8 +171,8 @@ export function importOperations(
   batch: ImportBatch,
   archive: BotBundleArchive,
   save: ImportOperations['save'],
-  /** Whether its importer may give Full Access: a person may, a task or agent token may not. */
-  fullAccess: boolean,
+  /** The mode its Bots start in. */
+  mode: StartMode,
 ): ImportOperations {
   return {
     checkAccess: async (owner) => {
@@ -187,7 +188,7 @@ export function importOperations(
         await createBot(
           batch.userId,
           batch.teamId,
-          fullAccess,
+          mode,
           {
             source: { via: 'bot_import' },
             title: source.name,

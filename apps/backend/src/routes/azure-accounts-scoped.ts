@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { canSeeBinding } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { generateAksKubeconfig, listAksClusters, listAzureRoleAssignments } from '@/lib/byos/azure'
 import { azureHandleFor } from '@/lib/byos/handles'
 import { AppError } from '@/lib/errors'
@@ -13,6 +13,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AzureAccountBinding } from '@/models'
@@ -49,14 +50,22 @@ function requireAzureAccount(): MiddlewareHandler<{ Variables: AzureAccountVaria
   }
 }
 
-export const azureAccountScoped = new Hono<{ Variables: AzureAccountVariables }>()
+export const azureAccountRouter = createRouter(
+  '/teams/:teamId/azure-accounts/:accountId',
+  new Hono<{ Variables: AzureAccountVariables }>(),
+)
 
-azureAccountScoped.use('*', requireAzureAccount())
+azureAccountRouter.use(requireAzureAccount())
 
-registerBindingAccessRoutes(azureAccountScoped, 'azureAccounts', (c) => c.get('azureBinding'))
+handleBindingAccess(
+  azureAccountRouter,
+  { get: 'teams.azureAccounts.access.list', put: 'teams.azureAccounts.access.put' },
+  'azureAccounts',
+  (c) => c.get('azureBinding'),
+)
 
-azureAccountScoped.delete(
-  '/',
+azureAccountRouter.handle(
+  'teams.azureAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('azureBinding'),
   async (c) => {
@@ -70,14 +79,14 @@ azureAccountScoped.delete(
 )
 
 // Below: any team member with allow-list access to this binding.
-azureAccountScoped.use('*', async (c, next) => {
+azureAccountRouter.use(async (c, next) => {
   if (!canRequestUseBinding(c, c.get('azureBinding').access)) {
     throw new AppError(403, 'forbidden', 'You do not have access to this Azure binding')
   }
   await next()
 })
 
-azureAccountScoped.get('/', (c) => {
+azureAccountRouter.handle('teams.azureAccounts.get', (c) => {
   const b = c.get('azureBinding')
 
   return c.json({
@@ -91,8 +100,8 @@ azureAccountScoped.get('/', (c) => {
 
 // The team's own short-lived ARM access token for the sandbox/agent (az / ARM
 // REST) — gated by the binding's member allow-list above. Minted fresh.
-azureAccountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-azureAccountScoped.get('/credentials', async (c) => {
+azureAccountRouter.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+azureAccountRouter.handle('teams.azureAccounts.credentials.list', async (c) => {
   // Permission-admin bindings hold RBAC-write (escalation) power, so their token
   // must NEVER be exported — not even to administrators. Admins widen RBAC only
   // through the scoped role-assignment endpoints, which mint the token on the
@@ -118,7 +127,7 @@ azureAccountScoped.get('/credentials', async (c) => {
   })
 })
 
-azureAccountScoped.get('/clusters', async (c) => {
+azureAccountRouter.handle('teams.azureAccounts.clusters.list', async (c) => {
   const result = await listAksClusters(await azureHandleFor(c.get('azureBinding'), c.get('teamId')))
 
   return c.json(result)
@@ -127,7 +136,7 @@ azureAccountScoped.get('/clusters', async (c) => {
 // The RBAC role assignments this app holds — the "what can this app do" detail
 // (analog of an AWS role's attached policies). Read-only; safe for any member
 // with allow-list access, including for permission-admin bindings.
-azureAccountScoped.get('/role-assignments', async (c) => {
+azureAccountRouter.handle('teams.azureAccounts.roleAssignments.list', async (c) => {
   const handle = await azureHandleFor(c.get('azureBinding'), c.get('teamId'))
   const assignments = await listAzureRoleAssignments(handle)
 
@@ -136,11 +145,11 @@ azureAccountScoped.get('/role-assignments', async (c) => {
 
 // `:clusterName` is the AKS managed cluster name; `resourceGroup` disambiguates
 // same-named clusters across resource groups (falls back to a lookup by name).
-azureAccountScoped.use(
+azureAccountRouter.use(
   '/clusters/:clusterName/kubeconfig',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
 )
-azureAccountScoped.get('/clusters/:clusterName/kubeconfig', async (c) => {
+azureAccountRouter.handle('teams.azureAccounts.clusters.kubeconfig.list', async (c) => {
   const clusterName = c.req.param('clusterName')
   const handle = await azureHandleFor(c.get('azureBinding'), c.get('teamId'))
   let resourceGroup = c.req.query('resourceGroup') || undefined

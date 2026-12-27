@@ -90,9 +90,10 @@ export function consentPage(
 </div></body></html>`
 }
 
-// The second step of an email sign-in when the account has two-factor
-// authentication: the code earned only a sign-in challenge (`mfaToken`), which
-// this page trades with an authenticator or recovery code for the grant.
+// The second step when the account has two-factor authentication: an email code,
+// or consent from a session not verified recently, earned only a challenge
+// (`mfaToken`), which this page trades with an authenticator or recovery code
+// for the grant.
 export function mfaPage(
   params: AuthorizeParams,
   opts: { clientName: string | null; mfaToken: string; error?: string },

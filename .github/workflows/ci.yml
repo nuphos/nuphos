@@ -288,7 +288,11 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
+              - 'apps/desktop/scripts/windows-npm-codex-update.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
               - 'apps/runtime/image/antigravity-login.mjs'
@@ -691,22 +695,22 @@ jobs:
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/0
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-0")
           - name: Unit tests (2/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/1
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-1")
           - name: Unit tests (3/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/2
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-2")
           - name: Unit tests (4/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/3
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-3")
           - name: Unit tests (isolated suites)
             working-directory: apps/backend
             env:
@@ -714,7 +718,7 @@ jobs:
             run: |
               for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
                 echo "::group::$suite"
-                bun test "$suite"
+                bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test "$suite"
                 echo "::endgroup::"
               done
           # For the `*.mongo.test.ts` suites, which check what the database itself does
@@ -1254,6 +1258,14 @@ jobs:
           else
             node scripts/check-route-lint-baseline.mjs
           fi
+      # Route ids are public operation ids. One may change only when route-id-changes.json says so.
+      - name: Check that route ids keep their method and path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        if: env.BASE != ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node scripts/check-route-ids.mjs FETCH_HEAD
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1337,6 +1349,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
     runs-on: ubuntu-24.04
+    # Usually under a minute; a test that leaves its process running must not hold the queue.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1374,6 +1388,8 @@ jobs:
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
       - name: Test the route lint baseline check
         run: node --test scripts/check-route-lint-baseline.test.mjs
+      - name: Test the route id check
+        run: node --test scripts/check-route-ids.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1980,13 +1996,21 @@ jobs:
           npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
           Get-ChildItem "$env:APPDATA\npm"
       # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
-      # free models, which need no login.
+      # free models, which need no login. The runner has long paths on; a user's Windows
+      # has them off.
       - name: It picks opencode.exe, and a first turn finishes
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
         working-directory: apps/desktop/electron/main/local-runtime
         env:
           OPENCODE_MODEL: opencode/big-pickle
-        run: node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+        run: |
+          $longPaths = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+          Set-ItemProperty $longPaths LongPathsEnabled 0
+          node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+          $code = $LASTEXITCODE
+          Set-ItemProperty $longPaths LongPathsEnabled 1
+          exit $code
       # On real cmd.exe, where DeepSeek Harness's "C:\Program Files\...\dsh.cmd"
       # was split at its spaces and reported as not installed (#5250).
       - name: Probe a .cmd whose directory has spaces
@@ -1998,11 +2022,28 @@ jobs:
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
 
+      # An npm or pnpm Claude Code before 2.1.113 leaves only a .cmd to sign in with.
+      - name: A terminal sign-in starts a .cmd Claude Code
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/cli-sign-in.test.ts
+
       # The sign-in and the host's check must look for the Antigravity token in the same place.
       - name: Antigravity sign-in and its check share one environment
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
         working-directory: apps/desktop
         run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
+
+      # A computer with two Node installations: Codex is in one npm directory, while
+      # the npm that `codex update` runs installs into another (#8098).
+      - name: A Codex update reaches the Codex that is run
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          $prefix = "$env:RUNNER_TEMP\codex-npm"
+          npm install -g --prefix $prefix @openai/codex@0.177.4
+          node ../../../scripts/windows-npm-codex-update.ts agent-cli-update.ts $prefix
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'

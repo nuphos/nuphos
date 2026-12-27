@@ -106,7 +106,7 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
 
 /**
  * A computer's software on its header, once its host reported it: Update while anything is outdated,
- * Updating… while it runs, a chevron otherwise. As iOS's Runtimes page draws it.
+ * Updating… while it runs, a chevron otherwise and while the computer is offline. As iOS's Runtimes page draws it.
  */
 @Composable
 internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -117,7 +117,7 @@ internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.software_updating))
         }
-        ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
+        online && ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = IosColor.link)) {
             Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -156,7 +156,11 @@ internal fun ComputerSoftwareSheet(
     var updated by remember { mutableStateOf<String?>(null) }
     /** A computer away reports nothing, so its last read can still say installing (#8080). */
     val online = device?.running == true
-    val rows = update?.let(ComputerUpdate::rows).orEmpty().map { if (online) it else it.copy(updating = false) }
+    val rows = update?.let(ComputerUpdate::rows).orEmpty().map {
+        // A CLI's Update sent and not answered yet shows as underway.
+        val sent = it.id == requesting && it.id != ComputerUpdate.RUNTIME
+        it.copy(updating = online && (it.updating || sent))
+    }
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
@@ -219,14 +223,20 @@ internal fun ComputerSoftwareSheet(
             }
             val failed = rows.firstOrNull { it.error != null }
             val done = updated?.let { id -> rows.firstOrNull { it.id == id } }
+            val underway = rows.firstOrNull { it.updating }
             when {
                 restarting -> SoftwareState(null, stringResource(R.string.software_restarting_nuphos), stringResource(R.string.software_restarting_nuphos_body, label))
                 !online -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.agent_computer_offline),
                     stringResource(R.string.shell_desktop_unreachable))
-                running != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(running.id)),
-                    stringResource(R.string.software_restarting_cli_body, name(running.id), label))
-                failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
-                    stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
+                    stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
+                failed != null -> {
+                    // The computer's own words, as it sent them. They can already say which version it is still on.
+                    val reason = failed.error.orEmpty()
+                    SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
+                        if (reason.isNotBlank()) "$reason\n${stringResource(R.string.software_failed_reason_body)}"
+                        else stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                }
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),
                     stringResource(R.string.software_cli_updated_body, name(done.id), done.current ?: "—"))
                 update != null && outdated.isEmpty() -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success,

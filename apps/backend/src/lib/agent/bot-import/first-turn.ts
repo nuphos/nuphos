@@ -140,7 +140,7 @@ export async function startFirstTurn(
         waiting,
       }),
       'agent.resource',
-      systemSender(`nuphos:bot-template:${item.sessionId}`, 'Nuphos'),
+      systemSender({ kind: 'nuphos', subkind: `bot-template:${item.sessionId}` }, 'Nuphos'),
     )
 
     // A queued turn is a retry's, or waits behind another: it speaks when it runs.

@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildAuthorizeUrl,
@@ -25,11 +25,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { sentryPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, SentryAccountVariables } from '@/middleware/auth'
 import type { SentryAccountBinding } from '@/models'
 
-export const sentryAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/sentry-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Read-only baseline scopes requested on every binding. `org:read` lets agents
 // enumerate organizations at query time (Sentry OAuth is account-wide).
@@ -81,7 +85,7 @@ export function publicView(b: SentryAccountBinding) {
   }
 }
 
-sentryAccountsRoutes.get('/', async (c) => {
+router.handle('teams.sentryAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -93,90 +97,106 @@ sentryAccountsRoutes.get('/', async (c) => {
   })
 })
 
-sentryAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  if (!isSentryConfigured()) {
-    throw new AppError(
-      503,
-      'sentry_oauth_not_configured',
-      'Sentry OAuth is not configured on the server (set SENTRY_OAUTH_CLIENT_ID/SECRET, SENTRY_OAUTH_SETUP_REDIRECT, SENTRY_TOKEN_ENCRYPTION_KEY)',
-    )
-  }
-  const credentials = getDefaultClientCredentials()
-  const setupRedirect = getSetupRedirect()
+router.handle(
+  'teams.sentryAccounts.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    if (!isSentryConfigured()) {
+      throw new AppError(
+        503,
+        'sentry_oauth_not_configured',
+        'Sentry OAuth is not configured on the server (set SENTRY_OAUTH_CLIENT_ID/SECRET, SENTRY_OAUTH_SETUP_REDIRECT, SENTRY_TOKEN_ENCRYPTION_KEY)',
+      )
+    }
+    const credentials = getDefaultClientCredentials()
+    const setupRedirect = getSetupRedirect()
 
-  if (!credentials || !setupRedirect) {
-    throw new AppError(503, 'sentry_oauth_not_configured', 'Sentry OAuth is not fully configured')
-  }
+    if (!credentials || !setupRedirect) {
+      throw new AppError(503, 'sentry_oauth_not_configured', 'Sentry OAuth is not fully configured')
+    }
 
-  const share = await requestedBindingShare(c)
-  const rawBody: unknown = await c.req.json().catch(() => ({}))
-  const scopesParsed = z
-    .object({ scopes: z.array(z.enum(SENTRY_ALLOWED_SCOPES)).max(16).optional() })
-    .safeParse(rawBody && typeof rawBody === 'object' ? rawBody : {})
+    const share = await requestedBindingShare(c)
+    const rawBody: unknown = await c.req.json().catch(() => ({}))
+    const scopesParsed = z
+      .object({ scopes: z.array(z.enum(SENTRY_ALLOWED_SCOPES)).max(16).optional() })
+      .safeParse(rawBody && typeof rawBody === 'object' ? rawBody : {})
 
-  if (!scopesParsed.success) {
-    throw new AppError(
-      400,
-      'invalid_scopes',
-      'Requested Sentry scopes must be within the allowed read/write scope list',
-    )
-  }
+    if (!scopesParsed.success) {
+      throw new AppError(
+        400,
+        'invalid_scopes',
+        'Requested Sentry scopes must be within the allowed read/write scope list',
+      )
+    }
 
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
 
-  const state = crypto.randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
+    const state = crypto.randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
-  await sentryPendingOAuth().insertOne({
-    ...share,
-    _id: state,
-    teamId,
-    requesterUserId,
-    expiresAt,
-  })
+    await sentryPendingOAuth().insertOne({
+      ...share,
+      _id: state,
+      teamId,
+      requesterUserId,
+      expiresAt,
+    })
 
-  const scope = resolveSentryScopeParam(scopesParsed.data.scopes)
-  const authorizeUrl = buildAuthorizeUrl({
-    clientId: credentials.clientId,
-    redirectUri: setupRedirect,
-    state,
-    scope,
-  })
+    const scope = resolveSentryScopeParam(scopesParsed.data.scopes)
+    const authorizeUrl = buildAuthorizeUrl({
+      clientId: credentials.clientId,
+      redirectUri: setupRedirect,
+      state,
+      scope,
+    })
 
-  return c.json({
-    authorizeUrl,
-    state,
-    expiresAt: expiresAt.toISOString(),
-  })
-})
+    return c.json({
+      authorizeUrl,
+      state,
+      expiresAt: expiresAt.toISOString(),
+    })
+  },
+)
 
-sentryAccountsRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  // Allow the desktop to cancel a pending grant if the user closes the dialog
-  // before authorising in the browser. Idempotent.
-  const state = c.req.param('state')
+router.handle(
+  'teams.sentryAccounts.startOauth.delete',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    // Allow the desktop to cancel a pending grant if the user closes the dialog
+    // before authorising in the browser. Idempotent.
+    const state = c.req.param('state')
 
-  if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
-    throw new AppError(400, 'invalid_state', 'Invalid state token')
-  }
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
+      throw new AppError(400, 'invalid_state', 'Invalid state token')
+    }
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
-  await sentryPendingOAuth().deleteOne({ _id: state, teamId })
+    await sentryPendingOAuth().deleteOne({ _id: state, teamId })
 
-  return c.body(null, 204)
-})
+    return c.body(null, 204)
+  },
+)
 
-const bindingScoped = new Hono<{ Variables: SentryAccountVariables }>()
+const bindingRouter = createRouter(
+  '/teams/:teamId/sentry-accounts/:bindingId',
+  new Hono<{ Variables: SentryAccountVariables }>(),
+)
 
-bindingScoped.use('*', requireSentryAccount())
-registerBindingAccessRoutes(bindingScoped, 'sentryAccounts', (c) => c.get('sentryBinding'))
+bindingRouter.use(requireSentryAccount())
+handleBindingAccess(
+  bindingRouter,
+  { get: 'teams.sentryAccounts.access.list', put: 'teams.sentryAccounts.access.put' },
+  'sentryAccounts',
+  (c) => c.get('sentryBinding'),
+)
 
-bindingScoped.get('/', (c) => {
+bindingRouter.handle('teams.sentryAccounts.get', (c) => {
   return c.json(publicView(c.get('sentryBinding')))
 })
 
-bindingScoped.delete(
-  '/',
+bindingRouter.handle(
+  'teams.sentryAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('sentryAccess'),
   async (c) => {
@@ -199,27 +219,33 @@ bindingScoped.delete(
 // exchanges its NUPHOS_TOKEN for a fresh (auto-refreshed) Sentry access token
 // and calls sentry.io/api/0 directly. Gated by the per-binding member
 // allow-list.
-bindingScoped.get('/credentials', requireSentryMemberAccess(), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const binding = c.get('sentryBinding')
-  const { token, expiresAt } = await getAccessTokenWithExpiry(teamId, binding)
+bindingRouter.handle(
+  'teams.sentryAccounts.credentials.list',
+  requireSentryMemberAccess(),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const binding = c.get('sentryBinding')
+    const { token, expiresAt } = await getAccessTokenWithExpiry(teamId, binding)
 
-  if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
-  // A reusable bearer token over GET must never be cached by intermediaries.
-  c.header('Cache-Control', 'no-store, private')
-  c.header('Pragma', 'no-cache')
+    if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
+    // A reusable bearer token over GET must never be cached by intermediaries.
+    c.header('Cache-Control', 'no-store, private')
+    c.header('Pragma', 'no-cache')
 
-  return c.json({
-    bindingId: binding.id.toHexString(),
-    userId: binding.userId,
-    userName: binding.userName,
-    userEmail: binding.userEmail,
-    apiBaseUrl: SENTRY_API_BASE_URL,
-    scope: binding.scope,
-    accessToken: token,
-    expiresAt: expiresAt?.toISOString() ?? null,
-    authType: 'oauth_bearer',
-  })
-})
+    return c.json({
+      bindingId: binding.id.toHexString(),
+      userId: binding.userId,
+      userName: binding.userName,
+      userEmail: binding.userEmail,
+      apiBaseUrl: SENTRY_API_BASE_URL,
+      scope: binding.scope,
+      accessToken: token,
+      expiresAt: expiresAt?.toISOString() ?? null,
+      authType: 'oauth_bearer',
+    })
+  },
+)
 
-sentryAccountsRoutes.route('/:bindingId', bindingScoped)
+router.include(bindingRouter)
+
+export const sentryAccountsRoutes = router.mount()
