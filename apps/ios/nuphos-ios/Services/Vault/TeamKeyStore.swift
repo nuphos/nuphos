@@ -104,14 +104,7 @@ final class TeamKeyStore {
         }
         let keys: [Int: Data]
         do {
-            keys = try TeamKey.open(
-                teamId: teamId, deviceId: deviceId,
-                recipients: now.recipients.map { .init(id: $0.id, deviceId: $0.deviceId, approved: $0.state == .approved) },
-                versions: now.versions.map { version in
-                    .init(version: version.version, wraps: Dictionary(version.wraps.map { ($0.recipientId, $0.wrapped) }) { first, _ in first })
-                },
-                with: privateKey
-            )
+            keys = try now.open(teamId: teamId, deviceId: deviceId, with: privateKey)
         } catch {
             throw VaultStore.Failure(String(localized: "This device was approved but can’t open the team key. Remove it, then request access again."))
         }

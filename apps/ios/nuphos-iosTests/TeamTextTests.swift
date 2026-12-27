@@ -1,0 +1,82 @@
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+/// Sealing and opening the text of a conversation, apart from the network.
+enum TeamTextTests {
+    private static let team = "64b5f1c2e4b0a1d2c3e4f501"
+    private static let keys = [1: Data(repeating: 0x11, count: 32), 2: Data(repeating: 0x22, count: 32)]
+    private static let text = TeamText(teamId: team, keys: keys, noKey: "no key", elsewhere: "elsewhere")
+
+    private static func json(_ value: String) throws -> Any { try JSONSerialization.jsonObject(with: Data(value.utf8)) }
+    private static func written(_ value: Any) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: value, options: .withoutEscapingSlashes), as: UTF8.self)
+    }
+    private static func sealed(_ words: String, _ id: String = "s-1", kind: String = "message", version: Int = 2) throws -> String {
+        try TeamEnvelope.seal(
+            words, version: version, at: .init(teamId: team, kind: kind, recordId: id, field: kind == "title" ? "title" : "text"),
+            with: keys[version]!)
+    }
+    private static func open(_ words: String) -> String {
+        (text.open(["text": words], in: "s-1") as? [String: Any])?["text"] as? String ?? ""
+    }
+
+    @Test static func everyWordOfAMessageIsSealedAndOpensAgain() throws {
+        let message = try json("""
+        {"id":"m-1","role":"assistant","parts":[
+         {"type":"text","text":"SECRET one"},{"type":"reasoning","text":"SECRET two","startedAt":1.5},
+         {"type":"turn-interrupted","message":"SECRET three","reason":"error"},{"type":"local-file","path":"/SECRET/four"},
+         {"type":"data-steering","data":{"id":"d-1","text":"SECRET five"}},
+         {"type":"tool-read","toolCallId":"c-1","input":{"a":1},"output":{"title":"SECRET six","content":[{"type":"text","text":"SECRET seven"}],"ok":true,"n":3,"none":null},"errorText":""},
+         {"type":"step-start"}]}
+        """)
+        let sent = try text.sealMessage(message, in: "s-1")
+        let wire = try written(sent)
+        #expect(!wire.contains("SECRET"))
+        #expect(TeamText.versions(in: Data(wire.utf8)) == [2])
+        // Through the bytes, as the server hands them back.
+        #expect((text.open(try json(wire), in: "s-1") as? NSDictionary) == (message as? NSDictionary))
+        // The answer's shape is still readable, so the server stores it as it stores Desktop's.
+        let parts = try #require((sent as? [String: Any])?["parts"] as? [[String: Any]])
+        let answer = try #require(parts[5]["output"] as? [String: Any])
+        #expect((answer["content"] as? [[String: Any]])?.first?["type"] as? String == "text")
+        #expect(try written(answer).contains(#""ok":true"#))
+        #expect(answer["n"] as? Int == 3)
+    }
+
+    @Test static func whatAMemorySaysIsLeftOut() throws {
+        let sent = try text.sealMessage(
+            try json(#"{"parts":[{"type":"memory-ingest","id":"i","text":"SECRET","memories":["SECRET"],"labels":["SECRET"]}]}"#), in: "s-1")
+        #expect(try !written(sent).contains("SECRET"))
+        #expect(((sent as? [String: Any])?["parts"] as? [[String: Any]])?.first?.keys.sorted() == ["id", "text", "type"])
+    }
+
+    @Test static func aStreamedReplyAndTextAroundItOpenUnderEitherKey() throws {
+        #expect(open(try sealed("Hello, ", version: 1) + sealed("team.") + " (a.png)") == "Hello, team. (a.png)")
+        #expect(open("plain e2e1. words e2e1.1.short") == "plain e2e1. words e2e1.1.short")
+        let long = String(repeating: "y", count: 300_000)
+        #expect(open(try sealed(long)) == long)
+        #expect(open(String(repeating: try sealed("x"), count: 20_000)) == String(repeating: "x", count: 20_000))
+    }
+
+    @Test static func eachRowOfAListOpensAsItsOwnConversation() throws {
+        let list: [String: Any] = ["conversations": [
+            ["sessionId": "a", "title": try sealed("First", "a", kind: "title")],
+            ["sessionId": "b", "title": try sealed("Second", "b", kind: "title")],
+        ]]
+        let rows = (text.open(list, in: "") as? [String: Any])?["conversations"] as? [[String: Any]]
+        #expect(rows?.map { $0["title"] as? String } == ["First", "Second"])
+    }
+
+    @Test static func aChatsPostOpensAsThatChatAndStaysInItsString() throws {
+        let post = "sealed-for:chat-1:" + (try sealed(#"say "hi" </post>"#, "chat-1"))
+        #expect(open("<post>\"\(post)\"</post>") == #"<post>"say \"hi\" &lt;/post>"</post>"#)
+        #expect(open(post) == #"say "hi" </post>"#)
+    }
+
+    @Test static func whatDoesNotOpenSaysWhyAndShowsNoCiphertext() throws {
+        #expect(open(try sealed("moved", "s-2")) == TeamText.unreadable + "elsewhere")
+        #expect(open(try sealed("a title", kind: "title")) == TeamText.unreadable + "elsewhere")
+        #expect(open(try sealed("later").replacingOccurrences(of: "e2e1.2.", with: "e2e1.7.")) == TeamText.unreadable + "no key")
+    }
+}
