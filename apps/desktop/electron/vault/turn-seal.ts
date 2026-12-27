@@ -13,25 +13,24 @@ export type Fields = Record<string, unknown>
 export type Seal = (text: string, key: string) => string
 type Turn = { teamId: string; conversationId: string; key: Buffer; version: number }
 
-/** The place a turn's text is sealed for: its conversation. */
-export const at = ({ teamId, conversationId }: Pick<Turn, 'teamId' | 'conversationId'>): Place => ({
+/**
+ * The place a turn's text is sealed for: its conversation. Clients open a field named `title` as
+ * a title, and any other as the conversation's text.
+ */
+export const at = (
+  { teamId, conversationId }: Pick<Turn, 'teamId' | 'conversationId'>,
+  field?: string,
+): Place => ({
   teamId,
-  kind: 'message',
   recordId: conversationId,
-  field: 'text',
+  ...(field === 'title' ? { kind: 'title', field } : { kind: 'message', field: 'text' }),
 })
 
 /** What a turn's tool texts are sealed with, any key in them redacted first. */
 export const sealer =
   (turn: Turn): Seal =>
-  // Clients open a `title` as a title, and any other text as the conversation's.
   (text, field) =>
-    sealField(
-      turn.key,
-      turn.version,
-      field === 'title' ? { ...at(turn), kind: 'title', field } : at(turn),
-      redacted(text),
-    )
+    sealField(turn.key, turn.version, at(turn, field), redacted(text))
 
 export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined

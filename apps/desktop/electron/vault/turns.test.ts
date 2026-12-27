@@ -239,6 +239,26 @@ test('a woken turn opens each post for the chat it names, inside its fence and i
   assert.match(texts[2]![0]!, /^sealed-for:chat-1:e2e1\./)
 })
 
+test('what an earlier tool call was given opens in the history of the next agent session', async () => {
+  const { sent, out, reply, ask } = setup()
+  const rawInput = { action: 'add', title: 'Check the "deploy"', steps: ['look\nagain'] }
+
+  await ask(prompt('hello'))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: 't', rawInput } },
+  })
+  const { update } = (out[0] as { params: { update: { rawInput: object } } }).params
+
+  assert.doesNotMatch(JSON.stringify(update), /deploy|look/)
+  await ask(prompt(`[tool todos ${JSON.stringify(update.rawInput)}]`, E2E, 2, 's2'))
+  assert.deepEqual(out.slice(1), [], 'the turn is not refused')
+  const { text } = (sent[1] as ReturnType<typeof prompt>).params.prompt[1]!
+
+  assert.deepEqual(JSON.parse(text.slice('[tool todos '.length, -1)), rawInput)
+})
+
 test('an agent session stays bound to the first conversation that named it', async () => {
   const { sent, out, ask } = setup()
 

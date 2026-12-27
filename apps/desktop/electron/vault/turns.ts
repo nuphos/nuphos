@@ -63,13 +63,15 @@ function opened(
     const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
 
     if (type !== 'text' || typeof text !== 'string') return block
-    const open = openRuns(text, (run, chatId) =>
-      chatId
-        ? openPost(keys, bound.teamId, chatId, run)
-        : envelopes(run)
-            .map((one) => openOne(key, bound, one))
-            .join(''),
-    )
+    const open = openRuns(text, (run, chatId, quoted) => {
+      if (chatId) return openPost(keys, bound.teamId, chatId, run)
+      const plain = envelopes(run)
+        .map((one) => openOne(key, bound, one))
+        .join('')
+
+      // What an earlier tool call was given stands in the prompt as JSON.
+      return quoted ? JSON.stringify(plain).slice(1, -1) : plain
+    })
 
     sealed?.set(open, text)
 
@@ -77,11 +79,16 @@ function opened(
   })
 }
 
+/** Opened as what `sealer` seals for `bound`'s conversation: its text, or a field named `title`. */
 function openOne(key: (version: number) => Buffer, bound: Bound, one: string) {
   try {
     return openField(key, at(bound), one)
   } catch (error) {
     if (error instanceof Error && error.message.includes('team key')) throw error
+  }
+  try {
+    return openField(key, at(bound, 'title'), one)
+  } catch (error) {
     throw new Error('Its text was not sealed for this conversation.', { cause: error })
   }
 }
