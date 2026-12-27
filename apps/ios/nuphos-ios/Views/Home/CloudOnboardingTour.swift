@@ -1421,8 +1421,8 @@ private struct ClaimFlow: View {
                               session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks,
                               progress: progress, pushedNaming: true, more: more)
                         .transition(.push(from: .trailing))
-                } else if let team = progress.team, let deviceId = progress.runtime?.local?.deviceId {
-                    ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
+                } else if let team = progress.team, let claimed = progress.runtime, let deviceId = claimed.local?.deviceId {
+                    ConnectAIStep(team: team, deviceId: deviceId, free: claimed, onContinue: { connected in
                         progress.runtime = connected
                         withAnimation(animate ? .easeInOut(duration: 0.35) : nil) { progress.aiConnected = true }
                     })

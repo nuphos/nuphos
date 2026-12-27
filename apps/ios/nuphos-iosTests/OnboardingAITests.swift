@@ -35,12 +35,6 @@ enum OnboardingAITests {
               "A runtime on another computer is not this Box's")
         check(OnboardingAI.connected([runtime(.codex, on: box, signedIn: true, status: .disabled)], deviceId: box) == nil,
               "A disabled runtime is not connected")
-        let openCode = runtime(.opencode, on: box, signedIn: true)
-        check(OnboardingAI.free([openCode], deviceId: box)?.id == openCode.id, "The computer's OpenCode is the free start")
-        check(OnboardingAI.free([runtime(.opencode, on: "other", signedIn: true)], deviceId: box) == nil,
-              "Another computer's OpenCode is not offered")
-        check(OnboardingAI.free([runtime(.opencode, on: box, signedIn: false)], deviceId: box) == nil,
-              "A signed-out OpenCode is not offered")
         let signedIn = runtime(.claudeCode, on: box, signedIn: true)
         let found = OnboardingAI.connected([runtime(.opencode, on: box, signedIn: true), signedIn], deviceId: box)
         check(found?.id == signedIn.id, "A signed-in runtime of a listed provider is found, past OpenCode")

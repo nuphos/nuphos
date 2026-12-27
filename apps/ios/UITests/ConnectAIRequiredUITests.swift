@@ -140,6 +140,7 @@ final class ConnectAIRequiredUITests: XCTestCase {
         XCTAssertTrue(header.waitForNonExistence(timeout: 10), "The free button did not leave the step")
         let naming = app.staticTexts["Name your first Bot"].firstMatch
         XCTAssertTrue(naming.waitForExistence(timeout: 10), "The free button did not open naming")
+        assertNoWayBack(app, naming)
         sleep(1)
         shot("free-2-naming")
         app.terminate()

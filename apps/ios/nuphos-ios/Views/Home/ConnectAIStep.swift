@@ -10,6 +10,8 @@ struct ConnectAIStep: View {
     let team: Team
     /// The Box the sign-in runs on.
     let deviceId: String
+    /// The Box's own OpenCode, which the claim waited for. Someone without a subscription starts on it.
+    let free: RuntimeInstance
     /// The person continued with this signed-in runtime, which the first Bot then uses.
     let onContinue: (RuntimeInstance) -> Void
 
@@ -37,7 +39,6 @@ struct ConnectAIStep: View {
             .union(connected.map { [$0.provider] } ?? [])
     }
     private var existing: [RuntimeInstance] { store?.runtimes.filter { $0.local?.deviceId == deviceId } ?? [] }
-    private var free: RuntimeInstance? { OnboardingAI.free(store?.runtimes ?? [], deviceId: deviceId) }
 
     var body: some View {
         Group {
@@ -57,10 +58,10 @@ struct ConnectAIStep: View {
         // Every provider signs in in this one sheet; closing it returns to the list, with nothing said. A sign-in
         // that fails shows its reason inside the sheet, where it can be retried.
         .sheet(isPresented: $showingSignUp, onDismiss: {
-            if startingFree, let free { onContinue(free) }
+            if startingFree { onContinue(free) }
             startingFree = false
         }) {
-            SignUpSheet(startFree: free == nil ? nil : { startingFree = true; showingSignUp = false })
+            SignUpSheet(startFree: { startingFree = true; showingSignUp = false })
         }
         .sheet(item: $signingIn) { provider in
             if let store, let device {
@@ -240,8 +241,7 @@ extension RuntimeInstance.Provider: Identifiable {
 private struct SignUpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    /// Goes on with the computer's OpenCode; nil when it is not listed.
-    let startFree: (() -> Void)?
+    let startFree: () -> Void
 
     /// The provider's own page for signing up or choosing a plan.
     static func signUp(_ provider: RuntimeInstance.Provider) -> URL? {
@@ -259,11 +259,9 @@ private struct SignUpSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign up with a provider, then come back here to connect it.")
                         .font(.subheadline).foregroundStyle(Theme.body)
-                    if let startFree {
-                        Button(action: startFree) { Text("Start with free OpenCode").frame(maxWidth: .infinity) }
-                            .buttonStyle(DesignPrimaryButtonStyle())
-                            .accessibilityIdentifier("connect-ai.free")
-                    }
+                    Button(action: startFree) { Text("Start with free OpenCode").multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+                        .buttonStyle(DesignPrimaryButtonStyle())
+                        .accessibilityIdentifier("connect-ai.free")
                     VStack(spacing: 0) {
                         let options = OnboardingAI.providers.filter { Self.signUp($0) != nil }
                         ForEach(Array(options.enumerated()), id: \.element.rawValue) { index, provider in

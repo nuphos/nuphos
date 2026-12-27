@@ -14,11 +14,6 @@ enum OnboardingAI {
         runtimes.first { isConnected($0, deviceId: deviceId) }
     }
 
-    /// The computer's own OpenCode, which someone without a subscription starts on (#8508).
-    static func free(_ runtimes: [RuntimeInstance], deviceId: String) -> RuntimeInstance? {
-        runtimes.first { $0.provider == .opencode && $0.local?.deviceId == deviceId && $0.isSelectable }
-    }
-
     /// The providers already signed in on this computer, for the \"Connected\" mark on the list's rows.
     /// Another computer's sign-in does not count: each computer signs in on its own.
     static func connectedProviders(_ runtimes: [RuntimeInstance], deviceId: String) -> Set<RuntimeInstance.Provider> {
