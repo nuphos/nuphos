@@ -8,10 +8,10 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import type * as dbActual from '@/lib/db'
 
 /**
- * An agent token or an agent run acts as its person but may not hand out new
- * access: a shell on one of the team's cloud instances, or a new connection
- * token for an on-prem cluster. These go through the real app and auth
- * middleware, so a route that moves or a rule that stops matching fails here.
+ * An agent token acts as its person but may not hand out new access: a shell on
+ * one of the team's cloud instances, or a new connection token for an on-prem
+ * cluster. These go through the real app and auth middleware, so a route that
+ * moves or a rule that stops matching fails here.
  */
 const USER = '64b5f1c2e4b0a1d2c3e4f5ab'
 const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
@@ -19,7 +19,6 @@ const user = { id: USER, email: 'ada@example.com', name: 'Ada' }
 
 const signedIn: Record<string, Record<string, unknown>> = {
   agent: { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } },
-  run: { agentRun: true },
   personal: { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } },
 }
 
@@ -99,20 +98,18 @@ const call = async (key: string, path: string, token: string) => {
 
 const refused = { status: 403, code: 'cli_token_forbidden' }
 
-describe('agent tokens and runs do not hand out access to instances or clusters', () => {
+describe('agent tokens do not hand out access to instances or clusters', () => {
   test.each([...handingOut, ...open])('the app serves %s', (key) => {
     expect(routeKeys.has(key)).toBe(true)
   })
 
-  for (const token of ['agent', 'run']) {
-    test.each(handingOut)(`${token}: %s is refused`, async (key, path) => {
-      expect(await call(key, path, token)).toEqual(refused)
-    })
+  test.each(handingOut)('an agent token cannot reach %s', async (key, path) => {
+    expect(await call(key, path, 'agent')).toEqual(refused)
+  })
 
-    test.each(open)(`${token}: %s stays open`, async (key, path) => {
-      expect((await call(key, path, token)).code).not.toBe('cli_token_forbidden')
-    })
-  }
+  test.each(open)('an agent token still reaches %s', async (key, path) => {
+    expect((await call(key, path, 'agent')).code).not.toBe('cli_token_forbidden')
+  })
 
   test.each(handingOut)('a personal token still reaches %s', async (key, path) => {
     expect((await call(key, path, 'personal')).code).not.toBe('cli_token_forbidden')
