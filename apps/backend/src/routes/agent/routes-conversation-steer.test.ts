@@ -52,7 +52,7 @@ useSessionExecutionState({
     if (refuse) throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
     forwarded.push(steer.text)
 
-    return steer.text
+    return { text: steer.text }
   },
 })
 usePendingQueue({ listPendingUserMessages: async () => waiting })
