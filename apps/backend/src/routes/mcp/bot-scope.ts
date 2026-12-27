@@ -39,6 +39,13 @@ export async function botIsLive(botSessionId: string, userId: string, teamId?: s
 export const inBotScope = (botSessionId: string, session?: { parentSessionId?: string } | null) =>
   !session || session.parentSessionId === botSessionId
 
+/** How an event records an MCP caller: the client, and the CLI token it signed in with. */
+export const mcpEventData = ({ client, cliToken }: McpCallContext) => ({
+  via: 'mcp',
+  ...(client?.name ? { client: client.name } : {}),
+  ...(cliToken ? { cliTokenId: cliToken.principal.id } : {}),
+})
+
 export const FULL_ACCESS_REFUSED = 'Only its person changes Full Access, not a task or agent token.'
 
 /** An agent acting for its person: an agent token not bound to a Bot (see `botTools`). */
