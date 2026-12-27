@@ -1070,6 +1070,25 @@ describe('reading a channel', () => {
     expect(read.note).toContain('every post here, yours included, wakes all of them')
   })
 
+  test('a sealed post is quoted whole, and no wake preview shows its ciphertext', async () => {
+    const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+    await say(sealed)
+    expect(await replyQuote(await channel(), 'm1')).toEqual({
+      id: 'm1',
+      authorName: 'Owner',
+      text: sealed,
+    })
+    const notice = wakes.find((wake) => wake.sessionId === 'agent-b')!.message as never as {
+      metadata: MessageMetadata
+      renderedText: string
+    }
+    const [message] = (await withChannelPosts('agent-b', 'agent-b-owner', [notice])).messages
+
+    expect(message!.renderedText).toContain(sealed)
+    expect(message!.metadata.channelPost).toBeUndefined()
+  })
+
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
     await say(`deploy ${'x'.repeat(300)}`)
     const quote = await replyQuote(await channel(), 'm1')
