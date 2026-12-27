@@ -73,9 +73,25 @@ const cases: [string, (proxy: string) => Record<string, string>, string[]][] = [
   ],
   ['no proxy with NO_PROXY=*', (proxy) => ({ HTTPS_PROXY: proxy, NO_PROXY: '*' }), []],
   [
+    'no proxy with * in a NO_PROXY list',
+    (proxy) => ({ HTTPS_PROXY: proxy, NO_PROXY: 'example.com, *' }),
+    [],
+  ],
+  [
+    'no proxy for a host in NO_PROXY, when no_proxy is empty',
+    (proxy) => ({ HTTPS_PROXY: proxy, no_proxy: '', NO_PROXY: 'backend.invalid' }),
+    [],
+  ],
+  [
+    'ALL_PROXY before all_proxy',
+    (proxy) => ({ ALL_PROXY: proxy, all_proxy: 'http://proxy.invalid:3128' }),
+    ['backend.invalid:443'],
+  ],
+  ['no proxy with HTTP_PROXY alone', (proxy) => ({ HTTP_PROXY: proxy }), []],
+  [
     // The proxy stands in for the backend too: asked directly it sees a path, as a proxy a host.
     'no proxy for loopback, where its agents listen',
-    (proxy) => ({ HTTP_PROXY: proxy, NUPHOS_API_URL: proxy }),
+    (proxy) => ({ ALL_PROXY: proxy, NUPHOS_API_URL: proxy }),
     ['/auth/devices/join'],
   ],
   ['no proxy without a scheme', () => ({ HTTPS_PROXY: 'proxy.example.com:3128' }), []],
