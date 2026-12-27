@@ -52,7 +52,13 @@ final class ConnectedToolsUITests: XCTestCase {
 
         disconnect(2, in: app)
         XCTAssertTrue(app.staticTexts["Disconnect ChatGPT?"].waitForExistence(timeout: 5))
-        capture("Confirm disconnect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Anything the tool already created stays.'")).firstMatch.exists)
+        XCUIDevice.shared.appearance = .light
+        Thread.sleep(forTimeInterval: 2)
+        capture("Confirm disconnect light")
+        XCUIDevice.shared.appearance = .dark
+        Thread.sleep(forTimeInterval: 2)
+        capture("Confirm disconnect dark")
         app.buttons.matching(NSPredicate(format: "label == 'Disconnect'")).allElementsBoundByIndex.last!.tap()
         // The backend answers 404, which is what was asked for: no error, unlike the test below.
         // The offline list still names the tool when it is read again, so its row is not checked.

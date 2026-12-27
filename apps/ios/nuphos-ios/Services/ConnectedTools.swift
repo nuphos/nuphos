@@ -65,7 +65,7 @@ enum ConnectedTools {
         } else {
             String(localized: "Last used \(row.lastUsed). It has to sign in again before it can use your account. Your devices and other AI tools aren’t affected.")
         }
-        return effect + "\n\n" + String(localized: "Tasks it already started keep running, and webhooks it created stay.")
+        return effect + "\n\n" + String(localized: "Anything the tool already created stays.")
     }
 
     private static func name(_ tool: ConnectedTool) -> String {

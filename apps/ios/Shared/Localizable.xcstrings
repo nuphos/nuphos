@@ -5529,6 +5529,58 @@
         }
       }
     },
+    "Anything the tool already created stays." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que la herramienta ya creó se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce que l’outil a déjà créé est conservé."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua yang sudah dibuat alat ini tetap ada."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このツールがすでに作成したものは残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 도구가 이미 만든 항목은 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สิ่งที่เครื่องมือนี้สร้างไว้แล้วจะยังคงอยู่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个工具已创建的内容会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個工具已建立的內容會保留。"
+          }
+        }
+      }
+    },
     "AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer." : {
       "localizations" : {
         "es" : {
@@ -57502,58 +57554,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任務"
-          }
-        }
-      }
-    },
-    "Tasks it already started keep running, and webhooks it created stay." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las tareas que ya inició siguen en curso y los webhooks que creó se conservan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les tâches déjà lancées par cet outil se poursuivent et les webhooks qu’il a créés sont conservés."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tugas yang sudah dimulainya tetap berjalan, dan webhook yang dibuatnya tetap ada."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このツールがすでに開始したタスクは実行を続け、作成した Webhook も残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 도구가 이미 시작한 작업은 계속 실행되고, 만든 웹훅도 유지됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "งานที่เครื่องมือนี้เริ่มไว้แล้วจะทำงานต่อไป และเว็บฮุคที่สร้างไว้จะยังคงอยู่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已启动的任务会继续运行，创建的 Webhook 也会保留。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已啟動的任務會繼續執行，建立的 Webhook 也會保留。"
           }
         }
       }
