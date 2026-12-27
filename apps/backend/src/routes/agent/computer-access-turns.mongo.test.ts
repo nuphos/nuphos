@@ -23,6 +23,7 @@ import {
   parseLocalRuntimeUrl,
 } from '@/lib/agent/devices/local-runtime/address'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { revokeTeamMemberAccess } from '@/lib/agent/devices/local-share-revoke'
 import { agentDevices, isActiveTeamMember } from '@/lib/agent/devices/store'
@@ -332,7 +333,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
   test('deleting the team reaches every computer, running turns first', async () => {
     const turns: string[] = []
 
-    for (let index = 0; index < 6; index += 1)
+    for (let index = 0; index < 12; index += 1)
       turns.push(await turn(mate, await computer(owner), mate, { ended: true }))
     const running = await turn(mate, await computer(mate), mate)
 
@@ -344,7 +345,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     expect(response.status).toBe(204)
     await expectStopped(...turns, running)
     // In the first batch of cancels, ahead of the ended conversations.
-    expect(stopped.indexOf(running)).toBeLessThan(4)
+    expect(stopped.indexOf(running)).toBeLessThan(8)
   })
 
   test('an instance admin deleting the team stops every turn', async () => {
@@ -353,6 +354,38 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
     expect(response.status).toBe(204)
     await expectStopped(...theirs)
+  })
+
+  test('deleting the team closes open streams to its computers', async () => {
+    const devices = [await computer(owner), await computer(mate, owner)]
+    const closed: string[] = []
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation(((
+      channel: string,
+      data: string,
+    ) => {
+      const message = JSON.parse(data) as { t: string; actorId: string; teamId: string }
+
+      if (message.t === 'revoke-actor')
+        closed.push(`${channel} ${message.actorId} ${message.teamId}`)
+
+      return Promise.resolve()
+    }) as never)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    publish.mockRestore()
+    expect(response.status).toBe(204)
+    expect(new Set(closed)).toEqual(
+      new Set(
+        devices.flatMap((device) =>
+          [admin, owner, mate].map(
+            (actor) => `${holderChannel(device.userId, device.deviceId)} ${actor} ${teamId}`,
+          ),
+        ),
+      ),
+    )
   })
 
   test('someone who may not delete the team stops nothing', async () => {

@@ -8,6 +8,7 @@ import { logError } from '@/lib/observability'
 
 import { deviceOwner, revokeBoxStreams } from './box-access'
 import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
+import { listDevicesGrantedInTeam, listTeamBoxes } from './store'
 
 import type { AgentDevice } from './store'
 import type { AgentConversation } from '@/lib/agent/db/shared'
@@ -31,19 +32,25 @@ export async function revokeComputerUse(
 }
 
 /**
- * Ends every turn in a team about to be deleted, on anyone's computer. It runs first: a deleted
- * team's computers accept no one. Bounded, so a computer never holds up deletion.
+ * Ends every turn in a team about to be deleted, on anyone's computer, then the members' open
+ * streams to its computers. It runs first: a deleted team's computers accept no one. Bounded, so a
+ * computer never holds up deletion.
  */
 export async function stopTeamTurns(teamId: string): Promise<void> {
   const stop = async () => {
-    const [sender] = await getTeamMembers(teamId)
+    const members = (await getTeamMembers(teamId)).map((member) => member.id)
+    const sender = members[0]
 
     if (!sender) {
       logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
 
       return
     }
-    await cancelTurns({ teamId }, teamId, sender.id)
+    await cancelTurns({ teamId }, teamId, sender)
+    const boxes = await listTeamBoxes(teamId)
+    const granted = await listDevicesGrantedInTeam(teamId)
+
+    await revokeBoxStreams([...boxes, ...granted], members, teamId)
   }
 
   await Promise.race([
