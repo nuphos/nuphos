@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">刷新申请状态</string>
     <string name="profile_close">关闭</string>
     <string name="profile_devices_title">已登录设备</string>
-    <string name="profile_devices_intro">你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，然后开启双重验证，并确保你用来登录的邮箱或社交账号安全。</string>
+    <string name="profile_devices_intro">你的账号当前已登录的位置。如有不认识的设备，请将其退出登录，并确保你用来登录的邮箱或社交账号安全。如果双重验证尚未开启，也请将其开启。</string>
     <string name="profile_devices_sign_in_again_title">请重新登录以管理你的设备。</string>
     <string name="profile_devices_sign_in_again_body">此设备在设备管理功能推出前登录。</string>
     <string name="profile_sign_out_and_sign_in_again">退出并重新登录</string>

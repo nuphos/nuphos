@@ -14,11 +14,15 @@ export const handBackNotice = (tab: number) =>
   `The person left or closed the browser tab you showed them (tab ${String(tab)}), handing the browser back. ` +
   'List your tabs and read the page, if it is still open, to see what they did there, then continue the task. If you were not waiting on them there, end your turn without a reply.'
 
-/** Wakes the conversation with the notice, or queues it behind the turn that runs. */
+/**
+ * Wakes the conversation with the notice, or queues it behind the turn that runs.
+ * The turn runs as the person who handed the browser back.
+ */
 export async function wakeOnHandBack(
   conversation: AgentConversation,
   teamId: string,
   tab: number,
+  actorUserId: string,
 ): Promise<void> {
   const { startConversationTurn } = await import('./conversation-turn')
   const { run } = await startConversationTurn(
@@ -26,6 +30,7 @@ export async function wakeOnHandBack(
       userId: conversation.userId,
       teamId,
       targetSessionId: conversation.sessionId,
+      actorUserId,
       messageId: randomUUID(),
       locale: conversation.metadata?.locale ?? 'en-US',
     },

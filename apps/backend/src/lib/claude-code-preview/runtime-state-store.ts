@@ -54,19 +54,26 @@ return 1`
 const local = new Map<string, { snapshot: SessionExecutionState; expiresAt: number }>()
 
 // A snapshot is stored and listed whole, so a very large one slows Redis for
-// everyone. Named at most once per quiet period: a running turn pushes often.
+// everyone. Named at most once per quiet period, one that was cut on its own: a
+// running turn pushes often.
 const LARGE_SNAPSHOT_CHARS = 256 * 1024
 const LARGE_QUIET_MS = 10_000
-let largeLoggedAt = -Infinity
+const largeLoggedAt = new Map<boolean, number>()
 
 function serialized(snapshot: SessionExecutionState, conversationId: string): string {
   const json = JSON.stringify(snapshot)
+  const { cutFrom } = snapshot
+  const cut = cutFrom !== undefined
 
-  if (json.length > LARGE_SNAPSHOT_CHARS && performance.now() - largeLoggedAt >= LARGE_QUIET_MS) {
-    largeLoggedAt = performance.now()
+  if (
+    (cut || json.length > LARGE_SNAPSHOT_CHARS) &&
+    performance.now() - (largeLoggedAt.get(cut) ?? -Infinity) >= LARGE_QUIET_MS
+  ) {
+    largeLoggedAt.set(cut, performance.now())
     logEvent('warn', 'agent.runtime_state.large', {
       conversation_id: conversationId,
       bytes: Buffer.byteLength(json),
+      ...(cut ? { cut_from_chars: cutFrom } : {}),
     })
   }
 

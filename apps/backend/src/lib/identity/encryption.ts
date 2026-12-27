@@ -65,6 +65,11 @@ export const sealedFor = (conversationId: string, text: string) =>
  */
 export const SEALED_TEXT = /^(?:sealed-for:[\w-]+:)?(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
+/** `text` cut to `max`, unless it holds sealed text: a cut envelope opens on no device. */
+export function cutUnsealed(text: string, max: number): string {
+  return text.search(ENVELOPE_RUNS) < 0 ? text.slice(0, max) : text
+}
+
 /** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
 export function endsSealed(text: string): boolean {
   const last = text.lastIndexOf('e2e1.')

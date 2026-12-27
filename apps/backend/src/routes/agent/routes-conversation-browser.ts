@@ -25,7 +25,7 @@ agent.post('/conversations/:sessionId/browser/hand-back', async (c) => {
   const body = handBackBody.safeParse(await c.req.json().catch(() => null))
 
   if (!body.success) throw new AppError(400, 'invalid_request', 'A hand-back needs the tab id')
-  await wakeOnHandBack(conversation, conversation.teamId, body.data.tab)
+  await wakeOnHandBack(conversation, conversation.teamId, body.data.tab, c.get('userId'))
 
   return c.json({ ok: true })
 })

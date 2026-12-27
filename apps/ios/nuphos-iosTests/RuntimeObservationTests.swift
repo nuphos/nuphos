@@ -3,6 +3,27 @@ import Testing
 @testable import nuphos_ios
 
 struct RuntimeObservationTests {
+    /// The line under a chat for each of its agents, as the chat's listing and this device know it (#8194).
+    @Test static func aChatsAgentAtWork() throws {
+        func agent(_ state: String?) throws -> ChannelAgent {
+            let field = state.map { #","runtimeState":\#($0)"# } ?? ""
+            return try JSONDecoder().decode(ChannelAgent.self, from: Data(#"{"sessionId":"bot","title":"Design Critic","ownerId":"them"\#(field)}"#.utf8))
+        }
+        func own(_ json: String) -> RuntimeObservation { RuntimeObservation(snapshot: JSONValue.parse(json)!, observedAt: 100) }
+        let working = #"{"state":"active","schemaVersion":2,"phase":"working","channelIds":["chat-a"]}"#
+        // Someone else's Bot: this device cannot read its runtime, so the listing says it.
+        let listed = try agent(working)
+        #expect(listed.working(in: "chat-a", own: nil))
+        #expect(!listed.working(in: "chat-b", own: nil))
+        #expect(try !agent(nil).working(in: "chat-a", own: nil))
+        // The viewer's own reading wins either way: over a listing not read again yet, and with none.
+        #expect(!listed.working(in: "chat-a", own: own(#"{"state":"idle","schemaVersion":2,"phase":"idle"}"#)))
+        #expect(!listed.working(in: "chat-a", own: own(#"{"state":"active","schemaVersion":2,"phase":"working","channelIds":["chat-a"],"requests":[{"id":"q1","kind":"question"}]}"#)))
+        #expect(try agent(nil).working(in: "chat-a", own: own(working)))
+        // The turn starting or ending is a change of the chat's people, which is what redraws the line.
+        #expect(try listed != agent(nil))
+    }
+
     @Test static func run() throws {
         let oldUnread = ConversationUnread.forAccount("old-synthetic-token")
         oldUnread.receive(team: "shared", session: "same", activity: 9, read: 0, displayed: false)
