@@ -22,7 +22,11 @@ No authenticated connection IDs, runtime/model bindings, or extra fields are acc
 
 Preview stages bytes and does not create a Bot. Apply persists template ID/version/requirements on the owned Bot and always creates template schedules disabled, even when both the apply selection and the source routine request activation. Existing authorization, destination checks and archive limits remain in force. Unsupported schedules are reported through the existing warnings. When the Bot has a `greeting`, apply posts it once, in the Bot's name, as the first message of the Bot's private chat. A retried apply does not post it again. That message's metadata lists the Triggers the apply created as `createdTriggers: [{ id, name }]`, so a client can name and link them.
 
-Apply retries use the same batch's preallocated destination IDs. A deliberate new copy uses the existing `copyId` preview option; template ID/version are not a global uniqueness constraint. Grok Bot bundle behavior remains unchanged.
+Imported Bots start with Full Access off, whatever their source; the owner turns it on in the Bot.
+
+Preview refuses instructions or schedule prompts that name a file the bundle lacks (`400 missing_file_reference`) or that exceed 8,000 characters once file paths are filled in (`400 import_text_too_long`), so an accepted bundle has text that apply can use. When apply fails partway through a Bot or a chat, it removes the records that attempt created: the Bot, its skills, schedules, memories and private chat. Working files already delivered to the computer stay there, and a retry uses them again.
+
+Apply retries use the same batch's preallocated destination IDs. A deliberate new copy uses the existing `copyId` preview option; template ID/version are not a global uniqueness constraint. Grok Bot bundles are imported the same way.
 
 ## Bot export profile
 
