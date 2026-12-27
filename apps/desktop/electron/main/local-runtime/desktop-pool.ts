@@ -5,6 +5,7 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'
+import { connect } from 'node:net'
 import path from 'node:path'
 
 export type SessionDesktop = { display: number; sessionId: string }
@@ -15,6 +16,20 @@ const DISPLAY = 1000
 /** The record that `sessionId` uses this computer's desktop (desktop-session.mjs, mac-screen.ts). */
 export const sessionFile = (pool: string, sessionId: string) =>
   path.join(pool, `${encodeURIComponent(sessionId)}.session`)
+
+/** Whether a desktop's host takes connections on `socket`. */
+export function listening(socket: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = connect(socket)
+    const done = (on: boolean) => {
+      probe.destroy()
+      resolve(on)
+    }
+
+    probe.once('connect', () => done(true))
+    probe.once('error', () => done(false))
+  })
+}
 
 /** The desktop, once per session using it, as the wrapper lists them from its records. */
 export function listDesktops(wrapper: string, pool: string): SessionDesktop[] {

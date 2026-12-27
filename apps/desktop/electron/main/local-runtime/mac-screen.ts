@@ -25,7 +25,13 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync 
 import { connect } from 'node:net'
 import path from 'node:path'
 
-import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
+import {
+  listening,
+  onPath,
+  sessionFile,
+  watchDesktops,
+  withDesktopRequests,
+} from './desktop-pool.ts'
 import { RtcHost } from './rtc-host.ts'
 import { VncStream } from './vnc-stream.ts'
 import { WindowsScreen } from './windows-screen.ts'
@@ -110,19 +116,6 @@ export function macScreenStatus(pool: string, now = Date.now()) {
     desktopOpen: true,
     ownScreen: true,
   }
-}
-
-function listening(socket: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const probe = connect(socket)
-    const done = (on: boolean) => {
-      probe.destroy()
-      resolve(on)
-    }
-
-    probe.once('connect', () => done(true))
-    probe.once('error', () => done(false))
-  })
 }
 
 let host: ChildProcess | undefined
