@@ -9,6 +9,7 @@ import { mergeFindings } from './scan-merge'
 import { scanView, shortenBlanks, withoutHidden } from './scan-view'
 import { atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
 
+import type { SecretFinding } from './scan-merge'
 import type { ScanView } from './scan-view'
 
 /** How much shown text a scan needs back: a key's name and what stands between it and the value. */
@@ -236,7 +237,12 @@ function arrivingInView(text: string, view: ScanView): number {
  * `text` with its complete token shapes replaced, where more of it may follow. From `pending` on
  * it may be part of a key, so it is left as it is, to be scanned again with what comes next.
  */
-export function redactArrivingShapes(text: string): { text: string; pending: number } {
+export function redactArrivingShapes(text: string): {
+  text: string
+  pending: number
+  /** What was replaced, where it stands in the text as it came. */
+  keys: SecretFinding[]
+} {
   const view = scanView(text)
   const start = arrivingStart(text)
   // An invisible character may stand inside a key, or be all that parts it from a word.
@@ -254,7 +260,8 @@ export function redactArrivingShapes(text: string): { text: string; pending: num
   // What follows can decide where a key ends, and can also hide that one does.
   const complete = keys.filter(({ range: [, to] }) => to <= cut)
   const alone = cut < text.length ? findTokenShapesSync(before) : []
-  const shown = replaceFindings(before, mergeFindings([...complete, ...alone], []))
+  const replaced = mergeFindings([...complete, ...alone], [])
+  const shown = replaceFindings(before, replaced)
 
-  return { text: shown + text.slice(cut), pending: shown.length }
+  return { text: shown + text.slice(cut), pending: shown.length, keys: replaced }
 }

@@ -1,11 +1,10 @@
 import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
-import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { findTokenShapesSync, replaceFindings } from '@/lib/secrets/scan'
 import { withoutHidden } from '@/lib/secrets/scan-view'
 
-import { commonPrefix, textOwners } from './text-owners'
+import { commonPrefix } from './text-owners'
 
-import type { PreviewTextMetadata } from './preview-agent-update'
-import type { EmitText } from './text-owners'
+import type { SecretFinding } from '@/lib/secrets/scan-merge'
 
 // Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.
 const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
@@ -26,42 +25,59 @@ function readsAsWords(text: string, held: string): boolean {
   return end !== '' && end.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
 }
 
-/** Replaces the known key shapes in text that arrives in pieces, before they are sent. */
-export function streamedKeyShapes(emit: EmitText) {
-  const owners = textOwners(emit)
-  // The last characters already sent: a key's name, or its first letter, may be in them.
-  let sent = ''
-  let held = ''
-  let messageId: string | undefined
-  // Something else came after the last text, so the next piece starts afresh.
-  let interrupted = false
-  // Whether `sent` ends in words that were sent early, so only a key's random part joins them.
-  let early = false
+const redacted = (text: string) => replaceFindings(text, findTokenShapesSync(text))
+
+export type ReaderState = {
+  /** The last characters already sent: a key's name, or its first letter, may be in them. */
+  sent: string
+  held: string
+  /** Something else came after the last text, so the next piece starts afresh. */
+  interrupted: boolean
+  /** Whether `sent` ends in words that were sent early, so only a key's random part joins them. */
+  early: boolean
+  /** How much text there was. */
+  total: number
+}
+
+/** `late`: all of it was sent before the text came that tells it is a key. */
+export type FoundKey = SecretFinding & { late: boolean }
+
+const START: ReaderState = { sent: '', held: '', interrupted: false, early: false, total: 0 }
+
+/** Finds the known key shapes in text that arrives in pieces, and how far it can be shown. */
+export function keyShapeReader(from: ReaderState = START) {
+  let { sent, held, interrupted, early, total } = from
+  let found: FoundKey[] = []
 
   const forget = () => {
     sent = ''
     early = false
   }
+  /** Keeps what was found in `raw`, the end of the text, for whoever shows it. */
+  const keep = (raw: string, keys: SecretFinding[]) => {
+    const start = total - raw.length
+
+    for (const { kind, range } of keys)
+      found.push({
+        kind,
+        range: [start + range[0], start + range[1]],
+        late: range[1] <= sent.length,
+      })
+  }
   // A key without a digit is told from words by being complete.
-  const endsKey = (next: string) => !redactTokenShapesSync(sent + next).startsWith(sent)
+  const endsKey = (next: string) => !redacted(sent + next).startsWith(sent)
   const flush = () => {
     if (early && !endsKey(held)) forget()
-    early = false
     const raw = sent + held
-    const all = redactTokenShapesSync(raw)
-    const context = commonPrefix(sent, all)
-    const safe = held ? all.slice(context.length) : ''
 
-    if (all !== raw) owners.replace(safe.length, context !== sent)
+    if (held) keep(raw, findTokenShapesSync(raw))
     held = ''
-    sent = ''
-    owners.consume(safe)
+    forget()
   }
 
   /** Sends what is held as it is. What follows may still go on with it. */
   const showHeld = () => {
     sent = shownContext(sent + held)
-    owners.consume(held)
     held = ''
   }
 
@@ -71,7 +87,7 @@ export function streamedKeyShapes(emit: EmitText) {
     interrupted = true
     const text = sent + held
 
-    if (readsAsWords(text, held) && redactTokenShapesSync(text) === text) {
+    if (readsAsWords(text, held) && redacted(text) === text) {
       showHeld()
       early = true
     } else if (early && NEW_WORD.test(held) && !endsKey(held)) flush()
@@ -93,17 +109,17 @@ export function streamedKeyShapes(emit: EmitText) {
   return {
     flush,
     boundary,
-    push(text: string, metadata?: PreviewTextMetadata) {
-      if (!text) return
-      if (metadata?.messageId !== messageId) boundary()
+    release: showHeld,
+    /** What comes before `text` ends here, unless `text` goes on with it. */
+    begin(text: string) {
       // The end of one message says nothing about where a word in the next one begins.
       // Invisible characters alone do not begin it.
-      if (interrupted && withoutHidden(text)) {
-        if (!shapeGoesOn(sent + held, text)) flush()
-        interrupted = false
-      }
-      messageId = metadata?.messageId
-      owners.add(text.length, metadata)
+      if (!interrupted || !withoutHidden(text)) return
+      if (!shapeGoesOn(sent + held, text)) flush()
+      interrupted = false
+    },
+    push(text: string) {
+      total += text.length
       if (early && undecided(held + text)) {
         held += text
         if (held.length > UNDECIDED_RAW_CHARS) showHeld()
@@ -112,18 +128,37 @@ export function streamedKeyShapes(emit: EmitText) {
       }
 
       const raw = sent + held + text
-      const { text: all, pending } = redactArrivingShapes(raw)
+      const { text: all, pending, keys } = redactArrivingShapes(raw)
       // Shorter than `sent` when a key that began in it was just replaced.
       const context = commonPrefix(sent, all)
       const fresh = all.slice(context.length)
       const cut = Math.max(0, pending - context.length)
 
-      if (all !== raw) owners.replace(fresh.length, context !== sent)
+      keep(raw, keys)
       held = fresh.slice(cut)
-      if (cut > 0) {
-        owners.consume(fresh.slice(0, cut))
+      if (cut > 0)
         sent = shownContext(context + fresh.slice(0, cut), raw.slice(0, raw.length - held.length))
-      }
     },
+    /** The keys found since the last call, where they stand in the whole text. */
+    take(): FoundKey[] {
+      const keys = found
+
+      found = []
+
+      return keys
+    },
+    total: () => total,
+    /** How much of the text can be shown, with its keys replaced. */
+    decided: () => total - held.length,
+    state: (): ReaderState => ({ sent, held, interrupted, early, total }),
   }
 }
+
+/** Whether readers in these states decide the same about all text that follows. */
+export const readsOnAlike = (one: ReaderState, other: ReaderState) =>
+  one.sent === other.sent &&
+  one.held === other.held &&
+  one.interrupted === other.interrupted &&
+  one.early === other.early
+
+export type KeyShapeReader = ReturnType<typeof keyShapeReader>

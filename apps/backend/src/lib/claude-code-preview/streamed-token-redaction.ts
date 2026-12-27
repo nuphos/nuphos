@@ -1,6 +1,7 @@
 import { endsSealed, isEnvelope } from '@/lib/identity/encryption'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
+import { failClosed } from './fail-closed-text'
 import { previewTextMetadata } from './preview-text-metadata'
 import {
   afterLastToken,
@@ -9,10 +10,11 @@ import {
   redactLastTokens,
   redactSignedTokens,
 } from './signed-token-redaction'
-import { streamedKeyShapes } from './streamed-key-shapes'
+import { streamedKeyShapes } from './streamed-keys'
 import { createTerminalOutputRedactor } from './terminal-output'
 import { commonPrefix, textOwners } from './text-owners'
 
+import type { TextStream } from './fail-closed-text'
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
 import type { TerminalOutputRedactor } from './terminal-output'
@@ -156,23 +158,25 @@ function heldBack(emit: EmitText) {
 }
 
 /** Signed tokens first, so each keeps its own marker, then every other known key shape. */
-function withoutKeys(emit: EmitText) {
+const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
+
+function checkedForKeys(emit: EmitText): TextStream {
   const shapes = streamedKeyShapes(emit)
   const signed = heldBack((text, metadata) => {
     shapes.push(text, metadata)
   })
 
   return {
-    push: (text: string, metadata?: PreviewTextMetadata) => {
+    push: (text, metadata) => {
       signed.push(text, metadata)
     },
     boundary: () => {
       signed.boundary()
       shapes.boundary()
     },
-    flush: () => {
+    flush: (goesOn) => {
       signed.flush()
-      shapes.flush()
+      shapes.flush(goesOn)
     },
   }
 }
@@ -237,13 +241,13 @@ export function redactStreamedUpdates(
       if (update.kind === 'text') {
         thought.boundary()
         if (sealed() && isEnvelope(update.text)) {
-          text.flush()
+          text.flush(true)
           handler(update)
         } else text.push(update.text, previewTextMetadata(update))
       } else if (update.kind === 'agent' && update.update.kind === 'thought') {
         text.boundary()
         if (sealed() && isEnvelope(update.update.text)) {
-          thought.flush()
+          thought.flush(true)
           handler(update)
         } else thought.push(update.update.text)
       } else if (update.kind === 'agent' && update.update.kind === 'tool') {
@@ -251,24 +255,21 @@ export function redactStreamedUpdates(
         thought.boundary()
         const { terminalOutput, ...rest } = update.update
         const finished = rest.status === 'completed' || rest.status === 'failed'
+        // Before the rest is checked: that may throw, and the next piece is read as going on from this one.
+        const safe =
+          terminalOutput && !finished
+            ? terminals.redact(rest.toolCallId, terminalOutput)
+            : undefined
         const redactedTool = redactTokenShapesIn(rest, sealed())
 
-        if (finished) {
-          terminals.finish(rest.toolCallId)
-          handler({ kind: 'agent', update: redactedTool })
-        } else if (!allowPlaintextTerminal()) {
-          if (terminalOutput) terminals.redact(rest.toolCallId, terminalOutput)
-          handler({ kind: 'agent', update: redactedTool })
-        } else if (terminalOutput) {
-          const safe = terminals.redact(rest.toolCallId, terminalOutput)
-
-          handler({
-            kind: 'agent',
-            update: safe ? { ...redactedTool, terminalOutput: safe } : redactedTool,
-          })
-        } else {
-          handler({ kind: 'agent', update: redactedTool })
-        }
+        if (finished) terminals.finish(rest.toolCallId)
+        handler({
+          kind: 'agent',
+          update:
+            safe && allowPlaintextTerminal()
+              ? { ...redactedTool, terminalOutput: safe }
+              : redactedTool,
+        })
       } else {
         if (turnEnds(update)) flush()
         text.boundary()
