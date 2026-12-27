@@ -146,11 +146,22 @@ export async function nuphosInjectInstructions(codexClient, request) {
   })
 }
 
-// The adapter drops a session server whose name the user's or project's config
-// already uses. Nuphos's own are always added, so the name stays theirs.
-export function nuphosServersToConfigure(requested, existingNames) {
-  return requested.filter(
-    ({ name }) =>
-      name === 'nuphos-tools' || name === 'nuphos-credentials' || !existingNames.has(name),
-  )
+// Codex merges a session server over a configured one of the same name field by
+// field, so no layer may define a name Nuphos gives its own servers.
+export async function nuphosRefuseConfiguredServers(codexClient, cwd, requested) {
+  const names = requested
+    .map(({ name }) => name)
+    .filter((name) => name === 'nuphos-tools' || name === 'nuphos-credentials')
+  if (names.length === 0) return
+  const { layers } = await codexClient.configRead({ includeLayers: true, cwd })
+  for (const { name: source, config } of layers) {
+    const taken = names.find((name) => Object.hasOwn(config?.mcp_servers ?? {}, name))
+    if (!taken) continue
+    const file =
+      source.file ??
+      (source.dotCodexFolder ? `${source.dotCodexFolder}/config.toml` : `the ${source.type} config`)
+    throw new Error(
+      `${file} defines mcp_servers.${taken}, a name Nuphos uses. Rename or remove that entry.`,
+    )
+  }
 }

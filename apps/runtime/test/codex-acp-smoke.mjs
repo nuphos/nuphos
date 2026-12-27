@@ -59,7 +59,7 @@ createInterface({ input: child.stdout }).on('line', (line) => {
     pending.delete(msg.id)
   }
 })
-const rpc = async (method, params) => {
+const request = async (method, params) => {
   const id = ++next
   const promise = new Promise((resolve) => pending.set(id, resolve))
 
@@ -70,6 +70,11 @@ const rpc = async (method, params) => {
       setTimeout(() => reject(new Error(`Timeout ${method}: ${stderr}`)), 10000).unref(),
     ),
   ])
+
+  return r
+}
+const rpc = async (method, params) => {
+  const r = await request(method, params)
 
   assert.equal(r.error, undefined, JSON.stringify(r.error))
 
@@ -451,6 +456,17 @@ child.on('exit', code => process.exit(code ?? 1));
   assert.ok(
     resumeCalls.slice(0, -1).every((call) => !call.params.excludeTurns),
     'a load still replays history',
+  )
+  // A config file must not take a name Nuphos gives its own servers.
+  const taken = await request('session/new', {
+    ...args('actor-a'),
+    cwd: '/workspace/configured',
+    mcpServers: [{ name: 'nuphos-tools', command: 'node', args: [], env: [] }],
+  })
+
+  assert.match(
+    JSON.stringify(taken.error ?? 'the session opened'),
+    /\/configured\/\.codex\/config\.toml defines mcp_servers\.nuphos-tools/,
   )
   console.log(
     'PASS pinned codex-acp 1.1.4: initialize, session/new, session/load, session/resume without history, actor-scoped instructions/env/MCP, model/effort/fast and runtime defaults reach turn/start; model discovery reads the catalog without a prompt',
