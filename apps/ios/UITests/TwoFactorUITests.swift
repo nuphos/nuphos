@@ -126,7 +126,7 @@ final class TwoFactorUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Turn off"].waitForExistence(timeout: 5))
         capture("Two-factor on")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        tapRow("Signed-in devices", in: app)
+        tapRow("Devices & AI tools", in: app)
         XCTAssertTrue(app.navigationBars["Confirm it’s you"].waitForExistence(timeout: 5))
         capture("Step-up prompt")
         // A recovery code does not come from the authenticator app, so the prompt says so.

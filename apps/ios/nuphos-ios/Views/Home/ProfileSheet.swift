@@ -87,7 +87,7 @@ struct ProfileSheet: View {
                             dismiss()
                             session.signOut()
                         }
-                    } label: { Label("Signed-in devices", systemImage: "laptopcomputer.and.iphone") }
+                    } label: { Label("Devices & AI tools", systemImage: "laptopcomputer.and.iphone") }
                     NavigationLink { twoFactor } label: { Label("Two-factor authentication", systemImage: "lock.shield") }
                     if let token = session.token, let user = session.user {
                         NavigationLink { VaultView(token: token, userId: user.id) } label: { Label("Vault", systemImage: "key") }

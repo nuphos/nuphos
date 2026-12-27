@@ -1,0 +1,172 @@
+{
+  "GET /auth/me": {
+    "status": 200,
+    "body": {
+      "id": "demo-alex",
+      "name": "Alex Chen",
+      "email": "alex@example.com",
+      "username": "alex",
+      "avatarURL": ""
+    }
+  },
+  "GET /auth/ai-consent": {
+    "status": 200,
+    "body": {
+      "version": "2026-11-23",
+      "accepted": true
+    }
+  },
+  "GET /auth/social/login": {
+    "status": 200,
+    "headers": {
+      "X-Nuphos-Social-Providers": "google,apple"
+    },
+    "body": {}
+  },
+  "POST /auth/email/request-code": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "POST /auth/email/verify-code": {
+    "status": 200,
+    "body": {
+      "token": "synthetic-alex-session",
+      "user": {
+        "id": "demo-alex",
+        "name": "Alex Chen",
+        "email": "alex@example.com",
+        "username": "alex",
+        "avatarURL": ""
+      }
+    }
+  },
+  "GET /teams": {
+    "status": 200,
+    "body": {
+      "teams": [
+        {
+          "id": "111111111111111111111111",
+          "name": "Example Studio",
+          "role": "ADMINISTRATOR",
+          "isOwner": true
+        },
+        {
+          "id": "222222222222222222222222",
+          "name": "Personal",
+          "role": "ADMINISTRATOR",
+          "isOwner": true
+        }
+      ]
+    }
+  },
+  "GET /teams/discoverable": {
+    "status": 200,
+    "body": {
+      "teams": []
+    }
+  },
+  "GET /agent/conversations": {
+    "status": 200,
+    "body": {
+      "conversations": [],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  "GET /agent/conversations?kind=channel": {
+    "status": 200,
+    "body": {
+      "conversations": [],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  "GET /auth/sessions": {
+    "status": 200,
+    "body": {
+      "sessions": [
+        {
+          "id": "here",
+          "current": true,
+          "createdAt": "2026-10-01T09:00:00.000Z",
+          "lastUsedAt": "2026-10-26T09:00:00.000Z",
+          "ip": "192.0.2.10",
+          "city": "Taipei",
+          "country": "TW",
+          "client": "nuphos-ios/1.0.0",
+          "userAgent": null
+        },
+        {
+          "id": "desk",
+          "current": false,
+          "createdAt": "2026-10-01T09:00:00.000Z",
+          "lastUsedAt": "2026-10-25T09:00:00.000Z",
+          "ip": "192.0.2.10",
+          "city": "Taipei",
+          "country": "TW",
+          "client": "nuphos-desktop/1.0.0",
+          "userAgent": null
+        }
+      ]
+    }
+  },
+  "GET /auth/mcp-connections": {
+    "status": 200,
+    "body": {
+      "connections": [
+        {
+          "id": "claude-1",
+          "name": "Claude Code",
+          "local": true,
+          "host": null,
+          "connectedAt": "2026-10-20T02:10:00.000Z",
+          "lastUsedAt": "2026-10-26T09:00:00.000Z"
+        },
+        {
+          "id": "claude-2",
+          "name": "Claude Code",
+          "local": true,
+          "host": null,
+          "connectedAt": "2026-10-20T06:45:00.000Z",
+          "lastUsedAt": "2026-10-24T09:00:00.000Z"
+        },
+        {
+          "id": "web",
+          "name": "ChatGPT",
+          "local": false,
+          "host": "chatgpt.com",
+          "connectedAt": "2026-10-12T09:00:00.000Z",
+          "lastUsedAt": "2026-10-23T09:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "name": "Cursor",
+          "local": true,
+          "host": null,
+          "connectedAt": null,
+          "lastUsedAt": "2026-10-20T09:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "DELETE /auth/mcp-connections/web": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Not found"
+      }
+    }
+  },
+  "DELETE /auth/mcp-connections/claude-1": {
+    "status": 500,
+    "body": {
+      "error": {
+        "code": "internal_error",
+        "message": "Something went wrong"
+      }
+    }
+  }
+}

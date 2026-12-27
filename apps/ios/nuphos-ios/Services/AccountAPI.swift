@@ -80,6 +80,25 @@ enum AccountAPI {
         return result.revoked
     }
 
+    /// `GET /auth/mcp-connections`: the AI tools connected over MCP. Nil from a
+    /// backend without the list.
+    static func connectedTools(token: String) async throws -> [ConnectedTool]? {
+        struct Envelope: Decodable { let connections: [ConnectedTool] }
+        do {
+            let envelope: Envelope = try await request("mcp-connections", token: token)
+            return envelope.connections
+        } catch NuphosAPI.Failure.http(404, _) {
+            return nil
+        }
+    }
+
+    /// A connection that already ended counts as disconnected.
+    static func disconnectTool(id: String, token: String) async throws {
+        do {
+            let _: Empty = try await request("mcp-connections/\(id)", method: "DELETE", token: token)
+        } catch NuphosAPI.Failure.http(404, _) {}
+    }
+
     // MARK: Two-factor authentication (Settings → Two-factor authentication)
 
     struct Passkey: Decodable, Equatable, Identifiable { let id: String; let name: String; let createdAt: String }
