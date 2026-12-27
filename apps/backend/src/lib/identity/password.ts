@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { consumeLocal, consumeQuota } from '@/lib/download-handoff-rate-limit'
 import { verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
+import { signInTime } from '@/lib/identity/auth'
 import { revokeAllCliTokens } from '@/lib/identity/cli-tokens'
 import { revokeAllUserSessions } from '@/lib/identity/sessions'
 import { mapUser, users } from '@/lib/identity/shared'
@@ -106,8 +107,9 @@ async function admit(email: string, ip: string | undefined) {
 /** The HTTP entry point: take the body and the client IP straight off the request. */
 export async function signInFromRequest(c: Context) {
   const input: unknown = await c.req.json().catch(() => null)
+  const signedInAt = signInTime()
 
-  return signInWithPassword(input, clientIp(c))
+  return { user: await signInWithPassword(input, clientIp(c)), signedInAt }
 }
 
 export async function signInWithPassword(input: unknown, ip?: string) {
