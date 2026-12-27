@@ -10,10 +10,12 @@ import {
   redactSignedTokens,
 } from './signed-token-redaction'
 import { streamedKeyShapes } from './streamed-key-shapes'
+import { createTerminalOutputRedactor } from './terminal-output'
 import { commonPrefix, textOwners } from './text-owners'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
+import type { TerminalOutputRedactor } from './terminal-output'
 import type { EmitText } from './text-owners'
 
 // How a token this backend signs begins. Every JWT starts `eyJ`; an ES256 one, signed with
@@ -191,17 +193,33 @@ const turnEnds = (update: OpenAbSessionUpdate) =>
   update.kind === 'interrupted' ||
   (update.kind === 'status' && update.status !== 'active')
 
+const sessionTerminalRedactors = new WeakMap<object, TerminalOutputRedactor>()
+
+/** Shared per-session terminal redactor so prompt and autonomous updates share stream state. */
+export function sessionTerminalRedactor(session: object): TerminalOutputRedactor {
+  let redactor = sessionTerminalRedactors.get(session)
+
+  if (!redactor) {
+    redactor = createTerminalOutputRedactor(withoutKeys)
+    sessionTerminalRedactors.set(session, redactor)
+  }
+
+  return redactor
+}
+
 /**
  * Wraps a session-update handler so streamed agent text and thoughts never
  * carry a backend token or a known key shape, even one split across chunks.
  * Only text that may begin one is held, and it stays held across other updates
  * until it resolves, the turn ends, or flush() is called. While `sealed` says the
  * team is end-to-end encrypted, a piece that is nothing but ciphertext goes out as
- * it came.
+ * it came, and plaintext live terminal output is never emitted.
  */
 export function redactStreamedUpdates(
   handler: (update: OpenAbSessionUpdate) => void,
   sealed: () => boolean = () => false,
+  allowPlaintextTerminal: () => boolean = () => !sealed(),
+  terminals: TerminalOutputRedactor = createTerminalOutputRedactor(withoutKeys),
 ) {
   const text = withoutKeys((value, metadata) => {
     handler({ kind: 'text', text: value, ...metadata })
@@ -228,6 +246,29 @@ export function redactStreamedUpdates(
           thought.flush()
           handler(update)
         } else thought.push(update.update.text)
+      } else if (update.kind === 'agent' && update.update.kind === 'tool') {
+        text.boundary()
+        thought.boundary()
+        const { terminalOutput, ...rest } = update.update
+        const finished = rest.status === 'completed' || rest.status === 'failed'
+        const redactedTool = redactTokenShapesIn(rest, sealed())
+
+        if (finished) {
+          terminals.finish(rest.toolCallId)
+          handler({ kind: 'agent', update: redactedTool })
+        } else if (!allowPlaintextTerminal()) {
+          if (terminalOutput) terminals.redact(rest.toolCallId, terminalOutput)
+          handler({ kind: 'agent', update: redactedTool })
+        } else if (terminalOutput) {
+          const safe = terminals.redact(rest.toolCallId, terminalOutput)
+
+          handler({
+            kind: 'agent',
+            update: safe ? { ...redactedTool, terminalOutput: safe } : redactedTool,
+          })
+        } else {
+          handler({ kind: 'agent', update: redactedTool })
+        }
       } else {
         if (turnEnds(update)) flush()
         text.boundary()

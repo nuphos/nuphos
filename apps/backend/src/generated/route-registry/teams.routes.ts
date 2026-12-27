@@ -10,6 +10,7 @@ export const teamsRoutes = {
   'teams.update': { method: 'patch', path: "/teams/:teamId" },
   'teams.agentActivity.list': { method: 'get', path: "/teams/:teamId/agent-activity" },
   'teams.agentChanges.list': { method: 'get', path: "/teams/:teamId/agent-changes" },
+  'teams.agentMemory.put': { method: 'put', path: "/teams/:teamId/agent-memory" },
   'teams.agentReminders.list': { method: 'get', path: "/teams/:teamId/agent-reminders" },
   'teams.agentReminders.create': { method: 'post', path: "/teams/:teamId/agent-reminders" },
   'teams.agentReminders.delete': { method: 'delete', path: "/teams/:teamId/agent-reminders/:reminderId" },

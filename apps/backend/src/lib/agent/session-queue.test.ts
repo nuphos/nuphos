@@ -1256,6 +1256,41 @@ test('a queued turn that reaches a replica as it starts draining goes back to th
   }
 })
 
+test('tries that found the agent host away do not count as a runtime refusing', async () => {
+  // A host restart: the answer's turn finds it away three times, then finds it back
+  // and still loading the session, once.
+  const errors = [
+    ...Array.from({ length: 3 }, () => new AppError(409, 'runtime_offline', 'Offline')),
+    refusal('Loading the session…'),
+  ]
+
+  installQueuedTurnStarter(null)
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      const error = errors.shift()
+
+      if (error) throw error
+
+      return { status: 'completed' }
+    },
+  })
+  try {
+    await enqueuePendingUserMessage(OWNER, REFUSED, agent('answer'))
+    for (let tries = 0; tries < 4; tries++) await startQueuedTurn(OWNER, REFUSED)
+
+    expect((await listPendingUserMessages(OWNER, REFUSED))[0]?.retryAfter).toBeUndefined()
+    // The next retry runs it.
+    await startQueuedTurn(OWNER, REFUSED)
+    expect(runs).toHaveLength(5)
+    expect(await listPendingUserMessages(OWNER, REFUSED)).toEqual([])
+  } finally {
+    await clearPendingUserMessages(OWNER, REFUSED)
+  }
+})
+
 test('a queued turn refused again and again waits minutes, on every replica, before rereading its history', async () => {
   installQueuedTurnStarter(startQueuedTurn)
   installTurnRunner({
