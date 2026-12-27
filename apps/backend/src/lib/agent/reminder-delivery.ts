@@ -1,5 +1,6 @@
 import { logError, logEvent } from '@/lib/observability'
 import { notifyNudge } from '@/lib/push/notify'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import { noticeFailedReminders } from './reminder-notice'
 import { dispatchTask, markUnconfirmedTasks } from './reminder-task'
@@ -31,7 +32,7 @@ export async function ackReminder(
 
   if (!acked) return false
   logEvent('info', 'agent.reminder.delivered', { reminder_id: id.toHexString() })
-  await pushOwner(notify, acked, 'Reminder', acked.text)
+  await pushOwner(notify, acked, 'Reminder', await shownText(acked.text))
 
   return true
 }

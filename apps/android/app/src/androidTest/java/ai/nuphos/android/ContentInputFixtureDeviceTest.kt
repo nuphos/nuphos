@@ -271,6 +271,14 @@ class ContentInputFixtureDeviceTest {
         } finally { instrumentation.removeMonitor(monitor) }
     }
 
+    @Test fun openingAFixtureAgainDoesNotTouchTheFileAlreadyOpen() {
+        fun open() = requireNotNull(context.contentResolver.openFileDescriptor(uri("image.png"), "r"))
+        open().use { first -> open().use { second ->
+            assertNotEquals("Both opens share one file, so the second rewrote what the first is reading",
+                android.system.Os.fstat(first.fileDescriptor).st_ino, android.system.Os.fstat(second.fileDescriptor).st_ino)
+        } }
+    }
+
     @Test fun pastedPngUsesExistingImageConversion() {
         render()
         paste(clip("image.png"))

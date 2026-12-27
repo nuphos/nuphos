@@ -33,6 +33,8 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
       path.join(home, '.grok', 'bin'),
       // Antigravity's own installer (antigravity.google/cli/install.ps1), which leaves PATH alone.
       path.join(localAppData, 'agy', 'bin'),
+      // Oh My Pi's own installer (omp.sh/install.ps1).
+      path.join(localAppData, 'omp'),
       path.join(appData, 'npm'),
       ...bunBinDirs(home, env),
       path.join(localAppData, 'Microsoft', 'WinGet', 'Links'),
@@ -198,7 +200,10 @@ export function findAgentCli(provider: LocalAgentProvider, env: NodeJS.ProcessEn
   const dirs = [
     ...(envValue(env, 'PATH') ?? '').split(path.delimiter).filter(Boolean),
     ...fallbackDirs(home, env),
-  ]
+    // Claude Code is no Store app: a claude.exe among their aliases is an older Claude Desktop.
+  ].filter(
+    (dir) => provider !== 'claude-code' || path.basename(dir).toLowerCase() !== 'windowsapps',
+  )
   const command = CLI_NAME[provider] ?? provider
   const names = process.platform === 'win32' ? [`${command}.exe`, `${command}.cmd`] : [command]
 

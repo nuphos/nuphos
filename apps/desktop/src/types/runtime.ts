@@ -12,6 +12,7 @@ export const AGENT_PROVIDERS = [
   'codebuddy',
   'minimax',
   'copilot',
+  'omp',
   'custom',
 ] as const
 
@@ -34,6 +35,7 @@ export const AGENT_PROVIDER: Record<
   codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
   minimax: { label: 'MiniMax Code', account: 'MiniMax', preview: true },
   copilot: { label: 'GitHub Copilot', account: 'GitHub', preview: true },
+  omp: { label: 'Oh My Pi', account: 'a model provider', preview: true },
   custom: { label: 'Custom ACP', account: 'its own tools', preview: true },
 }
 

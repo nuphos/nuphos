@@ -12,7 +12,7 @@ import type { VaultDevice } from '../../types/vault'
 
 export const vaultCard = 'rounded-lg border border-line-control/70 bg-surface px-4 py-3'
 
-const badge =
+export const badge =
   'shrink-0 rounded bg-state-selected px-1.5 py-0.5 text-[11px] font-normal text-secondary'
 
 type Action = { device: VaultDevice; action: 'approve' | 'remove' }

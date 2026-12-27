@@ -135,6 +135,21 @@ export function handlePreviewToolUpdate(
   // recorded the step, so attribution is merged even when the fields above are
   // unchanged.
   if (update.parentToolUseId || update.subagent) log.attribute(update.toolCallId, attribution)
+  if (
+    update.terminalOutput?.data &&
+    !hidden &&
+    update.status !== 'completed' &&
+    update.status !== 'failed'
+  ) {
+    emit({
+      type: 'tool-output-delta',
+      toolCallId: update.toolCallId,
+      toolName: displayName,
+      stream: 'stdout',
+      delta: update.terminalOutput.data,
+      ...(update.terminalOutput.mode === 'replace' ? { replace: true } : {}),
+    })
+  }
   if (update.status === 'completed') {
     const output = result
       ? runtimeToolOutput(result)
