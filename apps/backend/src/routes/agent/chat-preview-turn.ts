@@ -44,6 +44,7 @@ import { appendAgentRunError, appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
 
 import type { PreviewChatTurnArgs, TurnEnd } from './chat-preview-run'
+import type { PreviewToolStreamUpdate } from './chat-preview-tool-update'
 import type { PreviewDecision } from '@/lib/claude-code-preview/decision-waiter'
 import type { OpenAbPermissionHandler } from '@/lib/claude-code-preview/openab-acp-session'
 import type { UIMessage } from 'ai'
@@ -108,7 +109,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     },
   })
 
-  const handleTool = (update: Parameters<typeof handlePreviewToolUpdate>[2]) => {
+  const handleTool = (update: PreviewToolStreamUpdate) => {
     handlePreviewToolUpdate(state.emit, toolLog, update)
     if (toolLog.list().some((step) => step.toolCallId === update.toolCallId)) {
       orderedParts.appendTool(update.toolCallId)

@@ -142,9 +142,15 @@ function normalizeUpdate(payload: Record<string, unknown>): OpenAbSessionUpdate 
   if (kind === 'tool_call' || kind === 'tool_call_update') {
     const toolCallId = payload.toolCallId
 
-    return typeof toolCallId === 'string' && toolCallId
-      ? { kind: 'agent', update: parseToolUpdate(toolCallId, payload) }
-      : null
+    if (typeof toolCallId !== 'string' || !toolCallId) return null
+    const delta = runningTerminalOutput(payload)
+
+    return {
+      kind: 'agent',
+      update: delta
+        ? { kind: 'tool-output', toolCallId, delta }
+        : parseToolUpdate(toolCallId, payload),
+    }
   }
   if (kind === 'session_info_update') {
     const timing = parseTurnTiming(payload._meta)
@@ -270,4 +276,16 @@ export function routeOpenAbSessionUpdate(args: {
     },
     cancelledSessions: args.cancelledSessions,
   })
+}
+
+/**
+ * The next piece of a running command's output, on an update that carries nothing
+ * else. One with a status is the call's result and stays a tool update.
+ */
+function runningTerminalOutput(payload: Record<string, unknown>): string {
+  if (payload.sessionUpdate !== 'tool_call_update' || payload.status) return ''
+  const data = (payload._meta as { terminal_output?: { data?: unknown } } | undefined)
+    ?.terminal_output?.data
+
+  return typeof data === 'string' ? data : ''
 }

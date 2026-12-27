@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { usePaneId } from '../../../app/workspace/WorkspacePaneContext'
 import { t } from '../../../i18n'
+import { useLiveOutput } from '../../../lib/agentLiveOutput'
 import { useAgentRuntimeStates } from '../../../lib/agentRuntimeStates'
 import { setChatSummaryOpen, useChatSummaryDocked } from '../../../lib/chatSummaryPanel'
 import { shellsFromRuntimeState } from '../panel/shells'
@@ -148,7 +149,8 @@ function SummaryBody({
   const subAgents = subAgentsOf(threads, runtimeStates)
   const triggerHome = summaryTriggerHome(sessionId, conversation)
   const changes = changesOf(conversation?.linkedResources ?? [])
-  const background = shellsFromRuntimeState(runtimeStates.get(sessionId))
+  const liveOutput = useLiveOutput()
+  const background = shellsFromRuntimeState(runtimeStates.get(sessionId), liveOutput)
   const { floating, style } = useSummaryPlacement(frameRef, selected !== null, docked)
 
   useDismissOutside(rootRef, dismiss, floating && !closing, popover)

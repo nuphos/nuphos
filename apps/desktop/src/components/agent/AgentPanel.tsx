@@ -4,7 +4,9 @@
 // without threading a callback through every render layer. Null outside the
 // page variant (no side-pane slot -> no entry point).
 
-import { memo, useLayoutEffect, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useState } from 'react'
+
+import { publishLiveOutput } from '../../lib/agentLiveOutput'
 
 import { SlashCommandsContext } from './panel/composerSlashCommands'
 import { HOME_TAB_ID } from './panel/model'
@@ -216,6 +218,11 @@ export const AgentPanel = memo(function AgentPanel({
   const acc11 = { ...acc10, ...useEndOfStream(acc10) }
 
   useAgentEventStream(acc11)
+  const { tabs } = acc11
+
+  useEffect(() => {
+    for (const tab of tabs) publishLiveOutput(tab.messages)
+  }, [tabs])
   const acc12 = { ...acc11, ...useTurnDispatch(acc11) }
 
   const acc13 = { ...acc12, ...useAuthorizationFlows(acc12) }

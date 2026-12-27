@@ -209,9 +209,27 @@ export function redactStreamedUpdates(
   const thought = withoutKeys((value) => {
     handler({ kind: 'agent', update: { kind: 'thought', text: value } })
   })
+  // What each running command printed, held like text: a key can be split across its pieces.
+  const outputs = new Map<string, ReturnType<typeof withoutKeys>>()
+  const output = (toolCallId: string) => {
+    const stream =
+      outputs.get(toolCallId) ??
+      withoutKeys((delta) => {
+        handler({ kind: 'agent', update: { kind: 'tool-output', toolCallId, delta } })
+      })
+
+    outputs.set(toolCallId, stream)
+
+    return stream
+  }
+  const endOutput = (toolCallId: string) => {
+    outputs.get(toolCallId)?.flush()
+    outputs.delete(toolCallId)
+  }
   const flush = () => {
     text.flush()
     thought.flush()
+    for (const toolCallId of [...outputs.keys()]) endOutput(toolCallId)
   }
 
   return {
@@ -228,8 +246,16 @@ export function redactStreamedUpdates(
           thought.flush()
           handler(update)
         } else thought.push(update.update.text)
+      } else if (update.kind === 'agent' && update.update.kind === 'tool-output') {
+        // No boundary for text or thought: a command prints while the agent streams.
+        output(update.update.toolCallId).push(update.update.delta)
       } else {
         if (turnEnds(update)) flush()
+        else if (update.kind === 'agent' && update.update.kind === 'tool') {
+          const { toolCallId, status } = update.update
+
+          if (status === 'completed' || status === 'failed') endOutput(toolCallId)
+        }
         text.boundary()
         thought.boundary()
         // Every other update arrives whole.

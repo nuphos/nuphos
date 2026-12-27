@@ -13,6 +13,35 @@ import type { PreviewAgentUpdate } from '@/lib/claude-code-preview/preview-agent
 import type { PreviewToolAttribution } from '@/lib/claude-code-preview/preview-transcript'
 import type { KnownTool } from '@/lib/claude-code-preview/requested-nuphos-tool'
 
+export type PreviewToolStreamUpdate = Extract<PreviewAgentUpdate, { kind: 'tool' | 'tool-output' }>
+
+/** How much of one command's output is streamed while it runs: a run keeps every frame. */
+export const LIVE_OUTPUT_MAX = 70_000
+
+const liveOutputLengths = new WeakMap<object, Map<string, number>>()
+
+function emitLiveOutput(
+  emit: (frame: Record<string, unknown>) => void,
+  log: ReturnType<typeof createPreviewToolLog>,
+  { toolCallId, delta }: Extract<PreviewAgentUpdate, { kind: 'tool-output' }>,
+): void {
+  const state = log.states.get(toolCallId)
+  const lengths = liveOutputLengths.get(log) ?? new Map<string, number>()
+  const sent = lengths.get(toolCallId) ?? 0
+
+  if (!state || state.hidden || sent >= LIVE_OUTPUT_MAX) return
+  liveOutputLengths.set(log, lengths.set(toolCallId, sent + delta.length))
+  const cut = sent + delta.length >= LIVE_OUTPUT_MAX
+
+  emit({
+    type: 'tool-output-delta',
+    toolCallId,
+    toolName: state.toolName,
+    stream: 'stdout',
+    delta: cut ? `${delta.slice(0, LIVE_OUTPUT_MAX - sent)}\n[live output limit reached]\n` : delta,
+  })
+}
+
 const runtimeOwners = new WeakMap<object, Set<string>>()
 
 /** Consumes backend-only ownership declarations, never forwards them as chat parts. */
@@ -82,8 +111,13 @@ function calledNuphosTool(
 export function handlePreviewToolUpdate(
   emit: (frame: Record<string, unknown>) => void,
   log: ReturnType<typeof createPreviewToolLog>,
-  update: Extract<PreviewAgentUpdate, { kind: 'tool' }>,
+  update: PreviewToolStreamUpdate,
 ): void {
+  if (update.kind === 'tool-output') {
+    emitLiveOutput(emit, log, update)
+
+    return
+  }
   const known = log.states.get(update.toolCallId)
   const title = oneLineTitle(update.title)
   const name = title === '' ? (known?.name ?? 'tool') : title
@@ -212,7 +246,9 @@ export function trackSteerCutOff(
         return
       }
       if (cutOff.length === 0) return
-      if (update?.kind === 'tool' && cutOff.includes(update.toolCallId)) return
+      const call = update?.kind === 'tool' || update?.kind === 'tool-output'
+
+      if (call && cutOff.includes(update.toolCallId)) return
       closeCallsCutOffBySteer(emit, log, cutOff)
       cutOff = []
     },

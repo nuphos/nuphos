@@ -37,11 +37,13 @@ export type PreviewAgentUpdate =
       /**
        * From a `ToolCallContent::Terminal` embed (`{type: 'terminal', terminalId}`)
        * on the raw ACP content array — correlates this chat-stream tool card with
-       * its shells-panel entry. Live output/status/exit for that terminal ride the
-       * `runtime-state` snapshot's `tools[].terminal` (openab#41), not this field.
+       * its shells-panel entry. Status and exit for that terminal ride the
+       * `runtime-state` snapshot's `tools[].terminal`; live output comes as `tool-output`.
        */
       terminalId?: string
     }
+  /** The next piece of what a running command printed. Never part of the runtime state. */
+  | { kind: 'tool-output'; toolCallId: string; delta: string }
   // The provider's reported usage for a finished turn. The runtime relays it as
   // a non-schema `turn_usage` session update carrying ACP `PromptResponse.usage`
   // and the agent's `_meta.quota`; the recorder reads them, so both stay `unknown` here.

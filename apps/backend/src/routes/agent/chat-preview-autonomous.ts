@@ -17,6 +17,7 @@ import { logError } from '@/lib/observability'
 
 import { CONNECTION_LOST_TOOL_ERROR } from './chat-preview-handoff'
 
+import type { PreviewToolStreamUpdate } from './chat-preview-tool-update'
 import type {
   ClaudeCodeAutonomousContext,
   ClaudeCodeAutonomousPermission,
@@ -32,7 +33,7 @@ type AutonomousTurn = {
   context: ClaudeCodeAutonomousContext
   emit: (frame: Record<string, unknown>) => void
   finish: () => void
-  handleTool: (update: Extract<PreviewAgentUpdate, { kind: 'tool' }>) => void
+  handleTool: (update: PreviewToolStreamUpdate) => void
   toolSteps: () => PreviewToolStep[]
   /** A steer into the turn: its end notifies even if only Triggers began it. */
   personJoined?: () => void
@@ -208,7 +209,10 @@ export function createClaudeCodeAutonomousUpdateHandler(deps: AutonomousTurnDeps
         turn.emit({ type: 'reasoning-delta', delta: update.update.update.text })
       } else if (update.update.update.kind === 'steering') {
         turn.personJoined?.()
-      } else if (update.update.update.kind === 'tool') {
+      } else if (
+        update.update.update.kind === 'tool' ||
+        update.update.update.kind === 'tool-output'
+      ) {
         const toolUpdate = update.update.update
 
         turn.handleTool(toolUpdate)

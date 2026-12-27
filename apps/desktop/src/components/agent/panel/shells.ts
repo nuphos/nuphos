@@ -14,7 +14,10 @@ export type ShellEntry = {
  * Work still running in the latest runtime snapshot: terminals, then background
  * tasks that are not a terminal already listed, in wire order.
  */
-export function shellsFromRuntimeState(snapshot: RuntimeExecution | undefined): ShellEntry[] {
+export function shellsFromRuntimeState(
+  snapshot: RuntimeExecution | undefined,
+  liveOutput?: ReadonlyMap<string, string>,
+): ShellEntry[] {
   const shells = (snapshot?.tools ?? []).flatMap((tool) =>
     tool.terminal?.status === 'running'
       ? [
@@ -22,7 +25,7 @@ export function shellsFromRuntimeState(snapshot: RuntimeExecution | undefined): 
             id: tool.id,
             terminalId: tool.terminal.terminalId,
             command: tool.terminal.command ?? '',
-            output: tool.terminal.output ?? '',
+            output: liveOutput?.get(tool.id) ?? tool.terminal.output ?? '',
           },
         ]
       : [],
