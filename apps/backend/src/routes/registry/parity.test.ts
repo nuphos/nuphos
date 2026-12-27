@@ -131,7 +131,6 @@ const HANDLED = [
   'monid',
   'plans',
   'push',
-  'teams.agentMemory',
   'teams.aliyunAccounts',
   'teams.aliyunClusters',
   'teams.aliyunCredentials',
