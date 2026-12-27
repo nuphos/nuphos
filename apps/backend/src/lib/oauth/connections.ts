@@ -15,7 +15,14 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@/lib/db'
 import { isLoopbackHost } from '@/routes/oauth/shared'
 
-import { getClient, mcpAuthCodes, mcpRefreshTokens, REFRESH_TOKEN_TTL_MS } from './store'
+import {
+  authCodesIssuedBy,
+  getClient,
+  mcpAuthCodes,
+  mcpRefreshTokens,
+  REFRESH_TOKEN_TTL_MS,
+  refreshTokensIssuedBy,
+} from './store'
 
 import type { Collection } from 'mongodb'
 
@@ -240,9 +247,10 @@ export async function endConnection(userId: string, clientId: string): Promise<b
     },
     { upsert: true, returnDocument: 'before' },
   )
+  // Only what was issued by then: the person may already be signing the tool in again.
   const [, tokens] = await Promise.all([
-    mcpAuthCodes().deleteMany({ userId, clientId }),
-    mcpRefreshTokens().deleteMany({ userId, clientId }),
+    mcpAuthCodes().deleteMany(authCodesIssuedBy(userId, clientId, now)),
+    mcpRefreshTokens().deleteMany(refreshTokensIssuedBy(userId, clientId, now)),
   ])
 
   return (previous !== null && !previous.endedAt) || tokens.deletedCount > 0

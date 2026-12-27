@@ -105,6 +105,13 @@ export function authCodeIssuedAt(record: McpAuthCode): Date {
   return new Date(record.expiresAt.getTime() - AUTH_CODE_TTL_MS)
 }
 
+/** The person's codes for one client that were issued by `cutoff`. */
+export const authCodesIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
+  userId,
+  clientId,
+  expiresAt: { $lte: new Date(cutoff.getTime() + AUTH_CODE_TTL_MS) },
+})
+
 // ─── Refresh tokens (rotated on use) ────────────────────────────────────────
 
 export type McpRefreshToken = {
@@ -158,6 +165,13 @@ export async function consumeRefreshToken(token: string): Promise<McpRefreshToke
 export function refreshTokenIssuedAt(record: McpRefreshToken): Date {
   return new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
 }
+
+/** The person's refresh tokens for one client that were issued by `cutoff`. */
+export const refreshTokensIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
+  userId,
+  clientId,
+  expiresAt: { $lte: new Date(cutoff.getTime() + REFRESH_TOKEN_TTL_MS) },
+})
 
 // TTL indexes so expired codes/tokens are reaped by Mongo, and a userId
 // index for revoking them all.

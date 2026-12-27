@@ -2,9 +2,9 @@
 // list shows, and that disconnecting one tool ends that tool and nothing else.
 import { createHash, randomBytes } from 'node:crypto'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
-import { ObjectId } from 'mongodb'
+import { Collection, ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
 
@@ -510,6 +510,38 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
       await signIn(clientId)
       expect((await refresh(clientId, await late())).status).toBe(400)
     })
+  })
+
+  test('a sign-in approved while the disconnect is still running keeps working', async () => {
+    const clientId = await register()
+    const before = await signIn(clientId)
+    const { deleteMany } = Collection.prototype
+    let again: Promise<{ tokens: Tokens; pending: string }> | undefined
+    const signInAgain = async () => {
+      await Bun.sleep(5)
+
+      return { tokens: await signIn(clientId), pending: await approve(clientId) }
+    }
+    // The connection is already marked ended when its stored credentials are deleted.
+    const cleanup = spyOn(Collection.prototype, 'deleteMany').mockImplementation(async function (
+      this: Collection,
+      ...args
+    ) {
+      await (again ??= signInAgain())
+
+      return deleteMany.apply(this, args)
+    })
+
+    try {
+      expect(await disconnect(clientId)).toBe(204)
+    } finally {
+      cleanup.mockRestore()
+    }
+    const { tokens, pending } = await again!
+
+    await expectWorks(clientId, tokens)
+    expect((await exchange(clientId, pending)).status).toBe(200)
+    await expectRefused(clientId, before)
   })
 
   test('two first sign-ins at the same time share one connection, and both work', async () => {
