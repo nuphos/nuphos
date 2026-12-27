@@ -188,6 +188,18 @@ test('a name is sealed the same way everywhere, and opens wherever it is quoted'
   )
 })
 
+test('a name in a sentence reads as it was typed, and one in JSON stays inside its quotes', async () => {
+  const name = sealName(held.get(1) as Buffer, 1, TEAM, 'The "blue" \\ <team>')
+
+  assert.deepEqual(
+    await openNames(TEAM, { line: `${name} (a Task) changed effort`, json: `{"title":"${name}"}` }),
+    {
+      line: 'The "blue" \\ <team> (a Task) changed effort',
+      json: String.raw`{"title":"The \"blue\" \\ &lt;team>"}`,
+    },
+  )
+})
+
 test('a list opens its names and leaves the text of its conversations sealed', async () => {
   const name = sealName(held.get(1) as Buffer, 1, TEAM, 'Release notes')
   const text = sealed('hello')

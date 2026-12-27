@@ -6,6 +6,7 @@
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
+import { openNamesWith } from '../conditional-get.ts'
 
 import {
   NAME,
@@ -213,6 +214,8 @@ export function openNames<T>(teamId: string, value: T) {
   )
 }
 
+openNamesWith(openNames)
+
 /** Each run of envelopes in `value` opened at the place `from` gives it; without one it stays. */
 async function openPlaces<T>(
   teamId: string | undefined,
@@ -239,19 +242,27 @@ async function openPlaces<T>(
     return key
   }
 
-  return walk(value, (text, key) =>
-    openRuns(text, (run, chatId) => {
-      const at = from(key, chatId)
+  const opened = (at: Place, run: string) => {
+    try {
+      return envelopes(run)
+        .map((one) => openField(open, at, one))
+        .join('')
+    } catch (error) {
+      return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
+    }
+  }
 
-      if (!at) return chatId ? `sealed-for:${chatId}:${run}` : run
-      try {
-        return envelopes(run)
-          .map((one) => openField(open, at, one))
-          .join('')
-      } catch (error) {
-        return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
-      }
-    }),
+  return walk(value, (text, key) =>
+    openRuns(
+      text,
+      (run, chatId) => {
+        const at = from(key, chatId)
+
+        return at ? opened(at, run) : chatId ? `sealed-for:${chatId}:${run}` : run
+      },
+      // A text without a quote holds no JSON, so a person reads the words as they were typed.
+      text.includes('"'),
+    ),
   ) as T
 }
 

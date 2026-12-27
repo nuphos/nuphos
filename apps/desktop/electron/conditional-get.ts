@@ -2,7 +2,6 @@
 // costs a 304 instead of the whole list. Node's fetch has no HTTP cache. A body is stored as it
 // came: an end-to-end encrypted team's titles and names are opened each time it is read.
 
-import { openNames } from './vault/conversation.ts'
 import { holdsName } from './vault/envelope.ts'
 
 import type { SignedIn } from './account-request.ts'
@@ -12,14 +11,21 @@ type Stored = { readonly etag: string; readonly text: string }
 /** One GET in flight: where its body is stored, and the body it revalidates. */
 export type ConditionalGet = { readonly key: string; readonly stored?: Stored }
 
-const TEAM = /^\/teams\/([^/?]+)|[?&]teamId=([^&]+)/
+// Set by vault/conversation.ts, whose own requests are read here, so it cannot be imported.
+let openNames: (<T>(teamId: string, value: T) => Promise<T>) | undefined
+
+export const openNamesWith = (open: typeof openNames) => {
+  openNames = open
+}
+
+const TEAM = /(?:^\/teams\/|[?&]teamId=)([^/?&]+)/
 
 /** A body parsed, with its titles and names opened when `route` says whose team they are. */
 async function parsed<T>(text: string, route: string): Promise<T> {
   const value = JSON.parse(text) as T
-  const team = holdsName(text) ? TEAM.exec(route) : null
+  const team = holdsName(text) ? TEAM.exec(route)?.[1] : undefined
 
-  return team ? openNames(decodeURIComponent(team[1] ?? team[2] ?? ''), value) : value
+  return team && openNames ? openNames(decodeURIComponent(team), value) : value
 }
 
 const NO_STORE = /(?:^|,)\s*no-store\s*(?:,|$)/i

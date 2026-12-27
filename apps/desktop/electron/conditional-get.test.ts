@@ -23,6 +23,8 @@ const { call } = await import('./atlas/client.ts')
 const { callJson } = await import('./agent/http.ts')
 const { clearConditionalGets } = await import('./conditional-get.ts')
 
+await import('./vault/conversation.ts')
+
 type Seen = { method: string; ifNoneMatch?: string }
 
 // A backend with one list: tagged by version, 304 when the tag matches.
