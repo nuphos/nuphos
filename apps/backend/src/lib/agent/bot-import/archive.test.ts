@@ -214,6 +214,19 @@ describe('independent Bot bundle admission', () => {
     ).rejects.toThrow('secret-bearing')
   })
 
+  test('reads a large skill file quickly', async () => {
+    const value = manifest()
+    const skills = [{ key: 'demo', directory: 'skills/demo' }]
+    const input = bundle([['skills/demo/SKILL.md', 'token'.repeat(40_000)]], {
+      ...value,
+      bots: [{ ...value.bots[0], skills }],
+    })
+    const started = performance.now()
+
+    await readBotBundle(input)
+    expect(performance.now() - started).toBeLessThan(1500)
+  }, 30_000)
+
   test('rejects highly expanding ZIP data before inflation', async () => {
     await expect(
       readBotBundle(zip([['manifest.json', 'a'.repeat(100_000)]], { deflate: true })),
