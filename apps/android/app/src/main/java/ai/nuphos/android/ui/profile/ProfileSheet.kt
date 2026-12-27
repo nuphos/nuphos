@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,12 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     var showingTeam by remember(auth.generation, teamId) { mutableStateOf(false) }
     var showingMembers by remember(auth.generation, teamId) { mutableStateOf(false) }
     var appIcon by remember(user.id) { mutableStateOf(false) }
+    var showingWhatsNew by remember(auth.generation) { mutableStateOf(false) }
+    var article by remember(auth.generation) { mutableStateOf<String?>(null) }
+    val whatsNew = (context.applicationContext as NuphosApplication).whatsNew
+    // News about Nuphos Cloud and its apps; a self-hosted server never asks nuphos.ai for it.
+    val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
+    if (offersWhatsNew) LaunchedEffect(whatsNew) { whatsNew.refresh() }
     var edit by remember(user.id) { mutableStateOf(false) }
     var deletion by remember(user.id) { mutableStateOf(false) }
     var devices by remember(user.id) { mutableStateOf(false) }
@@ -83,6 +90,11 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     AccountSheet({ closeMembers(); onDismiss() }) { close ->
         PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
             ProfileContent(
+                whatsNew = if (offersWhatsNew) ({
+                    ai.nuphos.android.ui.components.DisclosureCard(stringResource(R.string.whats_new_title), R.drawable.composer_lucide_sparkles,
+                        onClick = { showingWhatsNew = true }, modifier = Modifier.testTag("account-whats-new"),
+                        unreadLabel = if (whatsNew.unread) stringResource(R.string.whats_new_unread) else null)
+                }) else null,
                 canWithdraw = auth.aiAllowed,
                 consentBusy = auth.consentBusy,
                 consentError = auth.consentError,
@@ -145,6 +157,10 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
                     }
                 }) else null,
             )
+        }
+        if (showingWhatsNew && offersWhatsNew) {
+            ai.nuphos.android.ui.whatsnew.WhatsNewPage(whatsNew, onBack = { showingWhatsNew = false }, onOpen = { article = it.url })
+            article?.let { ai.nuphos.android.ui.whatsnew.ChangelogArticlePage(it, onBack = { article = null }) }
         }
         if (showingConnectors && showIntegrations && auth.aiAllowed) {
             val connectors = ai.nuphos.android.ui.connectors.rememberConnectorsNavigation()
@@ -216,6 +232,7 @@ internal fun ProfileContent(
     accounts: (@Composable () -> Unit)? = null,
     appearanceSettings: (@Composable () -> Unit)? = null,
     integrations: (@Composable () -> Unit)? = null,
+    whatsNew: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier
@@ -224,11 +241,12 @@ internal fun ProfileContent(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Same order as iOS ProfileSheet: team, accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
+        // Same order as iOS ProfileSheet: what's new, team, accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
+            whatsNew?.invoke()
             if (teamSection != null) ProfileGroup(stringResource(R.string.profile_workspace)) { teamSection() }
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
