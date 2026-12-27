@@ -2687,6 +2687,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     send({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } } })
     send({ id: from, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: from, title: 'render_chart' }, options: [] } })
   }
+  send({ id: 'dotted', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'dotted', title: 'mcp.a.b' }, options: [] } })
+  send({ id: 'worded', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'worded', title: 'MCP Tool b' }, options: [] } })
   send({ id: m.id, result: { stopReason: 'end_turn' } })
 })
 `
@@ -2713,7 +2715,12 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         ['given', name],
         ['configured', 'nuphos-tools-render_chart'],
         ['configured', 'render_chart'],
+        ['dotted', 'mcp.a.b'],
+        ['worded', 'MCP Tool b'],
       ])
+      // A call of no given server is named, so its title is never read as the tool's name.
+      for (const call of ['dotted', 'worded'])
+        assert.equal(notifications.find(({ id }) => id === call).params.toolCall.name, 'copilot')
     },
     CONFIGURED_AGENT,
   )
