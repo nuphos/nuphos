@@ -115,12 +115,12 @@ final class NewRuntimeUITests: XCTestCase {
         button(app, "Continue").tap()
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
+        // Short enough to fit beside Continue; the page itself names the computer.
+        XCTAssertTrue(app.navigationBars["Antigravity"].exists, "The title is not the provider's name")
         XCTAssertTrue(text(app, "Sign in to Antigravity on MacBook Pro").exists, "Antigravity did not reach its sign-in")
         start.tap()
 
         XCTAssertTrue(text(app, "Authorization Code").waitForExistence(timeout: 20), "The sheet does not ask for the code")
-        // Short enough to fit beside Continue; the page itself names the computer.
-        XCTAssertTrue(app.navigationBars["Antigravity"].exists, "The title is not the provider's name")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "new-runtime-antigravity-code"
         shot.lifetime = .keepAlways
