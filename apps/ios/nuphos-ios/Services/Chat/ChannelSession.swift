@@ -80,9 +80,11 @@ final class ChannelSession {
         reactions = MessageReactions(token: token, teamId: teamId, sessionId: channelId)
         // The chat opens on its last read, as a messaging app does; `refresh` reads it again.
         if let detail = NuphosAPI.cachedConversationDetail(token: token, sessionId: channelId) {
-            let agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
-                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents }
-            apply(detail, agents: agents ?? [])
+            var agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
+                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents } ?? []
+            // A turn running at the last read may be long over: only a new read says who is at work.
+            for i in agents.indices { agents[i].runtimeState = nil }
+            apply(detail, agents: agents)
         }
     }
 
@@ -148,7 +150,8 @@ final class ChannelSession {
 
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
-    func refresh(force: Bool = false, probe: Bool = true) async {
+    /// `applied` runs as soon as a full read is on the chat, before its files and links are read.
+    func refresh(force: Bool = false, probe: Bool = true, applied: () -> Void = {}) async {
         readsStarted += 1
         let ticket = readsStarted
         do {
@@ -172,6 +175,7 @@ final class ChannelSession {
                 lastApplied = ticket
                 apply(read, agents: people)
                 reads += 1
+                applied()
             } else {
                 let people = try await listed
                 if people != agents { agents = people }

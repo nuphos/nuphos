@@ -299,3 +299,14 @@ test('a message moved up swaps places with the one ahead; the first stays first'
   assert.deepEqual(ids(movedUp(tab({ queued }), 'a')), ['a', 'b', 'c'])
   assert.deepEqual(ids(movedUp(tab({ queued }), 'gone')), ['a', 'b', 'c'])
 })
+
+test('a later read replaces a queued message that could not be opened', () => {
+  const failed = syncQueued(tab(), [{ id: 'q', mine: true, text: 'why', unreadable: true }])
+
+  assert.equal(failed.queued?.[0]?.unreadable, true)
+
+  const read = syncQueued(failed, [{ id: 'q', mine: true, text: 'run the report' }])
+
+  assert.equal(read.queued?.[0]?.text, 'run the report')
+  assert.equal(read.queued?.[0]?.unreadable, undefined)
+})

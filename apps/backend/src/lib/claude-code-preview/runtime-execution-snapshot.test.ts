@@ -243,6 +243,21 @@ test('output a runtime already shortened is left whole', () => {
   expect(outputs).toEqual([output, output, output, output])
 })
 
+// Older runtimes still send a running terminal's output.
+test("a key in a running terminal's command or output is redacted", () => {
+  const key = `ghp_${'A1b2C3d4'.repeat(5)}`
+  const tool = terminalTool('t1', `signed in with\n${key}\nwatching`)
+  const [shown] =
+    parseShownExecutionState(
+      lifecycleSnapshot([
+        { ...tool, terminal: { ...tool.terminal, command: `watch --token ${key}` } },
+      ]),
+    ).tools ?? []
+
+  expect(shown!.terminal!.command).toBe('watch --token [REDACTED:github-token]')
+  expect(shown!.terminal!.output).toBe('signed in with\n[REDACTED:github-token]\nwatching')
+})
+
 test('a key split by the cut leaves no readable part', () => {
   const key = `ghp_${'A1b2C3d4'.repeat(5)}`
   // The last 70,000 characters start in the middle of the key.

@@ -1,6 +1,7 @@
 import { MongoClient } from 'mongodb'
 
 import { config } from '@/config'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { instrumentMongoClient } from '@/otel/instrumentation/mongo'
 
 import type { ClientSession, Db } from 'mongodb'
@@ -27,7 +28,7 @@ export async function connectDb(): Promise<Db> {
 }
 
 export function db(): Db {
-  if (!_db) throw new Error('Database not connected. Call connectDb() first.')
+  if (!_db) throw new DatabaseNotConnectedError()
 
   return _db
 }

@@ -1,11 +1,3 @@
-Feature: Tables, headings, lists, quotes and code blocks in chat are easier to read. You can select text inside a table, and copy or expand it from the menu.
+Fix: The chat list no longer shows a new message's preview before the chat itself has that message, so opening the chat right away shows the latest messages.
 
-Feature: Images and videos in a message show as thumbnails. When the text mentions [Image #1], that picture carries the same number, and tapping the mention opens it.
-
-Fix: Setting up a new account no longer gets stuck between claiming your free computer and creating your first Bot. If you close the app after claiming it, you return to your computer and can go on to create the Bot. You can also skip a Bot that could not be created.
-
-Fix: When updating a command line tool on a computer fails, the app now says why.
-
-Fix: A link to a Nuphos conversation or plan inside an interactive diagram opens in the app.
-
-Fix: After a reconnect, a computer's screen could stay on the old picture and look live. The app now shows that it is reconnecting and retries.
+Fix: The advice above your signed-in devices now matches what you can do in the app: sign out devices you don't recognize, turn on two-factor authentication, and secure the account you use to sign in.

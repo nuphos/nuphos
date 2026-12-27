@@ -112,6 +112,8 @@ Authorization: Bearer <your Nuphos token>
 | `nuphos_capabilities` | 显示团队的运行环境与 Nuphos 能做什么。 |
 | `nuphos_webhooks` | 列出、创建、更改、删除或测试团队 webhook。仅限管理员。 |
 
+在端到端加密的团队中，Nuphos 会拒绝用 `nuphos_ask` 发送的提示词，因为 MCP 客户端不会加密它。
+
 若要跟踪一个长时间的任务，而不必卡在单一请求上等待：
 
 1. 调用 `nuphos_list_runtimes`，挑一个可用的运行环境。

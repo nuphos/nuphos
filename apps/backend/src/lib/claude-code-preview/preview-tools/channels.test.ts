@@ -635,7 +635,7 @@ async function steered(act: () => unknown) {
     async (conversation, { text }) => {
       steers.push({ sessionId: conversation.sessionId, text })
 
-      return text
+      return { text }
     },
   )
 

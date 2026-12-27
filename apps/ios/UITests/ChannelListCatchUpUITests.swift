@@ -1,7 +1,7 @@
 import XCTest
 
 /// A chat whose list preview shows a post made while it was closed opens with that post
-/// already there (#5791). Offline chats fixture, no backend; the transport reads the
+/// already there: the list shows the preview once the chat has been read (#5791). Offline chats fixture, no backend; the transport reads the
 /// fixture on every request, so the test rewrites it.
 final class ChannelListCatchUpUITests: XCTestCase {
     private let fixture = URL(filePath: #filePath)
@@ -11,25 +11,35 @@ final class ChannelListCatchUpUITests: XCTestCase {
     private let list = "GET /agent/conversations?kind=channel"
     private let detail = "GET /agent/conversations/chat-release"
     private let text = "Posted while you were away"
+    private let readAgain = "The list was read again"
     private let app = XCUIApplication()
     private var cells: XCUIElementQuery { app.collectionViews["chat.transcript"].cells }
 
     override func setUp() { continueAfterFailure = false }
     override func tearDown() { try? FileManager.default.removeItem(at: live) }
 
+    /// On a slow network the read takes a while: a chat tapped as soon as its preview shows still has the post.
+    func testThePreviewWaitsForTheReadThatBringsItsPost() throws {
+        _ = try leaveAndPostWhileAway(readMs: 8000)
+        open()
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5), "The chat did not open")
+        XCTAssertTrue(post.waitForExistence(timeout: 2), "The list showed the preview before the chat had the post")
+        attach("opened")
+    }
+
     func testAPostThePreviewShowsIsThereTheMomentTheChatOpens() throws {
         try run(chatReadIsSlowFromTheList: false)
     }
 
-    /// The list read starts a read of the chat that takes 10 s, and the chat opens 3 s into it:
-    /// the post is there when that read lands, 7 s on, not after a new 10 s read made at the tap.
+    /// The list read starts a read of the chat that takes 10 s, and the chat opens a few seconds
+    /// into it: the post is there when that read lands, not after a new 10 s read made at the tap.
     func testAReadAlreadyOnItsWayIsNotStartedOverWhenTheChatOpens() throws {
         try run(chatReadIsSlowFromTheList: true)
     }
 
-    /// Opens the chat once, leaves it, and has a post land while it is closed; the list shows its
-    /// preview, which starts the read of the chat that takes `readMs`.
-    private func leaveAndPostWhileAway(readMs: Int) throws -> [String: Any] {
+    /// Opens the chat once, leaves it, and has a post land while it is closed; the list's next read
+    /// starts a read of the chat that takes `readMs`, and shows the preview when that lands.
+    private func leaveAndPostWhileAway(readMs: Int, awaitPreview: Bool = true) throws -> [String: Any] {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         app.launchArguments = ["-preview-home", "-preview-no-push"]
@@ -53,8 +63,12 @@ final class ChannelListCatchUpUITests: XCTestCase {
         }
         try change(list, in: &responses) { body in
             body["conversations"] = (body["conversations"] as? [[String: Any]] ?? []).map { row in
-                guard row["sessionId"] as? String == "chat-release" else { return row }
                 var row = row
+                // Only marks the other chats, to show the list has been read again.
+                guard row["sessionId"] as? String == "chat-release" else {
+                    row["lastMessage"] = ["text": self.readAgain, "from": "Diana Prince"]
+                    return row
+                }
                 row["messageCount"] = 8
                 row["activitySeq"] = 8
                 row["lastActiveAt"] = "2026-11-03T09:45:00Z"
@@ -64,16 +78,20 @@ final class ChannelListCatchUpUITests: XCTestCase {
         }
         if readMs > 0 { try delayDetail(readMs, in: &responses) }
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        XCTAssertTrue(label(text).waitForExistence(timeout: 15), "The list never showed the new post's preview")
-        attach("preview")
+        if awaitPreview {
+            XCTAssertTrue(label(text).waitForExistence(timeout: 15), "The list never showed the new post's preview")
+            attach("preview")
+        } else {
+            // The list has been read again, which starts the chat read; its own preview still waits.
+            XCTAssertTrue(label(readAgain).waitForExistence(timeout: 15), "The list was not read again")
+        }
         return responses
     }
 
     /// The read the list started, which holds only the first post, lands after a newer post was
     /// already read: it must not take that post away.
     func testAnOlderReadOnItsWayDoesNotCoverANewerPost() throws {
-        var responses = try leaveAndPostWhileAway(readMs: 12000)
-        sleep(1)
+        var responses = try leaveAndPostWhileAway(readMs: 12000, awaitPreview: false)
         try change(detail, in: &responses) { body in
             body["messages"] = (body["messages"] as? [Any] ?? []) + [[
                 "id": "m9", "role": "user", "parts": [["type": "text", "text": "Newer post"]],
@@ -98,12 +116,11 @@ final class ChannelListCatchUpUITests: XCTestCase {
     }
 
     private func run(chatReadIsSlowFromTheList slowFromList: Bool) throws {
-        var responses = try leaveAndPostWhileAway(readMs: slowFromList ? 10000 : 0)
+        var responses = try leaveAndPostWhileAway(readMs: slowFromList ? 10000 : 0, awaitPreview: !slowFromList)
         if slowFromList {
-            sleep(3)
             open()
             XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5), "The chat did not open on what it had")
-            XCTAssertTrue(post.waitForExistence(timeout: 6), "The chat started its read over instead of waiting for the one on its way")
+            XCTAssertTrue(post.waitForExistence(timeout: 8), "The chat started its read over instead of waiting for the one on its way")
             attach("opened")
             return
         }

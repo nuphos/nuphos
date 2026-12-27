@@ -148,7 +148,14 @@ export async function syncConversationTranscriptUnlocked(
     }
   }
 
-  const writes = await messageWrites(data, { attribution, runtimeToolParts, storedAt, now })
+  const sealed = !(await teamCapabilities(data.teamId)).plaintextTurns
+  const writes = await messageWrites(data, {
+    attribution,
+    runtimeToolParts,
+    storedAt,
+    now,
+    sealed,
+  })
 
   if (writes.length > 0) await agentMessages().bulkWrite(writes, { ordered: false })
   await recordTranscript(data, data.messages.length, now)
@@ -222,6 +229,7 @@ export async function appendTranscriptMessages(
       storedAt: new Map(),
       now,
       offset,
+      sealed: !(await teamCapabilities(data.teamId)).plaintextTurns,
     })
 
     if (writes.length > 0) await agentMessages().bulkWrite(writes, { ordered: false })

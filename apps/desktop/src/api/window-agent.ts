@@ -157,7 +157,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     sessionId: string,
     teamId?: string,
   ): Promise<{
-    messages: { id: string; mine: boolean; text: string }[]
+    messages: { id: string; mine: boolean; text: string; unreadable?: boolean }[]
     held?: { reason: 'usage_limit'; until?: string }
   }>
   agentUnqueueMessage(

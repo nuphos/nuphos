@@ -56,6 +56,11 @@ export const ENVELOPE_RUNS =
 export const sealedFor = (conversationId: string, text: string) =>
   text.replace(ENVELOPE_RUNS, (_, run: string) => `sealed-for:${conversationId}:${run}`)
 
+/** `text` cut to `max`, unless it holds sealed text: a cut envelope opens on no device. */
+export function cutUnsealed(text: string, max: number): string {
+  return text.search(ENVELOPE_RUNS) < 0 ? text.slice(0, max) : text
+}
+
 /** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
 export function endsSealed(text: string): boolean {
   const last = text.lastIndexOf('e2e1.')

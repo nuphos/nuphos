@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb'
 
 import { credentialSourceOf } from '@/lib/agent/db/credential-source'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { OutboundBlockedError, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError, logEvent } from '@/lib/observability'
 import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
@@ -90,10 +91,6 @@ export function customMcpLogFields(
     })),
     notices: [...notices],
   }
-}
-
-function databaseDisconnected(err: unknown): boolean {
-  return err instanceof Error && err.message.includes('Database not connected')
 }
 
 function objectIds(ids: readonly string[]): ObjectId[] {
@@ -258,7 +255,7 @@ export async function selectedConversationMcpServers(args: {
   try {
     source = await credentialSourceOf(args.conversationId)
   } catch (err) {
-    if (databaseDisconnected(err)) return empty
+    if (err instanceof DatabaseNotConnectedError) return empty
     logError('agent.mcp.selection_unreadable', err, {
       session_id: args.conversationId,
       team_id: args.teamId,
