@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">接続日：%1$s</string>
     <string name="profile_tools_connected_unknown">接続日不明</string>
     <string name="profile_tools_last_used">最終使用：%1$s</string>
+    <string name="profile_tools_ago">%1$s前</string>
+    <string name="profile_tools_just_now">たった今</string>
     <string name="profile_tools_disconnect">接続を解除</string>
     <string name="profile_tools_disconnecting">接続を解除中…</string>
     <string name="profile_tools_disconnect_confirm">%1$s の接続を解除しますか？</string>

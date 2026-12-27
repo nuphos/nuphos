@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">连接于 %1$s</string>
     <string name="profile_tools_connected_unknown">连接日期未知</string>
     <string name="profile_tools_last_used">上次使用：%1$s</string>
+    <string name="profile_tools_ago">%1$s前</string>
+    <string name="profile_tools_just_now">刚刚</string>
     <string name="profile_tools_disconnect">断开连接</string>
     <string name="profile_tools_disconnecting">正在断开连接…</string>
     <string name="profile_tools_disconnect_confirm">要断开“%1$s”的连接吗？</string>

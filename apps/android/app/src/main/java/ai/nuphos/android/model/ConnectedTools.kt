@@ -61,7 +61,7 @@ object ConnectedTools {
                 name = name(tool),
                 place = if (tool.local) Words(R.string.profile_tools_on_a_computer) else tool.host?.ifBlank { null },
                 connected = tool.connectedAt?.let { if (sameDay) dates.dayAndTime(it) else dates.day(it) },
-                lastUsed = Instants.parse(tool.lastUsedAt)?.let { HistoryTime.format(it, now) } ?: tool.lastUsedAt,
+                lastUsed = Instants.parse(tool.lastUsedAt)?.let { ago(it, now) } ?: tool.lastUsedAt,
             )
         }
         return rows.mapIndexed { index, row ->
@@ -80,6 +80,11 @@ object ConnectedTools {
             else Words(R.string.profile_tools_disconnect_body_no_date, row.lastUsed)
         return effect + "\n\n" + Words(R.string.profile_tools_disconnect_body_kept)
     }
+
+    /** "3 hrs ago", or "just now" in the last minute. */
+    private fun ago(at: Instant, now: Instant): String =
+        if (now.epochSecond - at.epochSecond < 60) Words(R.string.profile_tools_just_now)
+        else Words(R.string.profile_tools_ago, HistoryTime.format(at, now))
 
     private fun name(tool: ConnectedTool) = tool.name?.trim()?.ifEmpty { null } ?: Words(R.string.profile_tools_unnamed)
 

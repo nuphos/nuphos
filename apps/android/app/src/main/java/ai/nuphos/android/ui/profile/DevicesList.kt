@@ -183,7 +183,8 @@ internal fun RowScope.DevicesRowText(name: String, lines: List<String>, badge: S
             }
         }
         lines.forEach {
-            Text(it, style = IosText.footnote, color = NuphosTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines on a narrow screen: the time that tells two rows apart is at the end.
+            Text(it, style = IosText.footnote, color = NuphosTheme.colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

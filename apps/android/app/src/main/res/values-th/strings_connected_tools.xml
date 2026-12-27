@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">เชื่อมต่อเมื่อ %1$s</string>
     <string name="profile_tools_connected_unknown">ไม่ทราบวันที่เชื่อมต่อ</string>
     <string name="profile_tools_last_used">ใช้ล่าสุด %1$s</string>
+    <string name="profile_tools_ago">%1$s ที่แล้ว</string>
+    <string name="profile_tools_just_now">เมื่อสักครู่</string>
     <string name="profile_tools_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="profile_tools_disconnecting">กำลังยกเลิกการเชื่อมต่อ…</string>
     <string name="profile_tools_disconnect_confirm">ยกเลิกการเชื่อมต่อ %1$s ไหม</string>

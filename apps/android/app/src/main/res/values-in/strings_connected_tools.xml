@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">Terhubung %1$s</string>
     <string name="profile_tools_connected_unknown">Tanggal koneksi tidak diketahui</string>
     <string name="profile_tools_last_used">Terakhir digunakan %1$s</string>
+    <string name="profile_tools_ago">%1$s lalu</string>
+    <string name="profile_tools_just_now">baru saja</string>
     <string name="profile_tools_disconnect">Putuskan</string>
     <string name="profile_tools_disconnecting">Memutuskan…</string>
     <string name="profile_tools_disconnect_confirm">Putuskan %1$s?</string>

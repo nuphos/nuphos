@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">Connexion : %1$s</string>
     <string name="profile_tools_connected_unknown">Date de connexion inconnue</string>
     <string name="profile_tools_last_used">Dernière utilisation : %1$s</string>
+    <string name="profile_tools_ago">il y a %1$s</string>
+    <string name="profile_tools_just_now">à l’instant</string>
     <string name="profile_tools_disconnect">Déconnecter</string>
     <string name="profile_tools_disconnecting">Déconnexion…</string>
     <string name="profile_tools_disconnect_confirm">Déconnecter %1$s ?</string>

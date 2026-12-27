@@ -11,6 +11,8 @@
     <string name="profile_tools_connected">연결일: %1$s</string>
     <string name="profile_tools_connected_unknown">연결 날짜 알 수 없음</string>
     <string name="profile_tools_last_used">마지막 사용: %1$s</string>
+    <string name="profile_tools_ago">%1$s 전</string>
+    <string name="profile_tools_just_now">방금</string>
     <string name="profile_tools_disconnect">연결 해제</string>
     <string name="profile_tools_disconnecting">연결 해제 중…</string>
     <string name="profile_tools_disconnect_confirm">%1$s 연결을 해제할까요?</string>
