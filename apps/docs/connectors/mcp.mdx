@@ -27,7 +27,8 @@ tools. Nuphos uses it in two directions:
     **Authenticate**. Your browser opens a Nuphos page.
   </Step>
   <Step title="Approve">
-    Click **Authorize**. If you aren't signed in to Nuphos yet, sign in with
+    Read [what your AI tool can do](#what-your-ai-tool-can-do), then click
+    **Authorize**. If you aren't signed in to Nuphos yet, sign in with
     your email and the code Nuphos sends you first. If your account has
     two-factor authentication, also enter the code from your authenticator app
     or a recovery code.
@@ -100,16 +101,31 @@ Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-
 
 ## What your AI tool can do
 
-Everything your AI tool does through Nuphos happens as you:
+An app you **Authorize** acts as you in all your Nuphos teams. It can do all of
+this without asking you first:
 
-- It sees only the teams you belong to, and only the Tasks you can open.
-- It uses only the [connectors](/connectors/overview) you're allowed to use.
-  It can't reach anything you can't reach in the app.
-- A new Task may use all your connectors except
-  [Resend](/connectors/resend), which sends email and is off until you turn it on.
-- Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
-  the Task's [permission mode](/security/auto-mode) applies to every command,
-  the same as in the app.
+- Read the Tasks you can open, and the files they publish.
+- Start, message and stop Tasks.
+- Run Tasks with [Full Access](/security/auto-mode), where the agent doesn't
+  stop to ask before each action. A new Task it starts has Full Access unless the
+  app turns it off, and it can turn Full Access on for your Tasks.
+- Answer questions and approve actions for you, including
+  [approval](/use/approvals) cards for destructive or high-risk changes. Cards
+  that ask you to enter a secret or connect something still need you.
+- Choose which of your [connectors](/connectors/overview) your Tasks use. A new
+  Task starts with them turned on, including [Resend](/connectors/resend), which
+  sends email.
+- Manage team webhooks in teams where you're an Admin.
+
+It can't reach anything you can't reach in the app. A Task under one of your Bots
+uses that Bot's permission mode and connectors. To stop an app from acting as
+you, [sign it out](#sign-an-app-out).
+
+If your client sends an [agent token](/developers/cli#agent-tokens) instead, and
+the token doesn't belong to a Bot, it can do less. It can't answer your
+questions, approve actions, change a Task's connectors or turn Full Access on, so
+a new Task it starts on its own asks before risky actions. A Task that already
+has Full Access keeps it when the token sends it a message.
 
 A token that belongs to a Bot acts as that Bot instead, and only in that Bot's
 team.
