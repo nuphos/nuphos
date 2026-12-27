@@ -177,12 +177,7 @@ export function DeliveryModeBadge({ part }: { part: ToolPart }) {
   if (!mode) return null
 
   return (
-    <span
-      className={clsx(
-        'flex-shrink-0 rounded border border-line-control px-1 text-[11px] leading-4',
-        mode === 'foreground' ? 'text-main' : 'text-tertiary',
-      )}
-    >
+    <span className="flex-shrink-0 text-[11.5px] text-tertiary">
       {mode === 'foreground' ? t('Foreground input') : t('Background input')}
     </span>
   )

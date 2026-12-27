@@ -159,6 +159,9 @@ export async function approveAppForComputerUse(
 }
 
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */
+const FOREGROUND_UNATTENDED =
+  'Not run: this local_cua call may take over the user’s screen, which needs their approval even under Full Access, and nobody is watching this automatic turn. Do the work with background calls, or ask the user in chat.'
+
 async function refusal(
   ctx: PreviewToolContext,
   name: string,
@@ -171,7 +174,10 @@ async function refusal(
   if (!foreground && (await fullAccess(ctx, deps))) return undefined
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
-    return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
+    // Full Access would not help a foreground call, so the usual advice to turn it on is wrong.
+    return foreground
+      ? FOREGROUND_UNATTENDED
+      : unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
   const card = approvalCard(ctx, deps, { title: name, input: args })
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })

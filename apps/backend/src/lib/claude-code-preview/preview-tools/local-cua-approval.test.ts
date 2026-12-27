@@ -340,6 +340,18 @@ describe('approvedFirst on a foreground local_cua call', () => {
         arguments: { script: "await cua.click({ delivery_mode: 'foreground' })" },
       },
     ],
+    ['a capitalized value', click({ delivery_mode: 'Foreground' })],
+    ['the dispatch alias', click({ dispatch: 'foreground' })],
+    [
+      'a script with a line break before the value',
+      { tool: 'run_script', arguments: { script: 'click({"delivery_mode":\n"foreground"})' } },
+    ],
+    ['a replayed recording', { tool: 'replay_trajectory', arguments: { dir: '/recordings/1' } }],
+    ['a fallback given as text', { tool: 'run_steps', arguments: { foreground_fallback: 'True' } }],
+    ['bring_to_front', { tool: 'bring_to_front', arguments: { pid: 1 } }],
+    ['a step shorthand', { tool: 'run_steps', arguments: { steps: [{ bring_to_front: {} }] } }],
+    ['desktop scope', click({ scope: 'desktop', x: 1, y: 2 })],
+    ['a desktop target', click({ target: { kind: 'desktop' } })],
   ])('asks under Full Access when it is in %s', async (_where, args) => {
     const { deps, waits } = harness({
       bypass: () => Promise.resolve(true),
@@ -362,5 +374,16 @@ describe('approvedFirst on a foreground local_cua call', () => {
     expect((await call(deps, args)).isError).toBeUndefined()
     expect(waits).toEqual([])
     expect(ran).toEqual([args])
+  })
+
+  test('does not suggest Full Access to an automatic turn, which already has it', async () => {
+    ran.length = 0
+    const { deps } = harness({ bypass: () => Promise.resolve(true) })
+    const automatic = approvedFirst(module, deps).handlers({ ...ctx, turnOrigin: 'trigger' })
+    const result = await automatic.local_cua!(click({ delivery_mode: 'foreground' }))
+
+    expect(text(result)).toContain('even under Full Access')
+    expect(text(result)).not.toContain('switch')
+    expect(ran).toEqual([])
   })
 })

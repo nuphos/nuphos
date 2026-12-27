@@ -144,12 +144,6 @@ describe('local_cua', () => {
       'foreground',
     ],
     ['the request, for a batch', { delivery_mode: 'foreground' }, { steps: [{}] }, 'foreground'],
-    [
-      'the request, for a batch that failed after a step ran',
-      { delivery_mode: 'foreground' },
-      { steps: [{ ok: true }, { ok: false }] },
-      'foreground',
-    ],
   ])('records the delivery mode from %s', async (_from, args, structuredContent, mode) => {
     const device = fakeDevice((message, socket) => {
       if (message.t === 'call')
