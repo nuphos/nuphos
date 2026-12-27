@@ -7,9 +7,11 @@ import {
   deleteSkillByName,
   personalSkillsScope,
   putSkillObjects,
+  skillPackageEtags,
 } from '@/lib/agent/skill-store/service'
 import { AppError } from '@/lib/errors'
 import { deleteUserAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
+import { hostedAvatarOwner } from '@/lib/identity/avatar-url'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import type { BotBundleArchive } from './archive'
@@ -58,6 +60,9 @@ export async function saveSkills(
       .slice(0, 12)
     const name = `import-${skill.key.slice(0, 32)}-${suffix}`
     const prefix = `${skill.directory}/`
+    // What an earlier apply stored stays as it is, with any edit made since.
+    const stored = await skillPackageEtags(scope, name)
+    const isNew = Object.keys(stored).length === 0
     const writes = [...archive.files]
       .filter(([path]) => path.startsWith(prefix))
       .map(([path, bytes]) => ({
@@ -65,8 +70,11 @@ export async function saveSkills(
         body: Buffer.from(bytes),
         contentType: null,
       }))
+      .filter(({ key }) => !(key in stored))
 
+    if (!writes.length) continue
     undo.add(async () => {
+      if (!isNew) return
       try {
         await deleteSkillByName(scope, name, context)
       } catch (error) {
@@ -93,7 +101,12 @@ export async function saveAvatar(
     throw new Error('Bot avatar destination not found')
   const id = bot._id.toHexString()
 
-  undo.add(() => deleteUserAvatars(id))
+  // A photo it already wears is from an earlier apply, or its owner's own choice.
+  if (hostedAvatarOwner(bot.avatar ?? '') === id) return
+  undo.add(async () => {
+    await deleteUserAvatars(id)
+    await updateBotSelf(item.sessionId, batch.userId, batch.teamId, { avatar: bot.avatar })
+  })
   const avatar = await storeAvatar(id, bytes)
 
   if (!(await updateBotSelf(item.sessionId, batch.userId, batch.teamId, { avatar }, 'bot_import')))

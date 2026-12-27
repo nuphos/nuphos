@@ -71,6 +71,8 @@ async function schedules(
         ? importedFileReferences(routine.prompt, source.files, item.sessionId)
         : routine.prompt
 
+    let isNew = true
+
     try {
       const trigger = await createTrigger(
         {
@@ -82,6 +84,9 @@ async function schedules(
           dedupeKey: `bot-import:${batch.id}:${item.kind}:${item.key}:${routine.key}`,
         },
         actor,
+        () => {
+          isNew = false
+        },
       )
 
       // The row type leaves _id optional; a stored Trigger always has one.
@@ -89,7 +94,7 @@ async function schedules(
         const { id } = trigger
 
         created.push({ id, name: trigger.name })
-        undo.add(() => deleteTrigger(id, actor))
+        if (isNew) undo.add(() => deleteTrigger(id, actor))
       }
     } catch (error) {
       // An event needs its owner's account connected; the Bot keeps the routine until it is.

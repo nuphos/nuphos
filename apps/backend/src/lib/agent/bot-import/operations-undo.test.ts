@@ -1,9 +1,13 @@
 import { beforeEach, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { AppError } from '@/lib/errors'
+import { hostedAvatarPath } from '@/lib/identity/avatar-url'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
+import { useAvatarUpload } from '@/lib/test/doubles/avatar-upload'
 import { useDbChannels } from '@/lib/test/doubles/db-channels'
 import { useSkillStoreService } from '@/lib/test/doubles/skill-store-service'
 import { useTriggerService } from '@/lib/test/doubles/trigger-service'
@@ -19,7 +23,14 @@ const { importOperations } = await import('./operations')
 const TEAM = '0123456789abcdef01234567'
 const owner = { userId: 'alice', teamId: TEAM, runtimeId: 'runtime', agentRuntime: 'codex' }
 
-type Row = { sessionId: string; userId: string; teamId: string; kind: string; members: string[] }
+type Row = {
+  sessionId: string
+  userId: string
+  teamId: string
+  kind: string
+  members: string[]
+  avatar: string
+}
 
 // Everything an import writes, so a test can compare all of it at once.
 const stored = {
@@ -27,7 +38,11 @@ const stored = {
   modes: new Set<string>(),
   skills: new Set<string>(),
   triggers: new Map<string, string>(),
+  photos: new Set<string>(),
 }
+const BOT_ID = new ObjectId()
+const photoUrl = (hash: string) =>
+  `${config.auth.publicBaseUrl}${hostedAvatarPath(BOT_ID.toHexString(), hash.repeat(64))}`
 let failOn: 'none' | 'trigger' | 'skill' | 'member' = 'none'
 let skillUndoFails = false
 
@@ -35,9 +50,15 @@ useAgentDb({
   getConversationBySessionId: (sessionId) => {
     const row = stored.conversations.get(sessionId)
 
-    return Promise.resolve(row && { ...row, agentSessionIds: [...row.members] })
+    return Promise.resolve(row && { ...row, _id: BOT_ID, agentSessionIds: [...row.members] })
   },
-  updateBotSelf: () => Promise.resolve(true),
+  updateBotSelf: (sessionId, _userId, _teamId, { avatar }) => {
+    const row = stored.conversations.get(sessionId)
+
+    if (row && avatar !== undefined) row.avatar = avatar
+
+    return Promise.resolve(true)
+  },
   upsertConversationShell: ({ sessionId, userId, teamId }) => {
     if (!stored.conversations.has(sessionId))
       stored.conversations.set(sessionId, {
@@ -46,6 +67,7 @@ useAgentDb({
         teamId: teamId!,
         kind: 'channel',
         members: [],
+        avatar: '07-ada',
       })
 
     return Promise.resolve()
@@ -84,7 +106,27 @@ useDbChannels({
   },
 })
 useChannelChat({ postChannelMessage: () => Promise.resolve(true) })
+useAvatarUpload({
+  storeAvatar: () => {
+    stored.photos.add(photoUrl('a'))
+
+    return Promise.resolve(photoUrl('a'))
+  },
+  deleteUserAvatars: () => {
+    stored.photos.clear()
+
+    return Promise.resolve()
+  },
+})
 useSkillStoreService({
+  skillPackageEtags: (scope, name) =>
+    Promise.resolve(
+      Object.fromEntries(
+        [...stored.skills]
+          .filter((key) => key.startsWith(`${scope}/skills/${name}/`))
+          .map((key) => [key.slice(scope.length + 1), 'etag']),
+      ),
+    ),
   putSkillObjects: (scope, writes) => {
     for (const { key } of writes) stored.skills.add(`${scope}/${key}`)
     if (failOn === 'skill') return Promise.reject(new Error('storage offline'))
@@ -102,10 +144,17 @@ useSkillStoreService({
   },
 })
 useTriggerService({
-  createTrigger: (input) => {
+  createTrigger: (input, _actor, onExisting) => {
+    const id = `trigger-${input.name}`
+
+    // Like the real one: a known dedupeKey answers with the Trigger made before.
+    if (stored.triggers.has(id)) {
+      onExisting?.()
+
+      return Promise.resolve({ id, name: input.name })
+    }
     // The second schedule fails, once the first one exists.
     if (failOn === 'trigger' && stored.triggers.size) return Promise.reject(new Error('quota'))
-    const id = `trigger-${input.name}`
 
     stored.triggers.set(id, input.targetSessionId)
 
@@ -125,9 +174,9 @@ beforeEach(() => {
 })
 
 const sizes = () => Object.fromEntries(Object.entries(stored).map(([name, of]) => [name, of.size]))
-const nothing = { conversations: 0, modes: 0, skills: 0, triggers: 0 }
+const nothing = { conversations: 0, modes: 0, skills: 0, triggers: 0, photos: 0 }
 
-function importOf(instructions = 'Write cited briefs.') {
+function importOf(instructions = 'Write cited briefs.', copyId?: string) {
   const routine = (key: string) => ({
     key,
     name: key,
@@ -145,17 +194,21 @@ function importOf(instructions = 'Write cited briefs.') {
         key: 'research',
         name: 'Research',
         instructions,
+        avatar: 'avatar.png',
         skills: [{ key: 'notes', directory: 'skills/notes' }],
         schedules: [routine('daily'), routine('weekly')],
       },
     ],
     chats: [{ key: 'desk', name: 'Desk', members: ['research'] }],
   })
-  const batch = newImportBatch(owner, 'digest', manifest)
+  const batch = newImportBatch(owner, 'digest', manifest, copyId)
   const archive: BotBundleArchive = {
     digest: 'digest',
     manifest,
-    files: new Map([['skills/notes/SKILL.md', new TextEncoder().encode('# Notes')]]),
+    files: new Map([
+      ['skills/notes/SKILL.md', new TextEncoder().encode('# Notes')],
+      ['avatar.png', new Uint8Array([1])],
+    ]),
     expandedBytes: 7,
   }
   const operations = importOperations(batch, archive, async () => {})
@@ -194,6 +247,48 @@ test.each(['trigger', 'skill'] as const)(
     expect(sizes()).toMatchObject({ modes: 1, skills: 1, triggers: 2 })
   },
 )
+
+test('a retry that fails on a complete Bot keeps what the first apply made', async () => {
+  const { item, apply } = importOf()
+
+  await apply()
+  const bot = stored.conversations.get(item.sessionId)!
+
+  // Its owner has picked another photo and removed one schedule since.
+  bot.avatar = photoUrl('b')
+  stored.photos.add(photoUrl('b'))
+  stored.triggers.delete('trigger-weekly')
+  const before = { sizes: sizes(), skills: [...stored.skills], photos: [...stored.photos] }
+
+  failOn = 'trigger'
+  await expect(apply()).rejects.toThrow('A schedule could not be imported')
+  expect({ sizes: sizes(), skills: [...stored.skills], photos: [...stored.photos] }).toEqual(before)
+  expect(stored.conversations.get(item.sessionId)?.avatar).toBe(photoUrl('b'))
+})
+
+test('a retry that fails puts back the face the Bot had', async () => {
+  const { item, apply } = importOf()
+
+  await apply()
+  stored.conversations.get(item.sessionId)!.avatar = '03-ada'
+  stored.photos.clear()
+  stored.triggers.delete('trigger-weekly')
+
+  failOn = 'trigger'
+  await expect(apply()).rejects.toThrow('A schedule could not be imported')
+  expect(stored.conversations.get(item.sessionId)?.avatar).toBe('03-ada')
+  expect(stored.photos.size).toBe(0)
+})
+
+test('a second copy that fails keeps the skills of the first', async () => {
+  await importOf().apply()
+  const skills = [...stored.skills]
+
+  stored.triggers.clear()
+  failOn = 'trigger'
+  await expect(importOf(undefined, 'copy').apply()).rejects.toThrow()
+  expect([...stored.skills]).toEqual(skills)
+})
 
 test('instructions that cannot be filled in fail before anything is made', async () => {
   const { apply } = importOf('Read {{file:missing.txt}} first.')

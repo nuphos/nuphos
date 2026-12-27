@@ -39,6 +39,8 @@ const COMPOSIO_DEFAULT_MIN_INTERVAL_SECONDS = 60
 export async function createTrigger(
   input: CreateTriggerInput,
   ctx: TriggerCallerContext,
+  /** Called when `dedupeKey` matched, so the Trigger returned is not a new one. */
+  onExisting?: () => void,
 ): Promise<SerializedTrigger> {
   // Keep the role check at the service boundary so HTTP, Agent tools, and
   // automation cannot disagree about who may create a team Trigger.
@@ -91,7 +93,11 @@ export async function createTrigger(
   if (dedupeKey) {
     const existing = await findDedupedTrigger(dedupeKey, input, ctx)
 
-    if (existing) return serializeTrigger(existing, true)
+    if (existing) {
+      onExisting?.()
+
+      return serializeTrigger(existing, true)
+    }
   }
 
   if (input.enabled !== false) await assertTriggerCreationQuota(ctx)
@@ -202,7 +208,11 @@ export async function createTrigger(
       ? await withComposioInstanceLock(binding, () => insertTrigger(binding))
       : await insertTrigger(binding)
 
-  if ('existing' in stored) return serializeTrigger(stored.existing, true)
+  if ('existing' in stored) {
+    onExisting?.()
+
+    return serializeTrigger(stored.existing, true)
+  }
   const { doc } = stored
   const insertedId = doc._id
   const triggerId = insertedId.toString()
