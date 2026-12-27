@@ -35,14 +35,19 @@ test.each([
 test('a preview counts instructions with their file paths filled in', async () => {
   const files = [{ path: 'files/a.txt', destination: 'a.txt' }]
   const reference = '{{file:a.txt}}'
+  // An import writes the path of the Bot's own folder, whose id is a UUID, over the reference.
+  const filled = `imported/${crypto.randomUUID()}/a.txt`
   const of = (length: number) =>
     read(
       bundle({
-        bots: [{ ...bot, files, instructions: reference + 'x'.repeat(length - reference.length) }],
+        bots: [{ ...bot, files, instructions: reference + 'x'.repeat(length - filled.length) }],
       }),
       { 'files/a.txt': strToU8('notes') },
     )
 
-  await expect(of(8000)).rejects.toMatchObject({ code: 'import_text_too_long' })
-  expect((await of(4000)).manifest.bots).toHaveLength(1)
+  expect((await of(8000)).manifest.bots).toHaveLength(1)
+  await expect(of(8001)).rejects.toMatchObject({
+    code: 'import_text_too_long',
+    details: { length: 8001, limit: 8000 },
+  })
 })

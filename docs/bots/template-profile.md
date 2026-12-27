@@ -24,7 +24,7 @@ Preview stages bytes and does not create a Bot. Apply persists template ID/versi
 
 Imported Bots start with Full Access off, whatever their source; the owner turns it on in the Bot.
 
-Preview refuses instructions or schedule prompts that name a file the bundle lacks (`400 missing_file_reference`) or that exceed 8,000 characters once file paths are filled in (`400 import_text_too_long`), so an accepted bundle has text that apply can use. When apply fails partway through a Bot or a chat, it removes the records that attempt created: the Bot, its skills, schedules, memories and private chat. Working files already delivered to the computer stay there, and a retry uses them again.
+Preview refuses instructions or schedule prompts that name a file the bundle lacks (`400 missing_file_reference`) or that exceed 8,000 characters once file paths are filled in (`400 import_text_too_long`), so an accepted bundle has text that apply can use. When apply fails partway through a Bot or a chat, it removes the records that attempt created: the Bot, its skills, schedules, memories and private chat. Working files already delivered to the computer stay there, and a retry uses them again. When a retry fails on a Bot that an earlier apply completed, the skills, schedules and photo that Bot already had stay.
 
 Apply retries use the same batch's preallocated destination IDs. A deliberate new copy uses the existing `copyId` preview option; template ID/version are not a global uniqueness constraint. Grok Bot bundles are imported the same way.
 

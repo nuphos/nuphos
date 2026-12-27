@@ -30,6 +30,7 @@ type Row = {
   kind: string
   members: string[]
   avatar: string
+  leadAgentSessionId?: string
 }
 
 // Everything an import writes, so a test can compare all of it at once.
@@ -73,7 +74,17 @@ useAgentDb({
     return Promise.resolve()
   },
   agentConversations: () => ({
-    updateOne: () => Promise.resolve({ matchedCount: 1 }),
+    updateOne: (
+      { sessionId }: { sessionId: string },
+      { $set, $unset }: { $set?: Partial<Row>; $unset?: object },
+    ) => {
+      const row = stored.conversations.get(sessionId)
+
+      if (row && $set?.leadAgentSessionId) row.leadAgentSessionId = $set.leadAgentSessionId
+      if (row && $unset && 'leadAgentSessionId' in $unset) delete row.leadAgentSessionId
+
+      return Promise.resolve({ matchedCount: 1 })
+    },
     deleteOne: ({ sessionId }: { sessionId: string }) =>
       Promise.resolve({ deletedCount: Number(stored.conversations.delete(sessionId)) }),
   }),
@@ -199,7 +210,14 @@ function importOf(instructions = 'Write cited briefs.', copyId?: string) {
         schedules: [routine('daily'), routine('weekly')],
       },
     ],
-    chats: [{ key: 'desk', name: 'Desk', members: ['research'] }],
+    chats: [
+      {
+        key: 'desk',
+        name: 'Desk',
+        members: ['research'],
+        schedules: [routine('standup'), routine('review')],
+      },
+    ],
   })
   const batch = newImportBatch(owner, 'digest', manifest, copyId)
   const archive: BotBundleArchive = {
@@ -218,8 +236,8 @@ function importOf(instructions = 'Write cited briefs.', copyId?: string) {
     item: item('bot'),
     chat: item('chat'),
     apply: () => operations.bot(manifest.bots[0]!, item('bot'), true),
-    applyChat: (members: string[]) =>
-      operations.chat(manifest.chats[0]!, item('chat'), members, undefined, false),
+    applyChat: (members: string[], lead?: string) =>
+      operations.chat(manifest.chats[0]!, item('chat'), members, lead, false),
   }
 }
 
@@ -319,3 +337,21 @@ test('a group chat that fails is removed, and one from an earlier apply keeps it
   await expect(applyChat(['first', 'second'])).rejects.toThrow('offline')
   expect(new Set(stored.conversations.get(chat.sessionId)?.members)).toEqual(new Set(['first']))
 })
+
+test.each([undefined, 'first'])(
+  'a retry of a group chat that fails puts back its lead (%s)',
+  async (lead) => {
+    const { chat, applyChat } = importOf()
+
+    await applyChat(['first'], lead)
+    stored.triggers.clear()
+    failOn = 'trigger'
+    await expect(applyChat(['first', 'second'], 'second')).rejects.toThrow(
+      'A schedule could not be imported',
+    )
+    const row = stored.conversations.get(chat.sessionId)
+
+    expect(new Set(row?.members)).toEqual(new Set(['first']))
+    expect(row?.leadAgentSessionId).toBe(lead)
+  },
+)

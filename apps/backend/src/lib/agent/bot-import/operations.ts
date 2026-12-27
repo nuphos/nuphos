@@ -241,6 +241,17 @@ async function applyChat(
       undo.add(() => removeChannelAgent(item.sessionId, sessionId))
     await addChannelAgent(item.sessionId, sessionId)
   }
+  if (existing)
+    undo.add(() => {
+      const { leadAgentSessionId } = existing
+
+      return agentConversations().updateOne(
+        { sessionId: item.sessionId, userId: batch.userId, teamId: batch.teamId },
+        leadAgentSessionId
+          ? { $set: { leadAgentSessionId } }
+          : { $unset: { leadAgentSessionId: '' } },
+      )
+    })
   await agentConversations().updateOne(
     { sessionId: item.sessionId, userId: batch.userId, teamId: batch.teamId },
     {
