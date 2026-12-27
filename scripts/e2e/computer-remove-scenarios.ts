@@ -151,8 +151,11 @@ export const computerRemoveScenarios: Scenario[] = [
         .filter({ has: removeMac })
         .getByText('Former member')
         .waitFor()
-      // An error toast from an earlier scenario stays until dismissed.
-      const toast = page.getByRole('button', { name: 'Dismiss', exact: true })
+      // An error toast from an earlier scenario stays until dismissed. Its button is aria-hidden
+      // until the toast is hovered.
+      const toast = page
+        .getByLabel('Notifications', { exact: true })
+        .getByRole('button', { name: 'Dismiss', includeHidden: true })
 
       await until('earlier toasts to be dismissed', async () => {
         if (await toast.count()) await toast.first().click({ timeout: 1_000 })
