@@ -238,12 +238,16 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const userId = `concurrent-${randomUUID()}`
     const streamId = randomUUID()
 
-    await withAdoptingStream(userId, streamId, async (keep) => {
+    await withAdoptingStream(userId, streamId, (keep) => {
       keep()
+
+      return Promise.resolve()
     })
+    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await client?.exists(adoptingKey(userId, streamId))).toBe(1)
 
-    await withAdoptingStream(userId, streamId, async () => {})
+    await withAdoptingStream(userId, streamId, () => Promise.resolve())
+    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await client?.exists(adoptingKey(userId, streamId))).toBe(1)
   })
 })

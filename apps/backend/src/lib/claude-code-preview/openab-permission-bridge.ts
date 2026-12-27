@@ -254,8 +254,10 @@ export async function handleOpenAbPermissionRequest(
       : settleDenied(PERMISSION_CANCELLED_TEXT)
   }
   if (args.onDecision) args.onDecision(resolved.decision)
-  else if (resolved.decision.streamId)
-    await clearAgentRunAdopting(conversationOwnerUserId, resolved.decision.streamId)
+  else if (resolved.decision.streamId) {
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises
+    clearAgentRunAdopting(conversationOwnerUserId, resolved.decision.streamId)
+  }
   const { payload } = resolved.decision
 
   if (payload.decision !== 'approved') {

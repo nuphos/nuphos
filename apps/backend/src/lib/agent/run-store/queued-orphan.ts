@@ -58,7 +58,9 @@ export async function clearAgentRunAdopting(
 
 /** Advertise `(userId, streamId)` as adopting while a non-resume `/agent/chat`
  *  request runs its preflight, clearing only its own marker on exit unless
- *  `keep()` was called (the run registered or a parked preview wait took ownership). */
+ *  `keep()` was called (the run registered or a parked preview wait took ownership).
+ *  Both Redis ops are best-effort and never awaited on the request critical path
+ *  so a stalled Redis adds zero latency to ordinary, queued, or refused sends. */
 export async function withAdoptingStream<T>(
   userId: string,
   streamId: string,
@@ -66,17 +68,21 @@ export async function withAdoptingStream<T>(
 ): Promise<T> {
   const state = { keep: false }
   const token = randomUUID()
-  const acquired =
-    redisEnabled() &&
-    (await withRedis((c) =>
-      c.set(adoptingKey(userId, streamId), token, 'EX', PREFLIGHT_ADOPTING_TTL_SEC, 'NX'),
-    )) === 'OK'
+  const acquired = redisEnabled()
+    ? withRedis((c) =>
+        c.set(adoptingKey(userId, streamId), token, 'EX', PREFLIGHT_ADOPTING_TTL_SEC, 'NX'),
+      ).then((reply) => reply === 'OK')
+    : null
 
   try {
     return await fn(() => {
       state.keep = true
     })
   } finally {
-    if (acquired && !state.keep) await clearAgentRunAdopting(userId, streamId, token)
+    if (acquired && !state.keep) {
+      // Chain onto `acquired` so a fast refusal never races ahead of SET NX.
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
+      acquired.then((ok) => (ok ? clearAgentRunAdopting(userId, streamId, token) : null))
+    }
   }
 }

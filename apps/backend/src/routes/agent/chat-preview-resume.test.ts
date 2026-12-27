@@ -10,6 +10,7 @@ const installRedis = useRedis({ redisEnabled: () => false, withRedis: async () =
 const { awaitPreviewDecision, registerPreviewWait, resetLocalPreviewWaits } =
   await import('@/lib/claude-code-preview/decision-waiter')
 const { awaitAdoptedPreviewRun, resolvePreviewWaitFromChat } = await import('./chat-preview-resume')
+const { withAdoptingStream } = await import('@/lib/agent/run-store')
 const { agentRunKey, agentRuns } = await import('./run-registry')
 
 function body(messages: AgentChatBody['messages'], extra: Partial<AgentChatBody> = {}) {
@@ -362,5 +363,24 @@ describe('awaitAdoptedPreviewRun', () => {
       clearTimeout(timer)
       agentRuns.delete(key)
     }
+  })
+})
+
+describe('withAdoptingStream', () => {
+  test('does not block sends or refusals when Redis stalls', async () => {
+    installRedis({
+      redisEnabled: () => true,
+      withRedis: () => new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+    })
+
+    const t0 = Date.now()
+
+    await withAdoptingStream('u1', 'st-stalled-ok', (keep) => {
+      keep()
+
+      return Promise.resolve()
+    })
+    await withAdoptingStream('u1', 'st-stalled-refused', () => Promise.resolve())
+    expect(Date.now() - t0).toBeLessThan(100)
   })
 })
