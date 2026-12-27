@@ -17,7 +17,7 @@ private func runtime(_ provider: RuntimeInstance.Provider, on deviceId: String, 
 enum OnboardingAITests {
     @Test static func run() {
         let names = OnboardingAI.providers.map(\.rawValue)
-        check(names == ["claude-code", "codex", "grok", "codebuddy"],
+        check(names == ["claude-code", "codex", "grok", "antigravity", "codebuddy"],
               "The step lists the providers whose sign-in works from the phone, got \(names)")
         check(OnboardingAI.connectedProviders([runtime(.hermes, on: "b", signedIn: true)], deviceId: "b").isEmpty,
               "A provider the step does not list is not marked connected")
@@ -44,6 +44,10 @@ enum OnboardingAITests {
             runtime(.grok, on: box, signedIn: false), runtime(.opencode, on: box, signedIn: true),
         ], deviceId: box)
         check(marks == [.codex], "Only a listed provider signed in on this computer is marked connected")
+
+        let antigravity = runtime(.antigravity, on: box, signedIn: true)
+        check(OnboardingAI.connected([antigravity], deviceId: box)?.id == antigravity.id,
+              "A signed-in Antigravity runtime counts as connected")
 
         let done = runtime(.codex, on: box, signedIn: false)
         check(OnboardingAI.connectedAfterDone(done, reloaded: []).id == done.id,

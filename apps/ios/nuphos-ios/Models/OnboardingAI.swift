@@ -5,8 +5,8 @@ import Observation
 /// and what counts as already connected on the new cloud computer (Box).
 enum OnboardingAI {
     /// The providers whose sign-in works end to end from the phone, in the order the step lists them. The
-    /// others (Antigravity, DeepSeek Harness, Hermes, Pi, Cursor, MiniMax) sign in from the desktop app for now.
-    static let providers: [RuntimeInstance.Provider] = [.claudeCode, .codex, .grok, .codebuddy]
+    /// others (DeepSeek Harness, Hermes, Pi, Cursor, MiniMax) sign in from the desktop app for now.
+    static let providers: [RuntimeInstance.Provider] = [.claudeCode, .codex, .grok, .antigravity, .codebuddy]
 
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
     /// not listed: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
@@ -46,6 +46,8 @@ final class OnboardingProgress {
     /// The runtime the first Bot uses: the Box's OpenCode, or the one the person signed in.
     var runtime: RuntimeInstance?
     var face = ""
+    /// The faces the workspace can pick; nil until it is known, or with no account.
+    var pickable: Set<String>?
     var connectingAI = false
     var aiConnected = false
     var naming = false

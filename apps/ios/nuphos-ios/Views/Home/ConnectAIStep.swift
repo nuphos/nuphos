@@ -148,6 +148,7 @@ struct ConnectAIStep: View {
         case .claudeCode: "Paid personal, Team or Enterprise plan"
         case .codex: "A ChatGPT plan that includes Codex"
         case .grok: "xAI account"
+        case .antigravity: "Personal Google account, Gemini API key or Google Cloud"
         case .codebuddy: "CodeBuddy account"
         default: "A model provider, such as Nous Portal or OpenRouter"
         }
@@ -307,7 +308,7 @@ private struct SignInModal: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
             }
         } else {
-            NewRuntimeSheet(team: team, device: device, existing: existing, preselected: provider, iconClose: true, onConnected: onConnected)
+            NewRuntimeSheet(team: team, device: device, existing: existing, preselected: provider, onConnected: onConnected)
         }
     }
 }
