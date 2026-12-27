@@ -34,7 +34,7 @@ const trimSlash = (value: string): string => {
 }
 
 export type RobinhoodTokenResult =
-  | { status: 'connected'; token: string; login: string }
+  | { status: 'connected'; token: string; login: string; account: string }
   | { status: 'not_connected' | 'reconnect_required' | 'unavailable' }
 
 export type RobinhoodOAuthDeps = {
@@ -245,7 +245,13 @@ export async function personalRobinhoodToken(userId: string): Promise<RobinhoodT
   if (expired && !doc.encryptedRefreshToken) return { status: 'reconnect_required' }
   const current = await personalTokenOf(doc)
 
-  if (current) return { status: 'connected', token: current.token, login: current.login }
+  if (current)
+    return {
+      status: 'connected',
+      token: current.token,
+      login: current.login,
+      account: current.account,
+    }
   const latest = await personalCredentials().findOne(
     { _id: doc._id },
     { projection: { reconnectRequiredAt: 1 } },

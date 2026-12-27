@@ -125,7 +125,11 @@ async function proxyRequest(
 
         return new Response('{}', { headers: { 'content-type': 'application/json' } })
       },
-      resolveOAuthToken: async () => ({ status: 'connected', token: 'member-token' }),
+      resolveOAuthToken: async () => ({
+        status: 'connected',
+        token: 'member-token',
+        account: 'acct',
+      }),
     }),
   )
 

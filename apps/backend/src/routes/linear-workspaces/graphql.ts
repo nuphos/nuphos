@@ -8,6 +8,7 @@ import {
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { personalCredentialSubjectFor, personalLinearToken } from '@/lib/personal-credentials'
+import { noteHeld } from '@/lib/personal-credentials/held'
 
 import type { LinearWorkspaceVariables } from '@/middleware/auth'
 import type { LinearWorkspaceBinding } from '@/models'
@@ -33,7 +34,11 @@ export async function handOutLinearToken(
   const subject = await personalCredentialSubjectFor('linear', authorization, identity)
   const personal = subject ? await personalLinearToken(subject.userId, binding.workspaceId) : null
 
-  if (personal) return { ...personal, personalLogin: personal.login }
+  if (subject && personal) {
+    await noteHeld(subject.sessionId, [personal.account])
+
+    return { ...personal, personalLogin: personal.login }
+  }
   try {
     return await getAccessTokenWithExpiry(teamId, binding)
   } catch (error) {

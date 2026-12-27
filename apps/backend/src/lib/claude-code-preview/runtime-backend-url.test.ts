@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { config } from '@/config'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 
 import { previewSessionAccess, resetNoPublicBackendUrlWarningForTest } from './credentials-mcp'
 import {
@@ -9,6 +10,8 @@ import {
   pickPublicBackendUrl,
   pickRuntimeBackendUrl,
 } from './runtime-backend-url'
+
+useHeldAccounts({ noteUsableAccounts: async () => {} })
 
 const inCluster = {
   podNamespace: 'nuphos',

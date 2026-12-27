@@ -1,6 +1,7 @@
 import { describe, expect, setSystemTime, test } from 'bun:test'
 
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
 import {
@@ -18,6 +19,7 @@ const listing: { entries: ClaudeCodeCredentialEntry[]; unselected: UnselectedCre
   unselected: [],
 }
 
+useHeldAccounts({ noteUsableAccounts: async () => {} })
 useCredentialListing({
   listSelectedCredentials: () => Promise.resolve(listing.entries),
   listSessionCredentials: () =>

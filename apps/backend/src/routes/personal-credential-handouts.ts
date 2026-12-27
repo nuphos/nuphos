@@ -12,6 +12,7 @@ import {
   personalGoogleTokenOf,
   personalOwnToken,
 } from '@/lib/personal-credentials'
+import { accountKeyOf } from '@/lib/personal-credentials/account-key'
 import {
   composioToolProvider,
   composioUserId,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/personal-credentials/composio'
 import { NAMES } from '@/lib/personal-credentials/exchange'
 import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/google'
+import { noteHeld } from '@/lib/personal-credentials/held'
 import { isTeamScoped } from '@/lib/personal-credentials/team-scoped'
 import { zv } from '@/lib/validate'
 import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
@@ -108,6 +110,7 @@ function registerTokenRoute(
       const personal = await personalOwnToken(claims.own, provider, c.req.query('connectionId'))
 
       if (!personal) throw notConnected(NAMES[provider])
+      await noteHeld(claims.sid, [personal.account])
       // In the shape each skill's setup script already reads for the team handout.
       if (provider === 'linear')
         return c.json({ ...handedOut(personal), accessToken: personal.token })
@@ -156,6 +159,7 @@ function registerTokenRoute(
     const personal = credential && (await personalGoogleTokenOf(credential))
 
     if (!personal) throw notConnected(NAMES[provider])
+    await noteHeld(claims.sid, [personal.account])
 
     return c.json(handedOut(personal))
   })
@@ -208,6 +212,7 @@ composioRouter.handle('teams.composio.execute.create', zv('json', executeSchema)
   if (!credential?.composioAccountId) {
     throw notConnected(NAMES[provider])
   }
+  await noteHeld(claims.sid, [accountKeyOf(credential)])
 
   return c.json(
     await executeComposioTool({

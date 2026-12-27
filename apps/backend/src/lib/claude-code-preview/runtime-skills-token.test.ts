@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 
 import { previewSessionAccess } from './credentials-mcp'
 import { mintRuntimeSkillsToken, verifyRuntimeSkillsToken } from './runtime-skills-token'
+
+useHeldAccounts({ noteUsableAccounts: async () => {} })
 
 describe('runtime skills token', () => {
   test('round-trips only the signed team identity', () => {

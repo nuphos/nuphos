@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import { accountKeyOf } from '@/lib/personal-credentials/account-key'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentsIdentity } from '@/lib/test/doubles/agents-identity'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -17,6 +19,14 @@ import type { EncryptedSecret } from '@/lib/byos/secrets'
 // the real router and the real handout, so a path with no route here (the 404 of
 // #6107) fails them. Only the stores and the team-member lookup are doubled.
 
+/** What the handouts noted, as [conversation, accounts]. */
+let noted: [string, string[]][] = []
+
+useHeldAccounts({
+  noteHeld: async (sessionId, accounts) => {
+    noted.push([sessionId, accounts])
+  },
+})
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
 
 type Doc = Record<string, unknown>
@@ -27,6 +37,7 @@ const fakeSeal = (plaintext: string) => ({ plaintext }) as unknown as EncryptedS
 const grant = (userId: string, provider: string, token: string): Doc => ({
   userId,
   provider,
+  providerUserId: `${userId}-id`,
   login: `${userId}-${provider}`,
   encryptedAccessToken: fakeSeal(token),
   accessTokenExpiresAt: new Date(Date.now() + 60 * 60_000),
@@ -111,10 +122,12 @@ const vend = (token: string, path = `/conv-1/teams/${TEAM}/personal-credentials/
 describe('Personal credentials on the agent-session mount', () => {
   test('the owner gets their own token', async () => {
     selectGithub()
+    noted = []
     const res = await vend(await turn('owner'))
 
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ token: 'owner-gh', login: 'owner-github' })
+    expect(noted).toEqual([['conv-1', [accountKeyOf(saved[0] as never)]]])
   })
 
   test('an All selection stored before the credential was connected still reaches it', async () => {

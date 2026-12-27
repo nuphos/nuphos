@@ -7,6 +7,7 @@ import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 import { useDb } from '@/lib/test/doubles/db'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { createTeamMcpProxyHandler } from './proxy'
@@ -29,6 +30,14 @@ const BROKEN: EncryptedSecret = {
 type Doc = Record<string, unknown>
 const rows: Doc[] = []
 
+/** What the proxy noted, as [conversation, accounts]. */
+const noted: [string, string[]][] = []
+
+useHeldAccounts({
+  noteHeld: async (sessionId, accounts) => {
+    noted.push([sessionId, accounts])
+  },
+})
 useDb({
   db: () => ({
     collection: () => ({
@@ -366,7 +375,7 @@ describe('createTeamMcpProxyHandler', () => {
         seenActor = userId
         expect(expectedUrl).toBe(server.url)
 
-        return { status: 'connected', token: 'actor-personal-token' }
+        return { status: 'connected', token: 'actor-personal-token', account: 'acct' }
       },
       fetch: async (_url, init) => {
         seenAuth = new Headers(init?.headers).get('authorization') ?? ''
@@ -384,6 +393,7 @@ describe('createTeamMcpProxyHandler', () => {
     })
 
     expect(okRes.status).toBe(200)
+    expect(noted.map(([, accounts]) => accounts)).toEqual([['acct']])
     expect(seenActor).toBe('admin-1')
     expect(seenAuth).toBe('Bearer actor-personal-token')
 

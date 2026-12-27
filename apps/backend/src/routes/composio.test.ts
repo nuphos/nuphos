@@ -7,9 +7,11 @@ import * as composioClient from '@/lib/composio'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { composioToolProvider } from '@/lib/personal-credentials/composio'
+import { accountKeyOf } from '@/lib/personal-credentials/account-key'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -23,6 +25,16 @@ import type { Context, Next } from 'hono'
 
 // Gmail and Google Drive through Nuphos's Composio project, for teams without
 // their own Google OAuth client. Composio's API is mocked: no key is used.
+/** What the handouts noted, as [conversation, accounts]; `noteFails` breaks the write. */
+let noted: [string, string[]][] = []
+let noteFails = false
+
+useHeldAccounts({
+  noteHeld: async (sessionId, accounts) => {
+    if (noteFails) throw new Error('write failed')
+    noted.push([sessionId, accounts])
+  },
+})
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
 
 type Doc = Record<string, unknown>
@@ -300,6 +312,8 @@ const connection = (userId: string, provider: string, id: string, teamId = TEAM)
 })
 
 beforeEach(() => {
+  noted = []
+  noteFails = false
   Object.assign(config.byos.composio, COMPOSIO)
   teamClient = null
   accountStatus = 'ACTIVE'
@@ -537,6 +551,15 @@ describe('agents running tools through Composio', () => {
         },
       },
     ])
+    expect(noted).toEqual([['conv-1', [accountKeyOf(saved[0] as never)]]])
+  })
+
+  test('runs nothing when the account cannot be noted', async () => {
+    noteFails = true
+    const res = await execute(await turn('owner', true), { tool: 'GMAIL_FETCH_EMAILS' })
+
+    expect(res.status).toBe(500)
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/'))).toEqual([])
   })
 
   test('an argument the tool does not declare is refused instead of silently dropped', async () => {

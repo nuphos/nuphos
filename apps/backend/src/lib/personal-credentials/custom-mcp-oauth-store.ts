@@ -7,7 +7,8 @@ import { revokeQuietly } from './revoke'
 export type CustomMcpOAuthStatus = 'not_signed_in' | 'connected' | 'expired'
 
 export type CustomMcpOAuthTokenResult =
-  { status: 'connected'; token: string } | { status: 'not_signed_in' | 'expired' | 'unavailable' }
+  | { status: 'connected'; token: string; account: string }
+  | { status: 'not_signed_in' | 'expired' | 'unavailable' }
 
 export async function disconnectCustomMcpOAuth(
   userId: string,
@@ -99,7 +100,7 @@ export async function personalCustomMcpToken(
   if (expired && !doc.encryptedRefreshToken) return { status: 'expired' }
   const current = await personalTokenOf(doc)
 
-  if (current) return { status: 'connected', token: current.token }
+  if (current) return { status: 'connected', token: current.token, account: current.account }
   const latest = await personalCredentials().findOne(
     { _id: doc._id },
     { projection: { reconnectRequiredAt: 1 } },

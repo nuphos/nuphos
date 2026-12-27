@@ -3,6 +3,7 @@ import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
+import { noteHeld } from '@/lib/personal-credentials/held'
 import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import { ADMIN_ONLY_CODE, ADMIN_ONLY_REASON, canUseStaticHeaders } from './server-headers'
@@ -140,6 +141,7 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
           'Could not refresh your sign-in right now. Try again shortly.',
         )
       }
+      await noteHeld(c.get('agent').sessionId, [auth.account])
       headers.set('Authorization', `Bearer ${auth.token}`)
     } else {
       if (!(await canUseStaticHeaders(teamId, agentPrincipals(c)))) {
