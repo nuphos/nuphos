@@ -4,6 +4,7 @@ import { crc32, inflateRawSync } from 'node:zlib'
 
 import { findSecrets } from '@/lib/secrets/scan'
 
+import { checkFileReferences } from './files'
 import { BUNDLE_LIMITS, botBundleSchema, bundlePath } from './manifest'
 
 import type { BotBundle } from './manifest'
@@ -242,6 +243,7 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
     files.set(entry.name, data)
   }
   manifestReferences(result.data, files)
+  checkFileReferences(result.data)
   // Staging keeps the raw ZIP, so scan everything outside entry payloads too (comments,
   // extra fields, gaps). Payloads are scanned above once decoded.
   const outside: string[] = []

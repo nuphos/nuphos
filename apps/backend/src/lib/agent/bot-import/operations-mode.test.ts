@@ -1,11 +1,9 @@
 import { beforeEach, expect, test } from 'bun:test'
 
-import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useDbChannels } from '@/lib/test/doubles/db-channels'
-import { signIn } from '@/lib/test/sign-in'
 
 import { newImportBatch } from './batch'
 import { botBundleSchema } from './manifest'
@@ -53,7 +51,7 @@ beforeEach(() => {
   modes = []
 })
 
-function importOf(application: 'nuphos-template' | 'grok-bot', by = signIn('alice')) {
+function importOf(application: 'nuphos-template' | 'grok-bot' | 'nuphos-bot') {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
     version: 1,
@@ -75,31 +73,31 @@ function importOf(application: 'nuphos-template' | 'grok-bot', by = signIn('alic
   return {
     item,
     apply: () =>
-      importOperations(batch, archive, async () => {}, fullAccessFrom(by)).bot(
-        manifest.bots[0]!,
-        item,
-        true,
-      ),
+      importOperations(batch, archive, async () => {}).bot(manifest.bots[0]!, item, true),
   }
 }
 
-test.each(['nuphos-template', 'grok-bot'] as const)(
-  'a Bot imported from %s starts in Full Access, as one made with "+" does',
+test.each(['nuphos-template', 'grok-bot', 'nuphos-bot'] as const)(
+  'a Bot imported from %s starts with Full Access off',
   async (application) => {
     const { item, apply } = importOf(application)
 
     await apply()
 
-    expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: true }])
+    expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: false }])
   },
 )
 
-test('a Bot imported without Full Access starts in the mode its importer has', async () => {
-  const { item, apply } = importOf('grok-bot', signIn('alice', { kind: 'agent' }))
+test.each(['fullAccess', 'permissionMode', 'mode'])('a file cannot set %s', (field) => {
+  const bot = { key: 'research', name: 'Research', instructions: 'Write.', [field]: 'bypass' }
+  const file = {
+    format: 'nuphos-bot-bundle',
+    version: 1,
+    source: { application: 'nuphos-bot', exportedAt: '2026-11-25T00:00:00Z' },
+    bots: [bot],
+  }
 
-  await apply()
-
-  expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: false }])
+  expect(botBundleSchema.safeParse(file).success).toBe(false)
 })
 
 test('a retried import keeps the mode the Bot already has', async () => {
