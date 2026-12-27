@@ -635,7 +635,7 @@ async function steered(act: () => unknown) {
     async (conversation, { text }) => {
       steers.push({ sessionId: conversation.sessionId, text })
 
-      return text
+      return { text }
     },
   )
 
@@ -787,6 +787,20 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
     'agent-a',
   ])
+})
+
+test('channel_invite refuses a Slack or Telegram chat', async () => {
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL_SLACK,
+      people: ['bob'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect(
+    (await agentConversations().findOne({ sessionId: CHANNEL_SLACK }))?.participantIds,
+  ).toBeUndefined()
 })
 
 test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {

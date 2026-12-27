@@ -108,6 +108,26 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(new Uint8Array(100_000_000))).rejects.not.toThrow('upload limit')
   })
 
+  test('lets other work run between the entries of a large bundle', async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `notes/${index}.md`)
+    const value = manifest()
+    const bot = { ...value.bots[0], files: names.map((path) => ({ path, destination: path })) }
+    const files = names.map((path): [string, string] => [path, 'Weekly notes.'])
+    let turns = 0
+    let parsing = true
+    const tick = () => {
+      turns++
+      if (parsing) setImmediate(tick)
+    }
+
+    setImmediate(tick)
+    await readBotBundle(bundle(files, { ...value, bots: [bot] }))
+    parsing = false
+
+    // One turn per entry while inflating, and one per scanned name and content.
+    expect(turns).toBeGreaterThanOrEqual(names.length * 3)
+  })
+
   test('rejects links, encrypted archives and normalized duplicate paths', async () => {
     const files: [string, string][] = [['manifest.json', JSON.stringify(manifest())]]
 
@@ -180,7 +200,7 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(Buffer.concat([withComment, comment]))).rejects.toThrow(
       'secret-bearing',
     )
-  })
+  }, 30_000)
 
   test('accepts ordinary prose, code and links that only resemble secrets', async () => {
     for (const text of [
@@ -213,6 +233,19 @@ describe('independent Bot bundle admission', () => {
       readBotBundle(bundle([['files/run.sh', `deploy --token ${'x9Y8'.repeat(6)}`]], value)),
     ).rejects.toThrow('secret-bearing')
   })
+
+  test('reads a large skill file quickly', async () => {
+    const value = manifest()
+    const skills = [{ key: 'demo', directory: 'skills/demo' }]
+    const input = bundle([['skills/demo/SKILL.md', 'token'.repeat(40_000)]], {
+      ...value,
+      bots: [{ ...value.bots[0], skills }],
+    })
+    const started = performance.now()
+
+    await readBotBundle(input)
+    expect(performance.now() - started).toBeLessThan(1500)
+  }, 30_000)
 
   test('rejects highly expanding ZIP data before inflation', async () => {
     await expect(

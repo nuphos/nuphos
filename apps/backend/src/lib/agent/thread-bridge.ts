@@ -283,7 +283,7 @@ export async function setAgentThreadArchived(
   await authorizeThreadActor(actor)
   const target = await getConversationBySessionId(threadId)
 
-  if (!target || target.userId !== actor.userId || target.teamId !== actor.teamId) {
+  if (target?.userId !== actor.userId || target.teamId !== actor.teamId || target.external) {
     throw new Error('Target must be a conversation you own in this team.')
   }
   await setConversationArchived(threadId, archived, {

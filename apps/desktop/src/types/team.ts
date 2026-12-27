@@ -91,7 +91,11 @@ export type ChangelogState = { kind: 'unavailable' } | { kind: 'ready'; entries:
 export type TeamBillingSummary = { activated: boolean; active: boolean }
 
 /** The team's own Google OAuth client, and whether members can connect through Composio without one. */
-export type TeamGoogleClient = { clientId: string | null; composio: boolean }
+export type TeamGoogleClient = {
+  clientId: string | null
+  composio: boolean
+  redirectUris?: string[]
+}
 
 export type AtlasTeam = {
   id: string
@@ -106,6 +110,8 @@ export type AtlasTeam = {
   role?: TeamRole
   /** Whether the signed-in member's email is on a public provider, so its domain can't be allowed. */
   viewerEmailDomainPublic?: boolean
+  /** What the server may do with the team's data: `memory` is agent memory, `cloudSearch` false means end-to-end encrypted. */
+  capabilities?: { memory: boolean; cloudSearch: boolean }
   billing?: TeamBillingSummary
   /** Free Boxes the cleanup deleted, newest last. */
   freeBoxesDeleted?: { deviceId: string; at: string }[]

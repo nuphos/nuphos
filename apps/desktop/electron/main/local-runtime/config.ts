@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { claudeCodeScript } from './agent-cli-find.ts'
 import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
@@ -90,10 +91,9 @@ function providerEnv(launch: AgentCliLaunch): Record<string, string> {
   if (launch.provider !== 'claude-code') return shimEnv(launch.cliPath, launch.agentHome)
 
   return {
-    CLAUDE_CODE_EXECUTABLE: launch.cliPath,
+    CLAUDE_CODE_EXECUTABLE: claudeCodeScript(launch.cliPath),
     CLAUDE_CONFIG_DIR: launch.agentHome,
-    // On macOS reuse the terminal's Keychain entry, without loading its settings.
-    // Claude uses the unsuffixed default entry when this value is empty.
+    // On macOS reuse the terminal's Keychain entry (empty: the default one), not its settings.
     CLAUDE_SECURESTORAGE_CONFIG_DIR:
       process.platform === 'darwin'
         ? (launch.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? launch.env.CLAUDE_CONFIG_DIR ?? '')

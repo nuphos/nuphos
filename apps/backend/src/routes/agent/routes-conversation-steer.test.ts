@@ -52,7 +52,7 @@ useSessionExecutionState({
     if (refuse) throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
     forwarded.push(steer.text)
 
-    return steer.text
+    return { text: steer.text }
   },
 })
 usePendingQueue({ listPendingUserMessages: async () => waiting })
@@ -107,6 +107,18 @@ test('a waiting decision answer steered in resolves its request', async () => {
 
   expect(res.status).toBe(200)
   expect(pulled).toEqual([{ id: 'decision-1' }])
+})
+
+test('a task or agent token cannot steer in a person’s waiting answer', async () => {
+  waiting = [
+    { id: 'q1', source: 'app', actorUserId: userId, chat: { decisionReplyTo: 'decision-1' } },
+  ]
+  fromAgent = true
+  const res = await steer({ text: 'no', queuedId: 'q1' })
+
+  expect(res.status).toBe(403)
+  expect(pulled).toEqual([])
+  expect(removed).toEqual([])
 })
 
 test('a waiting message that answers nothing resolves no request', async () => {

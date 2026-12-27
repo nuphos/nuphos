@@ -25,8 +25,9 @@ import type { AgentConversation } from '@/lib/agent/db'
 import type { RuntimeFallbackReason } from '@/lib/agent/db/timeline-events'
 
 const LOW_PERCENT_LEFT = 10
+
 /** A window this close to its reset is not worth leaving the agent for. */
-const RESET_GRACE_MS = 30 * 60_000
+export const RESET_GRACE_MS = 30 * 60_000
 /** An agent a turn failed on is not tried again for this long, so a fallback never loops. */
 const FAILED_FOR_MS = 60 * 60_000
 /** The move is refused for the conversation, not the destination: trying others is pointless. */
@@ -51,7 +52,7 @@ export function runtimeFailed(error: unknown): boolean {
  * runs on their own computers; anyone may run on a team agent or a computer Nuphos made for the
  * team. A teammate's shared computer is never chosen without a person choosing it.
  */
-function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
+export function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
   if (instance.kind !== 'local') return true
 
   return (
@@ -82,7 +83,7 @@ export function lowOnUsage(
 }
 
 /** The model the conversation keeps on `agent`: a move to another provider drops it. */
-function modelOn(conversation: Conversation, agent?: RuntimeInstance): string | undefined {
+export function modelOn(conversation: Conversation, agent?: RuntimeInstance): string | undefined {
   if (agent?.provider !== runtimeProvider(conversation.agentRuntime)) return undefined
 
   return conversationModel(conversation)
@@ -96,7 +97,7 @@ function recentlyFailed(conversation: AgentConversation, now = Date.now()): stri
 }
 
 /** The agents after the conversation's own, each the fallback of the one before, until one repeats. */
-async function fallbackList(conversation: Conversation): Promise<string[]> {
+export async function fallbackList(conversation: Conversation): Promise<string[]> {
   const docs = await teamRuntimeFallbacks()
     .find({ teamId: new ObjectId(conversation.teamId) })
     .toArray()
@@ -109,7 +110,7 @@ async function fallbackList(conversation: Conversation): Promise<string[]> {
   return list.slice(1)
 }
 
-function placed(conversation: AgentConversation | null): conversation is Conversation {
+export function placed(conversation: AgentConversation | null): conversation is Conversation {
   return Boolean(conversation?.teamId && conversation.runtimeId)
 }
 
