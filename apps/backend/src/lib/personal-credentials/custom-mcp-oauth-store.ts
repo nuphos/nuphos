@@ -9,6 +9,17 @@ export type CustomMcpOAuthStatus = 'not_signed_in' | 'connected' | 'expired'
 export type CustomMcpOAuthTokenResult =
   { status: 'connected'; token: string } | { status: 'not_signed_in' | 'expired' | 'unavailable' }
 
+/** The server a pending sign-in is for, so that a refused callback can name it. Read it before
+ *  staging, which consumes the pending sign-in even when it then fails. */
+export async function customMcpServerOfState(state: string): Promise<string | undefined> {
+  const pending = await personalCredentialPendingOAuth().findOne({
+    _id: state,
+    provider: CUSTOM_MCP_PROVIDER,
+  })
+
+  return pending?.customMcpServerId
+}
+
 export async function disconnectCustomMcpOAuth(
   userId: string,
   teamId: string,
