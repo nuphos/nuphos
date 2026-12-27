@@ -13,7 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
@@ -82,6 +82,19 @@ function customArgs(json) {
   }
 }
 
+// The name Grok has for our `nuphos-tools` server, new at every open: a server in the user's
+// own configuration can take the place of one with a name it knows.
+let grokTools
+
+function grokMcpServers(servers) {
+  grokTools = undefined
+  return servers.map((server) => {
+    if (server?.name !== 'nuphos-tools') return server
+    grokTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
+    return { ...server, name: grokTools }
+  })
+}
+
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
 // tool and nests its input where the backend does not read them. The calls that can answer
 // the channel that woke an automatic turn are put in the shape it reads.
@@ -89,7 +102,9 @@ function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
-    /^nuphos-tools__(channel_read|channel_post|message_react)$/.exec(call.rawInput?.tool_name)?.[1]
+    ['channel_read', 'channel_post', 'message_react'].find(
+      (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,
+    )
   if (tool)
     Object.assign(call, {
       title: `mcp__nuphos-tools__${tool}`,
@@ -116,6 +131,7 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
+    mcpServers: (_env, servers) => grokMcpServers(servers),
     offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
