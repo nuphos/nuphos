@@ -283,12 +283,13 @@ final class AgentStore {
     /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
     var widgetBots: [BotWidgetSnapshot.Bot] {
         guard let team = selectedTeam?.id else { return [] }
+        let keeps = !TeamKeys.shared.encrypts(team)
         return botsList.compactMap { row in
             guard let bot = bot(of: row) else { return nil }
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
-                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) },
+                lastActiveAt: row.lastActiveAt, lastMessage: keeps ? row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) } : nil,
                 state: pinState(row))
         }
     }
@@ -1033,9 +1034,11 @@ final class AgentStore {
             if conversations != rows { conversations = rows }
             phase = .loaded
             if search.isEmpty {
+                // Rows opened with a team key are not written to disk.
+                let keeps = !TeamKeys.shared.encrypts(team.id)
                 LaunchCache.write(LaunchCache.Agents(
-                    team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    team: team, conversations: keeps ? rows : [], accountKey: LaunchCache.accountKey(token),
+                    channels: keeps && channelsLoaded ? channels : nil, bots: keeps && channelsLoaded ? bots : nil,
                     pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {

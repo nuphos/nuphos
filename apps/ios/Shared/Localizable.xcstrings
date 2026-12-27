@@ -75110,6 +75110,422 @@
           }
         }
       }
+    },
+    "Can’t decrypt this message on this device. The device does not hold the team key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede descifrar este mensaje en este dispositivo. El dispositivo no tiene la clave del equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de déchiffrer ce message sur cet appareil. Il ne détient pas la clé de l’équipe."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesan ini tidak dapat didekripsi di perangkat ini. Perangkat ini tidak memiliki kunci tim."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスではこのメッセージを復号できません。チームキーがありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서 이 메시지를 복호화할 수 없습니다. 기기에 팀 키가 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถอดรหัสข้อความนี้บนอุปกรณ์นี้ไม่ได้ อุปกรณ์ไม่มีคีย์ของทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备无法解密这条消息。设备没有团队密钥。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置無法解密這則訊息。裝置沒有團隊金鑰。"
+          }
+        }
+      }
+    },
+    "Locked. Unlock your Vault to read this message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueado. Desbloquea tu bóveda para leer este mensaje."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillé. Déverrouillez votre coffre-fort pour lire ce message."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terkunci. Buka kunci Vault Anda untuk membaca pesan ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックされています。このメッセージを読むには Vault のロックを解除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠겨 있습니다. 이 메시지를 읽으려면 Vault를 잠금 해제하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล็อกอยู่ ปลดล็อก Vault เพื่ออ่านข้อความนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已锁定。解锁你的保险库即可阅读这条消息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已鎖定。解鎖你的保險庫即可閱讀這則訊息。"
+          }
+        }
+      }
+    },
+    "Can’t decrypt this message on this device. The team key could not be loaded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede descifrar este mensaje en este dispositivo. No se pudo cargar la clave del equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de déchiffrer ce message sur cet appareil. La clé de l’équipe n’a pas pu être chargée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesan ini tidak dapat didekripsi di perangkat ini. Kunci tim tidak dapat dimuat."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスではこのメッセージを復号できません。チームキーを読み込めませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서 이 메시지를 복호화할 수 없습니다. 팀 키를 불러오지 못했습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถอดรหัสข้อความนี้บนอุปกรณ์นี้ไม่ได้ โหลดคีย์ของทีมไม่สำเร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备无法解密这条消息。无法加载团队密钥。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置無法解密這則訊息。無法載入團隊金鑰。"
+          }
+        }
+      }
+    },
+    "Not sent. This device needs the team key first. Ask for it in Account, under the team’s name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado. Este dispositivo necesita antes la clave del equipo. Solicítala en Cuenta, bajo el nombre del equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé. Cet appareil a d’abord besoin de la clé de l’équipe. Demandez-la dans Compte, sous le nom de l’équipe."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak terkirim. Perangkat ini memerlukan kunci tim terlebih dahulu. Minta di Akun, di bawah nama tim."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信していません。先にこのデバイスにチームキーが必要です。「アカウント」のチーム名からリクエストしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내지 않았습니다. 이 기기에 먼저 팀 키가 필요합니다. 계정의 팀 이름에서 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ส่ง อุปกรณ์นี้ต้องมีคีย์ของทีมก่อน ขอได้ที่บัญชี ใต้ชื่อทีม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送。此设备需要先获得团队密钥。请到“账号”中的团队名称下申请。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未傳送。這台裝置需要先取得團隊金鑰。請到「帳號」中的團隊名稱下申請。"
+          }
+        }
+      }
+    },
+    "Not sent. Unlock your Vault to send in this end-to-end encrypted team." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado. Desbloquea tu bóveda para enviar en este equipo con cifrado de extremo a extremo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé. Déverrouillez votre coffre-fort pour envoyer dans cette équipe chiffrée de bout en bout."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak terkirim. Buka kunci Vault Anda untuk mengirim di tim terenkripsi ujung ke ujung ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信していません。このエンドツーエンド暗号化チームで送信するには Vault のロックを解除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내지 않았습니다. 이 종단간 암호화 팀에서 보내려면 Vault를 잠금 해제하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ส่ง ปลดล็อก Vault เพื่อส่งในทีมที่เข้ารหัสจากต้นทางถึงปลายทางนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送。请解锁你的保险库，才能在这个端到端加密团队中发送。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未傳送。請解鎖你的保險庫，才能在這個端對端加密團隊中傳送。"
+          }
+        }
+      }
+    },
+    "Not sent. The team key could not be loaded. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado. No se pudo cargar la clave del equipo. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé. La clé de l’équipe n’a pas pu être chargée. Réessayez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak terkirim. Kunci tim tidak dapat dimuat. Coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信していません。チームキーを読み込めませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내지 않았습니다. 팀 키를 불러오지 못했습니다. 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ส่ง โหลดคีย์ของทีมไม่สำเร็จ ลองอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送。无法加载团队密钥，请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未傳送。無法載入團隊金鑰，請再試一次。"
+          }
+        }
+      }
+    },
+    "Can’t decrypt this message on this device. It was not sealed for this conversation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede descifrar este mensaje en este dispositivo. No se cifró para esta conversación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de déchiffrer ce message sur cet appareil. Il n’a pas été chiffré pour cette conversation."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesan ini tidak dapat didekripsi di perangkat ini. Pesan ini tidak dienkripsi untuk percakapan ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスではこのメッセージを復号できません。この会話用に暗号化されたものではありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서 이 메시지를 복호화할 수 없습니다. 이 대화용으로 암호화된 메시지가 아닙니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถอดรหัสข้อความนี้บนอุปกรณ์นี้ไม่ได้ ข้อความนี้ไม่ได้เข้ารหัสไว้สำหรับการสนทนานี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备无法解密这条消息。它不是为这个对话加密的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置無法解密這則訊息。它不是為這個對話加密的。"
+          }
+        }
+      }
+    },
+    "Unlock your Vault to open this team’s end-to-end encrypted messages." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea tu bóveda para abrir los mensajes con cifrado de extremo a extremo de este equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouillez votre coffre-fort pour ouvrir les messages chiffrés de bout en bout de cette équipe."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka kunci Vault Anda untuk membuka pesan terenkripsi ujung ke ujung tim ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このチームのエンドツーエンド暗号化メッセージを開くには Vault のロックを解除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 팀의 종단간 암호화 메시지를 열려면 Vault를 잠금 해제하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปลดล็อก Vault เพื่อเปิดข้อความที่เข้ารหัสจากต้นทางถึงปลายทางของทีมนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁你的保险库，以打开这个团队的端到端加密消息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖你的保險庫，以開啟這個團隊的端對端加密訊息。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
