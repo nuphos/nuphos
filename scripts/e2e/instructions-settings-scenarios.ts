@@ -3,6 +3,7 @@
 import { join } from 'node:path'
 
 import { artifacts } from './processes.ts'
+import { avatarMenu } from './team-menu.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -18,12 +19,11 @@ async function add(stack: Stack, scope: 'team' | 'personal', title: string) {
   if (!response.ok) throw new Error(`creating ${title} answered ${String(response.status)}`)
 }
 
-const switcher = (page: Page) => page.getByRole('button', { name: /^\S*\s*E2E$/ }).first()
 const tab = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function backToApp(page: Page) {
   await page.getByText('Back to app', { exact: true }).click()
-  await switcher(page).waitFor()
+  await avatarMenu(page).waitFor()
 }
 
 export const instructionsSettingsScenarios: Scenario[] = [
@@ -33,7 +33,7 @@ export const instructionsSettingsScenarios: Scenario[] = [
       await add(stack, 'team', 'Team tone rule')
       await add(stack, 'personal', 'My own rule')
 
-      await switcher(page).click()
+      await avatarMenu(page).click()
       await page.getByRole('menuitem', { name: 'Team settings' }).click()
       const nav = page.getByRole('navigation')
 
@@ -51,7 +51,7 @@ export const instructionsSettingsScenarios: Scenario[] = [
         throw new Error('Personal tab shows a team rule')
       await backToApp(page)
 
-      await switcher(page).click()
+      await avatarMenu(page).click()
       await page.getByRole('menuitem', { name: 'My preferences' }).click()
       await page.getByText('My own rule').waitFor()
       if (await page.getByText('Team tone rule').count())
