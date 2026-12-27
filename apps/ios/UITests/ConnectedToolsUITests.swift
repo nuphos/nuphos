@@ -23,15 +23,10 @@ final class ConnectedToolsUITests: XCTestCase {
     }
 
     private func capture(_ name: String) {
-        for (suffix, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark), ("", .light)] {
-            XCUIDevice.shared.appearance = appearance
-            Thread.sleep(forTimeInterval: 1.5)
-            if suffix.isEmpty { return }
-            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            attachment.name = "\(name) \(suffix)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
@@ -70,8 +65,8 @@ final class ConnectedToolsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Disconnect Claude Code?"].waitForExistence(timeout: 5))
         app.buttons.matching(NSPredicate(format: "label == 'Disconnect'")).allElementsBoundByIndex.last!.tap()
         let error = app.staticTexts["Couldn’t disconnect Claude Code. Try again."]
-        XCTAssertTrue(error.waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Claude Code'")).count, 2)
+        // It is under the list, which only builds what is near the screen.
         reveal(error, in: app)
         capture("Disconnect failed")
     }

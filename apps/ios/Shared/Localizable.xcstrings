@@ -16881,13 +16881,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连接于 %1$@，上次使用：%2$@。它需要重新登录才能使用你的账号。你的设备和其他 AI 工具不受影响。"
+            "value" : "连接于 %1$@，上次使用：%2$@。该工具需要重新登录才能使用你的账号。你的设备和其他 AI 工具不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連接於 %1$@，上次使用：%2$@。它需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。"
+            "value" : "連接於 %1$@，上次使用：%2$@。該工具需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。"
           }
         }
       }
@@ -24357,13 +24357,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在断开…"
+            "value" : "正在断开连接…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在中斷…"
+            "value" : "正在中斷連接…"
           }
         }
       }
@@ -31636,13 +31636,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上次使用：%@。它需要重新登录才能使用你的账号。你的设备和其他 AI 工具不受影响。"
+            "value" : "上次使用：%@。该工具需要重新登录才能使用你的账号。你的设备和其他 AI 工具不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上次使用：%@。它需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。"
+            "value" : "上次使用：%@。該工具需要重新登入才能使用你的帳號。你的裝置和其他 AI 工具不受影響。"
           }
         }
       }
@@ -57547,13 +57547,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它已启动的任务会继续运行，它创建的 Webhook 也会保留。"
+            "value" : "已启动的任务会继续运行，创建的 Webhook 也会保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它已啟動的任務會繼續執行，它建立的 Webhook 也會保留。"
+            "value" : "已啟動的任務會繼續執行，建立的 Webhook 也會保留。"
           }
         }
       }

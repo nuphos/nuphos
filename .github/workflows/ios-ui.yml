@@ -136,7 +136,7 @@ jobs:
           # The simulator boots after the build, not beside it: on this Mac the build alone takes
           # about 8 minutes (ci.yml's iOS job), and beside a booting simulator it took over 30.
           xcrun simctl bootstatus "$udid" -b > /dev/null
-          xcrun simctl ui "$udid" appearance light
+          xcrun simctl ui "$udid" appearance dark
           started=$(date '+%Y-%m-%d %H:%M:%S')
           # In English whatever the Mac's own language, which a new simulator would take.
           xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
