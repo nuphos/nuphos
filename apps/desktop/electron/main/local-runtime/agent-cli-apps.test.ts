@@ -251,3 +251,11 @@ test("on Windows, the desktop app's Claude Code is found in Claude-Data", (t) =>
   assert.equal(findAgentCli('claude-code', env), cli)
   assert.equal(appManagedCli(cli, env), true)
 })
+
+test("on Windows, Claude-Data kept inside the Store package's LocalCache is searched too", (t) => {
+  const { file, env } = windowsProfile(t)
+  const cache = ['AppData', 'Local', 'Packages', 'Claude_id', 'LocalCache', 'Local', 'Claude-Data']
+  const cli = file(...cache, 'claude-code', '2.1.128', 'claude.exe')
+
+  assert.equal(findAgentCli('claude-code', env), cli)
+})
