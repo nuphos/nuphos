@@ -352,8 +352,10 @@ test('a pending sign-in left past its expiry is removed', async (t) => {
   await instances.request({ method: 'create', ...claude() }, 'alice')
   advance(PENDING_TTL_MS)
   t.mock.timers.tick(PENDING_TTL_MS)
-  // The expiry probes, then removes; let those promises run.
-  for (let i = 0; i < 10; i++) await new Promise<void>((resolve) => setImmediate(resolve))
+  // The expiry probes, then removes; the list is written once the directory is deleted.
+  // setTimeout is mocked here, so the wait is bounded by the clock.
+  for (const end = performance.now() + 5000; inventory().length && performance.now() < end;)
+    await settled()
   assert.deepEqual(inventory(), [])
 })
 
