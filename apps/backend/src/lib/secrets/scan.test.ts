@@ -1,7 +1,5 @@
-import { lintSource } from '@secretlint/core'
 import { describe, expect, test } from 'bun:test'
 
-import { NUPHOS_RULE_ID, nuphosSecretRule } from './nuphos-rule'
 import {
   findEmbeddedSecret,
   findSecrets,
@@ -485,23 +483,6 @@ describe('scanner regressions', () => {
     const { redacted } = await redactSecrets(text)
 
     expect(redacted).toBe(`${'a'.repeat(31_990)} [REDACTED:github-token] tail`)
-  })
-})
-
-describe('nuphosSecretRule', () => {
-  test('reports through secretlint like any other rule', async () => {
-    const token = `nus_${randomAlnum(32)}`
-    const result = await lintSource({
-      source: { content: `t ${token}`, filePath: 'a.txt', ext: '.txt', contentType: 'text' },
-      options: {
-        config: { rules: [{ id: NUPHOS_RULE_ID, rule: nuphosSecretRule, options: {} }] },
-        noPhysicFilePath: true,
-      },
-    })
-
-    expect(result.messages.map((m) => [m.ruleId, m.range, m.data])).toEqual([
-      [NUPHOS_RULE_ID, [2, 2 + token.length], { kind: 'nuphos-token' }],
-    ])
   })
 })
 

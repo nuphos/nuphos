@@ -1,9 +1,6 @@
 import type { TurnTiming } from './turn-timing'
 
-export type PreviewTextMetadata = {
-  messageId?: string
-  phase?: 'commentary' | 'final_answer'
-}
+export type { PreviewTextMetadata } from './text-owners'
 
 export type PreviewAgentUpdate =
   | { kind: 'thought'; text: string }

@@ -169,7 +169,10 @@ test('what a tool answered leaves sealed for the conversation, in the shape it c
       ...answer,
       rawOutput: {
         ...rawOutput,
-        structuredContent: { ...page, messages: [{ ...message, text: 'on Friday [redacted]' }] },
+        structuredContent: {
+          ...page,
+          messages: [{ ...message, text: 'on Friday [REDACTED:jwt]' }],
+        },
       },
       _meta: { claudeCode },
     }),
@@ -268,7 +271,7 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 0), 'token ', 'an unfinished token is held back')
   reply(chunk(`${JWT.slice(30)} and nuphos-runtime-skills-v1.abc`))
   socket.close()
-  assert.equal(opened(out, 1), '[redacted] and [redacted]')
+  assert.equal(opened(out, 1) + opened(out, 2), '[REDACTED:jwt] and [REDACTED:nuphos-token]')
 })
 
 test('chunks of another shape or session are not merged', async () => {
@@ -383,4 +386,78 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
   assert.deepEqual(asked?.result, scrubbed)
   assert.deepEqual(unbound?.result, state, 'another session’s state passes through')
   assert.deepEqual(raw?.result, { tools: { t: scrubbed.tools[0] } })
+})
+
+// Made up, in the shapes providers issue keys in.
+const AWS_ID = `AKIA${'Q7'.repeat(8)}`
+const OPENAI = `sk-proj-${'aB3d'.repeat(10)}`
+const GITHUB = `ghp_${'x9Y2'.repeat(9)}`
+const AWS_SECRET = 'wJ4l'.repeat(10)
+
+test('provider keys are redacted from a reply before it is sealed', async () => {
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`keys ${AWS_ID}, ${OPENAI} and ${GITHUB} end`))
+  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+  assert.equal(
+    opened(out, 0),
+    'keys [REDACTED:aws-access-key-id], [REDACTED:openai] and [REDACTED:github-token] end',
+  )
+})
+
+test('a provider key split by a flush or by another frame is still redacted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { out, reply, ask } = setup()
+  const state = (value: string) => ({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: { sessionUpdate: 'runtime_state', snapshot: { state: value } },
+    },
+  })
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`one ${GITHUB.slice(0, 12)}`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${GITHUB.slice(12)} two ${OPENAI.slice(0, 20)}`))
+  reply(state('active'))
+  reply(chunk(`${OPENAI.slice(20)} three aws_secret_access_key=`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${AWS_SECRET} four ghp_unfinished`))
+  reply(state('idle'))
+  const text = out
+    .filter((frame) => update(frame).content)
+    .map((frame) => open(update(frame).content.text))
+    .join('')
+
+  assert.equal(
+    text,
+    'one [REDACTED:github-token] two [REDACTED:openai] three ' +
+      'aws_secret_access_key=[REDACTED:aws-secret] four ghp_unfinished',
+  )
+  assert.equal(
+    (update(out.at(-1)) as { snapshot?: { state: string } }).snapshot?.state,
+    'idle',
+    'the end of a turn comes after the last of its text',
+  )
+})
+
+test('provider keys are redacted from what a tool answered before it is sealed', async () => {
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: { sessionUpdate: 'tool_call_update', toolCallId: 't', rawOutput: `id=${AWS_ID}` },
+    },
+  })
+  assert.equal(
+    open((update(out[0]) as unknown as { rawOutput: string }).rawOutput),
+    'id=[REDACTED:aws-access-key-id]',
+  )
 })

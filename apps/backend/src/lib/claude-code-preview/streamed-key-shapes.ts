@@ -1,11 +1,10 @@
-import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
-import { redactTokenShapesSync } from '@/lib/secrets/scan'
-import { withoutHidden } from '@/lib/secrets/scan-view'
+import { redactArrivingShapes, shapeGoesOn, shownContext } from '../secrets/arriving.ts'
+import { redactTokenShapesSync } from '../secrets/scan-sync.ts'
+import { withoutHidden } from '../secrets/scan-view.ts'
 
-import { commonPrefix, textOwners } from './text-owners'
+import { commonPrefix, textOwners } from './text-owners.ts'
 
-import type { PreviewTextMetadata } from './preview-agent-update'
-import type { EmitText } from './text-owners'
+import type { EmitText, PreviewTextMetadata } from './text-owners.ts'
 
 // Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.
 const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
