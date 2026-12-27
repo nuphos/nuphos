@@ -9,10 +9,14 @@ import type { ReactNode } from 'react'
 const PHOTO = 'https://lh3.googleusercontent.com/a/pip'
 const calls: unknown[][] = []
 const read: string[] = []
-let rows: { sessionId: string; instructions: string }[] = []
 
 mock.module('../../api', () => ({
   api: {
+    agentSetBotInstructions: (...args: unknown[]) => {
+      calls.push(['instructions', ...args])
+
+      return Promise.resolve({ instructions: args[1] })
+    },
     agentResolveBotPersona: (instructions: string) => {
       read.push(instructions)
 
@@ -37,10 +41,6 @@ mock.module('../../api', () => ({
 }))
 mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
 mock.module('./useTeamDirectory', () => ({ useTeamDirectory: () => null }))
-mock.module('../sidebar/agentSessions', () => ({
-  setChatInstructions: () => Promise.resolve(),
-  useAgentSessions: () => ({ data: rows }),
-}))
 mock.module('../ui/toast', () => ({
   toast: { apiError: (...args: unknown[]) => calls.push(['error', ...args]) },
 }))
@@ -49,7 +49,18 @@ mock.module('../Modal', () => ({
 }))
 // The General page as one button that uploads a cropped photo.
 mock.module('./EditBotPages', () => ({
-  AdvancedPage: () => null,
+  AdvancedPage: ({
+    instructions,
+    onInstructionsChange,
+  }: {
+    instructions: string
+    onInstructionsChange: (instructions: string) => void
+  }) =>
+    createElement(
+      'button',
+      { type: 'button', onClick: () => onInstructionsChange('My edit.') },
+      `Instructions: ${instructions}`,
+    ),
   GeneralPage: ({ onUpload }: { onUpload: (image: Uint8Array) => Promise<void> }) =>
     createElement(
       'button',
@@ -73,6 +84,20 @@ for (const [key, value] of Object.entries(browser))
 const { createRoot } = await import('react-dom/client')
 const { agentAvatarPick, receiveAgentAvatars } = await import('../../lib/agentAvatarChoices')
 const { EditBotDialog } = await import('./EditBotDialog')
+const { QueryClientProvider } = await import('@tanstack/react-query')
+const { queryClient } = await import('../../lib/query/client')
+const { queryKeys } = await import('../../lib/query/keys')
+
+// The listing is what each test puts in the cache; nothing fetches it.
+queryClient.setDefaultOptions({ queries: { enabled: false } })
+const list = (instructions: string) =>
+  queryClient.setQueryData(queryKeys.agentSessions('team'), [{ sessionId: 'pip', instructions }])
+const dialog = (onClose: () => void) =>
+  createElement(
+    QueryClientProvider,
+    { client: queryClient },
+    createElement(EditBotDialog, { sessionId: 'pip', teamId: 'team', title: 'Pip', onClose }),
+  )
 
 test('Save after uploading a photo keeps the photo, not the character it replaced', async () => {
   receiveAgentAvatars([{ sessionId: 'pip', avatar: '07-ada' }], Date.now())
@@ -84,13 +109,8 @@ test('Save after uploading a photo keeps the photo, not the character it replace
 
   await act(async () => {
     root.render(
-      createElement(EditBotDialog, {
-        sessionId: 'pip',
-        teamId: 'team',
-        title: 'Pip',
-        onClose: () => {
-          closed = true
-        },
+      dialog(() => {
+        closed = true
       }),
     )
   })
@@ -111,27 +131,34 @@ test('Save after uploading a photo keeps the photo, not the character it replace
   await act(async () => root.unmount())
 })
 
-test('instructions listed after the dialog opened replace the older ones it opened with', async () => {
+test('newer listed instructions show until the owner edits them, then the edit is saved', async () => {
+  calls.length = 0
+  list('Old text.')
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
-  const open = () =>
+  const button = (label: string) =>
+    [...container.querySelectorAll('button')].find((each) => each.textContent.includes(label))
+  // The cache tells its observers on a later tick.
+  const listed = (instructions: string) =>
     act(async () => {
-      root.render(
-        createElement(EditBotDialog, {
-          sessionId: 'pip',
-          teamId: 'team',
-          title: 'Pip',
-          onClose: () => {},
-        }),
-      )
+      list(instructions)
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
-  rows = [{ sessionId: 'pip', instructions: '' }]
-  await open()
-  rows = [{ sessionId: 'pip', instructions: 'Keep every answer short.' }]
-  await open()
+  await act(async () => root.render(dialog(() => {})))
+  await listed('Keep every answer short.')
   assert.equal(read.at(-1), 'Keep every answer short.')
+  await act(async () => button('Advanced')?.click())
+  await act(async () => button('Instructions:')?.click())
+  await listed('Written elsewhere.')
+  assert.equal(button('Instructions:')?.textContent, 'Instructions: My edit.')
+  await act(async () => {
+    container
+      .querySelector('form')
+      ?.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }))
+  })
+  assert.deepEqual(calls, [['instructions', 'pip', 'My edit.', 'team']])
   await act(async () => root.unmount())
 })
