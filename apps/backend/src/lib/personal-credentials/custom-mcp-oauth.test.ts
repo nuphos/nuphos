@@ -330,6 +330,47 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
   })
 
   test.each([
+    ['registration is rate limited', 429, {}, 'oauth_registration_unavailable'],
+    [
+      'a client secret is stored',
+      400,
+      { oauth: { encryptedClientSecret: 'stored' } },
+      'oauth_registration_failed',
+    ],
+  ])('does not use the metadata document when %s', async (_name, status, extra, code) => {
+    const serverId = new ObjectId()
+
+    table('team_mcp_servers').push({
+      _id: serverId,
+      teamId: 'team-1',
+      name: 'NoFallback',
+      url: 'https://mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+      ...extra,
+    })
+
+    const upstream = fakeOAuthUpstream()
+    const refusing: OAuth21Fetch = async (url, init) => {
+      if (url.endsWith('/oauth/register')) {
+        return new Response(JSON.stringify({ error: 'refused' }), { status })
+      }
+      const res = await upstream.fetch(url, init)
+
+      if (!url.endsWith('/.well-known/oauth-authorization-server')) return res
+
+      return Response.json({
+        ...((await res.json()) as object),
+        client_id_metadata_document_supported: true,
+      })
+    }
+
+    await expect(
+      startCustomMcpOAuth('alice', 'team-1', serverId.toHexString(), refusing),
+    ).rejects.toMatchObject({ code })
+  })
+
+  test.each([
     ['registration is refused', true],
     ['there is no registration endpoint', false],
   ])('identifies itself by metadata document URL when %s', async (_name, hasEndpoint) => {

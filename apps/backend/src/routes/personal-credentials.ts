@@ -106,6 +106,8 @@ personalCredentialRoutes.get(`/${CUSTOM_MCP_PROVIDER}/client-metadata.json`, (c)
 
   if (!metadata) throw new AppError(404, 'not_found', 'Browser sign-in is not available here.')
 
+  c.header('Cache-Control', 'public, max-age=300')
+
   return c.json(metadata)
 })
 

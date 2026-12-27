@@ -192,7 +192,8 @@ call its tools.
 
     Some providers only accept sign-in clients they have approved. If such a
     server reads Client ID Metadata Documents, Nuphos identifies itself with one
-    automatically. Otherwise sign-in
+    automatically; if you self-host, that server must be able to reach your
+    backend's public HTTPS address. Otherwise sign-in
     reports that the server did not register Nuphos: ask its admin to allow the
     **Redirect URL**, use a Client ID from the provider, or use **Static
     headers** with an API token.

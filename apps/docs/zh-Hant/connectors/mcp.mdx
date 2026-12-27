@@ -146,7 +146,7 @@ Authorization: Bearer <your Nuphos token>
 
     選擇 **瀏覽器登入** 後會顯示這個 **重新導向 URL** 與複製按鈕，任何成員也都能從連接器的詳細資料複製它。有些伺服器只接受清單中的重新導向 URL 登入；如果你的伺服器如此，請將它加入允許清單。
 
-    有些服務商只接受自己核准過的登入用戶端。如果伺服器支援 Client ID Metadata Document，Nuphos 會自動以它表明身分；否則登入會回報伺服器未將 Nuphos
+    有些服務商只接受自己核准過的登入用戶端。如果伺服器支援 Client ID Metadata Document，Nuphos 會自動以它表明身分（自行架設時，該伺服器必須能連到後端的公開 HTTPS 位址）；否則登入會回報伺服器未將 Nuphos
     註冊為登入用戶端：請伺服器管理員允許上述 **重新導向 URL**、改用服務商提供的 Client ID，或使用 **靜態標頭** 搭配 API token。
   </Step>
   <Step title="儲存">

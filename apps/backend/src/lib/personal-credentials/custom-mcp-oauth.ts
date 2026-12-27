@@ -10,6 +10,7 @@ import { pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { CUSTOM_MCP_PROVIDER, personalCredentialPendingOAuth, personalCredentials } from '@/models'
 
+import { customMcpClientMetadata, customMcpOAuthCallbackUrl } from './custom-mcp-client'
 import {
   buildOAuth21AuthorizeUrl,
   clearCachedOAuth21Client,
@@ -19,7 +20,6 @@ import {
   OAuth21UpstreamError,
   pickTokenAuthMethod,
 } from './oauth21'
-import { customMcpClientMetadata, customMcpOAuthCallbackUrl } from './custom-mcp-client'
 import { registerCustomMcpClient } from './oauth21-client-resolve'
 import { revokeQuietly } from './revoke'
 import { open, seal } from './seal'
@@ -87,7 +87,10 @@ export async function startCustomMcpOAuth(
       meta.registrationEndpoint,
       redirectUri,
       fetchFn,
-      meta.clientIdMetadataDocumentSupported ? customMcpClientMetadata()?.client_id : undefined,
+      // The document declares a public client, so it cannot be used with a stored secret.
+      meta.clientIdMetadataDocumentSupported && !server.oauth?.encryptedClientSecret
+        ? customMcpClientMetadata()?.client_id
+        : undefined,
     ))
   const tokenEndpointAuthMethod = pickTokenAuthMethod(
     Boolean(server.oauth?.encryptedClientSecret),
