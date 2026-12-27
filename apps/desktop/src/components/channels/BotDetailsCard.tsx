@@ -11,7 +11,7 @@ import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
 import { toast } from '../ui/toast'
 
-import { BotSettingsFields } from './BotSettingsFields'
+import { BotPublicSetting, BotSettingsFields } from './BotSettingsFields'
 
 import type { AgentFace } from '../../api/agent-types'
 
@@ -55,56 +55,60 @@ export function BotDetailsCard({
     <IconButton label={t('Close')} shortcut="mod+i" icon={<X />} onClick={onClose} />
   )
 
-  if (owned)
-    return (
-      <section aria-label={title} className="relative">
-        {close && <div className="absolute top-1.5 right-1.5 z-10">{close}</div>}
-        <BotSettingsFields
-          teamId={teamId}
-          bot={bot}
-          title={title}
-          agent={agent}
-          onOpenTask={onOpenTask}
-          canOpenDesktop={canOpenDesktop}
-          onEdited={onEdited}
-        />
-      </section>
-    )
-
   return (
-    <section
-      aria-label={title}
-      className={clsx(sectionClass, 'relative flex flex-col items-center pt-5 text-center')}
-    >
-      {close && <div className="absolute top-2 right-2">{close}</div>}
-      <AgentAvatar agentId={bot} avatar={agent?.avatar} provider={agent?.provider} size={56} />
-      <p className="mt-2.5 max-w-full truncate px-16 text-[15px] font-semibold text-main">
-        {title}
-      </p>
-      {(onOpenTask !== undefined || canOpenDesktop) && (
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
-          {onOpenTask && (
-            <Button variant="secondary" size="sm" title={t('Open session')} onClick={onOpenTask}>
-              <AgentProviderIcon provider={agent?.provider} className="size-3.5" />
-              {t('Task')}
-            </Button>
-          )}
-          {canOpenDesktop && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                openSessionDesktop(teamId, bot, api.openSessionDesktop).catch((error: unknown) =>
-                  toast.apiError(t('Could not open the desktop'), error),
-                )
-              }}
-            >
-              <Monitor className="size-3.5" />
-              {t('Desktop')}
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
+    <>
+      <section
+        aria-label={title}
+        className={clsx(sectionClass, 'relative flex flex-col items-center pt-5 text-center')}
+      >
+        {close && <div className="absolute top-2 right-2">{close}</div>}
+        {owned ? (
+          <BotSettingsFields
+            teamId={teamId}
+            bot={bot}
+            title={title}
+            agent={agent}
+            onEdited={onEdited}
+          />
+        ) : (
+          <>
+            <AgentAvatar
+              agentId={bot}
+              avatar={agent?.avatar}
+              provider={agent?.provider}
+              size={56}
+            />
+            <p className="mt-2.5 max-w-full truncate px-16 text-[15px] font-semibold text-main">
+              {title}
+            </p>
+          </>
+        )}
+        {(onOpenTask !== undefined || canOpenDesktop) && (
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {onOpenTask && (
+              <Button variant="secondary" size="sm" title={t('Open session')} onClick={onOpenTask}>
+                <AgentProviderIcon provider={agent?.provider} className="size-3.5" />
+                {t('Task')}
+              </Button>
+            )}
+            {canOpenDesktop && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  openSessionDesktop(teamId, bot, api.openSessionDesktop).catch((error: unknown) =>
+                    toast.apiError(t('Could not open the desktop'), error),
+                  )
+                }}
+              >
+                <Monitor className="size-3.5" />
+                {t('Desktop')}
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+      {owned && <BotPublicSetting teamId={teamId} bot={bot} />}
+    </>
   )
 }

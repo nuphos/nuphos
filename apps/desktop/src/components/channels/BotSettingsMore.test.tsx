@@ -203,3 +203,20 @@ test('a personality pick is locked while it applies, and never lands on another 
     await view.done()
   }
 })
+
+test('newer listed instructions show until the owner edits them, then the edit is saved', async () => {
+  const view = await mount()
+
+  try {
+    await view.show('Written elsewhere.')
+    assert.equal(view.box().value, 'Written elsewhere.')
+    await view.type('My edit.')
+    await view.show('Written again.')
+    assert.equal(view.box().value, 'My edit.')
+    await view.blur()
+    assert.deepEqual(saved, [['bot-1', 'My edit.', 'team-1']])
+    await release()
+  } finally {
+    await view.done()
+  }
+})

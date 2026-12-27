@@ -2,35 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
 import { BotPersonaField } from '../agent/BotPersonaField'
-import { sectionClass } from '../agent/summary/ChatSummaryRows'
 import { useBotPersona } from '../agent/useBotPersona'
 import { toast } from '../ui/toast'
 
 import { saveBotInstructionText, useSaveQueue } from './botSettingsSave'
 import { BotTriggers } from './BotTriggers'
-
-import type { ReactNode } from 'react'
-
-/** A titled block, the same border and no fill as the other details sections. */
-function SettingsGroup({
-  title,
-  hint,
-  children,
-}: {
-  title: string
-  hint?: string
-  children: ReactNode
-}) {
-  return (
-    <section aria-label={title} className={sectionClass}>
-      <h3 className="text-[13px] font-medium text-main">{title}</h3>
-      <div className="flex flex-col gap-1.5 pt-2">
-        {children}
-        {hint && <p className="text-[12px] leading-4 text-tertiary">{hint}</p>}
-      </div>
-    </section>
-  )
-}
+import { SettingsGroup } from './SettingsGroup'
 
 /** Instructions and Triggers, below Runtime and Needs your input so the face stays a header. */
 export function BotSettingsMore({

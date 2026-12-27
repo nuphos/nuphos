@@ -150,7 +150,7 @@ const scenario: Scenario = {
     await card.waitFor()
     // Instructions and Triggers live in the panel now, not in a separate dialog.
     await details(page).getByRole('heading', { name: 'Instructions', exact: true }).waitFor()
-    await details(page).getByRole('group', { name: 'Triggers' }).waitFor()
+    await details(page).getByRole('region', { name: 'Triggers' }).waitFor()
     await shoot(page, 'owner-wide-open')
     // Replying: the transcript runs under the reply bar, beside the details.
     await replyAndScroll(page)

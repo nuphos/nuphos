@@ -71,7 +71,6 @@ test('the panel saves a new background at once, and instructions when the field 
             teamId: 'team-1',
             bot: 'bot-1',
             title: 'Pip',
-            canOpenDesktop: false,
             onEdited: () => {},
           }),
           createElement(BotSettingsMore, {
@@ -156,7 +155,6 @@ test('the name saves on Enter, restores when it is empty, and Escape cancels', a
           teamId: 'team-1',
           bot: 'bot-1',
           title: 'Pip',
-          canOpenDesktop: false,
           onEdited: () => {},
         }),
       ),

@@ -103,7 +103,6 @@ async function mount(bot: string) {
         teamId: 'team-1',
         bot,
         title: 'Pip',
-        canOpenDesktop: false,
         onEdited: () => {},
       }),
     )

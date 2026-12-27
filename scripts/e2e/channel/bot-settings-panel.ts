@@ -10,6 +10,7 @@ import type { Page } from 'playwright-core'
 const NAME = 'Panel Bot'
 const RENAMED = 'Harbor Bot'
 const RULE = 'Answer with the date first.'
+const LONG = 'Quarterly Release Readiness and Customer Follow-up Coordinator'
 
 type Row = {
   sessionId: string
@@ -20,6 +21,8 @@ type Row = {
 }
 
 const TALL = { width: 1400, height: 1400, deviceScaleFactor: 0, mobile: false }
+// The chat pane under 600px: the details float over it.
+const NARROW = { ...TALL, width: 820 }
 
 const details = (page: Page) => page.getByRole('complementary', { name: 'Bot details' })
 
@@ -116,7 +119,7 @@ const scenario: Scenario = {
       await page.getByRole('menuitem', { name: 'Edit Bot' }).click()
       await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
       const card = details(page).getByRole('region', { name: NAME })
-      const triggers = details(page).getByRole('group', { name: 'Triggers' })
+      const triggers = details(page).getByRole('region', { name: 'Triggers' })
 
       await card.waitFor()
       await triggers.getByRole('switch').waitFor()
@@ -220,6 +223,30 @@ const scenario: Scenario = {
       await page.locator(`[aria-placeholder="Message ${RENAMED}"]`).waitFor()
       await reloadedCard.waitFor()
       await setBotDetails(page, false)
+
+      await cdp.send('Emulation.setDeviceMetricsOverride', NARROW)
+      await setBotDetails(page, true)
+      await triggers.getByRole('switch').waitFor()
+      await shootBothThemes(page, 'narrow')
+      await setBotDetails(page, false)
+
+      // A long name stays on one line, on a Bot that has no Triggers.
+      await cdp.send('Emulation.setDeviceMetricsOverride', TALL)
+      const long = await call<{ sessionId: string }>(stack, 'POST', '/agent/bots', {
+        title: LONG,
+        avatar: '07-ada',
+        agentRuntime: 'claude-code',
+      })
+
+      await openChat(page, LONG)
+      await setBotDetails(page, true)
+      await details(page).getByRole('region', { name: LONG }).waitFor()
+      await triggers.getByText('No triggers yet').waitFor()
+      await shootBothThemes(page, 'long-name-no-triggers')
+      await setBotDetails(page, false)
+      await call(stack, 'PATCH', `/agent/conversations/${long.sessionId}/archive`, {
+        archived: true,
+      })
     } finally {
       await cdp.send('Emulation.clearDeviceMetricsOverride')
       await cdp.detach()

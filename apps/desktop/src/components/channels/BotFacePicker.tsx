@@ -3,18 +3,16 @@ import { ImagePlus, Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { t } from '../../i18n'
-import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
 import { AvatarCropDialog } from '../../views/settings/AvatarCropDialog'
 import { AVATAR_PHOTO_TYPES, validatePhoto } from '../../views/settings/avatarPhoto'
 import { AvatarBackgroundPicker } from '../agent/AvatarBackgroundPicker'
-import { BotAvatarImage } from '../agent/BotAvatarImage'
 import { toast } from '../ui/toast'
 
 import { FaceCarousel } from './FaceCarousel'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
-import type { DragEvent } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 
 function photoFile(file: File | undefined): File | null {
   if (!file) return null
@@ -39,6 +37,7 @@ export function BotFacePicker({
   requestedOpen = 0,
   onPick,
   onUpload,
+  children,
 }: {
   /** The character in the carousel. A photo still has one, so the arrows have somewhere to start. */
   file: BotAvatarFile
@@ -51,6 +50,8 @@ export function BotFacePicker({
   requestedOpen?: number
   onPick: (file: BotAvatarFile, background: BotAvatarBackground) => void
   onUpload: (image: Uint8Array) => Promise<void>
+  /** The face as the Bot wears it, inside the button. */
+  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [crop, setCrop] = useState<File | null>(null)
@@ -117,24 +118,15 @@ export function BotFacePicker({
       <Popover.Root open={open} onOpenChange={onOpenChange}>
         <Popover.Trigger
           aria-label={t('Change avatar')}
-          className="group/face relative size-10 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+          className="group/face relative size-14 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
         >
-          <span
-            className="block size-10 overflow-hidden"
-            style={{ borderRadius: '50%', background: botAvatarBackgroundColor(background) }}
-          >
-            {photo ? (
-              <img src={photo} alt="" className="block size-full object-cover" />
-            ) : (
-              <BotAvatarImage file={file} className="block size-full object-cover" />
-            )}
-          </span>
-          <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-main text-secondary opacity-0 shadow-sm ring-1 ring-line-control transition-opacity group-hover/face:opacity-100 group-focus-visible/face:opacity-100 group-data-[popup-open]/face:opacity-100">
+          {children}
+          <span className="pointer-events-none absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-main text-secondary opacity-0 shadow-sm ring-1 ring-line-control transition-opacity group-hover/face:opacity-100 group-focus-visible/face:opacity-100 group-data-[popup-open]/face:opacity-100">
             <Pencil className="size-2.5" />
           </span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner side="bottom" align="start" sideOffset={8} className="z-floating">
+          <Popover.Positioner side="bottom" align="center" sideOffset={8} className="z-floating">
             <Popover.Popup
               role="dialog"
               aria-label={t('Change avatar')}

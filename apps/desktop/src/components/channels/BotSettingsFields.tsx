@@ -1,8 +1,8 @@
-import { Monitor, Pencil } from 'lucide-react'
+import { clsx } from 'clsx'
+import { Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
-import { openSessionDesktop } from '../../app/workspace/openSessionDesktop'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
 import {
@@ -18,12 +18,11 @@ import { takeBotFaceAsk, useBotFaceAsk } from '../../lib/botDetailsPanel'
 import { queryClient } from '../../lib/query/client'
 import { queryKeys } from '../../lib/query/keys'
 import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
-import { AgentProviderIcon } from '../agent/panel/icons'
+import { AgentAvatar } from '../agent/AgentAvatar'
 import { PublicBotField } from '../agent/PublicBotField'
 import { sectionClass } from '../agent/summary/ChatSummaryRows'
 import { usePickableBotFaces } from '../agent/usePickableBotFaces'
 import { useTeamDirectory } from '../agent/useTeamDirectory'
-import { Button } from '../ui/button'
 import { toast } from '../ui/toast'
 
 import { BotFacePicker } from './BotFacePicker'
@@ -33,24 +32,18 @@ import type { AgentFace } from '../../api/agent-types'
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
 
-/**
- * The owner's name and face. The picture opens a carousel; instructions sit further down.
- */
+/** The owner's face and name, edited in place. The face opens a carousel. */
 export function BotSettingsFields({
   teamId,
   bot,
   title,
   agent,
-  onOpenTask,
-  canOpenDesktop,
   onEdited,
 }: {
   teamId: string
   bot: string
   title: string
   agent?: AgentFace
-  onOpenTask?: () => void
-  canOpenDesktop: boolean
   onEdited: () => void
 }) {
   const currentAvatar = useAgentAvatarPick(bot)
@@ -131,101 +124,81 @@ export function BotSettingsFields({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className={`${sectionClass} flex flex-col gap-3`}>
-        <div className="flex items-center gap-2.5 pr-7">
-          <BotFacePicker
-            file={file}
-            photo={photo}
-            background={background}
-            faces={faces}
-            requestedOpen={faceRequest}
-            onPick={saveFace}
-            onUpload={upload}
-          />
-          <div className="group/name flex min-w-0 flex-1 items-center gap-1">
-            {editingName ? (
-              <input
-                ref={nameRef}
-                aria-label={t('Name')}
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={() => {
-                  if (skipNameSave.current) {
-                    skipNameSave.current = false
-                    setName(title)
-                    setEditingName(false)
+    <>
+      <BotFacePicker
+        file={file}
+        photo={photo}
+        background={background}
+        faces={faces}
+        requestedOpen={faceRequest}
+        onPick={saveFace}
+        onUpload={upload}
+      >
+        <AgentAvatar
+          agentId={bot}
+          avatar={agent?.avatar ?? file}
+          avatarBackground={background}
+          provider={agent?.provider}
+          size={56}
+        />
+      </BotFacePicker>
+      <div className="mt-2.5 flex w-full justify-center px-16">
+        {editingName ? (
+          <input
+            ref={nameRef}
+            aria-label={t('Name')}
+            maxLength={120}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={() => {
+              if (skipNameSave.current) {
+                skipNameSave.current = false
+                setName(title)
+                setEditingName(false)
 
-                    return
-                  }
-                  void saveName(name).then(() => setEditingName(false))
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape') event.stopPropagation()
-                  if (event.key === 'Escape') {
-                    skipNameSave.current = true
-                    event.currentTarget.blur()
-                  }
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                    event.preventDefault()
-                    event.currentTarget.blur()
-                  }
-                }}
-                className="min-w-0 flex-1 rounded-md border border-line-control bg-main px-2.5 py-1.5 text-[13px] font-semibold text-main outline-none focus:border-line-focus"
-              />
-            ) : (
-              <>
-                <span className="min-w-0 truncate text-[13px] font-semibold text-main">
-                  {title}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t('Edit')}
-                  onClick={() => {
-                    setName(title)
-                    setEditingName(true)
-                  }}
-                  className="rounded p-0.5 text-tertiary opacity-0 outline-none group-hover/name:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-line-focus"
-                >
-                  <Pencil className="size-3" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-        {(onOpenTask ?? canOpenDesktop) && (
-          <div className="flex flex-wrap gap-2">
-            {onOpenTask && (
-              <Button variant="secondary" size="sm" title={t('Open session')} onClick={onOpenTask}>
-                <AgentProviderIcon provider={agent?.provider} className="size-3.5" />
-                {t('Task')}
-              </Button>
-            )}
-            {canOpenDesktop && (
-              <Button
-                variant="secondary"
-                size="sm"
+                return
+              }
+              void saveName(name).then(() => setEditingName(false))
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') event.stopPropagation()
+              if (event.key === 'Escape') {
+                skipNameSave.current = true
+                event.currentTarget.blur()
+              }
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            }}
+            className="min-w-0 flex-1 rounded-md border border-line-control bg-main px-2.5 py-1 text-center text-[15px] font-semibold text-main outline-none focus:border-line-focus"
+          />
+        ) : (
+          // The pencil hangs outside the name, so the name stays centred under the face.
+          <div className="group/name relative min-w-0">
+            <p className="truncate text-[15px] font-semibold text-main">{title}</p>
+            <div className="absolute top-1/2 left-full -translate-y-1/2 pl-1">
+              <button
+                type="button"
+                aria-label={t('Edit')}
                 onClick={() => {
-                  openSessionDesktop(teamId, bot, api.openSessionDesktop).catch((error: unknown) =>
-                    toast.apiError(t('Could not open the desktop'), error),
-                  )
+                  setName(title)
+                  setEditingName(true)
                 }}
+                className="block rounded p-0.5 text-tertiary opacity-0 outline-none group-hover/name:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-line-focus"
               >
-                <Monitor className="size-3.5" />
-                {t('Desktop')}
-              </Button>
-            )}
+                <Pencil className="size-3" />
+              </button>
+            </div>
           </div>
         )}
       </div>
-      <BotPublicSetting teamId={teamId} bot={bot} />
-    </div>
+    </>
   )
 }
 
 /** Whether teammates may add this Bot. Hidden until the directory says, and saved as it changes. */
-function BotPublicSetting({ teamId, bot }: { teamId: string; bot: string }) {
+export function BotPublicSetting({ teamId, bot }: { teamId: string; bot: string }) {
   const viewerId = useCurrentUser()?.id
   // A cached list may predate the Bot, which would leave the setting out.
   const directory = useTeamDirectory(teamId, true, 'always')
@@ -239,18 +212,26 @@ function BotPublicSetting({ teamId, bot }: { teamId: string; bot: string }) {
   if (shown === undefined) return null
 
   return (
-    <PublicBotField
-      checked={shown}
-      onChange={(next) => {
-        setDraft(next)
-        void api
-          .agentSetBotPublic(bot, teamId, next)
-          .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.teamDirectory(teamId) }))
-          .catch((error: unknown) => {
-            setDraft(undefined)
-            toast.apiError(t('Could not save Bot'), error)
-          })
-      }}
-    />
+    // The option's own label is the card's title.
+    <section
+      aria-label={t('Public')}
+      className={clsx(sectionClass, '[&_label]:font-medium [&_label]:text-main')}
+    >
+      <PublicBotField
+        checked={shown}
+        onChange={(next) => {
+          setDraft(next)
+          void api
+            .agentSetBotPublic(bot, teamId, next)
+            .then(() =>
+              queryClient.invalidateQueries({ queryKey: queryKeys.teamDirectory(teamId) }),
+            )
+            .catch((error: unknown) => {
+              setDraft(undefined)
+              toast.apiError(t('Could not save Bot'), error)
+            })
+        }}
+      />
+    </section>
   )
 }

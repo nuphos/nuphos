@@ -5,18 +5,7 @@ import { t } from '../../i18n'
 import { TriggerRow } from '../agent/summary/TriggerRow'
 import { useTriggers } from '../agent/summary/useTriggers'
 
-import type { ReactNode } from 'react'
-
-/** A group of controls: a label element would hand its clicks to the first one. */
-function Group({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label}>
-      <span className="mb-1.5 block text-[12.5px] font-medium text-secondary">{label}</span>
-      {children}
-      {hint && <span className="mt-1.5 block text-[12px] text-tertiary">{hint}</span>}
-    </div>
-  )
-}
+import { SettingsGroup } from './SettingsGroup'
 
 /** The Bot's Triggers, each switch applied at once; Edit hands the change to the chat. */
 export function BotTriggers({
@@ -34,14 +23,14 @@ export function BotTriggers({
   const [openId, setOpenId] = useState<string | null>(null)
 
   return (
-    <Group
-      label={t('Triggers')}
+    <SettingsGroup
+      title={t('Triggers')}
       hint={t('Switches apply right away. Ask {name} in chat to add or change a trigger.', {
         name,
       })}
     >
       {error && (
-        <p role="alert" className="mb-1.5 text-xs text-status-danger">
+        <p role="alert" className="text-xs text-status-danger">
           {t('Could not update triggers. Try again.')}
         </p>
       )}
@@ -71,6 +60,6 @@ export function BotTriggers({
           ))}
         </div>
       )}
-    </Group>
+    </SettingsGroup>
   )
 }
