@@ -87,17 +87,6 @@ export async function bringExternalChatBot(
 }
 
 /**
- * Before #4936 a startup backfill made the connecting admin a watcher of each
- * hidden record, so its posts pushed to them and counted as unread.
- */
-export async function unwatchExternalChats(): Promise<void> {
-  await agentConversations().updateMany(
-    { external: 'slack', watcherIds: { $exists: true } },
-    { $unset: { watcherIds: '' } },
-  )
-}
-
-/**
  * A Bot's archive used to take the Slack and Telegram records holding it, and its
  * restore no longer does, so those come back here. One holding a Task stays.
  */
