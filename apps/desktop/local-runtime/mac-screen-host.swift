@@ -809,7 +809,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
         fputs("mac-screen-host: capture failed: \(error)\n", stderr)
         // Stop Sharing, on this Mac: over for every viewer. The code tells Nuphos not to start again
-        // for one that only reconnects (STOPPED in mac-screen.ts).
+        // for one that only reconnects (startHost in mac-screen.ts).
         if (error as? SCStreamError)?.code == .userStopped { leave(3) }
         lock.lock()
         let current = stream === self.stream
