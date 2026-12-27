@@ -119,6 +119,30 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func theWatchReadsAndSendsThroughTheSameEncryption() async throws {
+        try await signedIn {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [Backend.self]
+            let watch = WatchConversationClient(
+                tenant: WatchScope(team: Self.team, account: "u", base: URL(string: "https://nuphos.test/api")!),
+                bearer: Self.team, consentVersion: "1", configuration: configuration)
+            let chat = "7d9f7b1e-3f0a-4a53-9c1c-2f6d1f0a9b11"
+            Backend.reply = #"{"messages":[{"id":"m","parts":[{"type":"text","text":"\#(try sealed("Hello", chat))"}]}]}"#
+            let read = try await watch.detail(chat, tail: 1).messages?.first?.parts?.first?.text
+            #expect(read == "Hello")
+            _ = try await watch.post("agent/conversations/\(chat)/channel-messages", body: ["text": "SECRET"])
+            let sent = try #require(Backend.sent.last)
+            #expect(sent.path.hasSuffix("/channel-messages") && !sent.body.contains("SECRET") && sent.body.contains("e2e1.2."))
+            Backend.sent = []
+            host.held = .init(missing: .locked)
+            TeamKeys.shared.lock()
+            await #expect(throws: LiveProblem.self) {
+                _ = try await watch.post("agent/conversations/\(chat)/channel-messages", body: ["text": "SECRET"])
+            }
+            #expect(!Backend.sent.contains { $0.body.contains("SECRET") })
+        }
+    }
+
     @Test func aTitleMadeFromTheHistoryIsNotSent() async throws {
         try await signedIn {
             _ = try await call("PUT", "conversations/s-1/transcript", #"{"title":"SECRET","messages":[]}"#)

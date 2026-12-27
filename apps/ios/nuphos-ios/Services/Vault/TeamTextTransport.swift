@@ -41,11 +41,15 @@ nonisolated enum TeamTextTransport {
         }
     }
 
-    /// `URLSession.shared.data(for:)` for a request that may carry a conversation's text.
-    static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    typealias Send = @MainActor (URLRequest) async throws -> (Data, URLResponse)
+
+    /// `send` for a request that may carry a conversation's text.
+    static func data(
+        for request: URLRequest, send: @escaping Send = { try await URLSession.shared.data(for: $0) }
+    ) async throws -> (Data, URLResponse) {
         do {
-            let (data, response) = try await URLSession.shared.data(for: sealed(request))
-            return (try await opened(data, for: request), response)
+            let (data, response) = try await send(sealed(request, send: send))
+            return (try await opened(data, for: request, send: send), response)
         } catch let refused as Refused {
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: refused.status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
@@ -54,11 +58,13 @@ nonisolated enum TeamTextTransport {
     }
 
     /// The request to send in its place: the same one, unless it takes text to a team that encrypts.
-    @concurrent static func sealed(_ request: URLRequest) async throws -> URLRequest {
+    @concurrent static func sealed(
+        _ request: URLRequest, send: Send = { try await URLSession.shared.data(for: $0) }
+    ) async throws -> URLRequest {
         guard let route = Route(request), route.seals, let data = request.httpBody,
               let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let teamId = teamId(request) ?? body["teamId"] as? String else { return request }
-        guard try await encrypts(teamId, asking: request) else { return request }
+        guard try await encrypts(teamId, asking: request, send: send) else { return request }
         // A sentence standing for a message this device could not open must not replace it.
         if String(decoding: data, as: UTF8.self).contains(TeamText.unreadable) { throw Refused(TeamKeys.Missing.failed.send) }
         let held = await TeamKeys.shared.keys(teamId, versions: [], sending: true)
@@ -94,13 +100,15 @@ nonisolated enum TeamTextTransport {
 
     /// What a request answered, with every sealed text in it opened. Also one event of a stream. Anyone can type
     /// an envelope, so one says nothing about the team: only the team's own state does.
-    @concurrent static func opened(_ data: Data, for request: URLRequest) async throws -> Data {
+    @concurrent static func opened(
+        _ data: Data, for request: URLRequest, send: Send = { try await URLSession.shared.data(for: $0) }
+    ) async throws -> Data {
         let versions = TeamText.versions(in: data)
         guard !versions.isEmpty, let route = Route(request),
               let value = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else { return data }
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         guard let teamId = teamId(request) ?? body?["teamId"] as? String else { return data }
-        guard try await encrypts(teamId, asking: request) else { return data }
+        guard try await encrypts(teamId, asking: request, send: send) else { return data }
         let held = await TeamKeys.shared.keys(teamId, versions: versions)
         let text = TeamText(
             teamId: teamId, keys: held.keys, noKey: (held.missing ?? .noAccess).read,
@@ -114,7 +122,7 @@ nonisolated enum TeamTextTransport {
     }
 
     /// The team's own state, asked for until it is known to encrypt. Nothing is sent or opened when it cannot be told.
-    private static func encrypts(_ teamId: String, asking request: URLRequest) async throws -> Bool {
+    private static func encrypts(_ teamId: String, asking request: URLRequest, send: Send) async throws -> Bool {
         if await TeamKeys.shared.encrypts(teamId) { return true }
         guard var url = request.url, let agent = url.pathComponents.firstIndex(of: "agent") else { throw URLError(.badURL) }
         for _ in agent..<url.pathComponents.count { url.deleteLastPathComponent() }
@@ -128,7 +136,7 @@ nonisolated enum TeamTextTransport {
         ask.httpBody = nil
         ask.setValue(nil, forHTTPHeaderField: "content-type")
         ask.setValue("application/json", forHTTPHeaderField: "accept")
-        let (data, response) = try await URLSession.shared.data(for: ask)
+        let (data, response) = try await send(ask)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw Refused(status: status, body: data) }
         guard let reply = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.cannotParseResponse) }
