@@ -5054,6 +5054,7 @@
   "The name you gave the provider in step 1 — not the separate hex ID Huawei also shows.": "你在步驟 1 為提供者取的名稱，而不是華為另外顯示的十六進位 ID。",
   "The one-year token this runtime signed in with has expired. Sign in again.": "此執行環境登入所用的一年期權杖已過期。請重新登入。",
   "The open source Grok Bot alternative": "開源的 Grok Bot 替代方案",
+  "The people who run your Nuphos service can read this comment. It isn’t end-to-end encrypted.": "營運你所用 Nuphos 服務的人可以讀到這則意見。意見不會端對端加密。",
   "The provider turned down this key.": "供應商拒絕了這組金鑰。",
   "The public URL of your Uptime Kuma dashboard.": "你的 Uptime Kuma 儀表板公開 URL。",
   "The public base URL of your SonarQube instance": "你的 SonarQube 執行個體的公開基礎 URL",

@@ -5054,6 +5054,7 @@
   "The name you gave the provider in step 1 — not the separate hex ID Huawei also shows.": "ステップ 1 でプロバイダーに付けた名前です。Huawei が別に表示する 16 進数の ID ではありません。",
   "The one-year token this runtime signed in with has expired. Sign in again.": "このランタイムがサインインに使った 1 年間有効なトークンは期限切れです。再度サインインしてください。",
   "The open source Grok Bot alternative": "Grok Bot のオープンソース代替",
+  "The people who run your Nuphos service can read this comment. It isn’t end-to-end encrypted.": "ご利用の Nuphos サービスの運営者は、このコメントを読むことができます。コメントはエンドツーエンド暗号化されません。",
   "The provider turned down this key.": "プロバイダーがこのキーを拒否しました。",
   "The public URL of your Uptime Kuma dashboard.": "Uptime Kuma ダッシュボードの公開 URL。",
   "The public base URL of your SonarQube instance": "SonarQube インスタンスの公開ベース URL",
