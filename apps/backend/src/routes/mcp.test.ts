@@ -162,6 +162,7 @@ test('an OAuth access token acts as its person only while the account stands', a
       grantId: 'grant-1',
       resource: mcpResourceUrl(config.auth.publicBaseUrl),
       issuer: config.auth.publicBaseUrl,
+      approvedAt: new Date(),
       ttlSec: 60,
     })
 

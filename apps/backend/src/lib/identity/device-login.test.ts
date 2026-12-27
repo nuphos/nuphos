@@ -461,6 +461,12 @@ describe('what each token kind may call', () => {
   })
 
   const teamAccess: [string, string][] = [
+    ['GET', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
+    ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/claude-code-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/codex-runtimes/r1/login`],
     ['GET', `/teams/${TEAM}/runtime-terminal/s1`],
     ['GET', `/teams/${TEAM}/runtime-desktop/s1`],
     ['POST', `/teams/${TEAM}/runtime-desktop/s1`],
@@ -479,7 +485,7 @@ describe('what each token kind may call', () => {
     ['POST', `/teams/${TEAM}/vault/team-key/versions`],
   ]
 
-  test('runtime screens, browser tabs and team encryption take a person or a personal token', async () => {
+  test('runtime sign-in and screens, browser tabs and team encryption take a person or a personal token', async () => {
     const { requireAuth } = await import('@/middleware/auth')
     const app = new Hono()
 
@@ -512,9 +518,6 @@ describe('what each token kind may call', () => {
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/status`],
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/files`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/files/transfer`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
-      ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
       ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],
       ['GET', `/teams/${TEAM}/runtime-fallbacks`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],

@@ -126,6 +126,7 @@ export type McpAccessClaims = {
   /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
   grant?: string
   iat: number
+  auth_time?: number // when the grant was approved
   exp: number
   from: 'mcp'
 }
@@ -137,6 +138,7 @@ export function signAccessToken(params: {
   resource: string
   issuer: string
   scope?: string
+  approvedAt: Date
   ttlSec: number
 }): string {
   const now = Math.floor(Date.now() / 1000)
@@ -148,6 +150,7 @@ export function signAccessToken(params: {
     client_id: params.clientId,
     grant: params.grantId,
     iat: now,
+    auth_time: Math.floor(params.approvedAt.getTime() / 1000),
     exp: now + params.ttlSec,
     from: 'mcp',
   }
