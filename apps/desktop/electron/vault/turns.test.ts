@@ -331,7 +331,7 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
       },
     ],
-    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'rm -rf build' } }],
+    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
     asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
   }
   const scrubbed = {
@@ -597,6 +597,18 @@ test('an approval request leaves with its call sealed and its options by their k
     { optionId: 'allow', kind: 'allow_once', name: 'allow_once' },
     { optionId: 'always', kind: 'allow_always', name: 'allow_always' },
   ])
+
+  // The server keeps what it was asked with the runtime, whose states then list it.
+  const { title, rawInput: input } = params.toolCall
+  const requests = [{ waitId: 'w', kind: 'agent-permission', toolCall: { title, input } }]
+
+  reply(session({ sessionUpdate: 'runtime_state', snapshot: { state: 'active', requests } }))
+  const { snapshot } = update(out[1]) as any
+
+  assert.deepEqual((reopen(snapshot) as any).requests[0].toolCall, {
+    title: 'execute',
+    input: rawInput,
+  })
 })
 
 test('of any other update only what the server reads leaves', async () => {
@@ -644,7 +656,7 @@ test('of any other update only what the server reads leaves', async () => {
   )
 })
 
-test('a runtime state leaves with its plan step, terminal output and requests sealed', async () => {
+test('a runtime state leaves with its plan step and terminal output sealed', async () => {
   const { out, reply, ask } = setup()
   const terminal = { terminalId: 'x', status: 'running' }
   const state = {
@@ -666,13 +678,6 @@ test('a runtime state leaves with its plan step, terminal output and requests se
         terminal: { ...terminal, output: '€'.repeat(90_000) },
       },
     ],
-    requests: [
-      {
-        waitId: 'w',
-        kind: 'agent-permission',
-        toolCall: { title: 'Bash', input: { command: 'cat launch.log' } },
-      },
-    ],
   }
 
   await ask(prompt(seal('go')))
@@ -690,9 +695,5 @@ test('a runtime state leaves with its plan step, terminal output and requests se
   assert.equal(opened.label, 'Ask Mateo')
   assert.equal(opened.tools[0]!.terminal.output, 'Friday [REDACTED:jwt]')
   assert.match(opened.tools[1]!.terminal.output, /^€{16666}$/)
-  assert.deepEqual(opened.requests[0]!.toolCall, {
-    title: 'other',
-    input: { command: 'cat launch.log' },
-  })
   assert.deepEqual((update(out[1]) as any).snapshot, { phase: 'tool', label: 'Running a tool' })
 })

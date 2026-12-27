@@ -129,24 +129,15 @@ function tool(value: unknown, seal: Seal, terminals: number) {
     : rest
 }
 
-function request(value: unknown, seal: Seal) {
-  const fields = record(value)
-  const { input, ...asked } = record(fields?.toolCall) ?? {}
-
-  return fields?.toolCall
-    ? {
-        ...fields,
-        toolCall: { ...titled(asked), ...(input !== undefined && { input: given(input, seal) }) },
-      }
-    : value
-}
-
-/** A runtime state, pushed or asked for, or a request list: its tools go by their kinds. */
+/**
+ * A runtime state, pushed or asked for: its tools go by their kinds. Its requests are the server's
+ * own, kept here for it from approvals that left sealed, so they go back as they are.
+ */
 export function stateSealed(value: unknown, seal: Seal): unknown {
   const fields = record(value)
 
   if (!fields) return value
-  const { tools, requests, asyncTasks, phase, label } = fields
+  const { tools, asyncTasks, phase, label } = fields
   const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
 
   return {
@@ -154,7 +145,6 @@ export function stateSealed(value: unknown, seal: Seal): unknown {
     // A plan's label is its current step, in the agent's words; any other is the runtime's own.
     ...(phase === 'plan' && { label: answered(label, seal) }),
     ...(tools !== undefined && { tools: each(tools, (one) => tool(one, seal, terminals)) }),
-    ...(requests !== undefined && { requests: each(requests, (one) => request(one, seal)) }),
     ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
   }
 }
