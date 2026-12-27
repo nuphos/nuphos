@@ -1,9 +1,9 @@
 import type { PendingUserMessage } from './pending-message-types'
 
 /**
- * The teammate whose answer to a question this resource event carries, when
- * someone other than the conversation's owner answered it: its turn runs as them.
- * Nuphos stamps every other resource event with the owner.
+ * The teammate who caused this resource event by answering a question or handing
+ * the browser back, when they are not the conversation's owner: its turn runs as
+ * them. Nuphos stamps every other resource event with the owner.
  */
 export function teammateAnswerer(
   message: Pick<PendingUserMessage, 'source' | 'actorUserId'>,
@@ -16,6 +16,6 @@ export function teammateAnswerer(
     : undefined
 }
 
-/** An app send, or a teammate's answer to a question, runs as its own turn. */
+/** An app send, or a teammate's answer or hand-back, runs as its own turn. */
 export const runsAlone = (message: PendingUserMessage, ownerUserId: string): boolean =>
   message.chat !== undefined || teammateAnswerer(message, ownerUserId) !== undefined

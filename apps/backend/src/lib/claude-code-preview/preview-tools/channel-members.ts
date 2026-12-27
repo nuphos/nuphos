@@ -39,10 +39,11 @@ export async function memberChannel(ctx: PreviewToolContext, id: string) {
 /**
  * A channel this conversation posts in, and who speaks there: itself as a Bot, else the Bot
  * above it, as a Task opens a chat in its Bot's place. That Bot must be in the channel. In an
- * end-to-end encrypted team it says only what its computer sealed (#7259).
+ * end-to-end encrypted team it says only what its computer sealed (#7259), so it takes no
+ * `card`: nothing seals one.
  */
-export async function speakerIn(ctx: PreviewToolContext, id: string, text: string) {
-  const refused = await plaintextRefused(ctx.teamId, text)
+export async function speakerIn(ctx: PreviewToolContext, id: string, text: string, card?: object) {
+  const refused = await plaintextRefused(ctx.teamId, text, card)
 
   if (refused) throw new Error(refused)
   const self = await owner(ctx)

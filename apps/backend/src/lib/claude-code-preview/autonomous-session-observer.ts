@@ -13,8 +13,8 @@ import type { OpenAbSessionUpdate } from './openab-acp-client'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { TeamSession } from './team-openab-runtime'
-
 import { takeAdoptedTriggerTurn } from './runtime-handoff-store'
+import { watchSealed } from './e2e-turn'
 import { redactStreamedUpdates } from './streamed-token-redaction'
 import { closeAutonomousTranscript } from './team-openab-runtime'
 export type ClaudeCodeAutonomousContext = {
@@ -288,7 +288,7 @@ export function observeAutonomousUpdates(session: TeamSession): void {
     updateChain = settled
   }
   // Background output streams too; it is redacted the same way as a prompt's.
-  const live = redactStreamedUpdates(deliver)
+  const live = redactStreamedUpdates(deliver, watchSealed(session.teamId))
   const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, live.deliver)
 
   session.stopObserving = () => {

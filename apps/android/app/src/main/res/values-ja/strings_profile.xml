@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">リクエストの状況を更新</string>
     <string name="profile_close">閉じる</string>
     <string name="profile_devices_title">サインイン中のデバイス</string>
-    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてください。その後、二要素認証をオンにし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。</string>
+    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。二要素認証がオフの場合は、オンにしてください。</string>
     <string name="profile_devices_sign_in_again_title">デバイスを管理するには再度サインインしてください。</string>
     <string name="profile_devices_sign_in_again_body">このデバイスはデバイス管理機能の導入前にサインインしました。</string>
     <string name="profile_sign_out_and_sign_in_again">サインアウトして再度サインイン</string>
