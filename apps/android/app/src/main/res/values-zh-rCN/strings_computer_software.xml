@@ -16,6 +16,7 @@
     <string name="software_restarting_cli_body">%2$s 上的 %1$s 任务会等它恢复。其他任务不会中断。</string>
     <string name="software_failed">无法更新 %1$s</string>
     <string name="software_failed_body">%1$s 仍是 %2$s。其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。请重试。</string>
+    <string name="software_failed_reason_body">其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。</string>
     <string name="software_cli_updated">%1$s 已更新</string>
     <string name="software_cli_updated_body">发送消息即可继续已停止的 %1$s 任务。新任务使用 %2$s。</string>
     <string name="software_up_to_date_body">Nuphos 及其 CLI 都是最新版本。</string>

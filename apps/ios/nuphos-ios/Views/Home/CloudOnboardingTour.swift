@@ -1248,6 +1248,8 @@ private struct ClaimFlow: View {
     @State private var peel = 0.0
     @State private var leaving = false
     @State private var picking: Task<Void, Never>?
+    /// The faces the workspace can pick, read once it is known; nil, before then or with no account, lists every bundled face.
+    @State private var pickable: Set<String>?
     @FocusState private var typing: Bool
 
     private static let side: CGFloat = 160
@@ -1255,6 +1257,7 @@ private struct ClaimFlow: View {
     private static let sticker: CGFloat = 42
     private static let face: CGFloat = 104
     private static let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    private var faces: [String] { Self.faces.filter { pickable?.contains($0) ?? true } }
     private static let checks: [LocalizedStringKey] = [
         "Allocating your computer", "Installing OpenCode", "Connecting to Nuphos",
     ]
@@ -1470,8 +1473,7 @@ private struct ClaimFlow: View {
         .frame(height: height)
     }
 
-    private var selectedAvatar: String { face.isEmpty ? "14-napoleon" : face }
-    private var suggestedName: String { Self.defaultName(selectedAvatar) }
+    private var suggestedName: String { Self.defaultName(face.isEmpty ? "14-napoleon" : face) }
 
     private var nameField: some View {
         TextField("Name your Bot", text: $name, prompt: Text(verbatim: suggestedName).foregroundStyle(Theme.muted))
@@ -1510,7 +1512,7 @@ private struct ClaimFlow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             // Sized so the last column on screen is cut in half, which shows the row scrolls.
             LazyHGrid(rows: [GridItem(.fixed(56)), GridItem(.fixed(56))], spacing: 12) {
-                ForEach(Self.faces, id: \.self) { name in
+                ForEach(faces, id: \.self) { name in
                     Button { pick(name) } label: {
                         BotFace(face: name, size: 50)
                             .padding(3)
@@ -1597,7 +1599,7 @@ private struct ClaimFlow: View {
                 (0.4, .easeOut(duration: 0.3), {
                     if session?.token == nil {
                         ready = true
-                        if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+                        if face.isEmpty, let any = faces.randomElement() { pick(any) }
                     } else {
                         animationDone = true
                         revealIfReady()
@@ -1628,7 +1630,7 @@ private struct ClaimFlow: View {
         guard animationDone, runtime != nil, claimError == nil, !ready else { return }
         withAnimation(.easeOut(duration: 0.3)) {
             ready = true
-            if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+            if face.isEmpty, let any = faces.randomElement() { pick(any) }
         }
     }
 
@@ -1639,6 +1641,17 @@ private struct ClaimFlow: View {
             let team = try await resolveTeam(token: token)
             guard !Task.isCancelled else { return }
             teamId = team.id
+            pickable = try await pickableFaces(token: token, teamId: team.id)
+            // A face picked while the list was read may be one the backend would refuse.
+            if !face.isEmpty, !faces.contains(face) {
+                if let open = faces.randomElement() {
+                    pick(open)
+                } else {
+                    picking?.cancel()
+                    face = ""
+                    displayedSticker = ""
+                }
+            }
             runtime = try await waitForOpenCode(token: token, teamId: team.id)
             guard !Task.isCancelled else { return }
             revealIfReady()
@@ -1660,6 +1673,19 @@ private struct ClaimFlow: View {
             body: .object(["name": .string("My workspace")])
         )
         return created.team
+    }
+
+    /// Read up to three times, a second apart. Still unread, none is offered: any of them could be one the backend refuses.
+    private func pickableFaces(token: String, teamId: String) async throws -> Set<String> {
+        for attempt in 1...3 {
+            do {
+                return try await AgentChatAPI.botFaces(token: token, teamId: teamId)
+            } catch {
+                try Task.checkCancellation()
+                if attempt < 3 { try await Task.sleep(for: .seconds(1)) }
+            }
+        }
+        return []
     }
 
     /// Polls until OpenCode on this workspace's Box can be selected. About three minutes
@@ -1700,7 +1726,7 @@ private struct ClaimFlow: View {
         let title = input.isEmpty ? suggestedName : input
         guard let token = session?.token else { name = title; created = true; return }
         guard !creating, !created, let teamId, let runtime else { return }
-        let avatar = selectedAvatar
+        let avatar = face.isEmpty ? nil : face
         let selected = Set(toolPicks.split(separator: ",").map(String.init))
         let connectors = Array(selected)
         creating = true

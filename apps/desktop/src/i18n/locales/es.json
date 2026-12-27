@@ -5593,7 +5593,7 @@
   "Where should Nuphos report?": "¿Dónde debe informar Nuphos?",
   "Where this Bot works. Moving it takes effect right away, without Save.": "Dónde trabaja este Bot. El cambio se aplica al instante, sin Guardar.",
   "Where this runtime landed": "Dónde se está ejecutando",
-  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication, and secure the email or social account you use to sign in.": "Dónde está iniciada la sesión de tu cuenta. Cierra la sesión en lo que no reconozcas. Después, activa la verificación en dos pasos y protege el correo o la cuenta social con los que inicias sesión.",
+  "Where your account is signed in. Sign out anything you don’t recognize. Then turn on two-factor authentication if it is off, and secure the email or social account you use to sign in.": "Dónde está iniciada la sesión de tu cuenta. Cierra la sesión en lo que no reconozcas. Después, activa la verificación en dos pasos si está desactivada y protege el correo o la cuenta social con los que inicias sesión.",
   "Which runtimes did the work, by share of work time.": "Qué entornos de ejecución hicieron el trabajo, según su parte del tiempo de trabajo.",
   "While local tasks are running": "Mientras haya tareas locales en curso",
   "While signed in to Nuphos": "Mientras haya sesión iniciada en Nuphos",

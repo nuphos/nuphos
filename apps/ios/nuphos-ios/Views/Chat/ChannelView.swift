@@ -217,18 +217,18 @@ struct ChannelView: View {
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
-    /// has seen their runtimes. A turn about anything else, such as a direct
+    /// has seen their runtimes, or as the chat's listing says for an agent whose
+    /// runtime it cannot read. A turn about anything else, such as a direct
     /// message in the agent's own conversation, shows no line here.
-    /// Seen from the conversation list's poll, not this chat's, so it only
+    /// Mostly seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
     /// turn shows above the line: the agent is still working. A turn held on a
     /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
-        channel.agents.filter { agent in
-            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
-            return observation.typing(in: channel.channelId) && !observation.holdsRequest
+        channel.agents.filter {
+            $0.working(in: channel.channelId, own: store.observations.value(team: channel.teamId, session: $0.sessionId))
         }
     }
 
