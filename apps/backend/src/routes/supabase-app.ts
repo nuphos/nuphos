@@ -7,9 +7,10 @@ import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { supabasePendingOAuth } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { persistSupabaseBinding } from '@/routes/supabase-integrations'
 
-export const supabaseAppRoutes = new Hono()
+const router = createRouter('/supabase-app', new Hono())
 
 /**
  * The organization the grant covers. A Supabase OAuth grant is scoped to the one organization
@@ -28,7 +29,7 @@ export function supabaseOrganization(data: unknown): { id: string; name: string 
   return { id: org.id, name: typeof org.name === 'string' && org.name ? org.name : org.id }
 }
 
-supabaseAppRoutes.get('/setup', async (c) => {
+router.handle('supabaseApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, 'nuphos://supabase-callback', { state, ...params })
@@ -81,3 +82,5 @@ supabaseAppRoutes.get('/setup', async (c) => {
     return fail('supabase_connection_failed')
   }
 })
+
+export const supabaseAppRoutes = router.mount()

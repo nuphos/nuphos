@@ -196,7 +196,7 @@ export async function connectCustomMcpServer(
 
 /** Global handler for the claimed nuphos://personal-credential deep link. */
 export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPayload) {
-  const { provider, login, error, teamId } = payload
+  const { provider, login, error, reason, teamId } = payload
 
   if (provider === 'custom-mcp') {
     const event = new CustomEvent<PersonalCredentialDeepLinkPayload>(CUSTOM_MCP_OAUTH_CHANGED, {
@@ -206,7 +206,7 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
 
     window.dispatchEvent(event)
     if (error) {
-      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."), reason)
 
       return
     }
@@ -225,7 +225,7 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
       t('This link expired or was started from another account.'),
     )
   } else {
-    toast.error(t('Couldn’t connect {name}', { name }), t('Please try again.'))
+    toast.error(t('Couldn’t connect {name}', { name }), reason ?? t('Please try again.'))
   }
   window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
   void personalCredentialsChanged()

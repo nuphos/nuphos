@@ -1,9 +1,11 @@
-import { getSessionBypass, modeSource, setSessionBypass } from '@/lib/agent/auto-mode/store'
+import { getSessionBypass, modeSource, setFullAccess } from '@/lib/agent/auto-mode/store'
 import { getConversationBySessionId, getConversations, recordAgentEvent } from '@/lib/agent/db'
 import { openInputRequests } from '@/lib/agent/db/pending-decision'
 import { setThreadModel } from '@/lib/agent/thread-runtime'
 import { getTeamMembership } from '@/lib/identity'
+import { requirePerson } from '@/lib/identity/principal'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
+import { FULL_ACCESS_REFUSED } from '@/routes/mcp/bot-scope'
 import { hasActiveAgentRunForSession } from '@/routes/agent'
 
 import type { ToolResult } from '@/lib/mcp/protocol'
@@ -65,6 +67,8 @@ export async function nuphosUpdateSession(
   const effort = text(args.effort)
   const fullAccess = typeof args.full_access === 'boolean' ? args.full_access : undefined
 
+  if (fullAccess !== undefined && !ctx.principal.person) return toolError(FULL_ACCESS_REFUSED)
+
   if (!sessionId) return toolError('`session_id` is required and must be a non-empty string.')
   if (!model && !effort && fullAccess === undefined) {
     return toolError('Set model, effort or full_access.')
@@ -109,7 +113,11 @@ export async function nuphosUpdateSession(
     return toolError(err instanceof Error ? err.message : String(err))
   }
   if (fullAccess !== undefined) {
-    await setSessionBypass(sessionId, ctx.userId, fullAccess)
+    await setFullAccess(
+      { sessionId, ownerUserId: conversation.userId },
+      requirePerson(ctx.principal),
+      fullAccess,
+    )
     recordAgentEvent({
       conversationId: sessionId,
       userId: ctx.userId,

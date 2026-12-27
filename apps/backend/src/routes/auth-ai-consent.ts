@@ -2,13 +2,16 @@ import { Hono } from 'hono'
 
 import { readAIConsent, saveAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { requireAuth } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
-export const authAIConsent = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/auth/ai-consent', new Hono<{ Variables: AuthVariables }>())
+
+export { router as authAIConsent }
 
 // Answers for the notice the client shows; clients that send no known version get AI_CONSENT_VERSION.
-authAIConsent.get('/', requireAuth, async (c) =>
+router.handle('auth.aiConsent.list', requireAuth, async (c) =>
   c.json(
     await readAIConsent(
       c.get('userId'),
@@ -17,6 +20,6 @@ authAIConsent.get('/', requireAuth, async (c) =>
   ),
 )
 
-authAIConsent.put('/', requireAuth, async (c) =>
+router.handle('auth.aiConsent.put', requireAuth, async (c) =>
   c.json(await saveAIConsent(c.get('userId'), await c.req.json().catch(() => null))),
 )

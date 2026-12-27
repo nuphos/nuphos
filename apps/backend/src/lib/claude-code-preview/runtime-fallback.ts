@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { pushTimelineEvent } from '@/lib/agent/db/participants'
-import { liveAttachment } from '@/lib/agent/db/shared'
+import { conversationModel } from '@/lib/agent/db/shared'
 import { systemSender } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
@@ -18,7 +18,6 @@ import { userSetupFailure } from './plain-failure'
 import { listRuntimeInstances, listRuntimeQuotas } from './runtime-catalog'
 import { runtimeProvider } from './runtime-provider'
 import { windowsFor } from './runtime-quota-shape'
-import { storedPick } from './session-config-options'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { RuntimeQuota } from './runtime-quota'
@@ -85,9 +84,8 @@ export function lowOnUsage(
 /** The model the conversation keeps on `agent`: a move to another provider drops it. */
 function modelOn(conversation: Conversation, agent?: RuntimeInstance): string | undefined {
   if (agent?.provider !== runtimeProvider(conversation.agentRuntime)) return undefined
-  const attachment = liveAttachment(conversation)
 
-  return (attachment ? storedPick(attachment) : conversation.initialSessionConfig)?.model
+  return conversationModel(conversation)
 }
 
 /** The agents a turn failed on within the last hour. */
@@ -286,7 +284,7 @@ function continueOn(conversation: Conversation, moved: AgentConversation): void 
     moved,
     'The agent this conversation ran on stopped before finishing, so it moved to you. Check what was already done, then continue the task from where it stopped.',
     'agent.resource',
-    systemSender('nuphos:fallback', 'Nuphos'),
+    systemSender({ kind: 'nuphos', subkind: 'fallback' }, 'Nuphos'),
   )
     .then(({ run }) => run)
     .catch((error: unknown) => {

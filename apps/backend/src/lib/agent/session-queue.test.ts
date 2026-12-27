@@ -45,7 +45,6 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import * as failedRuns from './trigger-failed-runs'
-import { TRIGGER_SENDER_PREFIX } from './trigger-missed-runs'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -740,7 +739,11 @@ test("a Trigger's fire that outwaits its computer's grace is recorded as a misse
     renderedText: 'scheduled',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender(`${TRIGGER_SENDER_PREFIX}6a0000000000000000000001`, 'Nightly', '/t'),
+    metadata: systemSender(
+      { kind: 'trigger', triggerId: '6a0000000000000000000001' },
+      'Nightly',
+      '/t',
+    ),
   })
 
   runtimeDetached = true
@@ -1407,7 +1410,7 @@ test('a queued turn whose agent is out of usage waits for its reset, at most an 
 
     // One try, then the head waits for the reset the runtime reports: no quick retries.
     expect((await listPendingUserMessages(OWNER, session))[0]?.retryAfter).toBe(resetsAt)
-    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1')
+    expect(resets).toHaveBeenCalledWith('team', OWNER, 'codex-1', undefined)
     // Neither the quick retries, the refusal's own releases nor the backstop try again.
     await startQueuedTurn(OWNER, session)
     await new Promise((resolve) => setTimeout(resolve, 5_100))

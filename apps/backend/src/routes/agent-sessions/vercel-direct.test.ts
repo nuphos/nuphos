@@ -123,7 +123,7 @@ function execute(body: unknown) {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/vercel-integrations/:integrationId', vercelScoped)
+  app.route('/vercel-integrations/:integrationId', vercelScoped.mount())
 
   return app.request(`/vercel-integrations/${BINDING.toHexString()}/execute`, {
     method: 'POST',

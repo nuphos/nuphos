@@ -198,7 +198,7 @@ export type PanelCtx = {
     prompt: string,
     initialMessage?: Message,
     deferredUpload?: {
-      messageId: string
+      filePaths: string[]
       run: () => Promise<TransferUploadPart>
     },
   ) => boolean

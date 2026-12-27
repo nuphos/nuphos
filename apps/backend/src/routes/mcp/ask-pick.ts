@@ -4,17 +4,20 @@
 
 import { ObjectId } from 'mongodb'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { currentPick } from '@/lib/agent/thread-runtime'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { offeredSessionConfig } from '@/lib/claude-code-preview/session-config-catalog'
-import { choiceList } from '@/lib/claude-code-preview/session-config-options'
+import { unofferedChoiceMessage } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 import { teamWebhooks } from '@/lib/webhooks/store'
 
+import type { StartMode } from '@/lib/agent/auto-mode/start-mode'
 import type { AgentConversation } from '@/lib/agent/db'
 import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
+import type { Principal } from '@/lib/identity/principal'
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : '')
 
@@ -49,9 +52,12 @@ async function offeredPick(
       .map((key) => {
         const choices = options.find((option) => option.id === key)?.options ?? []
 
-        return choices.length
-          ? `${key} "${String(pick[key as keyof RuntimeDefaults])}" is not offered by this agent. Choose one of: ${choiceList(choices)}.`
-          : `This agent does not offer a ${key} choice.`
+        return unofferedChoiceMessage(
+          'this agent',
+          key,
+          String(pick[key as keyof RuntimeDefaults]),
+          choices,
+        )
       })
       .join(' '),
   }
@@ -60,8 +66,8 @@ async function offeredPick(
 export type StartChoice = {
   runtimeId?: string
   pick?: RuntimeDefaults
-  /** Full Access for the new session, which its caller owns as in the app. */
-  fullAccess?: boolean
+  /** The mode of the new session, which its caller owns as in the app. */
+  mode?: StartMode
   /** The caller's Bot the new session starts under, as its Task. */
   bot?: AgentConversation
   /** The team webhook the new session and its Tasks report to. */
@@ -135,17 +141,16 @@ async function onRuntime(
  * effort it starts on and whose credentials and mode it uses. Otherwise it
  * starts as a new Task in the app does: with Full Access, on the agent, model
  * and effort of the caller's last standalone Task. An agent acting for its
- * person (`byAgent`, see `actsForPerson`) starts it without Full Access, which
- * is the person's to give. An existing session keeps its own; change those with
- * nuphos_update_session.
+ * person starts it without Full Access, which is the person's to give. An
+ * existing session keeps its own; change those with nuphos_update_session.
  */
 export async function startChoice(
   args: Record<string, unknown>,
   existing: AgentConversation | null,
   teamId: string,
-  userId: string,
-  byAgent = false,
+  principal: Principal,
 ): Promise<StartChoice | { refused: string }> {
+  const { userId } = principal
   const runtimeId = text(args.runtime_id)
   const pick = requestedPick(args)
   const fullAccess = typeof args.full_access === 'boolean' ? args.full_access : undefined
@@ -186,7 +191,7 @@ export async function startChoice(
         "A Task under a Bot runs in its Bot's permission mode. Change Full Access on the Bot.",
     }
   const base = {
-    ...(bot ? { bot } : { fullAccess: !byAgent && (fullAccess ?? true) }),
+    ...(bot ? { bot } : { mode: fullAccess === false ? 'ask' : fullAccessFrom(principal) }),
     ...(webhookId ? { webhookId } : {}),
   }
   // Naming none of its own: the Bot's agent, model and effort, else the last Task's.

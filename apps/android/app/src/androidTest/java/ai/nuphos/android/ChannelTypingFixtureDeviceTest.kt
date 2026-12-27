@@ -66,6 +66,10 @@ class ChannelTypingFixtureDeviceTest {
     @Volatile private var answering = "chat-a"
     /** Extra fields of the agent's runtime state, as its running tools or a pending request. */
     @Volatile private var step = ""
+    /** The chat's member list is all a viewer reads of a teammate's Bot: its own Task answers 404. */
+    @Volatile private var teammates = false
+    /** What the member list says of the agent's turn: null as from an older backend, else whether it is working here. */
+    @Volatile private var listedWorking: Boolean? = null
     /** The run's `startedAt`, when it says one. */
     @Volatile private var startedAt: String? = null
     private lateinit var store: AgentStore
@@ -88,6 +92,14 @@ class ChannelTypingFixtureDeviceTest {
         if (!isOneOnOneBot) return """{"conversations":[],"hasMore":false}"""
         val kidRun = if (subTaskRunning) ""","activeRun":{"streamId":"kid-run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working"}""" else ""
         return """{"conversations":[{"sessionId":"agent-ops","title":"Release ops","avatar":"02-leonardo","createdAt":"2026-11-03T09:00:00Z","lastActiveAt":"2026-11-03T09:01:00Z","runtimeState":{"state":"idle","schemaVersion":2,"phase":"idle"}},{"sessionId":"kid-1","parentSessionId":"agent-ops","title":"Draft release notes","createdAt":"2026-11-03T09:00:00Z","lastActiveAt":"2026-11-03T09:01:00Z"$kidRun}],"hasMore":false}"""
+    }
+    private fun roster(): String {
+        val state = when (listedWorking) {
+            null -> ""
+            true -> ""","runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]}"""
+            false -> ""","runtimeState":null"""
+        }
+        return """{"agents":[{"sessionId":"agent-ops","title":"Release ops","avatar":"02-leonardo"$state}]}"""
     }
     /** The agent is asked directly, so being past the first page of the agent list makes no difference. */
     private fun agent(): String {
@@ -112,8 +124,15 @@ class ChannelTypingFixtureDeviceTest {
                     reads += messages
                     if (failFullReads && request.url.queryParameter("tail") != "1") { code = 500; "{}" } else detail()
                 }
-                path.endsWith("/agent/conversations/agent-ops") -> { checks.incrementAndGet(); if (failChecks) { code = 500; "{}" } else agent() }
-                path.endsWith("/agents") -> """{"agents":[{"sessionId":"agent-ops","title":"Release ops","avatar":"02-leonardo"}]}"""
+                path.endsWith("/agent/conversations/agent-ops") -> {
+                    checks.incrementAndGet()
+                    when {
+                        failChecks -> { code = 500; "{}" }
+                        teammates -> { code = 404; """{"error":"Conversation not found"}""" }
+                        else -> agent()
+                    }
+                }
+                path.endsWith("/agents") -> roster()
                 path.endsWith("/agent/conversations") -> { if (request.url.queryParameter("kind") == null) listings.incrementAndGet(); conversationsList() }
                 path.endsWith("/read") -> """{"activitySeq":1,"readSeq":1,"unread":false}"""
                 else -> "{}"
@@ -373,6 +392,45 @@ class ChannelTypingFixtureDeviceTest {
         compose.waitUntil(8_000) { checks.get() > checked + 1 }
         compose.waitForIdle()
         assertTrue(showing())
+    }
+
+    /** Whether the line comes to [want] in time, so a line that never does fails on what it shows. */
+    private fun comesTo(want: Boolean) = runCatching { compose.waitUntil(12_000) { showing() == want } }.isSuccess
+
+    @Test fun aTeammatesBotShowsItIsWorkingUntilItsTurnEnds() {
+        teammates = true; listedWorking = false
+        render()
+        compose.waitUntil(8_000) { checks.get() >= 1 }
+        assertFalse(showing())
+        listedWorking = true
+        assertTrue("The chat's member list says the teammate's Bot is working", comesTo(true))
+        // The list says only that it works: no step, no time, and nothing to open.
+        compose.onNode(dots).assertTextEquals("Thinking…").assertHasNoClickAction()
+        compose.onNode(hasTestTag("channel-work-elapsed")).assertDoesNotExist()
+        capture("channel-work-line-teammate")
+        // Its turn is about another chat for a while, then it posts here and ends.
+        answering = "chat-b"
+        assertTrue("A turn answering elsewhere shows no line here", comesTo(false))
+        answering = "chat-a"
+        assertTrue("Its turn answers this chat again", comesTo(true))
+        messages = 2; listedWorking = false
+        assertTrue("Its turn ended", comesTo(false))
+        compose.onNodeWithText("Post 2").assertExists()
+    }
+
+    @Test fun whatTheAgentItselfSaysWinsOverTheMemberList() {
+        // The viewer reads this one's own Task, which says it is idle; the list has not caught up.
+        listedWorking = true
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        render()
+        val checked = checks.get()
+        compose.waitUntil(12_000) { checks.get() > checked + 2 }
+        compose.waitForIdle()
+        assertFalse("Its own check found no turn", showing())
+        running = true
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
+        assertTrue(comesTo(true))
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Drafting the release notes").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun checksStopWhileStoppedAndNeverTouchTheAgentList() {

@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { canPrincipalsUseAccess } from '@/lib/byos/access'
+import { canUseBinding } from '@/lib/byos/access'
 import { findGithubInstallation, findGitlabBinding, findLinearWorkspace } from '@/lib/byos/account'
 import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
@@ -24,13 +24,13 @@ import type { z } from 'zod'
 /** What a provider says about a resource now, before it is linked. */
 export type ResolvedResource = Omit<SessionResource, 'id' | 'key' | 'linkedAt'>
 
+/** Reads the roles each time, so a link stops updating once its owner may not use the binding. */
 export async function resourceCredentialAllowed(
   conversation: AgentConversation,
   resource: Pick<SessionResource, 'provider' | 'integrationId'>,
   actorId = conversation.userId,
 ) {
-  if (!conversation.teamId || !(await getTeamMembership(conversation.userId, conversation.teamId)))
-    return false
+  if (!conversation.teamId) return false
   const access = await effectiveCredentialAccess(conversation)
   const selected = {
     github: access?.githubInstallationIds,
@@ -41,7 +41,14 @@ export async function resourceCredentialAllowed(
   if (!selected?.includes(resource.integrationId)) return false
   const binding = await findResourceBinding(new ObjectId(conversation.teamId), resource)
 
-  return Boolean(binding && canPrincipalsUseAccess(binding.access, [actorId, conversation.userId]))
+  if (!binding) return false
+  for (const userId of new Set([actorId, conversation.userId])) {
+    const role = (await getTeamMembership(userId, conversation.teamId))?.role
+
+    if (!role || !canUseBinding(binding.access, userId, role)) return false
+  }
+
+  return true
 }
 
 export async function* linkedConversations(key: string) {

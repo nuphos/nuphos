@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { canvaConnectLink, forgetCanvaSession } from '@/lib/byos/canva'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
@@ -24,11 +24,15 @@ import {
   canvaPendingOAuth,
   teamByosBindings,
 } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CanvaIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, CanvaIntegrationBinding } from '@/models'
 
-export const canvaIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/canva-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Canva connects through Composio's managed OAuth app and its default scopes:
 // Composio holds the grant and the agent reaches Canva only through the
@@ -46,7 +50,7 @@ export function publicView(binding: CanvaIntegrationBinding) {
   }
 }
 
-canvaIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.canvaIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -58,37 +62,41 @@ canvaIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-canvaIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const base = publicBackendUrl()
+router.handle(
+  'teams.canvaIntegrations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + 10 * 60_000)
+    const base = publicBackendUrl()
 
-  if (!base?.startsWith('https://'))
-    throw new AppError(503, 'canva_not_configured', 'A public HTTPS backend URL is required')
-  const callback = new URL('/canva-app/setup', base)
+    if (!base?.startsWith('https://'))
+      throw new AppError(503, 'canva_not_configured', 'A public HTTPS backend URL is required')
+    const callback = new URL('/canva-app/setup', base)
 
-  callback.searchParams.set('state', state)
-  const link = await canvaConnectLink(
-    composioUserId(teamId.toHexString(), requesterUserId),
-    callback.href,
-  )
+    callback.searchParams.set('state', state)
+    const link = await canvaConnectLink(
+      composioUserId(teamId.toHexString(), requesterUserId),
+      callback.href,
+    )
 
-  await canvaPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId,
-    requesterUserId,
-    composioAccountId: link.accountId,
-    expiresAt,
-  })
+    await canvaPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      _id: state,
+      teamId,
+      requesterUserId,
+      composioAccountId: link.accountId,
+      expiresAt,
+    })
 
-  return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
-})
+    return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
+  },
+)
 
-canvaIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.canvaIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const owner = {
@@ -114,13 +122,23 @@ canvaIntegrationsRoutes.delete(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: CanvaIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/canva-integrations/:integrationId',
+  new Hono<{ Variables: CanvaIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireCanvaIntegration())
-registerBindingAccessRoutes(integrationScoped, 'canvaIntegrations', (c) => c.get('canvaBinding'))
-integrationScoped.get('/', (c) => c.json(publicView(c.get('canvaBinding'))))
-integrationScoped.delete(
-  '/',
+integrationRouter.use(requireCanvaIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.canvaIntegrations.access.list', put: 'teams.canvaIntegrations.access.put' },
+  'canvaIntegrations',
+  (c) => c.get('canvaBinding'),
+)
+integrationRouter.handle('teams.canvaIntegrations.get', (c) =>
+  c.json(publicView(c.get('canvaBinding'))),
+)
+integrationRouter.handle(
+  'teams.canvaIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('canvaAccess'),
   async (c) => {
@@ -140,7 +158,9 @@ integrationScoped.delete(
     return c.body(null, 204)
   },
 )
-canvaIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const canvaIntegrationsRoutes = router.mount()
 
 type Draft = Pick<
   CanvaIntegrationBinding,

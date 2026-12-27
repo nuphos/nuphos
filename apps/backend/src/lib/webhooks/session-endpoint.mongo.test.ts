@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { upsertConversationShell } from '@/lib/agent/db/conversations'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { closeDb, connectDb } from '@/lib/db'
+import { signIn } from '@/lib/test/sign-in'
 import { startChoice } from '@/routes/mcp/ask-pick'
 
 import { queueWebhookEvents, teamWebhooks, webhookDeliveries } from './store'
@@ -30,7 +32,8 @@ const hook = async (enabled = true, team = teamId) => {
 
   return _id.toHexString()
 }
-const start = (webhook_id: string) => startChoice({ webhook_id }, null, teamId, userId)
+const me = signIn(userId)
+const start = (webhook_id: string) => startChoice({ webhook_id }, null, teamId, me)
 const session = async (webhookId?: string, parentSessionId?: string) => {
   const sessionId = randomUUID()
 
@@ -80,7 +83,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
   })
 
   test('nuphos_ask takes only an enabled webhook of the same team, for a new session', async () => {
-    expect(await start(a)).toEqual({ fullAccess: true, webhookId: a })
+    expect(await start(a)).toEqual({ mode: fullAccessFrom(me), webhookId: a })
     for (const id of [
       'not-an-id',
       new ObjectId().toHexString(),
@@ -89,7 +92,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
     ])
       expect(await start(id)).toHaveProperty('refused')
 
-    expect(await startChoice({ webhook_id: a }, {} as never, teamId, userId)).toEqual({
+    expect(await startChoice({ webhook_id: a }, {} as never, teamId, me)).toEqual({
       refused: 'webhook_id applies to a new session only.',
     })
   })

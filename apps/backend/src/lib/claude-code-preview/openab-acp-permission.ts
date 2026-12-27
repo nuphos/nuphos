@@ -19,17 +19,17 @@ const cancelled = (): OpenAbPermissionOutcome => ({ outcome: { outcome: 'cancell
 function parsePermissionRequest(params: unknown): OpenAbPermissionRequest | null {
   if (!params || typeof params !== 'object') return null
   const value = params as Record<string, unknown>
-  const toolCall = value.toolCall
 
   if (
     typeof value.sessionId !== 'string' ||
-    !toolCall ||
-    typeof toolCall !== 'object' ||
-    typeof (toolCall as Record<string, unknown>).toolCallId !== 'string' ||
+    !value.toolCall ||
+    typeof value.toolCall !== 'object' ||
     !Array.isArray(value.options)
-  ) {
+  )
     return null
-  }
+  const { toolCallId, title, name, rawInput } = value.toolCall as Record<string, unknown>
+
+  if (typeof toolCallId !== 'string') return null
   const options = value.options.flatMap((candidate) => {
     if (!candidate || typeof candidate !== 'object') return []
     const option = candidate as Record<string, unknown>
@@ -44,14 +44,10 @@ function parsePermissionRequest(params: unknown): OpenAbPermissionRequest | null
   return {
     sessionId: value.sessionId,
     toolCall: {
-      toolCallId: (toolCall as Record<string, unknown>).toolCallId as string,
-      title:
-        typeof (toolCall as Record<string, unknown>).title === 'string'
-          ? ((toolCall as Record<string, unknown>).title as string)
-          : 'OpenAB tool request',
-      ...((toolCall as Record<string, unknown>).rawInput === undefined
-        ? {}
-        : { rawInput: (toolCall as Record<string, unknown>).rawInput }),
+      toolCallId,
+      title: typeof title === 'string' ? title : 'OpenAB tool request',
+      ...(typeof name === 'string' ? { name } : {}),
+      ...(rawInput === undefined ? {} : { rawInput }),
     },
     options,
   }

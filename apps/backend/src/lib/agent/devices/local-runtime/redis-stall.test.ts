@@ -4,6 +4,7 @@ import { useRedis } from '@/lib/test/doubles/redis'
 
 import { attachRuntimeTunnel } from './holder'
 import { createRedisPresenceStore } from './presence'
+import { DeviceRuntimeSocket } from './socket'
 
 import type { TunnelBus } from './bus'
 import type { BackendFrame } from './protocol'
@@ -11,6 +12,10 @@ import type { BackendFrame } from './protocol'
 // Just enough of ioredis for the presence scripts: claim, put and clear by conn.
 class FakeRedis {
   value: string | undefined
+
+  mget(keys: string[]) {
+    return Promise.resolve(keys.map(() => this.value ?? null))
+  }
 
   async eval(script: string, _keys: number, _key: string, ...args: string[]) {
     const held = this.value ? (JSON.parse(this.value) as { conn: string }).conn : undefined
@@ -90,6 +95,45 @@ describe('local runtime tunnel during a Redis stall', () => {
     } finally {
       stalled = false
       tunnel.closed()
+    }
+  })
+
+  test('keeps a stream open when its presence read fails, until the computer is gone', async () => {
+    stalled = false
+    let deliver: (raw: string) => void = () => {}
+    const bus: TunnelBus = {
+      publish: () => Promise.resolve(1),
+      subscribe: (_channel, handler) => {
+        deliver = handler
+
+        return Promise.resolve(() => {})
+      },
+    }
+    const presence = createRedisPresenceStore()
+
+    await presence.claim('u1', 'd1', 'c1', { conn: 'c1', seenAt: Date.now() })
+    const socket = new DeviceRuntimeSocket(
+      { userId: 'u1', actorId: 'u1', deviceId: 'd1', teamId: 't1', purpose: 'control' },
+      { bus, presence, livenessMs: 5 },
+    )
+    let closed = false
+
+    socket.addEventListener('close', () => {
+      closed = true
+    })
+    try {
+      await socket.connect()
+      deliver(JSON.stringify({ t: 'opened' }))
+      stalled = true
+      await tick(50)
+      expect(closed).toBe(false)
+      stalled = false
+      redis.value = undefined
+      await tick(50)
+      expect(closed).toBe(true)
+    } finally {
+      stalled = false
+      socket.close()
     }
   })
 

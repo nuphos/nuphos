@@ -26,6 +26,65 @@ import UIKit
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
     }
 
+    /// The first connection says hello before its picture: that is still connecting, not coming back.
+    @MainActor @Test func connectsUntilTheFirstPicture() async throws {
+        let relay = try Relay(pictures: { _ in false })
+        defer { relay.stop() }
+        NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: "first-picture")
+        let session = DesktopSession(teamId: "t", sessionId: "s", token: "first-picture", display: 0, device: "d")
+        let window = try self.window(showing: session)
+        session.start()
+        defer { session.stop(); window.isHidden = true }
+
+        try await until("the computer says hello") { session.screenSize != .zero }
+        try await Task.sleep(for: .milliseconds(500))
+        save(window, "connecting")
+        #expect(session.phase == .connecting && !session.hasShown)
+    }
+
+    /// The computer comes back and says hello, but no picture follows: the last one must not stay up as if live.
+    @Test func reconnectsWhenNoPictureFollowsTheHello() async throws {
+        let relay = try Relay(pictures: { $0 != 1 })
+        defer { relay.stop() }
+        NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: "no-picture")
+        let session = DesktopSession(teamId: "t", sessionId: "s", token: "no-picture", display: 0, device: "d")
+        session.start()
+        defer { session.stop() }
+
+        try await until("the desktop shows") { session.phase == .live }
+        relay.drop(0)
+
+        try await until("the second connection opens", within: 8) { relay.connections >= 2 }
+        try await Task.sleep(for: .seconds(2))
+        #expect(session.phase == .connecting, "The old picture stands as live")
+        try await until("a third connection shows the desktop", within: 25) { relay.connections >= 3 && session.phase == .live }
+    }
+
+    /// A browser tab's first picture is one message, so a slow one looks like silence after the hello: it is
+    /// waited for longer than a desktop's, but not for good.
+    @Test func waitsLongerForATabsPictureButNotForGood() async throws {
+        let slowRelay = try Relay(pictures: { _ in false }), silentRelay = try Relay(pictures: { _ in false })
+        defer { slowRelay.stop(); silentRelay.stop() }
+        func open(_ token: String, _ relay: Relay) -> DesktopSession {
+            NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: token)
+            let tab = DesktopSession(teamId: "t", sessionId: "s", token: token, browserTab: ("1", CGSize(width: 64, height: 64)))
+            tab.firstPicture = .seconds(2)
+            tab.start()
+            return tab
+        }
+        let slow = open("slow-tab", slowRelay), silent = open("silent-tab", silentRelay)
+        defer { slow.stop(); silent.stop() }
+
+        // A desktop is cut after 4 s here: the hello, then 2 s without a message.
+        try await Task.sleep(for: .seconds(6))
+        #expect(slow.phase == .connecting && slowRelay.connections == 1, "The tab was cut while its picture was on the way")
+        slowRelay.show(on: 0)
+        try await until("the slow tab shows") { slow.phase == .live }
+
+        try await until("the silent tab gives up", within: 20) { if case .failed = silent.phase { true } else { false } }
+        #expect(silentRelay.connections == 1)
+    }
+
     /// What the person sees: the last picture stays with "Reconnecting…" on top, then the desktop resumes.
     @MainActor @Test func showsReconnectingWhileTheComputerComesBack() async throws {
         let relay = try Relay()
@@ -35,11 +94,7 @@ import UIKit
         URLProtocol.registerClass(OpenStub.self)
         defer { URLProtocol.unregisterClass(OpenStub.self) }
         let session = DesktopSession(teamId: "t", sessionId: "s", token: "reconnect-view")
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: DesktopScreen(desktop: session, close: {}))
-        window.makeKeyAndVisible()
+        let window = try self.window(showing: session)
         session.start()
         defer { session.stop(); window.isHidden = true }
 
@@ -52,6 +107,15 @@ import UIKit
         try await until("the desktop is back", within: 12) { relay.connections >= 2 && session.phase == .live }
         try await Task.sleep(for: .milliseconds(500))
         save(window, "resumed")
+    }
+
+    @MainActor private func window(showing session: DesktopSession) throws -> UIWindow {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = UIHostingController(rootView: DesktopScreen(desktop: session, close: {}))
+        window.makeKeyAndVisible()
+        return window
     }
 
     private func save(_ window: UIWindow, _ name: String) {

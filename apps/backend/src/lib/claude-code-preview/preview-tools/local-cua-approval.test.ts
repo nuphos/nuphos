@@ -184,7 +184,7 @@ const text = (result: ToolResult) => (result.content[0] as { text: string }).tex
 describe('approvedFirst', () => {
   const ran: string[] = []
   const module: PreviewToolModule = {
-    definitions: [{ name: 'local_exec' }, { name: 'vault_list' }],
+    definitions: [{ name: 'local_exec' }, { name: 'vault_list' }, { name: 'brand_new' }],
     handlers: () => ({
       local_exec: (args) => {
         ran.push(`local_exec ${String(args.command)}`)
@@ -196,6 +196,11 @@ describe('approvedFirst', () => {
 
         return Promise.resolve(toolResult({ items: [] }))
       },
+      brand_new: () => {
+        ran.push('brand_new')
+
+        return Promise.resolve(toolResult({}))
+      },
     }),
   }
   const call = async (
@@ -204,7 +209,7 @@ describe('approvedFirst', () => {
     name = 'local_exec',
   ) => {
     ran.length = 0
-    const handlers = approvedFirst(module, ['local_exec'], deps).handlers({ ...ctx, ...over })
+    const handlers = approvedFirst(module, deps).handlers({ ...ctx, ...over })
 
     return handlers[name]!({ command: 'ls' })
   }
@@ -276,7 +281,16 @@ describe('approvedFirst', () => {
     expect(waits).toHaveLength(1)
   })
 
-  test('leaves the tools it was not given alone', async () => {
+  test('asks about a tool that states no answer', async () => {
+    const { deps, waits } = harness({ await: decided('rejected') })
+    const result = await call(deps, {}, 'brand_new')
+
+    expect(result.isError).toBe(true)
+    expect(waits).toHaveLength(1)
+    expect(ran).toEqual([])
+  })
+
+  test('runs a tool that needs no approval at once', async () => {
     const { deps, frames } = harness({})
     const result = await call(
       deps,

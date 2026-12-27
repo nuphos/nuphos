@@ -80,3 +80,38 @@ test('a broken Codex on this computer offers its installer on the failed turn', 
   assert.equal(install(), undefined)
   act(() => root.unmount())
 })
+
+test('a saved Nuphos tools startup failure shows its reason and guidance after reopening', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const reason =
+    'The Nuphos tools could not start: Nuphos MCP request failed: ENOTFOUND (getaddrinfo backend.example). If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.'
+  const part = normalizeTurnInterruptedPart({
+    type: 'turn-interrupted',
+    id: 'r2:interrupted',
+    reason: 'error',
+    message: reason,
+    createdAt: '2026-12-25T12:00:00Z',
+  })
+
+  assert.ok(part, 'expected normalized turn-interrupted part')
+  await act(() => root.render(createElement(TurnInterruptedPartView, { part })))
+  assert.ok(container.textContent?.includes(reason), `unexpected text: ${container.textContent}`)
+  assert.ok(!container.textContent?.includes('Lost connection to the agent'))
+  act(() => root.unmount())
+})

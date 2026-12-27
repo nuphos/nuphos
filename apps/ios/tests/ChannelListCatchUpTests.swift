@@ -22,6 +22,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var _reads = 0
     nonisolated(unsafe) private static var _delay = 0.0
     nonisolated(unsafe) private static var _failing = false
+    nonisolated(unsafe) private static var _title = "Chat"
     static var posts: [String] {
         get { lock.withLock { _posts } }
         set { lock.withLock { _posts = newValue } }
@@ -35,6 +36,11 @@ private final class Backend: URLProtocol, @unchecked Sendable {
     static var failing: Bool {
         get { lock.withLock { _failing } }
         set { lock.withLock { _failing = newValue } }
+    }
+
+    static var title: String {
+        get { lock.withLock { _title } }
+        set { lock.withLock { _title = newValue } }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -51,7 +57,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             reply = #"{"teams":[{"id":"team","name":"Team"}]}"#
         } else if url.path.hasSuffix("/agent/conversations") {
             let chats = query.contains { $0.name == "kind" && $0.value == "channel" } && query.contains { $0.name == "scope" && $0.value == "mine" }
-            let row = #"{"sessionId":"chat","teamId":"team","title":"Chat","kind":"channel","messageCount":\#(posts.count),"#
+            let row = #"{"sessionId":"chat","teamId":"team","title":"\#(Self.title)","kind":"channel","messageCount":\#(posts.count),"#
                 + #""createdAt":"2026-11-03T09:00:00Z","lastActiveAt":"2026-11-03T09:45:00Z"}"#
             code = 200
             reply = #"{"conversations":[\#(chats ? row : "")],"nextCursor":null,"hasMore":false}"#
@@ -136,6 +142,7 @@ enum ChannelListCatchUpTests {
         await store.loadChannels()
         await eventually("The busy chat's read never landed") { chat.posts.count >= 3 }
         check(Backend.reads == busy + 1, "A read still on its way was restarted (\(Backend.reads - busy) reads)")
+        check(store.channels.first?.messageCount == chat.posts.count, "The list does not show what the read brought")
 
         // Once it has landed, the list's next change reads the chat again.
         Backend.delay = 0
@@ -152,6 +159,13 @@ enum ChannelListCatchUpTests {
         await eventually("The chat was not read for the list's new post") { Backend.reads > failed }
         try? await Task.sleep(for: .milliseconds(200))
         check(chat.posts.count == 5, "A failed read changed the chat")
+        check(store.channels.first?.messageCount == 6, "A failed read left the list on the old row")
+        // Nor does it hold back a later change that adds no post, such as a new name.
+        Backend.title = "Renamed"
+        await store.loadChannels()
+        await eventually("A chat that cannot be read kept its old name in the list", within: 2) {
+            store.channels.first?.title == "Renamed"
+        }
         Backend.failing = false
         await store.loadChannels()
         await eventually("A chat behind its preview was left there after a failed read", within: 2) { chat.posts.count == 6 }

@@ -43,6 +43,7 @@ export function McpServerEditorDialog({
   }
 
   const originalUrl = target && target !== 'new' ? target.url : undefined
+  const savedName = target && target !== 'new' ? target.name : undefined
   const originalAuthType: McpServerAuthType | undefined =
     target && target !== 'new' ? mcpServerAuthType(target) : undefined
   const switchingAuthType = originalAuthType !== undefined && draft.authType !== originalAuthType
@@ -88,7 +89,7 @@ export function McpServerEditorDialog({
             type="button"
             variant="primary"
             size="sm"
-            disabled={saving || serverNameProblem(draft.name) !== null}
+            disabled={saving || serverNameProblem(draft.name, savedName) !== null}
             onClick={() => void save()}
           >
             {saving ? t('Saving…') : t('Save')}
@@ -97,7 +98,11 @@ export function McpServerEditorDialog({
       }
     >
       <div className="space-y-4 px-5 py-4">
-        <ServerNameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
+        <ServerNameField
+          name={draft.name}
+          saved={savedName}
+          onChange={(name) => setDraft({ ...draft, name })}
+        />
         <Field label={t('URL')}>
           <input
             value={draft.url}

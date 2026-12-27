@@ -1,5 +1,5 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { encryptedTurn } from '@/lib/team-encryption'
+import { encryptedTurn, teamCapabilities } from '@/lib/team-encryption'
 
 import type { EncryptedTurn } from '@/lib/team-encryption'
 
@@ -15,4 +15,21 @@ export async function e2eTurn(target: EncryptedTurn) {
   const parentId = (await getConversationBySessionId(turn.conversationId))?.parentSessionId
 
   return parentId ? { ...turn, parentId } : turn
+}
+
+/**
+ * For a handler that cannot await: whether the team is end-to-end encrypted, false until the
+ * lookup says so and when it fails.
+ */
+export function watchSealed(teamId: string): () => boolean {
+  let sealed = false
+
+  void teamCapabilities(teamId).then(
+    ({ plaintextTurns }) => {
+      sealed = !plaintextTurns
+    },
+    () => {},
+  )
+
+  return () => sealed
 }

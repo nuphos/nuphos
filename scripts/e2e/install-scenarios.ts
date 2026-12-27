@@ -283,6 +283,7 @@ export const installScenarios: Scenario[] = [
         await page
           .getByRole('button', { name: 'Copy install command' })
           .waitFor({ state: 'hidden' })
+        await page.getByText('Back to app', { exact: true }).click()
       } finally {
         await computer.stop()
       }

@@ -155,9 +155,19 @@ test('serverNameProblem agrees with the backend name rule', () => {
   for (const name of ['MCP Portal', '-lead', '_lead', 'dots.no', '中文', 'a'.repeat(65)]) {
     assert.equal(serverNameProblem(name), 'invalid', name)
   }
-  for (const name of ['nuphos-tools', 'NUPHOS-Credentials', 'nuphos-tools_2']) {
+  for (const name of [
+    'nuphos-tools',
+    'NUPHOS-Credentials',
+    'nuphos-tools_2',
+    'nuphos',
+    'NuphosTools',
+  ]) {
     assert.equal(serverNameProblem(name), 'reserved', name)
   }
+  // A server that already has such a name is saved with it, not with another one.
+  assert.equal(serverNameProblem('nuphos', 'nuphos'), null)
+  assert.equal(serverNameProblem('nuphos-tools_x', 'nuphos-tools_x'), null)
+  assert.equal(serverNameProblem('nuphos_tools', 'nuphos'), 'reserved')
   // The form mirrors these two expressions; a backend change must change both.
   const backend = readFileSync(
     new URL('../../../../backend/src/lib/mcp/team-servers.ts', import.meta.url),
@@ -165,5 +175,5 @@ test('serverNameProblem agrees with the backend name rule', () => {
   )
 
   assert.ok(backend.includes('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/'))
-  assert.ok(backend.includes('/^nuphos-(credentials|tools)(_|$)/i'))
+  assert.ok(backend.includes('/^nuphos([-_]*(credentials|tools)([-_].*)?)?$/i'))
 })

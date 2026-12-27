@@ -7,6 +7,7 @@ import { toast } from '../../ui/toast.ts'
 import { credentialSelectionSignature } from './credentialAccess.ts'
 import { newConversationCredentialAccessForRequest } from './credentialRequest.ts'
 import { optimisticSenderMetadata } from './optimisticSender.ts'
+import { rememberDispatchedDraft } from './queuedAutoSend.ts'
 import { markMessageSent } from './sentMessageMotion.ts'
 import { retainOpenedTabs } from './sessionContinuity.ts'
 import { newAgentStreamId, uid } from './stall.ts'
@@ -45,7 +46,7 @@ export function runStartChatWith(
   // until the upload finalizes: the chat opens immediately with a loading
   // card, then `run` resolves the upload part and the stream starts.
   deferredUpload?: {
-    messageId: string
+    filePaths: string[]
     run: () => Promise<TransferUploadPart>
   },
 ): boolean {
@@ -110,6 +111,13 @@ export function runStartChatWith(
   }
 
   if (!initialMessage) markMessageSent(userMsg.id)
+  // Kept if it is refused. Not under its stream id, which would let Esc take it back.
+  rememberDispatchedDraft(userMsg.id, {
+    id: userMsg.id,
+    text: userMsg.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''),
+    filePaths: deferredUpload?.filePaths ?? [],
+    turnKind: userMsg.turnKind,
+  })
   const streamId = newAgentStreamId()
   const streamStartedAt = Date.now()
   const credentialAccess = newConversationCredentialAccess
