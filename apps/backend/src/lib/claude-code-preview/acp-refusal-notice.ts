@@ -9,6 +9,11 @@ export class OpenAbRpcError extends Error {
     message: string,
     readonly code?: number,
     readonly adapter?: AcpAdapterError,
+    /**
+     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes before
+     * v0.1.121 send none: delete the text matches that back it up once they are unsupported.
+     */
+    readonly kind?: string,
   ) {
     super(message)
     this.name = 'OpenAbRpcError'
