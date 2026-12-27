@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 /** A joined computer whose tunnel is refused with `status`: what the host does within a few redials. */
 async function refusedHost(status: number) {
@@ -48,7 +49,8 @@ async function refusedHost(status: number) {
   )
   const exit = once(host, 'exit')
 
-  await Promise.race([exit, redialed])
+  // An exit can take longer than the next redial, so a host still dialing gets a while to stop.
+  await Promise.race([exit, redialed.then(() => sleep(5000))])
   const code = host.exitCode
 
   host.kill('SIGKILL')
@@ -59,10 +61,10 @@ async function refusedHost(status: number) {
   return code
 }
 
-test('a joined computer stops when its credential is refused', { timeout: 30_000 }, async () => {
+test('a joined computer stops when its credential is refused', { timeout: 60_000 }, async () => {
   assert.equal(await refusedHost(401), 78)
 })
 
-test('a joined computer keeps dialing through another failure', { timeout: 30_000 }, async () => {
+test('a joined computer keeps dialing through another failure', { timeout: 60_000 }, async () => {
   assert.equal(await refusedHost(500), null)
 })
