@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosFadeEdge
 import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
 import ai.nuphos.android.ui.components.nuphosBackdropSource
@@ -11,11 +13,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -398,7 +398,6 @@ fun ChannelScreen(
     ai.nuphos.android.desktop.ConversationDesktopLayout(desktopBot ?: bot, store, desktopBot != null, onClose = { desktopBot = null }) {
     val canvas = LocalChatCanvas.current
     // The transcript runs under the translucent bar, as it does under iOS's navigation bar.
-    val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
     NuphosScaffold(
         // The inbox panel floats over the chat in the same window, so the chat leaves the accessibility tree while it is open.
         modifier = if (inboxOpen) Modifier.clearAndSetSemantics {} else Modifier,
@@ -406,7 +405,7 @@ fun ChannelScreen(
         topBar = {
             ai.nuphos.android.ui.components.NuphosTopBar(
                 background = canvas,
-                backdrop = backdrop,
+                softEdge = true,
                 navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back)) },
                 actions = {
                     // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
@@ -446,10 +445,10 @@ fun ChannelScreen(
             val chrome = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current
             CompositionLocalProvider(ai.nuphos.android.ui.components.LocalNuphosChromeInsets provides
                 androidx.compose.foundation.layout.PaddingValues(top = chrome.calculateTopPadding(), bottom = composerInset)) {
-            // Only the transcript is recorded for the bars to blur: the composer laid over it must not blur itself.
-            Box(Modifier.fillMaxSize().nuphosBackdropSource(backdrop)) {
+            // The transcript fills the page; the header and the composer are laid over it.
+            Box(Modifier.fillMaxSize()) {
             when {
-                !session.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LocalMuted.current)
+                !session.loaded -> NuphosSpinner(Modifier.align(Alignment.Center), color = LocalMuted.current)
                 session.loadError != null && items.isEmpty() -> {
                     val scope = rememberCoroutineScope()
                     ai.nuphos.android.ui.chat.ChatLoadFailed(stringResource(R.string.chats_load_failed_title), session.loadError.orEmpty(), Modifier.align(Alignment.Center)) { scope.launch { session.refresh(force = true) } }
@@ -569,30 +568,25 @@ private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
 private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
                              enabled: Boolean, tag: String, pending: BotInboxCount = BotInboxCount.None, onPlaced: (Rect) -> Unit = {},
                              onInbox: () -> Unit = {}, onClick: () -> Unit) {
-    // The inbox panel grows out of these bounds.
-    Surface(modifier = Modifier.height(44.dp).onGloballyPositioned { onPlaced(it.boundsInRoot()) }, shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
-            // The name gives way to the count, which is measured first: a long name or a large font can't push it off.
-            Row(Modifier.weight(1f, fill = false).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
-                .padding(start = 6.dp, end = end),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChatIcon(faces, title, 32.dp, groupPhoto)
-                Column {
-                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.footnote, fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary)
-                    state?.let { text ->
-                        Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current)
-                    }
-                }
-            }
-            // The count grows out of the capsule and fades; the last count stays on it while it leaves.
-            AnimatedContent(pending.takeIf { it.total > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
-                fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)) togetherWith fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)) using
-                    SizeTransform { _, _ -> NuphosMotion.settle(NuphosMotion.CONTENT) }
-            }) { count -> if (count != null) BotInboxEntry(count, onInbox) }
-        }
+    val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
+    ai.nuphos.android.ui.components.NuphosTitleCapsule(
+        title = title,
+        leading = { ChatIcon(faces, title, 32.dp, groupPhoto) },
+        enabled = enabled,
+        onClick = onClick,
+        // The inbox panel grows out of these bounds.
+        modifier = Modifier.onGloballyPositioned { onPlaced(it.boundsInRoot()) },
+        buttonModifier = Modifier.testTag(tag),
+        end = end,
+        subtitle = state?.let { text ->
+            { Text(text, maxLines = 1, style = Caption2, modifier = Modifier.testTag("bot-state"), color = LocalAttention.current) }
+        },
+    ) {
+        // The count grows out of the capsule and fades; the last count stays on it while it leaves.
+        AnimatedContent(pending.takeIf { it.total > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
+            fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)) togetherWith fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)) using
+                SizeTransform { _, _ -> NuphosMotion.settle(NuphosMotion.CONTENT) }
+        }) { count -> if (count != null) BotInboxEntry(count, onInbox) }
     }
 }
 
@@ -601,7 +595,7 @@ private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, grou
 private fun BotInboxEntry(count: BotInboxCount, onClick: () -> Unit) {
     val label = stringResource(R.string.chats_bot_inbox_entry, count.total)
     val ink = MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry").semantics { contentDescription = label },
+    Row(Modifier.heightIn(min = ai.nuphos.android.ui.components.NuphosTitleCapsuleHeight).clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry").semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(1.dp, 20.dp).background(ink.copy(alpha = 0.08f)))
         Box(Modifier.padding(start = 10.dp, end = 4.dp).defaultMinSize(18.dp, 18.dp)
@@ -673,7 +667,7 @@ private fun BotDetailsCard(
 /** iOS `.buttonStyle(.bordered)` pill inside BotDetailsCard: tinted fill, 10dp corners, 14dp icon and 13sp footnote. */
 @Composable
 private fun BotDetailsPill(icon: Int, label: String, tag: String, onClick: () -> Unit) {
-    FilledTonalButton(
+    NuphosTonalButton(
         onClick = onClick,
         modifier = Modifier.heightIn(min = 34.dp).testTag(tag),
         shape = NuphosRadius.button,
@@ -715,7 +709,7 @@ private fun BotRuntimeCard(
     var showModel by remember(models) { mutableStateOf(false) }
     // Only once the Bot's own read says so: a failed read or non-owner leaves both Runtime and Model read-only.
     val owns = bot.loaded && bot.loadError == null && bot.isOwner && !bot.readOnly && auth.aiAllowed
-    if (showModel && owns && models != null) ai.nuphos.android.ui.chat.ModelSettingsSheet(models) { showModel = false }
+    if (showModel && owns && models != null) ai.nuphos.android.ui.chat.ModelSettingsSheet(models, onDismiss = { showModel = false })
     val runtimeId = bot.runtimeId ?: store.botRow(bot.sessionId)?.runtimeId
     val quota = if (owns) runtimeId?.let(quotas::get) else null
     ai.nuphos.android.ui.chat.SummaryCard {
@@ -971,16 +965,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         known += arrivals
         // The last layout's bottom row: what arrived ahead of it landed out of view, even behind a post still sending.
         if (arrivals.isNotEmpty() && !wasAtLatest)
-            below = below + arrivedBelow(reversed, arrivals, state.layoutInfo.visibleItemsInfo.firstOrNull()?.key, viewerId)
-    }
-    // Posts that came while the app was away are simply there on return, as on iOS. Rows from the
-    // first good read must be laid out before motion resumes, hence the two frames.
-    var returning by remember(session) { mutableStateOf(session.returning) }
-    LaunchedEffect(session) {
-        snapshotFlow { session.returning }.collectLatest { value ->
-            if (!value) repeat(2) { withFrameNanos { } }
-            returning = value
-        }
+            // A negative end is a row wholly under the composer: the reader does not have it on screen.
+            below = below + arrivedBelow(reversed, arrivals, state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > 0 }?.key, viewerId)
     }
     // A tapped quote brings its post to view and flashes it, if it is loaded.
     var flashed by remember { mutableStateOf<String?>(null) }
@@ -1007,20 +993,6 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         handledSubmission = session.lastSubmittedKey
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
-    // The jump control has its own strip between the list and the composer, so it never sits on a post.
-    // When a drag brings it in, the list scrolls by the strip's height, so the post being read stays put.
-    val dragged by state.interactionSource.collectIsDraggedAsState()
-    var strip by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state) {
-        var last = 0
-        var holdPlace = false
-        snapshotFlow { strip }.collect { height ->
-            if (last == 0) holdPlace = dragged
-            // Only while it opens: it closes at the end, where there is no place to hold.
-            if (holdPlace && height > last) state.dispatchRawDelta((height - last).toFloat())
-            last = height
-        }
-    }
     Column(Modifier.fillMaxSize()) {
         // 16 where the sender changes and 6 between the pieces of one sender's run, 20 and 8 on a wide screen;
         // bubbles that meet sit 2 apart (rowGap). The rows keep to a 720 reading width.
@@ -1033,21 +1005,19 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         // While one of its posts is read aloud, a capsule above the transcript stops it, as iOS's ReadAloudBar.
         // It takes its own room, so it never covers a post.
         ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
+        // The list runs under the composer, and the jump button floats over it.
+        val composer = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateBottomPadding()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp + ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateTopPadding(),
                 // The air between the newest row and the floating composer: iOS pads each row's bottom by 16 in a
-                // Bot's chat and 12 in a group chat (ChannelView.swift `transcript`). The composer's own height goes
-                // under the jump strip below, so the strip stays between the list and the composer.
-                bottom = if (session.botId == null) 12.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Bot's chat and 12 in a group chat (ChannelView.swift `transcript`).
+                bottom = composer + if (session.botId == null) 12.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
-                // New rows fade in and rise a little as the rows on screen slide up to make room.
-                // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
-                // Snapped, not switched off: the list keeps tracking positions, so nothing slides when this ends.
-                val motion = if (returning) Modifier.animateItem(fadeInSpec = snap(), placementSpec = snap(), fadeOutSpec = snap()) else Modifier.animateItem()
                 val newer = reversed.getOrNull(index - 1)
                 val below = rowGap(item, newer, gap, inRun, around)
-                Box(motion.arrival(item.key in arrivals && !returning).widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
+                Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
                     when (item) {
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
                         // iOS stacks the wake line 6pt over the post it holds (ChannelView.swift:488-500).
@@ -1078,33 +1048,31 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 }
             }
         }
-        // A light capsule centred in the strip: a chevron, then how many posts came in below.
-        // The strip opens and closes with it; the button says the count aloud.
-        // The padding comes first: the strip's height, which the list scrolls by, leaves out the composer's room.
-        Box(Modifier.fillMaxWidth().padding(bottom = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateBottomPadding())
-            .onSizeChanged { strip = it.height },
-            contentAlignment = Alignment.Center) {
-            androidx.compose.animation.AnimatedVisibility(!atLatest, enter = expandVertically(jumpSpring()) + fadeIn(jumpSpring()),
-                exit = shrinkVertically(jumpSpring()) + fadeOut(jumpSpring())) {
-                val count = below.size
-                val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
+        // iOS `latestButton` (TranscriptList.swift): a filled capsule with the arrow, 16 from the side and 12 up,
+        // as in a Task. It also says how many posts came in below.
+        androidx.compose.animation.AnimatedVisibility(!atLatest, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + composer),
+            enter = fadeIn(jumpSpring()), exit = fadeOut(jumpSpring())) {
+            val count = below.size
+            val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
+            // The capsule itself is the 40pt control, so its margins are the ones above and not a wider touch box's.
+            CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                 Surface(
                     onClick = { scope.launch { state.animateScrollToItem(0) } },
                     modifier = Modifier.testTag("channel-jump").semantics {
                         contentDescription = scrollToLatest
                         if (arrived != null) stateDescription = arrived
                     },
-                    shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)), shadowElevation = 2.dp,
+                    shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
-                    Row(Modifier.heightIn(min = 28.dp).widthIn(min = 36.dp).padding(start = 8.dp, end = if (count > 0) 10.dp else 8.dp),
+                    Row(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).padding(start = 11.dp, end = if (count > 0) 13.dp else 11.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.size(20.dp))
+                        Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp))
                         if (count > 0) Text(jumpCount(count), Modifier.testTag("channel-jump-count").clearAndSetSemantics { },
                             style = IosText.footnote, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
             }
+        }
         }
     }
 }
@@ -1393,15 +1361,6 @@ private fun AnsweredInInboxLine(mine: Boolean) {
 private fun RecordLine(text: String) {
     Text(text, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("channel-record"),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** A row new to the transcript rises into place once. System animation settings apply as to any animation. */
-@Composable
-private fun Modifier.arrival(new: Boolean): Modifier {
-    val rise = with(LocalDensity.current) { 12.dp.toPx() }
-    val offset = remember { Animatable(if (new) rise else 0f) }
-    LaunchedEffect(Unit) { if (offset.value != 0f) offset.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
-    return graphicsLayer { translationY = offset.value }
 }
 
 /**

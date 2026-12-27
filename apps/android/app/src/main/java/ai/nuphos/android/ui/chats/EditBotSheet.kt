@@ -1,6 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
 import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
@@ -124,24 +126,24 @@ internal fun EditBotSheet(
         }
     }
 
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.statusBarsPadding().padding(top = 8.dp).testTag("edit-bot-sheet"),
+        modifier = Modifier.testTag("edit-bot-sheet"),
         containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().imePadding()) {
             // iOS EditBotSheet's inline navigation bar: Cancel | Edit Bot | Save.
-            NuphosSheetHeader(
+            ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(
                 title = stringResource(R.string.chat_bot_edit),
                 titleModifier = Modifier.testTag("edit-bot-title"),
-                leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, Modifier.testTag("edit-bot-cancel"), enabled = !saving) },
+                leading = { NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), contentDescription = stringResource(R.string.cancel), modifier = Modifier.testTag("edit-bot-cancel"), enabled = !saving) },
                 actions = { NuphosSheetTextAction(stringResource(R.string.chat_save), ::commit, Modifier.testTag("edit-bot-save"), enabled = canSave, emphasized = true) },
-            )
-
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            ) }) {
+            Column(Modifier.fillMaxWidth()) {
+Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 EditBotField(stringResource(R.string.chat_bot_edit_name)) {
@@ -262,6 +264,8 @@ internal fun EditBotSheet(
                     }
                 }
             }
+            }
+        }
         }
     }
 

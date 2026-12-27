@@ -99,6 +99,8 @@ class RuntimeInventoryDestinationDeviceTest {
         compose.onNodeWithText("Create runtime").assertDoesNotExist()
         assertEquals(cloud.id,selection.selectedId);assertEquals(0,creates);assertEquals(0,starts)
         compose.onNodeWithContentDescription("Close runtime picker").performClick()
+        // The sheet slides closed before it reports the close.
+        compose.waitUntil(5_000) { closes == 1 }
         assertEquals(1,closes)
     }
     @Test fun localInstructionsAreReadableAtLargeFontAndOnlyClose() {

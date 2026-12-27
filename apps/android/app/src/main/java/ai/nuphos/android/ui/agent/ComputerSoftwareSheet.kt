@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosIconButton
@@ -111,19 +115,19 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
 @Composable
 internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     when {
-        restarting || online && ComputerUpdate.updating(update) != null -> TextButton(onClick = onClick, modifier = modifier,
+        restarting || online && ComputerUpdate.updating(update) != null -> NuphosTextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NuphosSpinner(Modifier.size(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.software_updating))
         }
-        online && ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
+        online && ComputerUpdate.outdated(update) -> NuphosTextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = IosColor.link)) {
             Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.software_update))
         }
-        else -> IconButton(onClick = onClick, modifier = modifier) {
+        else -> NuphosTapIcon(onClick = onClick, modifier = modifier) {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.software_entry),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
@@ -194,11 +198,11 @@ internal fun ComputerSoftwareSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("software-sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            NuphosSheetHeader(label, modifier = Modifier.outsetHorizontally(20.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
+            NuphosSheetHeader(label, modifier = Modifier.outsetHorizontally(20.dp), onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), closeContentDescription = stringResource(R.string.shell_close))
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.software_on_this_computer), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -209,7 +213,7 @@ internal fun ComputerSoftwareSheet(
                         if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = IosColor.separator)
                         SoftwareRow(row, name(row.id), updated == row.id) {
                             when {
-                                row.updating -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                row.updating -> NuphosSpinner(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 restarting && row.id == ComputerUpdate.RUNTIME -> SoftwareButton(stringResource(R.string.software_updating), row.id, enabled = false) {}
                                 mayUpdate && ComputerUpdate.individually(update, row.id) && (row.error != null || row.newer) ->
                                     SoftwareButton(stringResource(if (row.error != null) R.string.software_retry else R.string.software_update), row.id,
@@ -332,7 +336,7 @@ private fun BesideOrUnder(modifier: Modifier, label: @Composable () -> Unit, tra
 /** A row's Update: a small tinted capsule that stays visible while disabled. */
 @Composable
 private fun SoftwareButton(title: String, target: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    NuphosTonalButton(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = IosColor.link.copy(alpha = 0.12f), contentColor = IosColor.link),
         modifier = Modifier.heightIn(min = 48.dp).testTag("update-$target")) {
         Text(title, style = MaterialTheme.typography.labelLarge)
@@ -345,7 +349,7 @@ private fun SoftwareState(icon: Pair<ImageVector, Color>?, title: String, text: 
     Row(Modifier.padding(horizontal = 4.dp).testTag("software-state").semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.padding(top = 2.dp).size(18.dp), contentAlignment = Alignment.Center) {
-            if (icon == null) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (icon == null) NuphosSpinner(Modifier.size(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Icon(icon.first, null, tint = icon.second, modifier = Modifier.size(18.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

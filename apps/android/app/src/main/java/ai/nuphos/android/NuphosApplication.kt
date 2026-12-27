@@ -38,6 +38,15 @@ class NuphosApplication : Application() {
         ai.nuphos.android.widget.BotWidgets.changed(this)
     }
 
+    /** Account › Appearance › Theme, as iOS: follow the system unless the person picks Light or Dark. */
+    var themeMode by mutableStateOf(ThemeMode.System)
+        private set
+
+    fun updateThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        appearancePreferences.edit().putString("theme", mode.name).apply()
+    }
+
     private val privacyPreferences by lazy { getSharedPreferences("nuphos.privacy", MODE_PRIVATE) }
 
     /** Account › Privacy › Send usage data, as iOS: on unless turned off, kept on this device only. */
@@ -55,6 +64,7 @@ class NuphosApplication : Application() {
         if (BuildConfig.DEBUG) ai.nuphos.android.debug.StrictModePolicy.install()
         sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
+        themeMode = runCatching { ThemeMode.valueOf(appearancePreferences.getString("theme", null) ?: "System") }.getOrDefault(ThemeMode.System)
         ai.nuphos.android.model.Words.context = this
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
             runCatching { ai.nuphos.android.data.BackendOrigin.select(it) }
@@ -90,3 +100,6 @@ class NuphosApplication : Application() {
         ai.nuphos.android.phone.PhoneRuntime.install(this)
     }
 }
+
+/** The app theme choice: follow the system, or force Light or Dark. */
+enum class ThemeMode { System, Light, Dark }

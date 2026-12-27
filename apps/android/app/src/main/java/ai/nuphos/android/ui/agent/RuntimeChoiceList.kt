@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -88,7 +89,7 @@ internal fun RuntimeChoiceList(
                                         else -> RuntimeUsage(quotas[runtime.id], compact = true)
                                     }
                                 }
-                                if (onDetail != null) IconButton(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
+                                if (onDetail != null) NuphosTapIcon(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
                                 if (runtime.id == selectedId) Icon(Icons.Outlined.Check, stringResource(R.string.agent_selected_runtime))
                             }
                         }

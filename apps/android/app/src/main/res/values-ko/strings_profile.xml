@@ -119,8 +119,10 @@
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">복구 코드 %1$d개 남음</item>
     </plurals>
-    <string name="account_danger_zone">위험 영역</string>
     <string name="account_delete_account">계정 삭제</string>
     <string name="profile_usage_data">사용 데이터 보내기</string>
     <string name="profile_usage_data_help">이 설정은 이 기기에 저장됩니다. Android용 Nuphos는 아직 사용 데이터를 보내지 않습니다.</string>
+    <string name="profile_two_factor_status">상태</string>
+    <string name="profile_two_factor_recovery_codes_label">남은 복구 코드</string>
+    <string name="profile_edit_photo_footer">사진이 없으면 이니셜이 표시됩니다.</string>
 </resources>

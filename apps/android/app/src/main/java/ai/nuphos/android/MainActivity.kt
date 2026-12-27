@@ -69,7 +69,12 @@ class MainActivity : ComponentActivity() {
         captureOnboardingSwitch(intent, fresh = savedInstanceState == null)
         if (!handleShareIntent(intent)) handleAuthIntent(intent)
         setContent {
-            NuphosTheme {
+            val themeMode = (application as NuphosApplication).themeMode
+            NuphosTheme(darkTheme = when (themeMode) {
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+                ThemeMode.System -> androidx.compose.foundation.isSystemInDarkTheme()
+            }) {
                 NuphosRoot(auth)
                 // Time to full display for startup measurement: the first real screen is up once the session has been restored.
                 ReportDrawnWhen { auth.state !is AuthSession.State.Restoring }

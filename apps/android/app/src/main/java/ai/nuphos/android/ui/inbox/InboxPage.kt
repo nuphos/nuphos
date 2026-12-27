@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.inbox
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.R
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
@@ -37,8 +39,6 @@ import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -111,7 +111,7 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(failure, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                        Button(onClick = { scope.launch { inbox.refresh() } }) {
+                        NuphosFilledButton(onClick = { scope.launch { inbox.refresh() } }) {
                             Text(stringResource(R.string.shell_retry))
                         }
                     }
@@ -258,7 +258,7 @@ private fun InboxRow(question: BotQuestion, first: Boolean, last: Boolean, failu
 /** iOS's `ProgressView().tint(Theme.muted)`. */
 @Composable
 private fun InboxLoading(modifier: Modifier) {
-    CircularProgressIndicator(modifier.testTag("inbox-loading"), color = LocalMuted.current)
+    NuphosSpinner(modifier.testTag("inbox-loading"), color = LocalMuted.current)
 }
 
 /** iOS's empty Inbox: `PageEmptyState` with the Lucide inbox, the tab's own icon. */

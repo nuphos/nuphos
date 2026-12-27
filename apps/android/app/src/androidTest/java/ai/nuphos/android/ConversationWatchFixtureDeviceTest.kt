@@ -207,7 +207,7 @@ class ConversationWatchFixtureDeviceTest {
         taskSummaryFixture = true
         render()
         compose.onNodeWithText("Synthetic shared parent").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle {
             val session = store.session("parent", "Synthetic shared parent")
             state(session, "runtimeObservation").value = RuntimeObservation(requireNotNull(JsonValue.parse(
@@ -215,11 +215,11 @@ class ConversationWatchFixtureDeviceTest {
             )), RuntimeObservation.now())
         }
         shot("task-summary-toolbar")
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).performClick()
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         waitText("Review the plan?")
         val summary = hasAnyAncestor(hasTestTag("task-summary"))
         // As on iOS: one centred title, and a Task's actions under its questions. This reader may not archive.
-        compose.onNodeWithTag("task-summary-title").assertTextEquals(compose.activity.getString(R.string.chat_summary_title))
+        compose.onNodeWithTag("task-summary-title").assertContentDescriptionEquals(compose.activity.getString(R.string.chat_summary_title))
         compose.onNode(hasText(compose.activity.getString(R.string.chat_task_actions)) and summary).assertIsDisplayed()
         compose.onNodeWithTag("task-summary-archive").assertIsDisplayed().assertIsNotEnabled()
         compose.onNode(hasText(compose.activity.getString(R.string.chat_summary_background)) and summary).assertIsDisplayed()
@@ -230,7 +230,7 @@ class ConversationWatchFixtureDeviceTest {
         shot("task-summary")
         compose.onNodeWithText("Review the plan?").performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close_question)).assertIsDisplayed()
-        compose.onNodeWithTag("task-summary-title").assertTextEquals(compose.activity.getString(R.string.chat_summary_question))
+        compose.onNodeWithTag("task-summary-title").assertContentDescriptionEquals(compose.activity.getString(R.string.chat_summary_question))
         shot("task-summary-question")
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close_question)).performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close)).assertIsDisplayed().performClick()
@@ -242,8 +242,8 @@ class ConversationWatchFixtureDeviceTest {
         emptyTaskSummary = true
         render()
         compose.onNodeWithText("Synthetic shared parent").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         waitText(compose.activity.getString(R.string.chat_summary_no_questions))
         compose.onNodeWithText(compose.activity.getString(R.string.chat_summary_background)).assertDoesNotExist()
         // iOS's "Nothing here yet", under the cards a Task always has.
@@ -259,14 +259,14 @@ class ConversationWatchFixtureDeviceTest {
         extraSummaryContext = true
         render()
         compose.onNodeWithText("Synthetic shared parent").performClick()
-        val openLabel = compose.activity.getString(R.string.chat_summary_open)
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
+        // The title opens the Task summary, as on iOS.
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         // The linked pull request is read on entry, and listed in the summary only: no strip above the transcript.
         compose.waitUntil(8_000) { reads("/agent/conversations/parent/resources") > 0 }
         compose.waitForIdle()
         compose.onNodeWithText("#42").assertDoesNotExist()
         compose.onNodeWithText("Improve mobile navigation").assertDoesNotExist()
-        compose.onNodeWithContentDescription(openLabel).performClick()
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Daily release check").fetchSemanticsNodes().isNotEmpty() }
         val summary = hasAnyAncestor(hasTestTag("task-summary"))
         compose.onNodeWithTag("task-summary-empty").assertDoesNotExist()
@@ -291,9 +291,9 @@ class ConversationWatchFixtureDeviceTest {
         waitingChild = true
         render()
         compose.onNodeWithText("Synthetic shared parent").performClick()
-        val openLabel = compose.activity.getString(R.string.chat_summary_open)
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(openLabel).performClick()
+        // The title opens the Task summary, as on iOS.
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         // The row names the oldest question by its first line; the dot reads "Needs your input".
         val row = hasTestTag("summary-task") and hasText("Synthetic child")
         compose.waitUntil(8_000) { compose.onAllNodes(row and hasText("Pick the release branch for the 0.26 build")).fetchSemanticsNodes().isNotEmpty() }
@@ -308,9 +308,9 @@ class ConversationWatchFixtureDeviceTest {
         extraSummaryContext = true
         render()
         compose.onNodeWithText("Synthetic shared parent").performClick()
-        val openLabel = compose.activity.getString(R.string.chat_summary_open)
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(openLabel).performClick()
+        // The title opens the Task summary, as on iOS.
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("task-summary-archive") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         shot("task-summary-actions")
         // A refused archive says so in the card and keeps the Task open.
@@ -324,7 +324,7 @@ class ConversationWatchFixtureDeviceTest {
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
         assertEquals(2, archives())
         // Back on the list the conversation was opened from.
-        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("conversation-trigger-entry") and isEnabled()).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun reads(path: String) = requests.count { it.url.encodedPath == path }

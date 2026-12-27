@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.inbox
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import ai.nuphos.android.R
@@ -199,7 +200,7 @@ private fun DetailComputer(question: BotQuestion) {
 private fun ConnectButton(question: BotQuestion, onConnect: () -> Unit) {
     val own = question.personalCredentials?.map(::ownCredentialName)
         ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
-    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape)
+    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)
         .clickable(onClick = onConnect).testTag("bot-question-connect"), contentAlignment = Alignment.Center) {
         Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials),
             Modifier.padding(horizontal = 20.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

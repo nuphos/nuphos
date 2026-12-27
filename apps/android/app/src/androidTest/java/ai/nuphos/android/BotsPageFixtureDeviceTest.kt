@@ -250,12 +250,8 @@ class BotsPageFixtureDeviceTest {
         compose.onNodeWithText(long, useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals("The preview takes two lines", 2, layouts.single().lineCount)
         assertTrue("and is cut after them", layouts.single().hasVisualOverflow)
-        // As on iOS, the chevron follows the time on the name's line, above the preview.
-        val name = compose.onNode(hasText("Ada") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val chevron = compose.onNode(hasTestTag("chat-chevron") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        assertEquals("The chevron is on the name's line", name.center.y, chevron.center.y, 4f)
+        // iOS Bot rows carry no trailing chevron (item 7).
+        compose.onNode(hasTestTag("chat-chevron") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun aBotsRowShowsItsChatsDotsWhileItAnswersThenItsReply() {

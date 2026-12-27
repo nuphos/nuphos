@@ -698,9 +698,9 @@ class BotDesktopFixtureDeviceTest {
         // One question and one running Task: the Task that waits is counted by its question.
         compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
         compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-done").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-close").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
-        compose.onNodeWithTag("bot-details-done").performClick()
+        compose.onNodeWithTag("bot-details-close").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
         openInbox()
         // The chat stays under the panel, out of reach until it closes; one question has nothing to page.
@@ -910,7 +910,8 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-details-mode").performScrollTo().assertHasNoClickAction()
         compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_triggers)).assertDoesNotExist()
         assertEquals(0, triggerRequests.get())
-        compose.onNodeWithTag("bot-details-title").performScrollTo()
+        // The title now lives in the fixed header (an accessibility heading only), so there is nothing to scroll to.
+        compose.onNodeWithTag("bot-details-title").assertExists()
         captureComposer("bot-details-android-member")
     }
 

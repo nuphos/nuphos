@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
 import ai.nuphos.android.ui.chat.AskedSecretCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,11 +26,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.remember
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -169,7 +168,7 @@ internal fun BotQuestionCard(
                         else {
                             val own = question.personalCredentials?.map(::ownCredentialName)
                                 ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
-                            OutlinedButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
+                            NuphosTonalButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
                                 Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials))
                             }
                         }
@@ -339,7 +338,7 @@ internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (
         asides()
         Spacer(Modifier.weight(1f))
         // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
-        Button(
+        NuphosFilledButton(
             onClick = send,
             enabled = left == 0,
             modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),

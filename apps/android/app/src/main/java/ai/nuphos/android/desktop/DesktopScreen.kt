@@ -1,5 +1,11 @@
 package ai.nuphos.android.desktop
 
+import ai.nuphos.android.ui.components.NuphosDisc
+import androidx.compose.foundation.layout.padding
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.BackHand
@@ -182,9 +188,9 @@ private fun DesktopScreen(
             }
         }
         if (phase == DesktopSession.Phase.Failed) {
-            OutlinedButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.try_again)) }
+            NuphosTonalButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.try_again)) }
         }
-        Button(onClick = {
+        NuphosFilledButton(onClick = {
             desktop.stop()
             onTakeOver()
         }, enabled = phase == DesktopSession.Phase.Live) { Text(stringResource(R.string.shell_desktop_take_over)) }
@@ -224,7 +230,7 @@ private fun DesktopScreen(
             }
             val controlButton: @Composable () -> Unit = {
                 if (phase == DesktopSession.Phase.Live) {
-                    FilledTonalButton(
+                    NuphosTonalButton(
                         onClick = { desktop.control(!desktop.controlling) },
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xD9313131), contentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -237,10 +243,10 @@ private fun DesktopScreen(
             }
             val status: @Composable () -> Unit = {
                 when (phase) {
-                    DesktopSession.Phase.Connecting -> CircularProgressIndicator(Modifier.size(24.dp))
+                    DesktopSession.Phase.Connecting -> NuphosSpinner(Modifier.size(24.dp))
                     DesktopSession.Phase.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(desktop.error ?: stringResource(R.string.shell_desktop_failed), color = Color.White)
-                        TextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
+                        NuphosTextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
                             Text(stringResource(R.string.try_again))
                         }
                     }
@@ -348,11 +354,12 @@ private fun DesktopScreen(
 
 @Composable
 private fun ViewerIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, circular: Boolean = false, onClick: () -> Unit) {
-    FilledIconButton(
+    NuphosDisc(
         onClick = onClick,
         modifier = Modifier.size(if (circular) 36.dp else 40.dp, if (circular) 36.dp else 32.dp),
         shape = RoundedCornerShape(if (circular) 18.dp else 8.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0x33FFFFFF), contentColor = Color.White),
+        container = Color(0x33FFFFFF),
+        ink = Color.White,
     ) { Icon(icon, label, Modifier.size(20.dp)) }
 }
 
@@ -450,11 +457,20 @@ private fun DesktopKeyboard(session: DesktopSession, input: TextFieldState) {
             keyboard?.hide()
         }
     }
-    OutlinedTextField(
+    val label = stringResource(R.string.shell_desktop_type_on)
+    androidx.compose.foundation.text.BasicTextField(
         state = input,
         inputTransformation = InputTransformation.maxLength(4096),
-        label = { Text(stringResource(R.string.shell_desktop_type_on)) },
-        modifier = Modifier.fillMaxWidth().background(Color.Black).focusRequester(focus),
+        textStyle = ai.nuphos.android.ui.theme.IosText.body.copy(color = Color.White),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+        modifier = Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 8.dp, vertical = 6.dp).focusRequester(focus)
+            .semantics { contentDescription = label },
+        decorator = { field ->
+            Box(Modifier.background(Color(0xFF292929), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                if (input.text.isEmpty()) Text(label, color = Color(0xFF9B9B9B), style = ai.nuphos.android.ui.theme.IosText.body)
+                field()
+            }
+        },
     )
 }
 

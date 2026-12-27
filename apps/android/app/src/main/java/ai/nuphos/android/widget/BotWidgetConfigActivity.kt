@@ -1,5 +1,9 @@
 package ai.nuphos.android.widget
 
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import ai.nuphos.android.ui.components.NuphosTextButton
 import ai.nuphos.android.ui.components.NuphosCheckbox
 import ai.nuphos.android.ui.components.NuphosScaffold
 import android.appwidget.AppWidgetManager
@@ -17,11 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,13 +81,16 @@ class BotWidgetConfigActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BotWidgetPicker(snapshot: BotWidgetSnapshot?, initial: List<String>, limit: Int, onDone: (List<String>) -> Unit) {
     var picked by remember { mutableStateOf(initial.take(limit)) }
     NuphosScaffold(topBar = {
-        TopAppBar(title = { Text(stringResource(if (limit > 1) R.string.widget_bots_name else R.string.widget_bot_name)) },
-            actions = { TextButton({ onDone(picked) }, Modifier.testTag("widget-pick-done")) { Text(stringResource(R.string.done)) } })
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(if (limit > 1) R.string.widget_bots_name else R.string.widget_bot_name),
+                Modifier.weight(1f), style = IosText.headline)
+            NuphosTextButton({ onDone(picked) }, Modifier.testTag("widget-pick-done")) { Text(stringResource(R.string.done)) }
+        }
     }) { padding ->
         LazyColumn(contentPadding = padding) {
             item {

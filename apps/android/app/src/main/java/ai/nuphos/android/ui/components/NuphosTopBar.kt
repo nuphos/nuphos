@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.components
 
+import androidx.compose.ui.draw.drawBehind
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -126,6 +127,7 @@ fun NuphosTopBar(
     background: Color = NuphosTheme.colors.canvas,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
+    softEdge: Boolean = false,
     centerTitle: Boolean = true,
     navigation: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -136,7 +138,12 @@ fun NuphosTopBar(
             .fillMaxWidth()
             // With a [backdrop] the bar is translucent: the content scrolling under it is blurred and fades out
             // towards the status bar, as iOS's scroll edge effect.
-            .then(if (backdrop != null) Modifier.nuphosBackdropEdgeFade(backdrop, background, NuphosFadeEdge.Top) else Modifier.background(background))
+            .then(when {
+                // A chat's bar: the same fade as a sheet's header, so it has no lower edge.
+                softEdge -> Modifier.drawBehind { drawRect(nuphosSoftTopEdge(background)) }
+                backdrop != null -> Modifier.nuphosBackdropEdgeFade(backdrop, background, NuphosFadeEdge.Top)
+                else -> Modifier.background(background)
+            })
             .windowInsetsPadding(windowInsets)
             .heightIn(min = NuphosTopBarDefaults.Height)
             .padding(horizontal = NuphosTopBarDefaults.HorizontalPadding),

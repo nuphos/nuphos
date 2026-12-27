@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosLoading
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
 import ai.nuphos.android.R
 import ai.nuphos.android.data.*
 import ai.nuphos.android.session.*
@@ -73,11 +79,12 @@ internal fun NewBoxSheet(store: NewBoxStore, onDismiss: () -> Unit,
     var creatingBox by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf<AgentRuntime?>(null) }
     login?.let { runtime -> signIn(runtime) { login = null }; return }
-    ModalBottomSheet(onDismissRequest = { if (!store.busy) onDismiss() },
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = { if (!store.busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !store.busy), containerColor = MaterialTheme.colorScheme.background) {
-        RuntimePickerHeader(stringResource(if (creatingBox) R.string.box_title else R.string.box_setup), onClose = { if (!store.busy) onDismiss() })
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { RuntimePickerHeader(stringResource(if (creatingBox) R.string.box_title else R.string.box_setup), onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss).let { d -> { if (!store.busy) d() } }) }) {
+            Column(Modifier.fillMaxWidth()) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (!creatingBox) {
                 Text(stringResource(R.string.box_connect), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.box_guide_body))
@@ -94,23 +101,23 @@ internal fun NewBoxSheet(store: NewBoxStore, onDismiss: () -> Unit,
                 }
                 Text(stringResource(R.string.box_step1)); Text(stringResource(R.string.box_step2)); Text(stringResource(R.string.box_step3))
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                TextButton(onClick = { uri.openUri("https://nuphos.ai") }) { Text(stringResource(R.string.box_visit)) }
+                NuphosTextButton(onClick = { uri.openUri("https://nuphos.ai") }) { Text(stringResource(R.string.box_visit)) }
             } else when (store.phase) {
                 NewBox.Phase.Idle -> {
                     Text(stringResource(R.string.box_body))
-                    OutlinedTextField(store.name, { store.name = it }, enabled = !store.busy && !store.uncertain,
+                    NuphosFormField(store.name, { store.name = it }, enabled = !store.busy && !store.uncertain,
                         label = { Text(stringResource(R.string.box_name)) }, placeholder = { Text(store.placeholder) }, singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("box-name"))
                     Text(stringResource(R.string.box_name_help, store.placeholder))
-                    Button(onClick = store::create, enabled = store.canCreate, modifier = Modifier.testTag("box-create")) {
+                    NuphosFilledButton(onClick = store::create, enabled = store.canCreate, modifier = Modifier.testTag("box-create")) {
                         Text(stringResource(if (store.busy) R.string.box_creating else R.string.box_create))
                     }
                 }
-                NewBox.Phase.Starting -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.box_starting)) }
+                NewBox.Phase.Starting -> { NuphosLoading(Modifier.fillMaxWidth()); Text(stringResource(R.string.box_starting)) }
                 NewBox.Phase.Ready -> {
                     Text(stringResource(R.string.box_ready))
                     store.agents.forEach { runtime ->
-                        OutlinedButton(onClick = { login = runtime }, modifier = Modifier.fillMaxWidth().testTag("box-login-${runtime.id}")) {
+                        NuphosTonalButton(onClick = { login = runtime }, modifier = Modifier.fillMaxWidth().testTag("box-login-${runtime.id}")) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 ai.nuphos.android.ui.components.RuntimeMark(runtime.provider, 20.dp)
                                 Text(runtime.local?.agentLabel ?: inventoryProviderName(runtime.provider))
@@ -124,6 +131,8 @@ internal fun NewBoxSheet(store: NewBoxStore, onDismiss: () -> Unit,
             store.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (store.planFailure) Text(stringResource(R.string.box_plan))
             if (store.uncertain) Text(stringResource(R.string.box_uncertain))
+        }
+            }
         }
     }
 }
@@ -145,8 +154,8 @@ internal fun BoxResumeButton(device: RuntimeDevice, onResumed: () -> Unit) {
     val current = { auth.token == token && auth.generation == generation && auth.aiAllowed && access() && agents.workspaceRevision == workspace && agents.selectedTeam == team }
     if (NewBox.resumable(device)) {
         // Pulled back by the button's own padding so its label starts on the row's text column.
-        TextButton(enabled = !busy, modifier = Modifier.offset(x = (-12).dp), onClick = {
-            if (!current()) return@TextButton
+        NuphosTextButton(enabled = !busy, modifier = Modifier.offset(x = (-12).dp), onClick = {
+            if (!current()) return@NuphosTextButton
             busy = true; error = null
             scope.launch {
                 try {
