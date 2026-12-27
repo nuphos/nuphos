@@ -18,7 +18,8 @@ import { createAgentRun } from '@/routes/agent/run-registry'
 import { acceptAgentRun } from '@/routes/agent/turn-start-frame'
 
 import { startConversationTurn } from './conversation-turn'
-import { systemSender } from './message-metadata'
+import { createMessageMetadata } from './message-attribution'
+import { parseMessageMetadata, systemSender } from './message-metadata'
 import { reorderPendingUserMessages } from './pending-reorder'
 import { startQueuedTurn } from './queued-turn'
 import {
@@ -133,6 +134,26 @@ function chatTurn(text: string): QueuedChatTurn {
     localTools: true,
   }
 }
+
+test.each(['app', 'mcp'])("a message an agent token sent as '%s' ends no wait", async (source) => {
+  const metadata = parseMessageMetadata(
+    await createMessageMetadata(OWNER, 'nuphos', undefined, {
+      id: 'token-1',
+      kind: 'agent',
+      name: 'Helper',
+    } as never),
+  )
+
+  await queue({ ...human('from an agent'), source, metadata })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(false)
+  // The same send by the owner still ends their wait.
+  await queue({
+    ...human('from the owner'),
+    source,
+    metadata: parseMessageMetadata(await createMessageMetadata(OWNER, 'nuphos')),
+  })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(true)
+})
 
 function human(text: string, actorUserId = OWNER): PendingUserMessage {
   return {
