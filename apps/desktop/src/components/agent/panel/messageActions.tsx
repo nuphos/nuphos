@@ -113,7 +113,7 @@ export function AssistantMessageActions({
   text: string
   /** Identifies the reply to the read-aloud player; no key, no read-aloud button. */
   messageKey?: string
-  /** Where the viewer reacts: a reaction is shown to all, the rating to no one. */
+  /** Where the viewer reacts. A reaction shows to everyone as a chip; a rating has none. */
   reactTo?: { target: ReactionTarget; message: Pick<Message, 'id' | 'reactions'> }
   createdAt?: number
   feedback?: MessageRating
