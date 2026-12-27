@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import WebKit
 @testable import nuphos_ios
 
 @MainActor
@@ -86,5 +88,26 @@ struct WhatsNewTests {
         time += WhatsNew.freshness
         await store.refresh()
         #expect(downloads == 2 && store.failed && store.entries?.count == 1)
+    }
+
+    @Test func keepsLoadingASlowArticle() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: NavigationStack {
+            ChangelogArticleView(address: URL(string: "https://nuphos.ai/changelog/a")!, patience: .zero)
+        })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        func web(in view: UIView) -> WKWebView? { view as? WKWebView ?? view.subviews.lazy.compactMap { web(in: $0) }.first }
+        #expect(web(in: window) != nil, "The page is still there after the reader was told")
+    }
+
+    @Test func showsAnArticleThatArrivesAfterTheError() {
+        var state = ChangelogArticleView.LoadState.failed
+        let article = ArticleWebView(url: URL(string: "https://nuphos.ai/changelog/a?embed=1")!,
+                                     state: Binding(get: { state }, set: { state = $0 }), openExternally: { _ in })
+        article.makeCoordinator().webView(WKWebView(), didCommit: nil)
+        #expect(state == .shown)
     }
 }
