@@ -355,6 +355,28 @@ class ComputerSoftwareFixtureDeviceTest {
         reads("rt-other", null)
     }
 
+    /** An Update an offline computer can't take isn't offered; its software still opens. */
+    @Test fun anOfflineComputerOffersNoUpdate() {
+        val entry = hasTestTag("software-device:mac")
+        rowStates()
+        render()
+        compose.onNode(entry and hasText("Update")).assertIsDisplayed()
+        goesOffline()
+        list().performScrollToIndex(0)
+        shot("software-chip-offline.png")
+        compose.onNode(entry and hasText("Update")).assertDoesNotExist()
+        compose.onNode(entry and hasContentDescription("Software")).assertIsDisplayed()
+        open()
+        state("Computer offline")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("software-sheet").fetchSemanticsNodes().isEmpty() }
+        // Back online, it offers it again.
+        online(true)
+        compose.runOnIdle { runtimes.refresh() }
+        compose.waitUntil(5_000) { runtimes.devices.all { it.online } }
+        compose.onNode(entry and hasText("Update")).assertIsDisplayed()
+    }
+
     @Test fun aRestartHoldsThatComputersOtherActionsUntilItIsBack() {
         twoBoxes()
         render()
