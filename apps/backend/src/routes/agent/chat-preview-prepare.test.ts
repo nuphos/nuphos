@@ -14,6 +14,7 @@ import {
 } from '@/lib/agent/pending-messages'
 import { takeTurnQueue } from '@/lib/agent/pending-queue'
 import { setInternalTokenSignerForTest } from '@/lib/internal-token'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 
 import { previewTurnAccess } from './chat-preview-access'
 import {
@@ -26,6 +27,8 @@ import {
 import type { PreparedPreviewTurn } from './chat-preview-prepare'
 import type { PreviewChatTurnArgs } from './chat-preview-turn'
 import type { UIMessage } from 'ai'
+
+useHeldAccounts({ noteUsableAccounts: async () => {} })
 
 const msg = (role: 'user' | 'assistant', parts: UIMessage['parts']): UIMessage => ({
   id: '1',

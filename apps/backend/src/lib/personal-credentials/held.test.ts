@@ -106,8 +106,12 @@ const start = (actorUserId = 'owner', humanTurn = true) =>
     ownerUserId: 'owner',
     humanTurn,
   })
-const expectHeld = (...held: PersonalCredential[]) =>
-  expect(conversation.personalHeld?.accounts.toSorted()).toEqual(held.map(accountKeyOf).toSorted())
+function expectHeld(...held: PersonalCredential[]) {
+  const accounts = conversation.personalHeld?.accounts
+
+  expect(accounts?.length).toBe(held.length)
+  expect(new Set(accounts)).toEqual(new Set(held.map(accountKeyOf)))
+}
 
 describe('noteHeld', () => {
   test('adds each account once and keeps the earlier ones', async () => {
