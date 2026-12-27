@@ -5,21 +5,9 @@ import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
-import ai.nuphos.android.ui.components.NuphosSecondaryButton
-import ai.nuphos.android.ui.components.NuphosSpinner
-import ai.nuphos.android.ui.profile.avatarJpeg
-import ai.nuphos.android.model.SenderAvatar
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import ai.nuphos.android.R
 import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.ui.components.BotFace
-import ai.nuphos.android.ui.components.BotPhotoPreview
 import ai.nuphos.android.ui.theme.AvatarBackgroundOrder
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
@@ -64,7 +52,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -81,8 +68,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Mirrors iOS `EditBotSheet.swift`: lets a Bot's owner edit its name, character,
- * background tint, and standing instructions. Save sends only what changed. A photo is the
- * exception: like Desktop, it is uploaded and takes effect at once.
+ * background tint, and standing instructions. Save sends only what changed.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,7 +79,6 @@ internal fun EditBotSheet(
     background: String?,
     instructions: String?,
     pickable: Set<String>?,
-    onUploadPhoto: suspend (image: ByteArray) -> String,
     onSave: suspend (title: String?, face: Pair<String, String>?, instructions: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -107,49 +92,18 @@ internal fun EditBotSheet(
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    // The face the Bot wears now: what it came in with, or the photo uploaded since.
-    var current by remember(botId) { mutableStateOf(avatar) }
-    var uploading by remember { mutableStateOf(false) }
-    var photoFailure by remember { mutableStateOf<String?>(null) }
-    val photoUrl = SenderAvatar.trusted(face)
-    val unreadable = stringResource(R.string.profile_edit_image_unreadable)
-
-    fun upload(uri: Uri) {
-        uploading = true
-        scope.launch {
-            try {
-                val image = withContext(Dispatchers.IO) { avatarJpeg(context, uri) }
-                if (image == null) {
-                    photoFailure = unreadable
-                } else {
-                    val url = onUploadPhoto(image)
-                    face = url
-                    current = url
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                photoFailure = e.message ?: e.toString()
-            } finally {
-                uploading = false
-            }
-        }
-    }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) upload(uri) }
 
     // A Bot keeps the face it already wears, even when the team can no longer pick it.
     val faces = remember(pickable, avatar) { BotAvatars.offered(pickable, keep = avatar) }
     val trimmed = name.trim()
-    val canSave = trimmed.isNotEmpty() && trimmed.length <= 120 && !saving && !uploading
+    val canSave = trimmed.isNotEmpty() && trimmed.length <= 120 && !saving
     val fieldShape = RoundedCornerShape(12.dp)
     val fieldFill = LocalMuted.current.copy(alpha = 0.12f)
     val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
     fun commit() {
         val nextTitle = trimmed.takeUnless { it == title }
-        // A photo was saved when it was uploaded; only a catalog face or its tint is left to send.
-        val nextFace = if (photoUrl != null || (face == current && tint == initialBackground)) null else face to tint
+        val nextFace = if (face == avatar && tint == initialBackground) null else face to tint
         val nextInstructions = text.takeUnless { it == initialInstructions }
         if (nextTitle == null && nextFace == null && nextInstructions == null) {
             onDismiss()
@@ -216,19 +170,6 @@ internal fun EditBotSheet(
                     }
                 }
 
-                EditBotField(stringResource(R.string.chat_bot_edit_photo)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BotPhotoPreview(face, photoUrl, tint, 56.dp, Modifier.testTag("edit-bot-photo-preview"))
-                        NuphosSecondaryButton(
-                            text = stringResource(if (photoUrl == null) R.string.profile_edit_choose_photo else R.string.profile_edit_change_photo),
-                            onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            modifier = Modifier.testTag("edit-bot-photo"),
-                            enabled = !uploading && !saving,
-                        )
-                        if (uploading) NuphosSpinner()
-                    }
-                }
-
                 EditBotField(stringResource(R.string.chat_bot_edit_character)) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         faces.chunked(6).forEach { row ->
@@ -243,9 +184,7 @@ internal fun EditBotSheet(
                                                 CircleShape,
                                             )
                                             .clip(CircleShape)
-                                            // The upload's photo would replace a character picked meanwhile.
-                                            .alpha(if (uploading) 0.4f else 1f)
-                                            .clickable(enabled = !saving && !uploading, role = Role.RadioButton) { face = option }
+                                            .clickable(enabled = !saving, role = Role.RadioButton) { face = option }
                                             .testTag("edit-bot-face:$option")
                                             .semantics {
                                                 contentDescription = option
@@ -266,8 +205,7 @@ internal fun EditBotSheet(
                     }
                 }
 
-                // A photo covers the whole disc, so there is no tint to pick behind it.
-                if (photoUrl == null) EditBotField(stringResource(R.string.chat_bot_edit_background)) {
+                EditBotField(stringResource(R.string.chat_bot_edit_background)) {
                     FlowRow(
                         Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -325,19 +263,6 @@ internal fun EditBotSheet(
                 }
             }
         }
-    }
-
-    photoFailure?.let { message ->
-        NuphosAlertDialog(
-            onDismissRequest = { photoFailure = null },
-            title = { Text(stringResource(R.string.chat_bot_edit_photo_failed)) },
-            text = { Text(message, modifier = Modifier.testTag("edit-bot-photo-error")) },
-            confirmButton = {
-                NuphosDialogButton(onClick = { photoFailure = null }) {
-                    Text(stringResource(R.string.chat_ok))
-                }
-            },
-        )
     }
 
     failure?.let { message ->
