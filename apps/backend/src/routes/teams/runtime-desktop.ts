@@ -13,12 +13,15 @@ import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { addComputerToVault } from '@/lib/vault-computer'
+import { createRouter } from '@/routes/registry/router'
 
 import type { DesktopOwner } from '@/lib/claude-code-preview/runtime-desktop'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 
 export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
   const streamDesktop = async (
     c: Context<{ Variables: TeamAuthVariables }>,
     owner: DesktopOwner,
@@ -44,20 +47,20 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
   // A computer's own desktop, keyed by its runtime. Each route has one segment
   // more than the conversation route of its method, so neither shadows the
   // other: a session id of "runtime" still reaches the conversation routes.
-  teamScoped.post('/runtime-desktop/runtime/:runtimeId', async (c) =>
+  router.handle('teams.runtimeDesktop.runtime.create', async (c) =>
     c.json(
       await openRuntimeDesktop(c.get('teamId'), c.get('userId'), {
         runtimeId: c.req.param('runtimeId'),
       }),
     ),
   )
-  teamScoped.get('/runtime-desktop/runtime/:runtimeId/:display', (c) =>
+  router.handle('teams.runtimeDesktop.runtime.get', (c) =>
     streamDesktop(c, { runtimeId: c.req.param('runtimeId') }, c.req.param('display')),
   )
 
   // Whoever manages a computer updates its Nuphos, as `/agent-runtimes/:runtimeId/update` does;
   // kept for the Desktops that ask here.
-  teamScoped.post('/computers/:deviceId/app-update', async (c) =>
+  router.handle('teams.computers.appUpdate.create', async (c) =>
     c.json(
       await requestComputerUpdate(
         c.get('teamId'),
@@ -69,8 +72,8 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   // Whoever manages a computer turns its automatic updates on or off.
-  teamScoped.put(
-    '/computers/:deviceId/auto-install',
+  router.handle(
+    'teams.computers.autoInstall.put',
     zv('json', z.object({ enabled: z.boolean() }).strict()),
     async (c) =>
       c.json(
@@ -84,8 +87,8 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   // Whoever manages a computer updates automatic memory protection on it.
-  teamScoped.put(
-    '/computers/:deviceId/memory-protection',
+  router.handle(
+    'teams.computers.memoryProtection.put',
     zv('json', z.object({ enabled: z.boolean(), stopDocker: z.boolean() }).strict()),
     async (c) =>
       c.json(
@@ -99,7 +102,7 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   // Whoever manages a Box frees its disk of the caches its tools rebuild.
-  teamScoped.post('/computers/:deviceId/clear-caches', async (c) =>
+  router.handle('teams.computers.clearCaches.create', async (c) =>
     c.json(
       await requestBoxCacheClear(c.get('teamId'), c.req.param('deviceId'), c.get('userId')),
       202,
@@ -107,7 +110,7 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   // The caller adds a computer they manage to their own vault; it waits for approval.
-  teamScoped.post('/computers/:deviceId/vault', async (c) =>
+  router.handle('teams.computers.vault.create', async (c) =>
     c.json(
       {
         device: await addComputerToVault(c.get('userId'), c.get('teamId'), c.req.param('deviceId')),
@@ -116,12 +119,12 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     ),
   )
 
-  teamScoped.post('/runtime-desktop/:sessionId', async (c) =>
+  router.handle('teams.runtimeDesktop.create', async (c) =>
     c.json(await openRuntimeDesktop(c.get('teamId'), c.get('userId'), c.req.param('sessionId'))),
   )
 
   // `device` names another computer an open `computer` card hands over.
-  teamScoped.get('/runtime-desktop/:sessionId/:display', (c) =>
+  router.handle('teams.runtimeDesktop.get', (c) =>
     streamDesktop(c, c.req.param('sessionId'), c.req.param('display'), c.req.query('device')),
   )
 }

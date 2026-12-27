@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { AppError } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -20,8 +21,20 @@ function retired(): never {
  * and team switch and show an error toast on non-2xx responses, so list calls
  * return an empty list. Every other endpoint responds 410 Gone.
  */
-export const databaseConnectionsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/database-connections',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-databaseConnectionsRoutes.get('/', (c) => c.json({ connections: [] }))
-databaseConnectionsRoutes.on(['POST', 'PUT', 'PATCH', 'DELETE'], '/', retired)
-databaseConnectionsRoutes.on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/*', retired)
+router.handle('teams.databaseConnections.list', (c) => c.json({ connections: [] }))
+router.handle('teams.databaseConnections.create', () => retired())
+router.handle('teams.databaseConnections.put', () => retired())
+router.handle('teams.databaseConnections.update', () => retired())
+router.handle('teams.databaseConnections.delete', () => retired())
+router.handle('teams.databaseConnections.any.list', () => retired())
+router.handle('teams.databaseConnections.any.create', () => retired())
+router.handle('teams.databaseConnections.any.put', () => retired())
+router.handle('teams.databaseConnections.any.update', () => retired())
+router.handle('teams.databaseConnections.any.delete', () => retired())
+
+export const databaseConnectionsRoutes = router.mount()

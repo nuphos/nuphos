@@ -16,7 +16,7 @@ copy or rotate.
 
 - You need the **Admin** role on your Nuphos team to install the team GitHub
   App. Editors can use it once an Admin shares it with them. Viewers cannot use
-  a team GitHub connection; they can connect a personal GitHub account instead.
+  a shared GitHub connection; they can connect a personal GitHub account instead.
   See
   [Teams and roles](/team/members-and-roles).
 - On GitHub, you need permission to install apps on the organization or account
@@ -88,7 +88,13 @@ leave the organization.
 - **The person who connected it**: is the only one who can use it while it is
   a personal connector. To share it, open it in **Connectors** and choose
   **Switch to shared connector**.
-- **Admins and Editors**: can select a shared connection for their Tasks and Bots. Viewers cannot use a team GitHub connection.
+- **Admins and Editors**: can select a shared connection for their Tasks and Bots. Viewers cannot use a shared connection.
+  If a member becomes a Viewer, the pull requests and issues linked to their
+  Tasks through a shared connection stop updating.
+- **Viewers**: can read through a GitHub connection that is private to them and
+  link its pull requests and issues to their Tasks. Agents never get its token
+  for them, so they can't run `git` or `gh` with it. To let an agent run them, connect your
+  personal GitHub account.
 
 A Bot or Task only reaches GitHub through a connection selected for it, and
 Nuphos checks who can use it again every time access is requested. Destructive or

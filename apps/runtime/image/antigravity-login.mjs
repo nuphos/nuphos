@@ -55,7 +55,7 @@ function failureDetail(output) {
 }
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com'
-/** Google Cloud's rules for a project ID, and a location such as `global` or `us-central1`. */
+/** Google Cloud's rules for a project ID, and a location such as `global` or `eu`. */
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u
 const LOCATION = /^[a-z][a-z0-9-]{1,62}$/u
 
@@ -112,7 +112,7 @@ async function providerLogin(kind, { home, env, choose, input }) {
   const project = await input({ message: 'Google Cloud project ID', placeholder: 'my-project' })
   const location = await input({
     message: 'Location',
-    placeholder: 'global, or a region such as us-central1',
+    placeholder: 'global, us, or eu',
   })
   if (!PROJECT.test(project) || !LOCATION.test(location)) throw new LoginError('Not a project')
   const adc = gcloudCredentials(env)

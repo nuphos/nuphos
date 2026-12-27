@@ -89,9 +89,9 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         project.typeText("acme-fictional-project")
         attach(app, "5-project")
 
-        next(input("Location", placeholder: "global, or a region such as us-central1"))
+        next(input("Location", placeholder: "global, us, or eu"))
         app.buttons["Continue"].tap()
-        let location = app.textFields["global, or a region such as us-central1"]
+        let location = app.textFields["global, us, or eu"]
         XCTAssertTrue(location.waitForExistence(timeout: 15), "The location is not asked for")
         location.tap()
         location.typeText("global")

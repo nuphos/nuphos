@@ -16,7 +16,8 @@ const SHOWN_CHARS = 64
 // Far above a real key. A longer run is not waited for, so the cost of re-reading it is bounded.
 const MAX_TOKEN_CHARS = 8192
 const MAX_PEM_CHARS = 16_384
-// The longest fixed opening of a token shape.
+// How far in front of a token's own characters its opening may begin. A longer opening is made of
+// those characters itself, so it is found all the same.
 const OPENING_CHARS = 12
 
 type Ending = {
@@ -38,7 +39,7 @@ const VALUE_NAMES = [
 // Only the value is held: the name in front of it is not secret.
 const NAMED_VALUE = atTokenStart(
   new RegExp(
-    String.raw`(?:${VALUE_NAMES.join('|')})\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]*)$`,
+    String.raw`(?:${VALUE_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
     'dgi',
   ),
 )
@@ -60,7 +61,7 @@ const NAME_ENDING: Ending = {
   ...NAMED_ENDING,
   pattern: atTokenStart(
     new RegExp(
-      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?)?|${opened(VALUE_NAMES, '')})$`,
+      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(VALUE_NAMES, '')})$`,
       'gi',
     ),
   ),
@@ -69,7 +70,7 @@ const NAME_ENDING: Ending = {
 // begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\?["']?\s*(?:[=:]\s*\\?["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
+    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
     'gi',
   ),
 )

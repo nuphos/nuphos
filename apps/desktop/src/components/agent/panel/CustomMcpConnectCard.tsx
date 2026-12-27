@@ -153,6 +153,7 @@ export function CustomMcpConnectCard({
       }
       event.preventDefault()
       if (detail.error) {
+        setErrorReasons((prev) => ({ ...prev, [normalized]: detail.reason }))
         setPhase(normalized, 'error')
 
         return

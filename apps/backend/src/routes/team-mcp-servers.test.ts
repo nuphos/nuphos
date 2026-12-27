@@ -384,25 +384,44 @@ describe('team MCP server routes', () => {
     expect(table('team_mcp_servers')).toHaveLength(20)
   })
 
-  test.each(['nuphos-credentials', 'Nuphos-Tools', 'NUPHOS-CREDENTIALS', 'nuphos-tools_nuphos'])(
-    'rejects the built-in server name %s',
-    async (name) => {
-      const created = await call('POST', '', { ...valid, name })
-      const raw = await bodyOf(created)
+  test.each([
+    'nuphos-credentials',
+    'Nuphos-Tools',
+    'NUPHOS-CREDENTIALS',
+    'nuphos-tools_nuphos',
+    'nuphos-tools-2',
+    'nuphos_tools',
+    'NuphosTools',
+    'nuphos',
+  ])('rejects the built-in server name %s', async (name) => {
+    const created = await call('POST', '', { ...valid, name })
+    const raw = await bodyOf(created)
 
-      expect(created.status).toBe(400)
-      expect(raw).toContain('reserved')
-      expect(raw).not.toContain(SECRET)
-      expect(table('team_mcp_servers')).toHaveLength(0)
+    expect(created.status).toBe(400)
+    expect(raw).toContain('reserved')
+    expect(raw).not.toContain(SECRET)
+    expect(table('team_mcp_servers')).toHaveLength(0)
 
-      const { id } = await create()
-      const renamed = await call('PATCH', `/${id}`, { name })
+    const { id } = await create()
+    const renamed = await call('PATCH', `/${id}`, { name })
 
-      expect(renamed.status).toBe(400)
-      expect(await bodyOf(renamed)).not.toContain(SECRET)
-      expect(stored().name).toBe('Homelab')
-    },
-  )
+    expect(renamed.status).toBe(400)
+    expect(await bodyOf(renamed)).not.toContain(SECRET)
+    expect(stored().name).toBe('Homelab')
+  })
+
+  test.each(['nuphos', 'nuphos-tools_x'])('a server saved as %s is still edited', async (name) => {
+    const { id } = await create()
+
+    stored().name = name
+    const url = 'https://mcp.example.com/v2/mcp'
+    const edited = await call('PATCH', `/${id}`, { name, url })
+
+    expect(edited.status).toBe(200)
+    expect(stored()).toMatchObject({ name, url })
+    expect((await call('PATCH', `/${id}`, { name: 'nuphos_tools' })).status).toBe(400)
+    expect((await call('PATCH', `/${id}`, { name: 'nuphos-toolbox' })).status).toBe(200)
+  })
 
   test('a server from another team is invisible', async () => {
     const { id } = await create()

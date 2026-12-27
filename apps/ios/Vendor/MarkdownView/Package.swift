@@ -1,0 +1,45 @@
+// swift-tools-version: 6.0
+// The swift-tools-version declares the minimum version of Swift required to build this package.
+
+import PackageDescription
+
+let package = Package(
+    name: "MarkdownView",
+    defaultLocalization: "en",
+    platforms: [
+        .iOS(.v16),
+        .macCatalyst(.v16),
+        .macOS(.v13),
+        .visionOS(.v1),
+        .watchOS(.v8),
+    ],
+    products: [
+        .library(name: "MarkdownView", targets: ["MarkdownView"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/Lakr233/Litext", from: "3.6.5"),
+        .package(url: "https://github.com/mgriebling/SwiftMath", from: "1.7.3"),
+        .package(url: "https://github.com/apple/swift-collections", from: "1.7.1"),
+        .package(url: "https://github.com/swiftlang/swift-cmark", from: "0.9.0"),
+        .package(url: "https://github.com/nicklockwood/LRUCache", from: "1.3.0"),
+    ],
+    targets: [
+        .target(
+            name: "MarkdownView",
+            dependencies: [
+                "Litext",
+                .product(name: "LitextAnimation", package: "Litext"),
+                "MarkdownParser",
+                "SwiftMath",
+                "LRUCache",
+                .product(name: "DequeModule", package: "swift-collections"),
+                .product(name: "OrderedCollections", package: "swift-collections"),
+            ],
+            resources: [.process("Resources")],
+        ),
+        .target(name: "MarkdownParser", dependencies: [
+            .product(name: "cmark-gfm", package: "swift-cmark"),
+            .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
+        ]),
+    ],
+)

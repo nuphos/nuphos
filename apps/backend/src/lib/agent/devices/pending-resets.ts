@@ -8,7 +8,7 @@ import { deviceOwner } from './box-access'
 import { tooOldFor } from './local-runtime/first-host-version'
 import { resetLocalAgentInstance } from './local-runtime/instances'
 import { runtimePresenceStore } from './local-runtime/presence'
-import { pendingActor } from './pending-removals'
+import { pendingActor, settleIfReported } from './pending-removals'
 import { agentDevices, isActiveTeamMember } from './store'
 
 import type { PendingRemoval, PendingReset } from './agent-registry'
@@ -45,7 +45,7 @@ const defaultDeps: PendingResetDeps = {
         }
       : undefined
   },
-  presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
+  presence: (...args) => runtimePresenceStore().get(...args),
   reset: resetLocalAgentInstance,
   record: recordAgentReset,
   forget: forgetAgentReset,
@@ -117,9 +117,11 @@ export async function requestAgentReset(
     }
   await deps.record(userId, deviceId, { id: randomUUID(), agent, ...by, at: new Date() })
   // It may have reconnected meanwhile, after its report already came and went.
-  const now = (await deps.presence(userId, deviceId))?.status
-
-  if (now) void settlePendingResets(userId, deviceId, now, deps)
+  await settleIfReported(
+    () => deps.presence(userId, deviceId, { orThrow: true }),
+    (now) => void settlePendingResets(userId, deviceId, now, deps),
+    deps.later,
+  )
 
   return { state: 'queued', why }
 }

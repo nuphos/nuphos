@@ -66,6 +66,15 @@ export function reservedMcpServerName(name: string): boolean {
   return RESERVED_SERVER_NAME.test(name)
 }
 
+// A runtime may join the server and tool names with `-` or `_`, or change one to the other, so
+// a new server takes none of the names ours could be read as. One saved before keeps its name.
+const OWN_SERVER_NAME = /^nuphos([-_]*(credentials|tools)([-_].*)?)?$/i
+
+/** Whether a new or renamed team server may not take this name: ours could be read as it. */
+export function ownMcpServerName(name: string): boolean {
+  return OWN_SERVER_NAME.test(name)
+}
+
 export async function setupTeamMcpServerIndexes(): Promise<void> {
   await teamMcpServers().createIndex({ teamId: 1, createdAt: 1 }, { name: 'team_mcp_servers_team' })
   await teamMcpServers().createIndex(

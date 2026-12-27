@@ -426,6 +426,39 @@ test('GET ai-consent answers for the notice the client shows', async () => {
   expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
 })
 
+test('the account routes read or write their own record', async () => {
+  const { auth } = await import('@/routes/auth')
+  const app = new Hono().onError(errorHandler).route('/auth', auth)
+  const send = async (path: string, method = 'GET', body?: unknown) =>
+    (
+      await app.request(`/auth/${path}`, {
+        method,
+        headers: { Authorization: 'Bearer valid-session', 'content-type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    ).json()
+  const consent = { version: '2026-09-28', accepted: true }
+
+  expect(await send('me')).toMatchObject({ id: String(USER) })
+  expect(await send('ai-consent', 'PUT', consent)).toEqual(consent)
+  expect(await readAIConsent(String(USER))).toEqual(consent)
+
+  const credentials = { email: 'review@example.com', password: testPassword }
+
+  await send('password/set', 'POST', { ...credentials, code: '123456' })
+  expect(await send('password/sign-in', 'POST', credentials)).toMatchObject({
+    user: { id: String(USER) },
+  })
+
+  // Reading asks for nothing to be deleted; only posting does.
+  expect(await send('account-deletion')).toEqual({ request: null })
+  expect(docs('account_deletion_requests')).toHaveLength(0)
+  expect(
+    await send('account-deletion', 'POST', { confirmation: 'DELETE', password: testPassword }),
+  ).toMatchObject({ request: { status: 'requested' } })
+  expect(docs('account_deletion_requests')).toHaveLength(1)
+})
+
 test('password reset revokes earlier sessions and CLI tokens', async () => {
   const oldSession = await createUserSession(String(USER))
 

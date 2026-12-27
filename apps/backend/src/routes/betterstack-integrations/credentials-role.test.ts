@@ -38,8 +38,9 @@ useCredentialRole({
     Promise.resolve(userIds.every((id) => EDITORS.has(id))),
 })
 useAgentSessionsShared({
-  getAgentCredentialAccess: async () =>
-    ({ betterStackIntegrationIds: [INTEGRATION_ID.toHexString()] }) as never,
+  getAgentCredentialAccess: async () => ({
+    betterStackIntegrationIds: [INTEGRATION_ID.toHexString()],
+  }),
 })
 
 const { requireBetterStackIntegration } = await import('@/middleware/auth')
@@ -82,7 +83,7 @@ function agent(sender: string) {
   const conversation = { userId: sender, sessionId: 's', conversationOwnerUserId: sender }
 
   return request({ userId: sender, agent: conversation }, (router) => {
-    router.route('/betterstack-integrations/:integrationId', betterStackScoped as never)
+    router.route('/betterstack-integrations/:integrationId', betterStackScoped.mount() as never)
   })
 }
 

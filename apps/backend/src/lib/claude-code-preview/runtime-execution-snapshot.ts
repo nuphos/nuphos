@@ -1,4 +1,8 @@
+import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
+
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
 
 export type AgentCommand = { name: string; description: string; hint?: string }
 
@@ -55,6 +59,8 @@ export type SessionExecutionState = {
   lastOutcome?: unknown
   epoch?: string
   revision?: number
+  /** Set when the runtime's snapshot was too large to keep whole: its size. */
+  cutFrom?: number
 }
 
 function isValidToolTerminal(terminal: unknown): boolean {
@@ -76,6 +82,38 @@ function sanitizeToolTerminal(tool: Record<string, unknown>): Record<string, unk
   const { terminal: _terminal, ...rest } = tool
 
   return rest
+}
+
+// A snapshot is redacted, stored and listed whole, so the terminal output in
+// one is bounded and each terminal keeps its end. One terminal's limit leaves a
+// runtime's own cut (16 KiB of the start, a marker, 48 KiB of the end) whole.
+const MAX_PER_TERMINAL = 70_000
+// Shared by a snapshot's terminals when there are more than four.
+const MAX_TERMINAL_OUTPUT = 280_000
+
+function endOfOutput(output: string, limit: number): string {
+  if (output.length <= limit) return output
+  const start = Math.max(0, output.length - limit - CUT_MARGIN)
+  const redacted = redactTokenShapesSync(output.slice(start))
+
+  return (
+    redacted
+      .slice(Math.max(start ? CUT_MARGIN : 0, redacted.length - limit))
+      // Half of a split surrogate pair is not valid text for every client.
+      .replace(/^[\uDC00-\uDFFF]/, '')
+  )
+}
+
+// Every schema version's tools, so entries are not assumed to be well formed.
+function boundTerminalOutput(tools: unknown) {
+  if (!Array.isArray(tools)) return
+  const outputs = (tools as ({ terminal?: { output?: unknown } | null } | null)[]).flatMap(
+    (tool) =>
+      typeof tool?.terminal?.output === 'string' ? [tool.terminal as { output: string }] : [],
+  )
+  const limit = Math.min(MAX_PER_TERMINAL, Math.floor(MAX_TERMINAL_OUTPUT / outputs.length))
+
+  for (const terminal of outputs) terminal.output = endOfOutput(terminal.output, limit)
 }
 
 // The list rides on every runtime_state push and in the list cache, so it stays
@@ -151,14 +189,17 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
 
     value.tools = value.tools.map((tool) => sanitizeToolTerminal(tool as Record<string, unknown>))
   }
+  boundTerminalOutput(value.tools)
   const commands = sanitizeCommands(value.commands)
 
   if (commands) value.commands = commands
   else delete value.commands
-  sanitizeLastOutcome(value)
+  const snapshot = withinLimit(value)
+
+  sanitizeLastOutcome(snapshot)
 
   // Validate the wire contract, but never reconstruct or own its session state here.
-  return value as SessionExecutionState
+  return snapshot as SessionExecutionState
 }
 
 /** The running turn's channels on its snapshot; any other snapshot names none. */
@@ -170,3 +211,7 @@ export function withRunChannels<T extends SessionExecutionState>(
 
   return (snapshot.state === 'active' ? { ...rest, channelIds: run?.channelIds ?? [] } : rest) as T
 }
+
+/** The state as clients are shown it, any key a tool's command or output holds redacted. */
+export const parseShownExecutionState = (value: Record<string, unknown>): SessionExecutionState =>
+  redactTokenShapesIn(parseSessionExecutionState(value))

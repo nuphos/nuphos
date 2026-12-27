@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { clipTranscriptText } from '@/lib/agent/thread-transcript'
+import { shownText } from '@/lib/secrets/shown-text'
 import {
   LIVE_SLACK_THREAD,
   SLACK_THREAD_WINDOW,
@@ -63,7 +64,7 @@ export async function appendSlackThreadMessage(
   key: { slackWorkspaceId: string; slackChannelId: string; slackThreadTs: string },
   message: SlackThreadMessageRecord,
 ): Promise<void> {
-  const text = message.text.trim()
+  const text = await shownText(message.text.trim())
 
   if (!text) return
   await slackAgentThreads().updateOne(

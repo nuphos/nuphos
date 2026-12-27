@@ -4,6 +4,7 @@ import { notificationIdentity } from '@/lib/push/notification-identity'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import { chatName } from './db/archive'
 import { isBotDm } from './db/bot-dm'
@@ -115,7 +116,7 @@ export async function noteMentions(
     sessionId: conversation.sessionId,
     teamId: conversation.teamId,
     title: `${senderLabel(sender)} mentioned you${where}`,
-    body: message.text.slice(0, PUSH_BODY_CHARS),
+    body: (await shownText(message.text)).slice(0, PUSH_BODY_CHARS),
   })
 }
 
@@ -148,7 +149,7 @@ export async function notePost(
       teamId: channel.teamId,
       title: senderLabel(post.metadata.sender),
       ...(chatName(channel) ? { subtitle: chatName(channel) } : {}),
-      body: truncate(plainText(post.text)) || 'File',
+      body: truncate(plainText(await shownText(post.text))) || 'File',
       ...botFace(bot),
     })
   } catch (error) {

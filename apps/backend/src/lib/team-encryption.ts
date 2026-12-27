@@ -85,6 +85,42 @@ export async function plaintextRefused(
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
+/** Part types that carry no words, or whose words the server wrote or already holds. */
+const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool(-.+)?)$/
+
+/**
+ * What an uploaded part says, which an encrypted team takes only sealed. Any other kind of part,
+ * an attachment among them, cannot be sealed yet and counts whole.
+ */
+const unsealedContent = (part: unknown) => {
+  const { type, text, data } = (part ?? {}) as {
+    type?: unknown
+    text?: unknown
+    data?: { text?: unknown; upload?: unknown }
+  }
+
+  if (type === 'text' || type === 'reasoning') return text ?? part
+
+  if (type === 'data-steering') return data?.upload ? part : (data?.text ?? part)
+
+  return typeof type === 'string' && WORDLESS.test(type) ? undefined : part
+}
+
+/** An end-to-end encrypted team takes an uploaded transcript only with its content sealed. */
+export async function assertTranscriptSealed(
+  teamId: string | undefined,
+  messages: { parts: unknown[] }[],
+): Promise<void> {
+  const content = messages.flatMap(({ parts }) => parts.map(unsealedContent))
+
+  if (await plaintextRefused(teamId ?? '', ...content))
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'This team is end-to-end encrypted, so it takes message text only when sealed, and no attachments, local files, memory notes or interrupted-turn notices yet.',
+    )
+}
+
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
 export async function assertBridgesAllowed(teamId: string): Promise<void> {
   if (!(await teamCapabilities(teamId)).channelBridges)

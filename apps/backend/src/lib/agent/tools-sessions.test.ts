@@ -95,7 +95,9 @@ useDb({
     collection: () => ({
       findOne: (filter: { conversationId: string; userId: string }) =>
         Promise.resolve(
-          filter.conversationId === 'c' && filter.userId === 'u' ? { bypass: callerBypass } : null,
+          filter.conversationId === 'c' && filter.userId === 'u'
+            ? { bypass: callerBypass }
+            : { bypass: bypass.get(`${filter.userId}:${filter.conversationId}`) },
         ),
       updateOne: (
         filter: { conversationId: string; userId: string },

@@ -7,7 +7,7 @@ import { toolError } from '@/lib/mcp/protocol'
 
 import { createDeviceToolHandler } from './device-tool'
 import { fillProblem, FillRefused, fillScriptFor, readSecret } from './local-browser-fill'
-import { approvedFirst, turnChannels } from './local-cua-approval'
+import { turnChannels } from './local-cua-approval'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 import type { DeviceTool, DeviceToolDeps } from './device-tool'
@@ -189,10 +189,7 @@ export function createLocalBrowserHandler(
   }
 }
 
-export const localBrowserToolModule: PreviewToolModule = approvedFirst(
-  {
-    definitions: [definition],
-    handlers: (ctx) => ({ local_browser: createLocalBrowserHandler(ctx) }),
-  },
-  ['local_browser'],
-)
+export const localBrowserToolModule: PreviewToolModule = {
+  definitions: [definition],
+  handlers: (ctx) => ({ local_browser: createLocalBrowserHandler(ctx) }),
+}

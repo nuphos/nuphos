@@ -12,19 +12,24 @@ import {
   signInSocial,
 } from '@/lib/identity/social'
 import { socialAuthAttempts as attempts } from '@/lib/identity/social-store'
-import { startSession } from '@/lib/identity/start-session'
 import {
   abandonNativeSession,
   completeNativeSession,
   findPendingNativeSession,
 } from '@/lib/native-auth'
 import { generateOpaqueToken, hashToken, safeEqualStr } from '@/lib/oauth/tokens'
+import { continueBrowserSignIn, socialMfa } from '@/routes/auth-social-mfa'
 import { deviceApproval, escapeHtml, providerName, safeNext } from '@/routes/device-approval'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SocialProvider } from '@/lib/identity/social'
+import type { Context, Env, MiddlewareHandler } from 'hono'
 
-export const socialAuth = new Hono()
-socialAuth.use('*', async (c, next) => {
+const router = createRouter('/auth/social', new Hono())
+
+export { router as socialAuth }
+
+router.use(async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
@@ -34,7 +39,7 @@ socialAuth.use('*', async (c, next) => {
   await next()
 })
 
-socialAuth.get('/login', async (c) => {
+router.handle('auth.social.login.list', async (c) => {
   const handle = c.req.query('handle')
 
   if (handle && !(await findPendingNativeSession(handle)))
@@ -58,9 +63,9 @@ socialAuth.get('/login', async (c) => {
   )
 })
 
-socialAuth.route('/device', deviceApproval)
+router.include(deviceApproval)
 
-socialAuth.get('/session', async (c) => {
+router.handle('auth.social.session.list', async (c) => {
   const token = getCookie(c, '__Host-nuphos-social')
   const identity = token ? await authenticateSession(token) : null
 
@@ -69,7 +74,7 @@ socialAuth.get('/session', async (c) => {
   return c.json({ user: identity.user })
 })
 
-socialAuth.get('/:provider/start', async (c) => {
+router.handle('auth.social.start.list', async (c) => {
   const provider = parseProvider(c.req.param('provider'))
   const settings = await providerSettings(provider)
   const handle = c.req.query('handle')
@@ -115,9 +120,9 @@ socialAuth.get('/:provider/start', async (c) => {
   return c.redirect(url.toString())
 })
 
-// The callback is a browser navigation, so a failure must read as a page, not as raw JSON.
+// These are browser navigations, so a failure must read as a page, not as raw JSON.
 // `c.error` still goes through the app's error handler first, which logs it.
-socialAuth.use('/:provider/callback', async (c, next) => {
+const errorAsPage: MiddlewareHandler = async (c, next) => {
   await next()
   if (!(c.error instanceof AppError)) return
   const { status, message } = c.error
@@ -126,9 +131,13 @@ socialAuth.use('/:provider/callback', async (c, next) => {
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign-in problem</title><style>body{font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}a{display:block;padding:16px;margin:16px 0;border:1px solid;border-radius:8px;color:inherit;text-decoration:none}</style><h1>Sign-in problem</h1><p>${escapeHtml(message)}</p><a href="/auth/social/login">Try again</a><a href="nuphos://google-callback">Return to the Nuphos app</a><p>If you started from the app, return to it and sign in again.</p></html>`,
     status,
   )
-})
+}
 
-socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
+router.use('/:provider/callback', errorAsPage)
+router.use('/mfa', errorAsPage)
+router.include(socialMfa)
+
+const finishSignIn = async (c: Context<Env, '/:provider/callback'>) => {
   const provider = parseProvider(c.req.param('provider'))
   const input = c.req.method === 'POST' ? await c.req.parseBody() : c.req.query()
   const state = input.state
@@ -169,20 +178,8 @@ socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
 
       return c.redirect(target.toString())
     }
-    const session = await startSession(c, identity.user)
 
-    setCookie(c, '__Host-nuphos-social', session.token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'Lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60,
-    })
-    if (attempt.next) return c.redirect(attempt.next)
-
-    return c.html(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><title>Signed in</title><h1>Signed in to Nuphos</h1><p>You can return to your workspace.</p></html>',
-    )
+    return await continueBrowserSignIn(c, identity.user, attempt.next)
   } catch {
     if (attempt.handle) await abandonNativeSession(attempt.handle)
     if (delivery) {
@@ -199,7 +196,10 @@ socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
       'Sign-in failed. Use your existing account method or try again.',
     )
   }
-})
+}
+
+router.handle('auth.social.callback.list', (c) => finishSignIn(c))
+router.handle('auth.social.callback.create', (c) => finishSignIn(c))
 
 async function configuredProviders(): Promise<SocialProvider[]> {
   const offered = await Promise.all(

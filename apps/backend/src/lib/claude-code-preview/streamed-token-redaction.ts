@@ -1,5 +1,5 @@
-import { endsSealed } from '@/lib/identity/encryption'
-import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { endsSealed, isEnvelope } from '@/lib/identity/encryption'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { previewTextMetadata } from './preview-text-metadata'
 import {
@@ -175,22 +175,6 @@ function withoutKeys(emit: EmitText) {
   }
 }
 
-function mapStrings(value: unknown): unknown {
-  if (typeof value === 'string') return redactTokenShapesSync(value)
-  if (Array.isArray(value)) return value.map(mapStrings)
-  if (!value || typeof value !== 'object') return value
-
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, mapStrings(inner)]))
-}
-
-// Tool calls and runtime snapshots carry command lines and terminal output,
-// where an agent may print a key by mistake. Each update arrives whole.
-function withoutKeyShapes(update: OpenAbSessionUpdate): OpenAbSessionUpdate {
-  const json = JSON.stringify(update)
-
-  return redactTokenShapesSync(json) === json ? update : (mapStrings(update) as OpenAbSessionUpdate)
-}
-
 const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
 function snapshotEnds(update: OpenAbSessionUpdate): boolean {
@@ -211,9 +195,14 @@ const turnEnds = (update: OpenAbSessionUpdate) =>
  * Wraps a session-update handler so streamed agent text and thoughts never
  * carry a backend token or a known key shape, even one split across chunks.
  * Only text that may begin one is held, and it stays held across other updates
- * until it resolves, the turn ends, or flush() is called.
+ * until it resolves, the turn ends, or flush() is called. While `sealed` says the
+ * team is end-to-end encrypted, a piece that is nothing but ciphertext goes out as
+ * it came.
  */
-export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => void) {
+export function redactStreamedUpdates(
+  handler: (update: OpenAbSessionUpdate) => void,
+  sealed: () => boolean = () => false,
+) {
   const text = withoutKeys((value, metadata) => {
     handler({ kind: 'text', text: value, ...metadata })
   })
@@ -229,15 +218,22 @@ export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => 
     deliver: (update: OpenAbSessionUpdate) => {
       if (update.kind === 'text') {
         thought.boundary()
-        text.push(update.text, previewTextMetadata(update))
+        if (sealed() && isEnvelope(update.text)) {
+          text.flush()
+          handler(update)
+        } else text.push(update.text, previewTextMetadata(update))
       } else if (update.kind === 'agent' && update.update.kind === 'thought') {
         text.boundary()
-        thought.push(update.update.text)
+        if (sealed() && isEnvelope(update.update.text)) {
+          thought.flush()
+          handler(update)
+        } else thought.push(update.update.text)
       } else {
         if (turnEnds(update)) flush()
         text.boundary()
         thought.boundary()
-        handler(withoutKeyShapes(update))
+        // Every other update arrives whole.
+        handler(redactTokenShapesIn(update, sealed()))
       }
     },
     flush,

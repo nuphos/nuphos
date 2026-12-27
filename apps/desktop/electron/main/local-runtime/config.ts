@@ -55,6 +55,8 @@ const AGENT_ENV_PASSTHROUGH = [
   'LANG',
   'LC_ALL',
   'TMPDIR',
+  'TEMP',
+  'TMP',
   'TERM',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',
