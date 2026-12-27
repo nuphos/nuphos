@@ -74,7 +74,11 @@ const computer = (fields: Partial<TeamComputer>): TeamComputer => ({
   ...fields,
 })
 
-async function mount(list: TeamComputer[], readRoster: () => unknown = () => people) {
+async function mount(
+  list: TeamComputer[],
+  readRoster: () => unknown = () => people,
+  cachedRoster?: unknown,
+) {
   computers = list
   roster = readRoster
   calls.length = 0
@@ -83,6 +87,8 @@ async function mount(list: TeamComputer[], readRoster: () => unknown = () => peo
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+  if (cachedRoster) queries.setQueryData(queryKeys.teamMembersWithRemoved('team'), cachedRoster)
   let changed = 0
 
   await act(() =>
@@ -167,6 +173,18 @@ test('two Boxes with one label are told apart by their owners', async () => {
     await page.removeRow(1)
     assert.equal(dialog.title, names[1])
     assert.deepEqual(calls, [['delete', 'b', 'team']])
+  } finally {
+    await page.unmount()
+  }
+})
+
+test('someone who joined after the roster was cached is named', async () => {
+  const page = await mount([computer({ ownerUserId: 'left' })], () => people, [people[0]])
+  const name = () => page.container.querySelector('li button')?.getAttribute('aria-label')
+
+  try {
+    await page.settle(() => name() === 'Remove Studio Mac (kai@example.com)?')
+    assert.equal(name(), 'Remove Studio Mac (kai@example.com)?')
   } finally {
     await page.unmount()
   }

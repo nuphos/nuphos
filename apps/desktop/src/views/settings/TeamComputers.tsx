@@ -22,7 +22,8 @@ import type { TeamComputer } from '../../api/device-types'
  *  Seeing one here does not let them use it. */
 export function TeamComputers({ teamId, onChanged }: { teamId: string; onChanged: () => void }) {
   const list = useQuery(teamComputersQuery(teamId))
-  const roster = useQuery(teamRosterQuery(teamId))
+  // Read again on opening: a cached roster misses whoever joined since, whose computer is listed.
+  const roster = useQuery({ ...teamRosterQuery(teamId), staleTime: 0 })
   const [confirming, setConfirming] = useState<TeamComputer | null>(null)
   // Listed only once the owners are known: two computers can share a label.
   const computers = roster.data && list.data
