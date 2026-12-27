@@ -14,18 +14,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -67,7 +71,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Verifies Task Composer iOS parity: Runtime pill chip, Capsule (`CircleShape`) controls,
+ * Verifies Task Composer iOS parity: the one settings chip and its popover (#7494), Capsule (`CircleShape`) controls,
  * hiding controls & bottom bar during voice recording, active input/attachments layout, and
  * `followsBot` / `unsupported` gating. Synthetic fixture only — no production data or network.
  */
@@ -247,37 +251,47 @@ class TaskComposerParityDeviceTest {
         bitmap.recycle()
     }
 
-    @Test fun openTaskRuntimeChipAndPillControlsAndSuggestion() {
+    private fun waitForModel() = compose.waitUntil(5_000) {
+        compose.onAllNodesWithText("Sonnet 4.6", substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun openTaskSettingsChipAndPopoverAndSuggestion() {
         var runtimeTaps = 0
         renderComposer(
             suggestion = "Run the unit tests and summarize failures",
             onChooseAgent = { runtimeTaps++ },
         )
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Sonnet 4.6").fetchSemanticsNodes().isNotEmpty() }
+        waitForModel()
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.waitForIdle()
 
-        val runtimeChip = compose.onNodeWithTag("composer-chip-runtime").assertIsDisplayed()
-        val modelChip = compose.onNodeWithTag("composer-chip-model").assertIsDisplayed()
-        val runtimeBounds = runtimeChip.fetchSemanticsNode().boundsInRoot
-        val modelBounds = modelChip.fetchSemanticsNode().boundsInRoot
-        assertTrue("Runtime chip belongs first, left of Model chip", runtimeBounds.right <= modelBounds.left)
+        // iOS #7494: one chip for the runtime and the model, in place of a chip per setting.
+        val chip = compose.onNodeWithTag("composer-settings").assertIsDisplayed()
+            .assert(hasContentDescription("Composer settings"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Claude Code · MacBook Pro · Sonnet 4.6"))
         val maxPillHeightPx = with(compose.density) { 36.dp.toPx() }
-        assertTrue("Runtime pill stays compact like iOS ComposerChip", runtimeBounds.height <= maxPillHeightPx)
-        assertTrue("Model pill stays compact like iOS ComposerChip", modelBounds.height <= maxPillHeightPx)
-
-        compose.onNodeWithContentDescription("Switch runtime, Claude Code · MacBook Pro").assertIsDisplayed()
+        assertTrue("Settings pill stays compact like iOS ComposerChip", chip.fetchSemanticsNode().boundsInRoot.height <= maxPillHeightPx)
+        listOf("composer-chip-runtime", "composer-chip-model", "composer-chip-credentials", "composer-chip-computers", "composer-chip-mode")
+            .forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
         compose.onNodeWithTag("composer-suggestion-chip").assertIsDisplayed()
-        compose.onNodeWithTag("composer-chip-credentials").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("composer-chip-computers").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("composer-chip-mode").performScrollTo().assertIsDisplayed()
-        // Scroll back to start so the Runtime and Model chips are visible for visual review.
-        runtimeChip.performScrollTo().assertIsDisplayed()
         capture("01-chips")
 
-        runtimeChip.performClick()
+        compose.openComposerSettings()
+        val order = listOf("runtime", "model", "fast", "permissions", "credentials", "computers").map {
+            compose.onNodeWithTag("composer-setting-$it").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals("Rows follow iOS: Runtime, Model, Fast, Permissions, Credentials, Computers", order.sorted(), order)
+        compose.onNodeWithTag("composer-setting-credentials").assertTextContains("1")
+        compose.onNodeWithTag("composer-setting-computers").assertTextContains("1")
+        compose.onNodeWithTag("composer-setting-permissions").assertTextContains(PermissionMode.Auto.title)
+        compose.onNodeWithContentDescription("Switch runtime, Claude Code · MacBook Pro").assertIsDisplayed()
+        capture("01b-settings")
+
+        // A row that opens something closes the popover first.
+        compose.onNodeWithTag("composer-setting-runtime").performClick()
         assertEquals(1, runtimeTaps)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-setting-runtime").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun activeDraftAttachmentsAndStreamingControlsSpacing() {
@@ -296,10 +310,15 @@ class TaskComposerParityDeviceTest {
             .performClick()
             .performTextInput("Check the rollout logs\nand compare with iOS composer.")
         androidx.test.espresso.Espresso.closeSoftKeyboard()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Sonnet 4.6").fetchSemanticsNodes().isNotEmpty() }
+        waitForModel()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("composer-chip-runtime").assertIsDisplayed().assertIsNotEnabled()
+        // As on iOS, the chip still opens while a turn runs; only its Runtime row is disabled.
+        compose.openComposerSettings()
+        compose.onNodeWithTag("composer-setting-runtime").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("composer-setting-fast").assertTextContains("On")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-setting-runtime").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("PDF").assertIsDisplayed()
         val stopBounds = compose.onNodeWithContentDescription("Stop").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val queueBounds = compose.onNodeWithContentDescription("Queue message").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -347,22 +366,29 @@ class TaskComposerParityDeviceTest {
         compose.onNodeWithContentDescription("Send").assertDoesNotExist()
     }
 
-    @Test fun followsBotKeepsRuntimeAndModelChipsAndHidesOwnSelection() {
+    @Test fun followsBotKeepsRuntimeAndModelRowsAndHidesOwnSelection() {
         renderComposer(followsBot = true)
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Sonnet 4.6").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("composer-chip-runtime").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("composer-chip-model").assertIsDisplayed()
-        compose.onNodeWithTag("composer-chip-credentials").assertDoesNotExist()
-        compose.onNodeWithTag("composer-chip-computers").assertDoesNotExist()
-        compose.onNodeWithTag("composer-chip-mode").assertDoesNotExist()
+        waitForModel()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.openComposerSettings()
+        compose.onNodeWithTag("composer-setting-runtime").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("composer-setting-model").assertIsDisplayed()
+        compose.onNodeWithTag("composer-setting-permissions").assertDoesNotExist()
+        compose.onNodeWithTag("composer-setting-credentials").assertDoesNotExist()
+        compose.onNodeWithTag("composer-setting-computers").assertDoesNotExist()
     }
 
-    @Test fun unsupportedModelConfigHidesModelChip() {
+    @Test fun unsupportedModelConfigHidesModelRow() {
         renderComposer(modelStatus = "unsupported")
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithTag("composer-chip-runtime").assertIsDisplayed()
-        compose.onNodeWithTag("composer-chip-model").assertDoesNotExist()
+        compose.onNodeWithTag("composer-settings")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Claude Code · MacBook Pro"))
+        compose.openComposerSettings()
+        compose.onNodeWithTag("composer-setting-runtime").assertIsDisplayed()
+        compose.onNodeWithTag("composer-setting-model").assertDoesNotExist()
+        compose.onNodeWithTag("composer-setting-fast").assertDoesNotExist()
     }
 }

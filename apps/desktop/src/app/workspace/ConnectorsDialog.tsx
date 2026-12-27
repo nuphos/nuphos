@@ -1,12 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { Modal } from '../../components/Modal'
 import { t } from '../../i18n'
-import { mcpServersQuery } from '../../lib/query/mcp-servers'
 import { ConnectorHeaderContext } from '../../views/cloud/connector-header'
-import { TeamHomeView } from '../../views/CloudViews'
 import { ManagedConnectorInfoView } from '../../views/connector-info/ManagedConnectorDetail'
 import { ConnectorInfoView } from '../../views/ConnectorInfoView'
 import {
@@ -15,17 +12,16 @@ import {
   connectorInfoDisconnectAction,
 } from '../scopeContent/connectorInfoActions'
 
+import { ConnectorsList } from './ConnectorsDialogList'
 import { connectorsDialogFor } from './store/connectorsDialog'
 import { useMainPageConnectorInfo } from './useMainPageConnectorInfo'
 
 import type { ConnectorsDialogState } from './store/connectorsDialog'
 import type { WorkspaceController } from './useWorkspaceController'
 import type { ConnectorDetailRef } from '../../lib/appRoutes'
-import type { UserInfo } from '../../types'
+import type { PersonalCredentialProvider, UserInfo } from '../../types'
 import type { ConnectorHeader } from '../../views/cloud/connector-header'
 import type { ConnectorInfoContext } from '../scopeContent/connectorInfoActions'
-
-const ignoreCount = () => undefined
 
 /**
  * Connectors, as a dialog over whatever the pane shows: the list, or one
@@ -73,7 +69,7 @@ function TeamConnectorsDialog({
     [workspaceActions, workspaceStore],
   )
   const setDetail = useCallback(
-    (detail: ConnectorDetailRef | null) => updateDialog({ detail }),
+    (detail: ConnectorDetailRef | null) => updateDialog({ detail, personalProvider: null }),
     [updateDialog],
   )
   const info = useMainPageConnectorInfo(ws, teamId, close)
@@ -131,6 +127,9 @@ function TeamConnectorsDialog({
             info={infoContext}
             detail={detail}
             onDetailChange={setDetail}
+            onOpenPersonalConnector={(personalProvider) =>
+              updateDialog({ detail: null, personalProvider })
+            }
             onOpenAgentChat={onOpenAgentChat}
             onOpenSettingsSection={onOpenSettingsSection}
           />
@@ -140,6 +139,7 @@ function TeamConnectorsDialog({
             info={infoContext}
             filter={filter}
             onFilterChange={setFilter}
+            initialPersonalProvider={shown.personalProvider}
             addIntegrationOpen={shown.addIntegrationOpen}
             onAddIntegrationOpenChange={(addIntegrationOpen) =>
               updateDialog({ addIntegrationOpen })
@@ -161,6 +161,7 @@ function ConnectorDetail({
   info,
   detail,
   onDetailChange,
+  onOpenPersonalConnector,
   onOpenAgentChat,
   onOpenSettingsSection,
 }: {
@@ -169,18 +170,21 @@ function ConnectorDetail({
   info: ConnectorInfoContext
   detail: ConnectorDetailRef
   onDetailChange: (detail: ConnectorDetailRef | null) => void
+  onOpenPersonalConnector: (provider: PersonalCredentialProvider) => void
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   onOpenSettingsSection: (section: string) => void
 }) {
-  if (detail.provider === 'monid') {
+  if (detail.provider === 'monid' || detail.provider === 'google-meet') {
     return (
       <ManagedConnectorInfoView
         teamId={info.scope.teamId}
         currentUserId={user.id}
-        connector={info.accounts?.managedConnectors?.find((i) => i.id === 'monid')}
+        provider={detail.provider}
+        connector={info.accounts?.managedConnectors?.find((i) => i.id === detail.provider)}
         ownIntegrations={info.accounts?.monid ?? []}
         onExit={() => onDetailChange(null)}
         onConnectionsChanged={ws.refreshConnectors}
+        onOpenPersonalConnector={onOpenPersonalConnector}
         onOpenSettingsSection={onOpenSettingsSection}
       />
     )
@@ -204,95 +208,6 @@ function ConnectorDetail({
       onNameResolved={(name) =>
         name === detail.name ? undefined : onDetailChange({ ...detail, name })
       }
-    />
-  )
-}
-
-function ConnectorsList({
-  ws,
-  info,
-  filter,
-  onFilterChange,
-  addIntegrationOpen,
-  onAddIntegrationOpenChange,
-  slackBindRequested,
-  onOpenAgentChat,
-  onOpenSettingsSection,
-  onOpenConnectorInfo,
-}: {
-  ws: WorkspaceController
-  info: ConnectorInfoContext
-  filter: string
-  onFilterChange: (filter: string) => void
-  addIntegrationOpen: boolean
-  onAddIntegrationOpenChange: (open: boolean) => void
-  slackBindRequested: boolean
-  onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
-  onOpenSettingsSection: (section: string) => void
-  onOpenConnectorInfo: (detail: ConnectorDetailRef) => void
-}) {
-  const { accounts } = info
-  const mcpServers = useQuery(mcpServersQuery(info.scope.teamId)).data
-
-  return (
-    <TeamHomeView
-      teamId={info.scope.teamId}
-      awsAccounts={accounts?.aws ?? []}
-      gcpProjects={accounts?.gcp ?? []}
-      cloudflareAccounts={accounts?.cloudflare ?? []}
-      linodeAccounts={accounts?.linode ?? []}
-      hetznerAccounts={accounts?.hetzner ?? []}
-      vantaIntegrations={accounts?.vanta ?? []}
-      secureframeIntegrations={accounts?.secureframe ?? []}
-      sonarqubeIntegrations={accounts?.sonarqube ?? []}
-      notionIntegrations={accounts?.notion ?? []}
-      figmaIntegrations={accounts?.figma ?? []}
-      supabaseIntegrations={accounts?.supabase ?? []}
-      vercelIntegrations={accounts?.vercel ?? []}
-      canvaIntegrations={accounts?.canva ?? []}
-      onpremClusters={accounts?.onprem ?? []}
-      upstashAccounts={accounts?.upstash ?? []}
-      resendIntegrations={accounts?.resend ?? []}
-      monidIntegrations={accounts?.monid ?? []}
-      trelloIntegrations={accounts?.trello ?? []}
-      instaboxAccounts={accounts?.instabox ?? []}
-      managedConnectors={accounts?.managedConnectors ?? []}
-      tencentAccounts={accounts?.tencent ?? []}
-      aliyunAccounts={accounts?.aliyun ?? []}
-      volcengineAccounts={accounts?.volcengine ?? []}
-      huaweiAccounts={accounts?.huawei ?? []}
-      azureAccounts={accounts?.azure ?? []}
-      betterStackIntegrations={accounts?.betterstack ?? []}
-      uptimeKumaInstances={accounts?.uptimeKuma ?? []}
-      tailscaleClients={accounts?.tailscale ?? []}
-      zeaburProviders={accounts?.zeabur ?? []}
-      githubInstallations={info.githubInstallations}
-      gitlabBindings={info.gitlabBindings}
-      grafanaInstances={info.grafanaInstances}
-      linearWorkspaces={accounts?.linear ?? []}
-      jiraSites={accounts?.jira ?? []}
-      asanaAccounts={accounts?.asana ?? []}
-      sentryAccounts={accounts?.sentry ?? []}
-      posthogIntegrations={accounts?.posthog ?? []}
-      plaudAccounts={accounts?.plaud ?? []}
-      mcpServers={mcpServers}
-      discordConnection={accounts?.discordConnection ?? null}
-      slackInstallation={accounts?.slackInstallation ?? null}
-      slackLinkedChannels={accounts?.slackLinkedChannels ?? null}
-      larkInstallation={accounts?.larkInstallation ?? null}
-      loading={!accounts}
-      filter={filter}
-      onFilterChange={onFilterChange}
-      refreshKey={ws.connectorsRefreshKey}
-      onCount={ignoreCount}
-      onOpenAgentChat={onOpenAgentChat}
-      addIntegrationOpen={addIntegrationOpen}
-      onAddIntegrationOpenChange={onAddIntegrationOpenChange}
-      slackBindRequested={slackBindRequested}
-      onSlackBindHandled={ws.handleSlackBindRequested}
-      onOpenSettingsSection={onOpenSettingsSection}
-      onOpenConnectorInfo={onOpenConnectorInfo}
-      onChanged={ws.refreshConnectors}
     />
   )
 }

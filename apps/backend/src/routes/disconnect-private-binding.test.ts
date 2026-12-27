@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { awsAccountsRoutes } from './aws-accounts'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const roleId = new ObjectId()
 let memberAllowList: string[] = []
@@ -39,7 +39,7 @@ function disconnect(userId: string) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', userId)
     c.set('teamRole', 'ADMINISTRATOR')
     await next()
@@ -60,6 +60,15 @@ test("an admin cannot reach another member's personal AWS role to disconnect it"
 test('its owner can disconnect it, and an admin can disconnect a shared one', async () => {
   memberAllowList = ['owner']
   expect((await disconnect('owner')).status).toBe(204)
+  memberAllowList = ['*']
+  expect((await disconnect('admin')).status).toBe(204)
+})
+
+test('an admin disconnects an older list naming others, whose owner may have left', async () => {
   memberAllowList = ['owner', 'u2']
   expect((await disconnect('admin')).status).toBe(204)
+  expect(pulled).toBe(1)
+  memberAllowList = ['u2']
+  expect((await disconnect('admin')).status).toBe(204)
+  expect((await disconnect('owner')).status).toBe(204)
 })

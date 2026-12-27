@@ -405,7 +405,7 @@ describe('what each token kind may call', () => {
       ['PUT', `/teams/${TEAM}/codex-runtimes/r1/keys`],
       ['DELETE', `/teams/${TEAM}/codex-runtimes/r1`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/some-new-write`],
-      ['PUT', `/teams/${TEAM}/runtime-fallback`],
+      ['PUT', `/teams/${TEAM}/runtime-fallbacks/r1`],
       ['POST', '/agent/conversations/c1/decisions/q1/answer'],
       ['POST', '/agent/conversations/c1/decisions/q1/resolve'],
       ['POST', '/agent/conversations/c1/tool-approvals/t1'],
@@ -422,11 +422,14 @@ describe('what each token kind may call', () => {
     }
   })
 
-  test('only a person or a personal token answers a question card', () => {
-    const answer = '/agent/conversations/c1/decisions/q1/answer'
+  test('only a person or a personal token answers or snoozes a question card', () => {
+    for (const action of ['answer', 'resolve', 'snooze']) {
+      const path = `/agent/conversations/c1/decisions/q1/${action}`
 
-    expect(cliTokenDenied(personal, 'POST', answer)).toBeNull()
-    expect(cliTokenDenied(run, 'POST', '/agent/conversations/c1/decisions/q1/snooze')).toBeNull()
+      expect(cliTokenDenied(personal, 'POST', path)).toBeNull()
+      expect(cliTokenDenied(agent, 'POST', path)).not.toBeNull()
+      expect(cliTokenDenied(run, 'POST', path)).not.toBeNull()
+    }
   })
 
   test('only a person or a personal token approves a tool call or changes Full Access', () => {
@@ -437,6 +440,14 @@ describe('what each token kind may call', () => {
     expect(cliTokenDenied(agent, 'GET', '/agent/auto-mode/bypass')).toBeNull()
   })
 
+  test('only a person or a personal token hands a browser back', () => {
+    const handBack = '/agent/conversations/c1/browser/hand-back'
+
+    expect(cliTokenDenied(personal, 'POST', handBack)).toBeNull()
+    expect(cliTokenDenied(agent, 'POST', handBack)).not.toBeNull()
+    expect(cliTokenDenied(run, 'POST', handBack)).not.toBeNull()
+  })
+
   test('a task reacts as itself with message_react, not through the reactions route', () => {
     const reaction = '/agent/conversations/c1/messages/m1/reactions/%F0%9F%91%8D'
 
@@ -445,6 +456,53 @@ describe('what each token kind may call', () => {
       expect(cliTokenDenied(agent, method, reaction)).toBeNull()
       expect(cliTokenDenied(personal, method, reaction)).toBeNull()
     }
+  })
+
+  const teamAccess: [string, string][] = [
+    ['GET', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
+    ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/claude-code-runtimes/r1/login`],
+    ['POST', `/teams/${TEAM}/codex-runtimes/r1/login`],
+    ['GET', `/teams/${TEAM}/runtime-terminal/s1`],
+    ['GET', `/teams/${TEAM}/runtime-desktop/s1`],
+    ['POST', `/teams/${TEAM}/runtime-desktop/s1`],
+    ['GET', `/teams/${TEAM}/runtime-desktop/runtimes/r1`],
+    ['POST', `/teams/${TEAM}/runtime-desktop/runtimes/r1`],
+    ['GET', `/teams/${TEAM}/browser-tabs/s1`],
+    ['POST', `/teams/${TEAM}/browser-tabs/s1`],
+    ['DELETE', `/teams/${TEAM}/browser-tabs/s1/t1`],
+    ['POST', `/teams/${TEAM}/browser-tabs/s1/t1/focus`],
+    ['POST', `/teams/${TEAM}/encryption`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recipients`],
+    ['DELETE', `/teams/${TEAM}/vault/team-key/recipients/x1`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recipients/x1/approve`],
+    ['PUT', `/teams/${TEAM}/vault/team-key/recovery`],
+    ['POST', `/teams/${TEAM}/vault/team-key/recovery/verify`],
+    ['POST', `/teams/${TEAM}/vault/team-key/versions`],
+  ]
+
+  test('runtime sign-in and screens, browser tabs and team encryption take a person or a personal token', async () => {
+    const { requireAuth } = await import('@/middleware/auth')
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.all('/teams/:teamId/*', requireAuth, (c) => c.json({ ok: true }))
+    const mint = async (kind: 'agent' | 'personal') =>
+      (await mintCliToken({ kind, userId: USER.id, teamId: TEAM, name: kind })).token
+    const [bot, own] = [await mint('agent'), await mint('personal')]
+    const status = async (token: string, method: string, path: string) =>
+      (await app.request(path, { method, headers: { authorization: `Bearer ${token}` } })).status
+
+    for (const [method, path] of teamAccess) {
+      expect([method, path, await status(bot, method, path)]).toEqual([method, path, 403])
+      expect([method, path, await status(own, method, path)]).toEqual([method, path, 200])
+      expect(cliTokenDenied(run, method, path)).not.toBeNull()
+    }
+    // Reading the team key stays open.
+    expect(await status(bot, 'GET', `/teams/${TEAM}/vault/team-key`)).toBe(200)
+    expect(await status(bot, 'GET', `/teams/${TEAM}/vault/team-key/recovery`)).toBe(200)
   })
 
   test('a bot or task does the work its user can', () => {
@@ -458,11 +516,8 @@ describe('what each token kind may call', () => {
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/status`],
       ['GET', `/teams/${TEAM}/agent-runtimes/r1/files`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/files/transfer`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login`],
-      ['POST', `/teams/${TEAM}/agent-runtimes/r1/login/code`],
-      ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/login`],
       ['DELETE', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],
-      ['GET', `/teams/${TEAM}/runtime-fallback`],
+      ['GET', `/teams/${TEAM}/runtime-fallbacks`],
       ['POST', `/teams/${TEAM}/agent-runtimes/r1/sign-in-requests`],
       ['GET', `/teams/${TEAM}/claude-code-runtimes`],
       ['POST', `/teams/${TEAM}/agent-triggers`],
@@ -639,6 +694,51 @@ describe('an agent edits its own profile, and nothing else', () => {
       status: 404,
     })
     expect(snapshot()).toBe(before)
+  })
+
+  test('removing a token’s picture keeps the token; deleting the token ends it', async () => {
+    const minted = await mintCliToken({
+      kind: 'agent',
+      userId: USER.id,
+      teamId: TEAM,
+      name: 'Grok Bot',
+      avatarUrl: 'https://lh3.googleusercontent.com/x',
+    })
+    const path = `/cli-tokens/${minted.principal.id}`
+
+    expect(minted.principal.avatarUrl).toBeDefined()
+    const cleared = await call('session', 'DELETE', `${path}/avatar`)
+
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toEqual({
+      cliToken: { id: minted.principal.id, kind: 'agent', name: 'Grok Bot', teamId: TEAM },
+    })
+    expect(await authenticateCliToken(minted.token)).not.toBeNull()
+
+    const deleted = await call('session', 'DELETE', path)
+
+    expect(deleted.status).toBe(200)
+    expect(await deleted.json()).toEqual({ ok: true })
+    expect(await authenticateCliToken(minted.token)).toBeNull()
+  })
+
+  test('reading a sign-in request leaves it waiting; only posting a decision settles it', async () => {
+    const started = await startDeviceLogin({ clientName: 'laptop', requesterIp: '203.0.113.7' })
+    const read = await call('session', 'GET', `/device/approve?userCode=${started.userCode}`)
+
+    expect(read.status).toBe(200)
+    expect(await read.json()).toMatchObject({ clientName: 'laptop' })
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'pending' })
+
+    const decided = await call('session', 'POST', '/device/approve', {
+      userCode: started.userCode,
+      decision: 'personal',
+    })
+
+    expect(decided.status).toBe(200)
+    expect(await decided.json()).toEqual({ ok: true })
+    advance(10)
+    expect(await pollDeviceLogin(started.deviceCode)).toMatchObject({ status: 'approved' })
   })
 
   test('the new name is what the next message is attributed to', async () => {

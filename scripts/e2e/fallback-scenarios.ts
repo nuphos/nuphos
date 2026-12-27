@@ -190,6 +190,11 @@ export const fallbackScenarios: Scenario[] = [
     'Mid-turn limit E2E_SESSION_LIMIT E2E_DELIVERY:session-limit',
     /hit your session limit/,
   ),
+  movesDown(
+    // #8355
+    'Grok’s spent free allowance moves down the fallback list and goes on',
+    'Free usage spent E2E_GROK_FREE_USAGE E2E_DELIVERY:grok-free-fallback',
+  ),
 ]
 
 function movesDown(name: string, prompt: string, expected?: RegExp): Scenario {

@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test'
+import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
@@ -8,26 +9,31 @@ import { hashToken, signAccessToken } from '@/lib/oauth/tokens'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { FakeCoordinationStore } from '@/lib/test/fake-coordination-store'
+import { responseCompression } from '@/middleware/compression'
 
 const USER = { id: '507f1f77bcf86cd799439011', email: 'ada@example.com', name: 'Ada' }
 const BOT = 'nup_bot-token'
 const PERSONAL = 'nup_personal-token'
 const BOUND = 'nup_bound-token'
 const store = new FakeCoordinationStore()
+let teamsGate: Promise<void> | undefined
 
 useDb({ db: () => ({ collection: store.collection }) })
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }) as never,
   getNuphosUserForCredential: async (id) => (id === USER.id ? USER : null) as never,
   // The real list drops teams outside an agent token's scope the same way.
-  getMyTeams: async () =>
-    [
+  getMyTeams: async () => {
+    await teamsGate
+
+    return [
       { id: 't1', name: 'One' },
       { id: 't2', name: 'Two' },
-    ].filter((team) => inTokenTeamScope(team.id)) as never,
+    ].filter((team) => inTokenTeamScope(team.id)) as never
+  },
 })
 
-const { mcp } = await import('./mcp')
+const { createMcpRoutes, mcp } = await import('./mcp')
 
 const listTeams = (token: string) =>
   mcp.request('/', {
@@ -50,6 +56,7 @@ const teamIds = async (response: Response) => {
 }
 
 beforeEach(() => {
+  teamsGate = undefined
   store.rows = {
     cli_tokens: [
       {
@@ -172,4 +179,54 @@ test('an unknown or revoked CLI token gets the OAuth challenge', async () => {
 
   expect(response.status).toBe(401)
   expect(response.headers.get('WWW-Authenticate')).toContain('error="invalid_token"')
+})
+
+test('a slow POST /mcp call streams keep-alive whitespace before its JSON even with gzip requested', async () => {
+  let release!: () => void
+
+  teamsGate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const app = new Hono().use('*', responseCompression()).route('/mcp', createMcpRoutes(20))
+
+  try {
+    const response = await app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${BOT}`,
+        'Content-Type': 'application/json',
+        'Accept-Encoding': 'gzip',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'nuphos_list_teams', arguments: {} },
+      }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(response.headers.get('content-encoding')).toBeNull()
+    expect(response.headers.get('x-accel-buffering')).toBe('no')
+    expect(response.headers.get('cache-control')).toContain('no-transform')
+
+    const reader = response.body!.getReader()
+    const first = await reader.read()
+
+    expect(new TextDecoder().decode(first.value)).toBe(' ')
+    release()
+
+    let text = new TextDecoder().decode(first.value)
+
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+      text += new TextDecoder().decode(chunk.value)
+    const parsed = JSON.parse(text) as {
+      result: { structuredContent: { teams: { team_id: string }[] } }
+    }
+
+    expect(parsed.result.structuredContent.teams.map((team) => team.team_id)).toEqual(['t1'])
+  } finally {
+    release()
+  }
 })

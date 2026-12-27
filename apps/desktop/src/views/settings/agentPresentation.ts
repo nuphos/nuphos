@@ -21,7 +21,6 @@ export function localRemovalId(instance: RuntimeInstance): string | undefined {
 }
 
 const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
-  managed: t('Cloud'),
   external: t('Self-hosted'),
   development: t('Development'),
   local: t('Computer'),

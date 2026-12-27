@@ -119,7 +119,7 @@ test('a teammate’s computer, another of the viewer’s, and the team’s cloud
     provider: 'claude-code',
     label: 'Team Claude',
     status: 'active',
-    kind: 'managed',
+    kind: 'development',
     createdAt: '',
   }
 

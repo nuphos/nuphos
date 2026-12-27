@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -111,9 +113,9 @@ internal fun ConversationAgentSheet(
         }
     }
     pendingLocal?.let { target ->
-        AlertDialog(onDismissRequest = { pendingLocal = null }, title = { Text(stringResource(R.string.composer_move_to, target.label)) },
+        NuphosAlertDialog(onDismissRequest = { pendingLocal = null }, title = { Text(stringResource(R.string.composer_move_to, target.label)) },
             text = { Text(stringResource(R.string.composer_move_local_body)) },
-            confirmButton = { TextButton(enabled = isCurrent() && session.canMoveAgent, onClick = { pendingLocal = null; move(target) }) { Text(stringResource(R.string.composer_move)) } },
-            dismissButton = { TextButton(onClick = { pendingLocal = null }) { Text(stringResource(R.string.cancel)) } })
+            confirmButton = { NuphosDialogButton(enabled = isCurrent() && session.canMoveAgent, onClick = { pendingLocal = null; move(target) }) { Text(stringResource(R.string.composer_move)) } },
+            dismissButton = { NuphosDialogButton(onClick = { pendingLocal = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }

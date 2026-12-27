@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -60,7 +62,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
         val expired = remember { { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) } }
         val observations = remember { RuntimesStore(scope, current, api::catalog, api::quotas, api::devices, expired) }
         val selection = remember { auth.runtimeSelections.bind(account, team.id) }
-        val setup = remember { RuntimeSetupStore(api, scope, current, { current() && agents.selectedTeam?.isAdministrator == true }, selection, expired, loginAllowed = { runtime -> current() && inventoryDestination(runtime, agents.selectedTeam?.isAdministrator == true, observations.devices) in setOf(InventoryDestination.CloudDetails, InventoryDestination.ProviderSignIn) }, useSelectedRuntime = false) }
+        val setup = remember { RuntimeSetupStore(api, scope, current, { current() && agents.selectedTeam?.isAdministrator == true }, selection, expired, loginAllowed = { runtime -> current() && inventoryDestination(runtime, agents.selectedTeam?.isAdministrator == true, observations.devices) == InventoryDestination.ProviderSignIn }, useSelectedRuntime = false) }
         var guide by remember { mutableStateOf(false) }
         var adding by remember { mutableStateOf<RuntimeGroup?>(null) }
         var managing by remember { mutableStateOf(false) }
@@ -145,14 +147,12 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
                     throw CancellationException()
                 }
             }
-            if (destination == InventoryDestination.CloudDetails) RuntimeSetupSheet(setup, onDismiss = close,
-                quotas = observations.quotas, initialManaging = true, initialRuntimeId = runtimeId, inventoryMode = true, devices = observations.devices)
-            else if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
+            if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices,
                 onRemove = if (removable) removeLocal else null, onRemoved = closeAfterRemoval)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
-                // A listed computer the viewer does not manage: its owner signs it in.
-                teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.canManage == false } == true,
+                // A computer the device list does not have is not shared with the viewer: its owner signs it in.
+                teammate = runtime?.local?.let { local -> observations.devices.none { it.id == local.deviceId } } == true,
                 onRemove = if (removable && runtime != null) ({ removeLocal(runtime) }) else null,
                 onRemoved = closeAfterRemoval)
         }
@@ -180,14 +180,14 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
     var deletingBox by remember { mutableStateOf(false) }
     var deleteFailure by remember { mutableStateOf<String?>(null) }
     confirmingBox?.let { device ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { confirmingBox = null },
             title = { Text(stringResource(R.string.box_delete_named, device.label)) },
             text = { Text(stringResource(R.string.box_delete_body)) },
             confirmButton = {
-                TextButton(
+                NuphosDialogButton(
                     enabled = !deletingBox && !store.loading,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    destructive = true,
                     onClick = {
                         confirmingBox = null
                         if (deleteBox != null && store.devices.any { it.id == device.id && it.box != null && it.access == "owner" }) {
@@ -208,15 +208,15 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     },
                 ) { Text(stringResource(R.string.box_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmingBox = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { confirmingBox = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     deleteFailure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { deleteFailure = null },
             title = { Text(stringResource(R.string.box_delete_failed)) },
             text = if (message.isNotBlank()) ({ Text(message) }) else null,
-            confirmButton = { TextButton(onClick = { deleteFailure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { deleteFailure = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
     var userRefreshing by remember(store) { mutableStateOf(false) }
@@ -308,8 +308,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
-                            if (group.device?.canManage == false) stringResource(R.string.new_runtime_ask_owner)
-                            else stringResource(R.string.new_runtime_install, group.title),
+                            stringResource(R.string.new_runtime_install, group.title),
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device
                         if (deleteBox != null && device?.box != null && device.access == "owner") {
@@ -342,7 +341,7 @@ internal fun offlineWords(device: ai.nuphos.android.data.RuntimeDevice?): Int = 
 internal fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
+            Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.device?.box != null || group.key.startsWith("runtime:"))
                 androidx.compose.material.icons.Icons.Outlined.Inventory2 else Icons.Outlined.Computer, null, Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {

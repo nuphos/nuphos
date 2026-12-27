@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerCloudflareAccountRoutes } from './account'
 
@@ -17,7 +18,9 @@ function app(role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER') {
     c.set('cloudflareBinding', { oauth: {} } as never)
     await next()
   })
-  registerCloudflareAccountRoutes(scoped)
+  registerCloudflareAccountRoutes(
+    createRouter('/teams/:teamId/cloudflare-accounts/:accountId', scoped),
+  )
 
   return scoped.onError(errorHandler)
 }

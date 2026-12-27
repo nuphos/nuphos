@@ -26,7 +26,9 @@ printf '%s\\n' "$*" >> "${argLog}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
-    -w|-H|--connect-timeout|--max-time) shift 2 ;;
+    # Like real curl, read a header passed on stdin, so the writer never gets SIGPIPE.
+    -H) [ "$2" != @- ] || cat >/dev/null; shift 2 ;;
+    -w|--connect-timeout|--max-time) shift 2 ;;
     -sS) shift ;;
     *) url="$1"; shift ;;
   esac

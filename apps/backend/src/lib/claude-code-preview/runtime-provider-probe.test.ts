@@ -129,6 +129,7 @@ describe('probeExternalRuntimeProvider', () => {
     ['cursor@acp-shim', 'cursor'],
     ['codebuddy@acp-shim', 'codebuddy'],
     ['minimax@acp-shim', 'minimax'],
+    ['copilot@acp-shim', 'copilot'],
     ['custom@acp-shim', 'custom'],
   ] as const)
     test(`recognizes the ${provider} stamp the image sets`, async () => {

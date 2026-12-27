@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { consumeDownloadHandoffRateLimit } from '@/lib/download-handoff-rate-limit'
+import { createRouter } from '@/routes/registry/router'
 
 import type { DownloadHandoffRateLimitResult } from '@/lib/download-handoff-rate-limit'
 
@@ -15,9 +16,9 @@ type Dependencies = {
 }
 
 export function createDownloadHandoffRateLimitRoutes(dependencies: Dependencies) {
-  const routes = new Hono()
+  const router = createRouter('/internal/download-handoff-rate-limit', new Hono())
 
-  routes.post('/', async (c) => {
+  router.handle('internal.downloadHandoffRateLimit.create', async (c) => {
     if (!dependencies.secret) return c.json({ error: 'not_configured' }, 503)
 
     const supplied = c.req.header('X-Download-Handoff-Secret') ?? ''
@@ -46,7 +47,7 @@ export function createDownloadHandoffRateLimitRoutes(dependencies: Dependencies)
     return c.json({ allowed: true })
   })
 
-  return routes
+  return router.mount()
 }
 
 export const downloadHandoffRateLimitRoutes = createDownloadHandoffRateLimitRoutes({

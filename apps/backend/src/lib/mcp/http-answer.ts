@@ -34,6 +34,8 @@ export async function answerMcp(c: Context, work: Promise<Answer>, quietMs = MCP
       ? c.body(null, answered.status)
       : c.json(answered.body, answered.status)
   c.header('Content-Type', 'application/json')
+  // Skip response compression too: gzip would buffer single keep-alive spaces until close.
+  c.header('Cache-Control', 'no-cache, no-transform')
   // ingress-nginx would otherwise hold the spaces back until the end.
   c.header('X-Accel-Buffering', 'no')
 

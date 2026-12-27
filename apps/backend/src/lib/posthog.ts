@@ -1,7 +1,8 @@
 import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
-import { logError, sanitizeProperties } from '@/lib/observability'
+import { describeUnknown, logError, sanitizeProperties } from '@/lib/observability'
+import { redactSecretsSync } from '@/lib/secrets/scan'
 
 import type { ObservabilityProperties } from '@/lib/observability'
 import type { Context } from 'hono'
@@ -38,6 +39,29 @@ function contextValue(context: Context | undefined, key: string): string | undef
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
+const MAX_CAUSE_DEPTH = 5
+
+/**
+ * PostHog builds `$exception_list` from the error's own message, stack and
+ * cause chain, none of which pass through `sanitizeProperties`. Hand it a copy
+ * whose text went through the same redaction as every structured log line, so
+ * a credential an upstream tool echoes into an error message stays out of
+ * Error Tracking. The copy keeps the name, so issues still group by type.
+ */
+export function redactedException(error: unknown, depth = 0): Error {
+  if (!(error instanceof Error)) return new Error(redactSecretsSync(describeUnknown(error)))
+
+  const copy = new Error(redactSecretsSync(error.message))
+
+  copy.name = error.name
+  copy.stack = typeof error.stack === 'string' ? redactSecretsSync(error.stack) : undefined
+  if (error.cause != null && depth < MAX_CAUSE_DEPTH) {
+    copy.cause = redactedException(error.cause, depth + 1)
+  }
+
+  return copy
+}
+
 export function captureException(error: unknown, options: CaptureExceptionOptions): void {
   try {
     const posthog = getClient()
@@ -48,7 +72,7 @@ export function captureException(error: unknown, options: CaptureExceptionOption
     const userId = options.distinctId ?? contextValue(options.context, 'userId')
     const teamId = contextValue(options.context, 'teamId')
 
-    posthog.captureException(error, userId ?? 'atlas-backend', {
+    posthog.captureException(redactedException(error), userId ?? 'atlas-backend', {
       source: options.source,
       ...(options.context
         ? {

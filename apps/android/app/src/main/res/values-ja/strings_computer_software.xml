@@ -16,11 +16,10 @@
     <string name="software_restarting_cli_body">%2$s の %1$s のタスクは戻るまで待ちます。ほかのタスクは中断されません。</string>
     <string name="software_failed">%1$s を更新できませんでした</string>
     <string name="software_failed_body">%1$s は %2$s のままです。ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。もう一度お試しください。</string>
+    <string name="software_failed_reason_body">ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。</string>
     <string name="software_cli_updated">%1$s を更新しました</string>
     <string name="software_cli_updated_body">止まった %1$s のタスクを続けるにはメッセージを送ってください。新しいタスクは %2$s を使います。</string>
     <string name="software_up_to_date_body">Nuphos とその CLI は最新バージョンです。</string>
-    <string name="software_available">アップデートがあります</string>
-    <string name="software_ask_manager">このコンピュータの更新は、管理している人に依頼してください。</string>
     <string name="software_restarts_only">再起動するのは %1$s だけです。</string>
     <string name="software_restarts_only_others">再起動するのは %1$s だけです。%2$s とそのタスクは動き続けます。</string>
     <string name="software_footnote">CLI を 1 つ更新すると、その CLI だけが再起動し、止まるのはその実行中のタスクだけです。Nuphos ランタイムは Nuphos を再起動し、%1$s で実行中のタスクをすべて止めます。</string>

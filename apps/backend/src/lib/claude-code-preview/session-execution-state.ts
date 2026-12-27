@@ -10,7 +10,7 @@ import { abandonPendingPreviewWaits } from './decision-waiter'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { materializeRuntimeAttachments, runtimeAttachments } from './runtime-attachments'
-import { parseSessionExecutionState } from './runtime-execution-snapshot'
+import { parseShownExecutionState } from './runtime-execution-snapshot'
 import { rememberRuntimeState } from './runtime-state-store'
 import { withSessionDesktops } from './session-desktops'
 import { steerNotInjected, steerRejected } from './steer-refusal'
@@ -95,7 +95,7 @@ export async function probeExecutionState(
       callTimeoutMs: timeoutMs,
     })
     await client.initialize()
-    const state = parseSessionExecutionState(
+    const state = parseShownExecutionState(
       await client.getSessionExecutionState(
         attachment?.openabSessionId ?? 'sess_00000000-0000-0000-0000-000000000000',
       ),

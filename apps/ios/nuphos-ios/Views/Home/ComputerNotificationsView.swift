@@ -49,7 +49,7 @@ struct ComputerNotificationsView: View {
                                 }
                             }
                         }
-                        .tint(Theme.heading)
+                        .tint(Theme.toggleOn)
                         .disabled(loading || saving.contains(computer.deviceId))
                         .accessibilityIdentifier("computer-notifications.\(computer.deviceId)")
                     }

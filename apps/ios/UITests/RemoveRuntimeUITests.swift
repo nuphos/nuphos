@@ -2,7 +2,7 @@ import XCTest
 
 /// Removing a computer runtime from Computers & runtimes via `AgentSetupView`: confirmation dialog,
 /// cancel, live list refresh after removing an added UUID instance and a default provider runtime,
-/// inline error handling on failure, offline `force=true` removal, and `use`-only permission gating.
+/// inline error handling on failure, offline `force=true` removal, and removal on a computer shared with the viewer at `use`.
 /// Offline fixture only.
 final class RemoveRuntimeUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
@@ -132,7 +132,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Failed removal removed the row anyway")
     }
 
-    func testOfflineRemovalSendsForceAndUseOnlyComputerCannotRemove() throws {
+    func testOfflineRemovalSendsForceAndASharedComputerRemoves() throws {
         let offlineAgy = runtime(id: offlineId, provider: "antigravity", label: "Antigravity in Travel Laptop",
                                  deviceId: "travel-laptop", deviceLabel: "Travel Laptop", instanceId: offlineInstanceId, online: false, signedIn: true)
         let teammate = runtime(id: teammateId, provider: "claude-code", label: "Claude Code in Robin's Mac",
@@ -140,23 +140,32 @@ final class RemoveRuntimeUITests: XCTestCase {
         setRuntimes([offlineAgy, teammate])
         // Only answer when `force=true` is passed, verifying offline removal sends it.
         responses["DELETE /agent/devices/travel-laptop/agents/\(offlineInstanceId)?force=true"] = ["status": 204, "body": [:]]
+        responses["DELETE /agent/devices/teammate-mac/agents/claude-code"] = ["status": 204, "body": [:]]
         try write()
 
         let app = launch()
+        let gone = NSPredicate(format: "exists == false")
 
-        // Teammate computer with use-only access has no remove entry.
+        // Everyone a computer is shared with removes its runtimes, `use` included, as on Desktop (#7593).
         let teammateRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
         XCTAssertTrue(teammateRow.waitForExistence(timeout: 30), "Teammate runtime did not load")
         teammateRow.tap()
-        XCTAssertTrue(app.staticTexts["Ask its owner to sign in"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["remove-runtime-button"].exists, "Use-only computer offered Remove Runtime")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let removeButton = app.buttons["remove-runtime-button"].firstMatch
+        XCTAssertTrue(removeButton.waitForExistence(timeout: 10), "A computer shared with you does not offer Remove Runtime")
+        XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists)
+        removeButton.tap()
+        let teammateAlert = app.alerts["Remove Claude Code in Robin's Mac?"]
+        XCTAssertTrue(teammateAlert.waitForExistence(timeout: 5))
+        setRuntimes([offlineAgy])
+        try write()
+        teammateAlert.buttons["Remove Runtime"].tap()
+        expectation(for: gone, evaluatedWith: teammateRow)
+        waitForExpectations(timeout: 15)
 
         // Offline computer shows offline wording and removes with `force=true`.
         let offlineRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch
         XCTAssertTrue(offlineRow.waitForExistence(timeout: 10), "Offline runtime did not load")
         offlineRow.tap()
-        let removeButton = app.buttons["remove-runtime-button"].firstMatch
         XCTAssertTrue(removeButton.waitForExistence(timeout: 10), "Offline computer runtime cannot be removed")
         removeButton.tap()
 
@@ -164,14 +173,12 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Travel Laptop is offline.")).firstMatch.exists,
                       "Offline confirmation wording did not appear")
-        setRuntimes([teammate])
+        setRuntimes([])
         try write()
         alert.buttons["Remove Runtime"].tap()
 
-        let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: offlineRow)
         waitForExpectations(timeout: 15)
-        XCTAssertTrue(teammateRow.exists)
     }
 
     // MARK: - Helpers

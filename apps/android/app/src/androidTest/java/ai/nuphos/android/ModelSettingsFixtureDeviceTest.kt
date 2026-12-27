@@ -139,7 +139,8 @@ class ModelSettingsFixtureDeviceTest {
         compose.runOnIdle { hasSettings = true }
         compose.onNodeWithText("Alpha").assertExists()
         capture("model-composer-after-light.png")
-        compose.onNodeWithText("Alpha").performClick()
+        compose.openComposerSettings("composer-setting-model")
+        compose.onNodeWithTag("composer-setting-model").assert(hasText("Alpha")).performClick()
         compose.onNodeWithText("Beta").assertExists()
     }
 
@@ -158,8 +159,9 @@ class ModelSettingsFixtureDeviceTest {
         compose.onNodeWithText("On").performScrollTo().performClick()
         compose.waitUntil { fast == "on" && !store.saving }
         assertEquals(2, writes)
+        // Done is in the sheet's header: back at the top, the choice is still made.
         compose.onNodeWithText("Done").performScrollTo()
-        compose.onNodeWithText("On").assertIsDisplayed()
+        compose.onNodeWithText("On").performScrollTo().assertIsDisplayed()
         capture("model-effort-fast-light.png")
     }
 

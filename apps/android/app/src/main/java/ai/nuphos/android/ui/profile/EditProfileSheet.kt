@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -60,7 +62,7 @@ fun EditProfileSheet(user: NuphosUser, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background) {
+        containerColor = MaterialTheme.colorScheme.background, dragHandle = null) {
         EditProfileForm(current, busy, error, onDismiss = onDismiss,
             onChoosePhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemovePhoto = { setAvatar(null) }, onSave = { newName, newUsername, _ ->
@@ -87,12 +89,17 @@ internal fun EditProfileForm(user: NuphosUser, busy: Boolean, error: String?,
     var name by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var username by rememberSaveable(user.id) { mutableStateOf(user.username) }
     Column(Modifier.fillMaxWidth().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-            Text(stringResource(R.string.profile_edit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-            TextButton(onClick = { if (!busy) onSave(name, username, user.avatarURL) },
-                enabled = !busy && profileValidationError(name, username) == null) { Text(if (busy) stringResource(R.string.profile_edit_saving) else stringResource(R.string.profile_edit_save)) }
-        }
+        NuphosSheetHeader(
+            title = stringResource(R.string.profile_edit_title),
+            leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, enabled = !busy) },
+            actions = {
+                NuphosSheetTextAction(
+                    if (busy) stringResource(R.string.profile_edit_saving) else stringResource(R.string.profile_edit_save),
+                    { if (!busy) onSave(name, username, user.avatarURL) },
+                    enabled = !busy && profileValidationError(name, username) == null, emphasized = true,
+                )
+            },
+        )
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.profile_edit_section), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

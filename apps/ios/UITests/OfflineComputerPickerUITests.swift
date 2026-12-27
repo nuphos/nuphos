@@ -49,7 +49,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         let here = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: here.appending(path: "tests/fixtures/channel-responses.json"))) as? [String: Any])
         let runtimes: [[String: Any]] = [
-            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "external"],
+            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "development"],
             local("studio-mac", "Studio Mac", "claude-code", online: false, signedIn: true),
             local("studio-mac", "Studio Mac", "codex", online: false, signedIn: false),
             local("demo-macbook", "Demo MacBook", "claude-code", online: true, signedIn: true),

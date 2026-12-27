@@ -205,6 +205,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/rtcview/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
@@ -276,6 +277,8 @@ jobs:
               - 'apps/desktop/electron/main/updater*.ts'
               - 'apps/desktop/electron/main/auto-update-electron.ts'
               - 'apps/desktop/electron/main/quit-teardown.ts'
+              - 'apps/desktop/electron/main/launch-guard.ts'
+              - 'apps/desktop/electron/main/debug-switches.ts'
               - 'apps/desktop/package.json'
               - 'apps/desktop/pnpm-lock.yaml'
               - 'scripts/e2e/run-desktop-update.ts'
@@ -285,9 +288,16 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
+              - 'apps/desktop/scripts/windows-npm-codex-update.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
+              - 'apps/runtime/image/antigravity-login.mjs'
+              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/desktop/electron/main/local-runtime/config.ts'
+              - 'apps/desktop/electron/main/local-runtime/providers.ts'
+              - 'apps/desktop/electron/main/local-runtime/antigravity-login-env.test.ts'
               - '.github/workflows/ci.yml'
             # Not ci.yml: this check compares the branch with main, so it only means something
             # for a change to the login link itself.
@@ -369,6 +379,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The simulator boots after the build, not beside it: beside a booting simulator the build
       # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
       # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
@@ -678,22 +693,22 @@ jobs:
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/0
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-0")
           - name: Unit tests (2/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/1
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-1")
           - name: Unit tests (3/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/2
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-2")
           - name: Unit tests (4/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/3
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-3")
           - name: Unit tests (isolated suites)
             working-directory: apps/backend
             env:
@@ -701,7 +716,7 @@ jobs:
             run: |
               for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
                 echo "::group::$suite"
-                bun test "$suite"
+                bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test "$suite"
                 echo "::endgroup::"
               done
           # For the `*.mongo.test.ts` suites, which check what the database itself does
@@ -837,6 +852,13 @@ jobs:
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # Electron's binary is fetched on first use, so a failed download would otherwise cost the
+      # first scenario its 180 s wait for a DevTools port (#7739).
+      - name: Download Electron
+        if: steps.plan.outputs.run == 'true'
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
       # Before the 35-minute run, since a scenario that does not typecheck fails late and
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
@@ -864,8 +886,6 @@ jobs:
           disk="$workdir/disk.img"
           mountpoint="$workdir/mount"
           mkdir -p "$mountpoint" "$E2E_ARTIFACTS"
-          # Install Electron before HOME points at the nearly full test filesystem.
-          (cd apps/desktop && xvfb-run --auto-servernum pnpm exec electron --version)
           truncate -s 2G "$disk"
           mkfs.ext4 -q -F -m 0 "$disk"
           sudo mount -o loop "$disk" "$mountpoint"
@@ -1099,6 +1119,17 @@ jobs:
         timeout-minutes: 3
         working-directory: apps/desktop
         run: pnpm test
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
+      # The screen's WebRTC peer, which prepare.mjs builds for a Mac and for Linux.
+      - name: Test rtc-host
+        working-directory: apps/desktop/local-runtime/rtc-host
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1164,6 +1195,11 @@ jobs:
       - name: Build renderer and main bundles
         working-directory: apps/desktop
         run: pnpm exec vite build
+      - if: github.event_name != 'merge_group'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
       - name: Stage the local agent adapter
         if: github.event_name != 'merge_group'
         working-directory: apps/desktop
@@ -1208,6 +1244,26 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
+      # The list of files the route rules skip may lose files but not gain any. The base is
+      # chosen as for the version-only diff; a run without one only checks the listed files exist.
+      - name: Check the route lint baseline only shrinks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            node scripts/check-route-lint-baseline.mjs FETCH_HEAD
+          else
+            node scripts/check-route-lint-baseline.mjs
+          fi
+      # Route ids are public operation ids. One may change only when route-id-changes.json says so.
+      - name: Check that route ids keep their method and path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        if: env.BASE != ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node scripts/check-route-ids.mjs FETCH_HEAD
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1291,6 +1347,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
     runs-on: ubuntu-24.04
+    # Usually under a minute; a test that leaves its process running must not hold the queue.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1318,12 +1376,18 @@ jobs:
         run: node --test scripts/rfb-latency-probe.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the Android auto release
+        run: node --test scripts/android-auto-release.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
+      - name: Test the route lint baseline check
+        run: node --test scripts/check-route-lint-baseline.test.mjs
+      - name: Test the route id check
+        run: node --test scripts/check-route-ids.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1423,6 +1487,11 @@ jobs:
           # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
           # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The desktop's WebRTC viewer is Go, bound for the app by gomobile (rtcview).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Accept SDK licenses and install platform
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
@@ -1437,6 +1506,7 @@ jobs:
         working-directory: apps/android
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
+          (cd rtcview && go vet ./... && go test -race ./...)
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
@@ -1465,6 +1535,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
       - name: Enable KVM
         run: |
@@ -1830,7 +1904,8 @@ jobs:
           set -euo pipefail
           # The app reaches sign-in without its local agents.
           mkdir -p build/local-runtime/linux-x64
-          pnpm exec vite build
+          # The test reads the updated app over DevTools, which only a debuggable build allows.
+          NUPHOS_DEBUGGABLE_BUILD=1 pnpm exec vite build
           pnpm exec electron-builder --linux --x64 --publish never \
             --config.extraMetadata.version="$E2E_NEW_VERSION"
           echo "E2E_NEW_APPIMAGE=$PWD/release/Nuphos-$E2E_NEW_VERSION-x86_64.AppImage" >> "$GITHUB_ENV"
@@ -1919,13 +1994,21 @@ jobs:
           npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
           Get-ChildItem "$env:APPDATA\npm"
       # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
-      # free models, which need no login.
+      # free models, which need no login. The runner has long paths on; a user's Windows
+      # has them off.
       - name: It picks opencode.exe, and a first turn finishes
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
         working-directory: apps/desktop/electron/main/local-runtime
         env:
           OPENCODE_MODEL: opencode/big-pickle
-        run: node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+        run: |
+          $longPaths = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+          Set-ItemProperty $longPaths LongPathsEnabled 0
+          node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+          $code = $LASTEXITCODE
+          Set-ItemProperty $longPaths LongPathsEnabled 1
+          exit $code
       # On real cmd.exe, where DeepSeek Harness's "C:\Program Files\...\dsh.cmd"
       # was split at its spaces and reported as not installed (#5250).
       - name: Probe a .cmd whose directory has spaces
@@ -1936,6 +2019,23 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # The sign-in and the host's check must look for the Antigravity token in the same place.
+      - name: Antigravity sign-in and its check share one environment
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
+
+      # A computer with two Node installations: Codex is in one npm directory, while
+      # the npm that `codex update` runs installs into another (#8098).
+      - name: A Codex update reaches the Codex that is run
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          $prefix = "$env:RUNNER_TEMP\codex-npm"
+          npm install -g --prefix $prefix @openai/codex@0.177.4
+          node ../../../scripts/windows-npm-codex-update.ts agent-cli-update.ts $prefix
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'

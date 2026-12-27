@@ -19,6 +19,8 @@ never in the repository.
 - JDK 21 to run Gradle.
 - Android SDK platform 37 and platform-tools. Accept the SDK licenses first.
 - Android 14 (API 34) or later on a device or emulator.
+- Go, at the version in `rtcview/go.mod`, and the Android NDK (the newest under the SDK, or `ANDROID_NDK_HOME`).
+  The build binds the desktop's WebRTC viewer in `rtcview` with gomobile; `cd rtcview && go test ./...` tests it.
 - Python 3.10 or later for the optional live-test runner.
 
 Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to the Android SDK directory.
@@ -104,6 +106,15 @@ remote push requires a separate backend and transport integration.
 No backend or iOS changes are needed for this contribution. The public backend
 contains the API contracts used by the app. Managed cloud operations remain
 service-dependent and are not added to the self-hosted backend by this client.
+
+### Default digital assistant
+
+`AssistActivity` answers `ACTION_ASSIST`, so Nuphos can be chosen under Settings > Apps > Default apps >
+Digital assistant app (Android's assistant role needs no extra permission). The gesture (for example a power
+button long-press) opens a new task and starts voice input. Dictation lands in the text box and nothing is
+sent until the person presses Send. If the microphone is denied, the composer stays open and empty with the
+usual error. The request waits up to 30 seconds for sign-in, the lock screen or consent, then expires, and
+repeated gestures never create a second conversation. The screen contents the system offers are not read.
 
 ### Composer drafts and Agent usage
 
@@ -462,13 +473,12 @@ isolated package restriction and optionally `-e refreshEvidence true` for captur
 
 ### Native email sign-in fixture
 
-Email codes create accounts only after verification. The optional password control
-uses the same email code to set or reset a password. Existing Google and password
-sign-in remain available. The backend owns code validity and rate limits; the UI
-shows its 60-second resend cooldown and 10-minute expiry. Cancellation invalidates
-local results; an already accepted reset cannot be undone by canceling the UI.
-Only email and non-secret delivery progress survive saved-state restoration;
-codes and passwords must be entered again. Nothing sends automatically on restore.
+Email codes create accounts only after verification. They sign in; the app does
+not set or reset passwords. Existing Google and password sign-in remain available.
+The backend owns code validity and rate limits; the UI shows its 60-second resend
+cooldown and 10-minute expiry. Cancellation invalidates local results. Only email
+and non-secret delivery progress survive saved-state restoration; codes and
+passwords must be entered again. Nothing sends automatically on restore.
 
 `AccountApiTest` covers unauthenticated wire contracts and invalid responses.
 `EmailLoginFixtureDeviceTest` uses synthetic Compose content and an injected

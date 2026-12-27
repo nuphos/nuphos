@@ -5,12 +5,15 @@ import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { exportTeam } from '@/lib/team-migration/export'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
 
 export function registerTeamMigrationRoutes(routes: Hono<{ Variables: TeamAuthVariables }>) {
-  routes.post('/migration/export', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  const router = createRouter('/teams/:teamId', routes)
+
+  router.handle('teams.migration.export.create', requireTeamRole('ADMINISTRATOR'), async (c) => {
     if (!c.get('sessionId') || c.get('cliToken'))
       throw new AppError(
         403,

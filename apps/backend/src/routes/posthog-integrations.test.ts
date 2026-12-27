@@ -13,7 +13,7 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { PosthogDiscovery } from '@/lib/byos/posthog'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { PosthogIntegrationBinding, PosthogPendingOAuth } from '@/models'
 
 // A new binding's default share reads the team; these tests run without one.
@@ -125,7 +125,7 @@ function app() {
   outer.onError(errorHandler)
   outer.route('/posthog-app', posthogAppRoutes)
   outer.use('/team/*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', USER_ID)
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

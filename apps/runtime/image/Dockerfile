@@ -46,12 +46,12 @@ COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth
 COPY patch-session.mjs reply-image-stream.mjs reply-images.mjs runtime-defaults.mjs mcp-bridge-config.mjs session-home.mjs \
      process-death.mjs acp-shim.mjs agent-adopt.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs \
-     cmd-shell.mjs antigravity-provider.mjs /opt/
+     cmd-shell.mjs antigravity-provider.mjs copilot-session.mjs /opt/
 # Sourced via BASH_ENV, so it is read, never executed.
 COPY --chmod=644 runtime-guard.sh /opt/nuphos-runtime/runtime-guard.sh
 COPY codex-login.mjs claude-login.mjs mcp-http-bridge.mjs panel-job.mjs /opt/nuphos-runtime/
 COPY grok-login.mjs antigravity-login.mjs antigravity-status.mjs antigravity-status-cli.mjs opencode-login.mjs \
-     hermes-login.mjs hermes-providers.json dsh-login.mjs dsh-sign-in.mjs cmd-shell.mjs network-env.mjs \
+     hermes-login.mjs hermes-providers.json dsh-auth.mjs dsh-login.mjs dsh-sign-in.mjs cmd-shell.mjs network-env.mjs \
      antigravity-provider.mjs \
      /opt/nuphos-runtime/
 # COPY --chmod also affects newly created destination directories.
@@ -61,14 +61,14 @@ RUN chmod 755 /opt/nuphos-runtime \
       /opt/nuphos-runtime/claude-login.mjs /opt/nuphos-runtime/grok-login.mjs \
       /opt/nuphos-runtime/antigravity-login.mjs /opt/nuphos-runtime/opencode-login.mjs \
       /opt/nuphos-runtime/hermes-login.mjs /opt/nuphos-runtime/hermes-providers.json \
-      /opt/nuphos-runtime/dsh-login.mjs /opt/nuphos-runtime/dsh-sign-in.mjs \
+      /opt/nuphos-runtime/dsh-auth.mjs /opt/nuphos-runtime/dsh-login.mjs /opt/nuphos-runtime/dsh-sign-in.mjs \
       /opt/nuphos-runtime/network-env.mjs /opt/nuphos-runtime/antigravity-provider.mjs /opt/nuphos-runtime/mcp-http-bridge.mjs /opt/nuphos-runtime/panel-job.mjs
 
 FROM common AS claude-code
 # Pin the SDK used by the adapter so the model picker lists current models and
 # retains the idle wakeup fixes introduced in SDK 0.3.238.
 # The committed lockfile is the integrity boundary for this build step.
-ARG CLAUDE_AGENT_SDK_VERSION=0.3.352
+ARG CLAUDE_AGENT_SDK_VERSION=0.3.358
 COPY claude-agent-acp/package.json claude-agent-acp/package-lock.json \
      claude-agent-acp/patch-adapter.mjs claude-agent-acp/session-state.mjs \
      claude-agent-acp/turn-completion.mjs claude-agent-acp/default-effort.mjs \
@@ -98,7 +98,7 @@ FROM common AS codex
 COPY codex-acp/package.json codex-acp/package-lock.json \
      codex-acp/patch-adapter.mjs codex-acp/session-config.mjs codex-acp/steering.mjs \
      codex-acp/restore-history.mjs codex-acp/process-death.mjs codex-acp/ask-user-input.mjs \
-     codex-acp/ultrafast.mjs codex-acp/turn-usage.mjs \
+     codex-acp/ultrafast.mjs codex-acp/turn-usage.mjs codex-acp/stderr-tail.mjs \
      /opt/nuphos-codex-acp/
 RUN cd /opt/nuphos-codex-acp \
  && npm ci --omit=dev --ignore-scripts --cache /tmp/npm-cache \
@@ -108,6 +108,9 @@ ENV PATH="/opt/nuphos-codex-acp/node_modules/.bin:${PATH}" \
     OPENAB_AGENT_COMMAND="codex-acp" \
     OPENAB_AGENT_AUTH_COMMAND="codex login --device-auth" \
     OPENAB_ADAPTER_VERSION="codex-acp@1.1.4"
+# The container is the boundary, as INITIAL_AGENT_MODE in config.toml says for openab. Given
+# NUPHOS_JOIN_TOKEN the container runs the `nuphos agent` host instead, which reads this.
+ENV NUPHOS_CODEX_FULL_ACCESS=1
 
 # Grok Build, Antigravity and OpenCode speak ACP themselves, so they take no adapter:
 # the shim adds the Nuphos layer in front of the agent. None is in this image (the
@@ -307,6 +310,7 @@ RUN test -x /opt/nuphos-runtime \
  && test -r /opt/nuphos-runtime/opencode-login.mjs \
  && test -r /opt/nuphos-runtime/hermes-login.mjs \
  && test -r /opt/nuphos-runtime/hermes-providers.json \
+ && test -r /opt/nuphos-runtime/dsh-auth.mjs \
  && test -r /opt/nuphos-runtime/dsh-login.mjs \
  && test -r /opt/nuphos-runtime/dsh-sign-in.mjs \
  && test -r /opt/nuphos-runtime/panel-job.mjs \

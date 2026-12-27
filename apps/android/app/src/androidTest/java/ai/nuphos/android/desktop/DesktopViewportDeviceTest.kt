@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 class DesktopViewportDeviceTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     @Test fun h264FrameReachesTheActualTextureView() {
-        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false})
+        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false},unreachable="offline")
         fun set(name:String,value:Any) {
             session.javaClass.declaredMethods.first { it.name==name }.also { it.isAccessible=true }.invoke(session,value)
         }
@@ -59,7 +59,7 @@ class DesktopViewportDeviceTest {
         } finally { decoder.close() }
     }
     @Test fun trackpadEmitsClicksScrollAndReleasesDraggedButtons() {
-        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{true})
+        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{true},unreachable="offline")
         val packets=java.util.concurrent.CopyOnWriteArrayList<String>()
         val socket=object: okhttp3.WebSocket {
             override fun request()=okhttp3.Request.Builder().url("http://127.0.0.1").build()
@@ -123,7 +123,7 @@ class DesktopViewportDeviceTest {
         compose.runOnIdle { org.junit.Assert.assertTrue("Watching emits no input",masks().all { it==0 }) }
     }
     @Test fun trackpadMovesRelativelyAndIgnoresFingerCountChanges() {
-        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false})
+        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false},unreachable="offline")
         fun set(name:String,value:Any) {
             session.javaClass.declaredMethods.first { it.name==name }.also { it.isAccessible=true }.invoke(session,value)
         }
@@ -162,7 +162,7 @@ class DesktopViewportDeviceTest {
         compose.runOnIdle { assertEquals("Watching cannot move the cursor",531.25f,session.pointerLocation.x,5f) }
     }
     @Test fun twoFingersZoomTheRealDesktopCanvasWhileWatching() {
-        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false})
+        val session=DesktopSession("synthetic","synthetic","synthetic",CoroutineScope(Dispatchers.Main),{false},unreachable="offline")
         fun set(name:String,value:Any) {
             session.javaClass.declaredMethods.first { it.name==name }.also { it.isAccessible=true }.invoke(session,value)
         }

@@ -8,7 +8,7 @@ import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { AgentVars } from './shared'
-import type { GcpProjectVariables } from '@/middleware/auth'
+import type { GcpProjectVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const team = new ObjectId()
 const binding = new ObjectId()
@@ -16,6 +16,7 @@ let selected: string[] = []
 let allowList: string[] = ['*']
 let purpose: 'permission-admin' | undefined
 let calls = 0
+let upstream: string[] = []
 
 useModels({
   teamByosBindings: () => ({
@@ -48,12 +49,12 @@ const app = new Hono<{ Variables: AgentVars & GcpProjectVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', team.toHexString())
+  c.set('teamId', team.toHexString() as VerifiedTeamId)
   c.set('userId', 'member')
-  c.set('agent', { sessionId: 'fixture' } as never)
+  c.set('agent', { userId: 'member', sessionId: 'fixture' } as never)
   await next()
 })
-app.route('/:projectId', projectScoped)
+app.route('/:projectId', projectScoped.mount())
 const realFetch = globalThis.fetch
 
 beforeEach(() => {
@@ -61,12 +62,16 @@ beforeEach(() => {
   allowList = ['*']
   purpose = undefined
   calls = 0
-  globalThis.fetch = (async () =>
-    Response.json({
+  upstream = []
+  globalThis.fetch = (async (input: URL | string) => {
+    upstream.push(new URL(input).pathname)
+
+    return Response.json({
       projectId: 'selected-project',
       projectNumber: '123',
       state: 'ACTIVE',
-    })) as unknown as typeof fetch
+    })
+  }) as unknown as typeof fetch
 })
 afterEach(() => {
   globalThis.fetch = realFetch
@@ -90,8 +95,8 @@ test('deselection revokes Firebase access on the next request', async () => {
 })
 
 test('member ACL denial and permission-admin selection fail before minting', async () => {
-  allowList = ['another-member', 'someone-else']
-  expect((await app.request('/selected-project/firebase/apps')).status).toBe(403)
+  allowList = ['someone-else']
+  expect((await app.request('/selected-project/firebase/apps')).status).toBe(404)
   allowList = ['*']
   purpose = 'permission-admin'
   expect(
@@ -107,4 +112,11 @@ test('an unbound project or binding never reaches Firebase', async () => {
       .status,
   ).toBe(404)
   expect(calls).toBe(0)
+})
+
+test('project and apps each ask Firebase for their own resource', async () => {
+  await app.request(`/selected-project/firebase/project?serviceAccountId=${binding}`)
+  expect(upstream).toEqual(['/v1beta1/projects/selected-project'])
+  await app.request(`/selected-project/firebase/apps?serviceAccountId=${binding}`)
+  expect(upstream[1]).toBe('/v1beta1/projects/selected-project:searchApps')
 })

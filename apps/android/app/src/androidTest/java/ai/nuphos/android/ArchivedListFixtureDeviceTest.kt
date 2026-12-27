@@ -256,7 +256,8 @@ class ArchivedListFixtureDeviceTest {
         val done = compose.onNodeWithTag("archived-done").assertHasClickAction().fetchSemanticsNode().boundsInRoot
         assertEquals(title.center.y, done.center.y, density)
         assertTrue(done.left > title.right)
-        assertEquals(20f, dp(sheet.right - done.right), 0.5f)
+        // The shared sheet header's inset: the button's circle 16 from the edge, its tap area 14.
+        assertEquals(ai.nuphos.android.ui.components.NuphosSheetHeaderDefaults.HorizontalPadding.value, dp(sheet.right - done.right), 0.5f)
         compose.onNodeWithContentDescription("Close").assertDoesNotExist()
         // A row: 74 tall (44 inside the cell's 15 margins), the title 3 over the time, both 16 in.
         val row = compose.onNodeWithTag("archived-row:agent-old").fetchSemanticsNode().boundsInRoot
@@ -268,7 +269,9 @@ class ArchivedListFixtureDeviceTest {
         assertEquals(16f, dp(time.left - row.left), 0.5f)
         // Separators: one at the list's top, above the first row, and one under each, 1 thick and inset 16 at both ends.
         val list = compose.onNodeWithTag("archived-list").fetchSemanticsNode().boundsInRoot
-        assertEquals(70f, dp(list.top - sheet.top), 1f)
+        // Under the shared sheet header: its 10 inset and 56 bar.
+        val header = ai.nuphos.android.ui.components.NuphosSheetHeaderDefaults.let { it.TopInset + it.Height }
+        assertEquals(header.value, dp(list.top - sheet.top), 1f)
         val dividers = compose.onAllNodesWithTag("archived-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
         val above = dividers.first()
         assertEquals(list.top, above.top, 1f)

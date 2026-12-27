@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireFigmaIntegration, requireFigmaMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { FigmaIntegrationVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -16,11 +17,14 @@ type AgentFigmaVars = AgentVars & FigmaIntegrationVariables
 // comment thread — executed through Composio, after the binding ACL and the
 // session's selection (figmaIntegrationIds defaults to []). No token leaves the
 // backend.
-export const figmaScoped = new Hono<{ Variables: AgentFigmaVars }>()
+export const figmaScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/figma-integrations/:integrationId',
+  new Hono<{ Variables: AgentFigmaVars }>(),
+)
 
-figmaScoped.use('*', requireFigmaIntegration())
-figmaScoped.use('*', requireFigmaMemberAccess())
-figmaScoped.use('*', async (c, next) => {
+figmaScoped.use(requireFigmaIntegration())
+figmaScoped.use(requireFigmaMemberAccess())
+figmaScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.figmaIntegrationIds?.includes(c.get('figmaIntegrationId'))) {
@@ -32,8 +36,8 @@ figmaScoped.use('*', async (c, next) => {
   }
   await next()
 })
-figmaScoped.post(
-  '/execute',
+figmaScoped.handle(
+  'agentSessions.teams.figmaIntegrations.execute.create',
   zv(
     'json',
     z

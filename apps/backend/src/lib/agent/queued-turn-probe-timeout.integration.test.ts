@@ -4,7 +4,6 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
-import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRedis } from '@/lib/test/doubles/redis'
 
 import { registry, sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
@@ -95,7 +94,6 @@ const conversation = {
 } as AgentConversation
 
 useRedis({ withRedis: (async () => null) as never, claimRun: async () => true })
-useIdentity({ signNuphosToken: () => 'test-token' })
 useBoxWake({ wakeOfflineBox: async () => false })
 useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useConversationChatRoute({

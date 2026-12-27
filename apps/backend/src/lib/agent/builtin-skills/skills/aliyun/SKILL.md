@@ -52,7 +52,7 @@ Always run `aliyun sts GetCallerIdentity` first to confirm which account you are
 
 ## When you hit a permission / 403 error
 
-If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Alibaba Cloud binding: it is another member's personal connector, or it was not selected for this agent session. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session.
+If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Alibaba Cloud binding: it is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 If an `aliyun` call returns `Forbidden.RAM` / `NoPermission` / `NotAuthorized`, the bound role is missing a permission — report exactly which action/resource failed so the user can widen the RAM policy. Do not attempt to escalate from inside the sandbox.
 

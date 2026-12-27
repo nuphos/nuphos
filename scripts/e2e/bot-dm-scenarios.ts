@@ -13,7 +13,9 @@ import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
 
-const title = 'E2E Bot DM'
+// Not "E2E Bot …": later scenarios pick the Bot's row by that text, and the app can still list this
+// chat after it is deleted below (#8001).
+const title = 'Two Bots chat'
 const dmId = 'e2e-bot-dm'
 
 export const botDmScenarios: Scenario[] = [

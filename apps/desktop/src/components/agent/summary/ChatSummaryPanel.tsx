@@ -52,6 +52,8 @@ type Props = {
   lead?: ReactNode
   /** Drawn after the Task actions: what the Bot may use. */
   access?: ReactNode
+  /** A Bot's teammates' chats, below the sub-tasks. */
+  teammates?: ReactNode
   /** The panel's accessible name; by default "Task summary". */
   label?: string
   /** Closes the panel; by default this pane's Task summary. */
@@ -118,6 +120,7 @@ function SummaryBody({
   requestsFailed,
   lead,
   access,
+  teammates,
   label,
   onClose: close,
   onDismiss: dismiss,
@@ -215,6 +218,11 @@ function SummaryBody({
                 id: 'sub-agents',
                 title: t('Sub-tasks'),
                 content: <SubAgentsSection subAgents={subAgents} onOpen={onOpenSession} />,
+              },
+              Boolean(teammates) && {
+                id: 'teammates',
+                title: t('Teammates’ chats'),
+                content: teammates,
               },
               outputs.length > 0 && {
                 id: 'outputs',

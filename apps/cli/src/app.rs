@@ -40,21 +40,6 @@ const TIPS: [&str; 4] = [
     "Use /agents to run this task on another runtime, or to add one.",
     "Use /model to change the model and reasoning effort.",
 ];
-/// The names of the agents Nuphos can run for a team.
-const PROVIDERS: &[(&str, &str)] = &[
-    ("claude-code", "Claude Code"),
-    ("codex", "Codex"),
-    ("grok", "Grok Build"),
-    ("antigravity", "Antigravity"),
-    ("opencode", "OpenCode"),
-    ("hermes", "Hermes Agent"),
-    ("dsh", "DeepSeek Harness"),
-    ("pi", "Pi"),
-    ("cursor", "Cursor"),
-    ("codebuddy", "CodeBuddy"),
-    ("minimax", "MiniMax Code"),
-    ("custom", "Custom ACP"),
-];
 /// How long a sign-in may take, from starting the agent to the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -1425,21 +1410,15 @@ impl App {
         })
     }
 
-    /// `l` on Agents: signs a Cloud or self-hosted agent in to its provider
-    /// account. A just-created agent is waited for until it answers.
+    /// `l` on Agents: signs a self-hosted agent in to its provider account,
+    /// once it answers.
     fn sign_in_agent(&mut self, runtime: Value) {
         let label = shared::label(&runtime);
         if runtime["kind"] == "local" {
             return self.notice =
                 Some(format!("{label} signs in on its own computer, with `nuphos agent` or the app."));
         }
-        // A Nuphos-managed agent is a sandbox Nuphos Cloud boots for the team.
-        let provider = PROVIDERS.iter().find(|(p, _)| runtime["provider"] == *p).map_or(label.as_str(), |(_, n)| n);
-        self.signing = Some(if runtime["kind"] == "managed" {
-            format!("Starting your {provider} sandbox in Nuphos Cloud…")
-        } else {
-            format!("Waiting for {label} to come online…")
-        });
+        self.signing = Some(format!("Waiting for {label} to come online…"));
         self.starting_since = Some(Instant::now());
         let (api, team) = (self.api.clone(), self.team_id());
         let id = runtime["id"].as_str().unwrap_or_default().to_string();

@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 @testable import nuphos_ios
@@ -19,6 +20,8 @@ enum LocalAgentTests {
         measuresWhatIsLeft()
         marksAWindowUsedUpOnlyAtTheLimit()
         saysWhenUsageResets()
+        namesTheFamilyAntigravityMeters()
+        neverWrapsUsageInsideTheTime()
         print("Local agents passed")
     }
 
@@ -112,7 +115,7 @@ enum LocalAgentTests {
                                      isAdministrator: false)
         }
         #expect(ask("manage") == nil, "Someone who manages the computer signs it in")
-        #expect(ask("use") == "Ask owner", "Someone who only uses it asks")
+        #expect(ask("use") == nil, "Whoever it is shared with signs it in (#7535)")
         #expect(ask("use", error: "Busy.") == nil, "Refused for another reason")
     }
 
@@ -129,7 +132,8 @@ enum LocalAgentTests {
         }
         #expect(ask(devices("owner")) == nil)
         #expect(ask(devices("manage")) == nil, "Someone who manages the computer signs it in, though its id names the owner")
-        #expect(ask(devices("use"), administrator: true) == "Ask owner", "A team role grants nothing on a computer")
+        #expect(ask(devices("use")) == nil, "Whoever it is shared with signs it in (#7535)")
+        #expect(ask([], administrator: true) == "Ask owner", "A team role grants nothing on a computer")
         #expect(ask(nil) == "Ask owner", "Devices not loaded yet: not manageable")
         #expect(ask([]) == "Ask owner", "A computer the device list does not have")
         #expect(ask(devices("manage"), in: []) == "Ask owner", "A runtime the catalog does not list")
@@ -213,6 +217,62 @@ enum LocalAgentTests {
         #expect(used == [false, false, false, false, true, true])
     }
 
+    /// #8195: the names are the backend's own, read out of its window labels as Desktop does.
+    private static func namesTheFamilyAntigravityMeters() {
+        func family(_ provider: String?, _ windows: [(String, Int)], available: Bool = true) -> String? {
+            var body: [String: Any] = ["runtimeId": "rt", "available": available,
+                                       "windows": windows.map { ["label": $0.0, "usedPercent": $0.1] }]
+            body["provider"] = provider
+            return try! JSONDecoder().decode(RuntimeQuota.self, from: JSONSerialization.data(withJSONObject: body)).tightestFamily
+        }
+        #expect(family("antigravity", [("Gemini · 5-hour", 4), ("Claude & GPT · Weekly", 100)]) == "Claude & GPT")
+        #expect(family("antigravity", [("Gemini · 5-hour", 38), ("Claude & GPT · Weekly", 12)]) == "Gemini")
+        #expect(family("antigravity", [("Gemini Argon · Weekly", 50)]) == "Gemini Argon")
+        #expect(family("antigravity", [("Weekly", 50)]) == nil && family("antigravity", [("Rolling window", 50)]) == nil)
+        #expect(family("antigravity", []) == nil)
+        #expect(family("antigravity", [("Gemini · 5-hour", 100)], available: false) == nil)
+        // Every other runtime, and a backend that names no provider, reads as before.
+        #expect(family("claude-code", [("Weekly · Opus", 60)]) == nil && family("opencode", [("Free credit", 60)]) == nil)
+        #expect(family(nil, [("Gemini · Weekly", 60)]) == nil)
+    }
+
+    /// #8195: at every width that fits the time, no line breaks inside it, in the words of each language.
+    private static func neverWrapsUsageInsideTheTime() {
+        let font = CTFontCreateUIFontForLanguage(.system, 12, nil)!
+        func typesetter(_ text: String) -> CTTypesetter {
+            CTTypesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font]))
+        }
+        func width(_ text: String) -> Double {
+            CTLineGetTypographicBounds(CTTypesetterCreateLine(typesetter(text), CFRange()), nil, nil, nil)
+        }
+        func splits(_ time: String, in text: String) -> Bool {
+            let setter = typesetter(text), length = (text as NSString).length, held = (text as NSString).range(of: time)
+            #expect(held.length > 0, "\(text)")
+            return stride(from: width(time) + 1, to: width(text), by: 2).contains { limit in
+                var start = 0
+                while start < length {
+                    start += CTTypesetterSuggestLineBreak(setter, start, limit)
+                    if start > held.location && start < NSMaxRange(held) { return true }
+                }
+                return false
+            }
+        }
+        for (reset, time) in [
+            ("resets in 2h 12m", "2h 12m"), ("3h 20m", "3h 20m"), ("se restablece en 2 d 5 h", "2 d 5 h"),
+            ("direset dalam 2 j 12 m", "2 j 12 m"), ("2 小時 12 分後重設", "2 小時 12 分"), ("2 天 5 小时后重置", "2 天 5 小时"),
+            ("12 分钟", "12 分钟"), ("2 時間 12 分後にリセット", "2 時間 12 分"), ("2日5時間", "2日5時間"),
+            ("2시간 12분 후 재설정", "2시간 12분"), ("รีเซ็ตใน 2 ชม. 12 นาที", "2 ชม. 12 นาที"),
+        ] {
+            let kept = RuntimeQuota.keepingTimeWhole(reset)
+            let whole = time.map { $0 == " " ? "\u{A0}" : String($0) }.joined(separator: "\u{2060}")
+            // Only the time changes: the words around it still wrap.
+            #expect(kept == reset.replacingOccurrences(of: time, with: whole), "\(reset)")
+            let before = "Claude & GPT · Limit reached · "
+            #expect(splits(time, in: before + reset) && !splits(whole, in: before + kept), "\(reset)")
+        }
+        #expect(RuntimeQuota.keepingTimeWhole("soon") == "soon")
+    }
+
     private static func saysWhenUsageResets() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func reset(_ minutes: Double) -> String? { RuntimeQuota.resetsIn(now.addingTimeInterval(minutes * 60), now: now) }
@@ -233,7 +293,7 @@ enum LocalAgentTests {
 
     private static let macbook = agent(#"{"id":"local_u1_mac","provider":"claude-code","label":"MacBook · Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"mac","deviceLabel":"MacBook","signedIn":true}}"#)
     private static let signedOut = agent(#"{"id":"local_u1_pc_codex","provider":"codex","label":"PC · Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"pc","deviceLabel":"PC","signedIn":false}}"#)
-    private static let cloud = agent(#"{"id":"rt_1","provider":"claude-code","label":"Team Claude","status":"active","kind":"managed"}"#)
+    private static let cloud = agent(#"{"id":"rt_1","provider":"claude-code","label":"Team Claude","status":"active","kind":"development"}"#)
 
     private static func groupsOwnComputersApartFromCloud() {
         let groups = RuntimeInstance.grouped([cloud, macbook, signedOut])
@@ -247,7 +307,7 @@ enum LocalAgentTests {
         let studio = agent(#"{"id":"local_u1_studio_claude-code","provider":"claude-code","label":"Studio Mac · Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false}}"#)
         let studioCodex = agent(#"{"id":"local_u1_studio_codex","provider":"codex","label":"Studio Mac · Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":false,"online":false}}"#)
         let boxes = SelectorBox.picker([studio, macbook, studioCodex, cloud], devices: [])
-        #expect(boxes.map(\.id) == ["device:mac", "cloud", "device:studio"])
+        #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
     }
@@ -283,13 +343,13 @@ enum LocalAgentTests {
     }
 
     private static func namesCloudOnlyProviders() {
-        let grok = agent(#"{"id":"rt_2","provider":"grok","label":"Team Grok","status":"active","kind":"managed"}"#)
-        let antigravity = agent(#"{"id":"rt_3","provider":"antigravity","label":"Team Antigravity","status":"active","kind":"managed"}"#)
+        let grok = agent(#"{"id":"rt_2","provider":"grok","label":"Team Grok","status":"active","kind":"development"}"#)
+        let antigravity = agent(#"{"id":"rt_3","provider":"antigravity","label":"Team Antigravity","status":"active","kind":"development"}"#)
         #expect(grok.providerName == "Grok Build" && RuntimeInstance.Provider.logo("grok") == "logo-grok")
         #expect(antigravity.providerName == "Antigravity" && RuntimeInstance.Provider.logo("antigravity") == "logo-antigravity")
-        let opencode = agent(#"{"id":"rt_4","provider":"opencode","label":"Team OpenCode","status":"active","kind":"managed"}"#)
+        let opencode = agent(#"{"id":"rt_4","provider":"opencode","label":"Team OpenCode","status":"active","kind":"development"}"#)
         #expect(opencode.providerName == "OpenCode" && RuntimeInstance.Provider.logo("opencode") == "logo-opencode")
-        let dsh = agent(#"{"id":"rt_5","provider":"dsh","label":"Team DSH","status":"active","kind":"managed"}"#)
+        let dsh = agent(#"{"id":"rt_5","provider":"dsh","label":"Team DSH","status":"active","kind":"development"}"#)
         #expect(dsh.providerName == "DeepSeek Harness" && RuntimeInstance.Provider.logo("dsh") == "logo-deepseek")
     }
 }

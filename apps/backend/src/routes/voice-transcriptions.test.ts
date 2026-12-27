@@ -5,7 +5,7 @@ import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
 import { useBoxInstaboxLimit } from '@/lib/test/doubles/box-instabox-limit'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 let subscribed = true
 
@@ -22,7 +22,7 @@ const { voiceTranscriptionsRoutes } = await import('@/routes/voice-transcription
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', '64b5f1c2e4b0a1d2c3e4f501')
+  c.set('teamId', '64b5f1c2e4b0a1d2c3e4f501' as VerifiedTeamId)
   await next()
 })
 app.route('/', voiceTranscriptionsRoutes)
@@ -33,18 +33,20 @@ const realVoice = config.voice
 const realBillingUrl = config.box.billingUrl
 let sent: FormData | null = null
 let sentTo = ''
+let languages: { code: string }[] = [{ code: 'zh' }]
 
 beforeEach(() => {
   subscribed = true
   sent = null
   sentTo = ''
+  languages = [{ code: 'zh' }]
   config.voice = { openaiApiKey: 'sk-test', openaiBaseUrl: 'https://api.openai.com/v1' }
   config.box.billingUrl = 'https://billing.example.com'
   globalThis.fetch = (async (url: string, init: RequestInit) => {
     sentTo = url
     sent = init.body as FormData
 
-    return Response.json({ text: '你好', language: 'chinese' })
+    return Response.json({ text: '你好', languages })
   }) as typeof fetch
 })
 
@@ -70,10 +72,22 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ text: '你好', language: 'chinese' })
-    expect(sent?.get('model')).toBe('whisper-1')
+    expect(sent?.get('model')).toBe('gpt-transcribe')
+    expect(sent?.get('response_format')).toBeNull()
     expect(sent?.get('prompt')).toBe('Nuphos')
     expect(sent?.get('file')).toBeInstanceOf(File)
     expect(sentTo).toBe('https://api.openai.com/v1/audio/transcriptions')
+  })
+
+  test('gives no language when the reply names another one or none', async () => {
+    for (const reply of [[{ code: 'en' }], []]) {
+      languages = reply
+
+      expect(await (await transcribe({ file: audio })).json()).toEqual({
+        text: '你好',
+        language: null,
+      })
+    }
   })
 
   test('sends the recording to OPENAI_BASE_URL when it is set', async () => {

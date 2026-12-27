@@ -81,10 +81,22 @@ export async function connectShareFlow(stack: Flow, log: (line: string) => void 
     const team = await connect('the team', { mode: 'team' })
 
     must(same(team, ['*']) && team.usable, 'the team to let every member use it')
-    // Desktop releases before #7212 can still send the retired members choice.
-    const chosen = await connect('chosen members', { mode: 'members', memberIds: [memberId] })
+    // Desktop releases before #7212 send the retired members choice: only me connects
+    // as private, and a list naming anyone else is refused without connecting.
+    const onlyMeListed = await connect('only me listed', { mode: 'members', memberIds: [ownerId] })
 
-    must(same(chosen, [ownerId]) && !chosen.usable, 'chosen members to connect as private')
+    must(same(onlyMeListed, [ownerId]) && !onlyMeListed.usable, 'only me listed to stay private')
+    const chosen = await owner('POST', `/teams/${stack.teamId}/sonarqube-integrations`, {
+      label: 'chosen members',
+      baseUrl: sonarqube.url,
+      token: 'squ_fixture',
+      share: { mode: 'members', memberIds: [ownerId, memberId] },
+    })
+
+    must(
+      chosen.status === 400 && chosen.text.includes('binding_members_retired'),
+      `chosen members to be refused, got ${String(chosen.status)} ${chosen.text}`,
+    )
     must(same(await connect('no choice'), [ownerId]), 'no choice to stay private')
   } finally {
     sonarqube.close()
@@ -95,5 +107,6 @@ export const connectShareScenarios: Scenario[] = [
   {
     name: 'the share choice made when connecting decides who can use the new binding',
     run: async (_page, stack) => connectShareFlow(stack),
+    expected: /"error_code":"binding_members_retired"/,
   },
 ]

@@ -42,16 +42,17 @@ went through Composio has no installation id and answers
 `403 vercel_reconnect_required`. An administrator connects Vercel again and removes
 the old binding.
 
-**Existing read-only connections:** bindings created before write support do not
-carry `writeEnabled: true` and stay read-only (`403 vercel_write_not_enabled` on
-write calls) so existing grants never widen silently. To enable writes, an
-administrator reconnects Vercel under the updated consent dialog and removes the
-old binding.
+**Existing read-only connections:** only the Desktop app's connect flow grants
+writes. A binding connected anywhere else, or created before write support, does
+not carry `writeEnabled: true` and stays read-only
+(`403 vercel_write_not_enabled` on write calls), so existing grants never widen
+silently. To enable writes, an administrator reconnects Vercel from the Desktop
+app under the updated consent dialog and removes the old binding.
 
-The binding starts with an allow-list containing only the authorizing member.
-Administrators can change the list in the connector's access editor. An allowed
-member must also select the binding in the agent's credential picker; new
-sessions leave Vercel unselected.
+The binding starts as the authorizing member's personal connector, unless the
+connect request shares it with the team. Only that member can switch it between
+personal and shared. A member who can use it must also select the binding in the
+agent's credential picker; new sessions leave Vercel unselected.
 
 The built-in `vercel` skill calls the session-scoped execute route
 `POST /agent-sessions/:sessionId/teams/:teamId/vercel-integrations/:id/execute`

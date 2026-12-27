@@ -46,7 +46,9 @@ import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.t
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { withOwnerGateway } from './owner-gateway.ts'
 import { poolDesktops } from './pool-desktops.ts'
+import { pixelPeers } from './rtc-host.ts'
 import { runtimeSockets } from './runtime-socket.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 import { agentHostDeps } from './vault-token.ts'
@@ -208,7 +210,9 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   log,
 }
 // The operator's own model provider, from this process's environment (host-provider.ts).
-const controller = new LocalRuntimeController(withHostProvider(process.env, deps))
+const controller = new LocalRuntimeController(
+  withHostProvider(process.env, ownsMachine(deviceCredential) ? deps : withOwnerGateway(deps)),
+)
 
 /** Removed from Nuphos: it stops for good, and `nuphos agent` adds a signed-in one back. */
 function removed() {
@@ -226,6 +230,10 @@ const macScreen = enableMacScreen(
   e2eMacScreenHost ? 'darwin' : process.platform,
 )
 const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
+// A desktop pool's screens go over WebRTC once rtc-host has OpenH264 (rtc-host.ts).
+const poolPeers = desktopPool
+  ? pixelPeers(path.join(bundleRoot, 'rtc-host'), path.join(dataDir, 'openh264'), sendStatus)
+  : () => undefined
 // Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
@@ -236,7 +244,7 @@ function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances)
   if (macScreen) return macScreenDeps(macScreen, status, macScreenHost, instances)
   if (!desktopPool) return {}
 
-  return poolDesktops(desktopPool, desktopWrapper, dataDir, status, instances)
+  return poolDesktops(desktopPool, desktopWrapper, status, poolPeers, instances)
 }
 
 /** One line per agent whenever what the user would see changes. */

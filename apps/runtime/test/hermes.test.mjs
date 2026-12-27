@@ -285,6 +285,8 @@ test('the shipped provider list has what the sign-in features and offers', () =>
   for (const id of ['nous', 'openai-codex', 'anthropic', 'openrouter'])
     assert.ok(ids.includes(id), id)
   assert.ok(!ids.includes('qwen-oauth'))
+  // A Free ChatGPT plan answers HTTP 400 to gpt-6-sol; this one works on every plan.
+  assert.equal(providers.find((provider) => provider.id === 'openai-codex').model, 'gpt-5.6-luna')
   assert.equal(new Set(providers.map((provider) => provider.name)).size, providers.length)
 })
 

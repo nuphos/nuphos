@@ -1,5 +1,9 @@
 import { ObjectId } from 'mongodb'
 
+import {
+  subscriptionRenewNotice,
+  subscriptionRenewUrl,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { USER_SETUP_MESSAGE, userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { AppError } from '@/lib/errors'
@@ -23,18 +27,27 @@ export const PAUSE_AFTER_FAILED_RUNS = 3
 function lastingFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
 
-  // The team's plan will not start its Box, until it changes or its hours come back; or the
-  // conversation's agent is gone, and only moving it to another agent helps.
+  // The team's plan will not start its Box, until it changes or its hours come back; the
+  // conversation's agent is gone, and only moving it to another agent helps; or its computer
+  // cannot run the agent's CLI, until someone installs or updates it there.
   if (
     error instanceof AppError &&
-    (error.code === 'box_vcpu_limit' || error.code === 'runtime_not_found')
+    (error.code === 'box_vcpu_limit' ||
+      error.code === 'runtime_not_found' ||
+      error.code === 'runtime_not_installed')
   )
     return error.message
 
   if (setup) return USER_SETUP_MESSAGE[setup]
   for (let cause = error; cause instanceof Error; cause = cause.cause)
-    if (turnFailureCause(cause) === 'auth')
-      return 'This agent’s sign-in is no longer valid. Sign the agent in again.'
+    if (turnFailureCause(cause) === 'auth') {
+      const renewUrl = subscriptionRenewUrl(cause)
+
+      // #7807: a lapsed Claude plan is renewed, not signed in again.
+      return renewUrl
+        ? subscriptionRenewNotice(renewUrl)
+        : 'This agent’s sign-in is no longer valid. Sign the agent in again.'
+    }
 
   return undefined
 }

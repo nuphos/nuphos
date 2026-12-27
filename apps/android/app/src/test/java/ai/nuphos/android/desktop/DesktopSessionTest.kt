@@ -31,7 +31,7 @@ class DesktopSessionTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = DesktopSession(
             "synthetic", "team", "host/id", scope, { true },
-            OkHttpClient(), "http://127.0.0.1:${server.address.port}", runtimeTarget = true,
+            OkHttpClient(), "http://127.0.0.1:${server.address.port}", runtimeTarget = true, unreachable = "offline"
         )
         try {
             session.start()
@@ -60,7 +60,7 @@ class DesktopSessionTest {
         val session = DesktopSession(
             "synthetic", "team", "chat", scope, { true },
             OkHttpClient(), "http://127.0.0.1:${server.address.port}",
-            timing = DesktopTiming(maxFailures = 1), existingDisplay = 0,
+            timing = DesktopTiming(maxFailures = 1), existingDisplay = 0, unreachable = "offline"
         )
         try {
             session.start()
@@ -90,7 +90,7 @@ class DesktopSessionTest {
         fun session(device: String?) = DesktopSession(
             "synthetic", "team", "chat", scope, { true },
             OkHttpClient(), endpoint, timing = DesktopTiming(maxFailures = 1),
-            existingDisplay = 2, device = device,
+            existingDisplay = 2, device = device, unreachable = "offline"
         )
         val named = session("mac-2")
         val own = session(null)
@@ -131,7 +131,7 @@ class DesktopSessionTest {
         val session = DesktopSession(
             "synthetic", "team", "chat", scope, { true },
             OkHttpClient(), "http://127.0.0.1:${server.address.port}",
-            timing = DesktopTiming(maxFailures = 1), browserTab = BrowserTabTarget("tab/id", androidx.compose.ui.unit.IntSize(320, 640)),
+            timing = DesktopTiming(maxFailures = 1), browserTab = BrowserTabTarget("tab/id", androidx.compose.ui.unit.IntSize(320, 640)), unreachable = "offline"
         )
         try {
             session.start()
@@ -147,7 +147,7 @@ class DesktopSessionTest {
 
     @Test fun revokedOwnerCannotOpenOrTakeControl()=runBlocking {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
-        val session=DesktopSession("synthetic","team","chat",scope,{false},OkHttpClient(),"http://127.0.0.1:1")
+        val session=DesktopSession("synthetic","team","chat",scope,{false},OkHttpClient(),"http://127.0.0.1:1",unreachable="offline")
         session.start();session.control(true);session.type("not authorized")
         assertEquals(DesktopSession.Phase.Closed,session.phase);assertFalse(session.controlling);scope.cancel()
     }
@@ -161,7 +161,7 @@ class DesktopSessionTest {
             runCatching { exchange.sendResponseHeaders(200,bytes.size.toLong());exchange.responseBody.use { it.write(bytes) } };exchange.close()
         }
         server.start();val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
-        val session=DesktopSession("synthetic","team","chat",scope,{allowed.get()},OkHttpClient(),"http://127.0.0.1:${server.address.port}")
+        val session=DesktopSession("synthetic","team","chat",scope,{allowed.get()},OkHttpClient(),"http://127.0.0.1:${server.address.port}",unreachable="offline")
         try {
             session.start();assertTrue(withContext(Dispatchers.IO){entered.await(3,TimeUnit.SECONDS)})
             allowed.set(false);session.stop();reply.countDown();delay(150)
@@ -183,7 +183,7 @@ class DesktopSessionTest {
         server.createContext("/") { exchange ->exchange.sendResponseHeaders(403,-1);exchange.close() };server.start()
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
         try {
-            val seen=errorWhenFailed(DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:${server.address.port}"))
+            val seen=errorWhenFailed(DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:${server.address.port}",unreachable="offline"))
             assertEquals("Failed was never observed",1,seen.size)
             assertNotNull("Failed was shown before its error",seen.single())
         } finally {scope.cancel();server.stop(0)}
@@ -191,7 +191,7 @@ class DesktopSessionTest {
     @Test fun anUnreachableDesktopIsNeverFailedWithoutItsError() {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
         try {
-            val seen=errorWhenFailed(DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:1",DesktopTiming(maxFailures=1)))
+            val seen=errorWhenFailed(DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:1",DesktopTiming(maxFailures=1),unreachable="offline"))
             assertEquals("Failed was never observed",1,seen.size)
             assertNotNull("Failed was shown before its error",seen.single())
         } finally {scope.cancel()}
@@ -200,7 +200,7 @@ class DesktopSessionTest {
         val hits=AtomicInteger();val server=HttpServer.create(InetSocketAddress("127.0.0.1",0),0)
         server.createContext("/") { exchange ->hits.incrementAndGet();exchange.sendResponseHeaders(403,-1);exchange.close() };server.start()
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
-        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:${server.address.port}")
+        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:${server.address.port}",unreachable="offline")
         try {
             session.start();withTimeout(3000){while(session.phase!=DesktopSession.Phase.Failed)delay(10)}
             assertEquals(1,hits.get());assertFalse(session.controlling);assertTrue(session.error!!.contains("not available"))

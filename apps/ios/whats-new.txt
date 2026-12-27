@@ -1,3 +1,3 @@
-Feature: Remove computer runtimes directly from Computers & runtimes. Live voice calls now keep new transcript messages collapsed until the call ends. Open Boards refresh automatically when items change, composer settings are folded into one popover, @mentions are highlighted as links, and the picker shows each runtime.
+Fix: The chat list no longer shows a new message's preview before the chat itself has that message, so opening the chat right away shows the latest messages.
 
-Fix: Signed-in computer runtimes show their status before signing in again, Monid appears in the credential picker and can be turned off, Bot DM Add people excludes the record owner, custom MCP sign-in questions point to Nuphos Desktop, and failed Bot loads no longer show locked zero access.
+Fix: The advice above your signed-in devices now matches what you can do in the app: sign out devices you don't recognize, turn on two-factor authentication, and secure the account you use to sign in.

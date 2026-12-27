@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { config } from '@/config'
-import { BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
+import { FACE_NAME, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { agentConversations } from '@/lib/agent/db/shared'
@@ -10,9 +10,11 @@ import { stripTrailingSlashes } from '@/lib/agent/text-scan'
 import { authorizeThreadActor, createAgentThread } from '@/lib/agent/thread-bridge'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { logJoinOutcome } from './join-outcomes'
 import {
+  CALL_END_CODES,
   createMeetingBot,
   leaveMeeting,
   logMeetingBotFailure,
@@ -20,6 +22,7 @@ import {
   recallConfig,
   sendMeetingChat,
 } from './recall'
+import { assertWithinMonthlyMeetingQuota } from './usage'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { ThreadActor } from '@/lib/agent/thread-bridge'
@@ -70,20 +73,10 @@ function callOf({ host, pathname }: URL) {
   return (host.endsWith('.zoom.us') ? 'zoom.us' : host) + path
 }
 
-/** Recall's statuses for a bot that is out of its call. */
-const OUT_OF_CALL = new Set([
-  'call_ended',
-  'done',
-  'fatal',
-  'analysis_done',
-  'analysis_failed',
-  'media_expired',
-])
-
 /** A Task's bot is still in its call unless Recall says it left: its end webhook may never have come. */
 const stillInCall = (botId: string) =>
   meetingBotStatus(botId).then(
-    ({ last }) => !OUT_OF_CALL.has(last?.code ?? ''),
+    ({ last }) => !CALL_END_CODES.has(last?.code ?? ''),
     () => true,
   )
 
@@ -122,9 +115,13 @@ export async function assertCanJoin(teamId: string, url: URL, limit: number, now
 
 /** The face the apps show for `agent`, as the JPEG in ./faces (rendered from their SVGs). */
 export async function faceJpeg(agent: Pick<AgentConversation, 'sessionId' | 'avatar'>) {
-  const face = BOT_AVATARS.find((name) => name === agent.avatar) ?? derivedAvatar(agent.sessionId)
+  const read = (name: string) => readFile(new URL(`./faces/${name}.jpg`, import.meta.url))
+  // A face added as data has no picture here; the Bot appears in the call as its derived face.
+  const derived = derivedAvatar(agent.sessionId)
+  const face = agent.avatar && FACE_NAME.test(agent.avatar) ? agent.avatar : derived
+  const jpeg = await read(face).catch(() => read(derived))
 
-  return (await readFile(new URL(`./faces/${face}.jpg`, import.meta.url))).toString('base64')
+  return jpeg.toString('base64')
 }
 
 /**
@@ -139,6 +136,7 @@ export async function joinMeeting(actor: ThreadActor, meetingUrl: string, brief?
   const bot = await speakingBot(await authorizeThreadActor(actor))
 
   await assertCanJoin(actor.teamId, url, recallConfig().botsPerTeamPerDay)
+  await assertWithinMonthlyMeetingQuota(actor.teamId)
   const botName = bot.title || 'Nuphos agent'
   const botId = await createMeetingBot({
     meetingUrl: url.href,
@@ -208,6 +206,7 @@ export function joinWords(words: readonly { text: string }[]): string {
 
 // Recall's status events for a bot that is out of its call, from the dashboard webhook.
 const CALL_ENDED = new Set(['bot.call_ended', 'bot.fatal'])
+const CALL_JOINED = new Set(['bot.in_call_recording', 'bot.in_call_not_recording'])
 
 function callEndedText({ code, sub_code }: RecallEvent['data']['data']): string | undefined {
   // The Task asked for this one (meeting_leave or Stop), so there is nothing to tell it.
@@ -247,6 +246,11 @@ async function taskHearing(event: RecallEvent) {
       { $set: { 'meeting.endedAt': new Date() } },
       { returnDocument: 'before' },
     )
+  if (CALL_JOINED.has(event.event))
+    await agentConversations().updateOne(
+      { ...live, 'meeting.joinedAt': { $exists: false } },
+      { $set: { 'meeting.joinedAt': new Date() } },
+    )
 
   return agentConversations().findOne(live)
 }
@@ -259,8 +263,8 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
 
   if (!task?.meeting || !task.teamId) return
   if (event.event === 'bot.call_ended') await logJoinOutcome(task, event.data.data)
-  // An archived Task stays archived, and nobody is left to hear the call.
-  if (task.archivedAt) return ended ? undefined : leaveMeeting(task.meeting.botId)
+  if (task.archivedAt || !(await teamCapabilities(task.teamId)).plaintextTurns)
+    return ended ? undefined : leaveMeeting(task.meeting.botId)
   const text = eventText(event, task.meeting.botName)
 
   // A Task runs as its owner, so it goes quiet once its owner leaves the team.
@@ -287,7 +291,7 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
     speaker ? `${speaker.name || 'Participant'} (in the call, not your owner): ${text}` : text,
     'agent.resource',
     // One sender for the whole call, so what was said during a turn is the next turn.
-    systemSender(`meeting:${task.meeting.botId}`, 'Meeting'),
+    systemSender({ kind: 'meeting', botId: task.meeting.botId }, 'Meeting'),
   )
 
   run.catch((error: unknown) => {

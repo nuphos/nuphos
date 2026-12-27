@@ -9,10 +9,9 @@ import type { Context } from 'hono'
 
 /**
  * Who the member connecting a binding shares it with: only them, or the team.
- * Clients released before #7212 still send `members` with a member list, and
- * send only the connecting member's own id for a private binding. The choice
- * is retired: such a binding connects as private, and a list naming anyone
- * else is logged so the remaining use can be seen before `members` is refused.
+ * Clients released before #7212 still send `members`, with only the connecting
+ * member's own id for a private binding. That still connects as private; a list
+ * naming anyone else is refused, the same way `PUT …/access` refuses it.
  */
 export const bindingShareSchema = z.object({
   mode: z.enum(['private', 'team', 'members']),
@@ -21,7 +20,10 @@ export const bindingShareSchema = z.object({
 
 export type BindingShare = BindingShareChoice
 
-/** The share to store for a parsed choice, turning a retired `members` choice into private. */
+/**
+ * The share to store for a parsed choice. A retired `members` choice of only the
+ * connecting member (or nobody) connects as private; naming anyone else is a 400.
+ */
 export function bindingShareOf(
   share: z.infer<typeof bindingShareSchema>,
   c: Context<{ Variables: TeamAuthVariables }>,
@@ -30,7 +32,12 @@ export function bindingShareOf(
   const userId = c.get('userId')
 
   if (share.memberIds?.some((id) => id !== userId)) {
-    logEvent('warn', 'byos.binding.share_members_retired', { teamId: c.get('teamId'), userId })
+    logEvent('warn', 'byos.binding.share_members_refused', { teamId: c.get('teamId'), userId })
+    throw new AppError(
+      400,
+      'binding_members_retired',
+      'A binding can be private or shared with the whole team. Choose one of those; sharing with chosen members is no longer available.',
+    )
   }
 
   return { mode: 'private' }

@@ -9,12 +9,12 @@ import { createWorkspaceTabFromNavigation } from '../../workspaceTabFactory.ts'
 import { browserViewId, isWatchedDockTab, setWatchedDockTab } from '../watchedDockTabs.ts'
 
 import { dockMirror } from './dockMirror.ts'
-import { sessionKeyOf } from './workspaceState.ts'
+import { currentSessionKey, sessionKeyOf } from './workspaceState.ts'
 
 import type { DockMirror } from './dockMirror'
 import type { OpenTabOptions } from './workspaceActions'
 import type { WorkspaceState } from './workspaceState'
-import type { WorkspaceActions } from './workspaceStore'
+import type { WorkspaceActions, WorkspaceStore } from './workspaceStore'
 
 /** One browser tab in a conversation's dock, as the iPhone's Dock panel lists it. */
 export type DockBrowserTab = { id: string; url: string; title: string }
@@ -40,6 +40,7 @@ const ATTACH_TIMEOUT_MS = 15_000
 type PaneStore = {
   userId: string
   getState: () => WorkspaceState
+  dispatch: WorkspaceStore['dispatch']
   actions: Pick<WorkspaceActions, 'mountTab' | 'closeTab' | 'openTabInSession'>
 }
 
@@ -54,6 +55,7 @@ declare global {
   interface Window {
     /** Read by the main process (`dock-mirror.ts`) when the iPhone asks for a dock. */
     nuphosDockMirror?: (sessionId: string, teamId: string) => DockMirror | null
+    nuphosShowAgentTab?: (sessionId: string, tabId: string) => 'visible' | 'background' | null
     nuphosCloseDockTab?: (sessionId: string, tabId: string) => boolean
     nuphosOpenDockTab?: (sessionId: string, teamId: string, target: OpenTarget) => string | null
     /**
@@ -149,6 +151,22 @@ async function watchDockTab(
   return id
 }
 
+// A delayed agent show belongs to the original dock. Only explicit navigation
+// (a notification click or the phone's focus action) may change conversations.
+function showAgentTab(sessionId: string, tabId: string) {
+  const store = [...stores].find((pane) =>
+    dockBrowserTabs(pane.getState(), sessionId).some((tab) => tab.id === tabId),
+  )
+
+  if (!store) return null
+  const sessionKey = sessionKeyOf(sessionId)
+
+  store.dispatch({ type: 'activateTab', sessionKey, tabId })
+  store.dispatch({ type: 'setDockOpen', sessionKey, open: true })
+
+  return currentSessionKey(store.getState()) === sessionKey ? 'visible' : 'background'
+}
+
 /** The page size of an agent's tab, whatever the user's screen: sites lay out for a desktop. */
 const AGENT_PAGE = { width: 1440, height: 900 }
 
@@ -179,6 +197,7 @@ export function exposeDockBrowserTabs(store: PaneStore): () => void {
   window.nuphosWatchDockTab = watchDockTab
   window.nuphosUnwatchDockTab = (tabId) => setWatchedDockTab(tabId, null)
   window.nuphosOpenAgentTab = openAgentTab
+  window.nuphosShowAgentTab = showAgentTab
 
   return () => {
     stores.delete(store)

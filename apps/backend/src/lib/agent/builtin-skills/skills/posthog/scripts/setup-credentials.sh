@@ -30,14 +30,15 @@ path="/teams/${team_enc}/posthog-integrations/${binding_enc}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-# Not -f: SKILL.md tells a 403 (not selected / not allow-listed) from a 404.
-status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
+# Not -f: SKILL.md tells a 403 (not selected / another member's personal connector,
+# or your team role is Viewer, which cannot use shared connectors) from a 404.
+status="$(printf 'Authorization: Bearer %s\n' "${auth_token}" | curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 3 \
   --retry-delay 1 \
   --retry-connrefused \
-  -H @<(printf 'Authorization: Bearer %s\n' "${auth_token}") \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}")"
 

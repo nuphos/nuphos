@@ -96,11 +96,11 @@ struct ChoicePanel: View {
                 Text(card.multiple ? String(localized: "Select several") : String(localized: "Select one"))
                 Spacer(minLength: 0)
                 Text(verbatim: position).monospacedDigit()
-            }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.needsYou)
-            Text(verbatim: bot).font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.secondary)
-            Text(verbatim: card.title).font(.system(size: 16, weight: .semibold))
+            }.font(.footnote.weight(.semibold)).foregroundStyle(Ink.needsYou)
+            Text(verbatim: bot).font(.footnote.weight(.medium)).foregroundStyle(Ink.secondary)
+            Text(verbatim: card.title).font(.headline)
             if !card.body.isEmpty {
-                Text(verbatim: card.body).font(.system(size: 14)).foregroundStyle(Ink.secondary)
+                Text(verbatim: card.body).font(.callout).foregroundStyle(Ink.secondary)
             }
             ForEach(card.options.indices, id: \.self) { idx in
                 let checked = picks.contains(idx)
@@ -114,7 +114,7 @@ struct ChoicePanel: View {
                         Image(systemName: mark).foregroundStyle(checked ? Ink.needsYou : Ink.muted)
                         Text(verbatim: card.options[idx]).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                    }.font(.system(size: 15)).padding(8)
+                    }.font(.body).padding(8)
                         .frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
                         .background(checked ? Ink.needsYou.opacity(0.16) : Ink.sunken,
                                     in: RoundedRectangle(cornerRadius: 13))
@@ -152,12 +152,11 @@ struct WristSendButton: View {
         } label: {
             Text(group ? String(localized: "Send to group")
                  : count.map { $0 > 0 ? String(localized: "Send · \($0)") : String(localized: "Send") } ?? String(localized: "Send"))
-                .font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.82)
+                .font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.82)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .foregroundStyle(Ink.canvas)
-                .background(count == nil ? Ink.text : Ink.needsYou, in: Capsule())
+                .modifier(WristPrimary(enabled: enabled, tint: count == nil ? Ink.text : Ink.needsYou))
                 .contentShape(Capsule())
-        }.disabled(!enabled).opacity(enabled ? 1 : 0.42)
+        }.disabled(!enabled)
             .doubleTap(doubleTap && enabled)
             .accessibilityIdentifier(count == nil ? "sendMessage" : "sendPreference")
             .accessibilityLabel(Text(verbatim: group ? String(localized: "Send to group, \(recipient)") : String(localized: "Send to \(recipient)")))
@@ -181,8 +180,8 @@ struct DraftPreview: View {
     let text: String
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
-            Text(verbatim: String(localized: "To \(recipient)")).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary)
-            Text(verbatim: text).font(.system(size: 15))
+            Text(verbatim: String(localized: "To \(recipient)")).font(.caption.weight(.medium)).foregroundStyle(Ink.secondary)
+            Text(verbatim: text).font(.body)
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
                 .overlay { RoundedRectangle(cornerRadius: 11).stroke(Ink.secondary, style: StrokeStyle(dash: [3])) }

@@ -165,7 +165,7 @@ class BotsParityFixtureDeviceTest {
                 val path = request.url.encodedPath
                 val body = when {
                     path == "/teams/${team.id}/agent-runtimes" ->
-                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
+                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"external"}]}"""
                     path == "/teams/${team.id}/agent-runtimes/quota" -> """{"quotas":[]}"""
                     path == "/agent/devices" -> """{"devices":[]}"""
                     path == "/teams/${team.id}/favorites" -> favoritesJson()
@@ -259,7 +259,7 @@ class BotsParityFixtureDeviceTest {
         }
     }
 
-    @Test fun botsListMatchesIosBubblesLabelsRowPitchAndPullToRefresh() {
+    @Test fun botsListMatchesIosBubblesLabelsRowPitch() {
         emptyWorkspace = false
         typingPinnedBot = false
         channelRequests.set(0)
@@ -301,14 +301,6 @@ class BotsParityFixtureDeviceTest {
         val shortRowHeight = dp(compose.onNodeWithTag("chat-row:chat-infra").fetchSemanticsNode().boundsInRoot.height)
         assertEquals("Empty-message row height matches 2-line row height", twoLineHeight, emptyRowHeight, 1.5f)
         assertEquals("Short-message row height matches 2-line row height", twoLineHeight, shortRowHeight, 1.5f)
-
-        // 4. Pull-to-refresh triggers a channels reload on the populated Bots list.
-        val beforeRefresh = channelRequests.get()
-        compose.onNodeWithTag("chats-refresh").performTouchInput {
-            swipeDown(startY = height * 0.25f, endY = height * 0.9f, durationMillis = 600)
-        }
-        compose.waitUntil(8_000) { channelRequests.get() > beforeRefresh }
-        compose.waitUntil(8_000) { !agent.isRefreshing }
     }
 
     @Test fun typingPinnedBotShowsTypingBubble() {
@@ -320,7 +312,7 @@ class BotsParityFixtureDeviceTest {
         capture("bots-typing")
     }
 
-    @Test fun botsEmptyStateMatchesIosAndSupportsPullToRefresh() {
+    @Test fun botsEmptyStateMatchesIos() {
         emptyWorkspace = true
         typingPinnedBot = false
         channelRequests.set(0)
@@ -330,13 +322,5 @@ class BotsParityFixtureDeviceTest {
         compose.onNodeWithText("A Bot is a teammate you chat with and hand work to. Tap + to make your first one.").assertIsDisplayed()
 
         capture("bots-empty")
-
-        // Empty state still accepts pull-to-refresh just like iOS & Android Tasks.
-        val beforeRefresh = channelRequests.get()
-        compose.onNodeWithTag("chats-refresh").performTouchInput {
-            swipeDown(startY = height * 0.2f, endY = height * 0.9f, durationMillis = 600)
-        }
-        compose.waitUntil(8_000) { channelRequests.get() > beforeRefresh }
-        compose.waitUntil(8_000) { !agent.isRefreshing }
     }
 }

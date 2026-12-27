@@ -74,6 +74,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     selection: SessionConfigSelection,
   ): Promise<SessionConfigState>
   agentStart(args: AgentStartArgs): Promise<void>
+  agentSetVisibleSessions(sessionIds: string[]): Promise<void>
   agentNotifyStopped(args: {
     title: string
     body: string
@@ -156,7 +157,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     sessionId: string,
     teamId?: string,
   ): Promise<{
-    messages: { id: string; mine: boolean; text: string }[]
+    messages: { id: string; mine: boolean; text: string; unreadable?: boolean }[]
     held?: { reason: 'usage_limit'; until?: string }
   }>
   agentUnqueueMessage(

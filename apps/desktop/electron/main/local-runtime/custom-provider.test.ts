@@ -189,6 +189,116 @@ test('Test connection sends each CLI’s one request and says what it found', as
   )
 })
 
+test('Test connection follows a redirect within the host and reports one to another', async (t) => {
+  const elsewhere: string[] = []
+  const other = createServer((req, res) => {
+    elsewhere.push(req.url ?? '')
+    res.writeHead(200).end('{"data":[]}')
+  })
+  const seen: string[] = []
+  // `/302/away/…` points to the other server, `/302/here/…` to this one's `/final/…`.
+  const server = createServer((req, res) => {
+    const [, status, to, ...rest] = (req.url ?? '').split('/')
+
+    seen.push(`${req.method} ${req.url}`)
+    if (status === 'final') return res.writeHead(200).end('{"data":[{"id":"model-a"}]}')
+    const location = to === 'here' ? `/final/${rest.join('/')}` : `${target}/v1`
+
+    res.writeHead(Number(status), { location }).end()
+  })
+
+  for (const one of [other, server])
+    await new Promise<void>((resolve) => one.listen(0, '127.0.0.1', resolve))
+  const target = `http://localhost:${(other.address() as AddressInfo).port}`
+
+  t.after(() => {
+    delete process.env.NUPHOS_E2E_AZURE_ORIGIN
+    server.close()
+    other.close()
+  })
+  const { port } = server.address() as AddressInfo
+  const azure = { type: 'azure', baseUrl: 'https://acme-openai.openai.azure.com' }
+  const cases = [
+    ['claude-code', 'GET', '/v1/models'],
+    ['codex', 'POST', '/responses'],
+    ['opencode', 'GET', '/models'],
+    ['antigravity', 'GET', '/v1beta/models'],
+    ['codex', 'GET', '/openai/models?api-version=2024-10-21', azure],
+  ] as const
+
+  for (const [provider, method, route, resource] of cases)
+    for (const answer of ['302 Found', '307 Temporary Redirect']) {
+      const status = answer.slice(0, 3)
+      const ask = (to: string) => {
+        const baseUrl = `http://127.0.0.1:${port}/${status}/${to}`
+
+        process.env.NUPHOS_E2E_AZURE_ORIGIN = baseUrl
+
+        return checkCustomProvider(memoryStore(), 'u1', provider, {
+          baseUrl,
+          ...resource,
+          apiKey: 'sk-good',
+          models: ['model-a'],
+        })
+      }
+      const away = await ask('away')
+
+      assert.ok(away.reached)
+      assert.deepEqual(away.failure, {
+        reason: 'redirect',
+        request: `${method} ${route} → ${answer} → ${target}`,
+      })
+      const here = await ask('here')
+
+      assert.ok(here.reached)
+      assert.equal(here.failure, undefined)
+      assert.equal(seen.at(-1), `${status === '307' ? method : 'GET'} /final${route}`)
+    }
+  assert.deepEqual(elsewhere, [])
+
+  // Codex is checked again when it is saved.
+  await assert.rejects(
+    saveCustomProvider(memoryStore(), tempDir(t), 'codex', {
+      baseUrl: `http://127.0.0.1:${port}/302/away`,
+      apiKey: 'sk-good',
+      models: [],
+    }),
+    /redirects to another address/u,
+  )
+})
+
+test('a redirect stays with one server: its host, its port, and https once there', async (t) => {
+  const locations: Record<string, string> = {}
+  const asked: string[] = []
+
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    asked.push(url)
+    const location = locations[url]
+
+    return location
+      ? new Response(null, { status: 301, headers: { location } })
+      : new Response('{"data":[]}')
+  })
+  const check = async (from: string, to: string) => {
+    asked.length = 0
+    locations[`${from}/v1/models`] = to
+    const found = await checkCustomProvider(memoryStore(), 'u1', 'claude-code', {
+      baseUrl: from,
+      apiKey: 'sk-good',
+      models: ['model-a'],
+    })
+
+    return [found.reached && found.failure?.reason, asked.length]
+  }
+
+  assert.deepEqual(await check('http://localhost', 'https://localhost/v1/models'), [undefined, 2])
+  assert.deepEqual(await check('https://a.example', 'http://a.example/v1/models'), ['redirect', 1])
+  assert.deepEqual(await check('https://b.example', 'https://b.example:8443/'), ['redirect', 1])
+  assert.deepEqual(await check('https://c.example', 'https://api.c.example/'), ['redirect', 1])
+  // One that never ends is given up on, and is no success.
+  assert.deepEqual(await check('https://d.example', '/v1/models'), ['api', 6])
+})
+
 test('Codex on Azure tests the resource with its own header, against the stand-in origin', async (t) => {
   const seen: { url?: string; key?: string; bearer?: string }[] = []
   const server = createServer((req, res) => {

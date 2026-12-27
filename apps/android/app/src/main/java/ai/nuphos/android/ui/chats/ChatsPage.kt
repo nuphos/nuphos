@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ChatFace
@@ -22,13 +24,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ai.nuphos.android.ui.components.NuphosMenuItem
 
 /** Whether a chat row has posts the viewer has not read, from the same read state as agents. */
 internal object Unread {
@@ -98,11 +101,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         pinRetry = row to pinned
         scope.launch { store.setPinned(row, pinned) }
     }
-    if (store.pinActionFailed) AlertDialog(
+    if (store.pinActionFailed) NuphosAlertDialog(
         onDismissRequest = store::clearPinActionError,
         text = { Text(stringResource(R.string.shell_action_failed)) },
-        dismissButton = { TextButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
-        confirmButton = { TextButton(onClick = {
+        dismissButton = { NuphosDialogButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
+        confirmButton = { NuphosDialogButton(onClick = {
             store.clearPinActionError()
             pinRetry?.let { (row, pinned) -> pin(row, pinned) }
         }) { Text(stringResource(R.string.try_again)) } },
@@ -124,10 +127,10 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         scope.launch { store.unlinkParent(bot); if (store.unlinkError != null) unlinkFailed = bot }
     }
     unlinkFailed?.let { target ->
-        AlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
+        NuphosAlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
             title = { Text(stringResource(R.string.agent_action_failed)) }, text = { Text(store.unlinkError.orEmpty()) },
-            dismissButton = { TextButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
+            dismissButton = { NuphosDialogButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
     }
     val labels = BotActionLabels(
         archive = stringResource(R.string.agent_archive), turnIntoTask = stringResource(R.string.agent_turn_into_task),
@@ -155,11 +158,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         }
     }
     store.botChatError?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { store.clearBotChatError() },
             text = { Text(message) },
-            dismissButton = { TextButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = {
+            dismissButton = { NuphosDialogButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = {
                 val botId = store.botChatFailedId
                 store.clearBotChatError()
                 botId?.let(::openBot)
@@ -170,11 +173,8 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
     val showInitialLoading = store.hasRuntimes != false && !store.channelsLoaded && store.botsList.isEmpty()
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
-            modifier = Modifier.fillMaxSize().testTag("chats-refresh"),
-        ) {
+        // No pull to refresh, as iOS's Bots list: the store reloads quietly on entry, without a spinner.
+        Box(Modifier.fillMaxSize().testTag("chats-page")) {
             when {
                 // Like iOS, no "+" either: a Bot would have nothing to run on.
                 store.hasRuntimes == false -> RefreshableChatsState { ai.nuphos.android.ui.agent.FirstRuntimePrompt() }
@@ -205,6 +205,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                         .testTag("chats-list")
                         .dismissRowActionsOnOutsidePress(swipes),
                     state = listState,
+                    contentPadding = LocalNuphosChromeInsets.current,
                 ) {
                     if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
                         PinShelf(
@@ -244,7 +245,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                 }
             }
         }
-        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNuphosChromeInsets.current.calculateBottomPadding()))
     }
 }
 
@@ -253,9 +254,9 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
 private fun RefreshableChatsState(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val minHeight = maxHeight
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalNuphosChromeInsets.current) {
             item {
-                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight - LocalNuphosChromeInsets.current.calculateTopPadding() - LocalNuphosChromeInsets.current.calculateBottomPadding()), contentAlignment = Alignment.Center) {
                     content()
                 }
             }
@@ -285,7 +286,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
         BotConversationPreview(chat)
         PinAction(chat, pinned, pinEnabled) { menu = false; onPin() }
         actions.forEach { action ->
-            DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(action.icon, null) }, enabled = action.enabled,
+            NuphosMenuItem(text = action.label, leadingIcon = { Icon(action.icon, null, tint = it) }, enabled = action.enabled,
                 modifier = Modifier.testTag("bot-menu-${action.id}:${chat.sessionId}"),
                 onClick = { menu = false; action.invoke() })
         }

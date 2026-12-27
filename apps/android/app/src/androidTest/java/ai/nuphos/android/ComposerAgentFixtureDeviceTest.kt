@@ -67,7 +67,13 @@ class ComposerAgentFixtureDeviceTest {
         compose.onNodeWithContentDescription("Queue message").assertIsDisplayed()
     }
 
-    /** The chip sits in a row that scrolls sideways: its label must still get width there. */
+    /** Opens the composer's settings popover and returns its Runtime row. */
+    private fun openRuntimeRow(): SemanticsNodeInteraction {
+        compose.openComposerSettings()
+        return compose.onNodeWithTag("composer-setting-runtime")
+    }
+
+    /** The chip's label gets width, stops at the chip's limit for a long name, and leaves Send in place. */
     @Test fun runtimeChipShowsItsLabelAndLeavesSendInPlace() {
         val long = "A very long runtime name that must not push Send away"
         val selection = RuntimeSelections.Selection("fixture-account", "fixture-team")
@@ -95,8 +101,9 @@ class ComposerAgentFixtureDeviceTest {
         assertTrue("A long name stops at the chip's limit", width <= with(compose.density) { 160.dp.toPx() } + 1f)
         assertSendStayed()
 
-        // Past a long name, the rest of the row is still there to scroll to.
-        compose.onNodeWithText("Computers").performScrollTo().assertIsDisplayed()
+        // Past a long name, the other settings are still a tap away in the chip's popover (#7494).
+        openRuntimeRow().assertIsDisplayed()
+        compose.onNodeWithTag("composer-setting-computers").assertIsDisplayed()
         assertSendStayed()
     }
 
@@ -131,7 +138,7 @@ class ComposerAgentFixtureDeviceTest {
         val send = compose.onNodeWithContentDescription("Send").fetchSemanticsNode().boundsInRoot
         val composer = compose.onNodeWithContentDescription("Ask Nuphos anything").fetchSemanticsNode().boundsInRoot
         assertTrue("Send must remain at the right edge", send.right >= composer.right - 12f)
-        compose.onNodeWithText(label).performClick()
+        openRuntimeRow().performClick()
         assertEquals(1, choices)
         compose.onNodeWithContentDescription("Ask Nuphos anything").performTextInput("line one\nline two")
         compose.waitForIdle()
@@ -145,11 +152,11 @@ class ComposerAgentFixtureDeviceTest {
             windows = listOf(RuntimeQuota.Window("5h", 43.0, "2030-01-01T00:00:00Z"))))
         render { ChatComposer(isStreaming = false, onSend = { true }, showControls = true, agentLabel = "Existing Agent", agentQuota = quota.value) }
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
-        compose.onNodeWithText("Existing Agent").performClick()
+        openRuntimeRow().performClick()
         compose.onNodeWithText("5h: 57% left", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.runOnIdle { quota.value = null }
-        compose.onNodeWithText("Existing Agent").performClick()
+        openRuntimeRow().performClick()
         compose.onNodeWithText("Usage unavailable").assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithContentDescription("Ask Nuphos anything").performTextInput("still can send")

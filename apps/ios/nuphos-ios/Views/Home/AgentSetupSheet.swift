@@ -11,7 +11,7 @@ struct AgentSetupSheet: View {
     var body: some View {
         NavigationStack {
             AgentSetupView(team: team, runtime: runtime, login: login)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } } }
         }
     }
 }

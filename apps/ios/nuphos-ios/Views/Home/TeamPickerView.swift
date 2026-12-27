@@ -54,7 +54,7 @@ struct TeamAvatar: View {
     let team: Team
     var size: CGFloat = 24
     /// The placeholder's background.
-    var tint: Color = Theme.surface
+    var tint: Color = Theme.heading.opacity(0.10)
     /// A thin ring around the image, for an avatar shown on a card.
     var ringed = false
 

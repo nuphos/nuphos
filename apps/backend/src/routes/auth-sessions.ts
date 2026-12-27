@@ -10,9 +10,12 @@ import {
   revokeUserSession,
 } from '@/lib/identity/sessions'
 import { requireAuth } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 /** The account's sign-in sessions, mounted at /auth/sessions. */
-export const authSessions = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/auth/sessions', new Hono<{ Variables: AuthVariables }>())
+
+export { router as authSessions }
 
 /** Only a signed-in session may see or end the account's sessions, not an agent run. */
 function requireSession(c: Context<{ Variables: AuthVariables }>): string {
@@ -23,17 +26,17 @@ function requireSession(c: Context<{ Variables: AuthVariables }>): string {
   return sessionId
 }
 
-authSessions.get('/', requireAuth, async (c) =>
+router.handle('auth.sessions.list', requireAuth, async (c) =>
   c.json({ sessions: await listUserSessions(c.get('userId'), requireSession(c)) }),
 )
 
 // Signs out every device but this one.
-authSessions.delete('/', requireAuth, async (c) =>
+router.handle('auth.sessions.delete', requireAuth, async (c) =>
   c.json({ revoked: await revokeOtherUserSessions(c.get('userId'), requireSession(c)) }),
 )
 
 // `current` signs this client out.
-authSessions.delete('/:id', requireAuth, async (c) => {
+router.handle('auth.sessions.byId.delete', requireAuth, async (c) => {
   const current = requireSession(c)
   const id = c.req.param('id') === 'current' ? current : c.req.param('id')
 

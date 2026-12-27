@@ -446,6 +446,16 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `NUPHOS_COMPOSIO_API_KEY` | 是 | 你的 Composio API 密钥。它会开启以上所有连接器。 |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | 使用触发器时 | Composio 为发送到 `https://api.example.com/webhooks/composio` 的 Webhook 显示的 `whsec_...` secret |
 
+### Vercel
+
+Vercel 通过你自己的 Vercel 集成连接。请在 Vercel Integrations Console 创建集成，Redirect URL 设为 `https://api.example.com/vercel-app/setup`，并让它的 **Access Tokens** 设置保持开启。
+
+| 变量 | 是否需要 | 值 |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | 是 | 集成的 client ID |
+| `VERCEL_CLIENT_SECRET` | 是 | 集成的 client secret |
+| `VERCEL_INTEGRATION_SLUG` | 是 | `vercel.com/integrations/<slug>` 中的 slug |
+
 ### 会议
 
 若要让 Agent 加入会议，请设置来自 [Recall.ai](https://www.recall.ai) 的 `RECALL_API_KEY` 和 `RECALL_WEBHOOK_SECRET`。把它的 Webhook 发送到 `https://api.example.com/meetings/recall/webhook`。
@@ -601,7 +611,7 @@ Chart 0.6.0 让 Redis 在每种设置下只有一个入口：内置的 Valkey，
 
   以同样方式用 `mongorestore --archive --gzip --drop` 恢复。使用你自己的 MongoDB 时，请使用它的备份机制。
 
-- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的连接器 Secret。没有 JWT secret，所有人都必须重新登录；没有加密密钥，每个连接器都必须重新连接。请在集群外的安全地方保留一份副本。
+- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的连接器 Secret。没有 JWT secret，MCP 客户端必须重新授权，尚未使用的邮箱登录代码也会失效（已登录的会话不受影响）；没有加密密钥，每个连接器都必须重新连接。请在集群外的安全地方保留一份副本。
 - **文件存储。** 用任何 S3 工具复制 bucket，或为 RustFS 卷创建快照。
 - **Valkey** 不需要为定时计划备份：后端启动时会重新创建它们。仍在其队列中等待的作业（例如尚未投递到任务的 GitHub 事件）会随之丢失。它的卷会在重启之间保留这些作业。
 

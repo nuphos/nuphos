@@ -96,8 +96,10 @@ export function spawn(name: string, command: string[], options: SpawnOptions = {
     detached: true,
   })
 
-  child.stdout.pipe(log)
-  child.stderr.pipe(log)
+  // Either stream may end first, so neither closes the log they share.
+  child.stdout.pipe(log, { end: false })
+  child.stderr.pipe(log, { end: false })
+  child.on('close', () => log.end())
   child.on('error', (error) => log.write(`spawn failed: ${error.message}\n`))
   children.push(child)
 

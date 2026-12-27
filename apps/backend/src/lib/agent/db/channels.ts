@@ -12,7 +12,7 @@ import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
-import type { MessageMetadata } from '../message-metadata'
+import type { ConversationMeeting } from '@/lib/meetings/usage'
 
 export { chatName }
 
@@ -60,9 +60,9 @@ export type ChannelFields = {
   mentions?: Record<string, { messageId: string; at: Date; by?: { id: string; name: string } }>
   /**
    * On a Task: the live call it is in, whose speech and chat arrive as its messages. Kept once
-   * the call ends, with `endedAt`, so it still counts toward the team's meeting budget.
+   * the call ends, with `endedAt` and duration, so it still counts toward the team's meeting usage.
    */
-  meeting?: { botId: string; botName: string; url: string; endedAt?: Date }
+  meeting?: ConversationMeeting
 }
 
 export type GuestSpan = { agentSessionId: string; from: Date; to?: Date }

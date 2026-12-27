@@ -61,13 +61,6 @@ async function follow(teamId: string, signal: AbortSignal) {
         sessionId: null,
         connected: false,
       } satisfies AgentChange)
-    // Version compatibility only: a backend without the push (before #3906, the first backend
-    // release after 0.145.4) has no such route; its chats keep polling. Deleted in #3914.
-    if (outcome === 'unsupported') {
-      followed.delete(teamId)
-
-      return
-    }
     // The team was deleted or this account left it: asking again is refused every time. A window
     // that shows the team again follows it again.
     if (outcome === 'refused') {
@@ -121,7 +114,6 @@ async function listen(teamId: string, signal: AbortSignal, opened: () => void) {
   })
 
   try {
-    if (res.status === 404) return 'unsupported'
     if (res.status === 403) return 'refused'
     if (!res.ok || !res.body) return 'failed'
     opened()

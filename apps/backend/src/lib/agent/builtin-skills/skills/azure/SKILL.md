@@ -41,15 +41,15 @@ need exact control over headers or response handling:
 
 ```bash
 # Which subscription/tenant is this token for?
-curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
   "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID?api-version=2022-12-01"
 
 # List resource groups
-curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
   "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/resourcegroups?api-version=2021-04-01"
 
 # List AKS clusters (prefer the Nuphos route above unless you need raw ARM)
-curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN") \
+printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
   "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/providers/Microsoft.ContainerService/managedClusters?api-version=2024-05-01"
 ```
 
@@ -63,6 +63,6 @@ Always confirm which subscription you are about to operate on, and tell the user
 
 ## When you hit HTTP 401 / 403
 
-If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Azure binding: it is another member's personal connector, or it was not selected for this agent session. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session.
+If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Azure binding: it is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 If an ARM call returns `AuthorizationFailed`, the app's RBAC role is missing a permission — report exactly which action/scope failed so the user can widen the role assignment. Do not attempt to escalate from inside the sandbox.

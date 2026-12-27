@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 import { config } from '@/config'
-import { canUseAllowList, isPrivateAccess } from '@/lib/byos/access'
+import { canUseAccess, isPrivateAccess } from '@/lib/byos/access'
 import { initialBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { connectorOAuthReady } from '@/models'
@@ -21,7 +21,7 @@ export type ConnectorBindPersist<B> = (
 
 /**
  * A rebind replaces the binding's grant, so another member's private binding
- * may only be re-authorized by someone on its list: otherwise its owner would
+ * may only be re-authorized by its owner: otherwise its owner would
  * be handed the requester's account, and the requester locked out of it.
  * `access` is the decided list, whose owner is the member re-authorizing.
  */
@@ -30,7 +30,7 @@ export function assertMayRebind(existing: { access?: BindingAccess }, access: Bi
 
   if (
     isPrivateAccess(existing.access) &&
-    !(requester && canUseAllowList(existing.access?.memberAllowList, requester))
+    !(requester && canUseAccess(existing.access, requester))
   ) {
     throw new AppError(
       403,

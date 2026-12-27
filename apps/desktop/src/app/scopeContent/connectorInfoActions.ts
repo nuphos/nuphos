@@ -195,6 +195,7 @@ export function connectorInfoActions(
     case 'posthog':
     case 'plaud':
     case 'monid':
+    case 'google-meet':
     case 'vanta':
     case 'secureframe':
     case 'sonarqube':

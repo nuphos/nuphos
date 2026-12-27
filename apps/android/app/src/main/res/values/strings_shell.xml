@@ -178,6 +178,7 @@
     <string name="shell_desktop">Desktop</string>
     <string name="shell_desktop_decode_failed">Could not decode this desktop. Retry to start a fresh connection.</string>
     <string name="shell_desktop_failed">Desktop connection failed.</string>
+    <string name="shell_desktop_unreachable">This computer isn\'t responding. It may be offline. Turn it on or reconnect it, then try again.</string>
     <string name="shell_desktop_closed">Desktop closed.</string>
     <string name="shell_desktop_hand_back">Hand back</string>
     <string name="shell_desktop_take_over">Take over</string>

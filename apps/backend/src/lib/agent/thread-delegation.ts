@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 
-import { getSessionBypass, initializeSessionBypass } from './auto-mode/store'
+import { startMode } from './auto-mode/store'
 import { normalizeConversationTriggerRun } from './conversation-trigger-run'
 import {
   agentConversations,
@@ -87,11 +87,7 @@ export async function prepareThread(
     return { threadId, messageId }
   }
   // A thread runs in its parent's permission mode, as a hand-opened chat in the user's pick.
-  await initializeSessionBypass(
-    threadId,
-    actor.userId,
-    await getSessionBypass(actor.sessionId, actor.userId),
-  )
+  await startMode(threadId, actor.userId, { sameAs: actor.sessionId })
   const { currentPick, setThreadModel } = await import('./thread-runtime')
   // With nothing picked, a thread on its parent's agent starts on the parent's model.
   const inherits =

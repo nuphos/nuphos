@@ -108,11 +108,18 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
   const card =
     marker === 'E2E_DELIVERY:post-card' ? /E2E_POST_CARD:([a-f0-9]{24})/.exec(read)?.[1] : undefined
 
+  // E2E_POST_FILE:<groupId> posts with that file alone, as a Bot sends a file to a Slack channel.
+  const file =
+    marker === 'E2E_DELIVERY:slack-post-file'
+      ? /E2E_POST_FILE:([a-f0-9]{24})/.exec(read)?.[1]
+      : undefined
+
   const answer = {
     label: 'Answer',
     channelId,
     text: `POSTED ${marker}${who}${marker === 'E2E_DELIVERY:link-file-bot' ? ' [missing-report.md](/tmp/nuphos-e2e-missing/missing-report.md)' : ''}`,
     ...(asked ? { replyTo: Number(asked[1]) } : {}),
+    ...(file ? { files: [file] } : {}),
     ...(card
       ? {
           files: [card],

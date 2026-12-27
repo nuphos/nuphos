@@ -15,12 +15,16 @@ import { parseObjectId } from '@/lib/objectid'
 import { withBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { LarkDomain } from '@/lib/lark/api'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { LarkAppBinding } from '@/models'
 
-export const larkInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/lark-installations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Feishu app_id looks like cli_xxxxxxxxxxxxxxxx.
 const APP_ID_RE = /^cli_[a-z0-9]+$/i
@@ -33,7 +37,7 @@ function trimmedString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-larkInstallationsRoutes.get('/', async (c) => {
+router.handle('teams.larkInstallations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = await getLarkBindingForTeam(teamId)
 
@@ -46,7 +50,7 @@ larkInstallationsRoutes.get('/', async (c) => {
 // Connect (or replace) this team's Feishu custom app by submitting its
 // credentials. There is no OAuth: the team creates its own 企业自建应用 and pastes
 // app_id / app_secret / Encrypt Key here.
-larkInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.larkInstallations.put', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
 
@@ -110,7 +114,7 @@ larkInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c) => 
   })
 })
 
-larkInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.larkInstallations.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
   await teamByosBindings().updateOne(
@@ -124,15 +128,17 @@ larkInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) 
   return c.body(null, 204)
 })
 
-larkInstallationsRoutes.get('/status', async (c) => {
+router.handle('teams.larkInstallations.status.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = await getLarkBindingForTeam(teamId)
 
   return c.json({
-    installed: !!binding,
-    connected: !!binding,
+    installed: Boolean(binding),
+    connected: Boolean(binding),
     ...(binding
       ? { appId: binding.appId, domain: binding.domain, webhookUrl: webhookUrlFor(binding.appId) }
       : {}),
   })
 })
+
+export const larkInstallationsRoutes = router.mount()

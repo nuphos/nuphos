@@ -57,7 +57,7 @@ Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准�
 ## 解決常見問題
 
 - **Bot 說它無法使用 Supabase。** 請確認你的團隊角色是管理員或編輯者，你（以及共用聊天中的聊天擁有者）可以使用該連線（它已共用，或是你連接的），且這個聊天已選取該連線。
-- **Bot 說這個 Supabase 連線為唯讀（`supabase_write_not_enabled`）。** 在支援寫入前建立的連線會維持唯讀，不會自動擴大權限。請由管理員重新連接 Supabase 以啟用寫入。
+- **Bot 說這個 Supabase 連線為唯讀（`supabase_write_not_enabled`）。** 從其他用戶端建立的連線，或在支援寫入前建立的連線，會維持唯讀，不會自動擴大權限。請由管理員從桌面應用程式重新連接 Supabase 以啟用寫入。
 - **Bot 說 Supabase 需要重新連接。** Supabase 已不再接受這個連線。請由管理員重新連接 Supabase。
 - **查詢或專案查找失敗。** 請檢查專案位址與 SQL。該專案必須屬於你連接時選擇的組織。
 - **你看到「無法連接 Supabase」。** 請再次選擇 **授權 Supabase**。如果你執行自己的 Nuphos 伺服器，它必須能透過 HTTPS 連線，並且在 OAuth 連接器運作之前設定好 `NUPHOS_COMPOSIO_API_KEY`。

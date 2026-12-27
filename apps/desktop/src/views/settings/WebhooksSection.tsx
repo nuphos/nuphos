@@ -117,7 +117,7 @@ export function WebhooksSection({ team }: { team: AtlasTeam | undefined }) {
           )}
           <WebhookEditorDialog
             target={editor}
-            events={listing.data.events}
+            events={listing.data.allEvents ?? listing.data.events}
             onClose={() => setEditor(null)}
             onSubmit={submit}
           />

@@ -7,4 +7,10 @@ export const monidApi = {
     ipcRenderer.invoke('atlas:bindMonidIntegration', teamId, label, vaultItemName),
   atlasUnbindMonidIntegration: (teamId: string, integrationId: string) =>
     ipcRenderer.invoke('atlas:unbindMonidIntegration', teamId, integrationId),
+  atlasGetGoogleMeetAutoJoin: (teamId: string) =>
+    ipcRenderer.invoke('atlas:getGoogleMeetAutoJoin', teamId),
+  atlasUpdateGoogleMeetAutoJoin: (
+    teamId: string,
+    body: { enabled: boolean; botSessionId?: string | null; credentialId?: string | null },
+  ) => ipcRenderer.invoke('atlas:updateGoogleMeetAutoJoin', teamId, body),
 }

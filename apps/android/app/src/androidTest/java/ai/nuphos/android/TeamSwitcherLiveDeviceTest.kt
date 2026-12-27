@@ -160,15 +160,20 @@ class TeamSwitcherLiveDeviceTest {
                 }
             }
         }
-        waitTag("home-workspace-picker")
+        waitTag("home-account")
     }
 
+    /** As iOS #7238: the switcher is the Account sheet's Switch team row. Opens Account first unless it is up. */
     private fun openSwitcher() {
-        compose.onNodeWithTag("home-workspace-picker").performClick()
+        if (compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("home-account").performClick()
+        }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-team-switch").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("account-team-switch").performScrollTo().performClick()
         waitTag("team-switcher")
     }
 
-    /** Every team with its avatar, in order, only [current] selected and checked, then Create team and Team members. */
+    /** Every team with its avatar, in order, only [current] selected and checked, then Create or join team (Team members is on the team's page). */
     private fun assertTeams(current: String) {
         val rows = ids.map { compose.onNodeWithTag("team-option-$it").assertExists().fetchSemanticsNode().boundsInRoot.top }
         assertEquals(rows.sorted(), rows)
@@ -180,13 +185,13 @@ class TeamSwitcherLiveDeviceTest {
         compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
         compose.onNode(hasTestTag("team-current") and hasAnyAncestor(hasTestTag("team-option-$current")), useUnmergedTree = true)
             .assertExists()
-        // A hairline under each team and one above Team members.
-        compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).assertCountEquals(names.size + 1)
-        compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.shell_create_workspace))).assertHasClickAction()
-        compose.onNode(hasTestTag("team-members") and hasText(app.getString(R.string.members_title))).assertHasClickAction()
+        // A hairline under each team.
+        compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).assertCountEquals(names.size)
+        compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.account_team_create_or_join))).assertHasClickAction()
+        compose.onNodeWithTag("team-members").assertDoesNotExist()
     }
 
-    @Test fun switchesTeamsAndOpensCreateTeamAndMembers() {
+    @Test fun switchesTeamsAndOpensCreateOrJoinAndMembers() {
         render()
         // The first membership is the team Home opens on.
         compose.runOnIdle { assertEquals(ids.first(), store.selectedTeam?.id) }
@@ -195,36 +200,40 @@ class TeamSwitcherLiveDeviceTest {
         assertTeams(ids.first())
         shoot("switcher")
 
-        // Another team: the switcher closes and Home moves to it.
+        // Another team: the switcher and Account close together and Home moves to it, as iOS #7238.
         val next = ids[1]
         compose.onNodeWithTag("team-option-$next").performClick()
         waitTag("team-switcher", present = false)
+        waitTag("account-sheet", present = false)
         compose.waitUntil(15_000) { store.selectedTeam?.id == next }
         shoot("switched")
         openSwitcher()
         assertTeams(next)
         shoot("switcher-after-switch")
 
-        // Create team closes the switcher and opens the create-only sheet: a name field, Create off until a name is typed,
-        // and no join list. Cancel dismisses it without creating anything.
+        // Create or join team closes the switcher and Account and opens the setup sheet, as iOS #7238: a name field, Create
+        // off until a name is typed, and the teams to join. Close dismisses it without creating anything.
         compose.onNodeWithTag("team-create").performClick()
         waitTag("team-switcher", present = false)
-        waitTag("create-team-sheet")
-        compose.onNode(hasTestTag("create-team-name")).assertExists()
-        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
-        compose.onAllNodesWithText(app.getString(R.string.shell_workspace_setup_body)).assertCountEquals(0)
-        shoot("create-team")
-        compose.onNodeWithTag("create-team-cancel").performClick()
-        waitTag("create-team-sheet", present = false)
+        waitTag("account-sheet", present = false)
+        val body = app.getString(R.string.shell_workspace_setup_body)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(body).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(app.getString(R.string.shell_create_workspace)).assertIsNotEnabled()
+        shoot("create-or-join-team")
+        compose.onNodeWithText(app.getString(R.string.shell_close)).performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(body).fetchSemanticsNodes().isEmpty() }
         compose.runOnIdle { assertEquals(next, store.selectedTeam?.id) }
 
-        // Team members closes the switcher and opens the selected team's members page, which Close dismisses.
-        openSwitcher()
+        // Account's current-team row opens the selected team's page; its Team members pushes the members page, and Back returns to it.
+        compose.onNodeWithTag("home-account").performClick()
+        waitTag("account-team-current")
+        compose.onNode(hasTestTag("account-team-current") and hasText(names[1])).performScrollTo().performClick()
+        waitTag("team-detail")
         compose.onNodeWithTag("team-members").performClick()
-        waitTag("team-switcher", present = false)
         waitTag("members-title")
         shoot("members")
-        compose.onNodeWithTag("members-close").performClick()
+        // Members is pushed over the team's page, so two Back buttons are composed: the top page's is the last.
+        compose.onAllNodesWithTag("account-page-back").onLast().performClick()
         waitTag("members-title", present = false)
         // Neither page changed the team.
         compose.runOnIdle { assertEquals(next, store.selectedTeam?.id) }

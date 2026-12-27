@@ -19,14 +19,14 @@ object RuntimeRemoval {
     }
 
     /**
-     * Anyone who manages a computer can remove its `local` runtimes (online or offline), unless
+     * Anyone the computer is listed for can remove its `local` runtimes (online or offline), unless
      * already deleting. Team (cloud/external) runtimes are handled separately in `RuntimeDetailPage`,
      * and development runtimes are never removable.
      */
     fun canRemove(runtime: AgentRuntime, device: RuntimeDevice?): Boolean {
         if (runtime.kind == "development" || runtime.deleting) return false
         val local = runtime.local ?: return false
-        return !local.deviceId.isNullOrBlank() && localRemovalId(runtime) != null && device?.canManage == true
+        return !local.deviceId.isNullOrBlank() && localRemovalId(runtime) != null && device != null
     }
 
     /** Desktop passes `force=true` when `local.online == false` so the backend queues removal until the computer reconnects. */

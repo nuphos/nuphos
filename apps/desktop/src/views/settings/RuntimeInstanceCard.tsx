@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useState } from 'react'
 
@@ -9,7 +8,6 @@ import { InlineRename } from '../../components/ui/inline-rename'
 import { toast } from '../../components/ui/toast'
 import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
 import { t } from '../../i18n'
-import { queryKeys } from '../../lib/query/keys'
 import { useRuntimeStatusQuery } from '../../lib/query/runtime'
 import { agentProvider } from '../../types/runtime'
 
@@ -35,7 +33,6 @@ import { useAgentDevices } from './useAgentDevices'
 import { useVaultCard } from './vaultTokens'
 import { VaultTokenSection } from './VaultTokenSection'
 
-import type { PolledRuntimeStatus } from '../../lib/query/runtime'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
 /** Details for the agent selected in the left-hand list. */
@@ -61,8 +58,6 @@ export function RuntimeInstanceCard({
   const [editing, setEditing] = useState(false)
   const [confirmRemoval, setConfirmRemoval] = useState(false)
   const [busy, setBusy] = useState(false)
-  const queryClient = useQueryClient()
-  const statusKey = queryKeys.runtimeStatus(teamId, instance.id)
   const { data: runtime = null, isError: statusError } = useRuntimeStatusQuery(teamId, instance.id)
   const enabled = instance.status === 'active'
 
@@ -96,8 +91,7 @@ export function RuntimeInstanceCard({
       : instance.kind === 'development'
         ? t('Local')
         : null
-  const hosted = instance.kind === 'managed' || instance.kind === 'external'
-  const updatable = instance.kind === 'managed'
+  const hosted = instance.kind === 'external'
   // A Box's update restarts its host and every agent on it, so it lives on the Box's card.
   const runtimeUpdate =
     statusError || instance.kind === 'local' ? undefined : runtime?.runtimeUpdate
@@ -131,7 +125,7 @@ export function RuntimeInstanceCard({
               {runtimeUpdate &&
                 ['available', 'waiting', 'updating', 'failed'].includes(runtimeUpdate.state) && (
                   <span className="shrink-0 rounded border border-action-primary/30 bg-state-selected px-1.5 py-0.5 text-[10px] text-secondary">
-                    {runtimeUpdatePresentation(runtimeUpdate, updatable, canEdit, enabled).title}
+                    {runtimeUpdatePresentation(runtimeUpdate, enabled).title}
                   </span>
                 )}
               {kindTag && (
@@ -185,33 +179,7 @@ export function RuntimeInstanceCard({
           onRemove={() => setConfirmRemoval(true)}
         />
       </div>
-      <RuntimeUpdateNotice
-        update={runtimeUpdate}
-        managed={updatable}
-        canUpdate={canEdit && updatable}
-        enabled={enabled}
-        onUpdate={async () => {
-          const result = await api.atlasRequestRuntimeUpdate(teamId, instance.id)
-
-          queryClient.setQueryData<PolledRuntimeStatus>(
-            statusKey,
-            (previous) =>
-              previous && {
-                ...previous,
-                runtimeUpdate: {
-                  ...previous.runtimeUpdate,
-                  state: 'waiting',
-                  targetVersion: result.version,
-                  releaseUrl:
-                    previous.runtimeUpdate?.releaseUrl ??
-                    'https://github.com/nuphos/nuphos/releases?q=runtime-v',
-                },
-              },
-          )
-          // Read again now; a read already on its way predates the request and is dropped.
-          void queryClient.invalidateQueries({ queryKey: statusKey })
-        }}
-      />
+      <RuntimeUpdateNotice update={runtimeUpdate} enabled={enabled} />
       <div className="divide-y divide-line-control/60 border-t border-line-control/60">
         {instance.deletion ? (
           <p className="px-4 py-3 text-xs leading-relaxed text-secondary" role="status">

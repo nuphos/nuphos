@@ -105,7 +105,7 @@ describe('archived conversation listing', () => {
       { [shared]: -1, _id: -1 },
     ])
     // Both halves leave a Bot's work out before the page is cut (archive-bot-work.mongo.test.ts).
-    const botWork = ['$graphLookup', '$match', '$unset', '$limit']
+    const botWork = ['$graphLookup', '$match', '$unset', '$limit', '$project']
 
     expect(stages).toEqual([botWork, botWork])
   })

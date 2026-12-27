@@ -1,7 +1,7 @@
 {
   "name": "k8s-gui",
   "private": true,
-  "version": "0.176.0",
+  "version": "0.181.4",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -102,6 +102,9 @@
   "build": {
     "appId": "ai.nuphos.desktop",
     "productName": "Nuphos",
+    "electronFuses": {
+      "enableNodeCliInspectArguments": false
+    },
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "directories": {
       "output": "release",
@@ -162,7 +165,8 @@
         "Contents/Resources/local-runtime/cua-driver",
         "Contents/Resources/local-runtime/cua-permission",
         "Contents/Resources/local-runtime/mac-screen-host",
-        "Contents/Resources/local-runtime/point-helper"
+        "Contents/Resources/local-runtime/point-helper",
+        "Contents/Resources/local-runtime/rtc-host"
       ]
     },
     "win": {

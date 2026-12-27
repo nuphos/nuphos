@@ -68,7 +68,9 @@ struct ChannelMembersSheet: View {
             .navigationTitle("Members")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {
@@ -77,7 +79,6 @@ struct ChannelMembersSheet: View {
                 }
             }
         }
-        .presentationDragIndicator(.visible)
         .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}
         } message: {

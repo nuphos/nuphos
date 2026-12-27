@@ -24,16 +24,17 @@ export {
   upsertConversationShell,
 } from './db/conversations'
 export {
-  archivedConversations,
   clearConversationPreviewLocalTools,
   clearConversationPreviewTurn,
   consumeConversationRetracted,
   consumeConversationWorkLost,
+  markConversationRetracted,
   forgetConversationPreviewSession,
   getConversationPreviewAttachment,
   isConversationArchived,
   markConversationWorkLost,
   openConversationPromptSuggestion,
+  releasableConversations,
   setConversationPreviewAttachment,
   setConversationPromptSuggestion,
   stampConversationAgentRuntime,
@@ -75,7 +76,11 @@ export {
   appendAutonomousConversationTurn,
   appendConversationMessages,
 } from './db/transcript-autonomous'
-export { getConversationTranscriptForAgent, liveTurnTranscriptLine } from './db/transcript-read'
+export {
+  getConversationTranscriptForAgent,
+  hasUserMessageSince,
+  liveTurnTranscriptLine,
+} from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'
 export { retractTrailingUserMessage, unstoreRequeuedMessages } from './db/transcript-retract'
 export {

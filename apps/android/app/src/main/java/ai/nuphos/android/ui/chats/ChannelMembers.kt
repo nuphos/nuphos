@@ -1,5 +1,12 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -278,14 +285,14 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
 @Composable
 private fun LeaveDialog(members: ChannelMembers, title: String, onDismiss: () -> Unit, onLeave: () -> Unit) {
     val heir = members.heir
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
+    NuphosAlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
         text = { Text(when {
             members.last -> stringResource(R.string.chats_members_leave_last)
             heir != null -> stringResource(R.string.chats_members_leave_owner, heir.displayName)
             else -> stringResource(R.string.chats_members_leave_member)
         }) },
-        confirmButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** iOS's sheet behind the grouped cards, and the cards: white and the light grouped grey. */
@@ -299,16 +306,17 @@ internal val LocalGroupedColors = androidx.compose.runtime.compositionLocalOf<Gr
 /** The sheet's navigation bar: a centred title, Done on the members, a back button on the pages under them. */
 @Composable
 internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
-        if (back != null) GlassButton(Modifier.align(Alignment.CenterStart).size(Grouped.control).testTag("members-back"), CircleShape, onBack) {
-            Icon(painterResource(R.drawable.members_chevron_left), back, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        }
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        if (onDone != null) GlassButton(Modifier.align(Alignment.CenterEnd).height(Grouped.control).testTag("members-done"), CircleShape, onDone) {
-            Text(stringResource(R.string.done), Modifier.padding(horizontal = 16.dp), style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+    NuphosSheetHeader(
+        title = title,
+        leading = if (back == null) null else ({
+            NuphosIconButton(onClick = onBack, contentDescription = back, modifier = Modifier.testTag("members-back")) { tint ->
+                Image(painterResource(R.drawable.login_chevron_left), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+            }
+        }),
+        actions = {
+            if (onDone != null) NuphosSheetTextAction(stringResource(R.string.done), onDone, Modifier.testTag("members-done"), emphasized = true)
+        },
+    )
 }
 
 /** iOS 26's glass toolbar button, as a raised capsule. */

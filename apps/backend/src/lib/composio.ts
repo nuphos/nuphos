@@ -10,6 +10,11 @@ export async function composioRequest<T>(method: string, path: string, body?: un
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    // A call that ran out of time is not a server fault: say so, rather than answer a bare 500.
+    if (error instanceof Error && error.name === 'TimeoutError')
+      throw new AppError(504, 'composio_timeout', 'Composio did not answer within 30 seconds')
+    throw error
   })
   const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
 

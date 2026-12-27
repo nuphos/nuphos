@@ -169,7 +169,7 @@ class ChannelEntityRefsFixtureDeviceTest {
         assertEquals(listOf("task:task-build"), opened.toList())
 
         // An open Inbox card answers in its sheet. On a short screen its post sits above the last one.
-        compose.onNodeWithTag("entity.chip.call-signoff", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithTag("entity.chip.call-signoff", useUnmergedTree = true).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ship it", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("entity.openTask").assertExists()
         capture("inbox")

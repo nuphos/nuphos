@@ -223,8 +223,6 @@ class ProfileLayoutDeviceTest {
             assertEquals(16f * density, line.left - group.left, 1f)
             assertEquals(16f * density, group.right - line.right, 1f)
         }
-        // Two-factor authentication is the last Account row; nothing rules it off from below.
-        compose.onNodeWithTag("profile-account-line-workspace").assertDoesNotExist()
         compose.onNodeWithTag("profile-disclosure-Signed-in devices", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Signed-in devices").performClick()
         assertEquals(listOf("devices"), calls)

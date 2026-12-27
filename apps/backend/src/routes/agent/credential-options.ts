@@ -1,4 +1,4 @@
-import { canUseAllowList } from '@/lib/byos/access'
+import { canUseAccess } from '@/lib/byos/access'
 import { extractAwsAccountId } from '@/lib/byos/account'
 import { cachedAwsAccountAlias } from '@/lib/byos/aws'
 import { publicZeaburProviders } from '@/lib/byos/zeabur-provider-view'
@@ -86,7 +86,7 @@ export async function getAgentCredentialOptions(
   const awsRoles = (doc?.awsRoles ?? [])
     // Permission-admin bindings are human-only; never offer them to the agent.
     .filter((binding) => binding.purpose !== 'permission-admin')
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .flatMap((binding) => {
       const accountId = extractAwsAccountId(binding.roleArn)
 
@@ -104,7 +104,7 @@ export async function getAgentCredentialOptions(
   const gcpServiceAccounts = (doc?.gcpServiceAccounts ?? [])
     // Permission-admin bindings are human-only; never offer them to the agent.
     .filter((binding) => binding.purpose !== 'permission-admin')
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       serviceAccountId: binding.id.toHexString(),
       projectId: binding.projectId,
@@ -114,33 +114,33 @@ export async function getAgentCredentialOptions(
     ({ zeaburId, kind, name }) => ({ zeaburId, kind, name }),
   )
   const linodeAccounts = (doc?.linodeAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
     }))
   const hetznerAccounts = (doc?.hetznerAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
     }))
   const tencentAccounts = (doc?.tencentAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
       roleArn: binding.roleArn,
     }))
   const aliyunAccounts = (doc?.aliyunAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
       roleArn: binding.roleArn,
     }))
   const volcengineAccounts = (doc?.volcengineAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
@@ -149,14 +149,14 @@ export async function getAgentCredentialOptions(
   const azureAccounts = (doc?.azureAccounts ?? [])
     // Permission-admin bindings are human-only; never offer them to the agent.
     .filter((binding) => binding.purpose !== 'permission-admin')
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
       subscriptionId: binding.subscriptionId,
     }))
   const huaweiAccounts = (doc?.huaweiAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
@@ -165,14 +165,14 @@ export async function getAgentCredentialOptions(
     }))
   const onpremClusters = (doc?.onpremClusters ?? [])
     .filter((binding) => Boolean(binding.encryptedKubeconfig))
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       clusterId: binding.id.toHexString(),
       label: binding.label,
       contextName: `onprem/${binding.label}/cluster`,
     }))
   const betterStackIntegrations = (doc?.betterStackIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
@@ -180,7 +180,7 @@ export async function getAgentCredentialOptions(
       hasTelemetryApiToken: Boolean(binding.encryptedTelemetryApiToken),
     }))
   const uptimeKumaInstances = (doc?.uptimeKumaInstances ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       instanceId: binding.id.toHexString(),
       label: binding.label,
@@ -188,63 +188,63 @@ export async function getAgentCredentialOptions(
       authType: binding.encryptedAuthToken ? ('token' as const) : ('password' as const),
     }))
   const linearWorkspaces = (doc?.linearWorkspaces ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       workspaceId: binding.id.toHexString(),
       label: binding.label,
       workspaceName: binding.workspaceName,
     }))
   const jiraSites = (doc?.jiraSites ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       siteId: binding.id.toHexString(),
       label: binding.label,
       siteUrl: binding.siteUrl,
     }))
   const asanaAccounts = (doc?.asanaAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
       accountEmail: binding.accountEmail,
     }))
   const sentryAccounts = (doc?.sentryAccounts ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       accountId: binding.id.toHexString(),
       label: binding.label,
       userEmail: binding.userEmail,
     }))
   const tailscaleClients = (doc?.tailscaleClients ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       clientId: binding.id.toHexString(),
       label: binding.label,
       oauthClientId: binding.clientId,
     }))
   const vantaIntegrations = (doc?.vantaIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
       authType: binding.authType,
     }))
   const secureframeIntegrations = (doc?.secureframeIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
       region: binding.region,
     }))
   const resendIntegrations = (doc?.resendIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,
       permission: binding.permission,
     }))
   const monidIntegrations = (doc?.monidIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
       integrationId: binding.id.toHexString(),
       label: binding.label,

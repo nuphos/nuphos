@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 internal data class ConversationRowAction(
     val id: String,
@@ -158,9 +160,9 @@ internal fun ConversationRowActions(
         content(surface) {}
 
         Box(Modifier.align(Alignment.BottomEnd)) {
-            DropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {
+            NuphosMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {
                 actions.forEach { action ->
-                    DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(action.icon, null) },
+                    NuphosMenuItem(text = action.label, leadingIcon = { Icon(action.icon, null, tint = it) },
                         enabled = action.enabled, onClick = {
                             val current = latestActions.firstOrNull { it.id == action.id && it.enabled }
                             dismissMenu()

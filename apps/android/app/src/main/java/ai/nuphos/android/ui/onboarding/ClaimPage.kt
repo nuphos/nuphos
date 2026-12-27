@@ -98,6 +98,7 @@ import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.data.AgentRuntimeApi
+import ai.nuphos.android.data.BotActions
 import ai.nuphos.android.data.NubieOnboardingImport
 import ai.nuphos.android.data.OnboardingBotChat
 import ai.nuphos.android.data.OnboardingLanguage
@@ -121,7 +122,6 @@ private val deskTurn = TourMotion.Timing(0.92, CubicBezierEasing(0.65f, 0f, 0.35
 
 private const val STICKER = 42
 private const val FACE = 104
-private val faces = BotAvatars.files.map { it.removeSuffix(".svg") }
 
 /** "09-frida" is Frida; "01-vermeer-girl" is Vermeer Girl. As iOS `ClaimFlow.defaultName`. */
 internal fun defaultBotName(face: String): String {
@@ -194,7 +194,14 @@ internal fun ClaimPage(
     var peel by remember { mutableFloatStateOf(0f) }
     var leaving by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    // The AI subscription connected after the computer is ready (#7651); the first Bot runs on its runtime.
+    var connectingAi by remember { mutableStateOf(false) }
+    var aiRuntime by remember { mutableStateOf<AgentRuntime?>(null) }
     val jobs = remember { arrayOfNulls<Job>(2) } // provisioning, picking
+    // The faces the workspace can pick, read once it is known; null, before then or with no account, lists every bundled face.
+    var pickable by remember { mutableStateOf<Set<String>?>(null) }
+    // Read when used, as selectedAvatar(), so provisioning sees the list it has just read.
+    fun shownFaces() = BotAvatars.offered(pickable)
 
     // The animation each kind of change is made with, as iOS's `withAnimation` and `.animation(_:value:)`.
     var phase by remember { mutableStateOf<TourMotion>(TourMotion.None) }
@@ -205,8 +212,9 @@ internal fun ClaimPage(
     var stickerMotion by remember { mutableStateOf<TourMotion>(TourMotion.None) }
 
     // Read when used, so a callback from an earlier composition still sees the face picked since.
-    fun selectedAvatar() = face.ifEmpty { "14-napoleon" }
-    val suggestedName = defaultBotName(selectedAvatar())
+    // No face, when the workspace can pick none or its list couldn't be read: the Bot keeps the one it is given.
+    fun selectedAvatar(): String? = face.ifEmpty { null }
+    fun suggestedName() = defaultBotName(face.ifEmpty { "14-napoleon" })
 
     fun pick(newFace: String) {
         if (newFace == face) return
@@ -234,7 +242,7 @@ internal fun ClaimPage(
         // iOS's `.animation(_:value: ready)` makes this easeInOut 0.3.
         phase = m(TourMotion.easeInOut(0.3)); lightMotion = phase
         ready = true
-        if (face.isEmpty()) pick(faces.random())
+        if (face.isEmpty()) BotAvatars.draw(pickable)?.let { pick(it) }
     }
 
     /** The animation still takes about fourteen seconds. Ready waits for both that and the computer. */
@@ -246,14 +254,14 @@ internal fun ClaimPage(
     fun createBot() {
         focus.clearFocus()
         val input = name.trim()
-        val title = input.ifEmpty { defaultBotName(selectedAvatar()) }
+        val title = input.ifEmpty { suggestedName() }
         if (token == null) {
             phase = m(TourMotion.easeInOut(0.35))
             name = title; created = true
             return
         }
         val team = teamId
-        val runtimeNow = runtime
+        val runtimeNow = aiRuntime ?: runtime
         if (creating || created || team == null || runtimeNow == null) return
         val avatar = selectedAvatar()
         creating = true
@@ -279,6 +287,13 @@ internal fun ClaimPage(
         skip()
     }
 
+    fun beginNaming() {
+        jobs[1]?.cancel()
+        val spring = m(TourMotion.Spring(0.55, 0.82))
+        stickerMotion = spring; namingMotion = spring; phase = spring
+        leaving = false; slapped = true; peel = 0f; naming = true
+    }
+
     fun primaryAction() {
         when {
             created -> onFinish()
@@ -287,10 +302,9 @@ internal fun ClaimPage(
                 if (claimError != null) return
                 // Still starting: into the app, and the computer keeps starting there.
                 if (slow && !ready) { leave(); return }
-                jobs[1]?.cancel()
-                val spring = m(TourMotion.Spring(0.55, 0.82))
-                stickerMotion = spring; namingMotion = spring; phase = spring
-                leaving = false; slapped = true; peel = 0f; naming = true
+                // Connecting an AI subscription comes before naming, and cannot be skipped.
+                if (token != null && teamId != null && runtime != null && aiRuntime == null) { connectingAi = true; return }
+                beginNaming()
             }
             else -> claim(
                 token, scope, jobs, m(TourMotion.easeInOut(0.3)), animate,
@@ -309,6 +323,13 @@ internal fun ClaimPage(
                     try {
                         val team = resolveTeam(tokenValue)
                         teamId = team.id
+                        // Read again rather than offer every face, which may hold one the backend refuses; still unread, none is offered.
+                        pickable = BotActions.pickableFaces(tokenValue, team.id, attempts = 3) ?: emptySet()
+                        // A face picked while the list was read may be one the workspace can't pick, and the backend would refuse it.
+                        if (face.isNotEmpty() && face !in shownFaces()) {
+                            val drawn = BotAvatars.draw(pickable)
+                            if (drawn != null) pick(drawn) else { jobs[1]?.cancel(); face = ""; displayedSticker = "" }
+                        }
                         runtime = waitForOpenCode(tokenValue, team.id)
                         revealIfReady()
                     } catch (e: CancellationException) {
@@ -401,7 +422,7 @@ internal fun ClaimPage(
                 Box(Modifier.fillMaxSize().background(TourColors.surface, CircleShape)
                     .border(1.dp, TourColors.muted.copy(alpha = 0.2f), CircleShape).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center) {
-                    if (name.isEmpty()) Text(suggestedName, color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    if (name.isEmpty()) Text(suggestedName(), color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center, maxLines = 1)
                     inner()
                 }
@@ -436,7 +457,7 @@ internal fun ClaimPage(
                 })
             }
             val asset = if (naming) face else displayedSticker
-            if (asset in faces && turn > 0.99f) {
+            if (BotAvatars.named(asset) != null && turn > 0.99f) {
                 val x = lerp(boxLeft + spot.x, width.value / 2, namingP)
                 val y = lerp(spot.y, FACE / 2f + 16, namingP)
                 val faceLabel = stringResource(R.string.onboarding_claim_face)
@@ -473,7 +494,7 @@ internal fun ClaimPage(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
             modifier = Modifier.height(124.dp).bleed(24.dp).testTag("onboarding.claim.faces"),
         ) {
-            items(faces, key = { it }) { file ->
+            items(shownFaces(), key = { it }) { file ->
                 val on = face == file
                 val label = defaultBotName(file)
                 Box(
@@ -611,6 +632,18 @@ internal fun ClaimPage(
     }
 
     if (showInfo) InstaBoxInfo { showInfo = false }
+
+    val boxRuntime = runtime
+    val team = teamId
+    if (connectingAi && token != null && team != null && boxRuntime != null) {
+        Box(Modifier.fillMaxSize()) {
+            ConnectAiPage(token, team, boxRuntime, onLeave = { connectingAi = false; leave() }) { connected ->
+                aiRuntime = connected
+                connectingAi = false
+                beginNaming()
+            }
+        }
+    }
 }
 
 /**

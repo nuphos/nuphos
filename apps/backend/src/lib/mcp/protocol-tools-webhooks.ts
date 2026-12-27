@@ -6,8 +6,8 @@ export const WEBHOOK_TOOLS = [
     description:
       "List, create, update, delete or test a team's webhooks, as Team settings → Webhooks " +
       'does. For sessions started by nuphos_ask with webhook_id set to a webhook, and ' +
-      'their Tasks, Nuphos POSTs JSON to its https URL when a session finishes or fails a ' +
-      'turn, needs input, or a Task reports. Team administrators only. Header values (e.g. ' +
+      'their Tasks, Nuphos POSTs JSON to its https URL when a session starts, finishes or ' +
+      'fails a turn, needs input, or a Task reports. Team administrators only. Header values (e.g. ' +
       'Authorization: Bearer <key>) are stored encrypted and never returned. headers replaces ' +
       'the whole list on update, and a header given without a value keeps its stored one.',
     inputSchema: {

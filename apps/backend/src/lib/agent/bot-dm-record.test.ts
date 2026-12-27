@@ -5,6 +5,7 @@ import { useArchiveCleanup } from '@/lib/test/doubles/archive-cleanup'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useObservability } from '@/lib/test/doubles/observability'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
@@ -12,6 +13,7 @@ import { installTurnRunner, resetTurnRunner } from './turn-runner'
 import type * as dbActual from '@/lib/db'
 
 let memory = portabilityDb()
+const logged: { event: string; properties?: Record<string, unknown> }[] = []
 let appended: Parameters<typeof import('./db').appendConversationMessages>[0][] = []
 
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
@@ -21,6 +23,12 @@ useAgentDb({
 
     return true
   },
+})
+useObservability({
+  logEvent: (_level, event, properties) => {
+    logged.push({ event, properties })
+  },
+  logError: () => {},
 })
 useArchiveCleanup({ cleanUpArchived: async () => {} })
 useConversationChatRoute({
@@ -104,4 +112,20 @@ test('a Task, or a Bot to its own Task, is sent as before, with no Bot DM', asyn
   expect(toTask).not.toHaveProperty('deprecated')
   expect(toParent).not.toHaveProperty('deprecated')
   expect(await dms()).toHaveLength(0)
+})
+
+test('a send to another Bot logs who sent it and as what, and a send to a Task logs nothing (#7440)', async () => {
+  logged.length = 0
+  await send('bot-a', 'bot-b', 'one')
+  await send('task', 'bot-b', 'two')
+  await send('bot-a', 'task', 'work')
+
+  expect(logged.map((line) => line.event)).toEqual([
+    'agent.thread.bot_to_bot',
+    'agent.thread.bot_to_bot',
+  ])
+  expect(logged.map((line) => line.properties)).toMatchObject([
+    { caller_kind: 'bot', caller_session_id: 'bot-a', target_session_id: 'bot-b' },
+    { caller_kind: 'task', caller_session_id: 'task', speaker_session_id: 'bot-a' },
+  ])
 })

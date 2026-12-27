@@ -175,6 +175,13 @@ enum AgentChatAPI {
         )
     }
 
+    /// `GET /agent/bot-faces` — the faces this team can pick, by name without `.svg`.
+    static func botFaces(token: String, teamId: String) async throws -> Set<String> {
+        struct Faces: Decodable { let faces: [String] }
+        let data = try await send("GET", "agent/bot-faces", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?)
+        return Set(try JSONDecoder().decode(Faces.self, from: data).faces)
+    }
+
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
     static func setBotInstructions(token: String, teamId: String, sessionId: String, instructions: String) async throws -> String {
         struct Body: Codable { let instructions: String }

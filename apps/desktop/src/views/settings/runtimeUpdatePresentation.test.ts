@@ -9,35 +9,17 @@ const base = {
   releaseUrl: 'https://github.com/zeabur/nuphos-runtime/releases/tag/v0.1.3',
 }
 
-test('only administrators of managed agents see an available update button', () => {
-  const update = { ...base, state: 'available' as const }
+test('an available update points to the host that runs the runtime', () => {
+  const view = runtimeUpdatePresentation({ ...base, state: 'available' as const }, true)
 
-  assert.equal(runtimeUpdatePresentation(update, true, true, true).showButton, true)
-  assert.equal(runtimeUpdatePresentation(update, true, false, true).showButton, false)
-  assert.match(runtimeUpdatePresentation(update, true, false, true).detail, /administrator/)
-  assert.equal(runtimeUpdatePresentation(update, false, false, true).showButton, false)
-  assert.match(runtimeUpdatePresentation(update, false, false, true).detail, /host/)
+  assert.match(view.detail, /host/)
+  assert.equal(view.version, '0.1.3')
 })
-test('queued and rolling updates disable repeated requests and describe the actual state', () => {
+test('queued and rolling updates describe the actual state', () => {
+  assert.match(runtimeUpdatePresentation({ ...base, state: 'waiting' }, false).detail, /Enable/)
   assert.equal(
-    runtimeUpdatePresentation({ ...base, state: 'waiting' }, true, true, true).pending,
-    true,
-  )
-  assert.match(
-    runtimeUpdatePresentation({ ...base, state: 'waiting' }, true, true, false).detail,
-    /Enable/,
-  )
-  assert.equal(
-    runtimeUpdatePresentation({ ...base, state: 'updating' }, true, true, true).button,
-    'Updating…',
-  )
-  assert.equal(
-    runtimeUpdatePresentation({ ...base, state: 'failed' }, true, true, true).button,
-    'Retry update',
-  )
-  assert.equal(
-    runtimeUpdatePresentation({ ...base, state: 'unknown' }, true, true, true).showButton,
-    false,
+    runtimeUpdatePresentation({ ...base, state: 'updating' }, true).title,
+    'Updating runtime…',
   )
 })
 

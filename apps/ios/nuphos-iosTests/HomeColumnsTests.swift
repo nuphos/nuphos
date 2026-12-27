@@ -26,21 +26,25 @@ enum HomeColumnsTests {
         let fixed = NavigationSplitViewVisibility.homeSidebar(stored, allowsToggle: false)
         fixed.wrappedValue = .detailOnly
         #expect(visibility == .all)
-        let folded = HomeSidebarLayout(isPhone: true, isRegularWidth: false, isPortrait: true, hasVerticalBar: false)
-        let regularPhone = HomeSidebarLayout(isPhone: true, isRegularWidth: false, isPortrait: true, hasVerticalBar: false)
-        let iPad = HomeSidebarLayout(isPhone: false, isRegularWidth: true, isPortrait: true, hasVerticalBar: false)
-        let portrait = HomeSidebarLayout(isPhone: true, isRegularWidth: true, isPortrait: true, hasVerticalBar: false)
-        let landscape = HomeSidebarLayout(isPhone: true, isRegularWidth: true, isPortrait: false, hasVerticalBar: true)
+        let folded = HomeSidebarLayout(isPhone: true, isRegularWidth: false, width: 466)
+        let regularPhone = HomeSidebarLayout(isPhone: true, isRegularWidth: false, width: 900)
+        let iPad = HomeSidebarLayout(isPhone: false, isRegularWidth: true, width: 768)
+        let narrow = HomeSidebarLayout(isPhone: true, isRegularWidth: true, width: 669)
+        let wideLayout = HomeSidebarLayout(isPhone: true, isRegularWidth: true, width: 951)
         #expect(folded == .standard && regularPhone == .standard && iPad == .standard)
-        #expect(portrait == .duoPortrait && landscape == .duoLandscape)
+        #expect(narrow == .drawer && wideLayout == .sideBySide)
+        #expect(HomeSidebarLayout(isPhone: true, isRegularWidth: true, width: 799) == .drawer)
+        #expect(HomeSidebarLayout(isPhone: true, isRegularWidth: true, width: 800) == .sideBySide)
+        #expect(!narrow.usesDrawer(hasConversation: true, desktopOpen: true))
+        #expect(!wideLayout.usesDrawer(hasConversation: true, desktopOpen: false))
 
         // Rotation re-applies the default for the destination while a chat stays open.
-        #expect(portrait.initialVisibility(hasConversation: true, desktopOpen: false) == .detailOnly)
-        #expect(landscape.initialVisibility(hasConversation: true, desktopOpen: false) == .all)
+        #expect(narrow.initialVisibility(hasConversation: true, desktopOpen: false) == .detailOnly)
+        #expect(wideLayout.initialVisibility(hasConversation: true, desktopOpen: false) == .all)
         // A workspace switch applies the same reset with or without a selected chat.
-        #expect(portrait.initialVisibility(hasConversation: false, desktopOpen: false) == .all)
-        #expect(portrait.initialVisibility(hasConversation: true, desktopOpen: false) == .detailOnly)
-        #expect(landscape.initialVisibility(hasConversation: true, desktopOpen: true) == .detailOnly)
+        #expect(narrow.initialVisibility(hasConversation: false, desktopOpen: false) == .all)
+        #expect(narrow.initialVisibility(hasConversation: true, desktopOpen: false) == .detailOnly)
+        #expect(wideLayout.initialVisibility(hasConversation: true, desktopOpen: true) == .detailOnly)
         print("Home columns passed")
     }
 }

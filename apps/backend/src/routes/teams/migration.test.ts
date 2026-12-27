@@ -5,7 +5,7 @@ import { errorHandler } from '@/lib/errors'
 
 import { registerTeamMigrationRoutes } from './migration'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 function app(
   role: TeamAuthVariables['teamRole'],
@@ -16,7 +16,7 @@ function app(
 
   routes.onError(errorHandler)
   routes.use('*', async (c, next) => {
-    c.set('teamId', '000000000000000000000001')
+    c.set('teamId', '000000000000000000000001' as VerifiedTeamId)
     c.set('teamRole', role)
     if (sessionId) c.set('sessionId', sessionId)
     if (cliToken) c.set('cliToken', cliToken)

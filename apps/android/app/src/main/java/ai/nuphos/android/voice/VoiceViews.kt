@@ -54,7 +54,8 @@ fun VoiceMic(enabled: Boolean, taskComposer: Boolean, onClick: () -> Unit) {
         colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
     ) {
         Icon(
-            if (taskComposer) painterResource(R.drawable.composer_lucide_mic) else rememberVectorPainter(Icons.Outlined.Mic),
+            // iOS draws Lucide `mic` in every composer (ChatComposerBar.swift:412).
+            painterResource(R.drawable.composer_lucide_mic),
             contentDescription = stringResource(R.string.shell_voice_input),
             modifier = Modifier.size(17.dp),
         )

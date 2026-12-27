@@ -68,7 +68,7 @@ Only clusters the sandbox can actually reach are included. A missing context usu
 
 - **The cluster has no public API server endpoint and is not enrolled as an on-prem cluster.** Nothing to fix from here — it is unreachable from the sandbox regardless of credentials. Tell the user, and mention that a private cluster can be enrolled by running the Nuphos relay agent in it.
 - **An `onprem/…` context exists but every command fails to connect.** Those clusters are reached through a pod the customer runs in their own cluster; if it is scaled to zero, evicted, or blocked by their egress rules, nothing here can route to them. Reconnects and brief restart windows are absorbed before you ever see an error, so a connection failure here means the pod is genuinely absent, not flapping. Say exactly that instead of retrying — it is theirs to fix.
-- **The account isn't enabled for this session**, or it is another member's personal connector. Ask the user to enable it, or the member who connected it to choose **Switch to shared connector** in Connectors.
+- **The account isn't enabled for this session**, or it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the user to enable it, or the member who connected it to choose **Switch to shared connector** in Connectors. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 - **The AKS cluster uses Entra ID (AAD) integration.** Those need the `kubelogin` binary, which the sandbox doesn't ship, so they are deliberately left out. AKS clusters with a local admin account do appear.
 
 Ask before guessing at a target — running kubectl against the wrong cluster is destructive.

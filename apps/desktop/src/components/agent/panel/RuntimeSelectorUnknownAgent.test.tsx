@@ -66,7 +66,7 @@ const windsail = {
   provider: 'windsail',
   label: 'Windsail on a test computer',
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   connection: 'paired',
   createdAt: '2026-11-24T00:00:00.000Z',
 } as unknown as RuntimeInstance

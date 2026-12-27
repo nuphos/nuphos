@@ -82,6 +82,6 @@ principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentity
 
 - 一開始讓角色／連接器保持**唯讀**，再依代理的需要逐步擴大權限。
 - 保留 AWS 的 **`sub` 條件**，它就是讓角色範圍限定在你團隊的關鍵。
-- 使用[成員允許清單](/zh-Hant/security/access-control)，限制哪些人可以使用敏感帳號。
+- 將敏感帳號保留為[個人連接器](/zh-Hant/security/access-control)，只有連接它的那位成員可以使用。
 - 透過[核准](/zh-Hant/use/approvals)檢視高風險的雲端變更；若要對代理能做的事設定硬性上限，請使用供應商的 IAM 權限。
 - 遇到[權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)時，請交由有權限的管理員處理，不要讓營運用的連接器擁有自行提升權限的能力。

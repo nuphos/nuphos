@@ -10,7 +10,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
 
 import type { NuphosTeamRole } from '@/lib/identity'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { AgentRun } from '@/routes/agent/types'
 import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-auth'
 
@@ -38,7 +38,7 @@ const { instructionsRoutes } = await import('@/routes/instructions')
 const app = new Hono<{ Variables: TeamAuthVariables & ConversationTeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID)
+  c.set('teamId', TEAM_ID as VerifiedTeamId)
   c.set('userId', currentUserId)
   c.set('teamRole', currentRole)
   if (conversationTurn !== null) {

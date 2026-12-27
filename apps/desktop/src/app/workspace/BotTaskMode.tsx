@@ -137,6 +137,9 @@ function BotTaskBody({
             autoFocusComposer
             pendingLocate={ws.auditChatLocate}
             onLocateConsumed={() => ws.setAuditChatLocate(null)}
+            // A new-Task prompt would move this panel off its Task, which closes it.
+            pendingPrompt={ws.pendingChatPrompt?.newChat ? null : ws.pendingChatPrompt}
+            onPromptConsumed={ws.consumeChatPrompt}
             onSessionChange={(nextId) => (nextId ? onSessionChange(nextId) : requestClose())}
             onOpenNuphosLink={ws.stableOpenNuphosLinkFromChat}
             onOpenAgentSettings={() => ws.openSettingsSection('workspace.computers')}

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
-import { BOT_AVATARS } from '../../lib/botAvatars'
+import { isBotAvatarFile } from '../../lib/botAvatars'
 import { queryKeys } from '../../lib/query/keys'
 
 import type { BotTemplate } from '../../api/bot-import-types'
@@ -10,9 +10,6 @@ import type { BotAvatarFile } from '../../lib/botAvatars'
 
 /** What a template card shows before a Bot is added, read from the nuphos/bot-templates catalog. */
 export type BotTemplateCard = Omit<BotTemplate, 'avatar'> & { avatar: BotAvatarFile }
-
-const builtInAvatar = (file: string): file is BotAvatarFile =>
-  (BOT_AVATARS as readonly string[]).includes(file)
 
 // `ipcRenderer.invoke` rejections arrive as
 // `Error invoking remote method 'agent:foo': Error: <message>`.
@@ -27,7 +24,7 @@ export const ipcErrorMessage = (cause: unknown, fallback: string) => {
   return message || fallback
 }
 
-/** The catalog, featured templates first. A template naming an avatar this app lacks is left out. */
+/** The catalog, featured templates first. A template whose avatar is no face file is left out. */
 export function useBotTemplates() {
   return useQuery({
     queryKey: queryKeys.botTemplates(),
@@ -35,7 +32,7 @@ export function useBotTemplates() {
       const templates = await api.agentListBotTemplates()
 
       return templates
-        .filter((template): template is BotTemplateCard => builtInAvatar(template.avatar))
+        .filter((template): template is BotTemplateCard => isBotAvatarFile(template.avatar))
         .sort((a, b) => Number(b.featured) - Number(a.featured))
     },
     staleTime: 60_000,

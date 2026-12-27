@@ -18,7 +18,7 @@ final class NewBotFailureUITests: XCTestCase {
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         responses["GET /teams/\(Self.team)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [[
             "id": "11111111-1111-4111-8111-111111111111", "provider": "claude-code", "label": "Preview Claude",
-            "status": "active", "kind": "managed",
+            "status": "active", "kind": "development",
         ]]]]
         responses["GET /agent/conversations?bots=true"] = Self.listing([])
         serve(chat: "chat-atlas", title: "Atlas")

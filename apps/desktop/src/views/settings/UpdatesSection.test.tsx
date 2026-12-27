@@ -134,3 +134,61 @@ test('a copy that cannot update itself says so beside Check for updates', async 
     container.remove()
   }
 })
+
+const SUBTITLE = 'Nuphos downloads updates in the background.'
+
+async function renderIn(next: unknown) {
+  state = next
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(async () => {
+    root.render(createElement(UpdatesSection))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  return {
+    container,
+    unmount: async () => {
+      await act(() => root.unmount())
+      container.remove()
+    },
+  }
+}
+
+test('from a read-only volume, only the move-to-Applications guidance shows', async () => {
+  for (const movable of [true, false]) {
+    const { container, unmount } = await renderIn({ kind: 'read-only', movable })
+
+    try {
+      assert.match(container.querySelector('[role="status"]')?.textContent ?? '', /Applications/)
+      assert.doesNotMatch(container.textContent ?? '', new RegExp(SUBTITLE))
+      assert.doesNotMatch(container.textContent ?? '', /Install updates automatically/)
+      assert.equal(container.querySelector('[role="switch"]'), null)
+    } finally {
+      await unmount()
+    }
+  }
+})
+
+test('outside a read-only volume, the subtitle and the auto-install toggle still show', async () => {
+  for (const next of [
+    { kind: 'idle' },
+    { kind: 'up-to-date' },
+    { kind: 'manual' },
+    { kind: 'error' },
+    { kind: 'ready', version: '2.0.0', installerUrl: null },
+  ]) {
+    const { container, unmount } = await renderIn(next)
+
+    try {
+      assert.match(container.textContent ?? '', new RegExp(SUBTITLE), next.kind)
+      assert.match(container.textContent ?? '', /Install updates automatically/, next.kind)
+      assert.notEqual(container.querySelector('[role="switch"]'), null, next.kind)
+    } finally {
+      await unmount()
+    }
+  }
+})

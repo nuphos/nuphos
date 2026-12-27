@@ -88,7 +88,7 @@ class RuntimeRemovalTest {
         val defaultCodex = local("codex", id = "local_u_mac_codex")
         val addedCodex = local("codex", id = "local_u_mac_codex_1", instanceId = "11111111-1111-4111-8111-111111111111")
         val blankInstance = local("claude-code", id = "local_u_mac_claude", instanceId = "   ")
-        val cloud = teamRuntime(kind = "managed")
+        val cloud = teamRuntime(kind = "external")
 
         assertEquals("codex", RuntimeRemoval.localRemovalId(defaultCodex))
         assertEquals("11111111-1111-4111-8111-111111111111", RuntimeRemoval.localRemovalId(addedCodex))
@@ -96,7 +96,7 @@ class RuntimeRemovalTest {
         assertNull(RuntimeRemoval.localRemovalId(cloud))
     }
 
-    @Test fun permissionGatingMatchesDesktopAndFailClosedAccess() {
+    @Test fun permissionGatingMatchesDesktop() {
         val runtime = local("codex", id = "r1", deviceId = "mac")
 
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = true)))
@@ -104,17 +104,16 @@ class RuntimeRemovalTest {
         // Offline computers are still removable (queued on backend with force=true).
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = false)))
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = false)))
-        // Use-only, missing access, and unlisted devices cannot remove.
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
+        // Everyone a listed computer is shared with removes its runtimes, as on Desktop (#7593); an unlisted one cannot.
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
         assertFalse(RuntimeRemoval.canRemove(runtime, device = null))
         // Already deleting runtimes are never removable.
         assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))
 
-        // Non-local runtimes (managed/external cloud and development) are never handled by RuntimeRemoval.
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device = null))
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device(access = "owner", online = true)))
+        // Non-local runtimes (external and development) are never handled by RuntimeRemoval.
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device(access = "owner", online = true)))
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("development"), device = null))
     }
 
@@ -122,7 +121,7 @@ class RuntimeRemovalTest {
         assertTrue(RuntimeRemoval.shouldForce(local("claude-code", online = false)))
         assertFalse(RuntimeRemoval.shouldForce(local("claude-code", online = true)))
         assertFalse(RuntimeRemoval.shouldForce(local("claude-code", online = null)))
-        assertFalse(RuntimeRemoval.shouldForce(teamRuntime("managed")))
+        assertFalse(RuntimeRemoval.shouldForce(teamRuntime("external")))
     }
 
     @Test fun confirmationCopyMatchesDesktopBranches() {
@@ -164,7 +163,6 @@ class RuntimeRemovalTest {
             RuntimeRemoval.description(boxClaude)!!.text(),
         )
 
-        assertNull(RuntimeRemoval.description(teamRuntime("managed")))
         assertNull(RuntimeRemoval.description(teamRuntime("external")))
     }
 

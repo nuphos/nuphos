@@ -44,11 +44,9 @@ describe('ingestSlackAttachments', () => {
     expect(result).toEqual({ note: '', parts: [] })
   })
 
-  // Slack omits url_private from the file object when the bot token lacks
-  // files:read — the workspace installed before that scope existed. The old
-  // early return made that indistinguishable from "no attachment", so the
-  // agent saw a message with no text and no explanation and could not even
-  // tell the user it had missed something.
+  // A Slack Connect event carries only a stub per file, and files.info (the
+  // double answers ok with no file) may still not give its url_private. The
+  // agent must still hear that it missed something.
   test('reports a failure when files were attached but none are fetchable', async () => {
     const result = await ingestSlackAttachments(
       withFiles([{ id: 'F1', name: 'spec.pdf', file_access: 'check_file_info' }]),

@@ -153,6 +153,7 @@
     <string name="shell_desktop">Bureau</string>
     <string name="shell_desktop_decode_failed">Impossible de décoder ce bureau. Réessayez pour établir une nouvelle connexion.</string>
     <string name="shell_desktop_failed">La connexion au bureau a échoué.</string>
+    <string name="shell_desktop_unreachable">Cet ordinateur ne répond pas. Il est peut-être hors ligne. Allumez-le ou reconnectez-le, puis réessayez.</string>
     <string name="shell_desktop_closed">Bureau fermé.</string>
     <string name="shell_desktop_hand_back">Rendre la main</string>
     <string name="shell_desktop_take_over">Prendre le contrôle</string>

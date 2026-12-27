@@ -37,17 +37,6 @@ fun teamRoleSummaryRes(role: String?): Int? = when (role) {
 @Composable
 fun teamRoleName(role: String?): String = stringResource(teamRoleNameRes(role))
 
-/** A role in a picker: its name, and under it what it may do. */
-@Composable
-fun RoleOption(role: String) {
-    Column(Modifier.widthIn(max = 280.dp).padding(vertical = 4.dp)) {
-        Text(teamRoleName(role), style = MaterialTheme.typography.bodyLarge)
-        teamRoleSummaryRes(role)?.let {
-            Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /**
  * The role in one line, with a link to the docs page that lists what each role can do; for the invite form and a
  * received invitation. Nothing for a role the app does not know.

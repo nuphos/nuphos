@@ -60,7 +60,7 @@ final class NewRuntimeUITests: XCTestCase {
         let app = computers()
         addRuntime(app, "macbook")
 
-        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"]
+        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot"]
         for provider in order {
             XCTAssertTrue(app.buttons["provider-\(provider)"].waitForExistence(timeout: 15),
                           "\(provider) is missing from the New runtime list")
@@ -79,9 +79,8 @@ final class NewRuntimeUITests: XCTestCase {
 
     func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {
         let app = computers()
-        // Robin's Mac is shared with `use` access, and its section is on screen beside
-        // this one, so its having no menu, where New runtime is, is a real absence.
-        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "Use access offers New runtime")
+        // Robin's Mac is shared with you, so it offers New runtime too (#7535).
+        XCTAssertTrue(app.buttons["actions-device:teammate-mac"].exists, "A computer shared with you offers no New runtime")
         addRuntime(app, "mac-mini")
         XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer you manage has no New runtime")
         let opencode = app.buttons["provider-opencode"]

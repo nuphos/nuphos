@@ -180,6 +180,40 @@ abstract class StagePhoneBundle : DefaultTask() {
     }
 }
 
+/**
+ * The desktop's WebRTC viewer (#7696): the Go package in ../rtcview, bound by gomobile into an AAR with
+ * every ABI. Needs Go; gomobile and gobind are the versions its go.mod pins, and the NDK is the newest
+ * under the SDK unless ANDROID_NDK_HOME names one.
+ */
+abstract class BindRtcView @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val source: DirectoryProperty
+    @get:Input abstract val sdk: Property<String>
+    @get:OutputFile abstract val aar: RegularFileProperty
+    @get:Internal abstract val tools: DirectoryProperty
+
+    @TaskAction
+    fun bind() {
+        val bin = tools.get().asFile.apply { mkdirs() }
+        val module = source.get().asFile
+        exec.exec { workingDir = module; commandLine("go", "build", "-o", bin.path, "golang.org/x/mobile/cmd/gomobile", "golang.org/x/mobile/cmd/gobind") }
+        exec.exec {
+            workingDir = module
+            environment("PATH", bin.path + File.pathSeparator + System.getenv("PATH"))
+            environment("ANDROID_HOME", sdk.get())
+            // -checklinkname=0: Pion's network interface listing links to a standard library internal.
+            commandLine(bin.resolve("gomobile").path, "bind", "-target=android", "-androidapi=33", "-javapkg=ai.nuphos.android",
+                "-trimpath", "-ldflags=-s -w -checklinkname=0", "-o", aar.get().asFile.path, ".")
+        }
+    }
+}
+
+val bindRtcView = tasks.register<BindRtcView>("bindRtcView") {
+    source.set(rootProject.layout.projectDirectory.dir("rtcview"))
+    sdk.set(androidComponents.sdkComponents.sdkDirectory.map { it.asFile.path })
+    aar.set(layout.buildDirectory.file("rtcview/rtcview.aar"))
+    tools.set(layout.buildDirectory.dir("rtcview/bin"))
+}
+
 if (runtimeExecutables) {
     androidComponents.onVariants { variant ->
         if (variant.buildType != "debug") {
@@ -209,6 +243,7 @@ if (runtimeExecutables) {
 }
 
 dependencies {
+    implementation(files(bindRtcView))
     if (runtimeOnDemand) implementation("com.google.android.play:feature-delivery:2.1.0")
     // Installs the baseline profile from the APK on first launch, and lets Macrobenchmark reset it.
     implementation(libs.androidx.profileinstaller)

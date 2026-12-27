@@ -3,6 +3,8 @@ package ai.nuphos.android.ui.chats
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.ui.components.AgentAvatar
+import ai.nuphos.android.ui.components.anchoredPopupWidth
+import ai.nuphos.android.ui.components.rememberAnchoredPopupPosition
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalDarkTheme
 import ai.nuphos.android.ui.theme.LocalMuted
@@ -31,7 +33,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -45,16 +46,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import ai.nuphos.android.ui.components.NuphosMenuItem
 
 /** Exact iOS `PinShelf.swift` & `AgentPage.swift` pinned-shelf geometry (points -> dp). */
 internal object PinShelfMetrics {
@@ -134,8 +132,8 @@ internal fun pinActionLabel(row: AgentConversation, pinned: Boolean): String = s
 
 @Composable
 internal fun PinAction(row: AgentConversation, pinned: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(pinActionLabel(row, pinned)) }, enabled = enabled,
-        leadingIcon = { Icon(painterResource(if (pinned) R.drawable.bot_pin_off else R.drawable.bot_pin), null) },
+    NuphosMenuItem(text = pinActionLabel(row, pinned), enabled = enabled,
+        leadingIcon = { Icon(painterResource(if (pinned) R.drawable.bot_pin_off else R.drawable.bot_pin), null, tint = it) },
         modifier = Modifier.testTag("pin-action:${row.sessionId}"), onClick = onClick)
 }
 
@@ -143,18 +141,7 @@ internal fun PinAction(row: AgentConversation, pinned: Boolean, enabled: Boolean
 @Composable
 internal fun BotPreviewMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     if (!expanded) return
-    val inset = with(LocalDensity.current) { 16.dp.roundToPx() }
-    val position = remember(inset) { object : PopupPositionProvider {
-        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
-            layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-            val x = (if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width)
-                .coerceIn(inset, (windowSize.width - popupContentSize.width - inset).coerceAtLeast(inset))
-            val y = (if (anchorBounds.bottom + popupContentSize.height <= windowSize.height - inset)
-                anchorBounds.bottom else anchorBounds.top - popupContentSize.height)
-                .coerceIn(inset, (windowSize.height - popupContentSize.height - inset).coerceAtLeast(inset))
-            return IntOffset(x, y)
-        }
-    } }
+    val position = rememberAnchoredPopupPosition()
     Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true)) {
         Surface(
@@ -164,7 +151,7 @@ internal fun BotPreviewMenu(expanded: Boolean, onDismissRequest: () -> Unit, con
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
         ) {
-            Column(Modifier.width(minOf(320.dp, (LocalConfiguration.current.screenWidthDp - 32).coerceAtLeast(1).dp))
+            Column(Modifier.width(anchoredPopupWidth(320.dp))
                 .verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = content)
         }
     }

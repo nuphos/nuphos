@@ -76,3 +76,11 @@ and opens the one with no runtime.
 
 `ThisIPhoneUITests` uses the same file, and a copy with no runtimes and no devices, to check
 the This iPhone rows with `-preview-this-iphone` and the page without them.
+
+# Read aloud fixture
+
+`read-aloud-responses.json` serves Tasks whose finished replies are in English
+(`read-en`), Chinese (`read-zh`), Japanese (`read-ja`) and over the 5,000-character
+limit (`read-long`), and a chat (`chat-release`) with agent posts in each language,
+the last two in English. `ReadAloudUITests` plays the English ones, which the
+simulator's default voice can read.

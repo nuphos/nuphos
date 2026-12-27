@@ -35,6 +35,7 @@ export const BIND_DIALOG_KEYS = [
   'posthog',
   'plaud',
   'monid',
+  'google-meet',
   'asana',
   'trello',
   'figma',
@@ -76,6 +77,7 @@ export type IntegrationPlatformRow = {
     | 'posthog'
     | 'plaud'
     | 'monid'
+    | 'google-meet'
     | 'grafana'
     | 'sonarqube'
     | 'discord'

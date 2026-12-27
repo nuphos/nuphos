@@ -45,6 +45,7 @@ export type AddIntegrationKey =
   | 'trello'
   | 'plaud'
   | 'monid'
+  | 'google-meet'
   | 'notion'
   | 'figma'
   | 'supabase'
@@ -115,6 +116,10 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
       'Web search, scraping, and data enrichment endpoints on your team’s included budget.',
     ),
   },
+  'google-meet': {
+    name: 'Google Meet',
+    description: t('Join live Google Meet calls with your Bots and auto-join from your calendar.'),
+  },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   supabase: { name: 'Supabase', description: t('Projects, tables, logs, SQL & Edge Functions.') },
@@ -157,6 +162,7 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   sonarqube: 'sonar',
   posthog: 'hogql product analytics',
   plaud: 'meeting notes recordings transcripts notepin',
+  'google-meet': 'meet video call conference transcript calendar auto join recall',
   figma: 'design ui mockup prototype frames',
   supabase: 'postgres sql database',
   vercel: 'deploy hosting nextjs',

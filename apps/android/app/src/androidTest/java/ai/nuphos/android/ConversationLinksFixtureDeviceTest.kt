@@ -117,7 +117,7 @@ class ConversationLinksFixtureDeviceTest {
                 path == "/auth/social/login" -> "{}"
                 path.endsWith("/agent-runtimes/quota") -> """{"quotas":{}}"""
                 path.endsWith("/agent-runtimes") -> if (adaptiveHistory)
-                    """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                    """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                     else """{"runtimes":[]}"""
                 path == "/agent/conversations" -> if (adaptiveHistory)
                     """{"conversations":[{"sessionId":"fixture-chat","teamId":"$a","title":"Fixture first"},{"sessionId":"second-fixture-chat","teamId":"$a","title":"Fixture second"}],"nextCursor":null}"""

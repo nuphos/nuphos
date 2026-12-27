@@ -182,7 +182,7 @@ export function ChannelIntro({ faces, title }: { faces?: ChannelFace[]; title: s
 
 /**
  * The post the next one answers, floating just above the composer over the
- * chat's last lines, inset past the faces on both sides. Its tint sits on
+ * chat's last lines, aligned with the status banner. Its tint sits on
  * the sheet's own color, so the chat passing under it does not show through.
  * It names the post's author, then two lines of it. While it shows, the chat
  * keeps its height as bottom room (`data-composer-overlay`), so the newest post stays whole above it.
@@ -197,7 +197,7 @@ export function ReplyingBanner({
   return (
     <div
       data-composer-overlay=""
-      className="mx-[2.375rem] flex items-start gap-2 rounded-xl border-l-2 border-line-control py-1.5 pl-3 pr-1 text-xs leading-4 [background:linear-gradient(var(--color-state-hover),var(--color-state-hover)),rgb(var(--color-surface-sheet))]"
+      className="composer-banner composer-reply mx-4 flex items-start gap-2 border border-b-0 border-line-control pl-3 pr-1 text-xs leading-4 [background:linear-gradient(var(--color-state-hover),var(--color-state-hover)),rgb(var(--color-surface-sheet))]"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 font-medium text-secondary">

@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { upsertConversationShell } from '@/lib/agent/db/conversations'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { closeDb, connectDb } from '@/lib/db'
+import { signIn } from '@/lib/test/sign-in'
 import { startChoice } from '@/routes/mcp/ask-pick'
 
 import { queueWebhookEvents, teamWebhooks, webhookDeliveries } from './store'
@@ -30,7 +32,8 @@ const hook = async (enabled = true, team = teamId) => {
 
   return _id.toHexString()
 }
-const start = (webhook_id: string) => startChoice({ webhook_id }, null, teamId, userId)
+const me = signIn(userId)
+const start = (webhook_id: string) => startChoice({ webhook_id }, null, teamId, me)
 const session = async (webhookId?: string, parentSessionId?: string) => {
   const sessionId = randomUUID()
 
@@ -51,7 +54,9 @@ const session = async (webhookId?: string, parentSessionId?: string) => {
 const queued = async (sessionId: string, tries = 100) => {
   queueWebhookEvents(sessionId)
   for (let i = 0; i < tries; i++) {
-    const rows = await webhookDeliveries().find({ sessionId }).toArray()
+    const rows = await webhookDeliveries()
+      .find({ sessionId, hint: { $ne: 'session.started' } })
+      .toArray()
 
     if (rows.length)
       return rows.map((row) => row.webhookId.toHexString()).sort((x, y) => x.localeCompare(y))
@@ -78,7 +83,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
   })
 
   test('nuphos_ask takes only an enabled webhook of the same team, for a new session', async () => {
-    expect(await start(a)).toEqual({ fullAccess: true, webhookId: a })
+    expect(await start(a)).toEqual({ mode: fullAccessFrom(me), webhookId: a })
     for (const id of [
       'not-an-id',
       new ObjectId().toHexString(),
@@ -87,7 +92,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
     ])
       expect(await start(id)).toHaveProperty('refused')
 
-    expect(await startChoice({ webhook_id: a }, {} as never, teamId, userId)).toEqual({
+    expect(await startChoice({ webhook_id: a }, {} as never, teamId, me)).toEqual({
       refused: 'webhook_id applies to a new session only.',
     })
   })
@@ -117,6 +122,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
     expect(await queued(await session(undefined, bot), 30)).toEqual([])
     expect(await queued(botWithHook)).toEqual([a])
     expect(await queued(await session(undefined, own))).toEqual([a])
+  })
+
+  // #7733: the session started for an endpoint announces its start there, once, and no other does.
+  test('only a session created with a webhook announces its start', async () => {
+    // Queued in the background, so give it time before reading none.
+    const started = async (sessionId: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      return webhookDeliveries().find({ sessionId, hint: 'session.started' }).toArray()
+    }
+    const own = await session(a)
+    const rows = await started(own)
+
+    expect(rows.map((row) => row.webhookId.toHexString())).toEqual([a])
+    expect(await started(await session(undefined, own))).toEqual([])
+    expect(await started(await session())).toEqual([])
   })
 
   // #4928: no team-wide fan-out; a session nobody started for an endpoint reports nowhere.

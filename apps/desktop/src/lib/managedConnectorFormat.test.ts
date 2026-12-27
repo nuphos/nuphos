@@ -8,12 +8,14 @@ import {
 import { CATALOG } from '../views/addIntegrationCatalog.ts'
 
 import {
+  formatManagedMinutes,
   formatManagedResetDate,
   formatManagedUsd,
   managedCatalogProps,
   managedCatalogSummary,
   managedPickerSublabel,
   managedUsageBreakdown,
+  meetingUsageBreakdown,
 } from './managedConnectorFormat.ts'
 
 const USAGE = {
@@ -166,6 +168,81 @@ test('managedCatalogProps surfaces own Vault Monid keys cleanly across managed s
   assert.equal(withNotConfigured?.badge, undefined)
   assert.equal(withNotConfigured?.connectedSummary?.attention, false)
   assert.equal(withNotConfigured?.connectedSummary?.text, '2 Vault keys')
+})
+
+test('Google Meet is in Communication and searchable by "meet"', () => {
+  const comm = CATALOG.find((category) => category.id === 'messaging')
+  const meet = comm?.items.find((item) => item.key === 'google-meet')
+
+  assert.ok(meet)
+  assert.equal(meet.name, 'Google Meet')
+  assert.ok(meet.haystack.includes('meet'))
+})
+
+test('Google Meet catalog summary and usage breakdown cover uncapped, capped, exhausted, and unconfigured', () => {
+  const resetsAt = '2027-01-01T00:00:00.000Z'
+  const uncapped = managedCatalogSummary(
+    {
+      id: 'google-meet',
+      name: 'Google Meet',
+      status: 'included',
+      meetingUsage: { period: '2026-12', usedMinutes: 42, resetsAt },
+    },
+    'en-US',
+  )
+
+  assert.deepEqual(uncapped, {
+    text: 'No API key needed · 42 min used this month',
+    attention: false,
+    pill: 'Included',
+  })
+
+  const capped = managedCatalogSummary(
+    {
+      id: 'google-meet',
+      name: 'Google Meet',
+      status: 'included',
+      meetingUsage: { period: '2026-12', usedMinutes: 42, includedMinutes: 300, resetsAt },
+    },
+    'en-US',
+  )
+
+  assert.deepEqual(capped, {
+    text: 'No API key needed · 42 of 300 min used',
+    attention: false,
+    pill: 'Included',
+  })
+
+  const exhausted = managedCatalogSummary(
+    {
+      id: 'google-meet',
+      name: 'Google Meet',
+      status: 'exhausted',
+      meetingUsage: { period: '2026-12', usedMinutes: 300, includedMinutes: 300, resetsAt },
+    },
+    'en-US',
+  )
+
+  assert.deepEqual(exhausted, {
+    text: 'Monthly limit reached · Resets Jan 1',
+    attention: true,
+    pill: 'Included',
+  })
+
+  assert.equal(
+    managedCatalogSummary({ id: 'google-meet', name: 'Google Meet', status: 'not_configured' }),
+    null,
+  )
+  assert.deepEqual(meetingUsageBreakdown({ period: '2026-12', usedMinutes: 42, resetsAt }), {
+    capped: false,
+    usedPct: 0,
+    remainingMinutes: 0,
+  })
+  assert.deepEqual(
+    meetingUsageBreakdown({ period: '2026-12', usedMinutes: 60, includedMinutes: 300, resetsAt }),
+    { capped: true, usedPct: 20, remainingMinutes: 240 },
+  )
+  assert.equal(formatManagedMinutes(1200, 'en-US'), '1,200')
 })
 
 test('buildMonidIntegrationCredentialSections formats single and multiple Vault connections', () => {

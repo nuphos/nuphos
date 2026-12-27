@@ -2,6 +2,7 @@ package ai.nuphos.android
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,6 +21,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AiAccess
+import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.data.TokenStore
+import ai.nuphos.android.ui.LocalAuthSession
+import android.content.Context
+import android.content.ContextWrapper
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -62,6 +68,10 @@ class MobileOnboardingReleaseDeviceTest {
     @Volatile private var boxState = "running"
     @Volatile private var applied = APPLIED
     @Volatile private var devicePolls = 0
+    /** How many reads of the face list fail before it is answered, the faces it lists, and how the face change is answered. */
+    @Volatile private var facesFailures = 0
+    @Volatile private var facesListed = PICKABLE
+    @Volatile private var avatarStatus = 200
     private lateinit var server: ServerSocket
     private lateinit var origin: String
     private var launch by mutableIntStateOf(0)
@@ -134,11 +144,15 @@ class MobileOnboardingReleaseDeviceTest {
         // The Box is listed first while it starts, then with OpenCode on it.
         "GET agent/devices" -> 200 to (++devicePolls).let { poll ->
             val state = if (boxState == "running" && poll == 1) "starting" else boxState
-            """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"box":{"state":"$state"}}]}"""
+            """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"access":"owner","box":{"state":"$state"}}]}"""
         }
         "GET teams/$NEW_TEAM/agent-runtimes" -> 200 to (if (boxState == "running" && devicePolls >= 2)
-            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}}]}"""
+            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}}]}"""
         else """{"runtimes":[]}""")
+        // The faces this workspace can pick: a few of the bundled ones, and never the seasonal one that is closed.
+        "GET agent/bot-faces" -> if (facesFailures-- > 0) 500 to """{"error":"fixture"}"""
+            else 200 to facesListed.joinToString(",", "{\"faces\":[", "]}") { "\"$it\"" }
+        "PATCH agent/conversations/bot-1/avatar" -> avatarStatus to (if (avatarStatus == 200) "{}" else """{"error":"That avatar is not available"}""")
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
         "POST agent/bot-imports/batch-1/apply" -> 200 to applied
         "PATCH agent/conversations/bot-1/title" -> 200 to """{"title":"Ada"}"""
@@ -163,8 +177,15 @@ class MobileOnboardingReleaseDeviceTest {
 
     private fun show(user: NuphosUser, token: String) {
         account = user to token
+        // The Connect AI step reads the signed-in session, as the app provides it.
+        val auth = AuthSession(app.applicationContext as NuphosApplication, TokenStore(object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("release_fixture_$name", mode)
+        }))
+        compose.runOnUiThread { auth.adoptSynthetic(token, user) }
         compose.setContent {
             NuphosTheme {
+              CompositionLocalProvider(LocalAuthSession provides auth) {
                 key(launch) {
                     account?.let { (shownUser, shownToken) ->
                         MobileOnboardingEntry(shownUser, shownToken, currentToken = { account?.second }, onSignOut = {}) { chat ->
@@ -173,6 +194,7 @@ class MobileOnboardingReleaseDeviceTest {
                         }
                     }
                 }
+              }
             }
         }
     }
@@ -280,6 +302,9 @@ class MobileOnboardingReleaseDeviceTest {
         // The play takes about fourteen seconds; the computer is polled meanwhile.
         compose.waitUntil(60_000) { enabledButton(app.getString(R.string.onboarding_continue)) }
         compose.onNodeWithTag("onboarding.next").performClick()
+        // The Box already has a signed-in runtime, so the required AI step shows it as connected.
+        compose.waitUntil(30_000) { count("onboarding.ai.continue") > 0 }
+        compose.onNodeWithTag("onboarding.ai.continue").performClick()
         compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
         compose.onNodeWithTag("onboarding.claim.name").performClick().performTextInput("Ada")
     }
@@ -298,6 +323,7 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals(listOf(
             "GET teams",
             "POST teams",
+            "GET agent/bot-faces",
             "POST agent/bot-imports/preview",
             "POST agent/bot-imports/batch-1/apply",
             "PATCH agent/conversations/bot-1/title",
@@ -307,7 +333,7 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals("My workspace", JSONObject(sent.getValue("POST teams").second).getString("name"))
         for (route in listOf("POST agent/bot-imports/preview", "POST agent/bot-imports/batch-1/apply")) {
             val query = sent.getValue(route).first
-            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-opencode", "agentRuntime=opencode")) assertTrue("$route lacks $item: $query", item in query)
+            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-codex", "agentRuntime=codex")) assertTrue("$route lacks $item: $query", item in query)
         }
         assertTrue(sent.getValue("POST agent/bot-imports/preview").second.startsWith("<zip "))
         // Apply starts the Bot's first turn, which introduces it by the previewed name (#7009).
@@ -320,7 +346,42 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals(0, selection.getJSONArray("chatKeys").length())
         assertFalse(selection.getBoolean("enableSchedules"))
         assertEquals("Ada", JSONObject(sent.getValue("PATCH agent/conversations/bot-1/title").second).getString("title"))
-        assertTrue(JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar").isNotBlank())
+        val avatar = JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar")
+        assertTrue("the Bot wears $avatar, a face this workspace can't pick", avatar.removeSuffix(".svg") in PICKABLE)
+    }
+
+    /** Claimed, named and created: true once the Bot's chat opens, false if the page shows an error first. */
+    private fun createdBotOpens(): Boolean {
+        claimAndName()
+        compose.onNodeWithTag("onboarding.next").performClick()
+        return waitFor(never = { count("onboarding.claim.error") > 0 }, shown = ::botShown)
+    }
+
+    @Test fun aFaceTheBackendRefusesStillOpensTheBotsChat() {
+        avatarStatus = 400
+        assertTrue("a refused face failed the import the Bot was already made by: $requests", createdBotOpens())
+        assertEquals("the Bot was imported again", 1, requests.count { it == "POST agent/bot-imports/batch-1/apply" })
+    }
+
+    @Test fun aFaceListReadOnRetryIsTheOneTheBotWears() {
+        facesFailures = 1
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertEquals("the face list was not read again: $requests", 2, requests.count { it == "GET agent/bot-faces" })
+        val avatar = JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar")
+        assertTrue("the Bot wears $avatar, a face this workspace can't pick", avatar in PICKABLE)
+    }
+
+    @Test fun aFaceListThatCannotBeReadGivesTheBotNoFace() {
+        facesFailures = Int.MAX_VALUE
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertFalse("a face was sent with no list to check it against: $requests", "PATCH agent/conversations/bot-1/avatar" in requests)
+        assertEquals("the face list was not read three times: $requests", 3, requests.count { it == "GET agent/bot-faces" })
+    }
+
+    @Test fun aWorkspaceThatCanPickNoFaceGivesTheBotNone() {
+        facesListed = emptyList()
+        assertTrue("the Bot's chat did not open: $requests", createdBotOpens())
+        assertFalse("a face was sent though the workspace can pick none: $requests", "PATCH agent/conversations/bot-1/avatar" in requests)
     }
 
     @Test fun aBoxThatFailsSaysSoAndSkipCreatesNoBot() {
@@ -382,6 +443,8 @@ class MobileOnboardingReleaseDeviceTest {
 
     private companion object {
         const val NEW_TEAM = "6650c0ffee0000000000000b"
+        /** Two of the bundled faces, so a face drawn from every bundled one would almost never be among them. */
+        val PICKABLE = listOf("07-ada", "29-amelia-earhart")
         const val APPLIED = """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"applied","privateChatId":"channel-1"}]}"""
     }
 }

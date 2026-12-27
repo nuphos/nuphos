@@ -4,4 +4,9 @@ export const monidApi = {
     window.api.atlasBindMonidIntegration(teamId, label, vaultItemName),
   atlasUnbindMonidIntegration: (teamId: string, integrationId: string) =>
     window.api.atlasUnbindMonidIntegration(teamId, integrationId),
+  atlasGetGoogleMeetAutoJoin: (teamId: string) => window.api.atlasGetGoogleMeetAutoJoin(teamId),
+  atlasUpdateGoogleMeetAutoJoin: (
+    teamId: string,
+    body: { enabled: boolean; botSessionId?: string | null; credentialId?: string | null },
+  ) => window.api.atlasUpdateGoogleMeetAutoJoin(teamId, body),
 }

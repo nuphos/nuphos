@@ -10,6 +10,11 @@ const throttled = [
   new OpenAbRpcError('The model provider refused the request (status 429 Too Many Requests)'),
   new Error('wrapped', { cause: new Error('rate_limit_error: slow down') }),
   new Error('overloaded_error'),
+  new OpenAbRpcError('Internal error: turn failed: 429: {"type":"GoUsageLimitError"}', -32603),
+  new OpenAbRpcError(
+    'Internal error: The model provider refused the request: 429: {"code":"insufficient_quota"}',
+    -32603,
+  ),
 ]
 // Not the model provider's throttle: ours, another integration's, or an internal fault.
 const faults = [

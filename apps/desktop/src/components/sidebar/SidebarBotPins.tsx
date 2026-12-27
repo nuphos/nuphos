@@ -6,7 +6,7 @@ import { SESSION_DRAG_TYPE } from '../../app/workspace/splitLayout'
 import { t } from '../../i18n'
 
 import { BOT_PIN_DRAG_TYPE } from './bot-pin-drag'
-import { bubbled, bubbleSpan, LANE, previewPinOrder } from './bot-pin-order'
+import { bubbled, bubbleSpan, GAP, LANE, previewPinOrder } from './bot-pin-order'
 import { BotPinFace } from './BotPinFace'
 import { PinBubble } from './PinBubble'
 import { setRowDragImage } from './rowDragImage'
@@ -82,6 +82,8 @@ export function SidebarBotPins({
   const displayPins = previewPinOrder(pins, draggedBot, preview)
   const columns = Math.max(1, Math.min(displayPins.length, availableColumns))
   const rows = Math.max(1, Math.ceil(displayPins.length / columns))
+  // The shelf has room for availableColumns; fewer pins leave half the rest free on each side.
+  const margin = (Math.max(availableColumns, columns) - columns) * ((cellWidth + GAP) / 2)
   const faceSize = Math.min(66, cellWidth - 10)
   const cellHeight = Math.max(cellWidth, faceSize + 60) + LANE - 8
   const faces = displayPins.map((pin): PinFace =>
@@ -195,8 +197,9 @@ export function SidebarBotPins({
                 {bubbled(bot) && (
                   <PinBubble
                     bot={bot}
-                    span={bubbleSpan(faces, i, columns, cellWidth)}
+                    span={bubbleSpan(faces, i, columns, cellWidth, margin)}
                     cellWidth={cellWidth}
+                    faceSize={faceSize}
                   />
                 )}
                 <span className="line-clamp-2 w-full shrink-0 break-words px-1 text-center text-[12px] leading-4 text-secondary">

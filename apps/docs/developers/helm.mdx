@@ -764,9 +764,10 @@ Back up these, in order of importance:
   your own MongoDB, use its backups.
 
 - **The chart's Secret** (`nuphos-secrets`, or your `existingSecret`) and your
-  connectors Secret. Without the JWT secret everyone must sign in again, and
-  without the encryption keys every connector must be connected again. Keep a
-  copy somewhere safe outside the cluster.
+  connectors Secret. Without the JWT secret, MCP clients must be authorized
+  again and any email sign-in code still waiting stops working (signed-in
+  sessions are unaffected), and without the encryption keys every connector must
+  be connected again. Keep a copy somewhere safe outside the cluster.
 - **File storage.** Copy the buckets with any S3 tool, or snapshot the RustFS
   volume.
 - **Valkey** needs no backup for schedules: the backend recreates them when it

@@ -1,14 +1,17 @@
-import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Download, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../api'
+import { downloadArtifact } from '../components/agent/artifacts/artifactActions'
 import { AppAlertDialog } from '../components/ui/alert-dialog'
 import { Button } from '../components/ui/button'
 import { IconButton } from '../components/ui/icon-button'
 import { InlineRename } from '../components/ui/inline-rename'
+import { toast } from '../components/ui/toast'
 import { useTheme } from '../hooks/useTheme'
 import { t } from '../i18n'
 
+import { teamBoardExportVersion } from './teamBoardExport'
 import { TeamBoardFrame } from './TeamBoardFrame'
 import { isBoardMissing, isBoardUnavailable, useTeamBoard } from './useTeamBoards'
 
@@ -28,6 +31,7 @@ export function TeamBoardView({
   const { board, items } = useTeamBoard(teamId, boardId)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const value = board.data
 
   if (!value || isBoardUnavailable(board.error)) {
@@ -55,6 +59,23 @@ export function TeamBoardView({
     )
   }
 
+  const exportBoard = async () => {
+    setExporting(true)
+    try {
+      // Read again: what is on screen can trail the last write until the next push or poll.
+      const [current, saved] = await Promise.all([
+        api.teamBoardGet(teamId, boardId),
+        api.teamBoardItems(teamId, boardId),
+      ])
+
+      await downloadArtifact(teamBoardExportVersion(current, saved, theme))
+    } catch (error) {
+      toast.apiError(t('Could not prepare the download'), error)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The workspace panel toggle sits over this row's right end. */}
@@ -76,6 +97,13 @@ export function TeamBoardView({
           icon={<RefreshCw />}
           size="sm"
           onClick={() => void Promise.all([board.refetch(), items.refetch()])}
+        />
+        <IconButton
+          label={t('Export')}
+          icon={<Download />}
+          size="sm"
+          disabled={exporting}
+          onClick={() => void exportBoard()}
         />
         {canEdit && (
           <IconButton

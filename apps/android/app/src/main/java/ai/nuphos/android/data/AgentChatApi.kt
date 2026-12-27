@@ -277,17 +277,17 @@ object AgentChatApi {
 
     /**
      * Who signs this agent in when the viewer can't, as the backend decides: a
-     * computer's agent those who manage that computer, a team's agent an
-     * administrator. Null when the viewer can sign it in themselves. The computer is
-     * read as the Runtimes page reads it, from [devices] (null until read): one not
-     * listed yet, the viewer does not manage.
+     * computer's agent anyone the computer is listed for (its owner and everyone it is
+     * shared with), a team's agent an administrator. Null when the viewer can sign it
+     * in themselves. The computer is read as the Runtimes page reads it, from [devices]
+     * (null until read): one not listed yet, the viewer may not sign in.
      */
     fun signInAsk(runtimeId: String?, runtimes: List<AgentRuntime>?, devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? {
         if (runtimeId == null) return null
         if (runtimeId.startsWith("local_")) {
             val deviceId = runtimes?.firstOrNull { it.id == runtimeId }?.local?.deviceId
-            val manages = devices?.firstOrNull { it.id == deviceId }?.canManage == true
-            return if (manages) null else Words(R.string.convtext_ask_owner)
+            val listed = devices?.any { it.id == deviceId } == true
+            return if (listed) null else Words(R.string.convtext_ask_owner)
         }
         return if (isAdministrator) null else Words(R.string.convtext_ask_admin)
     }

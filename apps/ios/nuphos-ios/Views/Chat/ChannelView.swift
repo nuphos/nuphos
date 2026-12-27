@@ -1,3 +1,4 @@
+import MarkdownView
 import SwiftUI
 
 /// A chat: people and agents talking, as the desktop's `ChannelPane` shows it.
@@ -59,7 +60,7 @@ struct ChannelView: View {
               let runtimeId = botSession?.runtimeId,
               let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
         return store.agentDevices.first {
-            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "")
         }
     }
 
@@ -138,7 +139,7 @@ struct ChannelView: View {
         .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
             let row = store.bots.first { $0.sessionId == bot.sessionId }
             EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
-                         instructions: row?.instructions) { name, face, text in
+                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() }) { name, face, text in
                 try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
             }
         }
@@ -216,18 +217,18 @@ struct ChannelView: View {
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
-    /// has seen their runtimes. A turn about anything else, such as a direct
+    /// has seen their runtimes, or as the chat's listing says for an agent whose
+    /// runtime it cannot read. A turn about anything else, such as a direct
     /// message in the agent's own conversation, shows no line here.
-    /// Seen from the conversation list's poll, not this chat's, so it only
+    /// Mostly seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
     /// turn shows above the line: the agent is still working. A turn held on a
     /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
-        channel.agents.filter { agent in
-            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
-            return observation.typing(in: channel.channelId) && !observation.holdsRequest
+        channel.agents.filter {
+            $0.working(in: channel.channelId, own: store.observations.value(team: channel.teamId, session: $0.sessionId))
         }
     }
 
@@ -245,7 +246,7 @@ struct ChannelView: View {
         }
             .sheet(isPresented: Binding(get: { sizeClass != .regular && shownBot != nil }, set: { if !$0 { shownBot = nil } })) {
                 if let shownBot {
-                    details(of: shownBot).presentationDetents([.large]).presentationDragIndicator(.visible)
+                    details(of: shownBot).presentationDetents([.large])
                 }
             }
             .navigationTitle(channel.title)
@@ -339,6 +340,21 @@ struct ChannelView: View {
                 guard let failure else { return }
                 channel.notice = failure
                 channel.reactions.failure = nil
+            }
+            .overlay(alignment: .top) {
+                if ReadAloud.shared.state != .idle, ReadAloud.shared.sessionId == channel.channelId {
+                    ReadAloudBar(reader: ReadAloud.shared)
+                } else if let notice = ReadAloud.shared.notice(in: channel.channelId) {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("read-aloud.notice")
+                        .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.clearNotice(notice, in: channel.channelId) }
+                }
             }
             .overlay(alignment: .top) {
                 if let notice = channel.notice {
@@ -487,6 +503,8 @@ struct ChannelView: View {
             botId: botId
         )
         liveCall = session
+        // The call takes the audio session; a reply read aloud stops first.
+        ReadAloud.shared.stop()
         session.start(precheckedSubscribed: voiceUsage?.subscribed)
     }
 
@@ -596,7 +614,8 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction,
+                       topInset: ReadAloud.shared.capsuleInset(in: channel.channelId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)
@@ -835,6 +854,9 @@ private struct ChannelPostRow: View {
 
     @State private var selectionRequest = 0
     @State private var pickingReaction = false
+    @State private var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// The tapped chip's file, until the card above the text opens it.
+    @State private var openingRef: AttachmentRefs.Ref?
 
     private static let avatar: CGFloat = 20
 
@@ -860,8 +882,11 @@ private struct ChannelPostRow: View {
     }
 
     var body: some View {
+        // Read here, not in the menu, so the row redraws and its menu offers
+        // Stop reading while this post is read.
+        let reading = reader.isReading(post.id)
         HStack(spacing: 0) {
-            if mine { Spacer(minLength: 48) }
+            if mine, !hasTable { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                 VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                     if first, !mine { header }
@@ -869,9 +894,13 @@ private struct ChannelPostRow: View {
                         TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
                                      names: post.uploads.flatMap { $0.files.map(\.fileName) },
                                      files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                            .referencing(AttachmentReferences(refs: attachments, groups: 0..<post.uploads.count,
+                                                              referenced: attachments.referenced(in: post.text),
+                                                              opening: $openingRef) { thumbnails[$0] = $1 },
+                                         sizes: post.uploads.reduce(into: [:]) { $0.merge($1.sizes) { first, _ in first } })
                     }
                     if let upload { localAttachments(upload.attachments) }
-                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if !post.text.isEmpty || post.replyTo != nil { message }
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
@@ -889,6 +918,13 @@ private struct ChannelPostRow: View {
                     if canReact {
                         DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
                     }
+                    if canReadAloud {
+                        if reading {
+                            DesignButton("Stop reading", image: "lucide-square") { reader.stop() }
+                        } else {
+                            DesignButton("Read aloud", image: "lucide-volume-2") { readAloud() }
+                        }
+                    }
                     #if canImport(UIKit)
                     if !post.text.isEmpty {
                         DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
@@ -899,7 +935,7 @@ private struct ChannelPostRow: View {
                 MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
                                      onAdd: canReact ? { pickingReaction = true } : nil)
             }
-            if !mine { Spacer(minLength: 48) }
+            if !mine, !hasTable { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .sheet(isPresented: $pickingReaction) {
@@ -909,8 +945,23 @@ private struct ChannelPostRow: View {
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
             if canReact { Button("Add reaction") { pickingReaction = true } }
+            if canReadAloud { Button(reading ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
+    }
+
+    private var reader: ReadAloud { ReadAloud.shared }
+
+    /// A Bot's stored post can be read aloud with the device's voice, from its
+    /// long-press menu (#6007).
+    private var canReadAloud: Bool { post.isAgent && !post.sending && !post.text.isEmpty }
+
+    private func readAloud() {
+        reader.read(SessionMention.named(post.text) { store.title(ofSession: $0) }, messageId: post.id, sessionId: channel.channelId)
+    }
+
+    private func toggleReadAloud() {
+        reader.isReading(post.id) ? reader.stop() : readAloud()
     }
 
     /// The post this one answers, at the top of its bubble; tapping it goes there.
@@ -964,16 +1015,68 @@ private struct ChannelPostRow: View {
         .padding(.horizontal, 4)
     }
 
-    private var bubble: some View {
+    private var attachments: AttachmentRefs {
+        AttachmentRefs(groups: post.uploads.map { $0.files.map(\.fileName) })
+    }
+
+    /// The words as shown, split around tables.
+    private var blocks: [MarkdownTables.Block] {
+        MarkdownTables.blocks(of: SessionMention.named(post.text) { store.title(ofSession: $0) })
+    }
+
+    private var hasTable: Bool {
+        post.text.contains("|") && blocks.contains { if case .table = $0 { return true }; return false }
+    }
+
+    /// The message's bubble. A table leaves it and takes the whole reading
+    /// width, with the words before and after it in bubbles of their own.
+    @ViewBuilder
+    private var message: some View {
+        if hasTable {
+            let blocks = blocks
+            let firstText = blocks.firstIndex { if case .text = $0 { return true }; return false }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
+                if let reply = post.replyTo, firstText != 0 { inset(bubble(reply: reply, text: nil)) }
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    switch block {
+                    case .text(let text):
+                        inset(bubble(reply: index == 0 ? post.replyTo : nil, text: text,
+                                     selectionRequest: index == firstText ? selectionRequest : 0))
+                    case .table(let text):
+                        markdown(text, theme: AssistantMarkdown.theme)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        } else {
+            bubble(reply: post.replyTo,
+                   text: post.text.isEmpty ? nil : SessionMention.named(post.text) { store.title(ofSession: $0) },
+                   selectionRequest: selectionRequest)
+        }
+    }
+
+    /// Keeps a bubble off the far edge where the row gives up its margin to a table.
+    private func inset(_ bubble: some View) -> some View {
+        bubble.padding(mine ? .leading : .trailing, 48)
+    }
+
+    private func markdown(_ text: String, theme: MarkdownTheme, selectionRequest: Int = 0) -> some View {
+        AssistantMarkdown(text: text, theme: theme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: { url in
+            if AttachmentRefs.Ref(url: url) != nil { openingRef = AttachmentRefs.Ref(url: url) } else { onLink(url) }
+        }, resolveTransfer: channel.transferGroup, chips: chips, attachments: post.uploads.isEmpty ? nil : attachments, thumbnails: thumbnails)
+    }
+
+    private func bubble(reply: ChannelReply?, text: String?, selectionRequest: Int = 0) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let reply = post.replyTo { quote(reply) }
-            if !post.text.isEmpty {
-                AssistantMarkdown(text: SessionMention.named(post.text) { store.title(ofSession: $0) }, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: onLink, resolveTransfer: channel.transferGroup, chips: chips)
+            if let reply { quote(reply) }
+            if let text {
+                markdown(text, theme: mine && !flashed ? AssistantMarkdown.sentBubbleTheme : AssistantMarkdown.bubbleTheme,
+                         selectionRequest: selectionRequest)
             }
         }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.brand.opacity(0.14) : Theme.sunken,
+            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.sentBubble : Theme.sunken,
                         in: UnevenRoundedRectangle(cornerRadii: .init(
                             topLeading: !mine && first ? 6 : 18, bottomLeading: 18,
                             bottomTrailing: 18, topTrailing: mine && first ? 6 : 18), style: .continuous))
@@ -1180,13 +1283,16 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { liveCall?.end(reason: .user) }
             }
-            .onChange(of: channelId) { _, _ in
+            .onChange(of: channelId) { old, _ in
+                ReadAloud.shared.stop(inSession: old)
                 liveCall?.end(reason: .user)
                 liveCall = nil
                 liveCallNotice = nil
             }
             .onDisappear {
                 liveCall?.end(reason: .user)
+                // Read aloud plays only while its chat is on screen.
+                ReadAloud.shared.stop(inSession: channelId)
             }
             .onChange(of: questionsCount) { _, _ in
                 liveCall?.notifyChannelChanged()

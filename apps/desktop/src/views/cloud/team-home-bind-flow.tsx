@@ -91,7 +91,6 @@ export const TeamHomeBindFlow = forwardRef<
     if (!slackBindRequested) return
     onSlackBindHandled?.()
   }, [slackBindRequested, onSlackBindHandled])
-  // Linear/Jira/Asana/Slack arrive with the aggregated connectors bundle,
   // Linear/Jira/Trello/Slack arrive with the aggregated connectors bundle,
   // threaded from App like every other provider — no local fetches here.
   // The "Add integration" marketplace modal. Prefer the URL-driven prop when the
@@ -150,6 +149,13 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'monid':
         onFocusConnector?.({ provider: 'monid', connectorId: 'monid', name: 'Monid' })
+        break
+      case 'google-meet':
+        onFocusConnector?.({
+          provider: 'google-meet',
+          connectorId: 'google-meet',
+          name: 'Google Meet',
+        })
         break
       case 'grafana':
         setBindGrafanaOpen(true)

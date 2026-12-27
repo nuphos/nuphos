@@ -10,14 +10,66 @@ import {
 import { CATALOG } from '../addIntegrationCatalog'
 
 import { ConnectorInfoHeader } from './ConnectorInfoPage'
+import { GoogleMeetInfoView } from './GoogleMeetDetail'
 import { McpServerEditorDialog } from './McpServerEditorDialog'
 import { MonidOwnKeysSection } from './MonidOwnKeysSection'
 import { MonidVaultBindDialog } from './MonidVaultBindDialog'
 import { useEscapeToExit } from './useEscapeToExit'
 
-import type { ManagedConnectorView, MonidIntegration } from '../../types'
+import type {
+  ManagedConnectorId,
+  ManagedConnectorView,
+  MonidIntegration,
+  MonidManagedConnectorView,
+  PersonalCredentialProvider,
+} from '../../types'
 
 export function ManagedConnectorInfoView({
+  teamId,
+  currentUserId,
+  provider = 'monid',
+  connector,
+  ownIntegrations = [],
+  onExit,
+  onConnectionsChanged,
+  onOpenPersonalConnector,
+  onOpenSettingsSection,
+}: {
+  teamId: string
+  currentUserId: string
+  provider?: ManagedConnectorId
+  connector?: ManagedConnectorView
+  ownIntegrations?: MonidIntegration[]
+  onExit?: () => void
+  onConnectionsChanged: () => void
+  onOpenPersonalConnector: (provider: PersonalCredentialProvider) => void
+  onOpenSettingsSection?: (section: string) => void
+}) {
+  if (provider === 'google-meet') {
+    return (
+      <GoogleMeetInfoView
+        teamId={teamId}
+        connector={connector?.id === 'google-meet' ? connector : undefined}
+        onExit={onExit}
+        onOpenCalendarConnector={() => onOpenPersonalConnector('google-calendar')}
+      />
+    )
+  }
+
+  return (
+    <MonidConnectorInfoView
+      teamId={teamId}
+      currentUserId={currentUserId}
+      connector={connector?.id === 'monid' ? connector : undefined}
+      ownIntegrations={ownIntegrations}
+      onExit={onExit}
+      onConnectionsChanged={onConnectionsChanged}
+      onOpenSettingsSection={onOpenSettingsSection}
+    />
+  )
+}
+
+function MonidConnectorInfoView({
   teamId,
   currentUserId,
   connector,
@@ -28,7 +80,7 @@ export function ManagedConnectorInfoView({
 }: {
   teamId: string
   currentUserId: string
-  connector?: ManagedConnectorView
+  connector?: MonidManagedConnectorView
   ownIntegrations?: MonidIntegration[]
   onExit?: () => void
   onConnectionsChanged: () => void
@@ -89,7 +141,7 @@ export function ManagedConnectorInfoView({
   )
 }
 
-function ManagedConnectorDetail({ connector }: { connector: ManagedConnectorView }) {
+function ManagedConnectorDetail({ connector }: { connector: MonidManagedConnectorView }) {
   const { status, usage } = connector
 
   if ((status === 'included' || status === 'exhausted') && usage) {

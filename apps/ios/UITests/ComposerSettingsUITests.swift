@@ -1,6 +1,6 @@
 import XCTest
 
-/// The composer's runtime, model, permissions, credentials and computers sit in one popover
+/// The composer's runtime, model, permissions, credentials and computers sit in one sheet
 /// behind one button, in place of a row of chips. Synthetic accounts only.
 final class ComposerSettingsUITests: XCTestCase {
     func testOneButtonOpensEverySetting() throws {
@@ -18,12 +18,9 @@ final class ComposerSettingsUITests: XCTestCase {
             XCTAssertTrue(app.buttons["composer.setting.\(row)"].waitForExistence(timeout: 5), "The settings have no \(row)")
         }
         XCTAssertTrue(app.staticTexts["Permissions"].exists, "The settings have no Permissions")
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Composer settings"
-        shot.lifetime = .keepAlways
-        add(shot)
+        capture("Composer settings")
 
-        // A row opens its picker once the popover has closed.
+        // A row pushes its picker within the same sheet.
         app.buttons["composer.setting.Computers"].tap()
         let computer = app.staticTexts["Demo MacBook"]
         XCTAssertTrue(computer.waitForExistence(timeout: 5), "Computers did not open its picker")
@@ -37,7 +34,44 @@ final class ComposerSettingsUITests: XCTestCase {
         XCTAssertTrue(row.label.hasSuffix("1"), "Computers does not count the picked computer: \(row.label)")
     }
 
-    private func launch() throws -> XCUIApplication {
+    func testNewTaskSettingsKeepAllRowsAndReturnToDraft() throws {
+        let app = try launch(newTask: true)
+        let create = app.buttons["New Task"]
+        XCTAssertTrue(create.waitForExistence(timeout: 15))
+        XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        create.tap()
+        let composer = app.textViews.firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        composer.tap()
+        composer.typeText("Draft")
+        capture("typing-draft")
+        app.buttons["Composer settings"].tap()
+        XCTAssertTrue(app.staticTexts["Effort"].waitForExistence(timeout: 10))
+        capture("task-settings")
+        for row in ["Runtime", "Model", "Credentials", "Computers"] {
+            let button = app.buttons["composer.setting.\(row)"]
+            XCTAssertTrue(button.isHittable, "Cannot reach \(row)")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame), "\(row) is clipped at \(button.frame)")
+        }
+        app.buttons["composer.setting.Model"].tap()
+        XCTAssertTrue(app.navigationBars["Model"].waitForExistence(timeout: 5))
+        capture("model-picker")
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: composer)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertEqual(composer.value as? String, "Draft")
+        capture("returned-draft")
+    }
+
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func launch(newTask: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -50,10 +84,21 @@ final class ComposerSettingsUITests: XCTestCase {
             "githubInstallations": [["installationId": "preview-github", "accountLogin": "preview-org"]],
             "devices": [["deviceId": "demo-macbook", "label": "Demo MacBook", "platform": "darwin"]],
         ]]]
+        if newTask {
+            let runtime = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/11111111-1111-4111-8111-111111111111"
+            responses[runtime + "/model-config"] = ["status": 200, "body": ["status": "ready", "options": [
+                ["id": "model", "kind": "model", "name": "Model", "currentValue": "demo",
+                 "options": [["value": "demo", "name": "Demo model"]]],
+                ["id": "effort", "kind": "effort", "name": "Effort", "currentValue": "high",
+                 "options": [["value": "high", "name": "High"]]],
+            ]]]
+        }
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-open-links",
-            "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/push-a"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
+        if !newTask {
+            app.launchArguments += ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/push-a"]
+        }
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         return app

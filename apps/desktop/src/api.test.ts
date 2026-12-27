@@ -112,6 +112,32 @@ test('decideErrorToast shows backend-authored business errors', () => {
   assert.deepEqual(shown, { action: 'show', description: 'Team not found' })
 })
 
+const invalidInput = (payload: Record<string, unknown>) =>
+  decideErrorToast(new Error(sentinel({ message: 'Invalid input', ...payload })))
+
+test('decideErrorToast names the fields a validation_error refused', () => {
+  const details = {
+    formErrors: [],
+    fieldErrors: {
+      url: ['localhost / .local hosts are not allowed'],
+      headers: ['Invalid header name', 'Invalid header name', 'Duplicate header'],
+    },
+  }
+
+  assert.deepEqual(invalidInput({ code: 'validation_error', details }), {
+    action: 'show',
+    description:
+      'Invalid input (url: localhost / .local hosts are not allowed; headers: Invalid header name, Duplicate header)',
+  })
+  // Nothing to name, or another error's `details`: the message stands alone.
+  for (const payload of [
+    { code: 'validation_error', details: {} },
+    { code: 'conflict', details },
+  ]) {
+    assert.deepEqual(invalidInput(payload), { action: 'show', description: 'Invalid input' })
+  }
+})
+
 test('decideErrorToast surfaces subscription_required (the agent 402 must be visible)', () => {
   const decision = decideErrorToast(
     new Error(sentinel({ message: 'Agent runs need a paid plan.', code: 'subscription_required' })),

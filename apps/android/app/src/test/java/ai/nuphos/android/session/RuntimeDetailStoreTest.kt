@@ -11,7 +11,7 @@ import java.io.IOException
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class RuntimeDetailStoreTest {
-    private val runtime = AgentRuntime("saved", "codex", "Saved", "active", "managed")
+    private val runtime = AgentRuntime("saved", "codex", "Saved", "active", "external")
     private class Transport(var saved: List<AgentRuntime>) : RuntimeTransport, RuntimeManagementTransport {
         var updates = 0; var removals = 0; var reads = 0
         var failure: Exception? = null; var held: CompletableDeferred<Unit>? = null

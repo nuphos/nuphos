@@ -20,6 +20,7 @@ import {
 import { issueSession } from '@/lib/identity/start-session'
 import { markVerified, requireRecentVerification } from '@/lib/identity/step-up'
 import { requireAuth } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
@@ -31,7 +32,9 @@ import type { Context } from 'hono'
  * and turning it on a recent sign-in, so a stolen session cannot lock the
  * owner out with an authenticator of its own.
  */
-export const authMfa = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/auth/mfa', new Hono<{ Variables: AuthVariables }>())
+
+export { router as authMfa }
 
 type Body = {
   code?: unknown
@@ -46,30 +49,30 @@ const body = async (c: Context) => ((await c.req.json().catch(() => null)) ?? {}
 /** A code, or a passkey's answer to the last challenge it was given. */
 const answer = (b: Body) => b.passkey ?? b.code
 
-authMfa.get('/', requireAuth, async (c) => c.json(await mfaStatus(c.get('userId'))))
+router.handle('auth.mfa.list', requireAuth, async (c) => c.json(await mfaStatus(c.get('userId'))))
 
-authMfa.post('/totp/setup', requireAuth, async (c) => {
+router.handle('auth.mfa.totp.setup.create', requireAuth, async (c) => {
   await requireRecentVerification(c.get('userId'), c.get('sessionId'), true)
 
   return c.json(await startTotpSetup(c.get('userId')))
 })
 
-authMfa.post('/totp/confirm', requireAuth, async (c) =>
+router.handle('auth.mfa.totp.confirm.create', requireAuth, async (c) =>
   c.json(await confirmTotpSetup(c.get('userId'), answer(await body(c)))),
 )
 
-authMfa.post('/recovery-codes', requireAuth, async (c) =>
+router.handle('auth.mfa.recoveryCodes.create', requireAuth, async (c) =>
   c.json(await regenerateRecoveryCodes(c.get('userId'), answer(await body(c)))),
 )
 
-authMfa.post('/disable', requireAuth, async (c) => {
+router.handle('auth.mfa.disable.create', requireAuth, async (c) => {
   await disableMfa(c.get('userId'), answer(await body(c)))
 
   return c.body(null, 204)
 })
 
 // Step-up: a current code makes this session recently verified again.
-authMfa.post('/reauth', requireAuth, async (c) => {
+router.handle('auth.mfa.reauth.create', requireAuth, async (c) => {
   const sessionId = c.get('sessionId')
 
   if (!sessionId) throw new AppError(403, 'session_required', 'Sign in again to continue')
@@ -81,7 +84,7 @@ authMfa.post('/reauth', requireAuth, async (c) => {
 
 // The second step of any sign-in that ended in `mfa_required`. Public, like
 // the sign-in it completes: the challenge token is the credential.
-authMfa.post('/verify', async (c) => {
+router.handle('auth.mfa.verify.create', async (c) => {
   const sent = await body(c)
   const { userId, viaWebsite } = await verifyMfaChallenge(sent.mfaToken, answer(sent))
   const user = await getNuphosUserById(userId)
@@ -92,30 +95,30 @@ authMfa.post('/verify', async (c) => {
 })
 
 // To finish a sign-in with a passkey: options bound to its challenge. Public, like /verify.
-authMfa.post('/verify/options', async (c) =>
+router.handle('auth.mfa.verify.options.create', async (c) =>
   c.json(await mfaChallengePasskeyOptions((await body(c)).mfaToken)),
 )
 
 // A passkey challenge for this session: step-up, turning off, new recovery codes.
-authMfa.post('/passkey-options', requireAuth, async (c) =>
+router.handle('auth.mfa.passkeyOptions.create', requireAuth, async (c) =>
   c.json(await sessionPasskeyOptions(c.get('userId'))),
 )
 
 // Adding a passkey is adding a second factor, so it takes a recent check.
-authMfa.post('/passkeys/options', requireAuth, async (c) => {
+router.handle('auth.mfa.passkeys.options.create', requireAuth, async (c) => {
   await requireRecentVerification(c.get('userId'), c.get('sessionId'))
 
   return c.json(await passkeyRegistrationOptions(c.get('userId')))
 })
 
-authMfa.post('/passkeys', requireAuth, async (c) => {
+router.handle('auth.mfa.passkeys.create', requireAuth, async (c) => {
   await requireRecentVerification(c.get('userId'), c.get('sessionId'))
   const { response, name } = await body(c)
 
   return c.json({ passkey: await addPasskey(c.get('userId'), response, name) })
 })
 
-authMfa.delete('/passkeys/:id', requireAuth, async (c) => {
+router.handle('auth.mfa.passkeys.delete', requireAuth, async (c) => {
   await verifySecondFactor(c.get('userId'), answer(await body(c)))
   if (!(await removePasskey(c.get('userId'), c.req.param('id')))) {
     throw new AppError(404, 'not_found', 'No such passkey')

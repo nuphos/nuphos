@@ -43,8 +43,7 @@ class ThisPhone(
 /** The group for this phone: its own device's group once it is registered, else an empty one placed first. */
 internal fun withThisPhone(groups: List<RuntimeGroup>, deviceId: String?, title: String): List<RuntimeGroup> {
     if (deviceId != null && groups.any { it.key == thisPhoneKey(deviceId) }) return groups
-    val cloud = groups.takeWhile { it.key == "cloud" }
-    return cloud + RuntimeGroup(THIS_PHONE, title, null, emptyList()) + groups.drop(cloud.size)
+    return listOf(RuntimeGroup(THIS_PHONE, title, null, emptyList())) + groups
 }
 
 internal fun isThisPhone(group: RuntimeGroup, deviceId: String?) =

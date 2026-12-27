@@ -22,8 +22,9 @@
     <string name="composer_reading_files">正在讀取檔案…</string>
     <string name="composer_model">模型</string>
     <string name="composer_credentials">憑證</string>
-    <string name="composer_credentials_count">憑證 · %1$d</string>
-    <string name="composer_computers_count">電腦 · %1$d</string>
+    <string name="composer_settings">訊息設定</string>
+    <string name="composer_permissions">權限</string>
+    <string name="composer_none">無</string>
     <string name="composer_queue_a_message">排入一則訊息</string>
     <string name="composer_send_a_message">傳送訊息</string>
     <string name="composer_send_a_message_hint">傳送訊息…</string>

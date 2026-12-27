@@ -10,11 +10,22 @@ object BotAvatars {
         "17-the-scream.svg", "18-american-gothic.svg", "19-the-fifer.svg", "20-son-of-man.svg",
         "21-the-milkmaid.svg", "22-lady-with-an-ermine.svg", "23-girl-with-peaches.svg",
         "24-the-blue-boy.svg", "25-infanta.svg", "26-the-swing.svg", "27-the-astronomer.svg",
-        "28-the-sleeping-gypsy.svg", "29-amelia-earhart.svg",
+        "28-the-sleeping-gypsy.svg", "29-amelia-earhart.svg", "30-christmas-napoleon.svg",
     )
 
     /** Only the first 28 are derived from an ID, so appending a character never changes an Agent's face. */
     const val DEFAULT_COUNT = 28
+
+    /**
+     * The faces, by name without `.svg`, a team can pick from [pickable], plus [keep] (the face a Bot already wears).
+     * A null list, one that couldn't be read, offers every bundled face.
+     */
+    fun offered(pickable: Set<String>?, keep: String? = null): List<String> =
+        files.map { it.removeSuffix(".svg") }.filter { pickable == null || it in pickable || it == keep }
+
+    /** A face for a new Bot: one of the first 28 while the team's list is unread, then one it can pick; null if it can pick none. */
+    fun draw(pickable: Set<String>?): String? =
+        if (pickable == null) files.take(DEFAULT_COUNT).random().removeSuffix(".svg") else offered(pickable).randomOrNull()
 
     /** A named face this build ships, or null for one it doesn't. */
     fun named(avatar: String): String? = "$avatar.svg".takeIf { it in files }

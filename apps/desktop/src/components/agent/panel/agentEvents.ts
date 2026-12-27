@@ -4,7 +4,13 @@ import { rememberTerminalRuntimeStream } from '../../../lib/runtimeWakeup'
 
 import { applyStreamEvent } from './agentEventsApply'
 import { handleSseControlFrame } from './agentEventsSse'
-import { adoptSideStream, dispatchedDraft, failQueued, takeSideSend } from './queuedAutoSend'
+import {
+  adoptSideStream,
+  dispatchedDraft,
+  failQueued,
+  showQueued,
+  takeSideSend,
+} from './queuedAutoSend'
 import { provesStored } from './sessionActions'
 import { normalizeAgentError } from './stall'
 import { observeTurnUnread } from './turnUnread'
@@ -33,26 +39,29 @@ export type AgentEventCtx = Pick<
  * If the server started it at once instead, the tab follows its stream.
  */
 export function followSideSend(
-  ctx: Pick<AgentEventCtx, 'tabsRef' | 'setTabs'>,
+  ctx: Pick<AgentEventCtx, 'streamOwnersRef' | 'tabsRef' | 'setTabs'>,
   streamId: string,
   ev: Record<string, unknown>,
 ) {
   const evType = ev.type as string | undefined
   const tabId = takeSideSend(streamId)
-
-  if (!tabId || !evType || evType === 'queued' || evType === 'end') return
   const draft = dispatchedDraft(streamId)
+  // Once a tab has shown the stream, the server took the message: a failure is the turn's own.
+  const failed = SIDE_SEND_FAILED.has(evType ?? '') && !ctx.streamOwnersRef.current.has(streamId)
 
-  // Not queued: the message stays in the strip with why, to be sent again (#5951).
-  if (SIDE_SEND_FAILED.has(evType)) {
-    const reason = sideSendFailure(ev)
-
+  // A failed message stays in the strip with why, to be sent again (#5951).
+  if (draft && (evType === 'queued' || failed)) {
     ctx.setTabs((tabs) =>
-      tabs.map((t) => (t.id === tabId && draft ? failQueued(t, draft.id, reason) : t)),
-    )
+      tabs.map((t) => {
+        // The tab sent this as its own turn, then attached to another client's (#8240).
+        const messages = t.messages.filter((m) => m.id !== draft.id)
+        const next = messages.length < t.messages.length ? showQueued({ ...t, messages }, draft) : t
 
-    return
+        return failed ? failQueued(next, draft.id, sideSendFailure(ev)) : next
+      }),
+    )
   }
+  if (!tabId || !evType || evType === 'queued' || evType === 'end' || failed) return
   const adopt = (tabs: Tab[]) =>
     tabs.map((t) => (t.id === tabId ? adoptSideStream(t, streamId, draft?.id) : t))
 

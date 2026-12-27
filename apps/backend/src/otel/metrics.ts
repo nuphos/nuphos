@@ -37,6 +37,9 @@ type Registry = {
 
   // Telemetry pipeline health
   otelMetricExportFailures: Counter
+
+  // Remote desktops over WebRTC (#7476): how often a viewer gets to set it up, and how far it goes
+  desktopWebrtcSignals: Counter
 }
 
 let cache: Registry | undefined
@@ -120,6 +123,11 @@ export function metricsRegistry(): Registry {
 
     otelMetricExportFailures: m.createCounter('otel.metric.export.failures', {
       description: 'Metric export failures observed by the OTLP metric exporter wrapper',
+    }),
+
+    desktopWebrtcSignals: m.createCounter('desktop.webrtc.signals', {
+      description:
+        'WebRTC signals on remote desktop streams, by kind and sender: config or unsupported from the backend, then offer, answer, candidate and bye',
     }),
   }
 
