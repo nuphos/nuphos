@@ -24,7 +24,6 @@ import {
   boxAgentName,
   diskMeterHint,
   quotaChoices,
-  runtimeMenuWidth,
   selectorMetrics,
   sharedBoxOwner,
   showSharedComputerDisclosure,
@@ -155,7 +154,7 @@ function AgentRow({
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
-            title={name === provider ? undefined : provider}
+            title={name === provider ? name : `${name} · ${provider}`}
             className={clsx('truncate', problem && !problem.pickable && 'text-secondary')}
           >
             {name}
@@ -206,7 +205,6 @@ export function SelectorBoxMenu({
   const diskHint = diskMeterHint(group)
   const { listed: runnable, signIn } = signInChoices(group.agents, quotas, selectedId)
   const { listed, outOfQuota } = quotaChoices(runnable, quotas, selectedId)
-  const width = runtimeMenuWidth(group.agents, quotas)
   const rowProps = {
     selectedId,
     access: group.device?.access,
@@ -257,7 +255,7 @@ export function SelectorBoxMenu({
           </span>
         </span>
       </MenuSubmenuTrigger>
-      <MenuContent className={width}>
+      <MenuContent className="w-[23rem]">
         <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium">{group.label}</p>
         {metrics && <p className="px-2.5 pb-2 text-[10px] text-tertiary">{metrics.capacity}</p>}
         {showSharedComputerDisclosure(group) && (
@@ -287,7 +285,7 @@ export function SelectorBoxMenu({
                 {t('Sign in to another runtime…')}
               </span>
             </MenuSubmenuTrigger>
-            <MenuContent className="w-72">
+            <MenuContent className="w-[23rem]">
               {signIn.map((instance) => (
                 <AgentRow key={instance.id} instance={instance} {...rowProps} />
               ))}

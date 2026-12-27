@@ -5,7 +5,6 @@ import {
   boxAgentName,
   diskMeterHint,
   quotaChoices,
-  runtimeMenuWidth,
   selectorBoxes,
   selectorMetrics,
   sharedBoxOwner,
@@ -184,20 +183,6 @@ test('runtimes run by the share left in the window their row shows; used-up ones
   ])
   // Without usage the connection order holds and nothing is used up.
   assert.deepEqual(ids(quotaChoices(agents)), [agents.map((item) => item.id), []])
-})
-
-test('one model-scoped row widens the runtime menu for every runtime in it', () => {
-  const agents = ['claude', 'codex'].map((id) => agent(id, 'box'))
-  const [, claude] = usage('claude', 0, 82)
-  const opusOnly: RuntimeQuota = {
-    ...claude,
-    windows: [{ id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: 12, resetsAt: null }],
-  }
-
-  // The Opus window stays out of the rows while an unscoped week is there.
-  assert.equal(runtimeMenuWidth(agents, new Map([usage('claude', 0, 82, 88)])), 'w-72')
-  assert.equal(runtimeMenuWidth(agents, new Map([['claude', opusOnly]])), 'w-[23rem]')
-  assert.equal(runtimeMenuWidth(agents), 'w-72')
 })
 
 test('metrics are a live, sane reading or nothing', () => {

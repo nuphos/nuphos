@@ -4,6 +4,7 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
+import type { AgentUpdate } from '../../../hooks/useAgentUpdates'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 import type { ReactNode } from 'react'
 
@@ -46,6 +47,7 @@ for (const [key, value] of Object.entries(browser))
 const { SelectorBoxMenu } = await import('./SelectorBoxMenu')
 const { createRoot } = await import('react-dom/client')
 
+const noop = () => null
 const runtime = (id: string) =>
   ({
     id,
@@ -96,7 +98,11 @@ const fixes = {
 const rows = (within: Element) =>
   [...within.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent ?? '')
 
-async function render(selectedId?: string) {
+async function render(
+  selectedId?: string,
+  updates: ReadonlyMap<string, AgentUpdate> = new Map(),
+  listedAgents = agents,
+) {
   const host = document.createElement('div')
 
   document.body.append(host)
@@ -105,11 +111,11 @@ async function render(selectedId?: string) {
   await act(async () =>
     root.render(
       createElement(SelectorBoxMenu, {
-        group: { id: 'mac', label: 'Test Mac', agents, unavailable: null },
+        group: { id: 'mac', label: 'Test Mac', agents: listedAgents, unavailable: null },
         selectedId,
         metricsUnavailable: true,
         quotas,
-        updates: new Map(),
+        updates,
         fixes: fixes as never,
         onSelect: () => null,
       }),
@@ -153,5 +159,39 @@ test('the selected runtime stays first and listed, used up or not', async () => 
   assert.deepEqual(named(listed), ['Birch', 'Cedar', 'Dune', 'Ash'])
   assert.match(usedUp?.querySelector('[data-group-label]')?.textContent ?? '', /\(1\)$/u)
   assert.deepEqual(named(grouped), ['Elm'])
+  await act(async () => root.unmount())
+})
+
+test("a runtime's name always carries its full text, with the provider when it differs", async () => {
+  const { host, root } = await render(undefined, undefined, [
+    runtime('Claude Code'),
+    runtime('Ash'),
+  ])
+  // The name is a row's first truncating text; the usage window after it has a title of its own.
+  const titles = [...host.querySelectorAll('[role="menuitem"]')].flatMap((row) => {
+    const name = row.querySelector('.truncate')
+
+    return name ? [[name.textContent, name.getAttribute('title')]] : []
+  })
+
+  assert.deepEqual(titles.toSorted(), [
+    ['Ash', 'Ash · Claude Code'],
+    ['Claude Code', 'Claude Code'],
+  ])
+  await act(async () => root.unmount())
+})
+
+test('an update badge gives way to the name: it can shrink and its label truncates', async () => {
+  const { host, root } = await render(
+    undefined,
+    new Map([['Ash', { state: 'available', version: '2.0.0', start: noop }]]),
+  )
+  const badge = [...host.querySelectorAll('button')].find((el) =>
+    el.textContent?.includes('Update available'),
+  )
+
+  assert.ok(badge, 'the row shows its update')
+  assert.equal(badge.classList.contains('shrink-0'), false, badge.className)
+  assert.equal(badge.querySelector('.truncate')?.textContent, 'Update available')
   await act(async () => root.unmount())
 })

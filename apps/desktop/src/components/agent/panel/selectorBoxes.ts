@@ -2,7 +2,6 @@ import { t } from '../../../i18n/index.ts'
 import { listedAgents } from '../../../lib/agentName.ts'
 import {
   quotaLeftPercent,
-  quotaRows,
   quotaSignedOut,
   quotaWindowTone,
   tightestQuotaRow,
@@ -82,16 +81,6 @@ export function signInChoices(
     listed: agents.filter((agent) => !signedOut(agent)),
     signIn: agents.filter(signedOut),
   }
-}
-
-/** A model-scoped row names its model too, so every runtime in the menu gets the room. */
-export function runtimeMenuWidth(
-  agents: RuntimeInstance[],
-  quotas?: ReadonlyMap<string, RuntimeQuota>,
-) {
-  return agents.some((agent) => quotaRows(quotas?.get(agent.id)).some((row) => row.scope))
-    ? 'w-[23rem]'
-    : 'w-72'
 }
 
 /**

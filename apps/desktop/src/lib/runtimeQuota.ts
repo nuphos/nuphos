@@ -27,7 +27,7 @@ const windowScope = (window: RuntimeQuotaWindow) =>
     ? undefined
     : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
 
-export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
+export type QuotaRow = { name: string; window: RuntimeQuotaWindow }
 
 /** The unscoped windows, or, when there are none, the scoped ones. */
 const unscopedFirst = (windows: RuntimeQuotaWindow[]) => {
@@ -59,7 +59,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const add = (name: string, window: RuntimeQuotaWindow) => {
     const scope = windowScope(window)
 
-    rows.push({ name: scope ? `${name} ${scope}` : name, ...(scope ? { scope } : {}), window })
+    rows.push({ name: scope ? `${name} ${scope}` : name, window })
   }
 
   if (session) add(t('{h}h', { h: windowHours(session) ?? '' }), session)

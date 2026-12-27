@@ -12,14 +12,14 @@ import type { Locator, Page } from 'playwright-core'
 
 const COMPUTER = 'Menu Mac'
 
-const theme = (page: Page, mode: 'light' | 'dark') =>
+export const theme = (page: Page, mode: 'light' | 'dark') =>
   page.evaluate((next) => {
     document.documentElement.classList.remove(next === 'light' ? 'dark' : 'light')
     document.documentElement.classList.add(next)
   }, mode)
 
 /** Shoot a menu once its running transitions finish (spinners never do), 2 s at most; log any left. */
-async function settled(page: Page) {
+export async function settled(page: Page) {
   const left = await page.evaluate(async () => {
     const moving = document
       .getAnimations()
@@ -84,12 +84,12 @@ const usedUpGroup = (submenu: Locator) =>
   })
 
 /** Opens the composer's runtime menu on the computer's submenu, once its rows are in. */
-async function openSubmenu(page: Page) {
+export async function openSubmenu(page: Page, computer = COMPUTER) {
   await page.getByRole('button', { name: /^Runtime:/ }).click()
   await page
     .getByRole('menu')
     .getByRole('menuitem')
-    .filter({ hasText: COMPUTER })
+    .filter({ hasText: computer })
     .and(page.locator('[aria-haspopup="menu"]'))
     .first()
     .hover()
@@ -99,6 +99,13 @@ async function openSubmenu(page: Page) {
   await submenu.getByText('Grok').first().waitFor({ timeout: 30_000 })
 
   return submenu
+}
+
+/** Escape closes one level: the runtime submenu, then the composer's menu. */
+export async function closeMenus(page: Page) {
+  for (let i = 0; i < 2 && (await page.getByRole('menu').first().isVisible()); i++)
+    await page.keyboard.press('Escape')
+  await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 5_000 })
 }
 
 type Row = { text: string; height: number }
@@ -236,10 +243,7 @@ async function checkSelected(page: Page, rows: Row[]) {
   )
   await settled(page)
   await page.screenshot({ path: `${artifacts}/runtime-menu-selected-light.png` })
-  // Escape closes one level: the runtime submenu, then the composer's menu.
-  for (let i = 0; i < 2 && (await page.getByRole('menu').first().isVisible()); i++)
-    await page.keyboard.press('Escape')
-  await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 5_000 })
+  await closeMenus(page)
 }
 
 const scenario: Scenario = {

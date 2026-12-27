@@ -78,7 +78,7 @@ const scenario: Scenario = {
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
 
       check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      check('a scoped runtime widens the submenu to 368', Math.round(box?.width ?? 0) === 368, box)
+      check('the submenu is 368 wide', Math.round(box?.width ?? 0) === 368, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
       await pickInRow(page, COMPUTER, /^Claude Code/)
