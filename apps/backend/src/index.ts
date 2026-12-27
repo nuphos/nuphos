@@ -51,6 +51,7 @@ import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
 import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
 import { markResourceLinksMoved, markShuttingDown } from '@/lib/lifecycle'
+import { setupMcpConnectionIndexes } from '@/lib/oauth/connections'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
@@ -91,6 +92,7 @@ assertRegistryInvariants()
 await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
+await tolerateIndexConflict(setupMcpConnectionIndexes, 'mcp-connections')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.

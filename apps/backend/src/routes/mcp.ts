@@ -25,6 +25,7 @@ import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { answerMcp } from '@/lib/mcp/http-answer'
 import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
 import { mcpResourceUrl } from '@/lib/oauth/metadata'
+import { isConnectionLive } from '@/lib/oauth/connections'
 import { getClient } from '@/lib/oauth/store'
 import { verifyAccessToken } from '@/lib/oauth/tokens'
 import { botIsLive } from '@/routes/mcp/bot-scope'
@@ -66,14 +67,23 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     : isCliToken(token)
       ? await authenticateCliToken(token)
       : await authenticateToken(token)
+  const grant = claims
+    ? {
+        userId: claims.sub,
+        clientId: claims.client_id,
+        grantId: claims.grant,
+        issuedAt: new Date(claims.iat * 1000),
+      }
+    : undefined
   // An OAuth access token ends with its account, as a session does: deleted,
-  // or signed out everywhere since the token was issued.
-  const userId = claims
-    ? (await getNuphosUserForCredential(claims.sub, new Date(claims.iat * 1000)))?.id
+  // or signed out everywhere since the token was issued. It also ends when the
+  // person disconnects the tool.
+  const userId = grant
+    ? (await getNuphosUserForCredential(grant.userId, grant.issuedAt))?.id
     : result?.user.id
   const cliToken = result && 'cliToken' in result ? result.cliToken : undefined
 
-  if (!userId || !ObjectId.isValid(userId)) {
+  if (!userId || !ObjectId.isValid(userId) || (grant && !(await isConnectionLive(grant)))) {
     c.header('WWW-Authenticate', `${challenge}, error="invalid_token"`)
 
     return c.json({ error: 'invalid_token', error_description: 'Invalid or expired token' }, 401)
@@ -98,7 +108,7 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     'principal',
     mintPrincipal(claims ? 'mcp-oauth' : cliToken ? cliTokenKind(cliToken) : 'session', userId),
   )
-  c.set('mcpOauthClientId', claims?.client_id)
+  c.set('mcpGrant', grant)
   if (cliToken) {
     c.set('cliToken', cliToken)
     c.set('authToken', token)
@@ -115,7 +125,7 @@ export function createMcpRoutes(quietMs?: number) {
   router.handle('mcp.create', async (c) => {
     // Attribute the caller: OAuth registration name (Claude Code, Codex, …) is
     // the strongest signal; User-Agent covers the raw-token path.
-    const oauthClientId = c.get('mcpOauthClientId')
+    const oauthClientId = c.get('mcpGrant')?.clientId
     const oauthClient = oauthClientId ? await getClient(oauthClientId).catch(() => null) : null
     const userAgent = c.req.header('User-Agent')
     const clientMeta: AgentClientMeta = {
