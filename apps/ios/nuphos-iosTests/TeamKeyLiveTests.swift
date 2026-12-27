@@ -16,6 +16,9 @@ private struct Stack: Decodable {
     func aRealBackendAndTheDesktopVaultCodeAgree() async throws {
         let stack = try JSONDecoder().decode(Stack.self, from: Data(contentsOf: URL(filePath: #require(Stack.file))))
         try #require(NuphosAPI.rememberOrigin("http://127.0.0.1:\(stack.port)", token: stack.token))
+        // As the app does once its user accepts the notice; without it the backend refuses every read.
+        let consent: [String: Any] = ["version": AccountAPI.aiConsentVersion, "accepted": true]
+        let _: AccountAPI.Consent = try await AccountAPI.request("ai-consent", method: "PUT", token: stack.token, body: consent)
         let key = Curve25519.KeyAgreement.PrivateKey()
         let publicKey = key.publicKey.rawRepresentation
         var meta: VaultDeviceKey.Meta?
