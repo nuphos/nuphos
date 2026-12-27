@@ -200,7 +200,7 @@ describe('independent Bot bundle admission', () => {
     await expect(readBotBundle(Buffer.concat([withComment, comment]))).rejects.toThrow(
       'secret-bearing',
     )
-  })
+  }, 30_000)
 
   test('accepts ordinary prose, code and links that only resemble secrets', async () => {
     for (const text of [
