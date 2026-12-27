@@ -144,9 +144,10 @@ agent.post('/chat', async (c) => {
             })
 
       if (previewWait) {
-        keepAdopting()
         const adopted = await awaitAdoptedPreviewRun(runOwnerUserId, streamId)
         const attached = adopted ? handleExistingRun(adopted, resumeParams) : null
+
+        if (!attached) keepAdopting()
 
         return attached ?? (await resumeFromRedisOrThrow(resumeParams))
       }

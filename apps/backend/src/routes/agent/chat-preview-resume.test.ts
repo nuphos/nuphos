@@ -304,7 +304,7 @@ describe('resolvePreviewWaitFromChat with the runtime snapshot', () => {
 })
 
 describe('awaitAdoptedPreviewRun', () => {
-  test('marks the stream adopting and returns null immediately when Redis is enabled and no local run exists', async () => {
+  test('caps local wait at 1s, marks adopting, and returns null when Redis is enabled and no local run appears', async () => {
     const setCalls: unknown[][] = []
 
     installRedis({
@@ -323,24 +323,33 @@ describe('awaitAdoptedPreviewRun', () => {
     const startedAt = Date.now()
 
     expect(await awaitAdoptedPreviewRun('u1', 'st-remote', 5_000)).toBeNull()
-    expect(Date.now() - startedAt).toBeLessThan(500)
-    expect(setCalls).toEqual([['atlas:agentrun:u1:st-remote:adopting', '1', 'EX', 30]])
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeGreaterThanOrEqual(900)
+    expect(elapsedMs).toBeLessThan(2_000)
+    expect(setCalls).toHaveLength(1)
+    expect(setCalls[0]?.[0]).toBe('atlas:agentrun:u1:st-remote:adopting')
+    expect(setCalls[0]?.[2]).toBe('EX')
+    expect(setCalls[0]?.[3]).toBe(4)
   })
 
-  test('returns an already-registered local run immediately even when Redis is enabled', async () => {
+  test('still serves a local run adopted within 1s when Redis is enabled', async () => {
     installRedis({ redisEnabled: () => true, withRedis: () => Promise.resolve(null) })
-    const key = agentRunKey('u1', 'st-local-ready')
-    const fakeRun = { key, streamId: 'st-local-ready' } as never
+    const key = agentRunKey('u1', 'st-local-400ms')
+    const fakeRun = { key, streamId: 'st-local-400ms' } as never
+    const timer = setTimeout(() => {
+      agentRuns.set(key, fakeRun)
+    }, 400)
 
-    agentRuns.set(key, fakeRun)
     try {
-      expect(await awaitAdoptedPreviewRun('u1', 'st-local-ready', 5_000)).toBe(fakeRun)
+      expect(await awaitAdoptedPreviewRun('u1', 'st-local-400ms', 5_000)).toBe(fakeRun)
     } finally {
+      clearTimeout(timer)
       agentRuns.delete(key)
     }
   })
 
-  test('waits for a local run when Redis is disabled', async () => {
+  test('waits past 1s for a local run when Redis is disabled', async () => {
     const key = agentRunKey('u1', 'st-local-delayed')
     const fakeRun = { key, streamId: 'st-local-delayed' } as never
     const timer = setTimeout(() => {

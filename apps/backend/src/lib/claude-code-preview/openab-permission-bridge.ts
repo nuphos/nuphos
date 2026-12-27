@@ -1,5 +1,6 @@
 import { getSessionBypass } from '@/lib/agent/auto-mode/store'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
+import { clearAgentRunAdopting } from '@/lib/agent/run-store'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
 
@@ -252,7 +253,9 @@ export async function handleOpenAbPermissionRequest(
       ? settleDenied(PERMISSION_TIMED_OUT_TEXT, unattended.refusal)
       : settleDenied(PERMISSION_CANCELLED_TEXT)
   }
-  args.onDecision?.(resolved.decision)
+  if (args.onDecision) args.onDecision(resolved.decision)
+  else if (resolved.decision.streamId)
+    await clearAgentRunAdopting(conversationOwnerUserId, resolved.decision.streamId)
   const { payload } = resolved.decision
 
   if (payload.decision !== 'approved') {

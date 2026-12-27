@@ -117,6 +117,8 @@ export async function resolvePreviewWaitFromChat(args: {
   return resolved ? wait : null
 }
 
+const LOCAL_ADOPT_WAIT_REDIS_MS = 1_000
+
 /** The continuation run, once the turn's replica has adopted the streamId. */
 export async function awaitAdoptedPreviewRun(
   userId: string,
@@ -127,25 +129,22 @@ export async function awaitAdoptedPreviewRun(
   // resolves when entered from the route module.
   const { agentRunKey, agentRuns } = await import('./run-registry')
   const key = agentRunKey(userId, streamId)
-  const immediate = agentRuns.get(key)
-
-  if (immediate) return immediate
-  // With Redis enabled, the parked turn often lives on another replica or waits
-  // on a slow runtime poll. Mark the stream as adopting and return immediately
-  // so resumeFromRedisOrThrow flushes SSE headers instead of burning the
-  // client's 5s first-byte timeout.
-  if (redisEnabled()) {
-    await markAgentRunAdopting(userId, streamId)
-
-    return null
-  }
-  const deadline = Date.now() + timeoutMs
+  // With Redis enabled, cap the local wait well below the client's 5s
+  // first-byte timeout: an owning replica (500ms poll) still serves its stream
+  // locally without Redis frame truncation, while non-owner replicas or slow
+  // tunnels hand off to resumeFromRedisOrThrow before headers stall.
+  const waitMs = redisEnabled() ? Math.min(timeoutMs, LOCAL_ADOPT_WAIT_REDIS_MS) : timeoutMs
+  const deadline = Date.now() + waitMs
 
   for (;;) {
     const run = agentRuns.get(key)
 
     if (run) return run
-    if (Date.now() >= deadline) return null
+    if (Date.now() >= deadline) {
+      if (redisEnabled()) await markAgentRunAdopting(userId, streamId)
+
+      return null
+    }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
