@@ -1,10 +1,10 @@
 import { promises as fs } from 'node:fs'
 
-import { postFileTransfer } from '../atlas'
+import { postFileTransfer } from '../atlas.ts'
 
-import { collectEntries, deriveArchiveName } from './local-entries'
+import { collectEntries, deriveArchiveName } from './local-entries.ts'
 import { uploadEntriesIndividually } from './upload-entries.ts'
-import { zipEntries } from './zip'
+import { zipEntries } from './zip.ts'
 
 import type { CreatedTransfer, LocalEntry, TransferGroup } from './types'
 

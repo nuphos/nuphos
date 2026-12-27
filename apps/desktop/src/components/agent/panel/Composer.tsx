@@ -155,7 +155,6 @@ export function Composer({
   const send: ComposerSend = (text, paths, people, options) =>
     onSend(text, paths, people, { ...options, imageThumbs: state.imageThumbs })
   const actions = useComposerActions(state, {
-    runtimeId: runtimeControl?.value?.id,
     draftKey,
     sendBlocked,
     readOnly,
@@ -253,7 +252,7 @@ export function Composer({
                 onAttachSession={actions.attachSession}
                 onImportSession={onImportSession}
                 onSelectAttachment={actions.selectAttachment}
-                {...actions.folderMenu}
+                onSelectFolderAttachment={actions.selectFolderAttachment}
               />
               {credentialSelector && (
                 <CredentialSelectorButton {...credentialSelector} hero={hero} personalIdentity />

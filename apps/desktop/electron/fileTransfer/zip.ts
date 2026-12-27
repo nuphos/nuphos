@@ -33,7 +33,7 @@ export async function zipEntries(entries: LocalEntry[], maxBytes: number): Promi
     archive.file(e.path, { name: e.relPath })
   }
   // A failure also reaches the loop below, which reports it.
-  archive.finalize().catch(() => {})
+  archive.finalize().catch(() => undefined)
   for await (const chunk of archive as AsyncIterable<Buffer>) {
     size += chunk.length
     if (size > maxBytes) {

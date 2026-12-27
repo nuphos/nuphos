@@ -1,12 +1,10 @@
 import { useCallback, useEffect } from 'react'
 
 import { api } from '../../../api'
-import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { t } from '../../../i18n/index.ts'
 import { toast } from '../../ui/toast'
 
-import { localRuntimeDevice } from './agentSignInModel'
 import { dropAttachmentPaths } from './composerClipboard'
 import {
   handleComposerPasteText,
@@ -37,7 +35,6 @@ export function useComposerActions(
     onSeedConsumed,
     dropRegisterRef,
     recall,
-    runtimeId,
   }: {
     readOnly: boolean
     draftKey?: string
@@ -48,14 +45,8 @@ export function useComposerActions(
     onSeedConsumed?: () => void
     dropRegisterRef?: { current: ((dt: DataTransfer) => void) | null }
     recall?: ComposerRecall
-    runtimeId?: string
   },
 ) {
-  // An agent on this computer reads a folder where it is, so nothing is uploaded.
-  const device = localRuntimeDevice(runtimeId)
-  const machine = useLocalRuntimeState()?.machineDeviceIds
-  const foldersAsPaths = Boolean(device && machine?.includes(device))
-
   function clearDraft() {
     state.clearEditor()
     state.setFilePaths([])
@@ -142,7 +133,6 @@ export function useComposerActions(
       const nextPaths = await api.selectLocalFolder()
 
       if (nextPaths.length === 0) return
-      if (foldersAsPaths) return insertText(nextPaths.join('\n'), { appendToEnd: true })
       state.setFilePaths((prev) => Array.from(new Set([...prev, ...nextPaths])))
       state.setFolderPaths((prev) => new Set([...prev, ...nextPaths]))
     } catch (err) {
@@ -225,10 +215,7 @@ export function useComposerActions(
     void api
       .attachmentDirectoryPaths(paths)
       .then((dirs) => {
-        if (dirs.length === 0) return
-        if (!foldersAsPaths) return state.setFolderPaths((prev) => new Set([...prev, ...dirs]))
-        state.setFilePaths((prev) => prev.filter((p) => !dirs.includes(p)))
-        insertText(dirs.join('\n'), { appendToEnd: true })
+        if (dirs.length > 0) state.setFolderPaths((prev) => new Set([...prev, ...dirs]))
       })
       .catch(() => {
         // Non-fatal — the attachment is still usable, just labeled as a file.
@@ -258,7 +245,7 @@ export function useComposerActions(
       if (dropRegisterRef.current === handler) dropRegisterRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dropRegisterRef, readOnly, foldersAsPaths])
+  }, [dropRegisterRef, readOnly])
 
   function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
     if (readOnly) {
@@ -288,7 +275,7 @@ export function useComposerActions(
     pastes,
     submit,
     selectAttachment,
-    folderMenu: { foldersAsPaths, onSelectFolderAttachment: selectFolderAttachment },
+    selectFolderAttachment,
     attachSession,
     ensureLocalSessions,
     onKeyDown,
