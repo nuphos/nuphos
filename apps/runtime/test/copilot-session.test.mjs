@@ -187,6 +187,26 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
   assert.deepEqual([...copilotMcpTitles('a-b', new Map([['a', 'a']]))], [['b', 'mcp__a__b']])
 })
 
+test('a Copilot call with a description argument is not named by its title', () => {
+  copilotMcpServers([{ name: 'tracker' }])
+  const toolCallId = 'described_1'
+  const title = 'tracker-list'
+  const announced = {
+    sessionUpdate: 'tool_call',
+    toolCallId,
+    title,
+    status: 'pending',
+    rawInput: { description: title },
+  }
+  const [{ params }] = copilotMcpNames({ method: 'session/update', params: { update: announced } })
+  assert.equal(params.update.title, title)
+  const [asked] = copilotMcpNames({
+    method: 'session/request_permission',
+    params: { toolCall: { toolCallId, title: 'list' } },
+  })
+  assert.equal(asked.params.toolCall.title, 'list')
+})
+
 test('a Copilot title two servers can start is named by the tool the request gives', () => {
   given('files', 'files-team')
   // What is passed on for each message, as [title, name] of the call.

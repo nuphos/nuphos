@@ -227,7 +227,8 @@ export function copilotMcpNames(message, later) {
       return [message]
     const id = update.toolCallId
     const known = mcpCalls.get(id)
-    const names = copilotMcpTitles(update.title)
+    // With a `description` argument, the announced title is that text, not `<server>-<tool>`.
+    const names = update.rawInput?.description ? new Map() : copilotMcpTitles(update.title)
     if (known?.size === 1 && names.size > 1) {
       // The request already told which tool this is.
       ;[update.title] = known.values()
