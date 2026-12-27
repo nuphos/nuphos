@@ -51,7 +51,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -88,6 +92,8 @@ class TasksListParityFixtureDeviceTest {
     @Volatile private var onlyBotThreads = false
     @Volatile private var pagedBotFirstPage = false
     @Volatile private var failPage2 = false
+    /** Holds back the next page 2 response until it is released. */
+    @Volatile private var holdPage2: CountDownLatch? = null
     private val requestedCursors = java.util.Collections.synchronizedList(mutableListOf<String?>())
 
     @Suppress("UNCHECKED_CAST")
@@ -113,6 +119,7 @@ class TasksListParityFixtureDeviceTest {
                 return 200 to """{"conversations":[${botRows.joinToString(",")}],"hasMore":true,"nextCursor":"page-2"}"""
             }
             if (cursor == "page-2") {
+                holdPage2?.also { holdPage2 = null }?.await(10, TimeUnit.SECONDS)
                 if (failPage2) {
                     return 500 to """{"error":"temporary page 2 failure"}"""
                 }
@@ -414,5 +421,24 @@ class TasksListParityFixtureDeviceTest {
         compose.onNodeWithTag("conversation-row:task-page-2").assertIsDisplayed()
         compose.onNodeWithTag("tasks-load-more-empty").assertDoesNotExist()
         compose.onNodeWithTag("conversation-row:bot-child-1").assertDoesNotExist()
+    }
+
+    @Test fun reloadDuringAutoLoadStillLoadsNextPage() {
+        onlyBotThreads = false
+        pagedBotFirstPage = true
+        failPage2 = false
+        requestedCursors.clear()
+        val release = CountDownLatch(1)
+        holdPage2 = release
+        mount()
+        compose.waitUntil(8_000) { "page-2" in requestedCursors }
+
+        // A list poll reads page 1 again while page 2 is still in flight.
+        val reload = compose.runOnIdle { MainScope().launch { agent.reload() } }
+        compose.waitUntil(8_000) { reload.isCompleted }
+        release.countDown()
+
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("conversation-row:task-page-2").assertIsDisplayed()
     }
 }
