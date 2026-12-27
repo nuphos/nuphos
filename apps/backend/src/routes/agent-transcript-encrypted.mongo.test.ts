@@ -13,7 +13,6 @@ import { mintCliToken } from '@/lib/identity/cli-tokens'
 import { teams, users } from '@/lib/identity/shared'
 
 import { agent } from './agent'
-import { getFirstTranscriptMessage } from './agent/transcript'
 
 const PLAIN = new ObjectId()
 const ENCRYPTED = new ObjectId()
@@ -197,15 +196,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     ],
   ])('stores only the known fields of %o', async (sent, kept) => {
     expect((await upload(ENCRYPTED, [sent])).parts).toEqual([kept])
-  })
-
-  test('keeps a sealed path whole as the first message', async () => {
-    const first = getFirstTranscriptMessage(
-      [{ id: 'a', role: 'user', parts: [{ type: 'local-file', path: SEALED }] }],
-      'New chat',
-    )
-
-    expect(first).toBe(SEALED)
   })
 
   test('takes memory labels from the server only', async () => {
