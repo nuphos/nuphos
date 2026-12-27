@@ -248,7 +248,7 @@ test('a report keeps its data, and a retry cannot change it', async () => {
   await expect(report({ ...data, merged: true })).rejects.toThrow('cannot be reused')
 })
 
-test('a key in a report is masked in every stored copy, and sealed text is kept', async () => {
+test('a key in a report is masked in every stored copy, names included, and sealed text is kept', async () => {
   const key = `ghp_${'abcDEF123456'.repeat(3)}`
   const sealed = `e2e1.1.${'A'.repeat(59)}`
   const send = (sessionId: string) =>
@@ -256,7 +256,7 @@ test('a key in a report is masked in every stored copy, and sealed text is kept'
       reportId: 'masked',
       status: 'done',
       summary: `used ${key}`,
-      data: { steps: [{ token: key }], sealed },
+      data: { steps: [{ token: key, [key]: 'tried' }], sealed },
     })
 
   await send('child')
