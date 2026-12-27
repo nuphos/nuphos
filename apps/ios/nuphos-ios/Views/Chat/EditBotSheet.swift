@@ -3,10 +3,12 @@ import SwiftUI
 /// A Bot's owner edits what Desktop's Edit Bot does: name, character, the tint
 /// it sits on, and its instructions. Save sends only what changed.
 struct EditBotSheet: View {
-    let title: String
-    let avatar: String
-    let background: String
-    let instructions: String
+    /// The Bot as the sheet opened. `@State` keeps these, so a Bot changed elsewhere meanwhile is
+    /// not mistaken for an edit and written back over (#8438).
+    @State private var title: String
+    @State private var avatar: String
+    @State private var background: String
+    @State private var instructions: String
     let save: (_ title: String?, _ face: (avatar: String, background: String)?, _ instructions: String?) async throws -> Void
     let pickableFaces: () async -> Set<String>?
     @Environment(\.dismiss) private var dismiss
@@ -28,10 +30,10 @@ struct EditBotSheet: View {
     init(title: String, avatar: String, background: String?, instructions: String?,
          pickableFaces: @escaping () async -> Set<String>?,
          save: @escaping (String?, (avatar: String, background: String)?, String?) async throws -> Void) {
-        self.title = title
-        self.avatar = avatar
-        self.background = background ?? "none"
-        self.instructions = instructions ?? ""
+        _title = State(initialValue: title)
+        _avatar = State(initialValue: avatar)
+        _background = State(initialValue: background ?? "none")
+        _instructions = State(initialValue: instructions ?? "")
         self.pickableFaces = pickableFaces
         self.save = save
         _name = State(initialValue: title)
