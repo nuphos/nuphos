@@ -38,6 +38,7 @@ import {
   openCodeInitializeCache,
   openCodePermissions,
   openCodeRefusal,
+  forgetOpenCodePrompt,
   openCodeTurnEvent,
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
@@ -635,6 +636,8 @@ export function runShim({
   // the block away, so it leads the next prompt again.
   const pendingInstructions = new Map()
   const givenInstructions = new Map()
+  // The instructions the session's latest prompt led with, if any.
+  const ledInstructions = new Map()
   const contextUsed = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
@@ -658,6 +661,8 @@ export function runShim({
   const transforms = new Map()
   // Why each prompt's provider refused it; the agent's answer to the cancel closes them.
   const refused = new Map()
+  // Refused prompts still to be taken out of the agent's history once it answers the cancel.
+  const forgetting = new Set()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -985,6 +990,25 @@ export function runShim({
         }
       }
     }
+    if (message.method === undefined && forgetting.has(message.id)) {
+      const promptSession = prompts.get(message.id)
+      forgetting.delete(message.id)
+      return void forgetOpenCodePrompt(
+        agentEndpoint,
+        promptSession,
+        sessionDirectories.get(promptSession),
+        timings.get(promptSession)?.sentAt,
+      ).then((forgotten) => {
+        // The instructions the prompt led with went with it. The empty context a refused turn
+        // reports is not a compaction, so nothing else has to lead the next prompt.
+        if (forgotten) {
+          const text = ledInstructions.get(promptSession)
+          if (text) pendingInstructions.set(promptSession, text)
+          else pendingInstructions.delete(promptSession)
+        }
+        fromAgent(message)
+      })
+    }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
@@ -1151,6 +1175,7 @@ export function runShim({
         return
       clearInterval(timer)
       refused.set(id, why)
+      forgetting.add(id)
       send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
     }, refusalPollMs)
     timer.unref?.()
@@ -1413,6 +1438,7 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
+    ledInstructions.set(sessionId, text)
     send(
       text
         ? {
