@@ -56,3 +56,12 @@ test('other fields and short values are left as they are', () => {
 
   expect(redactTokenShapesIn(value)).toBe(value)
 })
+
+test('in an encrypted team, ciphertext under a secret field is left as it is', () => {
+  const value = { SessionToken: `e2e1.1.${'A'.repeat(59)}`, SecretAccessKey: NAMED }
+
+  expect(redactTokenShapesIn(value, true)).toEqual({
+    SessionToken: value.SessionToken,
+    SecretAccessKey: '[REDACTED:aws-secret]',
+  })
+})
