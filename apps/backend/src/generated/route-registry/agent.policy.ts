@@ -39,7 +39,7 @@ export const agentPolicies = {
   'agent.conversations.channelMessages.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', bot: 'allow' } },
   'agent.conversationCredentials.update': { access: 'user', scope: 'conversation', agents: { personal: 'allow' } },
   'agent.conversations.decisions.answer.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow' } },
-  'agent.conversations.decisions.snooze.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'agent.conversations.decisions.snooze.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow' } },
   'agent.conversations.decisions.resolve.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow' } },
   'agent.conversations.editForks.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.conversations.forks.create': { access: 'user', scope: 'conversation', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

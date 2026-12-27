@@ -2,6 +2,7 @@ import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
 
 export type AgentCommand = { name: string; description: string; hint?: string }
 
@@ -58,6 +59,8 @@ export type SessionExecutionState = {
   lastOutcome?: unknown
   epoch?: string
   revision?: number
+  /** Set when the runtime's snapshot was too large to keep whole: its size. */
+  cutFrom?: number
 }
 
 function isValidToolTerminal(terminal: unknown): boolean {
@@ -87,9 +90,6 @@ function sanitizeToolTerminal(tool: Record<string, unknown>): Record<string, unk
 const MAX_PER_TERMINAL = 70_000
 // Shared by a snapshot's terminals when there are more than four.
 const MAX_TERMINAL_OUTPUT = 280_000
-// Longer than any key the redaction matches. A cut can split a key and leave a
-// part nothing matches, so this much more is redacted and then dropped.
-const CUT_MARGIN = 20_000
 
 function endOfOutput(output: string, limit: number): string {
   if (output.length <= limit) return output
@@ -194,10 +194,12 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
 
   if (commands) value.commands = commands
   else delete value.commands
-  sanitizeLastOutcome(value)
+  const snapshot = withinLimit(value)
+
+  sanitizeLastOutcome(snapshot)
 
   // Validate the wire contract, but never reconstruct or own its session state here.
-  return value as SessionExecutionState
+  return snapshot as SessionExecutionState
 }
 
 /** The running turn's channels on its snapshot; any other snapshot names none. */

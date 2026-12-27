@@ -27,6 +27,7 @@ const others: Record<string, Record<string, unknown>> = {
 // The conversations whose turn cannot start.
 const unreachable = new Set<string>()
 let reopened = 0
+let encryption: 'on' | 'off' = 'off'
 // The owner's private chats with the Bot, as find returns them.
 let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
@@ -40,6 +41,7 @@ useDb({
       },
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
+        encryption: { state: encryption },
         inputRequests: [{ id: filter['inputRequests.id'], question: 'Ship it?' }],
       }),
       find: () => ({ toArray: async () => ownerChats }),
@@ -116,6 +118,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
+  encryption = 'off'
   ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })
 
@@ -583,4 +586,26 @@ test('only the asking conversation keeps the full card when the answer outlives 
   expect(turns[1]?.session).toBe('reviewer')
   expect(turns[1]?.snapshot).toBeUndefined()
   for (const turn of turns) expect(turn.text).not.toContain('private tail')
+})
+
+const sealedTeam = 'aaaaaaaaaaaaaaaaaaaaaaaa'
+const inSealedTeam = () => ({ conversation: ask(), requestId: 'q1', actor, teamId: sealedTeam })
+
+test('an end-to-end encrypted team takes no words of the person’s own', async () => {
+  encryption = 'on'
+  const refused = { code: 'team_end_to_end_encrypted' }
+
+  for (const answer of [{ text: 'typed' }, { choices: ['moon'] }, { questions: [{ text: 'x' }] }])
+    await expect(answerDecision({ ...inSealedTeam(), answer })).rejects.toMatchObject(refused)
+  await expect(dismissDecision({ ...inSealedTeam(), reason: 'why' })).rejects.toMatchObject(refused)
+  expect(channelRecords).toEqual([])
+  expect(turns).toEqual([])
+})
+
+test('an end-to-end encrypted team takes a listed option and a bare dismissal', async () => {
+  encryption = 'on'
+
+  await answerDecision({ ...inSealedTeam(), answer: { choices: ['us-east'] } })
+  await dismissDecision({ ...inSealedTeam(), reason: '' })
+  expect(turns).toHaveLength(2)
 })

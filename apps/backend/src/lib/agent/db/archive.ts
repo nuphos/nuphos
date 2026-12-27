@@ -79,6 +79,14 @@ export const isBotChat = (
   channel.agentSessionIds?.length === 1 &&
   conversationParticipantIds(channel).length === 1
 
+/**
+ * A Bot chat with nobody else listening. A connected channel's record has the shape of
+ * one, but the people in Slack or Telegram are in it.
+ */
+export const isPrivateBotChat = (
+  channel: Parameters<typeof isBotChat>[0] & Pick<AgentConversation, 'external'>,
+) => !channel.external && isBotChat(channel)
+
 /** A chat's own name. A Bot's 1:1 chat has none: it is called by its Bot. */
 export const chatName = (chat: Parameters<typeof isBotChat>[0] & { title?: string }) =>
   isBotChat(chat) ? '' : (chat.title ?? '')

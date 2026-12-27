@@ -52,8 +52,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
-  // A question card is the person's to answer: what they choose there is their say-so.
-  [/^POST$/, /^\/agent\/conversations\/[^/]+\/decisions\/[^/]+\/(answer|resolve)\/?$/],
+  // A question card is the person's to answer or put off: what they do there is their say-so.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/decisions\/[^/]+\/(answer|resolve|snooze)\/?$/],
   // So is a tool call waiting for approval, and Full Access, which approves them all.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/tool-approvals\/[^/]+\/?$/],
   [/^PUT$/, /^\/agent\/auto-mode\/bypass\/?$/],

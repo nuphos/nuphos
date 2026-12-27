@@ -183,8 +183,9 @@ struct ComputerSoftwareSheet: View {
         if let failed = rows.first(where: { $0.error != nil }) {
             let cli = name(failed.id), current = failed.current ?? "—"
             // The computer's own words come first, as it sent them; trying again may not be what fixes it (#8193).
+            // They can already say which version it is still on, so the line after them does not.
             let text = if let reason = failed.error, !reason.isEmpty {
-                reason + "\n" + String(localized: "\(cli) is still \(current). Other CLIs, Nuphos and Tasks on other CLIs were not affected.")
+                reason + "\n" + String(localized: "Other CLIs, Nuphos and Tasks on other CLIs were not affected.")
             } else {
                 String(localized: "\(cli) is still \(current). Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")
             }
