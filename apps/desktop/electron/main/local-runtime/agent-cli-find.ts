@@ -33,6 +33,8 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
       path.join(home, '.grok', 'bin'),
       // Antigravity's own installer (antigravity.google/cli/install.ps1), which leaves PATH alone.
       path.join(localAppData, 'agy', 'bin'),
+      // Oh My Pi's own installer (omp.sh/install.ps1).
+      path.join(localAppData, 'omp'),
       path.join(appData, 'npm'),
       ...bunBinDirs(home, env),
       path.join(localAppData, 'Microsoft', 'WinGet', 'Links'),
