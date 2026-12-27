@@ -9,7 +9,6 @@
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
-import { execFile } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -18,15 +17,8 @@ import { newerRelease } from '../auto-update.ts'
 
 import { findAgentCli } from './agent-cli-find.ts'
 import { olderThan } from './agent-cli-version.ts'
+import { npmAged, npmLatest, npmUpdate } from './agent-update-npm.ts'
 import { LOCAL_AGENT_NAMES } from './providers.ts'
-
-const UPDATE_TIMEOUT_MS = 10 * 60_000
-const LATEST_TIMEOUT_MS = 10_000
-/** How old a release must be before it installs by itself. */
-const COOLDOWN_MS = 7 * 24 * 60 * 60_000
-/** A package's full registry entry is megabytes: read it a few times a day, not at every check. */
-const AGED_CACHE_MS = 6 * 60 * 60_000
-const AGED_TIMEOUT_MS = 60_000
 
 /** The CLIs an update can name and the npm package each is. Grok updates itself. */
 export const UPDATABLE_AGENTS = {
@@ -51,96 +43,6 @@ export function npmPrefix(file: string, pkg: string): string | null {
   return at > 0 ? file.slice(0, at) : null
 }
 
-/**
- * Installs the newest `pkg` into `prefix`, or the newest up to `upTo`, holding the install lock a
- * computer's own install and update hold (box-instabox-client.ts), so the two never install side by
- * side. Names reach the shell as arguments, never as script text.
- */
-export function npmUpdate(
-  prefix: string,
-  pkg: string,
-  env: NodeJS.ProcessEnv,
-  upTo?: string,
-): Promise<void> {
-  // A range rather than the exact version, so a stricter release-age setting here still applies.
-  const wanted = upTo ? `<=${upTo}` : 'latest'
-
-  const script = [
-    'if command -v flock >/dev/null; then exec 9>"$HOME/.nuphos-install.lock" && flock 9; fi',
-    // npm in the shell's place, holding the lock: a timeout stops the install and frees it at once.
-    'exec npm install -g --prefix "$1" "$2@$3"',
-  ].join('\n')
-
-  return new Promise((resolve, reject) => {
-    execFile(
-      '/bin/sh',
-      ['-c', script, 'sh', prefix, pkg, wanted],
-      { env, timeout: UPDATE_TIMEOUT_MS },
-      (error, _stdout, stderr) => {
-        if (!error) return resolve()
-        const lines = stderr
-          .split('\n')
-          .filter((line) => line.trim() && !/^npm error\s*$|complete log of this run/u.test(line))
-
-        reject(new Error(lines.slice(0, 3).join('\n') || error.message))
-      },
-    )
-  })
-}
-
-/** The newest release of `pkg` in the npm registry, or null when it cannot be read. */
-export async function npmLatest(pkg: string): Promise<string | null> {
-  try {
-    const response = await fetch(`https://registry.npmjs.org/${pkg}/latest`, {
-      signal: AbortSignal.timeout(LATEST_TIMEOUT_MS),
-    })
-    const body = response.ok ? ((await response.json()) as { version?: unknown }) : {}
-
-    return typeof body.version === 'string' ? body.version : null
-  } catch {
-    return null
-  }
-}
-
-type Packument = {
-  'dist-tags': { latest: string }
-  versions: Record<string, { deprecated?: string }>
-  time: Record<string, string>
-}
-
-const aged = new Map<string, { at: number; version: string }>()
-
-/**
- * The newest release of `pkg`, no further than `latest`, that was published 7 days ago or more;
- * null when there is none or the registry cannot be read.
- */
-export async function npmAged(pkg: string): Promise<string | null> {
-  const cached = aged.get(pkg)
-
-  if (cached && Date.now() - cached.at < AGED_CACHE_MS) return cached.version
-  try {
-    const response = await fetch(`https://registry.npmjs.org/${pkg}`, {
-      signal: AbortSignal.timeout(AGED_TIMEOUT_MS),
-    })
-
-    if (!response.ok) return null
-    const { 'dist-tags': tags, versions, time } = (await response.json()) as Packument
-    let newest: string | null = null
-
-    for (const [version, { deprecated }] of Object.entries(versions)) {
-      if (deprecated || !/^\d+\.\d+\.\d+$/u.test(version) || newerRelease(version, tags.latest))
-        continue
-      if (!(Date.parse(time[version] ?? '') <= Date.now() - COOLDOWN_MS)) continue
-      if (!newest || newerRelease(version, newest)) newest = version
-    }
-    if (newest) aged.set(pkg, { at: Date.now(), version: newest })
-
-    return newest
-  } catch {
-    return null
-  }
-}
-
 /** Empty when the manifest cannot be read: an automatic update skips that CLI, a manual one takes npm's word. */
 function installedVersion(prefix: string, pkg: string): string {
   const manifest = path.join(prefix, 'lib', 'node_modules', ...pkg.split('/'), 'package.json')
@@ -157,7 +59,7 @@ function installedVersion(prefix: string, pkg: string): string {
 export type AgentUpdateDeps = {
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
-  install: (prefix: string, pkg: string, upTo?: string) => Promise<void>
+  install: (prefix: string, pkg: string, range?: string) => Promise<void>
   /** Restarts the agent and the ones added beside it on the new CLI. */
   restart: (provider: UpdatableAgent) => Promise<unknown>
   /** The status changed. */
@@ -225,7 +127,9 @@ export function agentUpdate(deps: AgentUpdateDeps) {
         )
       const before = installedVersion(prefix, pkg)
 
-      await deps.install(prefix, pkg, automatic?.upTo)
+      // Above what is there: for a bare `<=`, npm can prefer an older release this Node suits
+      // better, or one a stricter release-age setting allows.
+      await deps.install(prefix, pkg, automatic && `>${before} <=${automatic.upTo}`)
       await automatic?.idle()
       await deps.restart(provider)
       // npm exits 0 when its settings or registry offer nothing newer than what is there. A CLI
@@ -323,7 +227,7 @@ export function npmAgentUpdate(
 
       return file && realpathSync(file)
     },
-    install: async (prefix, pkg, upTo) => npmUpdate(prefix, pkg, await userEnv(), upTo),
+    install: async (prefix, pkg, range) => npmUpdate(prefix, pkg, await userEnv(), range),
     restart: (provider) => agents().refresh(true, [provider]),
     changed,
     latest: npmLatest,

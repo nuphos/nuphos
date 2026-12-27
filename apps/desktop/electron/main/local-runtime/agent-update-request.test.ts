@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { agentUpdate, npmAged, npmPrefix, npmUpdate } from './agent-update-request.ts'
+import { npmAged, npmUpdate } from './agent-update-npm.ts'
+import { agentUpdate, npmPrefix } from './agent-update-request.ts'
 
 const CODEX = '/home/u/.npm-global/lib/node_modules/@openai/codex/bin/codex.js'
 
@@ -189,8 +190,8 @@ test(
       ])
       if (lines[5]) assert.equal(lines[5], 'held')
       assert.equal(existsSync(path.join(dir, 'pwned')), false)
-      await npmUpdate('/p', '@openai/codex', env, '1.1.0')
-      assert.equal(readFileSync(log, 'utf8').split('\n')[4], '@openai/codex@<=1.1.0')
+      await npmUpdate('/p', '@openai/codex', env, '>1.0.0 <=1.1.0')
+      assert.equal(readFileSync(log, 'utf8').split('\n')[4], '@openai/codex@>1.0.0 <=1.1.0')
       await assert.rejects(npmUpdate('/p', 'opencode-ai', { ...env, NPM_FAIL: '1' }), {
         message: 'npm error code E404',
       })
@@ -281,14 +282,14 @@ test('an automatic update takes an outdated CLI, only while no task runs', async
   assert.equal(current.calls.installs, 0)
 })
 
-test('an automatic update installs up to the old enough release, not the newest', async () => {
+test('an automatic update installs above what is there, up to the old enough release', async () => {
   const { updates, asked, root } = outdated('1.1.0', async () => {
     writeFileSync(path.join(root, 'package.json'), '{"version":"1.1.0"}')
   })
 
   await updates.updateOutdated(async () => false)
 
-  assert.deepEqual(asked, ['1.1.0'])
+  assert.deepEqual(asked, ['>1.0.0 <=1.1.0'])
   assert.deepEqual(updates.wrap(() => ({}))[0]().agentUpdate, {})
 })
 
