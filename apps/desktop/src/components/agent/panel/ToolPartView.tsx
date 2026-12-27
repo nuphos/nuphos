@@ -128,6 +128,14 @@ export function ToolPartView({
                 {part.output !== undefined && (
                   <CodeSection label={t('Output')} value={part.output} />
                 )}
+                {part.output === undefined && !done && hasLiveOutput && (
+                  <CodeSection
+                    label={t('Output')}
+                    value={[part.liveOutput?.stdout, part.liveOutput?.stderr]
+                      .filter(Boolean)
+                      .join('\n')}
+                  />
+                )}
                 {part.errorText && <CodeSection label={t('Error')} value={part.errorText} />}
               </>
             )}

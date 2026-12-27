@@ -12,6 +12,11 @@ import {
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
 import { agentStreamErrorFrame } from './errors'
+import {
+  mirroredRunFrame,
+  releaseLiveToolOutputFrames,
+  trackLiveToolOutputFrame,
+} from './run-frame-terminal-output'
 import { listInFlightAgentRuns, scheduleAgentRunCleanup } from './run-registry'
 import { traceAgentChatEvent, traceAgentChatRefusal } from './trace'
 
@@ -38,8 +43,10 @@ export function appendAgentRunFrame(run: AgentRun, frame: string) {
   const kept = frameType === 'runtime-state' ? changedRuntimeState(run, frame) : frame
 
   if (kept === undefined) return
+  const frameIndex = run.frames.length
+
   run.frames.push(kept)
-  mirrorAgentRunFrame(run.userId, run.streamId, kept)
+  mirrorAgentRunFrame(run.userId, run.streamId, mirroredRunFrame(frameType, kept))
 
   // A turn a channel woke answers in the channel; its own conversation has nothing
   // new for its owner. A pause can still need the owner, so it counts.
@@ -54,6 +61,7 @@ export function appendAgentRunFrame(run: AgentRun, frame: string) {
     queueWebhookEvents(run.sessionId)
   }
   for (const subscriber of run.subscribers) subscriber.poke()
+  trackLiveToolOutputFrame(run, frameType, frameIndex, kept)
 }
 
 /** Drop a repeat, and unchanged commands: clients keep the last list (an empty one is `[]`). */
@@ -167,6 +175,7 @@ export function finishAgentRun(run: AgentRun, terminalPauseReason = 'stream-ende
     subscriber_count: run.subscribers.size,
   })
   for (const subscriber of run.subscribers) subscriber.poke()
+  releaseLiveToolOutputFrames(run)
   notifyAgentRunEnded(run)
   queueWebhookEvents(run.sessionId)
   scheduleAgentRunCleanup(run)

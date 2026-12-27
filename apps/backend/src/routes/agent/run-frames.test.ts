@@ -15,6 +15,7 @@ useAgentRunStore({
 })
 
 const { appendAgentRunFrame } = await import('./run-frames')
+const OMITTED_DELTA = 'data: {"type":"tool-output-delta","omitted":true}\n\n'
 const { createAgentRun } = await import('./run-registry')
 
 const runtimeState = (phase: string, emittedAt: number) =>
@@ -73,4 +74,49 @@ test('a snapshot carries the commands only when they change', () => {
   appendAgentRunFrame(run, snapshot('done', ['/help', '/review']))
 
   expect(sent()).toEqual([['/help'], undefined, ['/help', '/review'], undefined])
+})
+
+test('tool-output-delta streams live, never mirrors output to Redis, bounds run.frames, and clears on completion', () => {
+  mirrored.length = 0
+  const run = createAgentRun('user-d', 'session-d', 'stream-d')
+  const received: string[] = []
+  let nextIndex = 0
+
+  run.subscribers.add({
+    poke: () => {
+      while (nextIndex < run.frames.length) received.push(run.frames[nextIndex++]!)
+    },
+  })
+
+  const chunk = 'x'.repeat(40_000)
+  const firstPayload = JSON.stringify({
+    type: 'tool-output-delta',
+    toolCallId: 't1',
+    stream: 'stdout',
+    delta: `first-${chunk}`,
+  })
+  const secondPayload = JSON.stringify({
+    type: 'tool-output-delta',
+    toolCallId: 't1',
+    stream: 'stdout',
+    delta: `second-${chunk}`,
+  })
+  const delta1 = `data: ${firstPayload}\n\n`
+  const delta2 = `data: ${secondPayload}\n\n`
+
+  appendAgentRunFrame(run, delta1)
+  appendAgentRunFrame(run, delta2)
+
+  // Live subscriber received both full deltas.
+  expect(received).toEqual([delta1, delta2])
+  // Redis mirror never received terminal output bytes, while preserving frame slots.
+  expect(mirrored).toEqual([OMITTED_DELTA, OMITTED_DELTA])
+  // In-memory replay buffer evicted the older delta past 64 KiB without shifting frame indices.
+  expect(run.frames).toEqual([OMITTED_DELTA, delta2])
+
+  // Completing the tool releases the remaining live output from run.frames.
+  const done = `data: ${JSON.stringify({ type: 'tool-output-available', toolCallId: 't1', output: null })}\n\n`
+
+  appendAgentRunFrame(run, done)
+  expect(run.frames).toEqual([OMITTED_DELTA, OMITTED_DELTA, done])
 })

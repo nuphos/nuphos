@@ -18,18 +18,36 @@ export async function e2eTurn(target: EncryptedTurn) {
 }
 
 /**
- * For a handler that cannot await: whether the team is end-to-end encrypted, false until the
- * lookup says so and when it fails.
+ * For a handler that cannot await: `sealed` is false until the lookup says the
+ * team is end-to-end encrypted, while `allowPlaintextTerminal` fails closed
+ * (false until plaintext turns are confirmed, and false on lookup error) so
+ * live terminal stdout never leaks for an encrypted team.
  */
-export function watchSealed(teamId: string): () => boolean {
+export function watchTurnEncryption(teamId: string): {
+  sealed: () => boolean
+  allowPlaintextTerminal: () => boolean
+} {
   let sealed = false
+  let plaintextConfirmed = false
 
   void teamCapabilities(teamId).then(
     ({ plaintextTurns }) => {
       sealed = !plaintextTurns
+      plaintextConfirmed = plaintextTurns
     },
     () => {},
   )
 
-  return () => sealed
+  return {
+    sealed: () => sealed,
+    allowPlaintextTerminal: () => plaintextConfirmed,
+  }
+}
+
+/**
+ * For a handler that cannot await: whether the team is end-to-end encrypted, false until the
+ * lookup says so and when it fails.
+ */
+export function watchSealed(teamId: string): () => boolean {
+  return watchTurnEncryption(teamId).sealed
 }
