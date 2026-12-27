@@ -7,6 +7,7 @@ import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { parseAgentMessageOrigin } from '@/lib/agent/message-origin'
 import { withCostUsd } from '@/lib/agent/model-pricing'
 import { AppError } from '@/lib/errors'
+import { isEnvelope } from '@/lib/identity/encryption'
 
 import type { ConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
 import type { AgentClientMeta, AgentConversation } from '@/lib/agent/db'
@@ -74,7 +75,10 @@ export function getFirstTranscriptMessage(messages: TranscriptMessage[], fallbac
       (part as { type?: unknown }).type === 'local-file' &&
       typeof (part as { path?: unknown }).path === 'string'
     ) {
-      return `Local file: ${(part as { path: string }).path}`
+      const { path } = part as { path: string }
+
+      // A sealed path stays whole, so a client can open it.
+      return isEnvelope(path) ? path : `Local file: ${path}`
     }
   }
 

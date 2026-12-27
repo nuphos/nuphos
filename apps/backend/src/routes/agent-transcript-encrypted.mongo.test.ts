@@ -13,6 +13,7 @@ import { mintCliToken } from '@/lib/identity/cli-tokens'
 import { teams, users } from '@/lib/identity/shared'
 
 import { agent } from './agent'
+import { getFirstTranscriptMessage } from './agent/transcript'
 
 const PLAIN = new ObjectId()
 const ENCRYPTED = new ObjectId()
@@ -43,6 +44,7 @@ const upload = (teamId: ObjectId, parts: object[]) => {
   return Promise.resolve(send).then(async (response) => ({
     status: response.status,
     stored: await agentMessages().countDocuments({ sessionId }),
+    parts: (await agentMessages().findOne({ sessionId }))?.parts,
     conversation: await agentConversations().countDocuments({ sessionId }),
   }))
 }
@@ -118,7 +120,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     [{ type: 'memory-ingest', text: 'fictional note' }],
     [{ type: 'turn-interrupted', reason: 'error', message: 'fictional message' }],
   ])('refuses plaintext %o and stores nothing', async (part) => {
-    expect(await upload(ENCRYPTED, [part])).toEqual({ status: 409, stored: 0, conversation: 0 })
+    expect(await upload(ENCRYPTED, [part])).toMatchObject({
+      status: 409,
+      stored: 0,
+      conversation: 0,
+    })
   })
 
   test('takes sealed text, and plaintext from a team that does not encrypt', async () => {
@@ -132,7 +138,86 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
       { type: 'memory-provenance', id: 'p', personalIds: [], teamIds: [] },
     ]
 
-    expect(await upload(ENCRYPTED, sealed)).toEqual(stored)
-    expect(await upload(PLAIN, [{ type: 'text', text: 'fictional words' }])).toEqual(stored)
+    expect(await upload(ENCRYPTED, sealed)).toMatchObject(stored)
+    expect(await upload(PLAIN, [{ type: 'text', text: 'fictional words' }])).toMatchObject(stored)
+  })
+
+  const extra = 'fictional words'
+  const at = '2026-01-01T00:00:00.000Z'
+
+  test.each([
+    [
+      { type: 'text', text: SEALED, note: extra, messageId: 'm', phase: 'commentary' },
+      { type: 'text', text: SEALED, messageId: 'm', phase: 'commentary' },
+    ],
+    [
+      { type: 'reasoning', text: SEALED, note: extra, startedAt: 1, completedAt: extra },
+      { type: 'reasoning', text: SEALED, startedAt: 1 },
+    ],
+    [{ type: 'step-start', text: extra }, { type: 'step-start' }],
+    [
+      { type: 'data-steering', note: extra, data: { id: 's', text: SEALED, note: extra } },
+      { type: 'data-steering', data: { id: 's', text: SEALED } },
+    ],
+    [
+      {
+        type: 'turn-interrupted',
+        id: 'i',
+        reason: 'error',
+        cause: 'offline',
+        createdAt: at,
+        message: SEALED,
+        diagnostics: { note: extra },
+      },
+      {
+        type: 'turn-interrupted',
+        id: 'i',
+        reason: 'error',
+        cause: 'offline',
+        createdAt: at,
+        message: SEALED,
+      },
+    ],
+    [
+      { type: 'local-file', path: SEALED, note: extra },
+      { type: 'local-file', path: SEALED },
+    ],
+    [
+      {
+        type: 'memory-ingest',
+        id: 'n',
+        sessionId: 'x',
+        kind: 'ok',
+        createdAt: at,
+        text: SEALED,
+        memories: [{ title: extra }],
+        detailsLoadedAt: extra,
+      },
+      { type: 'memory-ingest', id: 'n', sessionId: 'x', kind: 'ok', createdAt: at, text: SEALED },
+    ],
+  ])('stores only the known fields of %o', async (sent, kept) => {
+    expect((await upload(ENCRYPTED, [sent])).parts).toEqual([kept])
+  })
+
+  test('keeps a sealed path whole as the first message', async () => {
+    const first = getFirstTranscriptMessage(
+      [{ id: 'a', role: 'user', parts: [{ type: 'local-file', path: SEALED }] }],
+      'New chat',
+    )
+
+    expect(first).toBe(SEALED)
+  })
+
+  test('takes memory labels from the server only', async () => {
+    const label = { type: 'memory-provenance', id: 'p', labels: { m: extra } }
+    const { parts } = await upload(ENCRYPTED, [{ type: 'text', text: SEALED }, label])
+
+    expect(parts).toEqual([{ type: 'text', text: SEALED }])
+  })
+
+  test('leaves an upload alone in a team that does not encrypt', async () => {
+    const part = { type: 'step-start', text: extra }
+
+    expect((await upload(PLAIN, [part])).parts).toEqual([part])
   })
 })
