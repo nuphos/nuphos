@@ -8,11 +8,11 @@ import {
   memberAccess,
   requireDeviceAccess,
   requireDeviceOwner,
-  revokeBoxStreams,
 } from '@/lib/agent/devices/box-access'
 import { setTeamUse, teamGrant, teamUse } from '@/lib/agent/devices/device-grants'
 import { dropShareTrusts, listShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { LOCAL_SHARE_LEVELS } from '@/lib/agent/devices/local-share-types'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
@@ -52,12 +52,12 @@ export type DeviceShareRouteDependencies = {
   dropTrusts: typeof dropShareTrusts
 }
 
-const defaultDependencies: DeviceShareRouteDependencies = {
+export const deviceShareDeps: DeviceShareRouteDependencies = {
   access: deviceAccessDeps,
   isMember: isActiveTeamMember,
   teamMembers: (teamId) => getTeamMembers(teamId),
   setUse: setTeamUse,
-  revokeStreams: revokeBoxStreams,
+  revokeStreams: revokeComputerUse,
   listTrusts: listShareTrusts,
   dropTrusts: dropShareTrusts,
 }
@@ -80,7 +80,7 @@ function managersOf(device: AgentDevice, teamId: string) {
   return teamGrant(device, teamId)?.managerIds ?? []
 }
 
-export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = defaultDependencies) {
+export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = deviceShareDeps) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
   /** The caller's own computer, for the trust routes. */

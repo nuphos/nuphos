@@ -19,9 +19,9 @@ import { steeringText, steeringUpload } from './steering-receipt'
 
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { SessionExecutionState } from './runtime-execution-snapshot'
-import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 import type { AgentConversation } from '@/lib/agent/db'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
+import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 
 /** No live session to report on: the next prompt starts or restores one. */
 export const READY_FOR_NEXT_MESSAGE: SessionExecutionState = {
@@ -124,12 +124,13 @@ export async function probeExecutionState(
 }
 
 /** Send control over a separate connection; never depend on a backend stream lease. */
-export async function cancelConversationRuntime(conversation: AgentConversation): Promise<void> {
+export async function cancelConversationRuntime(conversation: AgentConversation, userId?: string) {
   const attachment = liveAttachment(conversation)
 
   if (!attachment || !conversation.teamId) return
   const { endpoint } = await resolveConversationChatRuntime(conversation.teamId, conversation, {
     purpose: 'control',
+    userId, // Who reaches the runtime, when the conversation's own person no longer can.
   })
 
   if (!endpoint || !sameRuntimeUrl(endpoint.url, attachment.runtimeUrl))
@@ -148,13 +149,12 @@ export async function cancelConversationRuntime(conversation: AgentConversation)
   } finally {
     client.close()
   }
-  // A cancelled turn has no one left to answer its cards, so nothing may stay
-  // parked on them.
+  // A cancelled turn leaves no one to answer its cards: nothing stays parked.
   await abandonPendingPreviewWaits({
     userId: conversation.userId,
     sessionId: conversation.sessionId,
     reason: 'turn_cancelled',
-  }).catch(() => undefined)
+  }).catch(() => {})
 }
 
 /**
