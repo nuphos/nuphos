@@ -1477,7 +1477,8 @@ jobs:
       - name: Check import cycles
         run: bun run check:cycles
 
-  # Android unit tests and lint; the APK and its device tests are built once, in android-device.
+  # Android unit tests and lint, plus a compile of the device tests so the merge queue catches ones
+  # that stop building; the APK is built and the device tests run once, in android-device.
   android:
     name: Android (tests, lint)
     needs: changes
@@ -1519,7 +1520,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           (cd rtcview && go vet ./... && go test -race ./...)
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
       - name: Check R8 keeps what WorkManager creates by reflection, and lint the release build
