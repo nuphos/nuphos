@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { readInstances, writeInstances } from './agent-instances.ts'
+import { REMOVE_REPLY_MS } from './answer-in-time.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { readCustomProviders } from './custom-provider.ts'
 import { InstanceControllers, PENDING_TTL_MS } from './instance-controllers.ts'
@@ -132,6 +133,31 @@ test('create answers before the agent starts, and a pending agent is reported as
   assert.equal(instances.status()[0]?.state, 'pending')
   assert.equal(inventory()[0]?.state, 'pending')
   fakeOf(agent.instanceId).release!()
+})
+
+test('remove answers while the agent is still starting, and deletes it afterwards', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { instances, fakeOf, dirOf, inventory } = setup(t, { slowStart: true })
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  mkdirSync(dirOf(agent.instanceId), { recursive: true })
+  let reply: unknown
+
+  void instances
+    .request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+    .then((value) => {
+      reply = value
+    })
+  t.mock.timers.tick(REMOVE_REPLY_MS)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(reply, {})
+  assert.deepEqual(inventory(), [])
+
+  fakeOf(agent.instanceId).release!()
+  while (existsSync(dirOf(agent.instanceId))) await new Promise((resolve) => setImmediate(resolve))
 })
 
 test('commit keeps a signed-in agent and refuses one that is not signed in', async (t) => {
