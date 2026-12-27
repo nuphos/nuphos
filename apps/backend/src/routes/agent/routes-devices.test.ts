@@ -771,6 +771,17 @@ describe('agent device routes', () => {
     expect(devices[key('user-1', 'b1')]).toBeUndefined()
   })
 
+  test('the old desktop link of a Box says the computer is not connected', async () => {
+    devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
+    const response = await buildApp(fakeBox([])).request(
+      '/agent/devices/b1/box/desktop?teamId=team-1',
+      { method: 'POST' },
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: { code: 'box_state' } })
+  })
+
   test('Pause and resume are also on the computer itself', async () => {
     const calls: string[] = []
     const app = buildApp(fakeBox(calls))

@@ -13,6 +13,7 @@ import {
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { clientAccess, deviceView } from './device-view'
 import { readTeamIdCandidate } from './team-scope'
@@ -50,7 +51,7 @@ export function nextBoxLabel(labels: string[]): string {
 }
 
 export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
   const viewOrGone = async (device: AgentDevice, level: ClientAccess, online?: boolean) => {
     const view = await deviceView(deps, device, level, online)
 
@@ -66,7 +67,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   }
 
   // The caller's own devices, online or not; a Box carries its machine's state.
-  routes.get('/devices', async (c) => {
+  routes.handle('agent.devices.list', async (c) => {
     const userId = c.get('userId')
     const teamId = readTeamIdCandidate(c)
     // Only devices the viewer may use are listed, so only they get metrics read or demanded.
@@ -116,8 +117,8 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   // A computer from Nuphos: a cloud machine made for this user, joined with its own one-time
   // token. With `instaboxAccountId` it is on that team account, which instabox bills, not the
   // deployment's. Older clients ask under `/devices/boxes`.
-  for (const path of ['/devices', '/devices/boxes']) {
-    routes.post(path, zv('json', boxCreateSchema), async (c) => {
+  for (const id of ['agent.devices.create', 'agent.devices.boxes.create'] as const) {
+    routes.handle(id, zv('json', boxCreateSchema), async (c) => {
       const box = requireBoxes()
       const { label, teamId: requestedTeamId, vcpus, access: requested } = c.req.valid('json')
       const teamId = readTeamIdCandidate(c, requestedTeamId)
@@ -147,7 +148,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   // no longer gives a workspace key (#4100). Whoever uses it now opens it through its host,
   // as the owner's computers open; these releases do that too once the device list offers it, and
   // come here only while the host is not connected, when there is nothing to show yet.
-  routes.post('/devices/:deviceId/box/desktop', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.box.desktop.create', zv('param', deviceParam), async (c) => {
     await requireDeviceAccess(
       c.get('userId'),
       readTeamIdCandidate(c),
@@ -159,8 +160,8 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   })
 
   // Only the owner renames a computer, a Box or not: its name is theirs, not its users' (#7535).
-  routes.patch(
-    '/devices/:deviceId',
+  routes.handle(
+    'agent.devices.update',
     zv('param', deviceParam),
     zv('json', z.object({ label: z.string().trim().min(1).max(200) })),
     async (c) => {
@@ -196,8 +197,8 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     }
   }
 
-  for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {
-    routes.post(`${prefix}/pause`, zv('param', deviceParam), async (c) => {
+  for (const prefix of ['agent.devices', 'agent.devices.box'] as const) {
+    routes.handle(`${prefix}.pause.create`, zv('param', deviceParam), async (c) => {
       const { device: target, level } = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
@@ -208,7 +209,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
       return c.json(await viewOrGone(device, level, false))
     })
 
-    routes.post(`${prefix}/resume`, zv('param', deviceParam), async (c) => {
+    routes.handle(`${prefix}.resume.create`, zv('param', deviceParam), async (c) => {
       const { device: target, level } = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
@@ -222,8 +223,8 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
 
   // Who may use a Box: only its owner decides (#7535). Whoever loses access has their open
   // terminal, CUA and chat streams on it closed; a one-shot exec already sent finishes.
-  routes.put(
-    '/devices/:deviceId/box/access',
+  routes.handle(
+    'agent.devices.box.access.put',
     zv('param', deviceParam),
     zv('json', boxAccessSchema),
     async (c) => {
@@ -253,8 +254,8 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   // Removes a computer, online or not, credential and agents with it. A machine Nuphos made goes
   // with it; any other registers again when Nuphos opens there, with who signed its agents in
   // kept (store). Older clients remove a machine Nuphos made at `/box`.
-  for (const path of ['/devices/:deviceId', '/devices/:deviceId/box'])
-    routes.delete(path, zv('param', deviceParam), async (c) => {
+  for (const id of ['agent.devices.delete', 'agent.devices.box.delete'] as const)
+    routes.handle(id, zv('param', deviceParam), async (c) => {
       const { deviceId } = c.req.valid('param')
       const { userId, box } = await requireBoxDeletion(
         c.get('userId'),

@@ -6,6 +6,7 @@ import { decodeAuditCursor } from '@/lib/agent/devices/audit'
 import { deviceAccessDeps, requireDeviceOwner } from '@/lib/agent/devices/box-access'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { readTeamIdCandidate } from './team-scope'
 
@@ -36,11 +37,11 @@ export function createDeviceAccessAuditRoutes(
     listDeviceAccessAudit,
   },
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   // Who changed who may use the computer, for its owner only: this computer, this team.
-  routes.get(
-    '/devices/:deviceId/access-audit',
+  routes.handle(
+    'agent.devices.accessAudit.list',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
     zv('query', accessAuditQuerySchema),
     async (c) => {
@@ -84,5 +85,5 @@ export function createDeviceAccessAuditRoutes(
     },
   )
 
-  return routes
+  return routes.mount()
 }

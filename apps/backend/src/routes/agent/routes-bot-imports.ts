@@ -25,6 +25,7 @@ import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { assertRuntimeFileImportSupported } from '@/lib/claude-code-preview/runtime-file-import-capability'
 import { AppError } from '@/lib/errors'
 import { requireAuth } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
@@ -32,7 +33,7 @@ import type { ImportOwner } from '@/lib/agent/bot-import/batch'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
-export const botImportRoutes = new Hono<{ Variables: AuthVariables }>()
+export const botImportRoutes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 // Mounted at /agent beside the main agent router: a '*' middleware would gate every /agent route.
 botImportRoutes.use('/bot-imports/*', requireAuth)
 
@@ -92,7 +93,7 @@ async function ownerOf(
   return { userId, teamId, runtimeId, agentRuntime }
 }
 
-botImportRoutes.get('/bot-imports/export-skill', async (c) => {
+botImportRoutes.handle('agent.botImports.exportSkill.list', async (c) => {
   const content = await readFile(
     join(getBuiltinSkillsDirectory(), 'grok-bot-export', 'SKILL.md'),
     'utf8',
@@ -101,7 +102,7 @@ botImportRoutes.get('/bot-imports/export-skill', async (c) => {
   return c.text(content, 200, { 'content-disposition': 'attachment; filename="SKILL.md"' })
 })
 
-botImportRoutes.post('/bot-imports/preview', (c) =>
+botImportRoutes.handle('agent.botImports.preview.create', (c) =>
   withBotImportAdmission(async () => {
     const owner = await ownerOf(c, { defaultRuntime: true })
 
@@ -132,7 +133,7 @@ botImportRoutes.post('/bot-imports/preview', (c) =>
   }),
 )
 
-botImportRoutes.get('/bot-imports/:batchId', async (c) =>
+botImportRoutes.handle('agent.botImports.get', async (c) =>
   c.json(botImportPreview(await getBotImport(c.req.param('batchId'), await ownerOf(c)))),
 )
 
@@ -145,7 +146,7 @@ const selection = z
   })
   .strict()
 
-botImportRoutes.post('/bot-imports/:batchId/apply', (c) =>
+botImportRoutes.handle('agent.botImports.apply.create', (c) =>
   withBotImportAdmission(async () => {
     const owner = await ownerOf(c)
     const parsed = selection.safeParse(await c.req.json().catch(() => null))
@@ -182,7 +183,7 @@ botImportRoutes.post('/bot-imports/:batchId/apply', (c) =>
   }),
 )
 
-botImportRoutes.delete('/bot-imports/:batchId/stage', async (c) => {
+botImportRoutes.handle('agent.botImports.stage.delete', async (c) => {
   await discardBotImport(c.req.param('batchId'), await ownerOf(c))
 
   return c.body(null, 204)

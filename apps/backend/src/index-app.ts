@@ -124,7 +124,7 @@ app.route('/teams', teamsRoutes)
 app.route('/invitations', invitationsRoutes)
 app.route('/agent/triggers', agentTriggersRoutes)
 app.route('/agent/reminders', agentRemindersRoutes)
-app.route('/agent', botImportRoutes)
+app.route('/agent', botImportRoutes.mount())
 app.route('/agent', agentRoutes.agent)
 
 app.route('/agent-journal', agentJournal)

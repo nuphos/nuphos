@@ -119,8 +119,8 @@ app.use('*', async (c, next) => {
   if (token) c.set('cliToken', token)
   await next()
 })
-app.route('/', channelRoutes)
-app.route('/', conversationParticipantsRoutes)
+app.route('/', channelRoutes.mount())
+app.route('/', conversationParticipantsRoutes.mount())
 app.onError(errorHandler)
 
 function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
