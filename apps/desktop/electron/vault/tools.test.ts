@@ -125,6 +125,31 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.deepEqual(read, { channelId: 'channel-1' })
 })
 
+test('a note is sealed for the Task that keeps it, and listed to its agent in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const key = `ghp_${'x9Y2'.repeat(9)}` // Made up.
+
+  reached.length = 0
+  await call(url, 'todos', { action: 'add', title: `chase "blue" with ${key}` })
+  await call(url, 'todos', { action: 'done', id: 'note-1' })
+  const [{ title, ...rest }, done] = reached.map(({ body }) => body.params.arguments) as any[]
+
+  assert.equal(open(title, 'task-1'), 'chase "blue" with [REDACTED:github-token]')
+  assert.deepEqual([rest, done], [{ action: 'add' }, { action: 'done', id: 'note-1' }])
+  const page = (kept: string) => ({ todos: [{ id: 'note-1', title: kept }] })
+
+  answering = JSON.stringify({ id: 7, result: { structuredContent: page(title) } })
+  const [, listed] = await call(url, 'todos', { action: 'list' }).finally(() => {
+    answering = '{"result":"done"}'
+  })
+
+  assert.deepEqual(
+    JSON.parse(listed).result.structuredContent,
+    page('chase "blue" with [REDACTED:github-token]'),
+  )
+})
+
 test('a provider key is redacted from messaging text before it is sealed', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-2', parentId: 'parent-1' })
   const { url } = meta!['dev.openab/mcpServers'][1]
