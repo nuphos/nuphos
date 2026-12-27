@@ -259,7 +259,8 @@ function sealedSocket(
   /** Any frame but a reply chunk, after what is held; a sealed turn's goes by its tools' kinds. */
   function passed(event: SocketEvent, found?: { message: Rpc; turn: Bound }) {
     flush(true)
-    if (found) return deliver(retitled(steering(found.message, found.turn)))
+    if (found)
+      return deliver(retitled(steering(found.message, found.turn), found.turn, at(found.turn)))
     const answer = asked.size ? parse(String(event.data)) : undefined
 
     if (answer && asked.delete(answer.id))

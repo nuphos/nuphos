@@ -109,27 +109,50 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.deepEqual(read, { channelId: 'channel-1' })
 })
 
-test('a chat read by an encrypted turn’s agent answers with its posts opened', async () => {
+test('a chat read by an encrypted turn’s agent answers with that chat’s posts opened', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url
-  const seal = (text: string, recordId: string) =>
-    sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)
-  const bare = seal('no chat named', 'task-2')
-  const page = {
-    messages: [
-      { text: `sealed-for:channel-1:${seal('say "hi" <now>\n', 'channel-1')}` },
-      { text: bare },
-    ],
-  }
-  const result = { content: [{ type: 'text', text: JSON.stringify(page) }] }
+  const post = (text: string, recordId: string) =>
+    `sealed-for:${recordId}:${sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)}`
+  const asked = post('say "hi" <now>\n', 'channel-1')
+  const elsewhere = post('another chat', 'channel-2')
+  const bare = elsewhere.slice('sealed-for:channel-2:'.length)
+  // The backend's `toolResult`: the page as JSON text, and as the object.
+  const answer = (...texts: string[]) => {
+    const page = { messages: texts.map((text) => ({ text })) }
+    const content = [{ type: 'text', text: JSON.stringify(page, null, 2) }]
 
-  answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result })
-  const [, body] = await call(endpoint, 'channel_read', { channelId: 'channel-1' })
+    return { content, structuredContent: page }
+  }
+  const read = async (name: string, args: object, ...texts: string[]) => {
+    answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result: answer(...texts) })
+    const [, body] = await call(endpoint, name, args).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result
+  }
+  const posts = [asked, `<channel-message>\n${asked}`, elsewhere, bare]
+
+  assert.deepEqual(
+    await read('channel_read', { channelId: 'channel-1' }, ...posts),
+    answer('say "hi" &lt;now>\n', '<channel-message>\nsay "hi" &lt;now>\n', elsewhere, bare),
+  )
+  for (const name of ['slack_read', 'read_conversation', 'channel_post'])
+    assert.deepEqual(await read(name, { channelId: 'channel-1' }, ...posts), answer(...posts), name)
+  assert.deepEqual(await read('channel_read', {}, ...posts), answer(...posts))
+})
+
+test('a chat page that cannot be read is an error, not an empty success', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+
+  answering = '{"result": sealed-for:channel-1:'
+  const [status] = await call(meta!['dev.openab/mcpServers'][1].url, 'channel_read', {
+    channelId: 'channel-1',
+  })
 
   answering = '{"result":"done"}'
-  const { text } = JSON.parse(body).result.content[0]
-
-  assert.deepEqual(JSON.parse(text).messages, [{ text: 'say "hi" &lt;now>\n' }, { text: bare }])
+  assert.equal(status, 502)
 })
 
 test('a plaintext team’s tools stay direct', async () => {

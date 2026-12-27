@@ -1,9 +1,9 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it, and a chat's posts in an answer are
-// opened. A messaging call it cannot seal is answered here and never sent, so its text does not
-// leave unsealed whatever the backend checks.
+// tool carries is sealed for the conversation that stores it, and the posts of a chat the agent
+// reads are opened. A messaging call it cannot seal is answered here and never sent, so its text
+// does not leave unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -41,8 +41,14 @@ const refused = (id: unknown, message: string) => ({
   refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
 })
 
-/** A tool call's body with its messaging text sealed, anything else as it came, or a refusal. */
-function sealed(body: string, turn: Sealing): { body: string } | { refusal: string } {
+/**
+ * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
+ * `reads` is the chat whose posts the call asks for.
+ */
+function sealed(
+  body: string,
+  turn: Sealing,
+): { body: string; reads?: string } | { refusal: string } {
   const call = parse(body)
 
   // The backend reads some bodies JSON.parse does not, such as one with a byte order mark.
@@ -52,6 +58,8 @@ function sealed(body: string, turn: Sealing): { body: string } | { refusal: stri
   const args = record(params?.arguments)
   const tool = TEXT.get(String(params?.name))
 
+  if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
+    return { body, reads: args.channelId }
   if (call.method !== 'tools/call' || !tool || !args) return { body }
   const { field, at, unsealed } = tool
   const text = args[field]
@@ -70,17 +78,36 @@ function sealed(body: string, turn: Sealing): { body: string } | { refusal: stri
   return { body: JSON.stringify(sent) }
 }
 
-/** A tool's JSON answer with the chat posts in it opened, for the chats they name. */
-function openedPosts(answer: string, { keys, teamId }: Sealing): string {
-  if (!answer.includes('sealed-for:')) return answer
+/**
+ * A `channel_read` answer with that chat's posts opened; an envelope that names any other place
+ * stays as it is. The answer carries its page twice, as JSON text and as the object itself.
+ */
+function openedPosts(answer: string, chatId: string, { keys, teamId }: Sealing): string {
+  if (!answer.includes(`sealed-for:${chatId}:`)) return answer
+  const message = JSON.parse(answer) as Fields
+  const result = record(message.result)
+  const open = (json: string) =>
+    openRuns(json, (run, named) => {
+      if (named === chatId) return openPost(keys, teamId, chatId, run)
 
-  return JSON.stringify(
-    JSON.parse(answer, (_, value: unknown) =>
-      typeof value === 'string'
-        ? openRuns(value, (run, chatId) => (chatId ? openPost(keys, teamId, chatId, run) : run))
-        : value,
-    ),
-  )
+      return named ? `sealed-for:${named}:${run}` : run
+    })
+  const block = (value: unknown) => {
+    const { text } = record(value) ?? {}
+
+    return typeof text === 'string' ? { ...record(value), text: open(text) } : value
+  }
+
+  return JSON.stringify({
+    ...message,
+    result: {
+      ...result,
+      ...(Array.isArray(result?.content) && { content: result.content.map(block) }),
+      ...(result?.structuredContent !== undefined && {
+        structuredContent: JSON.parse(open(JSON.stringify(result.structuredContent))) as unknown,
+      }),
+    },
+  })
 }
 
 async function read(request: IncomingMessage) {
@@ -124,10 +151,12 @@ export function toolsEndpoint() {
         ([name]) => !HOP.has(name) && name !== 'content-encoding',
       )
 
+      const json = answer.headers.get('content-type')?.startsWith('application/json')
+      const page =
+        call?.reads && json ? openedPosts(await answer.text(), call.reads, route.turn) : undefined
+
       response.writeHead(answer.status, Object.fromEntries(kept))
-      if (!answer.body) return response.end()
-      if (call && answer.headers.get('content-type')?.startsWith('application/json'))
-        return response.end(openedPosts(await answer.text(), route.turn))
+      if (page !== undefined || !answer.body) return response.end(page)
       Readable.fromWeb(answer.body as never)
         .on('error', () => response.destroy())
         .pipe(response)

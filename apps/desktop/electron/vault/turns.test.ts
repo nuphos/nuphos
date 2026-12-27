@@ -120,6 +120,68 @@ test('an encrypted turn opens for the agent, and its reply leaves sealed in orde
   assert.deepEqual(out[4], { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
 })
 
+test('what a tool answered leaves sealed for the conversation, in the shape it came', async () => {
+  const { out, reply, ask } = setup()
+  const call = (fields: object) => ({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate: 'tool_call_update', ...fields } },
+  })
+  const page = { title: 'Launch', messages: [{ index: 3, own: false, text: `on Friday ${JWT}` }] }
+  const terminal = { type: 'terminal', terminalId: 'x' }
+  const answer = {
+    toolCallId: 't',
+    status: 'completed',
+    rawInput: { channelId: 'chat-1' },
+    content: [
+      { type: 'content', content: { type: 'text', text: 'on Friday' } },
+      { type: 'diff', path: 'plan.md', oldText: '', newText: 'on Friday' },
+      terminal,
+    ],
+    rawOutput: {
+      content: [{ type: 'text', text: 'on Friday' }],
+      structuredContent: page,
+      _meta: { 'ai.nuphos/toolPresentation': 'runtime' },
+    },
+  }
+  const claudeCode = { toolName: 'mcp__nuphos-tools__channel_read' }
+
+  await ask(prompt(seal('go')))
+  reply(call({ ...answer, _meta: { claudeCode: { ...claudeCode, toolResponse: page } } }))
+  reply(call({ toolCallId: 't', status: 'completed', rawOutput: 'on Friday' }))
+  assert.doesNotMatch(JSON.stringify(out), /Friday|Launch|plan\.md/)
+
+  // As the app opens a conversation: a `title` as its title, anything else as a message.
+  const reopened = JSON.parse(JSON.stringify(out), (key, value: unknown) =>
+    typeof value === 'string'
+      ? openField(
+          () => KEY,
+          key === 'title' ? { ...place(), kind: 'title', field: 'title' } : place(),
+          value,
+        )
+      : value,
+  ) as unknown[]
+  const { rawOutput } = answer
+  const [message] = page.messages
+
+  assert.deepEqual(reopened, [
+    call({
+      ...answer,
+      rawOutput: {
+        ...rawOutput,
+        structuredContent: { ...page, messages: [{ ...message, text: 'on Friday [redacted]' }] },
+      },
+      _meta: { claudeCode },
+    }),
+    call({ toolCallId: 't', status: 'completed', rawOutput: 'on Friday' }),
+  ])
+  const [{ content, rawOutput: left }] = out.map((frame) => update(frame) as any)
+
+  assert.deepEqual(content[2], terminal)
+  assert.equal(content[1].oldText, '')
+  assert.equal(left._meta['ai.nuphos/toolPresentation'], 'runtime')
+})
+
 test('a turn is refused unopened when its envelopes are not for the conversation it names', async () => {
   const refusals = [
     prompt(seal('other conversation', 'conv-2')),
