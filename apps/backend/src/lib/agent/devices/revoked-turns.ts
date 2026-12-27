@@ -42,10 +42,12 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
       deviceId: device.deviceId,
       provider: 'claude-code',
     })
+    // A turn acts as whoever sent it; with none recorded, as the conversation's owner.
+    const actor = 'claudeCodePreviewContext.activeTurnUserId'
     const conversations = await agentConversations()
       .find({
         teamId,
-        userId: { $in: lost },
+        $or: [{ [actor]: { $in: lost } }, { [actor]: { $exists: false }, userId: { $in: lost } }],
         // This computer's id, alone or followed by an agent's own suffix.
         runtimeId: { $regex: `^${runtimeId}(_|$)` },
         'claudeCodePreview.openabSessionId': { $exists: true },

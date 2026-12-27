@@ -13,6 +13,7 @@ import {
   localRuntimeUrl,
   parseLocalRuntimeUrl,
 } from '@/lib/agent/devices/local-runtime/address'
+import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { revokeTeamMemberAccess } from '@/lib/agent/devices/local-share-revoke'
 import { agentDevices, isActiveTeamMember } from '@/lib/agent/devices/store'
@@ -23,6 +24,7 @@ import { teams, users } from '@/lib/identity/shared'
 import { requireTeamMember } from '@/middleware/auth'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 
+import { persistPreviewTurnContext } from './chat-preview-prepare'
 import { createAgentDeviceRoutes } from './routes-devices'
 import { createDeviceShareRoutes } from './routes-devices-share'
 
@@ -89,13 +91,14 @@ async function computer(userId: string, cloudBy?: string) {
   return device
 }
 
-/** A conversation of `userId` with a turn on the computer. */
-async function turn(userId: string, device: AgentDevice) {
+/** A conversation of `userId` with a turn on the computer, sent by `sender` when shared. */
+async function turn(userId: string, device: AgentDevice, sender?: string) {
   const ref = { userId: device.userId, deviceId: device.deviceId, provider: 'claude-code' as const }
   const openabSessionId = randomUUID()
+  const sessionId = randomUUID()
 
   await agentConversations().insertOne({
-    sessionId: randomUUID(),
+    sessionId,
     userId,
     teamId,
     title: 'Fictional',
@@ -110,6 +113,11 @@ async function turn(userId: string, device: AgentDevice) {
       createdAt: new Date(),
     },
   } as never)
+  if (sender)
+    await persistPreviewTurnContext(
+      { sessionId, teamId, userId, actorUserId: sender, origin: 'user' } as never,
+      randomUUID(),
+    )
 
   return openabSessionId
 }
@@ -239,6 +247,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     await turn(owner, device)
     await leave(OWNER)
     await expectStopped(theirs)
+  })
+
+  test('a turn in a shared conversation belongs to whoever sent it', async () => {
+    const device = await computer(owner)
+    const sentByRemoved = await turn(owner, device, mate)
+
+    await turn(mate, device, owner)
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped(sentByRemoved)
+  })
+
+  test('an administrator removing a computer drops access before stopping turns', async () => {
+    const device = await computer(owner)
+    let grantedAtRevoke: boolean | undefined
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation((async () => {
+      const stored = await agentDevices().findOne({ deviceId: device.deviceId })
+
+      grantedAtRevoke = stored?.access?.some((grant) => grant.teamId === teamId) ?? false
+    }) as never)
+
+    await request(admin, 'DELETE', `/teams/${teamId}/computers/${owner}/${device.deviceId}`)
+    publish.mockRestore()
+    expect(grantedAtRevoke).toBe(false)
   })
 
   test('an administrator removing a computer from the team', async () => {
