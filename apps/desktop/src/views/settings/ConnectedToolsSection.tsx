@@ -58,7 +58,7 @@ export function ConnectedToolsSection() {
               ))}
             </ul>
           ) : (
-            <p className="rounded-lg bg-surface-raised px-4 py-3.5 text-[13px] text-main">
+            <p className="rounded-lg bg-surface-canvas px-4 py-3.5 text-[13px] text-main">
               {t('No connected AI tools')}
             </p>
           )}
@@ -98,9 +98,7 @@ function ToolRow({ row }: { row: ConnectedToolRow }) {
         <p className="mt-0.5 text-[12.5px] text-tertiary">
           {[
             place,
-            connected
-              ? t('Connected {date}', { date: connected })
-              : t('Connection date unknown'),
+            connected ? t('Connected {date}', { date: connected }) : t('Connection date unknown'),
             t('Last used {when}', { when: lastUsed }),
           ]
             .filter(Boolean)
