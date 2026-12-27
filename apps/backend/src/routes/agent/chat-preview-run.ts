@@ -125,7 +125,10 @@ export async function requeueUnsent(
   error?: unknown,
   handedOff = false,
 ): Promise<boolean> {
-  const queued = stopped && turn.direct ? undefined : turn.queued
+  // Its turn reached the computer, so a wait for one is over. The turn keeps `turn.queued` as
+  // stored, which takeLaunched matches by value.
+  const queued =
+    stopped && turn.direct ? undefined : turn.queued && { ...turn.queued, offlineSince: undefined }
   const { teamId, userId, endpoint } = turn
   const usage = outOfUsageUntilReset(error) && {
     until: await getConversationBySessionId(turn.sessionId)
