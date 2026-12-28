@@ -3,6 +3,7 @@ import { BSON } from 'mongodb'
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { SEALED_TEXT } from '@/lib/identity/encryption'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 import { mapStrings } from '@/lib/secrets/shown-text'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
@@ -103,14 +104,18 @@ export async function messageWrites(
         : {}),
       messageId: message.id,
       role: attribution.get(message.id)?.role ?? message.role,
-      parts: await redacted(
-        withoutToolOutputs(
-          preserveRuntimeToolResults(
-            attribution.get(message.id)?.role === 'user'
-              ? attribution.get(message.id)!.parts
-              : message.parts,
-            results,
+      // The live stream's pass runs too: it reads a secret together with its field name.
+      parts: redactTokenShapesIn(
+        await redacted(
+          withoutToolOutputs(
+            preserveRuntimeToolResults(
+              attribution.get(message.id)?.role === 'user'
+                ? attribution.get(message.id)!.parts
+                : message.parts,
+              results,
+            ),
           ),
+          sealed,
         ),
         sealed,
       ),

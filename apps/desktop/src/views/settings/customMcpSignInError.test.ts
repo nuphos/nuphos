@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { customMcpRegistrationToast, customMcpSignInFailureReason } from './customMcpSignInError.ts'
+import {
+  customMcpCallbackFailureReason,
+  customMcpRegistrationToast,
+  customMcpSignInFailureReason,
+} from './customMcpSignInError.ts'
 
 const sentinel = (payload: Record<string, unknown>) =>
   new Error(`__ATLAS_API_ERROR__${JSON.stringify(payload)}`)
@@ -83,4 +87,17 @@ test('the toast for a refusal stays short and hands the redirect URL to its copy
     assert.ok((shown?.description.length ?? Infinity) <= 160, shown?.description)
   }
   assert.equal(customMcpRegistrationToast(sentinel({ code: 'oauth_discovery_failed' })), undefined)
+})
+
+test('a refused callback says why, without repeating anything but an error code', () => {
+  assert.equal(
+    customMcpCallbackFailureReason('invalid_client'),
+    'The server refused the Client ID or secret. Check them under Advanced.',
+  )
+  assert.equal(
+    customMcpCallbackFailureReason('temporarily_unavailable'),
+    'The server answered temporarily_unavailable.',
+  )
+  assert.equal(customMcpCallbackFailureReason('complete_failed'), undefined)
+  assert.equal(customMcpCallbackFailureReason('Visit https://evil.example'), undefined)
 })

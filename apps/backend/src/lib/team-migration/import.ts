@@ -70,7 +70,8 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
               allowedEmailDomains: [],
             },
           },
-          { session },
+          // An archive without a runtime leaves it unset. The driver would write null.
+          { session, ignoreUndefined: true },
         )
         await insertContents(archive, ids, targetId, actorId, session)
         const home = settings.homeLayout

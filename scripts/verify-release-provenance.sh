@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails unless a commit is one the merge queue put on main: reachable from main,
-# signed by GitHub, and the head of a successful merge_group run. Every release
+# signed by GitHub, and the head of a successful merge_group run of ci.yml. Every release
 # workflow runs this before it builds or reaches a release environment.
 #
 #   bash scripts/verify-release-provenance.sh <commit>
@@ -17,7 +17,7 @@ git merge-base --is-ancestor "$commit" origin/main || fail "is not on main"
 signer="$(gh api "repos/$repo/commits/$commit" --jq 'select(.commit.verification.verified) | .committer.login')"
 [[ "$signer" == web-flow ]] || fail "is not signed by GitHub"
 
-queued="$(gh api "repos/$repo/actions/runs?head_sha=$commit&event=merge_group&status=success" \
+queued="$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&event=merge_group&status=success" \
   --jq '[.workflow_runs[] | select(.head_branch | startswith("gh-readonly-queue/main/"))] | length')"
 [[ "$queued" -gt 0 ]] || fail "did not pass the merge queue"
 

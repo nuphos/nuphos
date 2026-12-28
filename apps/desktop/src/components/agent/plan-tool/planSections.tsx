@@ -216,8 +216,8 @@ export function PlanRiskView({ risk, floating }: { risk: PlanRisk; floating?: bo
       floating={floating}
       Icon={AlertTriangle}
       title={t('Risk')}
-      titleClassName="text-status-attention/90"
-      iconBoxClassName="bg-status-attention/15 text-status-attention"
+      titleClassName="text-status-warning/90"
+      iconBoxClassName="bg-status-warning/15 text-status-warning"
       sectionClassName="px-3.5 py-2.5"
     >
       <div className="mt-0.5 text-[13px] leading-relaxed text-main">

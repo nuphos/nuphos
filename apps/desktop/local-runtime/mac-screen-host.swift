@@ -150,6 +150,14 @@ nonisolated final class Connection: @unchecked Sendable {
         }
     }
 
+    /// Ends the `read` waiting for the viewer, whose thread then closes the connection.
+    func hangUp() {
+        writes.async { [self] in
+            guard !closed else { return }
+            shutdown(fd, SHUT_RDWR)
+        }
+    }
+
     func close() {
         writes.async { [self] in
             guard !closed else { return }
@@ -604,7 +612,7 @@ func currentCursor() -> [UInt8]? {
     return cursorUpdate(hotspot: hotspot, width: w, height: h, pixels: pixels, mask: mask)
 }
 
-nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
+nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let connection: Connection
     private let display: SCDisplay
     private var width: Int
@@ -778,12 +786,12 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         let config = configuration()
         lock.unlock()
         let filter = window.map { SCContentFilter(desktopIndependentWindow: $0) } ?? SCContentFilter(display: display, excludingWindows: [])
-        let stream = SCStream(filter: filter, configuration: config, delegate: nil)
+        nonisolated(unsafe) let stream = SCStream(filter: filter, configuration: config, delegate: self)
         do {
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         } catch {
             fputs("mac-screen-host: capture output failed: \(error)\n", stderr)
-            return
+            return connection.hangUp()
         }
         lock.lock()
         self.stream = stream
@@ -791,9 +799,19 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         latest = nil
         keyframe = true
         lock.unlock()
-        stream.startCapture { error in
-            if let error { fputs("mac-screen-host: capture failed: \(error)\n", stderr) }
+        stream.startCapture { [weak self] error in
+            if let error { self?.stream(stream, didStopWithError: error) }
         }
+    }
+
+    /// The capture did not start, or macOS stopped it: no picture comes any more, so the viewer is
+    /// let go and connects again, instead of keeping the last one (#7873).
+    func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        fputs("mac-screen-host: capture failed: \(error)\n", stderr)
+        lock.lock()
+        let current = stream === self.stream
+        lock.unlock()
+        if current { connection.hangUp() }
     }
 
     /// One window fitted to `size` points, or with nil the whole display; the stream restarts at the
@@ -816,13 +834,15 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         }
         if next !== old { old?.restore() }
         let frame = window.map(\.frame) ?? bounds
-        stream?.stopCapture { _ in }
         lock.lock()
+        let replaced = stream
+        stream = nil
         fitted = next
         width = max(Int(frame.width.rounded()) & ~1, 2)
         height = max(Int(frame.height.rounded()) & ~1, 2)
         resized = true
         lock.unlock()
+        replaced?.stopCapture { _ in }
         startCapture(window: window)
     }
 

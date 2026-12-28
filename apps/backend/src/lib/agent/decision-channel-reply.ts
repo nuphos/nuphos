@@ -67,7 +67,13 @@ export async function questionsBotField(
 }
 
 /** The person answering, as their posts name them. */
-export type Actor = { id: string; displayName: string; avatarURL?: string }
+export type Actor = {
+  id: string
+  displayName: string
+  avatarURL?: string
+  /** Who sent the answer when it arrived with a token: a Bot token's is not the member's own. */
+  sentBy?: MessageMetadata['sender']
+}
 
 function said({ choices, text }: { choices?: string[]; text?: string }): string {
   return text?.trim() || choices?.join(', ') || '(no answer)'
@@ -100,7 +106,7 @@ export async function recordInChannel(
 
   if (!channel?.teamId) return
   const sentAt = new Date().toISOString()
-  const sender = {
+  const sender = actor.sentBy ?? {
     type: 'user' as const,
     id: actor.id,
     displayName: actor.displayName,

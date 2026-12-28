@@ -51,7 +51,7 @@ export function ToolApprovalCard({
           onOpen={() => onOpenSource(source)}
         />
         <h1 className="mt-3 flex items-start gap-2 text-[20px] font-semibold leading-7 text-main">
-          <ShieldCheck aria-hidden className="mt-1.5 size-5 shrink-0 text-warning" />
+          <ShieldCheck aria-hidden className="mt-1.5 size-5 shrink-0 text-status-attention" />
           <span className="min-w-0 break-words">{request.question}</span>
         </h1>
         <ToolApprovalDetails description={request.body} input={request.input} />

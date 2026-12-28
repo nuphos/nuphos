@@ -3,6 +3,7 @@ import { plainText } from '@/lib/push/turn-outcome'
 
 import { agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
+import { perTranscript } from './per-transcript'
 import { withCurrentAgentNames } from './sender-names'
 
 import type { AgentConversation } from './db/shared'
@@ -25,15 +26,13 @@ const FILE_PARTS = new Set(['file', 'transfer-upload', 'transfer-download'])
 
 type Part = { type?: unknown; text?: unknown; sealed?: boolean }
 
-export async function lastMessage(
-  conversation: Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId'> & { kind?: string },
-  viewerId: string,
-): Promise<LastMessage | undefined> {
+/** The newest message's preview parts, whoever is looking. */
+const newestMessage = perTranscript(async (chat) => {
   const [message] = await agentMessages()
     // Skip a turn's tool-only messages, so the preview holds while an agent works.
     .find({
-      sessionId: conversation.sessionId,
-      userId: conversation.userId,
+      sessionId: chat.sessionId,
+      userId: chat.userId,
       'parts.type': { $in: ['text', ...FILE_PARTS] },
       // A system wake-up (a channel's new messages) is not something anyone said.
       'metadata.sender.type': { $ne: 'system' },
@@ -78,13 +77,30 @@ export async function lastMessage(
     })
     .toArray()
 
-  if (!message) return undefined
+  if (!message) return
   const parts = message.parts ?? []
-  // An agent's reply ends with its answer, so the last text says the most.
-  const last = parts.findLast(
-    (part) => part.type === 'text' && typeof part.text === 'string' && part.text.trim(),
-  )
-  const files = parts.some((part) => FILE_PARTS.has(part.type as string))
+
+  return {
+    // An agent's reply ends with its answer, so the last text says the most.
+    last: parts.findLast(
+      (part) => part.type === 'text' && typeof part.text === 'string' && part.text.trim(),
+    ),
+    files: parts.some((part) => FILE_PARTS.has(part.type as string)),
+    metadata: message.metadata,
+  }
+})
+
+export async function lastMessage(
+  conversation: Pick<
+    AgentConversation,
+    'sessionId' | 'userId' | 'teamId' | 'transcriptUpdatedAt'
+  > & { kind?: string },
+  viewerId: string,
+): Promise<LastMessage | undefined> {
+  const message = await newestMessage(conversation)
+
+  if (!message) return undefined
+  const { last, files } = message
 
   if (!last && !files) return undefined
   const metadata = parseMessageMetadata(message.metadata)
