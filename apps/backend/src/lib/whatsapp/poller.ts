@@ -101,13 +101,12 @@ export async function pollLoop(args: {
   return 'stopped'
 }
 
-const instanceId = randomUUID()
 const loops = new Map<string, AbortController>() // Agent id → its poll loop.
 // Lease times come from the database clock, so instances with skewed clocks agree.
 const leaseUntil = { $add: ['$$NOW', LEASE_MS] }
 
 /**
- * Extends this instance's lease. False means stop polling: the agent was
+ * Extends this claim's lease. False means stop polling: the agent was
  * disconnected, reconnected, revoked or taken by another instance, or its
  * member left the team (which also drops the sealed key).
  */
@@ -118,7 +117,7 @@ export async function renewLease(agent: WhatsAppAgent): Promise<boolean> {
     return false
   }
   const result = await whatsappAgents().updateOne(
-    { _id: agent._id, leaseOwner: instanceId, invalid: { $exists: false } },
+    { _id: agent._id, leaseOwner: agent.leaseOwner, invalid: { $exists: false } },
     [{ $set: { leaseUntil } }],
   )
 
@@ -143,7 +142,7 @@ export async function saveProgress(
 async function run(agent: WhatsAppAgent): Promise<void> {
   const key = agent._id.toString()
   const abort = new AbortController()
-  const owned = { _id: agent._id, leaseOwner: instanceId }
+  const owned = { _id: agent._id, leaseOwner: agent.leaseOwner! }
   const renew = setInterval(
     () =>
       void renewLease(agent)
@@ -152,6 +151,9 @@ async function run(agent: WhatsAppAgent): Promise<void> {
     LEASE_MS / 3,
   )
 
+  // A new claim means the old one is gone. Stopping its loop now frees the feed,
+  // which only one poll at a time may read.
+  loops.get(key)?.abort()
   loops.set(key, abort)
   try {
     const client = createWhatsAppClient({ token: sealers.whatsapp.open(agent.token) })
@@ -172,15 +174,16 @@ async function run(agent: WhatsAppAgent): Promise<void> {
     logError('whatsapp.poller.error', err, { team_id: agent.teamId })
   } finally {
     clearInterval(renew)
-    loops.delete(key)
+    if (loops.get(key) === abort) loops.delete(key)
     await whatsappAgents()
       .updateOne(owned, { $unset: { leaseOwner: '', leaseUntil: '' } })
       .catch(() => {})
   }
 }
 
-// Our own agents hold a live lease (renewed above), so only agents nobody polls
-// are up for the taking.
+// Polled agents hold a live lease (renewed above), so only agents nobody polls
+// are up for the taking. Each claim gets its own id: a reconnect takes the lease
+// away, and the loop it replaced must not match the next claim.
 export async function scan(): Promise<void> {
   for (;;) {
     const agent = await whatsappAgents().findOneAndUpdate(
@@ -188,7 +191,7 @@ export async function scan(): Promise<void> {
         invalid: { $exists: false },
         $or: [{ leaseUntil: { $exists: false } }, { $expr: { $lte: ['$leaseUntil', '$$NOW'] } }],
       },
-      [{ $set: { leaseOwner: instanceId, leaseUntil } }],
+      [{ $set: { leaseOwner: randomUUID(), leaseUntil } }],
       { returnDocument: 'after' },
     )
 

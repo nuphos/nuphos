@@ -65,8 +65,18 @@ router.handle('whatsapp.put', async (c) => {
       throw new AppError(400, 'invalid_whatsapp_key', 'WhatsApp rejected this API key')
     }
   }
-  await withBridgesAllowed(teamId, () =>
-    whatsappAgents().updateOne(
+  await withBridgesAllowed(teamId, async () => {
+    // The member reconnected after their identifier changed, so the next sender is
+    // accepted. That relies on the Agent API letting only the key's creator message
+    // the agent; nothing here enforces it. The mark is matched by the write itself:
+    // the poller may have set it during the key check above.
+    if (sameKey) {
+      await whatsappAgents().updateOne(
+        { teamId, userId: c.get('userId'), senderChanged: true },
+        { $unset: { peer: '', senderChanged: '' } },
+      )
+    }
+    await whatsappAgents().updateOne(
       { teamId, userId: c.get('userId') },
       {
         $set: {
@@ -78,16 +88,13 @@ router.handle('whatsapp.put', async (c) => {
         $unset: {
           invalid: '',
           leaseUntil: '',
-          senderChanged: '',
-          ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '' }),
-          // The member reconnected after their identifier changed.
-          ...(sameKey && existing.senderChanged ? { peer: '' } : {}),
+          ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '', senderChanged: '' }),
         },
         $setOnInsert: { sessionId: randomUUID(), createdAt: new Date() },
       },
       { upsert: true },
-    ),
-  )
+    )
+  })
 
   return c.json({ connected: true })
 })

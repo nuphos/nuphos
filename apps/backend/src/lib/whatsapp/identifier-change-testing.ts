@@ -1,6 +1,7 @@
-// A real database, the real routes and poller, a fake Agent API over HTTP
-// (WHATSAPP_API_BASE_URL) and a recording turn runner.
+// A real database, the real routes and poller, a fake Agent API behind `fetch`
+// and a recording turn runner.
 
+import { spyOn } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -60,32 +61,58 @@ export const status = async () =>
   (await app.request(`/whatsapp?teamId=${TEAM}`)).json() as Promise<Record<string, unknown>>
 export const stored = () => whatsappAgents().findOne({ teamId: TEAM, userId: MEMBER_A })
 
-/** Messages waiting to be delivered to the next long poll. */
+/** Everything sent so far; like the real feed, a poll returns what follows its offset. */
 export const inbox: { from: string; id: string; text: string }[] = []
 
+/** Run once, while a save is checking the key. */
+export const duringKeyCheck: (() => Promise<unknown>)[] = []
+
+/** Stands in for the Agent API: the client takes the global `fetch` it is made with. */
 export function startFakeAgentApi() {
-  const port = Number(new URL(process.env.WHATSAPP_API_BASE_URL!).port)
+  let polling = false
 
-  return Bun.serve({
-    port,
-    async fetch(req) {
-      const url = new URL(req.url)
+  // Like the real API, one long poll at a time; an aborted one frees the feed.
+  async function holdFeed(signal?: AbortSignal | null): Promise<boolean> {
+    if (polling) return false
+    polling = true
+    const release = () => {
+      polling = false
+    }
 
-      if (req.method !== 'GET') return Response.json({})
-      // timeout=0 is the key check made while saving.
-      if (url.searchParams.get('timeout') === '0') return new Response(null, { status: 204 })
-      const batch = inbox.splice(0)
+    signal?.addEventListener('abort', release, { once: true })
+    await Bun.sleep(100)
+    signal?.removeEventListener('abort', release)
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
+    release()
 
-      if (batch.length === 0) {
-        await Bun.sleep(100)
+    return true
+  }
 
-        return new Response(null, { status: 204 })
-      }
-      const messages = batch.map((m) => ({ ...m, type: 'text', text: { body: m.text } }))
+  const answer = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input)
 
-      return Response.json({ entry: [{ changes: [{ value: { messages } }] }] })
-    },
-  })
+    if (init?.method && init.method !== 'GET') return Response.json({})
+    // timeout=0 is the key check made while saving.
+    if (url.searchParams.get('timeout') === '0') {
+      await duringKeyCheck.shift()?.()
+
+      return new Response(null, { status: 204 })
+    }
+    if (!(await holdFeed(init?.signal))) {
+      return Response.json({ error: { code: 1_752_041 } }, { status: 409 })
+    }
+    const batch = inbox.slice(Number(url.searchParams.get('offset') ?? 0))
+
+    if (batch.length === 0) return new Response(null, { status: 204 })
+    const messages = batch.map((m) => ({ ...m, type: 'text', text: { body: m.text } }))
+
+    return Response.json({
+      entry: [{ changes: [{ value: { messages } }] }],
+      next_offset: inbox.length,
+    })
+  }
+
+  return spyOn(globalThis, 'fetch').mockImplementation(answer as typeof fetch)
 }
 
 export async function until(done: () => Promise<boolean> | boolean): Promise<void> {
