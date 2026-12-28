@@ -30,13 +30,13 @@ path="/teams/${team_enc}/upstash-accounts/${binding_enc}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-curl -fsSL \
+printf 'Authorization: Bearer %s\n' "${auth_token}" | curl -fsSL \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 3 \
   --retry-delay 1 \
   --retry-connrefused \
-  -H @<(printf 'Authorization: Bearer %s\n' "${auth_token}") \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}" > "$tmp"
 

@@ -3,6 +3,7 @@ import '@/routes/agent'
 import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { PersonActor } from '@/lib/identity/principal'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -36,10 +37,12 @@ useAgentDb({
 })
 useAutoModeStore({
   getSessionBypass: async (_sessionId, userId) => bypassBy.get(userId) === true,
-  setSessionBypass: (sessionId, userId, bypass) => {
+  setFullAccess: ({ sessionId, ownerUserId }, person, bypass) => {
+    const { userId } = PersonActor.read(person)
+
     sets.push([sessionId, userId, bypass])
 
-    return Promise.resolve()
+    return Promise.resolve(userId === ownerUserId)
   },
 })
 const app = new Hono().route('/agent', agent)

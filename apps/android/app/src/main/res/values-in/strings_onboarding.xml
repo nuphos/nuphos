@@ -132,6 +132,7 @@
     <string name="onboarding_ai_plan_cursor">Akun Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Akun CodeBuddy</string>
     <string name="onboarding_ai_plan_minimax">Akun global MiniMax</string>
+    <string name="onboarding_ai_plan_copilot">Paket GitHub Copilot</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Menyiapkan komputer Anda…</string>
     <string name="onboarding_ai_retry">Coba lagi</string>

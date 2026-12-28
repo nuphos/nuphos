@@ -25,6 +25,7 @@
     "e2e:answer-restart": "bun scripts/e2e/run-answer-restart.ts",
     "e2e:instruction-handoff": "bun scripts/e2e/run-instruction-handoff.ts",
     "e2e:printed-key": "bun scripts/e2e/run-printed-key.ts",
+    "e2e:tool-name": "bun scripts/e2e/run-tool-name.ts",
     "e2e:slack-silent": "bun scripts/e2e/run-slack-silent.ts",
     "e2e:bot-push": "bun scripts/e2e/run-bot-push.ts",
     "e2e:avatar": "bun scripts/e2e/run-avatar.ts",

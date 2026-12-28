@@ -12,7 +12,7 @@ import { telegramBots } from '@/lib/telegram/store'
 import { telegramRoutes } from './telegram'
 import { telegramInstallationsRoutes } from './telegram-installations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram registration', () => {
   test('a lost setWebhook response does not break delivery after reconnect', async () => {
@@ -23,7 +23,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram registration', () => {
 
     app.use('*', async (c, next) => {
       c.set('userId', teamId)
-      c.set('teamId', teamId)
+      c.set('teamId', teamId as VerifiedTeamId)
       c.set('teamRole', 'ADMINISTRATOR')
       await next()
     })

@@ -186,7 +186,6 @@ useSlackInstallations({
 useIdentity({
   getTeamMembers: async () => [],
   getTeamMembership: async () => (teamMember ? { role: 'MEMBER' } : null),
-  signNuphosToken: () => 'test-token',
 })
 
 useAgentDb({ getConversationWithMessages: async () => null })

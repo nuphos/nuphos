@@ -10,6 +10,13 @@
 // a part that can restart at each position of a long run (a key-name suffix,
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
+import { shannonEntropy } from './entropy'
+import { namedKeys } from './named-keys'
+import { PROVIDER_SHAPES } from './provider-shapes'
+import { arriving, atTokenStart, shapeRanges } from './token-start'
+
+import type { NuphosFinding, ShapesInText } from './shapes-in-text'
+import type { Range, Shape, TokenShape } from './token-start'
 import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
 
 export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
@@ -19,13 +26,10 @@ export type NuphosRuleOptions = {
   contextual?: boolean
   /** Also report a lone PEM BEGIN line, as key material that was cut off. */
   pemHeaders?: boolean
-}
-
-type Shape = {
-  kind: string
-  pattern: RegExp
-  /** Capture group holding the secret; the rest of the match stays readable. */
-  group?: number
+  /** Leave out keys joined to a name in front of them. */
+  unjoined?: boolean
+  /** Remembers what was found in a text, for one that is read with and without names. */
+  shapesIn?: ShapesInText
 }
 
 const messages = {
@@ -34,53 +38,123 @@ const messages = {
   },
 }
 
+// A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
+const prefixedKey = (prefix: string) =>
+  atTokenStart(new RegExp(String.raw`sk-(?:${prefix})-(?=[a-z_-]{0,64}[A-Z0-9])[\w-]{20,}`, 'dg'))
+
+const SK_ARRIVING = arriving(['sk-'], String.raw`[\w-]`)
+
 // Unambiguous token shapes: safe to apply to any text without hiding prose,
 // ids or commit hashes the way the contextual rules and entropy sweep can.
-const TOKEN_SHAPES: Shape[] = [
+const TOKEN_SHAPES: TokenShape[] = [
   {
     kind: 'pem-private-key',
     // The body stops at the next BEGIN line and is capped well above an
     // 8192-bit RSA key, so many unclosed BEGIN lines stay cheap.
     pattern:
       /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY-----/dg,
+    arriving: null,
   },
-  { kind: 'aws-access-key-id', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg },
+  {
+    kind: 'aws-access-key-id',
+    pattern: atTokenStart(/(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/dg),
+    arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
+  },
   // The secret key and session token have no shape of their own, so they are
-  // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
-  // backslash may precede a quote: callers also scan JSON-encoded text.
+  // caught by the names AWS's CLI, SDKs and STS JSON print them under. Any
+  // number of backslashes may precede a quote, as in JSON encoded again.
   {
     kind: 'aws-secret',
-    pattern:
-      /\b(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+    pattern: atTokenStart(
+      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]{40,})/dgi,
+    ),
     group: 1,
+    arriving: null,
   },
   // A session token printed on its own: STS tokens begin with a fixed prefix.
-  { kind: 'aws-secret', pattern: /\b(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg },
+  {
+    kind: 'aws-secret',
+    pattern: atTokenStart(/(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg),
+    arriving: arriving(['IQoJb3JpZ2lu', 'FQoGZXIvYXdz', 'FwoGZXIvYXdz'], '[A-Za-z0-9/+=]'),
+  },
   // PostHog personal API keys and feature flag secure keys (phc_ is public).
-  { kind: 'posthog-key', pattern: /\bph[sx]_[A-Za-z0-9]{30,}\b/dg },
+  {
+    kind: 'posthog-key',
+    pattern: atTokenStart(/ph[sx]_[A-Za-z0-9]{30,}/dg),
+    arriving: arriving(['phs_', 'phx_'], '[A-Za-z0-9]'),
+  },
   // An unbounded header starts only at the head of a token run: from every
   // `eyJ` inside one (as in `eyJ-eyJ-...`) the scan would re-read the run,
   // which is quadratic. After a hyphen (`session-<jwt>`) the header is capped
   // instead, well above a real one, so each restart reads a bounded span.
   {
     kind: 'jwt',
-    pattern: /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+    pattern: atTokenStart(
+      /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+      '(?<![A-Za-z0-9_-])',
+    ),
+    arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
   {
     kind: 'jwt',
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+    arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
-  { kind: 'nuphos-token', pattern: /\bnu[ps]_[A-Za-z0-9_-]{20,}/dg },
-  { kind: 'github-token', pattern: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/dg },
-  { kind: 'slack-token', pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/dg },
+  {
+    kind: 'nuphos-token',
+    pattern: atTokenStart(/nu[ps]_[A-Za-z0-9_-]{20,}/dg),
+    arriving: arriving(['nup_', 'nus_'], String.raw`[\w-]`),
+  },
+  // Supabase access tokens, personal and OAuth, and secret API keys (sb_publishable_ is public).
+  {
+    kind: 'supabase-key',
+    pattern: atTokenStart(/(?:sbp_(?:oauth_)?|sb_secret_)[A-Za-z0-9_-]{20,}/dg),
+    arriving: arriving(['sbp_', 'sb_secret_'], String.raw`[\w-]`),
+  },
+  {
+    kind: 'github-token',
+    pattern: atTokenStart(/gh[pousr]_[A-Za-z0-9]{20,}/dg),
+    arriving: arriving(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'], '[A-Za-z0-9]'),
+  },
+  {
+    kind: 'slack-token',
+    // `sb` or `ghp` before an underscore is where the next token starts, not the end of this one.
+    pattern: atTokenStart(/(?:xox[baoprs]|xapp)-[A-Za-z0-9-]{10,}(?:\b|(?=_)(?<!-[a-z]{2,3}))/dg),
+    arriving: arriving(
+      ['xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'xoxs-', 'xoxo-', 'xapp-'],
+      '[A-Za-z0-9-]',
+    ),
+  },
   // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
-  { kind: 'instabox-api-key', pattern: /\bibk_[A-Za-z0-9]{52}\b/dg },
+  {
+    kind: 'instabox-api-key',
+    pattern: atTokenStart(/ibk_[A-Za-z0-9]{52}(?![A-Za-z0-9])/dg),
+    arriving: arriving(['ibk_'], '[A-Za-z0-9]', '{0,52}'),
+  },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.
   // Trailing -/_ segments belong to the key; stopping at the first one would
   // leave a suffix too short for the entropy sweep to catch.
-  { kind: 'api-key', pattern: /\bsk-[A-Za-z0-9]{20,}(?:[-_][A-Za-z0-9]+)*/dg },
+  {
+    kind: 'api-key',
+    pattern: atTokenStart(/sk-[A-Za-z0-9]{20,}(?:[-_][A-Za-z0-9]+)*/dg),
+    arriving: SK_ARRIVING,
+  },
+  // The prefixes OpenAI, Anthropic and OpenRouter issue keys under, named as the preset names them.
+  { kind: 'openai', pattern: prefixedKey('proj|svcacct|admin'), arriving: SK_ARRIVING },
+  {
+    kind: 'anthropic',
+    pattern: prefixedKey(String.raw`ant-[a-z]{2,12}\d{0,4}`),
+    arriving: SK_ARRIVING,
+  },
+  { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
+  ...PROVIDER_SHAPES,
 ]
+
+const namedKeysIn = namedKeys(TOKEN_SHAPES)
+
+/** How each token shape ends a text it is still arriving in. */
+export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ?? [])
 
 const PEM_HEADER: Shape = {
   kind: 'pem-private-key',
@@ -131,37 +205,10 @@ const CONTEXTUAL: Shape[] = [
   },
 ]
 
-/** Shannon entropy in bits per character. */
-export function shannonEntropy(text: string): number {
-  if (text.length === 0) return 0
-  const freq = new Map<string, number>()
-
-  for (const ch of text) freq.set(ch, (freq.get(ch) ?? 0) + 1)
-  let entropy = 0
-
-  for (const count of freq.values()) {
-    const p = count / text.length
-
-    entropy -= p * Math.log2(p)
-  }
-
-  return entropy
-}
-
 // Secretlint has no generic detector, and a provider the preset does not know
 // still issues long random tokens. Tuned to skip prose, paths and hex ids.
 const ENTROPY_CANDIDATE = /\b[A-Za-z0-9+/=_-]{32,}\b/g
 const ENTROPY_THRESHOLD_BITS = 4.5
-
-type Range = readonly [number, number]
-
-function shapeRanges(text: string, shape: Shape): Range[] {
-  return [...text.matchAll(shape.pattern)].flatMap((match) => {
-    const range = match.indices?.[shape.group ?? 0]
-
-    return range ? [[range[0], range[1]] as const] : []
-  })
-}
 
 // One pass over sorted ranges, so a dense input stays linear in its length.
 function maskRanges(text: string, ranges: Range[]): string {
@@ -196,8 +243,6 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
-export type NuphosFinding = { kind: string; range: Range }
-
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
  * directly on whole inputs: secretlint drops duplicate messages by comparing
@@ -209,17 +254,23 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings = shapes.flatMap((shape) =>
-    shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-  )
+  const findings =
+    options.shapesIn?.found.get(text) ??
+    shapes.flatMap((shape) =>
+      shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
+    )
 
-  if (!options.contextual) return findings
+  options.shapesIn?.found.set(text, findings)
+  const named = options.unjoined ? [] : namedKeysIn(text)
+
+  if (!options.contextual) return [...findings, ...named]
+  // The sweep still reads a key together with its name: the name can be random too.
   const entropy = entropyRanges(
     text,
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...entropy]
+  return [...findings, ...named, ...entropy]
 }
 
 export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {

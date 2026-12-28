@@ -142,6 +142,8 @@ test('Codex shell keeps the Windows system variables', () => {
     SystemDrive: 'C:',
     ComSpec: 'C:\\Windows\\system32\\cmd.exe',
     PATHEXT: '.COM;.EXE;.BAT;.CMD',
+    TEMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
+    TMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
   }
   const env = nuphosCodexSessionConfig(
     {},

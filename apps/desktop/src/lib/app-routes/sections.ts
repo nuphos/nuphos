@@ -5,14 +5,39 @@ import type { DetailTarget } from '../../views/DetailView'
 // Producer: NavigationSnapshot → PageLocation.
 // ---------------------------------------------------------------------------
 
+// While a route template is built, every value written into a path is the
+// placeholder and no query string is kept, so only the route's fixed segments remain.
+const PLACEHOLDER = ':param'
+let templating = false
+
+/** Builds a location with every dynamic segment replaced by a placeholder. */
+export function routeTemplate(build: () => PageLocation): PageLocation {
+  templating = true
+  try {
+    return build()
+  } finally {
+    templating = false
+  }
+}
+
 export function pathSegment(value: string): string {
-  return encodeURIComponent(value)
+  return templating ? PLACEHOLDER : encodeURIComponent(value)
+}
+
+/** A slash-separated path such as a storage prefix, one segment per part. */
+export function pathSegments(path: string): string {
+  return templating ? PLACEHOLDER : path.replace(/\/$/, '').split('/').map(pathSegment).join('/')
 }
 
 export function pageLocation(
   pathname: string,
   params?: Record<string, string | null | undefined>,
 ): PageLocation {
+  if (templating) {
+    const path = pathname.split('?', 1)[0]
+
+    return { pathname: path, search: '', href: path }
+  }
   const searchParams = new URLSearchParams()
 
   for (const [key, value] of Object.entries(params ?? {})) {

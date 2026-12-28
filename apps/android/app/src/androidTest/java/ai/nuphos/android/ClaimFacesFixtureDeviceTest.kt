@@ -113,12 +113,17 @@ class ClaimFacesFixtureDeviceTest {
         assertEquals("Rembrandt is not the face drawn", 1, count(tile("Rembrandt") and isSelected()))
     }
 
-    @Test fun anUnreadListStillOffersEveryBundledFace() {
+    // Read three times and still unread: no face is offered, so none the backend refuses can be picked.
+    private fun anUnreadListOffersNoFace(dark: Boolean) {
         faces = null
-        claim()
-        compose.onNodeWithTag("onboarding.claim.faces").performScrollToNode(tile("Christmas Napoleon"))
-        assertEquals(1, count(tile("Christmas Napoleon")))
+        claim(dark)
+        assertEquals("faces were offered from a list that couldn't be read", 0, count(anyTile))
+        capture(if (dark) "claim-no-face-dark.png" else "claim-no-face-light.png")
     }
+
+    @Test fun anUnreadListOffersNoFaceLight() = anUnreadListOffersNoFace(dark = false)
+
+    @Test fun anUnreadListOffersNoFaceDark() = anUnreadListOffersNoFace(dark = true)
 
     private fun capture(name: String) {
         compose.waitForIdle()

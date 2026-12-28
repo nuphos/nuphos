@@ -1,3 +1,5 @@
+import { afterEach } from 'bun:test'
+
 import { configureTurnRunner } from '@/lib/agent/turn-runner'
 
 // Global bun-test preload (bunfig.toml [test].preload) — runs before ANY test
@@ -61,4 +63,13 @@ configureTurnRunner({
     (await import('@/lib/agent/run-admission')).claimAgentRunForSession(...args),
   hasActiveAgentRunForSession: async (...args) =>
     (await import('@/lib/agent/run-admission')).hasActiveAgentRunForSession(...args),
+})
+
+// A trace write outlives the test that started it: with no database it retries,
+// then logs `agent.trace.write_failed` into whichever suite is running by then.
+// Imported lazily for the same reason as above.
+afterEach(async () => {
+  const { flushTraceWrites } = await import('@/lib/agent/trace-store/store')
+
+  await flushTraceWrites()
 })

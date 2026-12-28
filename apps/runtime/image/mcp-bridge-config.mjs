@@ -1,3 +1,5 @@
+import { readFileSync as nuphosProxyRead } from 'node:fs'
+
 // MCP clients fix HTTP headers when they connect, so a bearer-only Nuphos MCP
 // server is run through the stdio bridge, which reads the current token from
 // OPENAB_CREDENTIALS_DIR on every request. Input and output are ACP shapes.
@@ -18,6 +20,20 @@ function isHttpUrl(value) {
     return /^https?:$/.test(new URL(value).protocol)
   } catch {
     return false
+  }
+}
+
+// The proxy a desktop app's own connection to the backend opened through, which may be set only
+// in the system settings. Read for each session, since a VPN can be switched on or off while the
+// runtime stays up. Any proxy variable, even one Node cannot use, is the person's choice and wins.
+function desktopProxy(env) {
+  const file = env.NUPHOS_BACKEND_PROXY_FILE
+  if (!file || Object.keys(env).some((key) => /^(https?|all)_proxy$/i.test(key) && env[key]))
+    return undefined
+  try {
+    return nuphosProxyRead(file, 'utf8')
+  } catch {
+    return undefined
   }
 }
 
@@ -43,10 +59,13 @@ export function nuphosBridgeMcpServers(servers, env = process.env, execPath = pr
   )
   // Node reads no ALL_PROXY. As in curl, an http(s) one stands in for a scheme with no proxy
   // of its own; a SOCKS one, which Node cannot use, is left out.
-  const all = [env.ALL_PROXY, env.all_proxy].find(isHttpUrl)
+  const system = desktopProxy(env)
+  const all = [env.ALL_PROXY, env.all_proxy, system].find(isHttpUrl)
   const fallback = ['HTTPS_PROXY', 'HTTP_PROXY']
     .filter((key) => all && !passed.some(({ name }) => name.toUpperCase() === key))
     .map((name) => ({ name, value: all }))
+  // Nobody chose this proxy for the runtime, so the bridge may go around it when it fails.
+  if (isHttpUrl(system)) fallback.push({ name: 'NUPHOS_PROXY_OPTIONAL', value: '1' })
   return servers.map((server) => {
     if (isBackendMcpProxyUrl(server?.url)) return server
     const headers = server?.type === 'http' && Array.isArray(server.headers) ? server.headers : []

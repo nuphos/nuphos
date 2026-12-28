@@ -30,7 +30,7 @@ const { RuntimeGroups } = await import('./LocalRuntimes')
 const { LOCAL_AGENT_PROVIDERS } = await import('../../../api/local-agent-providers')
 const { createRoot } = await import('react-dom/client')
 
-test('on Windows, the runtimes not installed leave out Cursor, CodeBuddy and MiniMax Code', async () => {
+test('on Windows, the runtimes not installed leave out Cursor, CodeBuddy, MiniMax Code and GitHub Copilot', async () => {
   const statuses = Object.fromEntries(
     LOCAL_AGENT_PROVIDERS.map((provider) => [provider, 'missing']),
   ) as RuntimeStatuses
@@ -49,6 +49,7 @@ test('on Windows, the runtimes not installed leave out Cursor, CodeBuddy and Min
     assert.ok(!listed('Cursor'), 'Cursor is not offered on Windows')
     assert.ok(!listed('CodeBuddy'), 'CodeBuddy is not offered on Windows')
     assert.ok(!listed('MiniMax'), 'MiniMax Code is not offered on Windows')
+    assert.ok(!listed('GitHub Copilot'), 'GitHub Copilot is not offered on Windows')
   } finally {
     await act(() => root.unmount())
   }

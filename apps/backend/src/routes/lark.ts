@@ -7,19 +7,20 @@ import { logError } from '@/lib/observability'
 import { handleBotAddedToChat, handleBotRemovedFromChat } from '@/routes/lark/chat-membership'
 import { handleLarkMessage } from '@/routes/lark/handle-message'
 import { registerLarkManagementRoutes } from '@/routes/lark/management'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { LarkChatMemberEvent } from '@/routes/lark/chat-membership'
 import type { LarkMessageEvent } from '@/routes/lark/handle-message'
 
-export const larkRoutes = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/lark', new Hono<{ Variables: AuthVariables }>())
 
 // ─── Event webhook (per custom app) ──────────────────────────────────────────
 // Each team sets its Feishu app's Event Request URL to /lark/events/:appId — the
 // app_id is in the URL because an encrypted event body hides it until decrypted,
 // and the Encrypt Key needed to decrypt is stored per app. Accept-then-process:
 // verify + decrypt synchronously, answer challenges, dispatch work detached.
-larkRoutes.post('/events/:appId', async (c) => {
+router.handle('lark.events.create', async (c) => {
   const appId = c.req.param('appId')
   const app = await resolveLarkApp(appId)
 
@@ -95,4 +96,6 @@ larkRoutes.post('/events/:appId', async (c) => {
   return c.json({ code: 0 })
 })
 
-registerLarkManagementRoutes(larkRoutes)
+registerLarkManagementRoutes(router)
+
+export const larkRoutes = router.mount()

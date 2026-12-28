@@ -4,20 +4,21 @@ import { claimConnectorOAuth, stagedGrantAccess } from '@/lib/connector-oauth'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { persistAsanaBinding } from '@/routes/asana-app'
+import { persistCanvaBinding } from '@/routes/canva-integrations'
 import { persistCloudflareBinding } from '@/routes/cloudflare-app'
 import { persistDiscordBinding } from '@/routes/discord-app'
 import { persistFigmaBinding } from '@/routes/figma-integrations'
-import { persistSupabaseBinding } from '@/routes/supabase-integrations'
-import { persistVercelBinding } from '@/routes/vercel-integrations'
-import { persistCanvaBinding } from '@/routes/canva-integrations'
 import { persistGitlabBinding } from '@/routes/gitlab-app'
 import { persistJiraBinding } from '@/routes/jira-app'
 import { persistLinearBinding } from '@/routes/linear-app'
 import { persistPlaudBinding } from '@/routes/plaud-app'
 import { persistPosthogBinding } from '@/routes/posthog-app'
+import { createRouter } from '@/routes/registry/router'
 import { persistSentryBinding } from '@/routes/sentry-app'
 import { persistSlackBinding } from '@/routes/slack-app'
+import { persistSupabaseBinding } from '@/routes/supabase-integrations'
 import { persistTrelloBinding } from '@/routes/trello-integrations'
+import { persistVercelBinding } from '@/routes/vercel-integrations'
 
 import type { ConnectorBindPersist } from '@/lib/connector-oauth'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -40,11 +41,14 @@ const PERSISTS = {
   slack: persistSlackBinding,
 } as Record<string, ConnectorBindPersist<never>>
 
-export const connectorOAuthRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/connector-oauth',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // The requester's own client finishes a grant the provider callback staged,
 // proving with the callback's one-time code that the approval reached it.
-connectorOAuthRoutes.post('/:state/complete', async (c) => {
+router.handle('teams.connectorOauth.complete.create', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null
 
@@ -71,3 +75,5 @@ connectorOAuthRoutes.post('/:state/complete', async (c) => {
 
   return c.json(await persist(teamId, ready.binding as never, access))
 })
+
+export const connectorOAuthRoutes = router.mount()

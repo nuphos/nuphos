@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { MongoClient, ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
-import { authenticateToken, signNuphosToken } from '@/lib/identity/auth'
+import { authenticateToken } from '@/lib/identity/auth'
+import { createUserSession } from '@/lib/identity/sessions'
 import { teams, users } from '@/lib/identity/shared'
 import { getTeamMembership } from '@/lib/identity/teams'
 
@@ -64,6 +65,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent directory', () => {
 
   afterAll(async () => {
     await users().deleteOne({ _id: USER })
+    await db()
+      .collection('user_sessions')
+      .deleteMany({ userId: String(USER) })
     await teams().deleteOne({ _id: TEAM })
     await client.close()
     await closeDb()
@@ -79,7 +83,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent directory', () => {
   })
 
   test('an authenticated request writes nothing', async () => {
-    const token = signNuphosToken(USER, 60)
+    const token = await createUserSession(String(USER))
     let identity: Awaited<ReturnType<typeof authenticateToken>> = null
 
     const written = await writesDuring(async () => {

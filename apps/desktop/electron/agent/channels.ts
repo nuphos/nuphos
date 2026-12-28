@@ -1,4 +1,6 @@
-import { callJson, teamQuery } from './http'
+import { openConversation, sealText } from '../vault/conversation.ts'
+
+import { callJson, teamQuery } from './http.ts'
 
 import type { ChannelAgent, ChannelMention } from '../../src/api/agent-types'
 import type {
@@ -89,7 +91,7 @@ export async function removeChannelAgent(
 /**
  * `id` makes a resend the same message; `upload` is a finished upload's group;
  * `mentions` are the user ids of the composer's mention chips; `replyTo` is the
- * id of the post it answers.
+ * id of the post it answers. An encrypted team's text leaves sealed for the channel.
  */
 export async function postChannelMessage(
   channelId: string,
@@ -101,7 +103,7 @@ export async function postChannelMessage(
   replyTo?: string,
 ): Promise<{ id: string }> {
   return callJson('POST', `${at(channelId)}/channel-messages${teamQuery(teamId)}`, {
-    text,
+    text: text && (await sealText(teamId, channelId, text)),
     id,
     ...(upload ? { upload } : {}),
     ...(mentions?.length ? { mentions } : {}),
@@ -123,7 +125,16 @@ export async function resolveChannelAttachment(
 
 /** The Inbox's channel entries: posts that @mention the viewer. */
 export async function listChannelMentions(teamId: string): Promise<{ mentions: ChannelMention[] }> {
-  return callJson('GET', `/agent/channels/mentions${teamQuery(teamId)}`)
+  const { mentions } = await callJson<{ mentions: ChannelMention[] }>(
+    'GET',
+    `/agent/channels/mentions${teamQuery(teamId)}`,
+  )
+
+  return {
+    mentions: await Promise.all(
+      mentions.map((mention) => openConversation(teamId, mention.channelId, mention)),
+    ),
+  }
 }
 
 export function startBotOnboarding(
@@ -198,8 +209,10 @@ export async function readBotGuestChat(
   chatId: string,
   teamId: string,
 ): Promise<{ messages: BotGuestMessage[] }> {
-  return callJson(
+  const chat = await callJson<{ messages: BotGuestMessage[] }>(
     'GET',
     `${at(botId)}/guest-chats/${encodeURIComponent(chatId)}${teamQuery(teamId)}`,
   )
+
+  return openConversation(teamId, chatId, chat)
 }

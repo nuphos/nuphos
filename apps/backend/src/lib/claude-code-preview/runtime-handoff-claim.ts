@@ -4,10 +4,11 @@
 import { getConversationBySessionId, markConversationWorkLost } from '@/lib/agent/db'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
-import { RUNTIME_HANDOFFS_KEY as HANDOFFS_KEY } from './runtime-handoff-store'
+import { RUNTIME_HANDOFFS_KEY as HANDOFFS_KEY, settleRuntimeHandoff } from './runtime-handoff-store'
 import { isOnline } from './session-reattach'
 
 import type { RuntimeHandoff } from './runtime-handoff-store'
@@ -22,6 +23,8 @@ export const HANDOFF_SETTLE_MS = 1_000
  * with their credentials, long after it was written.
  */
 export const HANDOFF_MAX_AGE_MS = 15 * 60_000
+/** Longer than a slow resume takes. A replica that dies adopting leaves the rest to the next one. */
+export const HANDOFF_CLAIM_MS = 2 * 60_000
 
 function parse(raw: string): RuntimeHandoff | null {
   try {
@@ -40,22 +43,26 @@ function parse(raw: string): RuntimeHandoff | null {
   }
 }
 
-/** Each handoff is claimed by exactly one replica: the one whose HDEL removed it. */
-export async function claimRuntimeHandoffs(now = Date.now()): Promise<RuntimeHandoff[]> {
+/**
+ * Each handoff is claimed by exactly one replica: the one whose write put off
+ * every other's try. It is claimed only when its turn to be adopted comes, and
+ * stays stored until `settleRuntimeHandoff`, so a replica that dies in between
+ * loses none of them.
+ */
+export async function* claimRuntimeHandoffs(now = Date.now()): AsyncGenerator<RuntimeHandoff> {
   const all = await withRedis((redis) => redis.hgetall(HANDOFFS_KEY))
-  const claimed: RuntimeHandoff[] = []
 
   for (const [key, raw] of Object.entries(all ?? {})) {
+    if (isShuttingDown()) return
     const handoff = parse(raw)
 
     if (handoff && now - handoff.at < HANDOFF_SETTLE_MS) continue
+    if (handoff?.retryAfter && now < handoff.retryAfter) continue
     // A handoff nobody adopted while its turn was still current is refused
     // rather than resumed: adoption is unattended and runs as the teammate who
     // wrote the turn, so hours later nobody is there to watch or confirm it.
     const stale = handoff !== null && now - handoff.at >= HANDOFF_MAX_AGE_MS
     let moved = stale
-
-    if (!stale && handoff?.retryAfter && now < handoff.retryAfter) continue
 
     // An offline computer is waited for, not tried: the handoff stays as it is,
     // spends no attempt and logs nothing, and is adopted once the computer is back.
@@ -71,25 +78,13 @@ export async function claimRuntimeHandoffs(now = Date.now()): Promise<RuntimeHan
       if (sameRuntimeUrl(liveAttachment(conversation)?.runtimeUrl, handoff.runtimeUrl)) continue
       moved = true
     }
-    const removed = await withRedis((redis) =>
-      redis.eval(
-        `if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then
-           return redis.call('HDEL', KEYS[1], ARGV[1])
-         end
-         return 0`,
-        1,
-        HANDOFFS_KEY,
-        key,
-        raw,
-      ),
-    )
+    const claimed =
+      handoff && !moved ? { ...handoff, retryAfter: Date.now() + HANDOFF_CLAIM_MS } : undefined
 
-    if (removed !== 1 || !handoff) continue
+    if (!(await settleRuntimeHandoff(key, raw, claimed)) || !handoff) continue
     if (stale) await refuseStaleRuntimeHandoff(handoff, now)
-    else if (!moved) claimed.push(handoff)
+    else if (claimed) yield claimed
   }
-
-  return claimed
 }
 
 /**

@@ -36,3 +36,7 @@ for offline diagram rendering, under the MIT License, Copyright (c) 2014 - 2022
 Knut Sveidqvist, including its bundled third-party dependencies (such as
 DOMPurify, D3, Dagre, Cytoscape, KaTeX, and Lodash under their respective
 open-source licenses; see https://github.com/mermaid-js/mermaid/blob/v11.17.2/LICENSE).
+
+apps/ios/Vendor/MarkdownView is a modified copy of Lakr233/MarkdownView 4.8.5
+and remains under the MIT License, Copyright (c) 2025 Lakr Aream and Copyright
+(c) 2020 Guillermo Gonzalez. See apps/ios/Vendor/MarkdownView/LICENSE.

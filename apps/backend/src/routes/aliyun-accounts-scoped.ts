@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { canSeeBinding } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { listAckClusters, generateAckKubeconfig, aliyunBootstrapRegion } from '@/lib/byos/aliyun'
 import { listEcsInstances } from '@/lib/byos/aliyun-ecs'
 import { listSwasInstances } from '@/lib/byos/aliyun-swas'
@@ -15,6 +15,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AliyunAccountBinding } from '@/models'
@@ -51,14 +52,22 @@ function requireAliyunAccount(): MiddlewareHandler<{ Variables: AliyunAccountVar
   }
 }
 
-export const aliyunAccountScoped = new Hono<{ Variables: AliyunAccountVariables }>()
+export const aliyunAccountRouter = createRouter(
+  '/teams/:teamId/aliyun-accounts/:accountId',
+  new Hono<{ Variables: AliyunAccountVariables }>(),
+)
 
-aliyunAccountScoped.use('*', requireAliyunAccount())
+aliyunAccountRouter.use(requireAliyunAccount())
 
-registerBindingAccessRoutes(aliyunAccountScoped, 'aliyunAccounts', (c) => c.get('aliyunBinding'))
+handleBindingAccess(
+  aliyunAccountRouter,
+  { get: 'teams.aliyunAccounts.access.list', put: 'teams.aliyunAccounts.access.put' },
+  'aliyunAccounts',
+  (c) => c.get('aliyunBinding'),
+)
 
-aliyunAccountScoped.delete(
-  '/',
+aliyunAccountRouter.handle(
+  'teams.aliyunAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('aliyunBinding'),
   async (c) => {
@@ -72,14 +81,14 @@ aliyunAccountScoped.delete(
 )
 
 // Below: any team member with allow-list access to this binding.
-aliyunAccountScoped.use('*', async (c, next) => {
+aliyunAccountRouter.use(async (c, next) => {
   if (!canRequestUseBinding(c, c.get('aliyunBinding').access)) {
     throw new AppError(403, 'forbidden', 'You do not have access to this Alibaba Cloud binding')
   }
   await next()
 })
 
-aliyunAccountScoped.get('/', (c) => {
+aliyunAccountRouter.handle('teams.aliyunAccounts.get', (c) => {
   const b = c.get('aliyunBinding')
 
   return c.json({
@@ -94,8 +103,8 @@ aliyunAccountScoped.get('/', (c) => {
 // — gated by the binding's member allow-list above. Assumes the role fresh; the
 // securityToken accompanies the temporary AccessKeyId/Secret. `defaultRegion`
 // lets the CLI setup pick a region the credentials authenticate against.
-aliyunAccountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-aliyunAccountScoped.get('/credentials', async (c) => {
+aliyunAccountRouter.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+aliyunAccountRouter.handle('teams.aliyunCredentials.get', async (c) => {
   const handle = await aliyunHandleFor(c.get('aliyunBinding'), c.get('teamId'))
 
   // Reusable secret — never cache in clients or intermediaries.
@@ -110,7 +119,7 @@ aliyunAccountScoped.get('/credentials', async (c) => {
   })
 })
 
-aliyunAccountScoped.get('/clusters', async (c) => {
+aliyunAccountRouter.handle('teams.aliyunClusters.list', async (c) => {
   const result = await listAckClusters(
     await aliyunHandleFor(c.get('aliyunBinding'), c.get('teamId')),
   )
@@ -119,7 +128,7 @@ aliyunAccountScoped.get('/clusters', async (c) => {
 })
 
 // ECS (Elastic Compute Service) servers — read-only list, mirroring AWS EC2.
-aliyunAccountScoped.get('/ecs-instances', async (c) => {
+aliyunAccountRouter.handle('teams.aliyunEcsInstances.list', async (c) => {
   const result = await listEcsInstances(
     await aliyunHandleFor(c.get('aliyunBinding'), c.get('teamId')),
   )
@@ -129,7 +138,7 @@ aliyunAccountScoped.get('/ecs-instances', async (c) => {
 
 // Simple Application Server (轻量应用服务器) — read-only list, the Alibaba
 // analogue of AWS Lightsail.
-aliyunAccountScoped.get('/swas-instances', async (c) => {
+aliyunAccountRouter.handle('teams.aliyunSwasInstances.list', async (c) => {
   const result = await listSwasInstances(
     await aliyunHandleFor(c.get('aliyunBinding'), c.get('teamId')),
   )
@@ -138,11 +147,11 @@ aliyunAccountScoped.get('/swas-instances', async (c) => {
 })
 
 // `:clusterId` is the ACK cluster id.
-aliyunAccountScoped.use(
+aliyunAccountRouter.use(
   '/clusters/:clusterId/kubeconfig',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
 )
-aliyunAccountScoped.get('/clusters/:clusterId/kubeconfig', async (c) => {
+aliyunAccountRouter.handle('teams.aliyunAccounts.clusters.kubeconfig.list', async (c) => {
   const clusterId = c.req.param('clusterId')
   const handle = await aliyunHandleFor(c.get('aliyunBinding'), c.get('teamId'))
   let region = c.req.query('region') || undefined

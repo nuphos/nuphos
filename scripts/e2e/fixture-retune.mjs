@@ -25,3 +25,17 @@ export async function retune({ call, step, log, sessionId, child }) {
     detail: JSON.stringify({ threadId, error: changed.error ?? changed.result?.isError ?? false }),
   })
 }
+
+// E2E_SELF_PICK:<conversation>:<model> asks for a model of the session's own, from its next turn.
+export async function pickOwnModel({ call, log, refused, sessionId, text }) {
+  const pick = /E2E_SELF_PICK:([0-9a-f-]{36}):([a-z-]+)/.exec(text)
+
+  if (!pick) return
+  const changed = await call(sessionId, 'update_thread', {
+    label: 'Change my model',
+    threadId: pick[1],
+    model: pick[2],
+  })
+
+  log({ sessionId, event: 'self-picked', detail: JSON.stringify({ refused: refused(changed) }) })
+}

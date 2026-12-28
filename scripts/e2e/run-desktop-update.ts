@@ -29,10 +29,13 @@ if (!oldImage || !newImage || !version) {
 }
 const sha512 = (file: string) => createHash('sha512').update(readFileSync(file)).digest('base64')
 // Where the AppImage runtime unpacks the app it starts, as APPIMAGE_EXTRACT_AND_RUN asks.
-const UPDATED = 'appimage_extracted_'
-const updatedRunning = () => {
+const UNPACKED = 'appimage_extracted_'
+// The AppImage itself stays on as the app's parent and deletes that directory once the app exits,
+// so the next start has to wait for it too, or it unpacks into a directory still being deleted.
+const UPDATED = `${UNPACKED}|Nuphos\\.AppImage`
+const updatedRunning = (pattern = UPDATED) => {
   try {
-    return execFileSync('pgrep', ['-f', UPDATED]).length > 0
+    return execFileSync('pgrep', ['-f', pattern]).length > 0
   } catch {
     return false
   }
@@ -90,7 +93,7 @@ try {
   console.log('PASS the installed AppImage is the build under test')
   await until('the old app to exit', async () => !signalGroup(old, 0), 30_000)
   console.log('PASS the old app exits')
-  await until('the updated app to start', async () => updatedRunning())
+  await until('the updated app to start', async () => updatedRunning(UNPACKED))
   console.log('PASS the updated app starts')
 
   // Started again with DevTools open, to read its version and screen.

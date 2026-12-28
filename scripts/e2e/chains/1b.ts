@@ -13,6 +13,7 @@ import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
 import { emailDomainScenarios } from '../email-domain-scenarios.ts'
 import { filePreviewScenarios } from '../file-preview-scenarios.ts'
+import { grokFreeUsageScenarios } from '../grok-free-usage-scenarios.ts'
 import { moveMidTurnScenarios } from '../move-mid-turn-scenarios.ts'
 import { opencodeProviderScenarios } from '../opencode-provider-scenarios.ts'
 import { providerUnreachableScenarios } from '../provider-unreachable-scenarios.ts'
@@ -44,6 +45,7 @@ chain('1b', [
   ...runtimeScenarios,
   // After runtimeScenarios: it runs a Task on the second agent, which one of those needs unused.
   ...usageQueueScenarios,
+  ...grokFreeUsageScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
   ...antigravityFirstRunScenarios,

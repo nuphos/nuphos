@@ -59,7 +59,7 @@ createInterface({ input: child.stdout }).on('line', (line) => {
     pending.delete(msg.id)
   }
 })
-const rpc = async (method, params) => {
+const request = async (method, params) => {
   const id = ++next
   const promise = new Promise((resolve) => pending.set(id, resolve))
 
@@ -70,6 +70,11 @@ const rpc = async (method, params) => {
       setTimeout(() => reject(new Error(`Timeout ${method}: ${stderr}`)), 10000).unref(),
     ),
   ])
+
+  return r
+}
+const rpc = async (method, params) => {
+  const r = await request(method, params)
 
   assert.equal(r.error, undefined, JSON.stringify(r.error))
 
@@ -162,6 +167,27 @@ try {
     .map((u) => u.content.text)
     .filter((text) => text.startsWith('Warning:'))
   assert.deepEqual(warnings, ['Warning: Fixture warning\n\n'])
+
+  // Codex never completes a search whose model stream dropped, and may not say
+  // that it retried, so the search ends with the turn.
+  const beforeDrop = updates.length
+
+  await rpc('session/prompt', {
+    sessionId: created.sessionId,
+    prompt: [{ type: 'text', text: 'Fixture dropped search' }],
+  })
+  assert.deepEqual(
+    updates
+      .slice(beforeDrop)
+      .filter((u) => u.toolCallId)
+      .map((u) => `${u.toolCallId} ${u.status}`),
+    [
+      'dropped-search in_progress',
+      'retried-search in_progress',
+      'retried-search completed',
+      'dropped-search failed',
+    ],
+  )
 
   // A turn that calls the model twice reports both calls, not only the last.
   // The session had no total before it, so the first count marks its start.
@@ -430,6 +456,18 @@ child.on('exit', code => process.exit(code ?? 1));
   assert.ok(
     resumeCalls.slice(0, -1).every((call) => !call.params.excludeTurns),
     'a load still replays history',
+  )
+  // A config file must not take a name Nuphos gives its own servers, even in a
+  // session that brings none.
+  const taken = await request('session/new', {
+    ...args('actor-a'),
+    cwd: '/workspace/configured',
+    mcpServers: [],
+  })
+
+  assert.match(
+    JSON.stringify(taken.error ?? 'the session opened'),
+    /\/configured\/\.codex\/config\.toml defines mcp_servers\.nuphos-tools/,
   )
   console.log(
     'PASS pinned codex-acp 1.1.4: initialize, session/new, session/load, session/resume without history, actor-scoped instructions/env/MCP, model/effort/fast and runtime defaults reach turn/start; model discovery reads the catalog without a prompt',

@@ -56,8 +56,17 @@ export const botBrowserScenario: Scenario = {
           .slice(before)
           .find((entry) => entry.event === 'called' && entry.name === 'local_browser')
 
-      // A Bot posts its answer before it makes the call, so wait for the call itself.
-      await until(`the Bot's ${String(args.action)} call`, async () => call())
+      // A Bot posts its answer before it makes the call, so wait for the call itself. Nuphos
+      // asks before each browser call, and the owner approves it from the Bot chat.
+      await until(`the Bot's ${String(args.action)} call`, async () => {
+        const shown = page.getByRole('button', { name: 'Approve once', exact: true }).filter({
+          visible: true,
+        })
+
+        if ((await shown.count()) > 0) await shown.first().click()
+
+        return call()
+      })
       const { sessionId, result } = call() ?? {}
       const answer = JSON.stringify(result)
 

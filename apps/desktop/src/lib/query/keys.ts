@@ -71,6 +71,7 @@ export const queryKeys = {
     [...queryKeys.teamBoard(teamId, boardId), 'items'] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
   mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
+  mcpOAuthCallback: (teamId: string) => [...queryKeys.team(teamId), 'mcp-oauth-callback'] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,
   /** Under `grafanaInstances`, so refreshing the bindings refreshes what was read through them. */
   grafana: (teamId: string, instanceId: string, ...rest: string[]) =>
@@ -83,6 +84,8 @@ export const queryKeys = {
   /** The signed-in user's vault: its devices, and its item names. */
   vault: (userId: string) => ['user', userId, 'vault'] as const,
   vaultItems: (userId: string) => [...queryKeys.vault(userId), 'items'] as const,
+  /** Who holds the team key of end-to-end encryption, and whether it is backed up. */
+  teamKey: (teamId: string) => [...queryKeys.team(teamId), 'team-key'] as const,
   teamGoogleClient: (teamId: string) => [...queryKeys.team(teamId), 'google-client'] as const,
   /** The signed-in member's own data. Leaving an account reloads every window, so it is not
    *  keyed by member. */

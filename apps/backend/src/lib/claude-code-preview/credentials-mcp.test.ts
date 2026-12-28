@@ -157,13 +157,19 @@ describe('credentialsMcpTools', () => {
   })
 
   test('automated turns act as the session owner, in the owner’s HOME', async () => {
-    for (const actor of ['owner', 'guest']) {
-      const automated = await previewSessionAccess('conv-1', 'team-1', actor, 'owner', {
-        backendUrl: 'https://backend.example',
-      })
+    const automated = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
+      backendUrl: 'https://backend.example',
+    })
 
-      expect(automated.runtimeEnv).not.toHaveProperty('NUPHOS_SESSION_ACTOR')
-    }
+    expect(automated.runtimeEnv).not.toHaveProperty('NUPHOS_SESSION_ACTOR')
+  })
+
+  test('a turn acting for a teammate runs in their HOME, even one not sent as their message', async () => {
+    const access = await previewSessionAccess('conv-1', 'team-1', 'guest', 'owner', {
+      backendUrl: 'https://backend.example',
+    })
+
+    expect(access.runtimeEnv).toMatchObject({ NUPHOS_SESSION_ACTOR: 'guest' })
   })
 
   test('the nuphos-tools URL carries the tools version the runtime compares', async () => {

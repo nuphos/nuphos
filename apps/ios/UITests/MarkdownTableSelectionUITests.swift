@@ -43,6 +43,46 @@ final class MarkdownTableSelectionUITests: XCTestCase {
         shot(app, "pasted")
     }
 
+    /// The table has no title bar, so the selection's menu holds its actions.
+    func testSelectionMenuCopiesAndExpandsTheTable() throws {
+        continueAfterFailure = false
+        let app = try launch(with: "| Name | Region |\\n|---|---|\\n| Cellword | eu-west-1 |\\n\\nParagraph below the table.")
+        let cell = app.collectionViews["chat.transcript"].scrollViews.firstMatch
+            .children(matching: .other).element(boundBy: 0)
+            .children(matching: .other).element(boundBy: 0)
+        XCTAssertTrue(cell.waitForExistence(timeout: 30), "No table cell")
+        sleep(2)
+
+        func choose(_ title: String) {
+            cell.press(forDuration: 1)
+            XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 5), "The long press selected nothing")
+            // The later pages list their items as buttons.
+            let item = app.buttons[title].firstMatch
+            // A narrow screen puts the later items on the menu's next page.
+            let next = app.buttons["Next Page"].firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 3), "No next page")
+            next.tap()
+            XCTAssertTrue(item.waitForExistence(timeout: 3), "No \(title) in the menu: \(app.debugDescription)")
+            shot(app, title)
+            item.tap()
+        }
+
+        choose("Copy Table")
+        let field = app.textViews.firstMatch
+        let composer = field.exists ? field : app.textFields.firstMatch
+        composer.tap()
+        composer.press(forDuration: 1)
+        let paste = app.menuItems["Paste"].firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertTrue((composer.value as? String ?? "").contains("eu-west-1"), "Copy Table copied no table")
+        app.collectionViews["chat.transcript"].swipeDown()
+        choose("Expand")
+        sleep(2)
+        shot(app, "expanded")
+        XCTAssertFalse(composer.isHittable, "Expand opened nothing")
+    }
+
     /// Opens the dock Task with its last reply replaced by `markdown`.
     private func launch(with markdown: String) throws -> XCUIApplication {
         let fixtures = URL(filePath: #filePath)

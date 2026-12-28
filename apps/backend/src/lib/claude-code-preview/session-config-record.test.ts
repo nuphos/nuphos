@@ -313,3 +313,20 @@ test('a queued setting the agent rejects is dropped so the prompt runs on confir
   expect(applied.pendingSessionConfig).toEqual({})
   expect(await queued()).toEqual({})
 })
+
+test('a queued model the agent turns down is dropped so later prompts are not blocked', async () => {
+  await conversation(undefined, { model: 'haiku' })
+  const attachment = (await agentConversations().findOne({ sessionId: 'chat' }))!.claudeCodePreview!
+  const client = {
+    getSessionConfigOptions: () => Promise.resolve({ configOptions: afterReply }),
+    setSessionConfigOption: () =>
+      Promise.reject(
+        new OpenAbRpcError('Agent could not confirm the configuration change', -32603),
+      ),
+  }
+
+  const applied = await applyPendingSessionConfig(client, 'chat', TEAM, attachment, SELF_PICK)
+
+  expect(applied.pendingSessionConfig).toEqual({})
+  expect(await queued()).toEqual({})
+})

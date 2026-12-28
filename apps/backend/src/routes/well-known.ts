@@ -8,27 +8,28 @@ import {
   buildAuthorizationServerMetadata,
   buildProtectedResourceMetadata,
 } from '@/lib/oauth/metadata'
+import { createRouter } from '@/routes/registry/router'
 
 // Public, unauthenticated OIDC issuer metadata. AWS STS fetches these to
 // validate web-identity tokens minted for BYOS AssumeRoleWithWebIdentity, so
 // they must stay reachable without any Nuphos auth.
-export const wellKnownRoutes = new Hono()
+const router = createRouter('/.well-known', new Hono())
 
 // ── MCP OAuth discovery (RFC 9728 Protected Resource Metadata + RFC 8414
 // Authorization Server Metadata). Public and unauthenticated so an MCP client
 // can bootstrap the auth flow from the 401 challenge on /mcp. ──
-wellKnownRoutes.get('/oauth-protected-resource', (c) => {
+router.handle('wellKnown.oauthProtectedResource.list', (c) => {
   c.header('Cache-Control', 'public, max-age=300')
 
   return c.json(buildProtectedResourceMetadata(config.auth.publicBaseUrl))
 })
 // Clients also probe the resource-suffixed variant (…/oauth-protected-resource/mcp).
-wellKnownRoutes.get('/oauth-protected-resource/mcp', (c) => {
+router.handle('wellKnown.oauthProtectedResource.mcp.list', (c) => {
   c.header('Cache-Control', 'public, max-age=300')
 
   return c.json(buildProtectedResourceMetadata(config.auth.publicBaseUrl))
 })
-wellKnownRoutes.get('/oauth-authorization-server', (c) => {
+router.handle('wellKnown.oauthAuthorizationServer.list', (c) => {
   c.header('Cache-Control', 'public, max-age=300')
 
   return c.json(
@@ -42,7 +43,7 @@ function requireOidcConfigured(): void {
   }
 }
 
-wellKnownRoutes.get('/openid-configuration', (c) => {
+router.handle('wellKnown.openidConfiguration.list', (c) => {
   requireOidcConfigured()
   c.header('Cache-Control', 'public, max-age=300')
 
@@ -51,7 +52,7 @@ wellKnownRoutes.get('/openid-configuration', (c) => {
 
 // Short max-age so a signing-key rotation propagates quickly; keep the old key
 // reachable until all outstanding tokens (tokenTtlSec) have expired.
-wellKnownRoutes.get('/jwks.json', (c) => {
+router.handle('wellKnown.jwksJson.list', (c) => {
   requireOidcConfigured()
   c.header('Cache-Control', 'public, max-age=300')
 
@@ -61,10 +62,14 @@ wellKnownRoutes.get('/jwks.json', (c) => {
 // JWKS of the internal issuer that signs conversation tokens. It is served
 // apart from the cloud federation JWKS above and must never be merged into it:
 // clouds accept a token signed by any key in a trusted issuer's JWKS.
-export const internalWellKnownRoutes = new Hono()
+const internalRouter = createRouter('/internal/.well-known', new Hono())
 
-internalWellKnownRoutes.get('/jwks.json', (c) => {
+internalRouter.handle('internal.wellKnown.jwksJson.list', (c) => {
   c.header('Cache-Control', 'public, max-age=300')
 
   return c.json(internalJwks())
 })
+
+export const wellKnownRoutes = router.mount()
+
+export const internalWellKnownRoutes = internalRouter.mount()

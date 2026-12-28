@@ -9,7 +9,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { ZeaburProviderBinding } from '@/models'
 
 const teamId = new ObjectId()
@@ -74,7 +74,7 @@ const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', teamId.toHexString())
+  c.set('teamId', teamId.toHexString() as VerifiedTeamId)
   c.set('teamRole', teamRole)
   await next()
 })
@@ -162,6 +162,25 @@ test('single-binding POST projection is compatible and unknown credentials remai
   expect(decrypted).toEqual([])
   expect(writes).toBe(0)
 })
+
+for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
+  test(`${role} listing through a shared connector follows the credential roles`, async () => {
+    teamRole = role
+    const realFetch = globalThis.fetch
+
+    globalThis.fetch = (async () => Response.json({ data: {} })) as unknown as typeof fetch
+    try {
+      for (const list of ['projects', 'servers']) {
+        const res = await app.request(`/shared-team/${list}`)
+
+        expect(res.status).toBe(role === 'VIEWER' ? 403 : 200)
+      }
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    if (role === 'VIEWER') expect(decrypted).toEqual([])
+  })
+}
 
 for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
   test(`${role} credential use is separate from connector management`, async () => {

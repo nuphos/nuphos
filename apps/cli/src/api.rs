@@ -44,9 +44,10 @@ impl ApiError {
             .and_then(|e| e["message"].as_str())
             .map(String::from)
             .unwrap_or_else(|| format!("Nuphos returned status {}.", status.as_u16()));
-        // The terminal cannot ask for the code; a fresh sign-in counts as a recent check.
+        // Seen only where the code cannot be typed: `step_up` asks for it in a terminal.
         let message = if code.as_deref() == Some("reauth_required") {
-            "This needs a recent two-factor check. Do it in the Nuphos app, or run `nuphos login` again.".to_string()
+            "This needs a recent two-factor check. Run it in a terminal to enter a code, or do it in the Nuphos app."
+                .to_string()
         } else {
             message
         };
@@ -112,6 +113,11 @@ impl Api {
             return Err(ApiError::from_body(status, &text));
         }
         Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+    }
+
+    /// Records a two-factor check on this sign-in.
+    pub async fn reauth(&self, code: &str) -> Result<(), ApiError> {
+        self.call(Method::POST, "/auth/mfa/reauth", &[], Some(&json!({ "code": code }))).await.map(drop)
     }
 
     pub async fn me(&self) -> Result<Value, ApiError> {

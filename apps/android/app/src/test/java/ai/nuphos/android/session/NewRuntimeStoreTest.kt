@@ -24,8 +24,8 @@ class NewRuntimeStoreTest {
         override suspend fun discard(deviceId: String, instanceId: String) { discardFailure?.let { throw it }; removed += instanceId }
     }
     @Test fun providersReuseSignedOutAndAddAnotherAntigravity() {
-        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.providers)
-        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy", "minimax"), NewRuntime.previews)
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot"), NewRuntime.providers)
+        assertEquals(setOf("dsh", "pi", "cursor", "codebuddy", "minimax", "copilot"), NewRuntime.previews)
         assertTrue(NewRuntime.action(listOf(runtime(signedIn = false)), "codex") is NewRuntime.Action.SignIn)
         // Each Antigravity has a home and an account of its own, so one already signed in
         // leaves room for another, as with every other provider.

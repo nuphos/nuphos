@@ -5,11 +5,8 @@ import { afterAll, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
 import { getAwsOidcJwks } from '@/lib/byos/aws-oidc'
-import {
-  mintPreviewMcpToken,
-  redactSignedTokens,
-  verifyPreviewMcpToken,
-} from '@/lib/claude-code-preview/mcp-token'
+import { mintPreviewMcpToken, verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
 import { internalWellKnownRoutes, wellKnownRoutes } from '@/routes/well-known'
 
 import { derToJoseEs256, gcpKmsSigner, keyIdOf, kmsSigner, localSigner } from './signer'

@@ -6,12 +6,7 @@ import { logError } from '@/lib/observability'
 import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
 import { newestPost } from './channel-newest-post'
-import {
-  CHANNEL_SENDER_PREFIX,
-  channelNotice,
-  noticeChannelId,
-  SLACK_CHANNEL_SENDER_PREFIX,
-} from './db/channel-notes'
+import { channelNotice, noticeChannelId } from './db/channel-notes'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
 import {
@@ -34,9 +29,9 @@ export const channelNoticeSender = (
   displayName: string,
 ): MessageMetadata =>
   channel.external
-    ? systemSender(`${SLACK_CHANNEL_SENDER_PREFIX}${channel.sessionId}`, displayName)
+    ? systemSender({ kind: 'slack-channel', channelId: channel.sessionId }, displayName)
     : systemSender(
-        `${CHANNEL_SENDER_PREFIX}${channel.sessionId}`,
+        { kind: 'channel', channelId: channel.sessionId },
         displayName,
         `/teams/${teamId}/agent/${channel.sessionId}`,
       )

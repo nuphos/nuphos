@@ -93,6 +93,8 @@ export async function deliverWaitingAnswers(sessionId: string, claimedOnly = fal
       await startConversationTurn(
         {
           userId: conversation.userId,
+          // Whoever answered, kept while it waited: the turn runs as them.
+          ...(message.actorUserId ? { actorUserId: message.actorUserId } : {}),
           teamId: conversation.teamId,
           targetSessionId: sessionId,
           messageId: randomUUID(),

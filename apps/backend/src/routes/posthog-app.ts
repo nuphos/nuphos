@@ -19,13 +19,14 @@ import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { emptyTeamByosBindings, posthogPendingOAuth, teamByosBindings } from '@/models'
 import { MAX_POSTHOG_PROJECTS } from '@/routes/posthog-integrations/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { PosthogDiscovery } from '@/lib/byos/posthog'
 import type { PosthogTokens } from '@/lib/byos/posthog-oauth'
 import type { BindingAccess, PosthogIntegrationBinding, PosthogPendingOAuth } from '@/models'
 import type { Context } from 'hono'
 
-export const posthogAppRoutes = new Hono()
+const router = createRouter('/posthog-app', new Hono())
 
 const DESKTOP_CALLBACK = 'nuphos://posthog-callback'
 
@@ -46,7 +47,7 @@ function serveMetadata(c: Context, path: string, scopes: readonly string[] | nul
   )
 }
 
-posthogAppRoutes.get('/client-metadata/s/:file{[0-9a-f]{1,32}\\.json}', (c) => {
+router.handle('posthogApp.clientMetadata.s.get', (c) => {
   const scopes = decodeScopeSet(c.req.param('file').slice(0, -'.json'.length))
 
   return serveMetadata(c, scopes ? posthogMetadataPath(scopes) : '', scopes)
@@ -54,14 +55,14 @@ posthogAppRoutes.get('/client-metadata/s/:file{[0-9a-f]{1,32}\\.json}', (c) => {
 
 // Clients issued before per-set clients declared the whole ceiling; they stay
 // servable so their grants keep refreshing.
-posthogAppRoutes.get('/client-metadata.json', (c) =>
+router.handle('posthogApp.clientMetadataJson.list', (c) =>
   serveMetadata(c, '/posthog-app/client-metadata.json', POSTHOG_SCOPE_CEILING),
 )
-posthogAppRoutes.get('/client-metadata/:version{[a-f0-9]{12}\\.json}', (c) =>
+router.handle('posthogApp.clientMetadata.get', (c) =>
   serveMetadata(c, `/posthog-app/client-metadata/${c.req.param('version')}`, POSTHOG_SCOPE_CEILING),
 )
 
-posthogAppRoutes.get('/callback', async (c) => {
+router.handle('posthogApp.callback.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -270,3 +271,5 @@ async function findExisting(
     ) ?? null
   )
 }
+
+export const posthogAppRoutes = router.mount()

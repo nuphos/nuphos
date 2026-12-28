@@ -4,10 +4,11 @@ import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
 import { useModels } from '@/lib/test/doubles/models'
+import { createRouter } from '@/routes/registry/router'
 
-import { registerBindingAccessRoutes } from './access-routes'
+import { handleBindingAccess } from './access-routes'
 
-import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
 
 const teamId = new ObjectId().toHexString()
 const bindingId = new ObjectId()
@@ -41,15 +42,26 @@ function app(role: 'ADMINISTRATOR' | 'EDITOR', userId = 'admin') {
   const scoped = new Hono<{ Variables: TeamAuthVariables }>()
 
   scoped.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('teamRole', role)
     c.set('userId', userId)
     await next()
   })
-  registerBindingAccessRoutes(scoped, 'linodeAccounts', () => ({
-    id: bindingId.toHexString(),
-    access: { memberAllowList, ownerUserId, updatedAt: new Date(0), updatedBy: 'u1' },
-  }))
+  const router = createRouter(
+    '/teams/:teamId/linode-accounts/:accountId',
+    new Hono<{ Variables: TeamAuthVariables }>(),
+  )
+
+  handleBindingAccess(
+    router,
+    { get: 'teams.linodeAccounts.access.list', put: 'teams.linodeAccounts.access.put' },
+    'linodeAccounts',
+    () => ({
+      id: bindingId.toHexString(),
+      access: { memberAllowList, ownerUserId, updatedAt: new Date(0), updatedBy: 'u1' },
+    }),
+  )
+  scoped.route('/', router.mount())
 
   return scoped.onError(errorHandler)
 }
@@ -61,7 +73,7 @@ const put = (role: 'ADMINISTRATOR' | 'EDITOR', memberAllowList: string[], userId
     body: JSON.stringify({ memberAllowList }),
   })
 
-describe('registerBindingAccessRoutes', () => {
+describe('handleBindingAccess', () => {
   test('shows everyone a shared binding', async () => {
     memberAllowList = ['*']
     for (const [role, userId] of [

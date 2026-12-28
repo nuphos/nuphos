@@ -1,5 +1,4 @@
 import { SidebarFooter } from './SidebarFooter'
-import { SidebarTeamSwitcher } from './header'
 import { storedSidebarWidth } from './state'
 
 import type { SidebarProps } from './types'
@@ -16,8 +15,8 @@ type Props = Pick<
 
 /**
  * The sidebar before any team is open: teams loading, the backend unreachable,
- * or only invitations. It has the account, the invitations and help, and
- * nothing of a team, so no team-scoped request can start without one.
+ * or only invitations. It has the account (whose menu offers create or join),
+ * the invitations and help, and nothing of a team, so no team-scoped request can start without one.
  */
 export function NoTeamSidebar({ loading, onCreateTeam, ...footer }: Props) {
   return (
@@ -26,9 +25,14 @@ export function NoTeamSidebar({ loading, onCreateTeam, ...footer }: Props) {
       className="sidebar-surface flex flex-shrink-0 flex-col"
     >
       <div className="titlebar-drag desk-titlebar-row flex-shrink-0" />
-      <SidebarTeamSwitcher loading={loading} onCreateTeam={onCreateTeam} />
       <div className="flex-1" />
-      <SidebarFooter connectorsOpen={false} onSelect={() => {}} {...footer} />
+      <SidebarFooter
+        connectorsOpen={false}
+        onSelect={() => {}}
+        teamLoading={loading}
+        onCreateTeam={onCreateTeam}
+        {...footer}
+      />
     </aside>
   )
 }

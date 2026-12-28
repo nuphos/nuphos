@@ -10,6 +10,7 @@ import { stripTrailingSlashes } from '@/lib/agent/text-scan'
 import { authorizeThreadActor, createAgentThread } from '@/lib/agent/thread-bridge'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { logJoinOutcome } from './join-outcomes'
 import {
@@ -262,8 +263,8 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
 
   if (!task?.meeting || !task.teamId) return
   if (event.event === 'bot.call_ended') await logJoinOutcome(task, event.data.data)
-  // An archived Task stays archived, and nobody is left to hear the call.
-  if (task.archivedAt) return ended ? undefined : leaveMeeting(task.meeting.botId)
+  if (task.archivedAt || !(await teamCapabilities(task.teamId)).plaintextTurns)
+    return ended ? undefined : leaveMeeting(task.meeting.botId)
   const text = eventText(event, task.meeting.botName)
 
   // A Task runs as its owner, so it goes quiet once its owner leaves the team.
@@ -290,7 +291,7 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
     speaker ? `${speaker.name || 'Participant'} (in the call, not your owner): ${text}` : text,
     'agent.resource',
     // One sender for the whole call, so what was said during a turn is the next turn.
-    systemSender(`meeting:${task.meeting.botId}`, 'Meeting'),
+    systemSender({ kind: 'meeting', botId: task.meeting.botId }, 'Meeting'),
   )
 
   run.catch((error: unknown) => {

@@ -20,10 +20,18 @@ Every member is an **Admin**, **Editor** or **Viewer**. Only **Admins** can add
 or remove team connections, while **Editors** can use shared cloud credentials
 and manage items inside certain tools such as uptime monitors. [Teams & members](/team/members-and-roles) lists each role's limits.
 
-A **Viewer** can use non-cloud
-connections that are private to them alone (except GitHub and GitLab), plus
+A **Viewer** can use non-cloud connections that are private to them alone, plus
 their own personal accounts. A Viewer can never receive cloud credentials or
 kubeconfigs; those go only to Admins and Editors.
+
+A **GitHub or GitLab connection** that is private to a Viewer is read-only for
+them: they can read through it in Nuphos and link GitHub pull requests and
+issues, or GitLab merge requests, to their Tasks. Agents never get its token for them, so they
+can't run `git`, `gh` or `glab` with it. Only Admins can connect one, so a
+Viewer has one only if they connected it while they were an Admin. To run `git`
+or `gh` with GitHub, a Viewer can connect their personal GitHub account. That
+doesn't work for GitLab: to run `git` or `glab` with it, ask an Admin to make you
+an Editor and share a connection.
 
 ## Personal and shared connections
 
@@ -65,8 +73,8 @@ An agent in a Task gets credentials only when all of these are true:
 - **Everyone it acts for may use the connection.** The person sending the
   message and the Task's owner must each be allowed to use it. Being an Admin
   changes nothing here: no one but its owner can use a personal connector.
-- **For cloud credentials, everyone it acts for is an Admin or Editor.** This
-  covers cloud keys, tokens and kubeconfigs.
+- **For cloud credentials and shared connectors, everyone it acts for is an
+  Admin or Editor.** Cloud credentials are cloud keys, tokens and kubeconfigs.
 
 Nuphos checks this on **every** credential request from an agent, even when
 the account is already selected. Each agent receives a short-lived Nuphos token

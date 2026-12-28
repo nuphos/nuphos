@@ -5,6 +5,7 @@ import { usePaneId } from '../../../app/workspace/WorkspacePaneContext'
 import { t } from '../../../i18n'
 import { useAgentRuntimeStates } from '../../../lib/agentRuntimeStates'
 import { setChatSummaryOpen, useChatSummaryDocked } from '../../../lib/chatSummaryPanel'
+import { useLiveToolOutputs } from '../../../lib/liveToolOutput'
 import { shellsFromRuntimeState } from '../panel/shells'
 
 import { BackgroundTasksSection } from './ChatSummaryBackgroundTasks'
@@ -145,10 +146,14 @@ function SummaryBody({
   const { loaded, conversation, threads, outputs } = useChatSummary(sessionId, teamId)
   // The lists that listed these threads published their states to the shared store.
   const runtimeStates = useAgentRuntimeStates()
+  const liveToolOutputs = useLiveToolOutputs()
   const subAgents = subAgentsOf(threads, runtimeStates)
   const triggerHome = summaryTriggerHome(sessionId, conversation)
   const changes = changesOf(conversation?.linkedResources ?? [])
-  const background = shellsFromRuntimeState(runtimeStates.get(sessionId))
+  const background = shellsFromRuntimeState(
+    runtimeStates.get(sessionId),
+    liveToolOutputs.get(sessionId),
+  )
   const { floating, style } = useSummaryPlacement(frameRef, selected !== null, docked)
 
   useDismissOutside(rootRef, dismiss, floating && !closing, popover)

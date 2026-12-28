@@ -61,11 +61,15 @@ export type PersonalCredential = {
    * the Google grant. Such a credential has no tokens of its own.
    */
   composioAccountId?: string
+  /** New with each sign-in to an account the provider does not identify; see `accountKeyOf`. */
+  signInId?: string
   encryptedAccessToken?: EncryptedSecret
   encryptedRefreshToken: EncryptedSecret | null
   accessTokenExpiresAt: Date | null
   /** Set when the provider refused the refresh token: only reconnecting replaces the grant. */
   reconnectRequiredAt?: Date
+  /** Google: set while the member's disconnect waits for Google to confirm the revoke. */
+  revokeStartedAt?: Date
   createdAt: Date
   updatedAt: Date
 }

@@ -1,11 +1,24 @@
-import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
-import { redactTokenShapesSync } from '@/lib/secrets/scan'
+import { endsSealed, isEnvelope } from '@/lib/identity/encryption'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
-import { redactSignedTokens } from './mcp-token'
+import { failClosed } from './fail-closed-text'
 import { previewTextMetadata } from './preview-text-metadata'
+import {
+  afterLastToken,
+  cutOffToken,
+  goesOnIn,
+  redactLastTokens,
+  redactSignedTokens,
+} from './signed-token-redaction'
+import { streamedKeyShapes } from './streamed-keys'
+import { createTerminalOutputRedactor } from './terminal-output'
+import { commonPrefix, textOwners } from './text-owners'
 
+import type { TextStream } from './fail-closed-text'
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
+import type { TerminalOutputRedactor } from './terminal-output'
+import type { EmitText } from './text-owners'
 
 // How a token this backend signs begins. Every JWT starts `eyJ`; an ES256 one, signed with
 // an internal-token signer, has another header than this HS256 one.
@@ -24,8 +37,7 @@ function pendingTokenStart(text: string): number {
   // Sealed text is ciphertext: no token hides in it, whatever its letters spell, and held
   // back it would come out after the next tool call, an envelope split in two. A token glued
   // to it still begins at a word boundary, which inside sealed text is right after a `-`.
-  const last = tail.lastIndexOf('e2e1.')
-  const sealed = last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last)
+  const sealed = endsSealed(tail)
 
   for (let at = 0; at < tail.length - 1; at++) {
     const rest = tail.slice(at)
@@ -39,107 +51,196 @@ function pendingTokenStart(text: string): number {
   return text.length
 }
 
-const sameOwner = (a?: PreviewTextMetadata, b?: PreviewTextMetadata) =>
-  a?.messageId === b?.messageId && a?.phase === b?.phase
+// A token's first letter is sent when a chunk ends right there.
+const SENT_CHARS = 7
+// What follows a cut-off token is sent up to here: too short to tell the token from a word.
+const SHORT_CHARS = 2
+const MARKER = '[redacted]'
+// Enough of a replaced run to find the token it ends in.
+const RUN_CHARS = 4096
 
-function heldBack(emit: (text: string, metadata?: PreviewTextMetadata) => void) {
-  // The last character already sent: a token split right after it still matches.
+/** Whether another token may have begun in a replaced run, so what follows belongs to it. */
+function mayGoOn(run: string): boolean {
+  const rest = afterLastToken(run)
+
+  return pendingTokenStart(rest) < rest.length
+}
+
+function heldBack(emit: EmitText) {
+  const owners = textOwners(emit)
+  // The last characters already sent, or replaced: a token split right after them still matches.
   let sent = ''
   let held = ''
-  let sentOwner: PreviewTextMetadata | undefined
-  let owners: { length: number; metadata?: PreviewTextMetadata }[] = []
-  const consume = (value: string, remember = true) => {
-    let from = 0
+  // A replaced run that reached the end of its piece. What goes on with it is dropped too.
+  let run = ''
+  // Whether `sent` is a token that a finished turn or a replaced run cut off, and nothing else.
+  let cutOff = false
+  // Whether that token already has its marker, in the same message.
+  let marked = false
+  // How much was sent since the cut.
+  let sentAfter = 0
+  let messageId: string | undefined
 
-    while (from < value.length) {
-      const owner = owners[0]
-      const length = Math.min(owner?.length ?? value.length, value.length - from)
-
-      emit(value.slice(from, from + length), owner?.metadata)
-      if (remember) sentOwner = owner?.metadata
-      from += length
-      if (owner) {
-        owner.length -= length
-        if (owner.length === 0) owners.shift()
-      }
-    }
+  const carry = (text: string) => {
+    sent = cutOffToken(text)
+    cutOff = sent !== ''
+    marked = false
+    sentAfter = 0
   }
-  const replaceOwners = (length: number, borrowedContext = false) => {
-    const first = owners[0]?.metadata
-    const same =
-      owners.every((owner) => sameOwner(owner.metadata, first)) &&
-      (!borrowedContext || sameOwner(sentOwner, first))
+  // Another update or message came: a run ends there, and only a token cut off in it goes on.
+  const boundary = () => {
+    if (run) {
+      carry(afterLastToken(run))
+      marked = true
+    }
+    run = ''
+  }
+  /** What follows the replaced run in `piece`. */
+  const afterRun = (piece: string): string => {
+    // Dots alone may be the end of a sentence.
+    const dots = /^\.+(?![\w-])/u.test(piece) && !mayGoOn(run)
+    const end = dots ? 0 : /^[\w.-]*/u.exec(piece)![0].length
 
-    // Mixed redacted text stays unphased; no source-message classification is guessed.
-    owners = length ? [{ length, metadata: same ? first : undefined }] : []
+    run = end === piece.length ? (run + piece).slice(-RUN_CHARS) : ''
+
+    return piece.slice(end)
   }
 
   return {
-    push(text: string, metadata?: PreviewTextMetadata) {
-      const previous = owners.at(-1)
+    boundary,
+    push(piece: string, metadata?: PreviewTextMetadata) {
+      if (metadata?.messageId !== messageId) {
+        boundary()
+        marked = false
+      }
+      messageId = metadata?.messageId
+      const text = run ? afterRun(piece) : piece
 
-      if (text.length) {
-        if (previous && sameOwner(previous.metadata, metadata)) previous.length += text.length
-        else owners.push({ length: text.length, metadata })
+      if (!text) return
+      owners.add(text.length, metadata)
+      // Other text is neither held nor replaced because of what came before it.
+      if (cutOff) {
+        sent = goesOnIn(sent, held + text)
+        cutOff = sent !== ''
+        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+          owners.consume(text)
+          sent += text
+          sentAfter += text.length
+
+          return
+        }
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
-      const fresh = all.startsWith(sent) ? all.slice(sent.length) : all
-      const context = all.startsWith(sent) ? sent : ''
-      const cut = Math.max(0, pendingTokenStart(context + fresh) - context.length)
+      // The rest of a token that has its marker gets no second one.
+      const goesOn = marked && cutOff && sentAfter === 0 && all.startsWith(MARKER)
+      // Shorter than `sent` when a token that began in it was just replaced.
+      const context = goesOn ? MARKER : commonPrefix(sent, all)
+      const fresh = all.slice(context.length)
 
-      if (all !== raw) replaceOwners(fresh.length, Boolean(sent) && !context)
+      if (all !== raw) {
+        owners.replace(fresh.length, context !== sent)
+        if (all.endsWith(MARKER) && !raw.endsWith(MARKER)) run = raw.slice(-RUN_CHARS)
+      }
+      // Nothing before a replaced run goes on after it.
+      const cut = run ? fresh.length : Math.max(0, pendingTokenStart(all) - context.length)
+
       held = fresh.slice(cut)
-      if (cut > 0) {
-        consume(fresh.slice(0, cut))
-        sent = fresh.slice(cut - 1, cut)
+      if (cut > 0 || goesOn) {
+        owners.consume(fresh.slice(0, cut))
+        sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
+        cutOff = false
       }
     },
     flush() {
-      const rest = held
+      const raw = sent + held
+      const all = held ? redactLastTokens(raw) : raw
+      const context = commonPrefix(sent, all)
+      const safe = held ? all.slice(context.length) : ''
 
+      if (all !== raw) owners.replace(safe.length, context !== sent)
+      if (safe) owners.consume(safe, false)
+      if (safe.endsWith(MARKER) && !raw.endsWith(MARKER)) run = raw
+      else carry(raw)
       held = ''
-      const safe = redactSignedTokens(rest)
-
-      if (safe !== rest) replaceOwners(safe.length)
-      if (safe) consume(safe, false)
+      boundary()
+      marked = false
     },
   }
 }
 
-function mapStrings(value: unknown): unknown {
-  if (typeof value === 'string') return redactTokenShapesSync(value)
-  if (Array.isArray(value)) return value.map(mapStrings)
-  if (!value || typeof value !== 'object') return value
+/** Signed tokens first, so each keeps its own marker, then every other known key shape. */
+const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
 
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, mapStrings(inner)]))
+function checkedForKeys(emit: EmitText): TextStream {
+  const shapes = streamedKeyShapes(emit)
+  const signed = heldBack((text, metadata) => {
+    shapes.push(text, metadata)
+  })
+
+  return {
+    push: (text, metadata) => {
+      signed.push(text, metadata)
+    },
+    boundary: () => {
+      signed.boundary()
+      shapes.boundary()
+    },
+    flush: (goesOn) => {
+      signed.flush()
+      shapes.flush(goesOn)
+    },
+  }
 }
 
-// Tool calls and runtime snapshots carry command lines and terminal output,
-// where an agent may print a key by mistake. Each update arrives whole.
-function withoutKeyShapes(update: OpenAbSessionUpdate): OpenAbSessionUpdate {
-  const json = JSON.stringify(update)
+const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
-  return redactTokenShapesSync(json) === json ? update : (mapStrings(update) as OpenAbSessionUpdate)
+function snapshotEnds(update: OpenAbSessionUpdate): boolean {
+  if (update.kind !== 'agent' || update.update.kind !== 'runtime-state') return false
+  const { state, phase = '' } = update.update.snapshot
+
+  return state === 'idle' || state === 'interrupted' || ENDED_PHASES.has(phase)
 }
 
 // A completion, an interruption, or the runtime thread leaving `active`.
 const turnEnds = (update: OpenAbSessionUpdate) =>
+  snapshotEnds(update) ||
   update.kind === 'complete' ||
   update.kind === 'interrupted' ||
   (update.kind === 'status' && update.status !== 'active')
 
+const sessionTerminalRedactors = new WeakMap<object, TerminalOutputRedactor>()
+
+/** Shared per-session terminal redactor so prompt and autonomous updates share stream state. */
+export function sessionTerminalRedactor(session: object): TerminalOutputRedactor {
+  let redactor = sessionTerminalRedactors.get(session)
+
+  if (!redactor) {
+    redactor = createTerminalOutputRedactor(withoutKeys)
+    sessionTerminalRedactors.set(session, redactor)
+  }
+
+  return redactor
+}
+
 /**
  * Wraps a session-update handler so streamed agent text and thoughts never
- * carry a backend token, even one split across chunks. Only text that may
- * begin a token is held, and it stays held across other updates until the
- * token resolves, the turn ends, or flush() is called.
+ * carry a backend token or a known key shape, even one split across chunks.
+ * Only text that may begin one is held, and it stays held across other updates
+ * until it resolves, the turn ends, or flush() is called. While `sealed` says the
+ * team is end-to-end encrypted, a piece that is nothing but ciphertext goes out as
+ * it came, and plaintext live terminal output is never emitted.
  */
-export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => void) {
-  const text = heldBack((value, metadata) => {
+export function redactStreamedUpdates(
+  handler: (update: OpenAbSessionUpdate) => void,
+  sealed: () => boolean = () => false,
+  allowPlaintextTerminal: () => boolean = () => !sealed(),
+  terminals: TerminalOutputRedactor = createTerminalOutputRedactor(withoutKeys),
+) {
+  const text = withoutKeys((value, metadata) => {
     handler({ kind: 'text', text: value, ...metadata })
   })
-  const thought = heldBack((value) => {
+  const thought = withoutKeys((value) => {
     handler({ kind: 'agent', update: { kind: 'thought', text: value } })
   })
   const flush = () => {
@@ -149,12 +250,44 @@ export function redactStreamedUpdates(handler: (update: OpenAbSessionUpdate) => 
 
   return {
     deliver: (update: OpenAbSessionUpdate) => {
-      if (update.kind === 'text') text.push(update.text, previewTextMetadata(update))
-      else if (update.kind === 'agent' && update.update.kind === 'thought')
-        thought.push(update.update.text)
-      else {
+      if (update.kind === 'text') {
+        thought.boundary()
+        if (sealed() && isEnvelope(update.text)) {
+          text.flush(true)
+          handler(update)
+        } else text.push(update.text, previewTextMetadata(update))
+      } else if (update.kind === 'agent' && update.update.kind === 'thought') {
+        text.boundary()
+        if (sealed() && isEnvelope(update.update.text)) {
+          thought.flush(true)
+          handler(update)
+        } else thought.push(update.update.text)
+      } else if (update.kind === 'agent' && update.update.kind === 'tool') {
+        text.boundary()
+        thought.boundary()
+        const { terminalOutput, ...rest } = update.update
+        const finished = rest.status === 'completed' || rest.status === 'failed'
+        // Before the rest is checked: that may throw, and the next piece is read as going on from this one.
+        const safe =
+          terminalOutput && !finished
+            ? terminals.redact(rest.toolCallId, terminalOutput)
+            : undefined
+        const redactedTool = redactTokenShapesIn(rest, sealed())
+
+        if (finished) terminals.finish(rest.toolCallId)
+        handler({
+          kind: 'agent',
+          update:
+            safe && allowPlaintextTerminal()
+              ? { ...redactedTool, terminalOutput: safe }
+              : redactedTool,
+        })
+      } else {
         if (turnEnds(update)) flush()
-        handler(withoutKeyShapes(update))
+        text.boundary()
+        thought.boundary()
+        // Every other update arrives whole.
+        handler(redactTokenShapesIn(update, sealed()))
       }
     },
     flush,
