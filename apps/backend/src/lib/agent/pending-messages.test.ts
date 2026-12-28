@@ -15,7 +15,7 @@ import {
 const USER = 'user-1'
 const SESSION = 'session-1'
 
-async function enqueue(text: string): Promise<boolean> {
+async function enqueue(text: string): Promise<boolean | 'conflict'> {
   return await enqueuePendingUserMessage(
     USER,
     SESSION,
