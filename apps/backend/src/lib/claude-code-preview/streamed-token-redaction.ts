@@ -79,7 +79,7 @@ function heldBack(emit: EmitText) {
   let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
-  // What may still go out unread after cut-off tokens. Only other text renews it.
+  // What may still go out unread after cut-off tokens. Other text or a flush renews it.
   let allowance = SHORT_CHARS
   let messageId: string | undefined
 
@@ -169,6 +169,7 @@ function heldBack(emit: EmitText) {
       held = ''
       boundary()
       marked = false
+      allowance = SHORT_CHARS
     },
   }
 }
@@ -201,10 +202,9 @@ const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
 function snapshotEnds(update: OpenAbSessionUpdate): boolean {
   if (update.kind !== 'agent' || update.update.kind !== 'runtime-state') return false
-  const { state, phase = '', operation } = update.update.snapshot
-  const idle = state === 'idle' && operation !== 'prompt' // A running prompt is not over.
+  const { state, phase = '' } = update.update.snapshot
 
-  return idle || state === 'interrupted' || ENDED_PHASES.has(phase)
+  return state === 'idle' || state === 'interrupted' || ENDED_PHASES.has(phase)
 }
 
 // A completion, an interruption, or the runtime thread leaving `active`.
