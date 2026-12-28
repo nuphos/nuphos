@@ -7,6 +7,7 @@ import * as metricsModule from '@/otel/metrics'
 
 import {
   appendAgentRunDone,
+  appendAgentRunError,
   appendAgentRunPhase,
   appendAgentRunTurnComplete,
   appendAgentRunTurnPaused,
@@ -101,8 +102,8 @@ describe('agent run OpenTelemetry metrics', () => {
     finishAgentRun(run)
 
     expect(fake.active).toEqual([
-      { value: 1, attrs: { runtime_owned: false, wake_source: 'user' } },
-      { value: -1, attrs: { runtime_owned: false, wake_source: 'user' } },
+      { value: 1, attrs: { runtime_owned: false } },
+      { value: -1, attrs: { runtime_owned: false } },
     ])
     expect(fake.phaseDuration).toHaveLength(2)
     expect(fake.phaseDuration[0]?.attrs).toEqual({ phase: 'request-accepted' })
@@ -158,8 +159,8 @@ describe('agent run OpenTelemetry metrics', () => {
     finishAgentRun(run, 'stopped-by-user')
 
     expect(fake.active).toEqual([
-      { value: 1, attrs: { runtime_owned: false, wake_source: 'channel' } },
-      { value: -1, attrs: { runtime_owned: false, wake_source: 'channel' } },
+      { value: 1, attrs: { runtime_owned: false } },
+      { value: -1, attrs: { runtime_owned: false } },
     ])
     expect(fake.outcomes).toEqual([
       {
@@ -186,8 +187,8 @@ describe('agent run OpenTelemetry metrics', () => {
 
     expect(sweepStalledAgentRuns()).toBe(1)
     expect(fake.active).toEqual([
-      { value: 1, attrs: { runtime_owned: false, wake_source: 'trigger' } },
-      { value: -1, attrs: { runtime_owned: false, wake_source: 'trigger' } },
+      { value: 1, attrs: { runtime_owned: false } },
+      { value: -1, attrs: { runtime_owned: false } },
     ])
     expect(fake.phaseDuration).toHaveLength(1)
     expect(fake.phaseDuration[0]?.attrs).toEqual({ phase: 'saving-turn' })
@@ -216,13 +217,14 @@ describe('agent run OpenTelemetry metrics', () => {
     ])
   })
 
-  test('records aborted outcome and stuck phase when aborted without a terminal turn frame', () => {
+  test('records aborted outcome when Stop aborts and closes with a turn-complete frame', () => {
     const run = createAgentRun('user-6', 'session-6', 'stream-6')
 
     registerAgentRun(run)
     appendAgentRunPhase(run, 'connecting-model')
     run.phaseStartedAt = Date.now() - 120
     run.abortController.abort()
+    appendAgentRunTurnComplete(run)
     appendAgentRunDone(run)
     finishAgentRun(run)
 
@@ -232,5 +234,34 @@ describe('agent run OpenTelemetry metrics', () => {
     expect(fake.outcomes).toEqual([
       { value: 1, attrs: { runtime_owned: false, wake_source: 'user', outcome: 'aborted' } },
     ])
+  })
+
+  test('records failed outcome when an error path appends error and done without a turn frame', () => {
+    const run = createAgentRun('user-7', 'session-7', 'stream-7')
+
+    registerAgentRun(run)
+    appendAgentRunError(run, new Error('runtime failed'))
+    appendAgentRunDone(run)
+    finishAgentRun(run)
+
+    expect(fake.outcomes).toEqual([
+      { value: 1, attrs: { runtime_owned: false, wake_source: 'user', outcome: 'failed' } },
+    ])
+  })
+
+  test('keeps active series attributes identical when a person joins a trigger run', () => {
+    const run = createAgentRun('user-8', 'session-8', 'stream-8', undefined, {
+      triggerWoken: true,
+    })
+
+    registerAgentRun(run)
+    delete run.triggerWoken
+    finishAgentRun(run)
+
+    expect(fake.active).toEqual([
+      { value: 1, attrs: { runtime_owned: false } },
+      { value: -1, attrs: { runtime_owned: false } },
+    ])
+    expect(fake.active[0]?.attrs).toEqual(fake.active[1]?.attrs)
   })
 })
