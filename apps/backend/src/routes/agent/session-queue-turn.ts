@@ -37,6 +37,8 @@ export type QueueableChat = {
   streamId: string
   readOnlyResume: boolean
   clientView: UIMessage[]
+  /** Of what the client sent, before the stored copy replaced a known id's parts. */
+  contentHash?: string
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
@@ -134,6 +136,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.contentHash ? { contentHash: args.contentHash } : {}),
     ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
@@ -153,6 +156,12 @@ export async function admitQueueableChat(
   // Letting go of the claim starts the queue; otherwise nudge it ourselves.
   if (release) release()
   else sessionReleased(owner, sessionId)
+  if (queued === 'conflict')
+    throw new AppError(
+      409,
+      'message_id_conflict',
+      'A different message with this id is already waiting. Send it with a new id.',
+    )
   if (!queued)
     throw new AppError(
       503,
