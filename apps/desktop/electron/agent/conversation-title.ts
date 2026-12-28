@@ -1,4 +1,5 @@
 import { call } from '../atlas/client.ts'
+import { sealTitle } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http'
 
@@ -10,7 +11,7 @@ export async function renameConversation(
   return callJson(
     'PATCH',
     `/agent/conversations/${encodeURIComponent(sessionId)}/title${teamQuery(teamId)}`,
-    { title },
+    { title: await sealTitle(teamId, title) },
   )
 }
 

@@ -46,16 +46,36 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
 export const SEALED =
   /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
 
+/**
+ * The place every title and Bot's name is sealed for (nuphos/nuphos#7148), instead of its own
+ * conversation, so one opens wherever the backend quotes it: a list, a card, a prompt.
+ */
+export const NAME = 'name'
+const NAMED = `sealed-for:${NAME}:`
+
+export const holdsName = (text: string) => text.includes(NAMED)
+
+export const sealName = (teamKey: Buffer, version: number, teamId: string, name: string) =>
+  NAMED +
+  sealField(teamKey, version, { teamId, kind: 'message', recordId: NAME, field: 'text' }, name)
+
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
 
 /**
  * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
- * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either.
+ * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
+ * `text` that is one such run, as a title is, is in neither, nor is one that is not `quoted`.
  */
-export const openRuns = (text: string, open: (run: string, chatId?: string) => string) =>
-  text.replace(SEALED, (_, chatId: string | undefined, run: string) =>
-    chatId ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1) : open(run),
+export const openRuns = (
+  text: string,
+  open: (run: string, chatId?: string) => string,
+  quoted = true,
+) =>
+  text.replace(SEALED, (whole, chatId: string | undefined, run: string) =>
+    chatId && quoted && whole !== text
+      ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1)
+      : open(run, chatId),
   )
 
 /** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */

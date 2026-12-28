@@ -95,12 +95,12 @@ terminated.resume()
 let fittedLock = NSLock()
 nonisolated(unsafe) var fittedWindows: [FittedWindow] = []
 
-func leave() -> Never {
+func leave(_ code: Int32 = 0) -> Never {
     fittedLock.lock()
     let windows = fittedWindows
     fittedLock.unlock()
     for window in windows { window.restore() }
-    exit(0)
+    exit(code)
 }
 // Nuphos went before the watch above began.
 if kill(parent, 0) != 0 { exit(0) }
@@ -808,6 +808,9 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     /// let go and connects again, instead of keeping the last one (#7873).
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
         fputs("mac-screen-host: capture failed: \(error)\n", stderr)
+        // Stop Sharing, on this Mac: over for every viewer. The code tells Nuphos not to start again
+        // for one that only reconnects (startHost in mac-screen.ts).
+        if (error as? SCStreamError)?.code == .userStopped { leave(3) }
         lock.lock()
         let current = stream === self.stream
         lock.unlock()
