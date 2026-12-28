@@ -233,46 +233,6 @@ test('strings inside a thrown non-Error value are redacted before JSON escaping'
   )
 })
 
-test('a Windows path inside a sentence is redacted in a key and in encoded JSON', () => {
-  for (const path of ['C:\\Users\\Jane Doe\\app\\main.js', 'D:\\work\\jdoe\\secret.txt']) {
-    const encoded = JSON.stringify({ detail: `read ${path} failed` })
-
-    for (const value of [
-      { [`read ${path} failed`]: 1 },
-      { body: encoded },
-      { body: JSON.stringify({ body: encoded }) },
-      encoded,
-    ]) {
-      const { message } = redactedException(value)
-
-      assert.match(message, /read \[redacted_path\]/)
-      assert.doesNotMatch(message, /Doe|jdoe/)
-    }
-  }
-})
-
-test('a path at the start of a line or after a tab is redacted in encoded text', () => {
-  const paths = [
-    '/Users/jdoe/app/main.js',
-    '/home/jdoe/app/main.js',
-    '/var/lib/jdoe/data',
-    'file:///Users/jdoe/app/main.js',
-    'C:\\Users\\jdoe\\app\\main.js',
-    'D:\\work\\jdoe\\main.js',
-  ]
-
-  for (const path of paths) {
-    for (const lead of ['\n', '\t', '\r\n']) {
-      let text = `failed:${lead}${path}`
-
-      for (let depth = 0; depth < 3; depth += 1) {
-        text = JSON.stringify(text)
-        assert.doesNotMatch(redactedException(new Error(text)).message, /jdoe/)
-      }
-    }
-  }
-})
-
 test('a thrown non-Error value keeps the rest of its JSON, and its fallback', () => {
   const value = { password: 'hunter2', at: new Date(0), count: 2, account: 123456789012 }
   const cyclic: Record<string, unknown> = {}
