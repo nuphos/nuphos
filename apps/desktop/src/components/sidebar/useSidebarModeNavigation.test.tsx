@@ -451,6 +451,7 @@ test('an unlisted chat waits for its kind, and a page chosen by hand then holds'
     Object.defineProperty(globalThis, key, { configurable: true, value })
   const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
   const { useOpenChatPage } = await import('./open-chat-page')
+  const { markUnstored } = await import('../channels/channelKind')
   const { api } = await import('../../api')
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
@@ -506,6 +507,11 @@ test('an unlisted chat waits for its kind, and a page chosen by hand then holds'
     await render('listed-channel', [{ sessionId: 'listed-channel', kind: 'channel' }])
     assert.deepEqual(pages, [0, 2, 1, 0, 0])
     assert.equal(answers.has('listed-channel'), false)
+
+    // A chat still being sent for the first time has nothing to read yet.
+    markUnstored('unsent-task')
+    await render('unsent-task')
+    assert.equal(answers.has('unsent-task'), false)
   } finally {
     api.agentGetConversation = getConversation
     await act(() => root.unmount())
