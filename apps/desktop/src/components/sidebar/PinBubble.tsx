@@ -19,7 +19,8 @@ const OVERLAP = 12
  *
  * The shelf clips (it animates its height) and the sidebar list masks its edges, so the bubble is
  * portaled to the body and anchored to the face: it may rise above the shelf and the list. It hides
- * once its place leaves the list at either end, so it never floats over the header or footer.
+ * once its place leaves the list at either end, so it does not scroll over the header or footer; a
+ * two-line message is taller than its lane and still rises a few pixels above the list.
  */
 export function PinBubble({
   bot,

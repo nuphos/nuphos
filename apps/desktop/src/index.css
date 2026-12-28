@@ -2840,6 +2840,10 @@ html .attachment-active .attachment-tile,
 html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip {
   background: rgba(128, 128, 128, 0.32);
 }
+/* The data blue fades into that wash, and it is also the chip's focus cue: use the bubble's text. */
+html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip.attachment-active {
+  outline-color: rgb(var(--color-text-primary));
+}
 html .user-message-bubble.chat-bubble-mine .attachment-chip {
   background: rgb(var(--color-surface-sheet, 255, 255, 255));
 }
