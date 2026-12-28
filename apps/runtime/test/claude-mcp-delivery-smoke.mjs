@@ -12,7 +12,7 @@ import test from 'node:test'
 import { ClaudeAcpAgent } from '../image/claude-agent-acp/node_modules/@agentclientprotocol/claude-agent-acp/dist/acp-agent.js'
 
 test(
-  'an old Claude Code gets its MCP servers on the command line, chosen explicitly',
+  'an old Claude Code gets its MCP servers through --mcp-config, chosen explicitly',
   { skip: process.platform === 'win32' },
   async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'claude-mcp-delivery-'))
@@ -73,14 +73,17 @@ exit 0
     assert.ok(started.length > 0, 'Claude Code was not started')
     assert.ok(
       started.every((line) => line.includes('--mcp-config')),
-      'MCP servers were not on the command line',
+      '--mcp-config was not on the command line',
     )
-    const received = readFileSync(config, 'utf8')
-    for (const value of ['fake-env-value', 'fake-header-value']) {
+    const values = ['fake-env-value', 'fake-header-value']
+    for (const value of values) {
       assert.ok(
         started.every((line) => !line.includes(value)),
         `${value} was on the command line`,
       )
+    }
+    const received = readFileSync(config, 'utf8')
+    for (const value of values) {
       assert.ok(received.includes(value), `Claude Code did not get ${value}`)
     }
     assert.ok(!existsSync(readFileSync(path, 'utf8').trim()), 'the config file was not removed')
