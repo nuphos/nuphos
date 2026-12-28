@@ -5633,6 +5633,58 @@
         }
       }
     },
+    "AI subscriptions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscripciones de IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnements IA"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langganan AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI サブスクリプション"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 구독"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การสมัคร AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 訂閱"
+          }
+        }
+      }
+    },
     "AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer." : {
       "localizations" : {
         "es" : {
@@ -27602,58 +27654,6 @@
         }
       }
     },
-    "Get a subscription" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtén una suscripción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtenir un abonnement"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dapatkan langganan"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブスクリプションを入手"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구독 받기"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รับการสมัครสมาชิก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "获取订阅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取得訂閱"
-          }
-        }
-      }
-    },
     "Get notified when a computer you own or use has been offline for 2 minutes, and when it's back." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -37952,54 +37952,54 @@
         }
       }
     },
-    "Nuphos does not include AI usage. Your Bots use a subscription of your own. Sign up with a provider, then come back here to connect it." : {
+    "Nuphos does not include AI usage. Your Bots use a subscription of your own. Once you have one, come back here to connect it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya. Regístrate con un proveedor y vuelve aquí para conectarla."
+            "value" : "Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya. Cuando tengas una, vuelve aquí para conectarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Inscrivez-vous chez un fournisseur, puis revenez ici pour le connecter."
+            "value" : "Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Une fois que vous en avez un, revenez ici pour le connecter."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri. Daftar di penyedia, lalu kembali ke sini untuk menghubungkannya."
+            "value" : "Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri. Setelah Anda memilikinya, kembali ke sini untuk menghubungkannya."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。プロバイダに登録してから、ここへ戻って接続してください。"
+            "value" : "Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。サブスクリプションをお持ちになったら、ここへ戻って接続してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 본인의 구독을 사용합니다. 제공업체에 가입한 뒤 여기로 돌아와 연결하세요."
+            "value" : "Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 본인의 구독을 사용합니다. 구독이 생기면 여기로 돌아와 연결하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง สมัครกับผู้ให้บริการ แล้วกลับมาเชื่อมต่อที่นี่"
+            "value" : "Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้กลับมาเชื่อมต่อที่นี่"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。请先向提供商注册，再回到这里连接。"
+            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。有了订阅后，回到这里连接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱。請先向供應商註冊，再回到這裡連線。"
+            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱。有了訂閱後，回到這裡連線。"
           }
         }
       }

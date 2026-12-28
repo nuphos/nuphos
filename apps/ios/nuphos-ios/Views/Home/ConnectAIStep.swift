@@ -15,8 +15,8 @@ struct ConnectAIStep: View {
 
     @State private var store: AgentStore?
     @State private var loadFailed = false
-    /// The sheet of provider sign-up links.
-    @State private var showingSignUp = false
+    /// The sheet for someone who has no subscription yet.
+    @State private var showingNoSubscription = false
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
@@ -53,7 +53,7 @@ struct ConnectAIStep: View {
         .task { await load() }
         // Every provider signs in in this one sheet; closing it returns to the list, with nothing said. A sign-in
         // that fails shows its reason inside the sheet, where it can be retried.
-        .sheet(isPresented: $showingSignUp) { SignUpSheet() }
+        .sheet(isPresented: $showingNoSubscription) { NoSubscriptionSheet() }
         .sheet(item: $signingIn) { provider in
             if let store, let device {
                 SignInModal(provider: provider, team: team, device: device, existing: existing,
@@ -90,11 +90,11 @@ struct ConnectAIStep: View {
             .padding(.horizontal, 24).padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        // Continue waits for a connected account. The sign-up link is for someone who has no subscription yet.
+        // Continue waits for a connected account. The link under it is for someone who has no subscription yet.
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
                 bottomButton
-                Button { showingSignUp = true } label: {
+                Button { showingNoSubscription = true } label: {
                     Text("I don’t have a subscription yet").font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -225,65 +225,29 @@ extension RuntimeInstance.Provider: Identifiable {
     var id: String { rawValue }
 }
 
-// MARK: - Sign up
+// MARK: - No subscription yet
 
-/// Where to get a subscription, for someone who has none: a sheet over the list, one row for each provider that
-/// opens its own plans page. Closing it returns to the list, where the person signs in.
-private struct SignUpSheet: View {
+/// Says that Nuphos includes no AI usage. Closing it returns to the list, where the person signs in. It links to
+/// no plans page: App Review limits links to purchases outside the App Store (guideline 3.1.1).
+private struct NoSubscriptionSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-
-    /// The provider's own page for signing up or choosing a plan.
-    static func signUp(_ provider: RuntimeInstance.Provider) -> URL? {
-        switch provider {
-        case .claudeCode: URL(string: "https://claude.com/pricing")
-        case .codex: URL(string: "https://chatgpt.com/pricing")
-        case .grok: URL(string: "https://grok.com/plans")
-        default: nil
-        }
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Nuphos does not include AI usage. Your Bots use a subscription of your own. Sign up with a provider, then come back here to connect it.")
-                        .font(.subheadline).foregroundStyle(Theme.body)
-                    VStack(spacing: 0) {
-                        let options = OnboardingAI.providers.filter { Self.signUp($0) != nil }
-                        ForEach(Array(options.enumerated()), id: \.element.rawValue) { index, provider in
-                            if index > 0 { Divider().padding(.leading, 62) }
-                            Button { if let url = Self.signUp(provider) { openURL(url) } } label: { plan(provider) }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("connect-ai.signup.\(provider.rawValue)")
-                        }
-                    }
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
-                }
-                .padding(24)
+                Text("Nuphos does not include AI usage. Your Bots use a subscription of your own. Once you have one, come back here to connect it.")
+                    .font(.subheadline).foregroundStyle(Theme.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
             }
             .background(Theme.canvas)
             .foregroundStyle(Theme.heading)
-            .navigationTitle("Get a subscription")
+            .navigationTitle("AI subscriptions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
         }
         .presentationDetents([.medium])
         .accessibilityIdentifier("connect-ai.explainer")
-    }
-
-    private func plan(_ provider: RuntimeInstance.Provider) -> some View {
-        HStack(spacing: 12) {
-            ProviderIcon(provider: provider, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: RuntimeInstance.Provider.name(provider.rawValue)).font(.body.weight(.medium))
-                Text(ConnectAIStep.plans(provider)).font(.footnote).foregroundStyle(Theme.body)
-            }
-            Spacer(minLength: 0)
-            LucideIcon("arrow-up-right").foregroundStyle(Theme.muted)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .contentShape(Rectangle())
     }
 }
 

@@ -31,8 +31,8 @@ final class ConnectAIRequiredUITests: XCTestCase {
                        ["claude-code", "codex", "grok", "antigravity", "codebuddy"].map { "connect-ai.\($0)" })
 
         app.buttons["connect-ai.none"].tap()
-        XCTAssertTrue(app.buttons["connect-ai.signup.claude-code"].waitForExistence(timeout: 10), "No Get a subscription sheet")
-        shot("zero-2-get-subscription")
+        XCTAssertTrue(app.navigationBars["AI subscriptions"].waitForExistence(timeout: 10), "No sheet for someone without a subscription")
+        shot("zero-2-no-subscription")
         close(app)
         XCTAssertTrue(header.exists, "Closing the sheet left the step")
 
