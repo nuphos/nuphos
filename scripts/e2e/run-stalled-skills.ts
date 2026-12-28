@@ -62,12 +62,15 @@ async function main() {
     return { reply, open: !ended }
   }
   await say('healthy')
-  stall.on = true
-  const first = await say('stalled')
-  if (!first.open) await say('stalled_again')
-  stall.on = false
-  if (!first.open) await say('recovered')
-  if (!first.open) await say('recovered_again')
+  // The last two cycles start the turn 2.5 s after storage is back.
+  for (const [i, pause] of [0, 0, 0, 0, 2500, 2500].entries()) {
+    stall.on = true
+    await say(`stalled_${String(i)}`)
+    stall.on = false
+    await new Promise((r) => setTimeout(r, pause))
+    await say(`recovered_${String(i)}`)
+    await say(`after_${String(i)}`)
+  }
   await computer.stop()
   await stopAll()
   process.exit(0)
