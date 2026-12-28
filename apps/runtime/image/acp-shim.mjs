@@ -1502,7 +1502,7 @@ export function runShim({
         // Only an automatic turn answers `reject`: nobody could see the card. A person's Deny
         // arrives as a cancelled request.
         optionId === 'reject'
-          ? "OpenCode did not run, because nobody could approve this folder's own OpenCode settings in this automatic turn. To let it run, send a message in this conversation and choose Allow."
+          ? "OpenCode did not run, because this folder's own OpenCode settings were not approved in this automatic turn. To let it run, send a message in this conversation and approve the request."
           : "OpenCode did not run, because this folder's own OpenCode settings were not allowed. Your next message asks again.",
       )
     try {

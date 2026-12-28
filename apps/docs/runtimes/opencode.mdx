@@ -66,12 +66,17 @@ You'll know it worked when **Custom provider** displays your endpoint and model 
 ## Project settings
 
 A folder can carry its own OpenCode settings in `opencode.json` or `.opencode/`, and those settings
-can run programs on the computer. Before the first message in such a folder, Nuphos asks whether to
-use them:
+can run programs on the computer. Before Nuphos sends a message to OpenCode in such a folder, it asks
+whether to use them. It also asks when the settings are added after the conversation opened the
+folder.
 
-- **Allow:** OpenCode loads the folder's settings. Nuphos does not ask again in this conversation,
-  also if the settings change later.
-- **Deny**, or no answer: OpenCode does not run in that folder, and your next message asks again.
+- **Approve once:** OpenCode loads the folder's settings. Nuphos does not ask again in this
+  conversation, also if the settings change later.
+- **Deny**, or no answer: OpenCode does not run, and your next message asks again.
+
+In an automatic turn, such as one a Trigger starts, OpenCode does not run unless the settings are
+already approved or someone approves the request, and the conversation says why. To let later
+automatic turns run, send a message in that conversation and choose **Approve once**.
 
 In a conversation with **Full Access**, the question is allowed automatically.
 
