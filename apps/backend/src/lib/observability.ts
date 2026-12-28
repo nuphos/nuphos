@@ -1,6 +1,7 @@
 import { runtimeUsageExhaustedMessage } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { normalizeError, sanitizeProperties } from '@/lib/observability-sanitize'
 import { recordTelemetryEvent } from '@/lib/telemetry/window'
+import { redactPath } from '@/otel/url'
 
 import type { ObservabilityProperties, Primitive } from '@/lib/observability-sanitize'
 import type { Context } from 'hono'
@@ -34,7 +35,7 @@ function requestContext(context: Context | undefined): Record<string, Primitive 
     user_id: contextValue(context, 'userId'),
     team_id: contextValue(context, 'teamId'),
     method: context.req.method,
-    path: context.req.path,
+    path: redactPath(context.req.path),
   })
 }
 

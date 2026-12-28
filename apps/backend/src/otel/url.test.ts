@@ -85,6 +85,19 @@ describe('URL rule for traces', () => {
     ['https://files.example.test/a?sig=', ''],
     ['https://id.example.test/callback?code=', ''],
     ['https://user:', '@api.example.test/a'],
+    ['https://id.example.test/callback?state=', ''],
+    ['https://id.example.test/connect?ticket=', ''],
+    ['https://id.example.test/device?userCode=', ''],
+    ['https://id.example.test/device?user_code=', ''],
+    ['https://API.TELEGRAM.ORG/bot12345%3A', '/sendMessage'],
+    ['https://discord.com/API/WEBHOOKS/1234567890/', ''],
+    ['https://files.slack.com/upload/v1/', ''],
+    [
+      'https://proxy.example.test/a?url=https%3A%2F%2Fhooks.slack.com%2Fservices%2FT000%2FB000%2F',
+      '',
+    ],
+    ['https://proxy.example.test/a?next=https%3A%2F%2Fid.example.test%2Fc%3Fcode%3D', ''],
+    ['https://proxy.example.test/a?next=https%3A%2F%2Fuser%3A', '%40api.example.test%2F'],
   ])('records outbound %s…%s without the value', async (before, after) => {
     const recorded = await outboundSpan(`${before}${VALUE}${after}`)
 
@@ -97,6 +110,10 @@ describe('URL rule for traces', () => {
     ['/push/live-activities/', ''],
     ['/callback?client_secret=', ''],
     ['/callback?code=', ''],
+    ['/callback?state=', ''],
+    ['/teams/1/linear-workspaces/start-oauth/', ''],
+    ['/teams/1/connector-oauth/', '/complete'],
+    ['/cloudflare-app/result/', ''],
   ])('records inbound %s…%s without the value', async (before, after) => {
     const recorded = await inboundSpan(`${before}${VALUE}${after}`)
 
@@ -112,5 +129,11 @@ describe('URL rule for traces', () => {
     expect(recorded).toContain(
       'https://api.example.test/teams/6a0000000000000000000001/channels/42/messages?limit=20',
     )
+  })
+
+  test('leaves a URL in a parameter as written when it carries nothing', async () => {
+    const url = 'https://api.example.test/a?next=https%3A%2F%2Fid.example.test%2Fdocs'
+
+    expect(await outboundSpan(url)).toContain(url)
   })
 })
