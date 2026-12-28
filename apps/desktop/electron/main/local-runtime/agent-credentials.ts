@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { DSH_PROFILE_PATCH, dshProfileMethod } from '../../../../runtime/image/dsh-auth.mjs'
+
 import { locateAgentCli, run } from './agent-cli.ts'
 import {
   OPENCODE_AUTH_LIST,
@@ -80,6 +82,19 @@ function dropJsonKeys(file: string, at: readonly string[], keys: readonly string
 }
 
 /**
+ * What a home took from the terminal's provider settings: Codex's model provider, and the custom
+ * provider routeOwnerDsh copied into DSH's profile.
+ */
+function dropOwnerProvider(provider: LocalAgentProvider, home: string): void {
+  if (provider === 'codex') dropOwnerCodexProvider(home)
+  if (provider !== 'dsh') return
+  const file = path.join(home, '.dsh', DSH_PROFILE_PATCH)
+
+  if (existsSync(file) && dshProfileMethod(readFileSync(file, 'utf8')) === 'custom')
+    rmSync(file, { force: true })
+}
+
+/**
  * Deletes every credential an agent's home holds, so it runs signed out; its settings,
  * sessions and workspace stay. Missing files are fine. Claude's Keychain entry is not a
  * file here: the caller deletes it.
@@ -102,7 +117,7 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
     existsSync(home)
   )
     writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
-  if (provider === 'codex') for (const at of homes) dropOwnerCodexProvider(at)
+  for (const at of homes) dropOwnerProvider(provider, at)
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {

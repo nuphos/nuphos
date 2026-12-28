@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -8,7 +8,7 @@ import {
   dshCredentialKeys,
   dshLoginMethod,
   dshProfileMethod,
-  setDefaultProvider,
+  PROFILE_PATCHES,
 } from '../../../../runtime/image/dsh-auth.mjs'
 import { loadYaml } from '../../../src/lib/yaml.ts'
 
@@ -43,10 +43,13 @@ export function routeOwnerDsh(home: string, env: NodeJS.ProcessEnv): void {
     // With nothing to take, the shipped route: a custom one the terminal left must not stay.
     const method = dshLoginMethod(credentials) ?? 'api-key'
 
-    if (custom) {
-      mkdirSync(path.dirname(profile), { recursive: true, mode: 0o700 })
-      writeFileSync(profile, custom, { mode: 0o600 })
-    } else if (method !== current) setDefaultProvider(dshHome, method)
+    if (!custom && method === current) return
+    // A new file renamed into place: always private, and never written through a link.
+    const next = `${profile}.${String(process.pid)}.tmp`
+
+    mkdirSync(path.dirname(profile), { recursive: true, mode: 0o700 })
+    writeFileSync(next, custom || PROFILE_PATCHES[method], { mode: 0o600 })
+    renameSync(next, profile)
   } catch {
     // The agent still runs, on the route it had.
   }
