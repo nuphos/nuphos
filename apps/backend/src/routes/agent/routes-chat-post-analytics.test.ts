@@ -28,6 +28,8 @@ const state = {
 }
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let started = 0
+let answered: unknown[] = []
+let sentByAgent: (boolean | undefined)[] = []
 
 usePosthog({
   capture: (event, options) => {
@@ -67,8 +69,9 @@ useChatSlackBound({
   buildSlackBoundTurnPlan: () => Promise.resolve(null),
 })
 useChatPreviewTurn({
-  runClaudeCodePreviewChatTurn: () => {
+  runClaudeCodePreviewChatTurn: (args) => {
     started++
+    answered.push(args.decisionReplyTo)
 
     return Promise.resolve()
   },
@@ -112,15 +115,21 @@ async function runsStarted(count: number) {
 beforeEach(() => {
   events = []
   started = 0
+  answered = []
+  sentByAgent = []
   Object.assign(state, { token: undefined, queued: false })
   state.staleTail = false
   installQueueTurn({
-    admitQueueableChat: () =>
-      Promise.resolve(
+    admitQueueableChat: ({ context, byAgent }) => {
+      answered.push(context.decisionReplyTo)
+      sentByAgent.push(byAgent)
+
+      return Promise.resolve(
         state.queued
           ? { mode: 'queued' as const }
           : { mode: 'run' as const, release: () => {}, item: undefined },
-      ),
+      )
+    },
   })
 })
 
@@ -183,4 +192,26 @@ test('a turn that fails before it is accepted is not captured', async () => {
 
   expect((await post()).status).toBe(409)
   expect(events).toEqual([])
+})
+
+test('only a person’s message answers the card it names, sent or queued', async () => {
+  await post({ decisionReplyTo: 'card-1' })
+  await runsStarted(1)
+  expect(answered).toEqual(['card-1', 'card-1'])
+
+  answered = []
+  started = 0
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
+  await post({ decisionReplyTo: 'card-1' })
+  await runsStarted(1)
+  expect(answered).toEqual([undefined, undefined])
+})
+
+test('a send is queued as its caller’s, a person’s or an agent’s', async () => {
+  await post()
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
+  await post()
+  await runsStarted(2)
+
+  expect(sentByAgent).toEqual([false, true])
 })

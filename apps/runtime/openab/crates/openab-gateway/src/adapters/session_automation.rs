@@ -64,7 +64,7 @@ impl SessionAutomation {
                 .get(channel)
                 .is_some_and(|entry| entry.generation == generation && entry.worker)
             {
-                return Err("Runtime continuation cancelled".into());
+                return Err(CONTINUATION_CANCELLED.into());
             }
         }
         let result = action()?;

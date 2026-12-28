@@ -7,6 +7,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from '
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { persistPreviewTurnContext } from './chat-preview-prepare'
+import { createAgentDeviceRoutes } from './routes-devices'
+import { createDeviceShareRoutes } from './routes-devices-share'
+
+import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { TeamAuthVariables } from '@/middleware/auth'
+import type { Handler } from 'hono'
+
+import { clearConversationPreviewTurn } from '@/lib/agent/db'
 import { agentConversations } from '@/lib/agent/db/shared'
 import {
   localRuntimeId,
@@ -14,6 +23,7 @@ import {
   parseLocalRuntimeUrl,
 } from '@/lib/agent/devices/local-runtime/address'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { revokeTeamMemberAccess } from '@/lib/agent/devices/local-share-revoke'
 import { agentDevices, isActiveTeamMember } from '@/lib/agent/devices/store'
@@ -22,14 +32,9 @@ import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams, users } from '@/lib/identity/shared'
 import { requireTeamMember } from '@/middleware/auth'
+import { registerAdminDirectoryRoutes } from '@/routes/admin/directory'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
-
-import { persistPreviewTurnContext } from './chat-preview-prepare'
-import { createAgentDeviceRoutes } from './routes-devices'
-import { createDeviceShareRoutes } from './routes-devices-share'
-
-import type { AgentDevice } from '@/lib/agent/devices/store'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import { registerTeamManagementRoutes } from '@/routes/teams/management'
 
 const TEAM = new ObjectId()
 const ADMIN = new ObjectId()
@@ -49,9 +54,15 @@ app.use('*', async (c, next) => {
 })
 scoped.use('*', requireTeamMember())
 registerTeamComputerRoutes(scoped)
+registerTeamManagementRoutes(scoped)
 app.route('/teams/:teamId', scoped)
 app.route('/', createAgentDeviceRoutes())
 app.route('/', createDeviceShareRoutes())
+registerAdminDirectoryRoutes({
+  handle: (name: string, handler: Handler) => {
+    if (name === 'admin.directory.teams.delete') app.delete('/admin/teams/:id', handler)
+  },
+} as never)
 app.onError(errorHandler)
 
 const request = async (actor: string, method: string, path: string, body?: unknown) => {
@@ -92,7 +103,7 @@ async function computer(userId: string, cloudBy?: string, deviceId = `mac-${rand
 }
 
 /** A conversation of `userId` with a turn on the computer, sent by `sender` when shared. */
-async function turn(userId: string, device: AgentDevice, sender?: string) {
+async function turn(userId: string, device: AgentDevice, sender?: string, { ended = false } = {}) {
   const ref = { userId: device.userId, deviceId: device.deviceId, provider: 'claude-code' as const }
   const openabSessionId = randomUUID()
   const sessionId = randomUUID()
@@ -113,11 +124,15 @@ async function turn(userId: string, device: AgentDevice, sender?: string) {
       createdAt: new Date(),
     },
   } as never)
-  if (sender)
+  if (sender) {
+    const turnKey = randomUUID()
+
     await persistPreviewTurnContext(
       { sessionId, teamId, userId, actorUserId: sender, origin: 'user' } as never,
-      randomUUID(),
+      turnKey,
     )
+    if (ended) await clearConversationPreviewTurn(sessionId, teamId, turnKey)
+  }
 
   return openabSessionId
 }
@@ -273,6 +288,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     await expectStopped(sentByRemoved)
   })
 
+  test('what a turn leaves running is still its sender’s after it ends', async () => {
+    const device = await computer(owner)
+    const sentByRemoved = await turn(owner, device, mate, { ended: true })
+
+    await turn(mate, device, owner, { ended: true })
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped(sentByRemoved)
+  })
+
   test('an administrator removing a computer drops access before stopping turns', async () => {
     const device = await computer(owner)
     let grantedAtRevoke: boolean | undefined
@@ -294,5 +321,116 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     await turn(owner, device)
     await request(admin, 'DELETE', `/teams/${teamId}/computers/${owner}/${device.deviceId}`)
     await expectStopped(theirs)
+  })
+
+  test('deleting the team stops every turn, on anyone’s own computer too', async () => {
+    const shared = await computer(owner)
+    const personal = await computer(mate)
+    const turns = [
+      await turn(mate, shared),
+      await turn(owner, shared),
+      await turn(mate, personal),
+      await turn(owner, shared, mate),
+    ]
+
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...turns)
+  })
+
+  test('deleting the team reaches every computer, running turns first', async () => {
+    const turns: string[] = []
+
+    for (let index = 0; index < 12; index += 1)
+      turns.push(await turn(mate, await computer(owner), mate, { ended: true }))
+    const running = await turn(mate, await computer(mate), mate)
+
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...turns, running)
+    // In the first batch of cancels, ahead of the ended conversations.
+    expect(stopped.indexOf(running)).toBeLessThan(8)
+  })
+
+  test('an instance admin deleting the team stops every turn', async () => {
+    const theirs = [await turn(mate, await computer(owner)), await turn(mate, await computer(mate))]
+    const response = await app.request(`/admin/teams/${teamId}`, { method: 'DELETE' })
+
+    expect(response.status).toBe(204)
+    await expectStopped(...theirs)
+  })
+
+  test('deleting the team closes open streams to its computers', async () => {
+    const devices = [await computer(owner), await computer(mate, owner)]
+    const closed: string[] = []
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation(((
+      channel: string,
+      data: string,
+    ) => {
+      const message = JSON.parse(data) as { t: string; actorId: string; teamId: string }
+
+      if (message.t === 'revoke-actor')
+        closed.push(`${channel} ${message.actorId} ${message.teamId}`)
+
+      return Promise.resolve()
+    }) as never)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    publish.mockRestore()
+    expect(response.status).toBe(204)
+    expect(new Set(closed)).toEqual(
+      new Set(
+        devices.flatMap((device) =>
+          [admin, owner, mate].map(
+            (actor) => `${holderChannel(device.userId, device.deviceId)} ${actor} ${teamId}`,
+          ),
+        ),
+      ),
+    )
+  })
+
+  test('deleting the team closes streams even when a cancel does not finish', async () => {
+    const device = await computer(owner)
+
+    await turn(mate, device)
+    connect.mockImplementationOnce((() => new Promise(() => undefined)) as never)
+    const closed: string[] = []
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation(((channel: string) => {
+      closed.push(channel)
+
+      return Promise.resolve()
+    }) as never)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    publish.mockRestore()
+    expect(response.status).toBe(204)
+    expect(closed).toContain(holderChannel(device.userId, device.deviceId))
+  }, 20_000)
+
+  test('someone who may not delete the team stops nothing', async () => {
+    const device = await computer(owner)
+
+    await turn(mate, device)
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': owner },
+    })
+
+    expect(response.status).toBe(403)
+    await expectStopped()
   })
 })

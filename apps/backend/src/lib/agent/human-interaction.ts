@@ -1,7 +1,9 @@
+import { noteResetSuggestion } from '@/lib/claude-code-preview/runtime-reset-suggestion'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { capture } from '@/lib/posthog'
 import { requestClient } from '@/lib/request-origin'
 
+import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -36,7 +38,9 @@ export function captureHumanChatTurn(
   c: Context<{ Variables: AuthVariables }>,
   body: { resume?: boolean; resumeReason?: string; continueAfterInterruption?: boolean },
   teamId: string | undefined,
+  conversation: AgentConversation | null,
 ): void {
-  if (teamId && !body.resume && !body.resumeReason && !body.continueAfterInterruption)
-    captureHumanInteraction(c, 'chat', teamId)
+  if (!teamId || body.resume || body.resumeReason || body.continueAfterInterruption) return
+  captureHumanInteraction(c, 'chat', teamId)
+  if (!isAgentCredential(c.get('cliToken'))) noteResetSuggestion(conversation, c.get('userId'))
 }

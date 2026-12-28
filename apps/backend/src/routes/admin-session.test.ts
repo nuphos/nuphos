@@ -25,20 +25,36 @@ const TEAM = {
   createdAt: '2026-01-01T00:00:00.000Z',
 }
 
+// Ids of their own: the admin check caches its answer per user.
+const EDITOR = { ...ADMIN, id: '507f1f77bcf86cd799439012', email: 'editor@example.com' }
+const VIEWER = { ...ADMIN, id: '507f1f77bcf86cd799439013', email: 'viewer@example.com' }
+const TOKENS: Record<string, typeof ADMIN> = {
+  'valid-admin-token': ADMIN,
+  'valid-non-admin-token': NON_ADMIN,
+  'valid-editor-token': EDITOR,
+  'valid-viewer-token': VIEWER,
+}
+const ROLES: Record<string, identityActual.NuphosTeamRole> = {
+  [ADMIN.id]: 'ADMINISTRATOR',
+  [EDITOR.id]: 'EDITOR',
+  [VIEWER.id]: 'VIEWER',
+}
+
 useIdentity({
   authenticateSession: (async (token: string) => {
-    const user =
-      token === 'valid-admin-token' ? ADMIN : token === 'valid-non-admin-token' ? NON_ADMIN : null
+    const user = TOKENS[token]
 
     return user ? { user, cacheHit: false, provider: 'nuphos' as const } : null
   }) as typeof identityActual.authenticateSession,
-  getTeamMembership: (async (userId: string) =>
-    userId === ADMIN.id
-      ? { role: 'ADMINISTRATOR' as const, team: TEAM }
-      : null) as typeof identityActual.getTeamMembership,
+  getTeamMembership: (async (userId: string) => {
+    const role = ROLES[userId]
+
+    return role ? { role, team: TEAM } : null
+  }) as typeof identityActual.getTeamMembership,
 })
 
 const { adminRoutes } = await import('@/routes/admin')
+const { adminRoutes: ADMIN_ROUTES } = await import('@/generated/route-registry/admin.routes')
 
 function app() {
   const outer = new Hono()
@@ -71,5 +87,22 @@ describe('GET /admin/session', () => {
     })
 
     expect(response.status).toBe(403)
+  })
+})
+
+describe('admin team members without the Administrator role', () => {
+  test.each(['editor', 'viewer'])('every admin route refuses the %s', async (role) => {
+    const answered: string[] = []
+
+    for (const [id, { method, path }] of Object.entries(ADMIN_ROUTES)) {
+      const response = await app().request(path.replaceAll(/:\w+/g, ADMIN.id), {
+        method: method.toUpperCase(),
+        headers: { Cookie: `nuphos_token=valid-${role}-token` },
+      })
+
+      if (response.status !== 403) answered.push(`${id} ${response.status}`)
+    }
+
+    expect(answered).toEqual([])
   })
 })

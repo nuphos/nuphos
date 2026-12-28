@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.ConnectorApi
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.NuphosUser
@@ -9,6 +10,7 @@ import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.PlansStore
+import ai.nuphos.android.session.WhatsNew
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalConnectorsStore
@@ -53,6 +55,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -177,7 +180,7 @@ class HomeChromeParityFixtureDeviceTest {
 
     private var selectedSession by mutableStateOf<String?>(null)
 
-    private fun mount(startOnChats: Boolean = true) {
+    private fun mount(startOnChats: Boolean = true, user: NuphosUser = NuphosUser.preview, dark: Boolean = this.dark) {
         compose.runOnIdle {
             val barStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -196,7 +199,7 @@ class HomeChromeParityFixtureDeviceTest {
                     NuphosTheme(darkTheme = dark) {
                         Box(Modifier.fillMaxSize()) {
                             HomeScreen(
-                                user = NuphosUser.preview,
+                                user = user,
                                 nav = rememberNavController(),
                                 showComposer = false,
                                 selectedSessionId = selectedSession,
@@ -349,5 +352,94 @@ class HomeChromeParityFixtureDeviceTest {
             SemanticsProperties.ContentDescription,
             listOf(app.getString(R.string.shell_tasks_badge, 1)),
         ))
+    }
+
+    /** The avatar and Account's What's New row share one dot, which opening the list clears. Nuphos Cloud only. */
+    @Test fun whatsNewDotLeadsFromTheAvatarToTheListAndSelfHostedHasNone() {
+        val preferences = app.getSharedPreferences("home-chrome-whats-new", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val feed = listOf("Share a Bot with your team", "Boards your whole team can edit", "Talk to a Bot").joinToString(",", """{"version":1,"entries":[""", "]}") {
+            val slug = it.lowercase().replace(' ', '-')
+            """{"slug":"$slug","title":"$it","summary":"What changed, on which apps, and how to try it.","date":"2026-12-20","url":"https://nuphos.ai/changelog/$slug"}"""
+        }
+        val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
+        val saved = field.get(app)
+        var downloads = 0
+        val store = WhatsNew(preferences, download = { downloads++; feed })
+        field.set(app, lazyOf(store))
+        try {
+            compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
+            mount()
+            compose.waitForIdle()
+            assertEquals("a self-hosted account never asks nuphos.ai for news", 0, downloads)
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
+            val announced = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.home_toolbar_account_new))
+            compose.waitUntil(8_000) { store.unread }
+            compose.onNodeWithTag("home-account").assert(announced)
+            compose.onNodeWithTag("home-account-unread").assertIsDisplayed()
+            capture("whats-new-home")
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+            compose.onNodeWithTag("home-account").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-sheet-title").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("account-whats-new").assertDoesNotExist()
+
+            compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
+            compose.onNodeWithTag("account-whats-new").assertIsDisplayed()
+            capture("whats-new-account")
+            compose.onNodeWithTag("account-whats-new").performClick()
+            compose.waitUntil(8_000) { !store.unread }
+            compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
+            capture("whats-new-list")
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+        } finally {
+            field.set(app, saved)
+        }
+    }
+
+    private fun assertDotStandsApartFromAPicture(picture: Int, dark: Boolean) {
+        // One name per picture: the image loader keeps what it read under the same address.
+        val file = File(app.cacheDir, "whats-new-avatar-${Integer.toHexString(picture)}.png")
+        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(picture) }
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val feed = """{"version":1,"entries":[{"slug":"a","title":"A","summary":"","date":"2026-12-20","url":"https://nuphos.ai/changelog/a"}]}"""
+        val preferences = app.getSharedPreferences("home-chrome-whats-new", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
+        val saved = field.get(app)
+        field.set(app, lazyOf(WhatsNew(preferences, download = { feed })))
+        try {
+            mount(user = NuphosUser.preview.copy(avatarURL = "file://$file"), dark = dark)
+            compose.waitUntil(8_000) {
+                val pixels = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).captureToImage().toPixelMap()
+                pixels[pixels.width / 2, pixels.height / 2].toArgb() == picture
+            }
+            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).captureToImage().toPixelMap()
+            val ring = compose.density.run { 1.dp.roundToPx() }
+            assertTrue("The ring differs from the dot", dot[dot.width / 2, ring] != dot[dot.width / 2, dot.height / 2])
+            val shot = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+            val name = "whats-new-home-${if (picture == DARK_PICTURE) "dark" else "light"}-picture-in-${if (dark) "dark" else "light"}.png"
+            listOfNotNull(app.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
+                .forEach { dir -> File(dir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            shot.recycle()
+        } finally {
+            field.set(app, saved)
+            file.delete()
+        }
+    }
+
+    @Test fun whatsNewDotStandsApartFromADarkPictureInLight() = assertDotStandsApartFromAPicture(DARK_PICTURE, dark = false)
+
+    @Test fun whatsNewDotStandsApartFromALightPictureInLight() = assertDotStandsApartFromAPicture(LIGHT_PICTURE, dark = false)
+
+    @Test fun whatsNewDotStandsApartFromADarkPictureInDark() = assertDotStandsApartFromAPicture(DARK_PICTURE, dark = true)
+
+    @Test fun whatsNewDotStandsApartFromALightPictureInDark() = assertDotStandsApartFromAPicture(LIGHT_PICTURE, dark = true)
+
+    private companion object {
+        // Colours no surface behind the avatar has, so the wait ends only once the picture is drawn.
+        const val DARK_PICTURE = 0xFF102030.toInt()
+        const val LIGHT_PICTURE = 0xFFE0E8F0.toInt()
     }
 }

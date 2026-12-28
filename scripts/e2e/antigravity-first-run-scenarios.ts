@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 
 import { shots } from './custom-provider-scenarios.ts'
 import { home } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { escapeRuntimeSettings, openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -51,8 +51,7 @@ export const antigravityFirstRunScenarios: Scenario[] = [
         await card.getByText('•••• saved').waitFor()
         await shots(page, 'antigravity-first-4-saved')
         await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         await page.evaluate(() => {
           document.documentElement.classList.remove('dark')

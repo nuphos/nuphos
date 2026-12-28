@@ -502,6 +502,18 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual(['agent-b'])
   })
 
+  test('a Task’s post in its Bot’s name wakes the others when the Task’s turn ends (#7440)', async () => {
+    await agentConversations().updateOne({ sessionId: 'agent-a' }, { $set: { avatar: '07-ada' } })
+    await seed('task', { userId: 'agent-a-owner', parentSessionId: 'agent-a' })
+    const bot = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+    await postAsAgent('channel', bot, 'Please review.', [], undefined, undefined, 'task')
+    expect(wokenSessions()).toEqual([])
+    await wakeAfterTurn('task')
+
+    expect(wokenSessions()).toEqual(['agent-b'])
+  })
+
   test('agents keep waking each other past ten turns, and the channel never says they paused', async () => {
     for (let turn = 0; turn < 13; turn++) {
       await say('again', agentSpeaker('agent-a'), 'agent-a')
@@ -1128,6 +1140,23 @@ describe('reading a channel', () => {
 
     expect(message!.renderedText).toContain(sealed)
     expect(message!.metadata.channelPost).toBeUndefined()
+  })
+
+  test('a sealed post, and a quote of one, name the chat that opens them for an agent', async () => {
+    const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+    await say(sealed)
+    await say('plain words')
+    await say(`mine ${sealed}`, { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+    const named = `sealed-for:${(await channel()).sessionId}:${sealed}`
+
+    expect(messages.map(({ text }) => text.split('\n')[1])).toEqual([
+      named,
+      'plain words',
+      `mine ${named}`,
+    ])
+    expect(messages[2]!.replyTo).toContain(`Owner: ${named}`)
   })
 
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
