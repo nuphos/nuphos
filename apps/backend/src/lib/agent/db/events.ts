@@ -111,8 +111,36 @@ export async function setupAgentIndexes(): Promise<void> {
     // Per-conversation timeline + cross-conversation per-event-type analytics.
     await agentEvents().createIndex({ conversationId: 1, ts: 1 }, { background: true })
     await agentEvents().createIndex({ event: 1, ts: -1 }, { background: true })
+    // Not awaited either, and one at a time, so deploys do not wait and the database builds
+    // one of them at once.
+    void buildReadIndexes()
   } catch (err) {
     logError('agent.db.indexes_create_failed', err)
+  }
+}
+
+/** Without these, three reads of the turn and send paths scan whole conversations. */
+async function buildReadIndexes(): Promise<void> {
+  const m = agentMessages()
+
+  try {
+    // Which of two agents wrote to the other first (thread-unreported.ts).
+    await m.createIndex(
+      { sessionId: 1, 'metadata.sourceSessionId': 1, index: 1 },
+      { partialFilterExpression: { 'metadata.sourceSessionId': { $exists: true } } },
+    )
+    // A conversation's typed messages, newest first, past its agents' deliveries
+    // (ancestor-user-texts.ts).
+    await m.createIndex(
+      { sessionId: 1, 'metadata.sender.type': 1, index: -1 },
+      { partialFilterExpression: { role: 'user' } },
+    )
+    // Whether a Task reported to its parent (thread-unreported.ts).
+    await db()
+      .collection('agent_task_reports')
+      .createIndex({ sessionId: 1, parentSessionId: 1, createdAt: 1 })
+  } catch (err) {
+    logError('agent.db.read_indexes_failed', err)
   }
 }
 
