@@ -164,6 +164,7 @@ export async function revokePlaudGrant(teamId: ObjectId, binding: PlaudAccountBi
 
     await fetch(`${PLAUD_API_BASE_URL}/open/third-party/users/current/revoke`, {
       method: 'POST',
+      redirect: 'error',
       headers: { Authorization: `Bearer ${token.token}` },
       signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
     })
