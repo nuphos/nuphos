@@ -29,6 +29,11 @@ export function markUnstored(sessionId: string) {
 
 export const isUnstored = (sessionId: string) => unstored.has(sessionId)
 
+/** The server lists the chat, so it has stored it. */
+export function markStored(sessionId: string) {
+  unstored.delete(sessionId)
+}
+
 /** Whether a session is a channel, from what is cached; undefined while unknown. */
 export function cachedIsChannel(teamId: string, sessionId: string): boolean | undefined {
   if (known.has(sessionId)) return known.get(sessionId)
