@@ -45,6 +45,7 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
  * `{59}` then `*`, since `{59,}` overflows V8's stack on a long message.
  */
 export const SEALED =
+  // eslint-disable-next-line sonarjs/regex-complexity -- the simpler forms miss a long payload or end it in the wrong place
   /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+)(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/g
 
 /** The envelopes of a SEALED run. */
