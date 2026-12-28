@@ -106,7 +106,7 @@ export function requestOnce(
     request.on('response', (response) => {
       const { statusCode: status, statusMessage: statusText } = response
       const empty = [204, 205, 304].includes(status)
-      const stream = Readable.toWeb(response as unknown as Readable) as ReadableStream
+      const stream = Readable.toWeb(response as unknown as Readable) as unknown as ReadableStream
 
       const headers = answerHeaders(response.headers)
 

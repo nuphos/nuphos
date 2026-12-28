@@ -380,3 +380,139 @@ test('a chat reopened after the Inbox covered it moves the sidebar to its page a
     }
   }
 })
+
+test('an open chat with no row in either list still moves the sidebar to its page', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  const Probe = ({ id, loading }: { id: string; loading: boolean }) => {
+    useSidebarModeNavigation(
+      onPage,
+      sections.map((section) => ({ ...section, loading })),
+      { scope: { kind: 'team', teamId: 'team' }, active: 'team.agent' } as never,
+      ref,
+      id,
+      id === 'own-bot-session' ? 0 : 1,
+    )
+
+    return null
+  }
+  const render = (id: string, loading = false) =>
+    act(() => root.render(createElement(Probe, { id, loading })))
+
+  try {
+    await render('teammate-task', true)
+    assert.deepEqual(pages, [])
+    await render('teammate-task')
+    await render('teammate-task')
+    await render('own-bot-session')
+    assert.deepEqual(pages, [1, 0])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test('an unlisted chat waits for its kind, and a page chosen by hand then holds', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    location: dom.location,
+    navigator: dom.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { useOpenChatPage } = await import('./open-chat-page')
+  const { api } = await import('../../api')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const getConversation = api.agentGetConversation
+  const answers = new Map<string, (detail: object) => void>()
+
+  api.agentGetConversation = ((sessionId: string) =>
+    new Promise((resolve) => {
+      answers.set(sessionId, (detail) => resolve({ sessionId, ...detail } as never))
+    })) as typeof getConversation
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  let change: ((page: SidebarPage) => void) | undefined
+  const Probe = ({ id, listed = [] }: { id: string; listed?: object[] }) => {
+    change = useSidebarModeNavigation(
+      onPage,
+      sections,
+      { scope: { kind: 'team', teamId: 'team' }, active: 'team.inbox' } as never,
+      ref,
+      id,
+      useOpenChatPage(listed as never, 'team', id),
+    )
+
+    return null
+  }
+  const render = (id: string, listed?: object[]) =>
+    act(() => root.render(createElement(Probe, { id, listed })))
+  const answer = (id: string, detail: object = {}) => act(async () => answers.get(id)!(detail))
+
+  try {
+    await render('unlisted-bot-chat')
+    assert.deepEqual(pages, [])
+    await answer('unlisted-bot-chat', { kind: 'channel' })
+    assert.deepEqual(pages, [0])
+
+    // A page chosen by hand while the kind is unknown holds once it resolves.
+    await render('chosen-bot-chat')
+    await act(() => change!(2))
+    await answer('chosen-bot-chat', { kind: 'channel' })
+    assert.deepEqual(pages, [0, 2])
+
+    await render('unlisted-task')
+    await answer('unlisted-task')
+    assert.deepEqual(pages, [0, 2, 1])
+
+    // A Bot's own session is known by its face.
+    await render('archived-bot-session')
+    await answer('archived-bot-session', { avatar: 'bot' })
+    assert.deepEqual(pages, [0, 2, 1, 0])
+
+    // A chat the listing has needs no lookup.
+    await render('listed-channel', [{ sessionId: 'listed-channel', kind: 'channel' }])
+    assert.deepEqual(pages, [0, 2, 1, 0, 0])
+    assert.equal(answers.has('listed-channel'), false)
+  } finally {
+    api.agentGetConversation = getConversation
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

@@ -147,6 +147,6 @@ private fun GuestMessage(message: GuestChatMessage, mine: Boolean, onLink: (Stri
         shape = RoundedCornerShape(18.dp),
         color = bubbleColor(false, mine),
     ) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) { MarkdownText(message.text, onLink = onLink, compact = true) }
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) { MarkdownText(message.text, onLink = onLink, compact = true, ownBubble = mine) }
     }
 }

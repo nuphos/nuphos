@@ -114,7 +114,7 @@ export function TailscalePrivateNetworkPanel({
 
       <div className="flex items-start gap-3 px-4 py-3 border-b border-line-control/60 bg-state-selected">
         <ShieldAlert
-          className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-status-attention"
+          className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-status-warning"
           strokeWidth={2}
         />
         <div className="text-[11.5px] text-secondary leading-relaxed">

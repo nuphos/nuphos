@@ -96,8 +96,8 @@ export function FreeCreditCard({
           style={{ width: `${String(left)}%` }}
         />
       </div>
-      {tone === 'warning' && (
-        <p className="flex items-center gap-2 text-warning">
+      {(tone === 'warning' || tone === 'danger') && (
+        <p className={clsx('flex items-center gap-2', QUOTA_LABEL_CLASS[tone])}>
           <AlertTriangle size={14} className="shrink-0" />
           {t('Running low. Connect a model of your own to keep the computer’s OpenCode answering.')}
         </p>

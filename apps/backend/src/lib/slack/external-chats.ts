@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import { assertBot } from '@/lib/agent/db/bot-membership'
+import { shownText } from '@/lib/secrets/shown-text'
 import { setSlackChannelExternalChat } from '@/lib/slack/agent-bot'
 
 import type { SlackChannelMapping } from '@/lib/slack/agent-bot'
@@ -39,7 +40,7 @@ export async function ensureExternalChat(
     kind: 'channel',
     external: 'slack',
     generalAccess: 'none',
-    title,
+    title: await shownText(title),
     firstMessage: '',
     messageCount: 0,
     agentSessionIds: [],
