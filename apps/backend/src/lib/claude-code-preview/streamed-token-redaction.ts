@@ -79,6 +79,8 @@ function heldBack(emit: EmitText) {
   let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
+  // What may still go out unread after cut-off tokens. Other text or a flush renews it.
+  let allowance = SHORT_CHARS
   let messageId: string | undefined
 
   const carry = (text: string) => {
@@ -122,10 +124,11 @@ function heldBack(emit: EmitText) {
       if (cutOff) {
         sent = goesOnIn(sent, held + text)
         cutOff = sent !== ''
-        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+        if (cutOff && held.length + text.length <= allowance) {
           owners.consume(text)
           sent += text
           sentAfter += text.length
+          allowance -= text.length
 
           return
         }
@@ -150,6 +153,7 @@ function heldBack(emit: EmitText) {
         owners.consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
         cutOff = false
+        if (all === raw) allowance = SHORT_CHARS
       }
     },
     flush() {
@@ -165,6 +169,7 @@ function heldBack(emit: EmitText) {
       held = ''
       boundary()
       marked = false
+      allowance = SHORT_CHARS
     },
   }
 }
