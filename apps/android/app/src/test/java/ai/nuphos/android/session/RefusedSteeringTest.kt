@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
@@ -31,6 +32,17 @@ class RefusedSteeringTest {
     private val dropped: Flow<SseEvent> = flow { throw IOException("connection lost") }
     private val started: Flow<SseEvent> = flowOf(SseEvent(data = """{"type":"start","messageId":"next"}"""))
     private val failed: Flow<SseEvent> = flowOf(SseEvent(data = """{"type":"error","errorText":"No agent"}"""))
+
+    /** What a turn sends before its message is stored, then [rest]. */
+    private fun early(rest: Flow<SseEvent>): Flow<SseEvent> = flow {
+        for (data in listOf(
+            """{"type":"atlas-turn-start","messages":[]}""",
+            """{"type":"phase","phase":"request-accepted"}""",
+            """{"type":"phase","phase":"saving-turn"}""",
+        )) emit(SseEvent(data = data))
+        emitAll(rest)
+    }
+    private val ended: Flow<SseEvent> = flowOf(SseEvent(data = """{"type":"atlas-turn-complete"}"""), SseEvent(data = """{"type":"atlas-stream-done"}"""))
 
     /** A server whose running turn refuses steering with [code], and answers each queued send in turn. */
     private inner class Server(private val code: String, private vararg val answers: Flow<SseEvent>) {
@@ -86,7 +98,7 @@ class RefusedSteeringTest {
     }
 
     @Test fun aRetryKeepsTheMessageId() = runTest {
-        for (unclear in listOf(dropped, failed)) {
+        for (unclear in listOf(dropped, failed, early(dropped), early(failed), early(ended))) {
             val server = Server(UNAVAILABLE, unclear, queued)
             val chat = busyChat(server)
             assertTrue(chat.send("Also this")); settle()
@@ -102,6 +114,30 @@ class RefusedSteeringTest {
         }
     }
 
+    @Test fun aTurnThatStartsTakesTheMessageOnceItIsStored() = runTest {
+        val rest = Channel<SseEvent>(Channel.UNLIMITED)
+        val server = Server(UNAVAILABLE, early(rest.receiveAsFlow()))
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        assertEquals("not stored yet", listOf("Also this"), chat.queued)
+        rest.trySend(SseEvent(data = """{"type":"start","messageId":"next"}""")); settle()
+        assertTrue("the server has it now", chat.queued.isEmpty())
+        assertNull(chat.error)
+        chat.disposeForConsent()
+    }
+
+    @Test fun aTurnThatStaysSilentOffersRetry() = runTest {
+        val server = Server(UNAVAILABLE, early(Channel<SseEvent>().receiveAsFlow()))
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        assertFalse(chat.steeringRetryRequired)
+        advanceTimeBy(30_000); runCurrent()
+        assertEquals("the text is kept", listOf("Also this"), chat.queued)
+        assertTrue(chat.steeringRetryRequired)
+        assertNotNull(chat.error)
+        chat.disposeForConsent()
+    }
+
     @Test fun messagesKeepTheirOrder() = runTest {
         val server = Server(UNAVAILABLE, queued, queued, queued)
         val chat = busyChat(server)
@@ -115,7 +151,7 @@ class RefusedSteeringTest {
     }
 
     @Test fun theLiveStreamGoesOn() = runTest {
-        for (answer in listOf(queued, started, dropped)) {
+        for (answer in listOf(queued, started, dropped, early(started))) {
             val server = Server(UNAVAILABLE, answer)
             val chat = busyChat(server)
             assertTrue(chat.send("Also this")); settle()

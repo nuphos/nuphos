@@ -32,9 +32,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
@@ -1216,8 +1218,12 @@ class ChatSession(
                 if (e is CancellationException) throw e
                 if (!hasAiAccess || behindTurn?.id != message.id) return@launch
                 steeringRetryRequired = true
-                if (RuntimeApi.definitelyRejected(e)) showError(e, Words(R.string.convtext_steering_rejected))
-                else error = Words(R.string.convtext_delivery_unconfirmed)
+                if (RuntimeApi.definitelyRejected(e)) {
+                    showError(e, Words(R.string.convtext_steering_rejected))
+                } else {
+                    error = Words(R.string.convtext_delivery_unconfirmed)
+                    if (!isStreaming) scope.launch { reloadFromServer() }
+                }
             } finally {
                 steeringPending = false
             }
@@ -1239,8 +1245,11 @@ class ChatSession(
             clientCapabilities = CLIENT_CAPABILITIES,
         ))
         return try {
-            val frame = JsonValue.parse(readEvents(request).first().data)
-            frame?.takeIf { it["type"]?.stringValue == "error" && it["errorCode"]?.stringValue != "message_queued" }
+            // No proof in time counts as no answer: the message stays, and a later read of the chat can settle it.
+            val frame = withTimeoutOrNull(STORED_WITHIN_MS) {
+                readEvents(request).map { JsonValue.parse(it.data) }.firstOrNull(::provesStored)
+            } ?: throw NuphosApi.Failure.InvalidResponse
+            frame.takeIf { it["type"]?.stringValue == "error" && it["errorCode"]?.stringValue != "message_queued" }
                 ?.let { it["errorText"]?.stringValue ?: Words(R.string.convtext_agent_error) }
         } catch (_: SseClient.Failure.Queued) {
             null
@@ -1249,6 +1258,13 @@ class ChatSession(
             if ((conflict as? AgentChatApi.Conflict.Other)?.code != "message_queued") throw conflict
             null
         }
+    }
+
+    /** A turn announces itself, and may end, before its message is stored; any other frame comes after. */
+    private fun provesStored(frame: JsonValue?): Boolean = when (frame?.get("type")?.stringValue) {
+        null, "atlas-turn-start", "atlas-turn-complete", "atlas-stream-done" -> false
+        "phase" -> frame["phase"]?.stringValue !in setOf("request-accepted", "saving-turn")
+        else -> true
     }
 
     /** The server has this message: it stops waiting here, and the next one takes its place. */
@@ -1969,6 +1985,7 @@ class ChatSession(
 
     companion object {
         private const val TAG = "nuphos.chat"
+        private const val STORED_WITHIN_MS = 30_000L
         private val GATEWAY = setOf(502, 503, 504, 520, 521, 522, 523, 524)
         private val CLIENT_CAPABILITIES = mapOf("localTools" to false, "serverQueue" to true, "secretCard" to true)
 
