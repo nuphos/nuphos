@@ -192,6 +192,15 @@ class FakeCollection {
 
     return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 }
   }
+  async deleteMany(filter: FakeDoc) {
+    const kept = this.docs.filter((doc) => !matchesFilter(doc, filter))
+    const deletedCount = this.docs.length - kept.length
+
+    this.docs.splice(0, this.docs.length, ...kept)
+
+    return { deletedCount }
+  }
+
   async updateMany(filter: FakeDoc, update: { $set?: FakeDoc; $inc?: Record<string, number> }) {
     const hits = this.docs.filter((d) => matchesFilter(d, filter))
 
@@ -690,4 +699,19 @@ test('reviewed imported facts cross the provider boundary but remain private to 
   expect(own.results).toHaveLength(1)
   expect(other.results).toHaveLength(0)
   expect(global.items).toHaveLength(0)
+})
+
+test('imported facts that are taken back can be imported again', async () => {
+  const records = nativeMemoryProvider.records!
+  const input = { userId: USER, teamId: TEAM, conversationId: CONV, facts: ['Reports use EUR.'] }
+  const added = await records.importFacts!(input)
+
+  expect(added).toHaveLength(1)
+  // The same facts are not added twice, so there is nothing more to take back.
+  expect(await records.importFacts!(input)).toEqual([])
+  await records.removeImportedFacts!('another-person', added)
+  expect(fakeCollection('agent_memories').docs).toHaveLength(1)
+  await records.removeImportedFacts!(USER, added)
+  expect(fakeCollection('agent_memories').docs).toHaveLength(0)
+  expect(await records.importFacts!(input)).toHaveLength(1)
 })

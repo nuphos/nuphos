@@ -139,8 +139,8 @@ export function threadToolModule(
       {
         name: 'send_message_to_thread',
         description:
-          'Send work or a completion report to another Nuphos thread you own in this team. ' +
-          'The target keeps its own runtime. status is "started" when an ' +
+          'Send work to a Task, or a report to its parent. To message another Bot use channel_create ' +
+          'and channel_post. The target keeps its own runtime. status is "started" when an ' +
           'idle thread started a turn now, "queued" when a busy thread will run it as its own turn ' +
           'after the turns ahead of it; neither means the task is done. ' +
           'An archived target is restored when the message runs. ' +

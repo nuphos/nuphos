@@ -19,12 +19,27 @@ export const ESCAPE_SO_FAR = new RegExp(`${ESCAPE_ENDING}|${ESCAPES}`, 'g')
 /** The longest escape AFTER_ESCAPE reads, for a scan that has to keep what came before. */
 export const ESCAPE_CHARS = 40
 
+const WORD_BOUNDARY = String.raw`\b`
+const tokenStart = (boundary: string) => `(?:${boundary}|${AFTER_ESCAPE})`
+
 /**
  * `pattern`, matched only where a token may begin: after an escape, or where `boundary` holds.
  * An escape ends in front of the token's own characters, so a long run still has one start.
  */
-export function atTokenStart(pattern: RegExp, boundary = String.raw`\b`): RegExp {
-  return new RegExp(`(?:${boundary}|${AFTER_ESCAPE})(?:${pattern.source})`, pattern.flags)
+export function atTokenStart(pattern: RegExp, boundary = WORD_BOUNDARY): RegExp {
+  return new RegExp(`${tokenStart(boundary)}(?:${pattern.source})`, pattern.flags)
+}
+
+/**
+ * `pattern` from `atTokenStart`, matched only where an underscore joins the token to a name in
+ * front of it (`KEY_ghp_...`); null for a pattern with a boundary of its own.
+ */
+export function afterName(pattern: RegExp): RegExp | null {
+  const start = tokenStart(WORD_BOUNDARY)
+
+  return pattern.source.startsWith(start)
+    ? new RegExp(`(?<=_)${pattern.source.slice(start.length)}`, pattern.flags)
+    : null
 }
 
 /**
@@ -54,6 +69,17 @@ export type Shape = {
   pattern: RegExp
   /** Capture group holding the secret; the rest of the match stays readable. */
   group?: number
+}
+
+export type Range = readonly [number, number]
+
+/** Where `shape` finds a secret in `text`. */
+export function shapeRanges(text: string, shape: Shape): Range[] {
+  return [...text.matchAll(shape.pattern)].flatMap((match) => {
+    const range = match.indices?.[shape.group ?? 0]
+
+    return range ? [[range[0], range[1]] as const] : []
+  })
 }
 
 export type TokenShape = Shape & {

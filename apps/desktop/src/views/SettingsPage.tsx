@@ -74,8 +74,12 @@ export function SettingsPage({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      // A detail pane open in a section closes on this Escape; Settings stays.
-      if (!root.current?.querySelector('.t-detail-sidebar-frame')) onClose()
+      // A side panel open in a section closes on this Escape; Settings stays.
+      const panel = root.current?.querySelector(
+        '.t-detail-sidebar-frame, .t-agent-panel:not([inert])',
+      )
+
+      if (!panel) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
 

@@ -103,8 +103,12 @@ describe('re-creating a Trigger with the same dedupeKey', () => {
   test('returns the existing Trigger without writing', async () => {
     storedTrigger = { ...legacyTrigger, targetSessionId: 'bound-session', dedupeKey: 'import:cpu' }
 
-    const existing = await createTrigger(input, ctx)
+    let reused = false
+    const existing = await createTrigger(input, ctx, () => {
+      reused = true
+    })
 
+    expect(reused).toBe(true)
     expect(existing.id).toBe(triggerId.toHexString())
     expect(writes.filter((entry) => entry.collection === 'agent_triggers')).toHaveLength(0)
   })

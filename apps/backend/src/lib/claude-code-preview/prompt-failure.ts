@@ -27,7 +27,9 @@ export function agentLostSession(error: unknown): boolean {
  * shares, and turns down the next one before it reaches the agent.
  */
 const connectionFull = (error: OpenAbRpcError) =>
-  error.code === -32000 && error.message.startsWith('Too many in-flight prompts')
+  error.kind
+    ? error.kind === 'too_many_prompts'
+    : error.code === -32000 && error.message.startsWith('Too many in-flight prompts')
 
 /**
  * What a failed prompt throws. The runtime's own busy rejection means another turn won the race

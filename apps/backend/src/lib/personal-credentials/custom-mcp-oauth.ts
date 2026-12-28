@@ -31,6 +31,7 @@ import type { PersonalOAuth21Metadata } from '@/models'
 export { customMcpClientMetadata, customMcpOAuthCallbackUrl }
 export {
   customMcpOAuthStatuses,
+  customMcpServerOfState,
   disconnectCustomMcpOAuth,
   personalCustomMcpToken,
   revokeAllGrantsForCustomMcpServer,
