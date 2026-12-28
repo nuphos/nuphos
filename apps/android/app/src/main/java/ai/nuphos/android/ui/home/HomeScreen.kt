@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -646,8 +645,10 @@ internal fun HomeScreen(
                             contentDescription = profileLabel,
                             unread = offersWhatsNew && whatsNew.unread,
                         ) {
-                            NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
-                                modifier = Modifier.testTag("home-account-avatar"))
+                            val size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp
+                            ai.nuphos.android.ui.components.UnreadAvatar(offersWhatsNew && whatsNew.unread, size, Modifier.testTag("home-account-unread")) {
+                                NuphosAvatar(user, size = size, modifier = Modifier.testTag("home-account-avatar"))
+                            }
                         }
                     }
                 },
@@ -917,7 +918,7 @@ private fun HomeAccountCircle(
     contentDescription: String,
     unread: Boolean,
     content: @Composable () -> Unit,
-) = Box {
+) {
     val newUpdates = stringResource(R.string.home_toolbar_account_new)
     Surface(
         modifier = Modifier
@@ -940,9 +941,6 @@ private fun HomeAccountCircle(
             contentAlignment = Alignment.Center,
         ) { content() }
     }
-    // The ring keeps the dot apart from initials, which are drawn in the same ink.
-    if (unread) ai.nuphos.android.ui.components.UnreadDot(
-        Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).testTag("home-account-unread"), ringed = true)
 }
 
 /** The 1dp light rim on iOS 26's Liquid Glass edge: white in light mode, 16% white over the raised fill in dark. */

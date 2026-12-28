@@ -371,17 +371,17 @@ class HomeChromeParityFixtureDeviceTest {
             mount()
             compose.waitForIdle()
             assertEquals("a self-hosted account never asks nuphos.ai for news", 0, downloads)
-            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
 
             compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
             val announced = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.home_toolbar_account_new))
             compose.waitUntil(8_000) { store.unread }
             compose.onNodeWithTag("home-account").assert(announced)
-            compose.onNodeWithTag("home-account-unread").assertIsDisplayed()
+            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertIsDisplayed()
             capture("whats-new-home")
 
             compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
-            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
             compose.onNodeWithTag("home-account").performClick()
             compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-sheet-title").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("account-whats-new").assertDoesNotExist()
@@ -393,7 +393,7 @@ class HomeChromeParityFixtureDeviceTest {
             compose.waitUntil(8_000) { !store.unread }
             compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
             capture("whats-new-list")
-            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
         } finally {
             field.set(app, saved)
         }
@@ -415,9 +415,21 @@ class HomeChromeParityFixtureDeviceTest {
                 val pixels = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).captureToImage().toPixelMap()
                 pixels[pixels.width / 2, pixels.height / 2].toArgb() == picture
             }
-            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).captureToImage().toPixelMap()
-            val ring = compose.density.run { 1.dp.roundToPx() }
-            assertTrue("The ring differs from the dot", dot[dot.width / 2, ring] != dot[dot.width / 2, dot.height / 2])
+            val account = compose.onNodeWithTag("home-account").fetchSemanticsNode().boundsInRoot
+            val avatar = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val diagonal = 0.7071f
+            assertEquals("The dot is on the avatar's right edge", dp(avatar.width / 2 * diagonal), dp(dot.center.x - avatar.center.x), 0.75f)
+            assertEquals("The dot is on the avatar's top edge", dp(avatar.width / 2 * diagonal), dp(avatar.center.y - dot.center.y), 0.75f)
+            // From the dot's centre towards the avatar's: ink, then the button through the gap, then the picture.
+            val pixels = compose.onNodeWithTag("home-account").captureToImage().toPixelMap()
+            fun towardsAvatar(distance: Float) = (distance * compose.density.density * diagonal).let {
+                pixels[(dot.center.x - account.left - it).toInt(), (dot.center.y - account.top + it).toInt()].toArgb()
+            }
+            val button = pixels[pixels.width / 2, (compose.density.density * 5).toInt()].toArgb()
+            assertTrue("The dot differs from the button", towardsAvatar(0f) != button)
+            assertEquals("The button shows through the gap", button, towardsAvatar(6.35f))
+            assertEquals("The picture starts after the gap", picture, towardsAvatar(9f))
             val shot = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
             val name = "whats-new-home-${if (picture == DARK_PICTURE) "dark" else "light"}-picture-in-${if (dark) "dark" else "light"}.png"
             listOfNotNull(app.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
