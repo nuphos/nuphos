@@ -13,7 +13,7 @@ import { materializeRuntimeAttachments, runtimeAttachments } from './runtime-att
 import { parseShownExecutionState } from './runtime-execution-snapshot'
 import { rememberRuntimeState } from './runtime-state-store'
 import { withSessionDesktops } from './session-desktops'
-import { steerNotInjected, steerRejected } from './steer-refusal'
+import { steerNotInjected, steerRejected, steerRefusal } from './steer-refusal'
 import { steeringText, steeringUpload } from './steering-receipt'
 import { cancelRuntimeTurn } from './turn-cancel'
 
@@ -213,7 +213,7 @@ export async function steerConversationRuntime(
 ): Promise<{ text: string; upload?: ReturnType<typeof steeringUpload> }> {
   const attachment = liveAttachment(conversation)
 
-  if (!attachment || !conversation.teamId) throw new Error('Conversation has no runtime session')
+  if (!attachment || !conversation.teamId) throw steerRefusal({ reason: 'no_runtime_session' })
   // Steering carries the sender's input, so it is resolved as theirs, on a current sign-in.
   const { endpoint } = await resolveConversationChatRuntime(conversation.teamId, conversation, {
     purpose: 'steer',

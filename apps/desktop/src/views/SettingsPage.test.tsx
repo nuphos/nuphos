@@ -51,7 +51,13 @@ const pressEscape = () =>
 
 mock.module('./settings/ArchivedChatsSection', () => ({ ArchivedChatsSection: nothing }))
 mock.module('./settings/BillingSection', () => ({ BillingSection: nothing }))
-mock.module('./settings/ComputersSection', () => ({ ComputersSection: nothing }))
+// Stands in for Computers with a runtime's panel open, or slid shut and left inert.
+let runtimePanelShut = false
+
+mock.module('./settings/ComputersSection', () => ({
+  ComputersSection: () =>
+    createElement('aside', { className: 't-agent-panel', inert: runtimePanelShut }),
+}))
 mock.module('./settings/personalSections', () => ({
   AuditSection: SectionWithPane,
   MembersSection: nothing,
@@ -182,4 +188,39 @@ test('Escape closes an open detail pane before it leaves Settings', async () => 
   assert.equal(closed, 1)
 
   await act(async () => root.unmount())
+})
+
+test('Settings leaves Escape to an open runtime panel, but not to a shut one', async () => {
+  const { createRoot } = await import('react-dom/client')
+
+  for (const [shut, expected] of [
+    [false, 0],
+    [true, 1],
+  ] as const) {
+    runtimePanelShut = shut
+    const container = document.createElement('div')
+
+    document.body.append(container)
+    const root = createRoot(container)
+    let closed = 0
+
+    await act(async () =>
+      root.render(
+        createElement(SettingsPage, {
+          onClose: () => closed++,
+          initialSection: 'workspace.computers',
+          team: undefined,
+          user: { id: 'me' } as never,
+          onUserUpdated: nothing,
+          onTeamUpdated: nothing,
+          onTeamRemoved: nothing,
+          onSignOut: nothing,
+        }),
+      ),
+    )
+    await pressEscape()
+    await act(async () => root.unmount())
+    container.remove()
+    assert.equal(closed, expected)
+  }
 })

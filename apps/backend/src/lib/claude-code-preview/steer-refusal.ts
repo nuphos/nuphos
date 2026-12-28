@@ -5,7 +5,7 @@ import { OpenAbRpcError } from './openab-acp-errors'
 /** openab's code when it will not steer: the turn no longer takes it, or the session never does. */
 const STEER_UNAVAILABLE_CODE = -32004
 
-const refusal = (details: Record<string, unknown>) =>
+export const steerRefusal = (details: Record<string, unknown>) =>
   new AppError(
     409,
     'runtime_steering_unavailable',
@@ -21,7 +21,7 @@ const refusal = (details: Record<string, unknown>) =>
 export function steerNotInjected(result: Record<string, unknown>): AppError | undefined {
   if (result.outcome === 'injected') return undefined
 
-  return refusal({ outcome: result.outcome, reason: result.reason })
+  return steerRefusal({ outcome: result.outcome, reason: result.reason })
 }
 
 /**
@@ -30,6 +30,6 @@ export function steerNotInjected(result: Record<string, unknown>): AppError | un
  */
 export function steerRejected(error: unknown): unknown {
   return error instanceof OpenAbRpcError && error.code === STEER_UNAVAILABLE_CODE
-    ? refusal({ reason: error.message })
+    ? steerRefusal({ reason: error.message })
     : error
 }
