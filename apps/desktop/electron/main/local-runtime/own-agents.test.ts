@@ -457,3 +457,36 @@ test('a saved custom ACP is listed, and removing it removes its runtime', async 
   await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
   assert.equal(listed(controller).includes('custom'), false)
 })
+
+// nuphos/nuphos#8737: `nuphos agent` set up first, given its model provider afterwards.
+for (const [provider, variables] of [
+  ['codex', { OPENAI_API_KEY: 'k' }],
+  ['claude-code', { ANTHROPIC_API_KEY: 'k' }],
+] as const) {
+  test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
+    const env: NodeJS.ProcessEnv = {}
+    const { start, listed, owner, claudeLogin } = box(t, false, (deps) =>
+      withHostProvider(env, deps, () => {}),
+    )
+
+    rmSync(path.join(owner, 'auth.json'))
+    rmSync(claudeLogin)
+    const first = await start()
+
+    assert.deepEqual(listed(first), [])
+    await first.shutdown()
+    Object.assign(env, variables)
+    const second = await start()
+
+    assert.deepEqual(listed(second), [provider])
+    assert.deepEqual(await second.instanceRequest({ method: 'remove', provider }), {})
+    await second.shutdown()
+    const third = await start()
+
+    assert.deepEqual(listed(third), [])
+    // Listed again by choice, it is no longer held as removed.
+    assert.deepEqual(await third.instanceRequest({ method: 'adopt', provider }), {})
+    await third.shutdown()
+    assert.deepEqual(listed(await start()), [provider])
+  })
+}
