@@ -1,6 +1,6 @@
 ---
-title: 'Run your own Nuphos server'
-description: 'Host the whole Nuphos service yourself with Docker Compose, Kubernetes (Helm) or Railway, and point the apps at it.'
+title: "Run your own Nuphos server"
+description: "Host the whole Nuphos service yourself with Docker Compose, Kubernetes (Helm) or Railway, and point the apps at it."
 ---
 
 This page helps you run the whole Nuphos service on infrastructure you control,
@@ -8,10 +8,11 @@ instead of using nuphos.ai. Nuphos is open source, so your team can host its own
 server: the database, file storage and backend that the apps sign in to.
 
 <Note>
-  **Only want your agents to run on your own machine?** You don't need your own Nuphos server for
-  that. Keep using nuphos.ai and add your server as a [computer](/concepts) with [`nuphos
-  agent`](/developers/cli#run-this-computer-as-a-runtime). See [Runtimes and
-  computers](/runtimes/overview).
+  **Only want your agents to run on your own machine?** You don't need your own
+  Nuphos server for that. Keep using nuphos.ai and add your server as a
+  [computer](/concepts) with
+  [`nuphos agent`](/developers/cli#run-this-computer-as-a-runtime). See
+  [Runtimes and computers](/runtimes/overview).
 </Note>
 
 ## What you run
@@ -28,11 +29,11 @@ The deployment guides live next to the code in
 [nuphos/nuphos](https://github.com/nuphos/nuphos) and are kept up to date there.
 Pick one:
 
-| Option                | Use it for                                    | What you need                                                                   | Guide                                                                                   |
-| --------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **Docker Compose**    | Trying Nuphos on one machine                  | Docker with Compose v2.24 or later                                              | [`deploy/compose`](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md) |
-| **Kubernetes (Helm)** | Running on a cluster you already operate      | Kubernetes 1.27 or later with an Ingress controller, and two DNS names with TLS | [Deploy on Kubernetes with Helm](/developers/helm)                                      |
-| **Railway**           | A managed deployment without your own servers | A Railway account and two custom domains                                        | [`deploy/railway`](https://github.com/nuphos/nuphos/blob/main/deploy/railway/README.md) |
+| Option | Use it for | What you need | Guide |
+| --- | --- | --- | --- |
+| **Docker Compose** | Trying Nuphos on one machine | Docker with Compose v2.24 or later | [`deploy/compose`](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md) |
+| **Kubernetes (Helm)** | Running on a cluster you already operate | Kubernetes 1.27 or later with an Ingress controller, and two DNS names with TLS | [Deploy on Kubernetes with Helm](/developers/helm) |
+| **Railway** | A managed deployment without your own servers | A Railway account and two custom domains | [`deploy/railway`](https://github.com/nuphos/nuphos/blob/main/deploy/railway/README.md) |
 
 The Docker Compose stack is for development. It listens on `127.0.0.1` only and
 keeps secrets in a local `.env` file, so do not expose it to the internet.
@@ -146,19 +147,23 @@ environment to never download or use it. Cisco's licence for the build ships in
 ## Agent run metrics
 
 With `OTEL_ENABLED`, the backend emits four `agent.run.*` OpenTelemetry
-instruments for each agent run: the `agent.run.active` up-down counter
-(in-flight runs), the `agent.run.duration` histogram (seconds from registration
-to finish), the `agent.run.phase.duration` histogram (seconds spent in each
-phase), and the `agent.run.outcomes` counter (terminal and admission outcomes).
-Attributes stay low-cardinality: `agent.run.active` carries only `runtime_owned`,
-while the other instruments add `wake_source` (`user`, `channel`, `trigger` or
-`internal`), `outcome` (`completed`, `paused`, `aborted`, `failed`, `stalled`,
-`terminal_synthesized` or `rejected_draining`) and `phase`. No user, team,
-session or stream ids are attached.
+instruments for agent runs. No user, team, session or stream ids are attached.
+
+- `agent.run.active`: up-down counter of in-flight runs, with `runtime_owned`.
+- `agent.run.duration`: histogram of seconds from registration to finish, with
+  `runtime_owned`, `wake_source` and `outcome`.
+- `agent.run.phase.duration`: histogram of seconds spent in each phase, with
+  `phase`.
+- `agent.run.outcomes`: counter of terminal and admission outcomes, with
+  `runtime_owned`, `wake_source` and `outcome`.
+
+`wake_source` is `user`, `channel`, `trigger` or `internal`. `outcome` is
+`completed`, `paused`, `aborted`, `failed`, `stalled`, `terminal_synthesized` or
+`rejected_draining`; the last one appears only on `agent.run.outcomes`.
 
 ## Cloud accounts
 
-AWS, GCP and the other cloud providers must trust _your_ backend's identity, not
+AWS, GCP and the other cloud providers must trust *your* backend's identity, not
 nuphos.ai's. Set up your backend's issuer and use the values its binding dialogs
 show. OAuth callbacks and your public backend address must match your
 deployment. See the [IAM trust model](/security/iam-trust).
