@@ -10,6 +10,7 @@ import { withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
+import { readOwnAgents } from './own-agents.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { KeyStore } from './custom-provider.ts'
@@ -465,7 +466,7 @@ for (const [provider, variables] of [
 ] as const) {
   test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
     const env: NodeJS.ProcessEnv = {}
-    const { start, listed, owner, claudeLogin } = box(t, false, (deps) =>
+    const { start, listed, root, owner, claudeLogin } = box(t, false, (deps) =>
       withHostProvider(env, deps, () => {}),
     )
 
@@ -488,5 +489,26 @@ for (const [provider, variables] of [
     assert.deepEqual(await third.instanceRequest({ method: 'adopt', provider }), {})
     await third.shutdown()
     assert.deepEqual(listed(await start()), [provider])
+    assert.deepEqual(readOwnAgents(path.join(root, 'users', 'alice')), {
+      agents: [provider],
+      removed: [],
+    })
   })
 }
+
+test('a removal is still held after a later start saves the list again', async (t) => {
+  const { start, listed, owner, claudeLogin } = box(t, false, (deps) =>
+    withHostProvider({ OPENAI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' }, deps, () => {}),
+  )
+
+  rmSync(path.join(owner, 'auth.json'))
+  rmSync(claudeLogin)
+  for (const provider of ['codex', 'claude-code']) {
+    const controller = await start()
+
+    await controller.instanceRequest({ method: 'remove', provider })
+    await controller.shutdown()
+  }
+
+  assert.deepEqual(listed(await start()), [])
+})
