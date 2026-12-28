@@ -5,8 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 import { closeDb, connectDb } from '@/lib/db'
 
 import {
-  duringKeyCheck,
   inbox,
+  keyCheck,
   recordTurns,
   save,
   startFakeAgentApi,
@@ -110,7 +110,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the account identifier changes',
   })
 
   test('a mark written while Reconnect checks the key still forgets the sender', async () => {
-    duringKeyCheck.push(() => whatsappAgents().updateOne({}, { $set: { senderChanged: true } }))
+    keyCheck.during = () => whatsappAgents().updateOne({}, { $set: { senderChanged: true } })
     expect((await save(KEY)).status).toBe(200)
     const agent = await stored()
 

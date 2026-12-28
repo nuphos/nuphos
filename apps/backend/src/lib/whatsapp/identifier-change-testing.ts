@@ -65,7 +65,7 @@ export const stored = () => whatsappAgents().findOne({ teamId: TEAM, userId: MEM
 export const inbox: { from: string; id: string; text: string }[] = []
 
 /** Run once, while a save is checking the key. */
-export const duringKeyCheck: (() => Promise<unknown>)[] = []
+export const keyCheck: { during?: () => Promise<unknown> } = {}
 
 /** Stands in for the Agent API: the client takes the global `fetch` it is made with. */
 export function startFakeAgentApi() {
@@ -94,7 +94,8 @@ export function startFakeAgentApi() {
     if (init?.method && init.method !== 'GET') return Response.json({})
     // timeout=0 is the key check made while saving.
     if (url.searchParams.get('timeout') === '0') {
-      await duringKeyCheck.shift()?.()
+      await keyCheck.during?.()
+      delete keyCheck.during
 
       return new Response(null, { status: 204 })
     }
