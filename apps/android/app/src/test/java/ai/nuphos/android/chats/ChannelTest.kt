@@ -17,6 +17,7 @@ import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.HomePage
 import ai.nuphos.android.model.InputRequest
+import ai.nuphos.android.model.PersonMention
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChannelSession
 import kotlinx.coroutines.launch
@@ -250,11 +251,13 @@ class ChannelTest {
             progress.forEach(onProgress); return upload(attachments)
         }
         val replies = mutableListOf<String?>()
+        val mentioned = mutableListOf<List<String>>()
         var heldPost: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             heldPost?.await()
             posts += Triple(text, id, upload)
             replies += replyTo
+            mentioned += mentions
             if (failPost) throw NuphosApi.Failure.Http(500, "Synthetic post failure")
             landed = id
         }
@@ -820,6 +823,36 @@ class ChannelTest {
         assertEquals(original.asReply(), session.replying)
     }
 
+    /** A failed post comes back with whom it mentions, a reply too, and two that failed keep both. */
+    @Test fun theMentionedPeopleGoWithThePostAndItsRetry() = runTest {
+        val transport = FakeTransport().apply { failPost = true }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val ann = PersonMention("ann", "Ann"); val ben = PersonMention("ben", "Ben")
+        session.reply(session.posts.first())
+        session.send(ComposerSubmission("@Ann look", mentions = listOf(ann)), "me", "Me", null, this) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(ann), session.unsent?.mentions)
+        session.send(ComposerSubmission("@Ben @Ann too", mentions = listOf(ben, ann)), "me", "Me", null, this) { "client-2" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(ann, ben), session.unsent?.mentions)
+        transport.failPost = false
+        session.send(requireNotNull(session.unsent), "me", "Me", null, this) { "client-3" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(listOf("ann"), listOf("ben", "ann"), listOf("ann", "ben")), transport.mentioned)
+        assertEquals("m1", transport.replies.first())
+    }
+
+    @Test fun aPostThatWaitedForItsComputerStillMentionsPeople() = runTest {
+        val transport = FakeTransport().apply { onlineAfter = 2 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("@Ann ship it", mentions = listOf(PersonMention("ann", "Ann"))), "me", "Me", null, this,
+            waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(listOf("ann")), transport.mentioned)
+    }
+
     @Test fun aRetryMatchesTheSameFilesNotTheSameNames() = runTest {
         val transport = FakeTransport().apply { failPost = true }
         val session = ChannelSession("team", "chat-release", "Chat", transport)
@@ -866,7 +899,7 @@ class ChannelTest {
             override suspend fun agents() = emptyList<ChannelAgent>()
             override suspend fun attachment(groupId: String) = error("unused")
             override suspend fun upload(attachments: List<ComposerAttachment>) = error("unused")
-            override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("unused")
+            override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("unused")
         }
         val session = ChannelSession("team", "bot-dm", "Release Bot", transport)
         assertTrue(session.refresh(force = true))
