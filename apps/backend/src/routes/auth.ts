@@ -28,9 +28,8 @@ import { authAIConsent } from '@/routes/auth-ai-consent'
 import { authMcpConnections } from '@/routes/auth-mcp-connections'
 import { authMfa } from '@/routes/auth-mfa'
 import { authSessions } from '@/routes/auth-sessions'
+import { socialAuth } from '@/routes/auth-social'
 import { createRouter } from '@/routes/registry/router'
-
-import { socialAuth } from './auth-social'
 
 import type { NativeDeliveryTarget } from '@/lib/native-auth'
 import type { AuthVariables } from '@/middleware/auth'

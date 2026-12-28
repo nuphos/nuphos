@@ -85,10 +85,9 @@ logEvent('info', 'backend.mongodb.connected')
 // MEMORY_PROVIDER default naming an unregistered/external provider fails the
 // deploy here, never a turn (SPI spec §a; A1 external-as-default rejection).
 assertRegistryInvariants()
-// Build indexes before listening (groups run in parallel). Several carry UNIQUE indexes
-// (identity, email-otp, invitations, slack/lark, …), and serving before they exist would let
-// duplicate records in on a fresh deploy. Index-spec conflicts (Mongo 85/86) are tolerated per
-// group (see tolerateIndexConflict); anything else fails the boot.
+// Build indexes before listening (groups run in parallel). Several are UNIQUE (identity, email-otp,
+// invitations, slack/lark, …): serving before they exist would let duplicate records in. Spec
+// conflicts (Mongo 85/86) are tolerated per group (tolerateIndexConflict); others fail the boot.
 await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
