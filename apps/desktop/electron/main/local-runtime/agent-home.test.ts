@@ -25,8 +25,7 @@ import {
   prepareIsolatedAgentHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
-import { OWNER_LOGIN_OFF } from './owner-login.ts'
-import { homeLogin, prepareShimHome } from './providers.ts'
+import { homeLogin, OWNER_LOGIN_OFF, prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(

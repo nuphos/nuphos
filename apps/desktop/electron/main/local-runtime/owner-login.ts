@@ -22,12 +22,9 @@ import {
   setDefaultProvider,
 } from '../../../../runtime/image/dsh-auth.mjs'
 
-import { LOGIN_FILE } from './providers.ts'
+import { LOGIN_FILE, OWNER_LOGIN_OFF } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
-
-/** Left in a home signed out from Nuphos, so the terminal's login is not linked back. */
-export const OWNER_LOGIN_OFF = '.nuphos-no-terminal-login'
 
 /** The agents whose own home links the login the user's terminal already has. */
 export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [

@@ -10,8 +10,8 @@ import {
 } from './agent-cli-opencode.ts'
 import { agentCliEnv } from './config.ts'
 import { dropOwnerCodexProvider } from './owner-codex-provider.ts'
-import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
-import { LOGIN_FILE } from './providers.ts'
+import { OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import { LOGIN_FILE, OWNER_LOGIN_OFF } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'

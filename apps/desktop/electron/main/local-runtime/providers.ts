@@ -74,6 +74,9 @@ export function prepareShimHome(provider: LocalAgentProvider, userDir: string): 
 export const agentHomeName = (provider: LocalAgentProvider) =>
   provider === 'claude-code' ? 'claude-home' : `${provider}-home`
 
+/** Left in a home signed out from Nuphos, so the terminal's login is not linked back. */
+export const OWNER_LOGIN_OFF = '.nuphos-no-terminal-login'
+
 /** Grok Build, DeepSeek Harness, Hermes Agent, Pi, Cursor, CodeBuddy, MiniMax Code and GitHub Copilot are asked for no status:
  *  their login is this file, as in the cloud runtime. */
 export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
