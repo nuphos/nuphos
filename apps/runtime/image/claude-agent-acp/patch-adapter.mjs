@@ -100,6 +100,8 @@ patched = patched
 // completed."), which stays in the answer. Report it as a step instead, in the
 // shape codex-acp uses, so both runtimes show it the same way. Claude Code may
 // say "compacting" again before the result; that is the same step, not a new one.
+// So is "too_few_groups": the history is too short to keep a recent part of, and
+// Claude Code goes straight on to summarize all of it.
 const compactionUpdate = (sessionUpdate, fields) =>
   [`sessionUpdate: "${sessionUpdate}"`, 'toolCallId: compactionStep', 'kind: "other"', ...fields]
     .concat('_meta: { contextCompaction: true },')
@@ -114,8 +116,8 @@ const compactionBanners = [
     `                                    const compactionStep = compactionInProgress;\n                                    compactionInProgress = false;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            ${compactionUpdate('tool_call_update', ['title: "Context compacted"', 'status: "completed"'])}`,
   ],
   [
-    '                                    compactionInProgress = false;\n                                    const reason = message.compact_error ? `: ${message.compact_error}` : ".";\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            sessionUpdate: "agent_message_chunk",\n                                            content: { type: "text", text: `\\n\\nCompacting failed${reason}` },',
-    `                                    const compactionStep = compactionInProgress;\n                                    compactionInProgress = false;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            ${compactionUpdate('tool_call_update', ['title: "Context compaction failed"', 'status: "failed"', 'rawOutput: message.compact_error'])}`,
+    '                                else if (message.compact_result === "failed" && compactionInProgress) {\n                                    compactionInProgress = false;\n                                    const reason = message.compact_error ? `: ${message.compact_error}` : ".";\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            sessionUpdate: "agent_message_chunk",\n                                            content: { type: "text", text: `\\n\\nCompacting failed${reason}` },',
+    `                                else if (message.compact_result === "failed" && message.compact_error !== "too_few_groups" && compactionInProgress) {\n                                    const compactionStep = compactionInProgress;\n                                    compactionInProgress = false;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            ${compactionUpdate('tool_call_update', ['title: "Context compaction failed"', 'status: "failed"', 'rawOutput: message.compact_error'])}`,
   ],
 ]
 for (const [banner, step] of compactionBanners) {

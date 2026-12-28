@@ -331,6 +331,34 @@ test('compaction is a step that ends, not reply text', async (t) => {
   assert.equal(updates[3].rawOutput, 'too long')
 })
 
+// The statuses Claude Code 2.1.358 sends when a few large messages fill the context.
+test('compaction that falls back to a full summary is one step', async (t) => {
+  const h = harness(t)
+  for (const fields of [
+    { status: 'compacting' },
+    { status: null, compact_result: 'failed', compact_error: 'too_few_groups' },
+    { status: 'compacting' },
+    { status: null, compact_result: 'success' },
+  ])
+    await h.emit({
+      type: 'system',
+      subtype: 'status',
+      session_id: 'test-session',
+      uuid: randomUUID(),
+      ...fields,
+    })
+
+  const updates = h.updates.map(({ update }) => update)
+  assert.deepEqual(
+    updates.map((u) => [u.sessionUpdate, u.title, u.status]),
+    [
+      ['tool_call', 'Context compacting', 'in_progress'],
+      ['tool_call_update', 'Context compacted', 'completed'],
+    ],
+  )
+  assert.equal(updates[0].toolCallId, updates[1].toolCallId)
+})
+
 // Claude Code folds a prompt sent while it runs a turn of its own (a background
 // task finished) into that turn. The result keeps the task-notification origin
 // but names the prompt, so it is the prompt's answer: settle or fail it there.
