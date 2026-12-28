@@ -83,7 +83,11 @@ test('the adapter passes the delivery, writes the config file and removes it', (
   )
   assert.match(patched, /^async function nuphosMcpServersDelivery\(/)
   assert.match(patched, /await nuphosMcpConfigFile\(options\);/)
-  assert.match(patched, /options: nuphosMcp\.options,/)
+  assert.match(patched, /options: nuphosMcp\.options \}/)
+  assert.match(
+    patched,
+    /await nuphosMcp\.remove\(\);\n {12}settingsManager\.dispose\(\);\n {12}throw error;/,
+  )
   assert.match(patched, /initializationResult\(\)\.finally\(nuphosMcp\.remove\);/)
   assert.throws(() => patchClaudeMcpDelivery('const options = {};'), /executable handoff/)
   assert.throws(() => patchClaudeMcpDelivery(anchor), /query start/)

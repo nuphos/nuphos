@@ -4,7 +4,15 @@
 // that Claude Code for its version and choose --mcp-config explicitly, which on
 // the pinned SDK also silences its deprecation warning for the implicit default.
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -87,6 +95,19 @@ exit 0
       assert.ok(received.includes(value), `Claude Code did not get ${value}`)
     }
     assert.ok(!existsSync(readFileSync(path, 'utf8').trim()), 'the config file was not removed')
+
+    // The SDK rejects this combination while the query is still being built.
+    process.env.TMPDIR = dir
+    await assert.rejects(
+      agent.newSession({
+        cwd: dir,
+        mcpServers: [{ name: 'demo', command: 'cat', args: [], env: [] }],
+        _meta: { claudeCode: { options: { permissionPromptToolName: 'x' } } },
+      }),
+      /permissionPromptToolName/,
+    )
+    const left = readdirSync(dir).filter((name) => name.startsWith('nuphos-mcp-'))
+    assert.deepEqual(left, [], 'the config file was left after a failed start')
     assert.ok(
       !warnings.includes('CLAUDE_SDK_MCP_SERVERS_ARGV_DEPRECATED'),
       `the SDK picked the delivery itself: ${warnings.join(', ')}`,

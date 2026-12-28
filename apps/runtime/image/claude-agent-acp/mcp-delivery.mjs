@@ -83,9 +83,20 @@ export function patchClaudeMcpDelivery(source) {
       () =>
         `${anchor}            ...(await nuphosMcpServersDelivery(process.env.CLAUDE_CODE_EXECUTABLE)),\n`,
     )
-    .replace(
-      start,
-      '        const nuphosMcp = await nuphosMcpConfigFile(options);\n        const q = query({\n            prompt: input,\n            options: nuphosMcp.options,\n        });\n',
+    // query() can throw before it hands back anything to wait on.
+    .replace(start, () =>
+      [
+        '        const nuphosMcp = await nuphosMcpConfigFile(options);',
+        '        let q;',
+        '        try {',
+        '            q = query({ prompt: input, options: nuphosMcp.options });',
+        '        } catch (error) {',
+        '            await nuphosMcp.remove();',
+        // The adapter has file watchers open by now; they would outlive the failed start.
+        '            settingsManager.dispose();',
+        '            throw error;',
+        '        }\n',
+      ].join('\n'),
     )
     // Claude Code has read the file by the time it answers, or when it fails to.
     .replace(
