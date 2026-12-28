@@ -40,7 +40,7 @@ internal val ActionPrimaryDark = Color(0xFFF2F0EC)
 
 internal val StatusSuccessLight = Color(0xFF2B7346)
 internal val StatusSuccessDark = Color(0xFF5FB57E)
-internal val StatusWarningLight = Color(0xFFA04606)
+internal val StatusWarningLight = Color(0xFF7A5A00)
 internal val StatusWarningDark = Color(0xFFF5A623)
 internal val StatusDangerLight = Color(0xFFB91C1C)
 internal val StatusDangerDark = Color(0xFFEF6252)

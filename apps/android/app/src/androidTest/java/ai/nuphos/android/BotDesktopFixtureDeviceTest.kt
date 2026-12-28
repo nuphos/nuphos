@@ -1057,7 +1057,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithContentDescription(close).assertHasClickAction()
     }
 
-    /** Runtime usage bar renders amber (>=80%) and spent (100% Limit reached) states. */
+    /** Runtime usage bar renders amber (>=80%), red (>=95%) and spent (100% Limit reached) states. */
     @Test fun usageBarShowsAmberState() {
         composerFixture = true
         quotaUsedPercent = 85.0
@@ -1065,6 +1065,15 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-usage").assertTextContains("15% left", substring = true)
         captureComposer("bot-details-android-usage-amber")
+    }
+
+    @Test fun usageBarShowsRedState() {
+        composerFixture = true
+        quotaUsedPercent = 96.0
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-usage").assertTextContains("4% left", substring = true)
+        captureComposer("bot-details-android-usage-red")
     }
 
     @Test fun usageBarShowsSpentState() {

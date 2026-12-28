@@ -76,8 +76,8 @@ export function SetupReview({
         aria-label={setup.name}
       />
       {item && <SetupAvatar preview={preview} item={item} />}
-      <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="block cursor-pointer break-words">
+      <div className="min-w-0 flex-1 break-words">
+        <label htmlFor={id} className="block cursor-pointer">
           <span className="block font-medium">{setup.name}</span>
           <span className="block text-xs text-tertiary">
             {parts.join(' · ') || t('Instructions only')}

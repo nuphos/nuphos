@@ -21,6 +21,7 @@ mock.module('../atlas.ts', {
 })
 
 const { uploadFiles } = await import('./upload.ts')
+const { zipEntries } = await import('./zip.ts')
 
 const temporaryZips = () =>
   readdirSync(tmpdir()).filter((name) => name.startsWith('nuphos-upload-'))
@@ -80,4 +81,25 @@ test('a folder over the size limit is refused before the server is asked', async
   await assert.rejects(attachFolder(101 * 1024 * 1024), /over 100 MB/)
   assert.deepEqual(requests, [])
   assert.deepEqual(leftOpen, [])
+})
+
+test('a file deleted after it was listed is left out of the ZIP', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'upload-test-'))
+  const entry = (name: string) => ({
+    path: join(root, name),
+    relPath: name,
+    fileName: name,
+    size: 1,
+    contentType: null,
+  })
+
+  writeFileSync(join(root, 'kept.txt'), 'a')
+  try {
+    const zip = await zipEntries([entry('gone.txt'), entry('kept.txt')], 1024 * 1024)
+
+    assert.equal(zip.includes('kept.txt'), true)
+    assert.equal(zip.includes('gone.txt'), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

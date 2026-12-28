@@ -153,3 +153,8 @@ export async function getSessionBypass(conversationId: string, userId: string): 
 
   return doc?.bypass === true
 }
+
+/** Drops the switch of a conversation that is being removed. */
+export async function forgetMode(conversationId: string, userId: string): Promise<void> {
+  await authorizations().deleteOne({ conversationId, userId })
+}

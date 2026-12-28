@@ -29,10 +29,10 @@ export function mcpServerRowStatus(server: {
 export function mcpServerStatusTone(server: {
   authType?: McpServerAuthType
   oauthStatus?: CustomMcpOAuthStatus
-}): 'success' | 'warning' | 'neutral' {
+}): 'success' | 'attention' | 'neutral' {
   if (mcpServerAuthType(server) !== 'oauth') return 'success'
   if (server.oauthStatus === 'connected') return 'success'
-  if (server.oauthStatus === 'expired') return 'warning'
+  if (server.oauthStatus === 'expired') return 'attention'
 
   return 'neutral'
 }

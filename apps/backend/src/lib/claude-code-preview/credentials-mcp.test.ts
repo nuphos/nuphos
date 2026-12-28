@@ -1,5 +1,6 @@
 import { describe, expect, setSystemTime, test } from 'bun:test'
 
+import { config } from '@/config'
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
@@ -130,6 +131,21 @@ describe('credentialsMcpTools', () => {
     // A long-lived Task grows like a Bot (#4195); its composer still offers the suggestion.
     expect(task.runtimeEnv).toMatchObject({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
     expect(task.runtimeEnv).not.toHaveProperty('CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION')
+  })
+
+  test('a session compacts at the window the server is configured with', async () => {
+    const previous = config.claudeCodePreview.autoCompactWindow
+
+    config.claudeCodePreview.autoCompactWindow = 400_000
+    try {
+      const access = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
+        backendUrl: 'https://backend.example',
+      })
+
+      expect(access.runtimeEnv).toMatchObject({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' })
+    } finally {
+      config.claudeCodePreview.autoCompactWindow = previous
+    }
   })
 
   // Measured on a production Bot (#3970): a 100k window compacted at 69-73k tokens,
