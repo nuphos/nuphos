@@ -46,6 +46,7 @@ const SENSITIVE = [
   'POST /teams/:teamId/transfer-ownership',
   'POST /auth/account-deletion',
   'POST /teams/:teamId/invitations',
+  'PUT /teams/:teamId/allowed-email-domains',
   'POST /vault/devices/:id/approve',
   'POST /teams/:teamId/vault/team-key/recipients/:id/approve',
   'PUT /teams/:teamId/vault/team-key/recovery',

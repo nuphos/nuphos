@@ -23,6 +23,7 @@ let started: StartOptions | undefined
 let launchSteps: string[] = []
 let analytics: boolean[] = []
 let broadcasts: unknown[][] = []
+let exceptions: { error: unknown; properties?: Record<string, unknown> }[] = []
 const syncHandlers = new Map<string, (event: { returnValue?: unknown }) => void>()
 const CLOUD = 'https://api.nuphos.ai'
 const SELF_HOSTED = 'https://api.example.test'
@@ -58,7 +59,7 @@ before(async () => {
   process.env.NUPHOS_API_URL = SELF_HOSTED
   mock.module('electron', {
     namedExports: {
-      app: { getPath: () => userData },
+      app: { getPath: () => userData, getVersion: () => '9.8.7' },
       BrowserWindow: {
         getAllWindows: () => [
           { webContents: { send: (...args: unknown[]) => broadcasts.push(args) } },
@@ -84,7 +85,8 @@ before(async () => {
   })
   mock.module('./analytics.ts', {
     namedExports: {
-      captureMainException: noop,
+      captureMainException: (error: unknown, properties?: Record<string, unknown>) =>
+        exceptions.push({ error, properties }),
       setMainAnalyticsEnabled: (on: boolean) => analytics.push(on),
     },
   })
@@ -105,6 +107,7 @@ beforeEach(() => {
   processes = ''
   analytics = []
   broadcasts = []
+  exceptions = []
   extra.clear()
 })
 
@@ -242,4 +245,23 @@ test('a launch ends the Crashpad handlers a quit Nuphos left running before star
   }
 
   assert.deepEqual(launchSteps, ['kill 501', 'kill 1204', 'start'])
+})
+
+test('an unhandled rejection is reported with the app version', async () => {
+  const existing = new Set(process.listeners('unhandledRejection'))
+  const errorMock = mock.method(console, 'error', noop)
+
+  await launch()
+
+  const added = process.listeners('unhandledRejection').filter((l) => !existing.has(l))
+  const reason = new Error('Cannot update while running on a read-only volume.')
+
+  assert.equal(added.length, 1)
+  added[0]?.(reason, Promise.resolve())
+  errorMock.mock.restore()
+  for (const listener of added) process.off('unhandledRejection', listener)
+
+  assert.deepEqual(exceptions, [
+    { error: reason, properties: { kind: 'unhandled_rejection', current_version: '9.8.7' } },
+  ])
 })

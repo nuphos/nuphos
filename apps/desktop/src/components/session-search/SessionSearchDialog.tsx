@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useSuspendTitlebarDrag } from '../../hooks/useSuspendTitlebarDrag'
 import { t } from '../../i18n'
-import { teamMembersQuery } from '../../lib/query/team'
+import { teamDirectoryQuery } from '../../lib/query/team'
 import { trackSearch } from '../../lib/searchAnalytics'
 import { useDebouncedValue } from '../agent/panel/historyPageHooks'
 import { InputGroup, InputGroupInput } from '../ui/input-group'
@@ -16,7 +16,7 @@ import { Tooltip } from '../ui/tooltip'
 import { SearchResults } from './SearchResults'
 import { takeSearchSource } from './searchSource'
 
-import type { TeamMember } from '../../types'
+import type { TeamDirectoryMember } from '../../api/bot-directory-types'
 
 type Props = {
   teamId: string
@@ -47,7 +47,7 @@ export function SessionSearchDialog({
 }: Props) {
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<'sessions' | 'people'>('sessions')
-  const [owner, setOwner] = useState<TeamMember | null>(null)
+  const [owner, setOwner] = useState<TeamDirectoryMember | null>(null)
   const debouncedQuery = useDebouncedValue(query, 200)
   const searchQuery = query.trim() ? debouncedQuery : ''
   const inputRef = useRef<HTMLInputElement>(null)
@@ -82,7 +82,7 @@ export function SessionSearchDialog({
   }, [open, ready, onExited])
   const queryClient = useQueryClient()
   const loadPeople = useCallback(
-    () => queryClient.query(teamMembersQuery(teamId)),
+    () => queryClient.query(teamDirectoryQuery(teamId)),
     [queryClient, teamId],
   )
 
@@ -94,7 +94,7 @@ export function SessionSearchDialog({
     inputRef.current?.focus()
   }
 
-  function choosePerson(person: TeamMember) {
+  function choosePerson(person: TeamDirectoryMember) {
     setOwner(person)
     setMode('sessions')
     setQuery('')
