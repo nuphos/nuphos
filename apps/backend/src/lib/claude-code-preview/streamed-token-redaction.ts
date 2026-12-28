@@ -66,7 +66,7 @@ function mayGoOn(run: string): boolean {
   return pendingTokenStart(rest) < rest.length
 }
 
-function heldBack(emit: EmitText) {
+function heldBack(emit: EmitText): TextStream {
   const owners = textOwners(emit)
   // The last characters already sent, or replaced: a token split right after them still matches.
   let sent = ''
@@ -179,14 +179,10 @@ const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
 
 function checkedForKeys(emit: EmitText): TextStream {
   const shapes = streamedKeyShapes(emit)
-  const signed = heldBack((text, metadata) => {
-    shapes.push(text, metadata)
-  })
+  const signed = heldBack(shapes.push)
 
   return {
-    push: (text, metadata) => {
-      signed.push(text, metadata)
-    },
+    push: signed.push,
     boundary: () => {
       signed.boundary()
       shapes.boundary()
@@ -218,12 +214,10 @@ const sessionTerminalRedactors = new WeakMap<object, TerminalOutputRedactor>()
 
 /** Shared per-session terminal redactor so prompt and autonomous updates share stream state. */
 export function sessionTerminalRedactor(session: object): TerminalOutputRedactor {
-  let redactor = sessionTerminalRedactors.get(session)
+  const redactor =
+    sessionTerminalRedactors.get(session) ?? createTerminalOutputRedactor(withoutKeys)
 
-  if (!redactor) {
-    redactor = createTerminalOutputRedactor(withoutKeys)
-    sessionTerminalRedactors.set(session, redactor)
-  }
+  sessionTerminalRedactors.set(session, redactor)
 
   return redactor
 }
