@@ -43,7 +43,7 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/personal-credentials(\/|$)/],
   [/^POST$/, /^\/teams\/?$/],
   [/^POST$/, /^\/teams\/discoverable\//],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+(\/avatar)?\/?$/],
   [
     /^(PUT|PATCH|DELETE)$/,
     /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,
