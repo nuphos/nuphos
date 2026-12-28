@@ -21,13 +21,13 @@ const startSpan = spyOn(agentTracer, 'startSpan').mockImplementation((name, _opt
 
 beforeEach(() => {
   started = []
-  config.otel.enabled = true
-  config.otel.traces.enabled = true
+  Object.assign(config.otel, { enabled: true })
+  Object.assign(config.otel.traces, { enabled: true })
 })
 
 afterEach(() => {
-  config.otel.enabled = saved.enabled
-  config.otel.traces.enabled = saved.traces
+  Object.assign(config.otel, { enabled: saved.enabled })
+  Object.assign(config.otel.traces, { enabled: saved.traces })
 })
 
 afterAll(() => {
@@ -54,7 +54,7 @@ test('an unknown parent handle starts a root span', () => {
 })
 
 test('with OTel off, spans still work and start nothing', async () => {
-  config.otel.enabled = false
+  Object.assign(config.otel, { enabled: false })
   const span = startTraceSpan({ name: 'turn', input: { text: 'hi' } })
   const parent = await span.export()
 

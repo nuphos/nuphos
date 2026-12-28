@@ -180,8 +180,8 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     const saved = { enabled: config.otel.enabled, traces: config.otel.traces.enabled }
     const startSpan = spyOn(agentTracer, 'startSpan')
 
-    config.otel.enabled = true
-    config.otel.traces.enabled = true
+    Object.assign(config.otel, { enabled: true })
+    Object.assign(config.otel.traces, { enabled: true })
     try {
       await runAgentForTrigger({
         userId: 'actor-1',
@@ -198,8 +198,8 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
       expect(attributes).not.toHaveProperty(['input.preview'])
       expect(JSON.stringify(startSpan.mock.calls.map(([, options]) => options))).not.toContain(body)
     } finally {
-      config.otel.enabled = saved.enabled
-      config.otel.traces.enabled = saved.traces
+      Object.assign(config.otel, { enabled: saved.enabled })
+      Object.assign(config.otel.traces, { enabled: saved.traces })
       startSpan.mockRestore()
     }
   })
