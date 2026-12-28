@@ -9,6 +9,7 @@ import { isChatSection, withChatSections, withSectionActions } from './chat-sect
 import { SidebarHeader } from './header'
 import { SidebarItemContextMenu } from './item-context-menu'
 import { SidebarBackControl, SidebarNavStack } from './nav-stack'
+import { openChatPage } from './open-chat-page'
 import { SidebarIdentitySelector } from './parts'
 import { useRowConfirms } from './row-confirms'
 import { chatSectionActions, useProjectRows } from './section-actions'
@@ -220,6 +221,7 @@ export const Sidebar = memo(function Sidebar({
           {teamView ? (
             <SidebarTeamPages
               openSessionId={chatShown ? agentSessionId : null}
+              unlistedPage={openChatPage(agentSessions, teamId, agentSessionId)}
               page={sidebarPage}
               onPage={changeSidebarPage}
               sections={sidebarSections}

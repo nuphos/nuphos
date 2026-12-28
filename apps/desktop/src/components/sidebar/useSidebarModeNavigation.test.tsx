@@ -380,3 +380,55 @@ test('a chat reopened after the Inbox covered it moves the sidebar to its page a
     }
   }
 })
+
+test('an open chat with no row in either list still moves the sidebar to its page', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    localStorage: dom.localStorage,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const original = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { useSidebarModeNavigation } = await import('./useSidebarModeNavigation')
+  const { createRoot } = await import('react-dom/client')
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const pages: SidebarPage[] = []
+  const onPage = (page: SidebarPage) => pages.push(page)
+  const ref = { current: null }
+  const Probe = ({ id, loading }: { id: string; loading: boolean }) => {
+    useSidebarModeNavigation(
+      onPage,
+      sections.map((section) => ({ ...section, loading })),
+      { scope: { kind: 'team', teamId: 'team' }, active: 'team.agent' } as never,
+      ref,
+      id,
+      id === 'own-bot-session' ? 0 : 1,
+    )
+
+    return null
+  }
+  const render = (id: string, loading = false) =>
+    act(() => root.render(createElement(Probe, { id, loading })))
+
+  try {
+    await render('teammate-task', true)
+    assert.deepEqual(pages, [])
+    await render('teammate-task')
+    await render('teammate-task')
+    await render('own-bot-session')
+    assert.deepEqual(pages, [1, 0])
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

@@ -20,6 +20,8 @@ export function useSidebarModeNavigation(
   list: ListProps,
   pages: RefObject<HTMLDivElement | null>,
   openSessionId: string | null,
+  // Where the open chat belongs when no row lists it.
+  unlistedPage: SidebarPage = 1,
 ) {
   const teamId = list.scope.teamId
   const openKey = openSessionId ? `agent-session:${openSessionId}` : null
@@ -38,6 +40,13 @@ export function useSidebarModeNavigation(
   )
   const selectedKey = selected?.active ? selected.key : null
   const key = selectedKey && !loading ? selectedKey : null
+  // A Bot's own session, or a teammate's Task never joined, has no row to follow at all.
+  const unlisted =
+    openKey !== null &&
+    !sections.some(
+      (section) => section.loading || section.items.some((i) => i.active || i.key === openKey),
+    )
+
   // The chat that was open when the user left its page: its row arriving or finishing its load
   // must not pull them back. Its id is known before its row is.
   const left = useRef<string | null>(null)
@@ -55,6 +64,10 @@ export function useSidebarModeNavigation(
 
     row?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [key, openKey, page, onPage, pages])
+
+  useLayoutEffect(() => {
+    if (unlisted && openKey !== left.current) onPage(unlistedPage)
+  }, [unlisted, openKey, unlistedPage, onPage])
 
   useEffect(() => {
     if (selectedBot) rememberModeSelection(teamId, 1, selectedBot)
