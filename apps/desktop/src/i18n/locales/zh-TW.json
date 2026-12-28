@@ -6444,6 +6444,7 @@
   "{percent}% left": "剩餘 {percent}%",
   "{percent}% · {done} of {total} · {speed}/s": "{percent}% · {done} / {total} · {speed}/秒",
   "{picked} of {total} selected": "已選 {picked} / {total} 台",
+  "{picked} of {total} selected|credentials": "已選 {picked} / {total} 項",
   "{provider} integration not found.": "找不到 {provider} 整合。",
   "{provider} test": "{provider} 測試",
   "{provider} · {integration}: unreachable": "{provider} · {integration}：無法連線",

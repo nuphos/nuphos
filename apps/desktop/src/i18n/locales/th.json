@@ -6444,6 +6444,7 @@
   "{percent}% left": "เหลือ {percent}%",
   "{percent}% · {done} of {total} · {speed}/s": "{percent}% · {done} จาก {total} · {speed}/วินาที",
   "{picked} of {total} selected": "เลือกแล้ว {picked} จาก {total}",
+  "{picked} of {total} selected|credentials": "เลือกแล้ว {picked} / {total} รายการ",
   "{provider} integration not found.": "ไม่พบการผสานรวม {provider}",
   "{provider} test": "การทดสอบ {provider}",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: เข้าถึงไม่ได้",

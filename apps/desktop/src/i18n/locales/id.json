@@ -6444,6 +6444,7 @@
   "{percent}% left": "Sisa {percent}%",
   "{percent}% · {done} of {total} · {speed}/s": "{percent}% · {done} dari {total} · {speed}/dtk",
   "{picked} of {total} selected": "{picked} dari {total} dipilih",
+  "{picked} of {total} selected|credentials": "{picked} / {total} dipilih",
   "{provider} integration not found.": "Integrasi {provider} tidak ditemukan.",
   "{provider} test": "Uji {provider}",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: tidak terjangkau",

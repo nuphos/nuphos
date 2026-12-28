@@ -6444,6 +6444,7 @@
   "{percent}% left": "{percent} % restant",
   "{percent}% · {done} of {total} · {speed}/s": "{percent} % · {done} sur {total} · {speed}/s",
   "{picked} of {total} selected": "{picked} sur {total} sélectionné(s)",
+  "{picked} of {total} selected|credentials": "{picked} / {total} sélectionnés",
   "{provider} integration not found.": "Intégration {provider} introuvable.",
   "{provider} test": "Test {provider}",
   "{provider} · {integration}: unreachable": "{provider} · {integration} : injoignable",
