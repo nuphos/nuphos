@@ -24,7 +24,7 @@ const { initMainAnalytics, setAnalyticsTeam, setMainAnalyticsEnabled } =
 const { withCapture } = await import('./capture.ts')
 
 setMainAnalyticsEnabled(true)
-initMainAnalytics()
+initMainAnalytics('9.8.7')
 setAnalyticsTeam('team-1')
 
 /** What a failed operation sent, after checking the caller got the same error. */
