@@ -19,6 +19,7 @@ import { teamCapabilities } from '@/lib/team-encryption'
 import { ImportScheduleFailure } from './batch'
 import { importedFileReferences, importBotFiles } from './files'
 import { startFirstTurn } from './first-turn'
+import { mayEnableSchedules } from './manifest'
 import { triggerKind, waitingRoutineFact, waitsForConnection } from './routine-trigger'
 import { saveTemplateOrigin } from './template-origin'
 
@@ -47,7 +48,7 @@ export async function checkImportDestination(owner: ImportOwner) {
 
 async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[]) {
   // An end-to-end encrypted team's Bots run with memory off, so it keeps none of their memories (#7147).
-  if (!memories.length || !(await teamCapabilities(batch.teamId)).cloudSearch) return
+  if (!memories.length || !(await teamCapabilities(batch.teamId)).memory) return
   const records = getMemoryProvider('native')?.records
 
   if (!records?.importFacts) throw new Error('Private memory import is unavailable')
@@ -89,10 +90,7 @@ async function schedules(
           ...kind,
           targetSessionId: item.sessionId,
           messageTemplate,
-          enabled:
-            batch.manifest.source.application !== 'nuphos-template' &&
-            enabled &&
-            routine.requestedEnabled,
+          enabled: mayEnableSchedules(batch.manifest) && enabled && routine.requestedEnabled,
           dedupeKey: `bot-import:${batch.id}:${item.kind}:${item.key}:${routine.key}`,
         },
         { userId: batch.userId, teamId: batch.teamId, source: 'user', via: 'bot_import' },

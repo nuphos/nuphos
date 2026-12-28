@@ -8,14 +8,18 @@ import { capabilities } from '@/lib/identity/encryption'
 import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useModels } from '@/lib/test/doubles/models'
-import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
+import {
+  createFakeInstructionsCollection,
+  createFakeInstructionSwitches,
+} from '@/lib/test/fake-instructions-collection'
 
 import type { AgentConversation } from '@/lib/agent/db'
 
 const TEAM_ID = new ObjectId()
 const collection = createFakeInstructionsCollection()
+const switches = createFakeInstructionSwitches()
 
-useModels({ agentInstructions: () => collection })
+useModels({ agentInstructions: () => collection, agentInstructionSwitches: () => switches })
 
 // A new Task's record, once its first turn has stored it; absent before that.
 let taskRecord: AgentConversation | null = null

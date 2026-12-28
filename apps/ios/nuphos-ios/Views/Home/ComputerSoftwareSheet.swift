@@ -127,6 +127,8 @@ struct ComputerSoftwareSheet: View {
     @ViewBuilder private func caption(_ row: ComputerUpdate.Row) -> some View {
         if row.updating, online, let latest = row.latest {
             Text("Installing \(latest)…").foregroundStyle(Theme.link)
+        } else if online, let current = row.unnamed {
+            Text(verbatim: "\(current) · \(String(localized: "Couldn't update"))").foregroundStyle(Theme.attention)
         } else if row.error != nil {
             Text("Couldn't update").foregroundStyle(Theme.attention)
         } else if row.newer, let current = row.current, let latest = row.latest {
@@ -183,7 +185,7 @@ struct ComputerSoftwareSheet: View {
         if let failed = rows.first(where: { $0.error != nil }) {
             let cli = name(failed.id), current = failed.current ?? "—"
             // The computer's own words come first, as it sent them; trying again may not be what fixes it (#8193).
-            // They can already say which version it is still on, so the line after them does not.
+            // They can already say which version it is still on, so the line after them does not; when they don't, its row does.
             let text = if let reason = failed.error, !reason.isEmpty {
                 reason + "\n" + String(localized: "Other CLIs, Nuphos and Tasks on other CLIs were not affected.")
             } else {

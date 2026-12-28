@@ -1,6 +1,7 @@
 // Session updates a prompt's markers ask for, sent before the turn goes on.
 import { randomUUID } from 'node:crypto'
 
+import { liveOutput, pieces } from './fixture-live-output.mjs'
 import { toolsServer } from './fixture-mcp.mjs'
 import { shellKey } from './fixture-shell-key.mjs'
 
@@ -187,13 +188,12 @@ function printedKey({ send, sessionId }) {
     chunk(`\n${GLUED_ENVELOPE}${token.slice(0, at)}`)
     chunk(`${token.slice(at)} glued`)
   }
-  const pieces = (text, size) => text.match(new RegExp(`[^]{1,${String(size)}}`, 'gu'))
-
   for (const size of [4, 20])
     for (const piece of pieces(`\nskills ${STREAMED_SKILLS_TOKEN}, end`, size)) chunk(piece)
   for (const sessionUpdate of ['agent_message_chunk', 'agent_thought_chunk'])
     for (const text of pieces(`\nsaid ${STREAMED_KEY}, end`, 5))
       textChunk({ send, sessionId, text, sessionUpdate })
+  liveOutput({ send, sessionId, text: `live ${STREAMED_SKILLS_TOKEN} and ${STREAMED_KEY}, end\n` })
 }
 
 // E2E_COMMANDS: the agent lists a slash command once, then changes its turn's state,

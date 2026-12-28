@@ -7,15 +7,15 @@ import { AppError } from '@/lib/errors'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { resolveConversationChatRuntime } from './conversation-chat-route'
-import { abandonPendingPreviewWaits } from './decision-waiter'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { materializeRuntimeAttachments, runtimeAttachments } from './runtime-attachments'
 import { parseShownExecutionState } from './runtime-execution-snapshot'
 import { rememberRuntimeState } from './runtime-state-store'
 import { withSessionDesktops } from './session-desktops'
-import { steerNotInjected, steerRejected } from './steer-refusal'
+import { steerNotInjected, steerRejected, steerRefusal } from './steer-refusal'
 import { steeringText, steeringUpload } from './steering-receipt'
+import { cancelRuntimeTurn } from './turn-cancel'
 
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { SessionExecutionState } from './runtime-execution-snapshot'
@@ -134,27 +134,7 @@ export async function cancelConversationRuntime(conversation: AgentConversation)
 
   if (!endpoint || !sameRuntimeUrl(endpoint.url, attachment.runtimeUrl))
     throw new Error('Conversation runtime changed')
-  const client = await OpenAbAcpClient.connect({
-    ...endpoint,
-    connectTimeoutMs: 3_000,
-    callTimeoutMs: 3_000,
-  })
-
-  try {
-    await client.initialize()
-    client.cancel(attachment.openabSessionId, true)
-    // Round-trip after the notification confirms delivery, not completion.
-    await client.getSessionExecutionState(attachment.openabSessionId)
-  } finally {
-    client.close()
-  }
-  // A cancelled turn has no one left to answer its cards, so nothing may stay
-  // parked on them.
-  await abandonPendingPreviewWaits({
-    userId: conversation.userId,
-    sessionId: conversation.sessionId,
-    reason: 'turn_cancelled',
-  }).catch(() => undefined)
+  await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId)
 }
 
 /**
@@ -233,7 +213,7 @@ export async function steerConversationRuntime(
 ): Promise<{ text: string; upload?: ReturnType<typeof steeringUpload> }> {
   const attachment = liveAttachment(conversation)
 
-  if (!attachment || !conversation.teamId) throw new Error('Conversation has no runtime session')
+  if (!attachment || !conversation.teamId) throw steerRefusal({ reason: 'no_runtime_session' })
   // Steering carries the sender's input, so it is resolved as theirs, on a current sign-in.
   const { endpoint } = await resolveConversationChatRuntime(conversation.teamId, conversation, {
     purpose: 'steer',

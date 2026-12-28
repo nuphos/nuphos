@@ -92,6 +92,19 @@ test('Claude keeps the host home for Keychain access and filters the owner’s e
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
 })
 
+test('the adapter gets the script a Claude Code .cmd shim runs, which it can start', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'nuphos-claude-js-'))
+  const script = path.join(root, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js')
+  const shim = path.join(root, 'claude.cmd')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(path.dirname(script), { recursive: true })
+  writeFileSync(script, '', { mode: 0o755 })
+  writeFileSync(shim, '"%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n')
+
+  assert.equal(agentEnv({ ...launch, cliPath: shim }).CLAUDE_CODE_EXECUTABLE, script)
+})
+
 test('an agent keeps the temp folder of a Windows user', () => {
   const temp = 'C:\\Users\\me\\AppData\\Local\\Temp'
 

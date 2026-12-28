@@ -304,6 +304,28 @@ describe('readOnpremAccess', () => {
     )
   })
 
+  it('recognises a request that ran out of time by the error name', async () => {
+    const failedWith = async (error: Error) => {
+      stubFetch(() => {
+        throw error
+      })
+      const readout = await readOnpremAccess({
+        kubeconfig: KUBECONFIG,
+        proxyUrl: 'https://t:x@relay:8443',
+        teamId: 't',
+      })
+
+      return readout.unreachableReason
+    }
+    const late = 'The API server did not answer in time through the relay.'
+
+    expect(await failedWith(new DOMException('gave up', 'TimeoutError'))).toBe(late)
+    expect(await failedWith(new DOMException('gave up', 'AbortError'))).toBe(late)
+    expect(await failedWith(new Error('getaddrinfo ENOTFOUND timeout.example.com'))).toStartWith(
+      'Could not reach the API server through the relay:',
+    )
+  })
+
   it('does not claim reachability when the credential is refused', async () => {
     stubFetch(() => json({ message: 'Unauthorized' }, 401))
     const readout = await readOnpremAccess({
