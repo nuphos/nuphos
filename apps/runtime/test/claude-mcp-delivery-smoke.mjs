@@ -4,7 +4,7 @@
 // that Claude Code for its version and choose --mcp-config explicitly, which on
 // the pinned SDK also silences its deprecation warning for the implicit default.
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -14,14 +14,24 @@ import { ClaudeAcpAgent } from '../image/claude-agent-acp/node_modules/@agentcli
 test(
   'an old Claude Code gets its MCP servers on the command line, chosen explicitly',
   { skip: process.platform === 'win32' },
-  async () => {
+  async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'claude-mcp-delivery-'))
     const calls = join(dir, 'calls')
-    const environment = join(dir, 'environment')
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const config = join(dir, 'config')
+    const path = join(dir, 'path')
     const cli = join(dir, 'claude')
     writeFileSync(
       cli,
-      `#!/bin/sh\necho "$*" >> ${calls}\n[ "$1" = --version ] && echo "2.1.318 (Claude Code)" && exit 0\nenv >> ${environment}\nexit 0\n`,
+      `#!/bin/sh
+echo "$*" >> ${calls}
+[ "$1" = --version ] && echo "2.1.318 (Claude Code)" && exit 0
+while [ $# -gt 0 ]; do
+  [ "$1" = --mcp-config ] && echo "$2" > ${path} && cp "$2" ${config}
+  shift
+done
+exit 0
+`,
     )
     chmodSync(cli, 0o755)
     const warnings = []
@@ -65,7 +75,7 @@ test(
       started.every((line) => line.includes('--mcp-config')),
       'MCP servers were not on the command line',
     )
-    const received = readFileSync(environment, 'utf8')
+    const received = readFileSync(config, 'utf8')
     for (const value of ['fake-env-value', 'fake-header-value']) {
       assert.ok(
         started.every((line) => !line.includes(value)),
@@ -73,6 +83,7 @@ test(
       )
       assert.ok(received.includes(value), `Claude Code did not get ${value}`)
     }
+    assert.ok(!existsSync(readFileSync(path, 'utf8').trim()), 'the config file was not removed')
     assert.ok(
       !warnings.includes('CLAUDE_SDK_MCP_SERVERS_ARGV_DEPRECATED'),
       `the SDK picked the delivery itself: ${warnings.join(', ')}`,
