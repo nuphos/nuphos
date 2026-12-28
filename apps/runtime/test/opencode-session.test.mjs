@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import askPlugin from '../image/opencode-ask-plugin.mjs'
 import {
   openCodeBuild,
+  openCodeConfig,
   openCodeEvents,
   openCodeInitializeCache,
   openCodePermissions,
@@ -225,102 +225,134 @@ test('a kept initialize answer is read back only for the same build and request'
   }
 })
 
-const added = (servers, config = {}) =>
+const added = (servers, theirs, config = {}) =>
   JSON.parse(
-    openCodePermissions({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }, '', servers)
-      .OPENCODE_CONFIG_CONTENT,
+    openCodePermissions(
+      { OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
+      '',
+      servers,
+      theirs && { permission: theirs.permission, agent: { explore: theirs.explore } },
+    ).OPENCODE_CONFIG_CONTENT,
   )
 
-// What OpenCode holds once it has merged the person's rules with a session's, after the plugin.
-const merged = async (theirs, explore) => {
-  const config = {
-    permission: { ...theirs, ...added(['team']).permission },
-    ...(explore ? { agent: { explore: { permission: explore } } } : {}),
+// What OpenCode holds once it has merged the person's rules with a session's.
+const merged = (permission, explore) => {
+  const content = added(['team'], { permission, explore: { permission: explore } })
+  return {
+    permission: { ...permission, ...content.permission },
+    explore: { ...explore, ...content.agent?.explore.permission },
   }
-  await (await askPlugin()).config(config)
-  return config
 }
 
-// OpenCode applies the last rule whose pattern matches.
+// OpenCode applies the last rule whose pattern matches; one ending in ` *` also matches without.
 const applied = (permission, tool) =>
   Object.entries(permission).findLast(([key]) =>
-    new RegExp(`^${key.replaceAll('*', '.*')}$`).test(tool),
+    new RegExp(`^${key.replaceAll('*', '.*').replace(/ \.\*$/, '( .*)?')}$`).test(tool),
   )?.[1]
 
-test('a session with MCP servers has OpenCode load the plugin that orders their rules', () => {
-  const config = added(['team', 'nuphos-tools'], { plugin: ['theirs'] })
+test('a session with MCP servers asks for their tools, whether or not the config was read', () => {
+  const config = added(['team', 'nuphos-tools'], undefined, { plugin: ['theirs'] })
 
-  assert.equal(config.plugin[0], 'theirs')
-  assert.match(config.plugin[1], /^file:.*\/opencode-ask-plugin\.mjs$/)
+  assert.deepEqual(config.plugin, ['theirs'])
   assert.equal(config.permission['team_**'], 'ask')
   assert.equal(config.permission['nuphos-tools_**'], undefined)
-  assert.equal(added(['nuphos-tools']).plugin, undefined)
 })
 
-test('what the person denies for an MCP tool stays denied', async () => {
+test('what the person denies for an MCP tool stays denied', () => {
   for (const theirs of [
     { team_delete_thing: 'deny' },
     { 'team_*': 'deny' },
     { '*': 'deny' },
     { '*': 'allow', team_delete_thing: 'deny' },
     { '*_thing': 'deny' },
+    { read: 'allow', '*': 'deny' },
   ]) {
-    const { permission } = await merged(theirs)
+    const { permission } = merged(theirs)
     assert.equal(applied(permission, 'team_delete_thing'), 'deny', JSON.stringify(theirs))
   }
 })
 
-test('an MCP tool the person allows, or says nothing about, asks', async () => {
+test('an MCP tool the person allows, or says nothing about, asks', () => {
   for (const theirs of [
     {},
     { '*': 'allow' },
     { team_delete_thing: 'allow' },
     { 'team_*': 'allow' },
     { 'team_*': 'deny', '*': 'allow' },
+    { '*': 'deny', team_delete_thing: 'allow' },
   ]) {
-    const { permission } = await merged(theirs)
+    const { permission } = merged(theirs)
     assert.equal(applied(permission, 'team_delete_thing'), 'ask', JSON.stringify(theirs))
   }
 })
 
-test('the explore agent keeps denying MCP tools unless the person allows them', async () => {
-  const explore = async (theirs, own) => (await merged(theirs, own)).agent?.explore.permission
-
-  assert.deepEqual(await explore({}), { 'team_*': 'deny' })
-  assert.deepEqual(await explore({ 'team_*': 'allow' }), { 'team_*': 'ask' })
-  assert.deepEqual(await explore({}, { team_delete_thing: 'allow' }), {
-    'team_*': 'deny',
-    team_delete_thing: 'ask',
-  })
-  // A `*` of theirs already decides for `explore`, as it does without any server.
-  assert.equal(await explore({ '*': 'allow' }), undefined)
+test('rules that name no server tool decide as they did before the servers', () => {
+  for (const theirs of [
+    { '*': 'allow' },
+    { read: 'allow', '*': 'deny' },
+    { bash: 'allow', '*': 'deny' },
+    { '*': 'deny', read: 'allow' },
+    { 'b*': 'allow', 'nuphos-tools_x': 'deny' },
+  ]) {
+    // Without a server there is nothing to write again.
+    const before = { ...theirs, ...added([], { permission: theirs }).permission }
+    const after = merged(theirs).permission
+    for (const tool of ['read', 'bash', 'edit', 'nuphos-tools_x', 'nuphos-tools_memory_get'])
+      assert.equal(applied(after, tool), applied(before, tool), `${tool} ${JSON.stringify(theirs)}`)
+  }
 })
 
-test('OpenCode’s own install is bounded without changing the agent’s npm', async () => {
-  const bound = { npm_config_fetch_retries: '0', npm_config_fetch_timeout: '30000' }
-  // Every start: the one without servers holds the install lock the next one waits for.
-  for (const servers of [[], ['team']]) {
-    const { OPENCODE_CONFIG_CONTENT: _, ...env } = openCodePermissions({}, '', servers)
-    assert.deepEqual(env, bound)
+test('the explore agent keeps denying MCP tools unless the person allows them', () => {
+  // `explore` denies `*` itself, reads the person's global rules, then its own.
+  const explore = (theirs, own) => {
+    const config = merged(theirs, own)
+    return (tool) => applied({ '*': 'deny', ...config.permission, ...config.explore }, tool)
   }
-  const own = openCodePermissions({ npm_config_fetch_timeout: '600000' }, '', ['team'])
-  assert.deepEqual(Object.keys(own), ['OPENCODE_CONFIG_CONTENT'])
 
-  const hooks = await (await import('../image/opencode-ask-plugin.mjs')).default()
-  const shell = async (theirs) => {
-    const output = { env: {} }
-    const before = { ...process.env }
-    Object.assign(process.env, theirs)
-    try {
-      await hooks['shell.env']({}, output)
-    } finally {
-      process.env = before
-    }
-    return output.env
+  assert.equal(explore({})('team_read'), 'deny')
+  assert.equal(explore({ 'team_*': 'allow' })('team_read'), 'ask')
+  assert.equal(explore({ team_read: 'deny' })('team_read'), 'deny')
+  assert.equal(explore({}, { team_read: 'allow' })('team_read'), 'ask')
+  assert.equal(explore({}, { 'team_*': 'allow' })('team_read'), 'ask')
+  assert.equal(explore({ team_read: 'allow' }, { 'team_*': 'deny' })('team_read'), 'deny')
+  assert.equal(explore({}, { team_read: 'allow', 'team_*': 'deny' })('team_read'), 'deny')
+  // A `*` of theirs already decides for `explore`, as it does without any server.
+  assert.equal(merged({ '*': 'allow' }).explore['team_* *'], undefined)
+})
+
+// Stands in for OpenCode: `debug config` hides these values, `debug agent` shows them.
+const FAKE_OPENCODE = `#!${process.execPath}
+const [command] = process.argv.slice(3)
+if (command === 'config')
+  console.log(JSON.stringify({
+    permission: { team_get_token: '***', read: { '~/secrets/**': '***', '*key*': '***' } },
+  }))
+else
+  console.log(JSON.stringify({
+    permission: [
+      { permission: 'read', pattern: '*', action: 'allow' },
+      { permission: 'team_get_token', pattern: '*', action: 'allow' },
+      { permission: 'read', pattern: '/home/made-up/secrets/**', action: 'ask' },
+    ],
+  }))
+`
+
+test('OpenCode’s config is read with the values it hides, and not at all if it fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-opencode-config-'))
+  try {
+    const executable = join(dir, 'opencode')
+    await writeFile(executable, FAKE_OPENCODE)
+    await chmod(executable, 0o755)
+
+    assert.deepEqual(await openCodeConfig(executable, { HOME: '/home/made-up' }, dir), {
+      // A hidden value with no rule to show it is denied.
+      permission: { team_get_token: 'allow', read: { '~/secrets/**': 'ask', '*key*': 'deny' } },
+      agent: { explore: { permission: {} } },
+    })
+    await writeFile(executable, '#!/bin/sh\nexit 1\n')
+    assert.equal(await openCodeConfig(executable, {}, dir), undefined)
+    assert.equal(await openCodeConfig(join(dir, 'missing'), {}, dir), undefined)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
-  assert.deepEqual(await shell(bound), {
-    npm_config_fetch_retries: '',
-    npm_config_fetch_timeout: '',
-  })
-  assert.deepEqual(await shell({ npm_config_fetch_timeout: '600000' }), {})
 })

@@ -33,6 +33,7 @@ import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
   openCodeBuild,
+  openCodeConfig,
   openCodeEndpoint,
   openCodeEvents,
   openCodeParent,
@@ -146,9 +147,20 @@ export const PROVIDERS = {
       ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS, mcpServers),
     }),
     // The hidden skills and the MCP servers' rules are read when OpenCode starts: another list
-    // needs another process.
-    boundTo: (session, mcpServers) =>
-      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers]),
+    // needs another process, and so does another directory, whose config the rules follow.
+    boundTo: (session, mcpServers, cwd) =>
+      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, mcpServers.length && cwd]),
+    // The servers' rules are written after the person's, so those are read first.
+    prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
+      const theirs = await readConfig(
+        env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
+        { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '' },
+        cwd,
+      )
+      if (!theirs) return env
+      const hidden = session?.NUPHOS_HIDDEN_SKILLS
+      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs) }
+    },
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
     // those directories are shared with the runtime home; the rest of the XDG
@@ -614,6 +626,8 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
+  // OpenCode's merged config for a session's directory (spec.prepare).
+  readOpenCodeConfig = openCodeConfig,
   // OpenCode's event stream, for the retries and errors of a turn's model requests.
   watchOpenCodeEvents = openCodeEvents,
   // How long a prompt waits for its session's MCP servers (spec.mcpReady).
@@ -1276,15 +1290,25 @@ export function runShim({
       context?.env || spawnEnv || servers.length
         ? agentEnv(provider, context, runtimeEnv, servers)
         : undefined
-    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, servers) ?? ''}`
+    const cwd = message.params?.cwd
+    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, servers, cwd) ?? ''}`
     if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
       // the previous actor's when a teammate now acts in the conversation; restart it
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
       boundHome = bound
-      if (!(await adopt(env, message.params?.cwd))) {
-        await start(env)
+      const ready = servers.length
+        ? await spec.prepare(env, {
+            runtimeEnv,
+            session: context?.env,
+            mcpServers: servers,
+            cwd,
+            readConfig: readOpenCodeConfig,
+          })
+        : env
+      if (!(await adopt(ready, cwd))) {
+        await start(ready)
         if (restarting) await restarting
         if (initialize) await request('initialize', initialize.params)
       }
