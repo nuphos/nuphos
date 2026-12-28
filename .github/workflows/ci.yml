@@ -1386,6 +1386,8 @@ jobs:
         run: node --test scripts/fill-mobile-locales.test.mjs
       - name: Test the RFB latency probe
         run: node --test scripts/rfb-latency-probe.test.mjs
+      - name: Test that leftover test temp directories never fail a run
+        run: node --test scripts/test-tmpdir.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
       - name: Test the Android auto release
