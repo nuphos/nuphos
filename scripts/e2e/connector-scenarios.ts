@@ -173,8 +173,8 @@ export const connectorScenarios: Scenario[] = [
       await save.click()
       const toasts = page.getByRole('region', { name: 'Notifications' })
       // Static headers are tried right after saving, and nothing answers at this address.
-      const keepAsIs = async () => {
-        const check = page.getByRole('dialog', { name: 'e2e-tools', exact: true })
+      const keepAsIs = async (name: string) => {
+        const check = page.getByRole('dialog', { name, exact: true })
 
         await check.getByRole('button', { name: 'Keep as is', exact: true }).click()
         await check.waitFor({ state: 'detached' })
@@ -185,7 +185,7 @@ export const connectorScenarios: Scenario[] = [
       await toasts.getByLabel('Dismiss', { exact: true }).click()
       await created.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e')
       await save.click()
-      await keepAsIs()
+      await keepAsIs('e2e-tools')
       await until('the MCP server to be saved', async () => (await servers()).length === 1)
 
       // One saved before its name was reserved can still be edited under it.
@@ -200,7 +200,7 @@ export const connectorScenarios: Scenario[] = [
       assert.equal(await edited.getByRole('textbox').first().inputValue(), 'nuphos-tools_x')
       await edited.getByRole('textbox').nth(1).fill('https://mcp.example.com/e2e-v2')
       await edited.getByRole('button', { name: 'Save', exact: true }).click()
-      await keepAsIs()
+      await keepAsIs('nuphos-tools_x')
       await until('the MCP server URL to change', async () =>
         (await servers()).some((server) => server.url === 'https://mcp.example.com/e2e-v2'),
       )
