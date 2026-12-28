@@ -31,8 +31,14 @@ export function parseSteeringPart(value: unknown): SteeringPart | null {
 
 /** The receipt as the user's message: its files show as a card instead of the text naming them. */
 export function steeringMessage({ id, text, upload, metadata }: SteeringPart['data']): Message {
-  // The backend names the files in the text's last paragraph (`steeringText`).
-  const typed = upload ? text.slice(0, Math.max(0, text.lastIndexOf('\n\n'))) : text
+  // The backend names the files in the text's last paragraph (`steeringText`),
+  // except in an end-to-end encrypted team, whose text is only what was typed.
+  const paragraphs = text.split('\n\n')
+  const named = paragraphs
+    .at(-1)!
+    .split('\n')
+    .every((line) => /^\[Attached: .+\]$/.test(line))
+  const typed = upload && named ? paragraphs.slice(0, -1).join('\n\n') : text
   const parts: Part[] = [
     ...(typed ? [{ type: 'text' as const, text: typed }] : []),
     ...(upload ? [upload] : []),

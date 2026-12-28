@@ -16,20 +16,27 @@ import type { Context } from 'hono'
  * A browser sign-in once the provider has passed. As in `startSession`, two-factor
  * authentication turns that into a challenge, and this asks for the second factor itself.
  */
-export async function continueBrowserSignIn(c: Context, user: NuphosUser, next?: string) {
-  if (await isMfaEnabled(user.id)) return c.html(codePage(await createMfaChallenge(user.id), next))
+export async function continueBrowserSignIn(
+  c: Context,
+  user: NuphosUser,
+  signedInAt: Date,
+  next?: string,
+) {
+  if (await isMfaEnabled(user.id))
+    return c.html(codePage(await createMfaChallenge(user.id, false, signedInAt), next))
 
-  return finishBrowserSignIn(c, user, next)
+  return finishBrowserSignIn(c, user, signedInAt, next)
 }
 
 /** Every factor has passed: the cookie, then back to where the sign-in started. */
 async function finishBrowserSignIn(
   c: Context,
   user: NuphosUser,
+  signedInAt: Date,
   next: string | undefined,
   viaWebsite = false,
 ) {
-  const session = await issueSession(c, user, viaWebsite)
+  const session = await issueSession(c, { user, signedInAt }, viaWebsite)
 
   setCookie(c, '__Host-nuphos-social', session.token, {
     httpOnly: true,
@@ -78,5 +85,5 @@ router.handle('auth.social.mfa.create', async (c) => {
 
   if (!user) throw new AppError(401, 'unauthorized', 'Account is no longer available')
 
-  return finishBrowserSignIn(c, user, next, verified.viaWebsite)
+  return finishBrowserSignIn(c, user, verified.signedInAt, next, verified.viaWebsite)
 })
