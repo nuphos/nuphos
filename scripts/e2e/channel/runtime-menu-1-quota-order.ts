@@ -48,12 +48,13 @@ export async function settled(page: Page) {
     console.log(`#7289 settled: 2 s cap hit, still running ${JSON.stringify(left)}`)
 }
 
-/** Each row of the computer's submenu as it reads, top to bottom, with its height. */
+/** Each row of the computer's submenu as it reads, top to bottom, with its laid-out height, which
+ *  the menu's opening scale does not change. */
 const menuRows = (submenu: Locator) =>
   submenu.evaluate((root) =>
     [...root.querySelectorAll('[role="menuitem"]')].map((el) => ({
       text: el.textContent ?? '',
-      height: Math.round(el.getBoundingClientRect().height),
+      height: (el as HTMLElement).offsetHeight,
     })),
   )
 
@@ -206,7 +207,7 @@ async function checkHover(page: Page, submenu: Locator, rows: Row[]) {
   await settled(page)
   const hovered = {
     before: rows[indexOf(rows, /^Claude Code/u)]?.height,
-    during: Math.round((await claudeRow.boundingBox())?.height ?? 0),
+    during: await claudeRow.evaluate((el) => (el as HTMLElement).offsetHeight),
     highlighted: (await claudeRow.getAttribute('data-highlighted')) !== null,
   }
 

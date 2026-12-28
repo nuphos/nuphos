@@ -1,7 +1,7 @@
 // A Codex on Azure OpenAI and a Claude Code on a gateway, each added on this computer with a
 // provider of its own, run a real turn on a loopback stub; removing one deletes its own. Every key
 // is fictional, and a dev build keeps it in memory.
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
@@ -23,12 +24,13 @@ import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
 /** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
-function install(bin: string, pkg: string): () => void {
+export async function install(bin: string, pkg: string): Promise<() => void> {
   const link = join(home, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
-  execFileSync('npm', ['install', '--no-audit', '--no-fund', pkg], { cwd: dir, stdio: 'ignore' })
+  // Not the sync call: the stack's stubs run in this process and must keep answering meanwhile.
+  await promisify(execFile)('npm', ['install', '--no-audit', '--no-fund', pkg], { cwd: dir })
   mkdirSync(dirname(link), { recursive: true })
   if (existsSync(link)) renameSync(link, aside)
   symlinkSync(join(dir, 'node_modules', '.bin', bin), link)
@@ -129,8 +131,8 @@ export const agentProviderScenarios: Scenario[] = [
         )
 
       try {
-        uninstall.push(install('codex', '@openai/codex@0.172.0'))
-        uninstall.push(install('claude', '@anthropic-ai/claude-code@2.1.332'))
+        uninstall.push(await install('codex', '@openai/codex@0.172.0'))
+        uninstall.push(await install('claude', '@anthropic-ai/claude-code@2.1.332'))
         await page.evaluate(() => {
           document.documentElement.classList.remove('dark')
           document.documentElement.classList.add('light')
