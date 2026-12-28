@@ -28,7 +28,7 @@ useDb({
     }),
   }),
 })
-useIdentity({ getTeamMembership: async () => ({ role: 'member' }) as never })
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR' }) as never })
 config.admin.teamId = new ObjectId().toHexString()
 
 const app = new Hono()

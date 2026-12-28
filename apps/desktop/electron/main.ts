@@ -202,7 +202,7 @@ app
     initBrowserSessions()
     // Warm the shell env cache so the first local exec skips the shell probe.
     void resolveShellEnv()
-    initMainAnalytics()
+    initMainAnalytics(app.getVersion())
     startDevBackendHealthProbe()
     // The tunnel's first dial must already know the proxy.
     void routeBackendSocketsThroughSystemProxy(session.defaultSession, apiUrl()).finally(

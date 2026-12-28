@@ -70,6 +70,7 @@ export function meetingUsageBreakdown(usage: MeetingMinutesUsage): {
 export type ManagedCatalogSummary = {
   text: string
   attention: boolean
+  limitReached?: boolean
   pill: string
 }
 
@@ -100,6 +101,7 @@ export function managedCatalogSummary(
           date: formatManagedResetDate(usage.resetsAt, locale),
         }),
         attention: true,
+        limitReached: true,
         pill: t('Included'),
       }
     }
@@ -123,6 +125,7 @@ export function managedCatalogSummary(
         date: formatManagedResetDate(connector.usage.resetsAt, locale),
       }),
       attention: true,
+      limitReached: true,
       pill: t('Included'),
     }
   }

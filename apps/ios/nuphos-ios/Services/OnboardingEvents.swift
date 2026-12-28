@@ -8,6 +8,7 @@ final class OnboardingEvents {
     enum Step: String, CaseIterable {
         case aiConsent = "ai_consent"
         case bots, computer, tools, notifications, claim
+        case connectAI = "connect_ai"
         case createBot = "create_bot"
     }
 

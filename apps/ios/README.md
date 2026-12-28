@@ -145,7 +145,8 @@ text, attachment names/content, access tokens or backend URLs are recorded.
   `agent_chat_started`, `agent_plan_approved`, `agent_plan_rejected`.
 - `onboarding_step_viewed`, `onboarding_step_completed`, `onboarding_step_skipped`,
   `onboarding_step_failed`: the steps between sign-in and the first Bot. `step` is
-  `ai_consent`, `bots`, `computer`, `tools`, `notifications`, `claim` or `create_bot`.
+  `ai_consent`, `bots`, `computer`, `tools`, `notifications`, `claim`, `connect_ai`
+  or `create_bot`.
   A view counts once per run of the consent page or the tour. Skipping covers Not
   now, Skip, Later, the person's own computer, continuing while the computer
   still starts (`claim`), and leaving after the first Bot failed (`create_bot`).

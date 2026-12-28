@@ -120,6 +120,38 @@ test("a computer's sealed chunks are stored whole, and a key dressed as one is n
   expect(stored).not.toContain(key)
 })
 
+test('a secret known only by its field name is redacted in a stored tool input', async () => {
+  const secret = 'MadeUpValue0123456789abcdefghijklmnopqrs'
+  const token = 'AnotherMadeUpValue0123456789abcdefghijkl'
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [
+            { type: 'tool-exec', toolCallId: 't1', input: { SecretAccessKey: secret } },
+            {
+              type: 'dynamic-tool',
+              toolCallId: 't2',
+              input: { Credentials: [{ SessionToken: token }] },
+            },
+          ],
+        },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).not.toContain(secret)
+  expect(stored).not.toContain(token)
+})
+
 test('a long conversation syncs in linear time', async () => {
   // Counts reads of the stored runtime parts instead of timing the sync: the
   // same sync took anywhere from 0.4s to 1.6s on CI runners.

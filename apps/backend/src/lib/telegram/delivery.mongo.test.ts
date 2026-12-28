@@ -7,6 +7,7 @@ import { closeDb, connectDb, db } from '@/lib/db'
 
 import { createTelegramClient } from './api'
 import { postToTelegram } from './external-chat-post'
+import { handleTelegramUpdate } from './inbound'
 import * as installations from './installations'
 import { withRegistration } from './registration'
 
@@ -32,6 +33,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Telegram delivery', () => {
     await db().collection('telegram_chats').deleteMany({ botId })
     await db().collection('telegram_bots').deleteOne({ botId })
     await closeDb()
+  })
+
+  test('a discovered chat stores its name with key shapes masked', async () => {
+    const token = `ghp_${'A1b2C3d4E5'.repeat(4).slice(0, 36)}`
+    const chat = { id: -200, type: 'supergroup' as const, title: `team ${token}` }
+
+    await handleTelegramUpdate({ botId, teamId: key } as never, {
+      update_id: 1,
+      my_chat_member: { chat, new_chat_member: { status: 'member' } },
+    })
+
+    const stored = await db().collection('telegram_chats').findOne({ botId, chatId: '-200' })
+
+    expect(stored?.title).toBe('team [REDACTED:github-token]')
   })
 
   test('an expired holder cannot release the replacement lease', async () => {

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, mock, test } from 'node:test'
 
-import { openField, sealField } from './envelope.ts'
+import { openField, sealField, sealName } from './envelope.ts'
 import { sealingTurns } from './turns.ts'
 
 import type { SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -174,6 +174,51 @@ test('a chat read by an encrypted turn’s agent answers with that chat’s post
   for (const name of ['slack_read', 'read_conversation', 'channel_post'])
     assert.deepEqual(await read(name, { channelId: 'channel-1' }, ...posts), answer(...posts), name)
   assert.deepEqual(await read('channel_read', {}, ...posts), answer(...posts))
+})
+
+test('a name an agent gives leaves sealed, and names reach it in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+
+  reached.length = 0
+  for (const name of ['update_self', 'create_bot', 'channel_create'])
+    await call(endpoint, name, { name: ' Olive ', avatar: '07-ada' })
+  for (const { body } of reached) {
+    const { name, avatar } = body.params.arguments
+
+    assert.match(name, /^sealed-for:name:/, body.params.name)
+    assert.equal(open(name.slice('sealed-for:name:'.length), 'name'), 'Olive')
+    assert.equal(avatar, '07-ada')
+  }
+  reached.length = 0
+  // The backend refuses a blank name itself, and a call may give none.
+  for (const args of [{ name: ' ' }, { instructions: 'Be brief.' }])
+    await call(endpoint, 'update_self', args)
+  assert.deepEqual(
+    reached.map(({ body }) => body.params.arguments),
+    [{ name: ' ' }, { instructions: 'Be brief.' }],
+  )
+  const [status, refusal] = await call(endpoint, 'channel_create', { name: 7 })
+
+  assert.equal(status, 200)
+  assert.match(refusal, /could not be sealed here/)
+
+  const page = (title: string, text: string) => ({ title, messages: [{ text }] })
+  const answer = (value: object) => ({
+    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    structuredContent: value,
+  })
+  const post = `sealed-for:chat-9:${sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId: 'chat-9', field: 'text' }, 'hi')}`
+
+  answering = JSON.stringify({
+    id: 7,
+    result: answer(page(sealName(KEY, 1, TEAM, 'The "blue" team'), post)),
+  })
+  const [, body] = await call(endpoint, 'list_recent_conversations', {}).finally(() => {
+    answering = '{"result":"done"}'
+  })
+
+  assert.deepEqual(JSON.parse(body).result, answer(page('The "blue" team', post)))
 })
 
 test('what the desktop app answered a waiting call with reaches its agent in words', async () => {

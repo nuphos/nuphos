@@ -100,7 +100,7 @@ function GuestChatDialog({
                       src={trustedAvatarURL(sender?.avatarURL)}
                       name={name}
                       size={28}
-                      className="rounded-full"
+                      className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
                     />
                   )}
                   <div

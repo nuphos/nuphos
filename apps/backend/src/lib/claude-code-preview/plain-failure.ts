@@ -49,7 +49,7 @@ const AGENT_CLI_UNSTARTABLE =
   /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
 /**
  * Claude Code giving up after three compactions that refilled at once. Its own advice names
- * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which Nuphos sets and the user cannot.
+ * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
  */
 const COMPACTION_THRASH = /\bAutocompact is thrashing\b/u
 /**

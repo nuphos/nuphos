@@ -2028,6 +2028,86 @@ test('an opencode turn its provider refuses fails with OpenCode’s own error in
   )
 })
 
+// OpenCode as its history sees it: a prompt is stored before the model is asked, and a refused
+// one stays, with the empty reply the cancel closed, until it is deleted over HTTP.
+const REFUSING_OPENCODE = `
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let history = []
+let open
+let n = 0
+const add = (role, parts) => history.push({ info: { id: 'msg_' + ++n, role, time: { created: Date.now() } }, parts })
+require('node:http').createServer((request, response) => {
+  const id = request.url.split('?')[0].split('/message/')[1]
+  if (request.method === 'DELETE') history = history.filter(({ info }) => info.id !== id)
+  response.end(JSON.stringify(request.method === 'DELETE' ? true : history))
+}).listen(Number(process.env.FAKE_STATUS_PORT), '127.0.0.1')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/cancel') {
+    say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'ses_1', update: { sessionUpdate: 'usage_update', used: 0, size: 1000 } } })
+    return say({ jsonrpc: '2.0', id: open, result: { stopReason: 'cancelled' } })
+  }
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 'ses_1', configOptions: [] } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const text = m.params.prompt.map((part) => part.text).join(' ')
+  add('user', [{ type: 'text', text }])
+  if (text.includes('history')) return say({ jsonrpc: '2.0', id: m.id, result: { history } })
+  const used = text.includes('answer') ? 800 : text.includes('compact') ? 100 : undefined
+  if (used) {
+    add('assistant', [{ type: 'text', text: 'ok' }])
+    say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'ses_1', update: { sessionUpdate: 'usage_update', used, size: 1000 } } })
+    // Not in the millisecond the next prompt is sent in.
+    return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 5)
+  }
+  add('assistant', text.includes('use a tool') ? [{ type: 'tool' }] : [{ type: 'step-start' }])
+  open = m.id
+})
+`
+const refusedThenRead = async (prompts) => {
+  let history
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const say = (text) =>
+        call('session/prompt', { sessionId: 'ses_1', prompt: [{ type: 'text', text }] })
+      for (const text of prompts) {
+        const reply = await say(text)
+        if (/answer|compact/u.test(text)) assert.equal(reply.result.stopReason, 'end_turn')
+        else assert.match(reply.error.message, /refused/u)
+      }
+      history = (await say('history')).result.history
+    },
+    REFUSING_OPENCODE,
+    async () => LIMIT,
+  )
+  return history.filter(({ info }) => info.role === 'user').map(({ parts }) => parts[0].text)
+}
+
+test('a prompt the provider keeps refusing leaves no copies in OpenCode’s history', async () => {
+  const sent = await refusedThenRead(['check', 'check', 'check'])
+
+  assert.equal(sent.length, 1, 'only the prompt that was not refused')
+  assert.match(sent[0], /Be Nuphos\.[\s\S]*history$/u, 'the instructions lead it again')
+})
+
+test('a compaction right after a refused opencode turn still brings the instructions back', async () => {
+  const sent = await refusedThenRead(['answer', 'check', 'compact'])
+
+  assert.equal(sent.length, 3)
+  assert.doesNotMatch(sent[1], /Be Nuphos/u, 'the refused turn itself is no compaction')
+  assert.match(sent[2], /Be Nuphos\.[\s\S]*history$/u)
+})
+
+test('a refused opencode turn that ran a tool keeps its history', async () => {
+  const sent = await refusedThenRead(['use a tool'])
+
+  assert.equal(sent.length, 2)
+  assert.match(sent[0], /use a tool$/u)
+})
+
 test('an opencode turn that answers is left alone', async () => {
   await withShim('opencode', async ({ call, notifications }) => {
     await call('initialize', { protocolVersion: 1 })
