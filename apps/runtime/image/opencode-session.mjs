@@ -1,5 +1,6 @@
 // OpenCode can retry a free-tier refusal inside an open prompt without another ACP update.
 // Its loopback status endpoint gives the session-specific retry reason without parsing logs.
+import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
   accessSync,
@@ -11,8 +12,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { promisify } from 'node:util'
+
+import { cmdShell } from './cmd-shell.mjs'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
@@ -33,11 +39,10 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 // plain words.
 //
 // A rule read last would also turn the person's `deny` for one of a server's tools into a
-// question. So a server's rule is written under `<server>_**`, the same pattern under a key no
-// config of theirs uses, and a plugin has `orderAskRules` move it once OpenCode has merged its
-// config. Where that plugin does not load, the server's tools still ask.
-const ASK_PLUGIN = new URL('./opencode-ask-plugin.mjs', import.meta.url).href
-
+// question. So before it starts, OpenCode is asked for its merged config (`openCodeConfig`), and
+// the rules that can still decide a server's tool are written again after the server's `ask`,
+// each as `<key> *`: the same pattern under a key no config of theirs uses. Where the config
+// cannot be read, the server's tools still ask.
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -57,7 +62,11 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
-export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
+/**
+ * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
+ * `openCodeConfig`, when the session has MCP servers.
+ */
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -67,10 +76,10 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const servers = mcpServers
-    .map((name) => `${name.replace(/[^\w-]/g, '_')}_*`)
-    .filter((key) => !(key in RULES))
-    .map((key) => [`${key}*`, 'ask'])
+  const prefixes = mcpServers
+    .map((name) => `${name.replace(/[^\w-]/g, '_')}_`)
+    .filter((prefix) => !(`${prefix}*` in RULES))
+  const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = action
@@ -84,8 +93,9 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
     }
     permission.skill = skill
   }
-  const plugin = servers.length ? { plugin: [...(config.plugin ?? []), ASK_PLUGIN] } : {}
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, ...plugin, permission }) }
+  const content =
+    theirs && prefixes.length ? afterServerAsks(config, permission, prefixes, theirs) : undefined
+  return { OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, permission }) }
 }
 
 // A rule with every `allow` turned into `ask`. A `deny` stays.
@@ -95,47 +105,136 @@ const asking = (rule) => {
   return Object.fromEntries(Object.entries(rule).map(([key, action]) => [key, asking(action)]))
 }
 
-// A `*` rule that lets a tool run or ask.
-const opensEverything = ([key, rule]) => key === '*' && rule !== 'deny' && rule?.['*'] !== 'deny'
+// `*`, or a run of them: every tool.
+const EVERYTHING = /^\*+$/
+
+// A rule for every tool that lets it run or ask.
+const opensEverything = ([key, rule]) =>
+  EVERYTHING.test(key) && rule !== 'deny' && rule?.['*'] !== 'deny'
+
+// Whether a key can name a tool of the server, by its start or by a wildcard that fits it.
+const reaches = (key, prefix) =>
+  !EVERYTHING.test(key) &&
+  (key.startsWith(prefix) || (/[*?]/.test(key) && prefix.startsWith(key.split(/[*?]/)[0])))
+
+// The same pattern to OpenCode, as a key of its own, so it is read where this layer puts it.
+const again = ([key, rule]) => [`${key} *`, rule]
 
 /**
- * Rewrites a merged OpenCode config in place so that the servers' tools ask without loosening
- * what the person already denies. OpenCode applies the last rule that matches, so each server's
- * `ask` goes just after their last `*` that does not deny, where their rules for its tools
- * still follow it; their `allow`s for those tools become `ask`. The built-in `explore` agent
- * denies `*` in a rule read before the person's, so it is told again to deny the servers' tools.
+ * The content that asks before the servers' tools without loosening what the person already
+ * denies. OpenCode applies the last rule that matches, in the order each key first appears, so
+ * after each server's `ask` come again the rules that follow their last `*` that does not deny.
+ * Their `allow`s for a server's tools become `ask`. The built-in `explore` agent denies `*` in a
+ * rule read before the person's, so it is told again to deny the servers' tools.
  */
-export function orderAskRules(config) {
-  const entries = Object.entries(config.permission ?? {})
-  const prefixes = entries.filter(([key]) => key.endsWith('_**')).map(([key]) => key.slice(0, -2))
-  if (!prefixes.length) return
-  const named = (key) => prefixes.some((prefix) => key.startsWith(prefix))
-  const rules = entries
-    .filter(([key]) => !key.endsWith('_**'))
-    .map(([key, rule]) => [key, named(key) ? asking(rule) : rule])
-  const theirs = rules.filter(([key]) => named(key))
-  for (const prefix of prefixes) {
-    const all = `${prefix}*`
-    const own = rules.findIndex(([key]) => key === all)
-    if (own > rules.findLastIndex(opensEverything)) continue
-    if (own >= 0) rules.splice(own, 1)
-    rules.splice(rules.findLastIndex(opensEverything) + 1, 0, [all, 'ask'])
+function afterServerAsks(config, permission, prefixes, theirs) {
+  const serves = (key) => prefixes.some((prefix) => reaches(key, prefix))
+  const named = ([key, rule]) => [key, serves(key) ? asking(rule) : rule]
+  // What OpenCode merges from their config and `permission`: a key keeps its first place.
+  const merged = { ...theirs.permission }
+  for (const [key, rule] of Object.entries(permission))
+    merged[key] =
+      typeof rule === 'object' && typeof merged[key] === 'object'
+        ? { ...merged[key], ...rule }
+        : rule
+  const entries = Object.entries(merged).filter(([key]) => !key.endsWith('_**'))
+  const rest = entries.slice(entries.findLastIndex(opensEverything) + 1).map(named)
+  const content = {
+    ...config,
+    permission: { ...permission, ...Object.fromEntries(rest.map(again)) },
   }
-  config.permission = Object.fromEntries(rules)
-  if ('*' in config.permission) return
+  const own = Object.entries(theirs.agent?.explore?.permission ?? {}).map(named)
+  // A `*` of theirs already decides for `explore`, as it does without any server.
+  const denied = '*' in merged ? [] : prefixes.map((prefix) => [`${prefix}*`, 'deny'])
+  const global = rest.filter(([key]) => serves(key))
+  // Theirs for `explore` come last: a later rule of the same pattern takes its place.
+  const told = {}
+  for (const [key, rule] of [...denied, ...global, ...own]) {
+    delete told[key]
+    told[key] = rule
+  }
   const explore = config.agent?.explore
-  const set = Object.entries(explore?.permission ?? {}).map(([key, rule]) => [
-    key,
-    named(key) ? asking(rule) : rule,
-  ])
-  const denied = Object.fromEntries([
-    ...prefixes.map((prefix) => [`${prefix}*`, 'deny']),
-    ...theirs,
-  ])
-  for (const [key] of set) delete denied[key]
-  config.agent = {
+  content.agent = {
     ...config.agent,
-    explore: { ...explore, permission: { ...denied, ...Object.fromEntries(set) } },
+    explore: {
+      ...explore,
+      permission: {
+        ...explore?.permission,
+        ...Object.fromEntries(Object.entries(told).map(again)),
+      },
+    },
+  }
+  return content
+}
+
+// The keys `opencode debug config` hides the values of, and its mark for a hidden one.
+const HIDDEN_VALUE = '***'
+
+// As OpenCode writes a path pattern in its flat list of rules.
+const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () => home)
+
+/**
+ * OpenCode's merged config for `cwd`, without the content Nuphos adds; undefined if it cannot
+ * be read. It can hold secrets, so neither it nor the command's errors are logged. `--pure`
+ * loads no plugin: a project's plugin does not run for this, and can leave the command hanging.
+ */
+export async function openCodeConfig(executable, env, cwd) {
+  // The command can exit while OpenCode is still installing plugin packages and leave the locks
+  // in its state folder, which the session would then wait for. Each read gets its own folder.
+  const read = async (...args) => {
+    const state = await mkdtemp(join(tmpdir(), 'nuphos-opencode-state-'))
+    try {
+      const launch = cmdShell(executable, ['debug', ...args, '--pure'])
+      const { stdout } = await promisify(execFile)(launch.file, launch.args, {
+        cwd,
+        env: { ...env, XDG_STATE_HOME: state },
+        shell: launch.shell,
+        timeout: 20_000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 16 * 1024 * 1024,
+        windowsHide: true,
+      })
+      return JSON.parse(stdout)
+    } finally {
+      await rm(state, { recursive: true, force: true }).catch(() => {})
+    }
+  }
+  try {
+    const config = await read('config')
+    let rules
+    // It hides a value whose key looks like a secret's name, a rule's action among them; the
+    // agent's flat list of rules has those.
+    const action = async (key, pattern, value) => {
+      if (value !== HIDDEN_VALUE) return value
+      rules ??= await read('agent', 'general').then(
+        (agent) => agent.permission,
+        () => [],
+      )
+      const home = env.USERPROFILE ?? env.HOME ?? homedir()
+      const written = expanded(pattern, home)
+      const rule = rules.findLast((found) => found.permission === key && found.pattern === written)
+      return rule?.action ?? 'deny'
+    }
+    const actions = async (permission) => {
+      const shown = {}
+      for (const [key, rule] of Object.entries(permission ?? {})) {
+        if (typeof rule !== 'object') {
+          shown[key] = await action(key, '*', rule)
+          continue
+        }
+        shown[key] = {}
+        for (const [pattern, value] of Object.entries(rule))
+          shown[key][pattern] = await action(key, pattern, value)
+      }
+      return shown
+    }
+    const explore = config.agent?.explore
+    return {
+      permission: await actions(config.permission),
+      agent: { explore: { permission: await actions(explore?.permission) } },
+    }
+  } catch {
+    return undefined
   }
 }
 
@@ -181,6 +280,25 @@ export async function openCodeParent(endpoint, sessionId, directory) {
       },
     )
     return response.ok ? (await response.json()).parentID : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The arguments of a tool call in one of the session's latest messages; undefined if unread. */
+export async function openCodeToolInput(endpoint, sessionId, callId, directory) {
+  try {
+    const url = new URL(
+      openCodeUrl(endpoint, `/session/${encodeURIComponent(sessionId)}/message`, directory),
+    )
+    url.searchParams.set('limit', '10')
+    const response = await fetch(url, {
+      headers: { Authorization: openCodeAuthorization(endpoint) },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return undefined
+    const parts = (await response.json()).flatMap((message) => message.parts)
+    return parts.findLast((part) => part.callID === callId)?.state.input
   } catch {
     return undefined
   }

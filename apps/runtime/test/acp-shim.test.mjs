@@ -289,11 +289,18 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
 })
 
 test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
-  await withShim('opencode', async ({ call }) => {
-    const load = (names) =>
+  const reads = []
+  let theirs = { permission: { team_crm_delete: 'deny' } }
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push({ executable, content: env.OPENCODE_CONFIG_CONTENT, cwd })
+    return theirs
+  }
+  const check = async ({ call }) => {
+    const load = (names, cwd = '/work') =>
       call('session/load', {
         ...session('Be Nuphos.'),
         sessionId: 's1',
+        cwd,
         mcpServers: names.map((name) => ({
           type: 'http',
           name,
@@ -304,16 +311,28 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     await call('initialize', { protocolVersion: 1 })
     const first = (await load(['team crm', 'notes'])).result.seen
     const reordered = (await load(['notes', 'team crm'])).result.seen
-    const other = (await load(['notes', 'billing'])).result.seen
+    const moved = (await load(['notes', 'team crm'], '/other')).result.seen
+    theirs = undefined
+    const unread = (await load(['notes', 'billing'])).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
     assert.equal(permission(first)['team_crm_**'], 'ask')
     assert.equal(permission(first)['notes_**'], 'ask')
-    assert.equal(permission(other)['billing_**'], 'ask')
-    assert.equal(permission(other)['team_crm_**'], undefined)
+    assert.equal(permission(first)['team_crm_delete *'], 'deny')
     assert.equal(reordered.pid, first.pid)
-    assert.notEqual(other.pid, first.pid)
-  })
+    assert.notEqual(moved.pid, first.pid)
+    // Each read is of the person's config alone, in the session's directory.
+    assert.deepEqual(reads, [
+      { executable: 'opencode', content: '', cwd: '/work' },
+      { executable: 'opencode', content: '', cwd: '/other' },
+      { executable: 'opencode', content: '', cwd: '/work' },
+    ])
+    // Unread, the servers' tools still ask.
+    assert.equal(permission(unread)['billing_**'], 'ask')
+    assert.equal(permission(unread)['team_crm_**'], undefined)
+    assert.equal(permission(unread)['team_crm_delete *'], undefined)
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
 })
 
 // Records what reached the agent, and in which process.
@@ -2473,6 +2492,13 @@ test('an OpenCode subagent’s permission request is asked under the session tha
         const authorization = `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`
         if (request.headers.authorization !== authorization) return response.writeHead(401).end()
         const id = decodeURIComponent(pathname.split('/')[2] ?? '')
+        if (pathname.endsWith('/message')) {
+          const parts = ['one', 'two'].map((n) => ({
+            callID: `call-${n}`,
+            state: { input: { name: `made-up-${n}` } },
+          }))
+          return response.end(JSON.stringify([{ parts }]))
+        }
         if (pathname.startsWith('/session/'))
           return response.end(JSON.stringify({ id, parentID: parents[id] }))
         if (request.method === 'POST' && pathname.startsWith('/permission/')) {
@@ -2527,6 +2553,11 @@ test('an OpenCode subagent’s permission request is asked under the session tha
           ['s1', 'call-two'],
         ],
       )
+      // The person answering sees what the tool would be run with.
+      assert.deepEqual(
+        asks().map(({ params }) => params.toolCall.rawInput),
+        [{ name: 'made-up-one' }, { name: 'made-up-two' }],
+      )
       answer(asks()[0], { outcome: 'selected', optionId: 'once' })
       answer(asks()[1], { outcome: 'cancelled' })
       await until(() => replies.length > 1)
@@ -2543,6 +2574,43 @@ test('an OpenCode subagent’s permission request is asked under the session tha
     undefined,
     { watchOpenCodeEvents: watch },
   ).finally(() => server?.close())
+})
+
+test('an OpenCode permission request without the call’s arguments is given them', async () => {
+  const agent = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const parts = [{ callID: 'call_1', state: { input: { name: 'made-up' } } }]
+require('node:http')
+  .createServer((request, response) => response.end(JSON.stringify([{ parts }])))
+  .listen(Number(process.env.FAKE_STATUS_PORT), '127.0.0.1')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ jsonrpc: '2.0', id: m.id, result: {} })
+  for (const toolCallId of ['call_1', 'call_unread'])
+    send({ jsonrpc: '2.0', id: toolCallId, method: 'session/request_permission', params: {
+      sessionId: 's1', toolCall: { toolCallId, title: 'team_delete_thing', rawInput: {} }, options: [] } })
+  setTimeout(() => send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 300)
+})
+`
+  await withShim(
+    'opencode',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const asked = outputs.filter((m) => m.method === 'session/request_permission')
+
+      assert.deepEqual(Object.fromEntries(asked.map(({ id, params }) => [id, params.toolCall])), {
+        call_1: { toolCallId: 'call_1', title: 'team_delete_thing', rawInput: { name: 'made-up' } },
+        // `{}` would replace the arguments the call's own update shows.
+        call_unread: { toolCallId: 'call_unread', title: 'team_delete_thing' },
+      })
+    },
+    agent,
+    undefined,
+    { watchOpenCodeEvents: () => () => {} },
+  )
 })
 
 test('a prompt follows OpenCode events again once the last stream for its directory ended', async () => {
