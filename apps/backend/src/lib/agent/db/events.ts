@@ -68,6 +68,15 @@ export async function setupAgentIndexes(): Promise<void> {
       { agentSessionIds: 1 },
       { background: true, partialFilterExpression: { agentSessionIds: { $exists: true } } },
     )
+    // The chats teammates brought a Bot into (`botGuestChats`), which Desktop polls.
+    // Without it that read goes through the team's whole history to find a few.
+    await c.createIndex(
+      { 'guestSpans.agentSessionId': 1 },
+      {
+        background: true,
+        partialFilterExpression: { 'guestSpans.agentSessionId': { $exists: true } },
+      },
+    )
     // The agents on a computer, read each time it reconnects (`onDevice`).
     await c.createIndex(
       { runtimeId: 1 },
