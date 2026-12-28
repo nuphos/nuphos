@@ -2349,16 +2349,18 @@ describe('an agent message a turn ended without answering (#5833)', () => {
     expect(turns).toHaveLength(1)
   })
 
-  /** The runner refuses the parent's notice `times` times, as when the queue cannot be reached. */
-  async function refuseParentNotice(times: number, queuedAnyway = false) {
+  /** The runner refuses the turn Nuphos starts in `target` `times` times, as when the queue cannot be reached. */
+  async function refuseNotice(target: string, times: number, queuedAnyway = false) {
     const offers: string[] = []
     const sleep = spyOn(Bun, 'sleep').mockResolvedValue(undefined)
 
     installTurnRunner({
       runAgentForTrigger: runAgent,
       claimAgentRunOrEnqueue: async ({ userId, sessionId, message }) => {
-        if (sessionId === 'lead') offers.push(message.id)
-        if (sessionId !== 'lead' || offers.length > times)
+        const refusable = sessionId === target && message.source === 'agent.resource'
+
+        if (refusable) offers.push(message.id)
+        if (!refusable || offers.length > times)
           return { mode: 'run', release: () => {}, carried: [] }
         if (queuedAnyway) await enqueuePendingUserMessage(userId, sessionId, message)
 
@@ -2376,22 +2378,27 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   }
   const woken = () => turns.map((turn) => turn.sessionId)
 
-  test('a parent notice the queue refused once is sent again', async () => {
-    const offers = await refuseParentNotice(1)
+  for (const [name, target] of [
+    ['reminder', 'agent-a'],
+    ['parent notice', 'lead'],
+  ] as const) {
+    test(`a ${name} the queue refused once is sent again`, async () => {
+      const offers = await refuseNotice(target, 1)
 
-    expect(offers).toHaveLength(2)
-    expect(new Set(offers).size).toBe(1)
-    expect(woken()).toEqual(['agent-a', 'agent-a', 'lead'])
-  })
+      expect(offers).toHaveLength(2)
+      expect(new Set(offers).size).toBe(1)
+      expect(woken()).toEqual(['agent-a', 'agent-a', 'lead'])
+    })
+
+    test(`a ${name} that was queued despite the refusal is not offered twice`, async () => {
+      expect(await refuseNotice(target, 1, true)).toHaveLength(1)
+      expect(await listPendingUserMessages('lead-owner', target)).toHaveLength(1)
+      await clearPendingUserMessages('lead-owner', target)
+    })
+  }
 
   test('a parent notice refused twice is not retried again', async () => {
-    expect(await refuseParentNotice(2)).toHaveLength(2)
+    expect(await refuseNotice('lead', 2)).toHaveLength(2)
     expect(woken()).toEqual(['agent-a', 'agent-a'])
-  })
-
-  test('a parent notice that was queued despite the refusal is not offered twice', async () => {
-    expect(await refuseParentNotice(1, true)).toHaveLength(1)
-    expect(await listPendingUserMessages('lead-owner', 'lead')).toHaveLength(1)
-    await clearPendingUserMessages('lead-owner', 'lead')
   })
 })
