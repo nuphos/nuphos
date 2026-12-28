@@ -14,14 +14,14 @@ final class NewRuntimeUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    private func computers(_ responses: String = "new-runtime-responses") -> XCUIApplication {
+    private func computers(_ responses: String = "new-runtime-responses", theme: String = "system") -> XCUIApplication {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/\(responses).json")
         let app = XCUIApplication()
         // `-page runtimes` opens the Runtimes page itself, which is what these check; the
         // home toolbar's own way in is #3433's.
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes", "-appTheme", theme]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
         app.launch()
         // A freshly installed app asks about notifications, and that alert takes every tap.
@@ -97,6 +97,22 @@ final class NewRuntimeUITests: XCTestCase {
             XCUIDevice.shared.appearance = look
             sleep(3)
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/omp-shots/ios-new-runtime-\(name).png"))
+        }
+    }
+
+    func testOmpShots() {
+        defer { XCUIDevice.shared.appearance = .light }
+        for theme in ["light", "dark"] {
+            XCUIDevice.shared.appearance = theme == "dark" ? .dark : .light
+            let app = computers(theme: theme)
+            addRuntime(app, "macbook")
+            XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15))
+            let omp = app.buttons["provider-omp"]
+            for _ in 0..<8 where !omp.isHittable { app.swipeUp() }
+            XCTAssertTrue(omp.isHittable)
+            sleep(2)
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/omp-shots/ios-new-runtime-\(theme).png"))
+            app.terminate()
         }
     }
 
