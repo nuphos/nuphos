@@ -246,7 +246,7 @@ private struct NoSubscriptionSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, come back here to connect it once you have one.")
+                    Text("Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign in from Computers & runtimes once you have one.")
                         .font(.subheadline).foregroundStyle(Theme.body)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: startFree) { Text("Start with free OpenCode").multilineTextAlignment(.center).frame(maxWidth: .infinity) }

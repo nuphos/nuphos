@@ -73423,54 +73423,54 @@
         }
       }
     },
-    "Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, come back here to connect it once you have one." : {
+    "Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign in from Computers & runtimes once you have one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus Bots pueden empezar con OpenCode en tu computadora gratuita, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, vuelve aquí para conectarla cuando tengas una."
+            "value" : "Tus Bots pueden empezar con OpenCode en tu computadora gratuita, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, inicia sesión desde Equipos y entornos de ejecución cuando tengas una."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos Bots peuvent démarrer avec OpenCode sur votre ordinateur gratuit, qui inclut une utilisation d’IA gratuite limitée. Pour utiliser votre propre abonnement, revenez ici pour le connecter une fois que vous en avez un."
+            "value" : "Vos Bots peuvent démarrer avec OpenCode sur votre ordinateur gratuit, qui inclut une utilisation d’IA gratuite limitée. Pour utiliser votre propre abonnement, connectez-vous depuis Ordinateurs et runtimes une fois que vous en avez un."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Untuk memakai langganan sendiri, kembali ke sini untuk menghubungkannya setelah Anda memilikinya."
+            "value" : "Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Untuk memakai langganan sendiri, masuk dari Komputer & runtime setelah Anda memilikinya."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。自分のサブスクリプションを使うには、サブスクリプションをお持ちになってから、ここへ戻って接続してください。"
+            "value" : "Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。自分のサブスクリプションを使うには、サブスクリプションをお持ちになってから、「コンピューターとランタイム」でサインインしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 본인의 구독을 사용하려면 구독이 생긴 뒤 여기로 돌아와 연결하세요."
+            "value" : "Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 본인의 구독을 사용하려면 구독이 생긴 뒤 ‘컴퓨터 및 런타임’에서 로그인하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bot ของคุณเริ่มต้นด้วย OpenCode บนคอมพิวเตอร์ฟรีของคุณได้ ซึ่งมีการใช้งาน AI ฟรีแบบจำกัด หากต้องการใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้กลับมาเชื่อมต่อที่นี่"
+            "value" : "Bot ของคุณเริ่มต้นด้วย OpenCode บนคอมพิวเตอร์ฟรีของคุณได้ ซึ่งมีการใช้งาน AI ฟรีแบบจำกัด หากต้องการใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้ลงชื่อเข้าใช้จาก “คอมพิวเตอร์และรันไทม์”"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。要使用自己的订阅，有了订阅后回到这里连接。"
+            "value" : "你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。要使用自己的订阅，有了订阅后到“计算机与运行时”登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Bot 可以先用免費電腦上的 OpenCode 開始，其中包含有限的免費 AI 用量。要使用自己的訂閱，有了訂閱後回到這裡連線。"
+            "value" : "你的 Bot 可以先用免費電腦上的 OpenCode 開始，其中包含有限的免費 AI 用量。要使用自己的訂閱，有了訂閱後到「電腦與執行環境」登入。"
           }
         }
       }
