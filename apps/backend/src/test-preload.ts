@@ -27,13 +27,18 @@ delete process.env.MEMORY_PROVIDER
 // would call the real API with a real token. Nothing here may see them.
 delete process.env.OPENAB_CREDENTIALS_DIR
 delete process.env.NUPHOS_TOKEN
-// One temp directory for the whole run, removed at the end, so no test can leave files behind.
+// One temp directory for the whole run, removed at the end.
 const testTmp = mkdtempSync(join(tmpdir(), 't-'))
 
 // eslint-disable-next-line sonarjs/publicly-writable-directories -- a mkdtemp directory only we can write
 process.env.TMPDIR = testTmp
 afterAll(() => {
-  rmSync(testTmp, { recursive: true, force: true })
+  try {
+    rmSync(testTmp, { recursive: true, force: true })
+  } catch (error) {
+    // Leftovers must not decide the test result.
+    console.warn(`could not remove ${testTmp}: ${String(error)}`)
+  }
 })
 process.env.MONGODB_URI ??= 'mongodb://unit-test:27017'
 // config.admin.teamId has no default — unset denies admin access — so the admin
