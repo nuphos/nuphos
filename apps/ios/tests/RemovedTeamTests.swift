@@ -65,6 +65,8 @@ private final class Backend: URLProtocol, @unchecked Sendable {
 
 private let teamA = #"{"id":"team-a","name":"Team A"}"#
 private let teamB = #"{"id":"team-b","name":"Team B"}"#
+private let teamAEncrypted = #"{"id":"team-a","name":"Team A","encryption":{"state":"enabling"}}"#
+private let keptChat = Data(#"{"messages":[]}"#.utf8)
 
 /// A fresh account key per store, so no launch cache or remembered team picks for it:
 /// the store opens on the first team listed, team A, and polls it.
@@ -74,6 +76,7 @@ private func makeStore() async -> AgentStore {
     let store = AgentStore(token: "token-\(UUID().uuidString)", loadsHistory: true)
     await store.loadTeams()
     check(store.selectedTeam?.id == "team-a", "The store did not open on team A")
+    LaunchCache.storeChat(keptChat, as: "chat-1", token: store.token)
     store.startPolling()
     return store
 }
@@ -100,6 +103,7 @@ enum RemovedTeamTests {
             try? await Task.sleep(for: .milliseconds(7000))
             let after = Backend.snapshot()
             check(after.teamAReads == left.teamAReads, "The store kept reading the removed team (\(after.teamAReads - left.teamAReads) more reads)")
+            check(!LaunchCache.hasChat("chat-1", token: store.token), "The kept chats stayed after a team left the list")
             check(after.teamReads == start.teamReads + 1, "The teams were read \(after.teamReads - start.teamReads) times, not once")
         }
 
@@ -111,6 +115,11 @@ enum RemovedTeamTests {
             check(store.selectedTeam?.id == "team-a", "The store left a team it is still in")
             check(Backend.snapshot().teamReads == start.teamReads + 1,
                   "A refusal from a listed team read the teams \(Backend.snapshot().teamReads - start.teamReads) times in 8 s")
+            check(LaunchCache.hasChat("chat-1", token: store.token), "The kept chats went while every team was still listed")
+
+            Backend.set(teams: [teamAEncrypted, teamB], refused: false)
+            await store.loadTeams()
+            check(!LaunchCache.hasChat("chat-1", token: store.token), "The kept chats stayed after the team list changed")
         }
         print("Removed team passed")
     }

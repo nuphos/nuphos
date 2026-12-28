@@ -72,6 +72,25 @@ enum LaunchCache {
     /// A chat keeps its read and, for a group chat, its agents: about twenty chats.
     static let chatLimit = 40
 
+    /// Keeps this account's chats only while every team they may be from is still in `teams`, the ones whose
+    /// chats may be kept. A file does not name its team, so otherwise all of them go, and the home lists too.
+    static func settle(_ teams: Set<String>, token: String) {
+        guard let directory else { return }
+        let account = accountKey(token).prefix(16)
+        let known = directory.appending(path: "\(account).teams")
+        let before = (try? Data(contentsOf: known)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) }
+        guard before != teams else { return }
+        if before?.isSubset(of: teams) != true {
+            let chats = directory.appending(path: "chats")
+            for file in (try? FileManager.default.contentsOfDirectory(at: chats, includingPropertiesForKeys: nil)) ?? []
+            where file.lastPathComponent.hasPrefix("\(account)-") {
+                try? FileManager.default.removeItem(at: file)
+            }
+            try? FileManager.default.removeItem(at: directory.appending(path: "\(Agents.self).json"))
+        }
+        if let data = try? JSONEncoder().encode(teams) { save(data, to: known) }
+    }
+
     static func clear() {
         guard let directory else { return }
         try? FileManager.default.removeItem(at: directory)
