@@ -222,4 +222,6 @@
     <string name="chat_bot_edit_instructions_placeholder">이 Bot이 어떻게 일할지 알려 주세요…</string>
     <string name="chat_bot_edit_save_failed">Bot을 저장하지 못했습니다</string>
     <string name="chat_link_unopenable">링크를 열 수 없습니다</string>
+    <string name="chat_guest_chats">팀원의 채팅</string>
+    <string name="chat_guest_unknown_sender">알 수 없음</string>
 </resources>

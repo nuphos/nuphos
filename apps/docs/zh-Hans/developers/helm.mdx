@@ -306,7 +306,7 @@ kubectl -n nuphos create secret generic nuphos-connectors \
 | Callback URL | `https://api.example.com/github-app/setup` 和 `https://api.example.com/personal-credentials/github/callback` |
 | Setup URL | `https://api.example.com/github-app/setup` |
 | Webhook URL | `https://api.example.com/github-app/webhook` |
-| Webhook events | **Pull request**、**Pull request review**、**Issue comment**、**Check suite** 和 **Status**。Installation 事件始终会发送。 |
+| Webhook events | **Pull request**、**Pull request review**、**Issues**、**Issue comment**、**Check suite** 和 **Status**。Installation 事件始终会发送。 |
 
 授予 Agent 需要的仓库权限，例如 **Contents**、**Pull requests** 和 **Issues**。Nuphos 会使用该安装所允许的一切。Review、评论和 CI 事件会唤醒关联到 pull request 的任务，其中后两者需要 **Checks** 和 **Commit statuses** 的读取权限。
 

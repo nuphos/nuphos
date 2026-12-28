@@ -324,6 +324,20 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     })
   })
 
+  test('a new MCP session an agent opens starts with today’s connections, not “All”', async () => {
+    credentialUpdates.length = 0
+    await mcpTurn('mcp-agent', { byAgent: true })
+
+    expect(credentialUpdates).toHaveLength(1)
+    expect(credentialUpdates[0]!.access).toMatchObject({
+      awsRoleIds: ['role-1'],
+      deviceIds: [],
+      mcpServerIds: [],
+    })
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allCredentials')
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allDevices')
+  })
+
   test('a later MCP turn leaves the selection as it was set', async () => {
     credentialUpdates.length = 0
     storedConversation = { sessionId: 'mcp-old', userId: 'caller' } as AgentConversation

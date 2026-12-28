@@ -66,6 +66,8 @@ export type DeviceTool = {
     args: Record<string, unknown>,
     ctx: PreviewToolContext,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>
+  /** How the call's input reached the app, shown beside it in the transcript. */
+  delivery?: (args: Record<string, unknown>, result: ToolResult) => string | undefined
   /** What the device audit log records as the command. */
   audit: (args: Record<string, unknown>) => string
   errorReason: string
@@ -94,10 +96,13 @@ export const defaultDeviceToolDeps: DeviceToolDeps = {
 }
 
 /** Screenshots go to the model, not into the conversation's stored frames. */
-function framesOutput(result: ToolResult): unknown {
-  return result.content.map((part) =>
+function framesOutput(result: ToolResult, delivery: string | undefined): unknown {
+  const content = result.content.map((part) =>
     part.type === 'image' ? { type: 'image', mimeType: part.mimeType } : part,
   )
+
+  // The person sees whether the call stayed in the background or took over their screen.
+  return delivery ? [...content, { type: 'delivery', mode: delivery }] : content
 }
 
 function dispatch(
@@ -270,7 +275,11 @@ export function createDeviceToolHandler(
                 .map((part) => (part.type === 'text' ? part.text : ''))
                 .join('\n'),
             }
-          : { type: 'tool-output-available', toolCallId, output: framesOutput(final) },
+          : {
+              type: 'tool-output-available',
+              toolCallId,
+              output: framesOutput(final, tool.delivery?.(args, final)),
+            },
       )
       .catch(() => {})
 

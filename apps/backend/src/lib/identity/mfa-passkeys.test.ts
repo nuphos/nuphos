@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
+import { useEmail } from '@/lib/test/doubles/email'
 import { useEmailOtp } from '@/lib/test/doubles/email-otp'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useIdentitySessions } from '@/lib/test/doubles/identity-sessions'
@@ -11,6 +12,7 @@ import { useWebAuthn } from '@/lib/test/doubles/webauthn'
 import { FakeCollection } from '@/lib/test/fake-mfa-collection'
 
 import type * as dbActual from '@/lib/db'
+import type { SendEmailInput } from '@/lib/email'
 import type * as identityActual from '@/lib/identity'
 
 // Run with: cd apps/backend && bun test src/lib/identity/mfa-passkeys.test.ts
@@ -97,6 +99,14 @@ useIdentitySessions({
   },
 })
 useEmailOtp({ verifyEmailOtp: async () => USER })
+const sent: SendEmailInput[] = []
+
+useEmail({
+  isEmailConfigured: () => true,
+  sendEmail: async (input: SendEmailInput) => {
+    sent.push(input)
+  },
+})
 
 const mfa = await import('@/lib/identity/mfa')
 const { base32Decode, totpCode } = await import('@/lib/identity/mfa-codes')
@@ -134,6 +144,7 @@ async function addPasskey(id = 'key-1') {
 beforeEach(() => {
   collections.clear()
   sessionsStarted.length = 0
+  sent.length = 0
   collection('users').docs.push({ _id: new ObjectId(USER_ID), email: USER.email })
   // Signed in just now, so the session is recently verified.
   collection('user_sessions').docs.push({
@@ -171,6 +182,21 @@ describe('adding a passkey', () => {
 
     expect(res.status).toBe(400)
     expect(account().mfa.passkeys).toBeUndefined()
+    expect(sent.map((email) => email.subject)).not.toContain('Passkey added')
+  })
+
+  test('emails the owner about the new passkey', async () => {
+    await enroll()
+    sent.length = 0
+    await addPasskey()
+
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ to: USER.email, subject: 'Passkey added' })
+    expect(sent[0]!.text).toContain('turn two-factor authentication off and on again')
+
+    // The same credential again stores nothing, so there is nothing to report.
+    await addPasskey()
+    expect(sent).toHaveLength(1)
   })
 
   test('needs a recent check, like any new second factor', async () => {

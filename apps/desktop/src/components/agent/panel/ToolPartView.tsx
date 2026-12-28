@@ -7,7 +7,12 @@ import { t } from '../../../i18n'
 
 import { AuthorizationApprovalActions } from './AuthorizationActions'
 import { CodeSection, CommandTerminalView } from './CommandTerminalView'
-import { disclosureControlClass, LoadingText, ToolElapsedBadge } from './partChrome'
+import {
+  DeliveryModeBadge,
+  disclosureControlClass,
+  LoadingText,
+  ToolElapsedBadge,
+} from './partChrome'
 import { describeAutoAuthorization } from './parts'
 import { getToolLabel, isCommandTool } from './toolPartUtils'
 
@@ -83,6 +88,7 @@ export function ToolPartView({
           <>
             {commandTool && <Terminal className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2} />}
             <span className="min-w-0 truncate text-left">{label}</span>
+            <DeliveryModeBadge part={part} />
             <ToolElapsedBadge part={part} now={now} />
           </>
         )}
