@@ -38,7 +38,8 @@ function fakeTimers() {
 function harness() {
   const clock = fakeTimers()
   const phases: DesktopPhase[] = []
-  let events: { opened: () => void; closed: (refused?: number) => void } | undefined
+  let events:
+    { opened: () => void; closed: (refused?: number, reason?: string) => void } | undefined
   let attached = 0
   let detached = 0
   const connection = keepDesktopConnected({
@@ -62,7 +63,7 @@ function harness() {
     attached: () => attached,
     detached: () => detached,
     open: () => events?.opened(),
-    drop: (refused?: number) => events?.closed(refused),
+    drop: (refused?: number, reason?: string) => events?.closed(refused, reason),
   }
 }
 
@@ -96,6 +97,15 @@ test('the backend refusing the desktop says why and stops without retrying', () 
   })
   assert.equal(desktop.fire(), false)
   assert.equal(desktop.attached(), 1)
+})
+
+test('the computer’s own reason is shown, also once the desktop was live', () => {
+  const desktop = harness()
+  const reason = 'Sharing was stopped on this computer.'
+
+  desktop.open()
+  desktop.drop(409, reason)
+  assert.deepEqual(desktop.last(), { kind: 'stopped', reason: 'denied', message: reason })
 })
 
 test('a desktop that was shown and is then not found reconnects until its computer is back', () => {

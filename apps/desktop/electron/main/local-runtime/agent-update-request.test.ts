@@ -197,6 +197,86 @@ test(
   },
 )
 
+/** A host whose one npm CLI is Codex, installed at 1.0.0 with `release` the newest. */
+function outdated(release: string, install: () => Promise<void> = async () => {}) {
+  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-'))
+  const root = path.join(prefix, 'lib', 'node_modules', '@openai', 'codex')
+
+  mkdirSync(root, { recursive: true })
+  writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}')
+  const calls = { installs: 0, restarts: 0 }
+  const updates = agentUpdate({
+    locate: async (provider) => (provider === 'codex' ? path.join(root, 'bin', 'codex.js') : null),
+    latest: async () => release,
+    install: async () => {
+      calls.installs++
+      await install()
+    },
+    restart: async () => calls.restarts++,
+    changed: () => {},
+    idleRetryMs: 1,
+  })
+
+  updates.wrap(() => ({ agents: { codex: {} } }))
+
+  return { updates, calls, root }
+}
+
+test('a CLI whose version cannot be read is skipped, not fatal to the check', async () => {
+  const { updates, calls, root } = outdated('1.1.0')
+
+  writeFileSync(path.join(root, 'package.json'), '{')
+  await updates.updateOutdated(async () => false)
+  assert.deepEqual(calls, { installs: 0, restarts: 0 })
+})
+
+test('an automatic update takes an outdated CLI, only while no task runs', async () => {
+  const { updates, calls } = outdated('1.1.0')
+
+  await updates.updateOutdated(async () => true)
+  assert.deepEqual(calls, { installs: 0, restarts: 0 })
+  await updates.updateOutdated(async () => false)
+  assert.deepEqual(calls, { installs: 1, restarts: 1 })
+
+  const current = outdated('1.0.0')
+
+  await current.updates.updateOutdated(async () => false)
+  assert.equal(current.calls.installs, 0)
+})
+
+test('a task that starts during an automatic install keeps running: the restart waits', async () => {
+  let busy = false
+  let asked = 0
+  const { updates, calls } = outdated('1.1.0', async () => {
+    busy = true
+  })
+
+  await updates.updateOutdated(async () => {
+    if (busy && ++asked === 3) busy = false
+    if (asked < 3) assert.equal(calls.restarts, 0)
+
+    return busy
+  })
+
+  assert.equal(asked, 3)
+  assert.equal(calls.restarts, 1)
+})
+
+test('a release that failed to install is not tried again on its own', async () => {
+  const { updates, calls } = outdated('1.1.0', async () => {
+    throw new Error('EACCES')
+  })
+
+  await updates.updateOutdated(async () => false)
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(calls, { installs: 1, restarts: 0 })
+  assert.deepEqual(updates.wrap(() => ({}))[0]().agentUpdate.error, {
+    provider: 'codex',
+    message: 'EACCES',
+  })
+})
+
 /** Updates a Codex installed at 1.0.0, whose install leaves `installed` there. */
 async function updateCodex(installed: string, latest: string | null) {
   const prefix = mkdtempSync(path.join(tmpdir(), 'agent-update-version-'))
@@ -238,4 +318,104 @@ test('an update that leaves a CLI behind the newest release says why, not that i
 test('a CLI already on the newest release is not a failed update', async () => {
   assert.deepEqual(await updateCodex('1.0.0', '1.0.0'), {})
   assert.deepEqual(await updateCodex('1.0.0', null), {})
+})
+
+/** A host with Claude Code and Codex from npm, both outdated; installing one in `failing` fails. */
+function twoOutdated(
+  failing: Set<string>,
+  listed: object = { agents: { 'claude-code': {}, codex: {} } },
+) {
+  const prefix = mkdtempSync(path.join(tmpdir(), 'agent-auto-update-two-'))
+  const roots = {
+    'claude-code': path.join(prefix, 'lib', 'node_modules', '@anthropic-ai', 'claude-code'),
+    codex: path.join(prefix, 'lib', 'node_modules', '@openai', 'codex'),
+  }
+
+  for (const root of Object.values(roots)) {
+    mkdirSync(root, { recursive: true })
+    writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}')
+  }
+  const manifest = '{"version":"1.1.0"}'
+  const updates = agentUpdate({
+    locate: async (provider) =>
+      provider === 'claude-code' || provider === 'codex'
+        ? path.join(roots[provider], 'bin', 'cli.js')
+        : null,
+    latest: async () => '1.1.0',
+    install: async (_prefix, pkg) => {
+      if (failing.has(pkg)) throw new Error(`EACCES ${pkg}`)
+      writeFileSync(path.join(prefix, 'lib', 'node_modules', pkg, 'package.json'), manifest)
+    },
+    restart: async () => {},
+    changed: () => {},
+  })
+  const [status, handle] = updates.wrap(() => listed)
+
+  return { updates, handle, error: () => status().agentUpdate.error }
+}
+
+test('a failed automatic update stays visible when the next CLI updates', async () => {
+  const { updates, error } = twoOutdated(new Set(['@anthropic-ai/claude-code']))
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+})
+
+test('two failed updates are both reported, until each CLI is updated again', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const { updates, handle, error } = twoOutdated(failing)
+  const settled = () => new Promise((resolve) => setImmediate(resolve))
+
+  await updates.updateOutdated(async () => false)
+  assert.deepEqual(error(), {
+    provider: 'codex',
+    message: 'Codex: EACCES @openai/codex\nClaude Code: EACCES @anthropic-ai/claude-code',
+  })
+
+  failing.clear()
+  await handle({ method: 'agentUpdate', provider: 'codex' })
+  await settled()
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+  await handle({ method: 'agentUpdate', provider: 'claude-code' })
+  await settled()
+  assert.equal(error(), undefined)
+})
+
+test('an automatic update leaves a CLI this computer does not list alone', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const { updates, error } = twoOutdated(failing, { agents: { 'claude-code': {} } })
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), {
+    provider: 'claude-code',
+    message: 'EACCES @anthropic-ai/claude-code',
+  })
+})
+
+test('a CLI only an added agent runs is listed too', async () => {
+  const listed = { agents: {}, instances: [{ provider: 'codex' }] }
+  const { updates, error } = twoOutdated(new Set(['@openai/codex']), listed)
+
+  await updates.updateOutdated(async () => false)
+
+  assert.deepEqual(error(), { provider: 'codex', message: 'EACCES @openai/codex' })
+})
+
+test('the error names a CLI the computer still lists, to show on its card', async () => {
+  const failing = new Set(['@anthropic-ai/claude-code', '@openai/codex'])
+  const agents: Record<string, object> = { 'claude-code': {}, codex: {} }
+  const { updates, error } = twoOutdated(failing, { agents })
+
+  await updates.updateOutdated(async () => false)
+  delete agents.codex
+
+  assert.equal(error()?.provider, 'claude-code')
 })

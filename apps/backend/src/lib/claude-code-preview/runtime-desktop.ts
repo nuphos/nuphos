@@ -79,6 +79,7 @@ async function desktopHost(
     sessionId,
     desktops: status?.desktops,
     canOpen: status?.desktopOpen === true,
+    ownScreen: status?.ownScreen === true,
     invited,
   }
 }
@@ -173,11 +174,14 @@ export async function runtimeDesktopTarget(
       },
     ))
 
+  // A computer that refuses its own screen has none to connect to, though it may still list the
+  // session. A pool desktop can refuse to open (its panel is gone) and still be running.
   if (
-    !reopened &&
-    !(host.desktops ?? []).some(
-      (desktop) => desktop.display === display && desktop.sessionId === sessionId,
-    )
+    (host.ownScreen && refusal instanceof AppError && refusal.code === 'agent_instance_failed') ||
+    (!reopened &&
+      !(host.desktops ?? []).some(
+        (desktop) => desktop.display === display && desktop.sessionId === sessionId,
+      ))
   )
     // The host's own refusal (a missing permission) says why; not-found says nothing.
     throw refusal instanceof AppError && refusal.status !== 404 ? refusal : notFound()

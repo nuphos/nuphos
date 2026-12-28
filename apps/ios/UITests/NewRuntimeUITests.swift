@@ -95,7 +95,7 @@ final class NewRuntimeUITests: XCTestCase {
 
         button(app, "Continue").tap()
         // Step three is the same sign-in a listed runtime uses.
-        XCTAssertTrue(text(app, "Sign in to OpenCode").waitForExistence(timeout: 60),
+        XCTAssertTrue(text(app, "Sign in to OpenCode on Mac mini").waitForExistence(timeout: 60),
                       "The new runtime did not reach its sign-in")
         XCTAssertTrue(button(app, "Cancel").exists, "Leaving the sign-in is the only way to undo the runtime")
     }
@@ -115,7 +115,9 @@ final class NewRuntimeUITests: XCTestCase {
         button(app, "Continue").tap()
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
-        XCTAssertTrue(text(app, "Sign in to Antigravity").exists, "Antigravity did not reach its sign-in")
+        // Short enough to fit beside Continue; the page itself names the computer.
+        XCTAssertTrue(app.navigationBars["Antigravity"].exists, "The title is not the provider's name")
+        XCTAssertTrue(text(app, "Sign in to Antigravity on MacBook Pro").exists, "Antigravity did not reach its sign-in")
         start.tap()
 
         XCTAssertTrue(text(app, "Authorization Code").waitForExistence(timeout: 20), "The sheet does not ask for the code")

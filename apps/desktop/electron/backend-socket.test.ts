@@ -61,23 +61,25 @@ test('a server that answers without upgrading reports a rejected handshake', asy
   ])
 })
 
-test('a refused dial tells its caller the status the server answered with', async () => {
-  const server = createServer((_req, res) => res.writeHead(404).end()).listen(0, '127.0.0.1')
+test('a refused dial tells its caller the status and reason the server answered with', async () => {
+  const server = createServer((_req, res) =>
+    res.writeHead(409, { 'X-Nuphos-Refusal': encodeURIComponent('Not this computer’s.') }).end(),
+  ).listen(0, '127.0.0.1')
 
   await new Promise((resolve) => server.once('listening', resolve))
   const { port } = server.address() as AddressInfo
-  const statuses: number[] = []
+  const refused: unknown[] = []
 
   await new Promise<void>((resolve) => {
     dialBackend(
       `http://127.0.0.1:${String(port)}/agent/devices/d/runtime-tunnel?reclaim=1`,
       { authorization: 'Bearer t' },
-      (status) => statuses.push(status),
+      (...refusal) => refused.push(refusal),
     ).addEventListener('error', () => resolve())
   })
   server.close()
 
-  assert.deepEqual(statuses, [404])
+  assert.deepEqual(refused, [[409, 'Not this computer’s.']])
 })
 
 /** A session whose proxy config answers `rule` for every URL. */

@@ -22,6 +22,8 @@ struct AgentSummaryPanel: View {
     @State private var loading = true
     @State private var showTriggers = false
     @State private var selectedQuestion: BotQuestion?
+    @State private var guestChats: [BotGuestChat] = []
+    @State private var guestChat: BotGuestChat?
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
@@ -105,6 +107,10 @@ struct AgentSummaryPanel: View {
                             }.buttonStyle(.plain).accessibilityIdentifier("summary.task")
                         }
                     }
+                }
+                // A Bot's details only, and only its owner's: the server answers no one else.
+                if isBotDetails && session.ownsChat && !guestChats.isEmpty {
+                    BotGuestChatsCard(chats: guestChats) { guestChat = $0 }
                 }
                 if !session.downloads.isEmpty {
                     SummaryCard("Files") {
@@ -213,6 +219,10 @@ struct AgentSummaryPanel: View {
                     }
                 }
             }
+            .sheet(item: $guestChat) { chat in
+                BotGuestChatView(chat: chat, botId: session.sessionId, teamId: session.teamId, token: store.token,
+                                 close: { guestChat = nil }, openLink: open(link:))
+            }
             .sheet(isPresented: $showTriggers) {
                 ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
                                      readOnly: !session.canManage, onEdit: editTrigger)
@@ -248,6 +258,7 @@ struct AgentSummaryPanel: View {
     private func open(link url: URL) {
         guard PushNotifications.shared.open(url) else { openURL(url); return }
         selectedQuestion = nil
+        guestChat = nil
         close()
     }
 
@@ -260,6 +271,14 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        if isBotDetails && session.ownsChat {
+            let listed: BotGuestChats? = try? await WorkspaceAPI.request(
+                "agent/conversations/\(session.sessionId)/guest-chats",
+                query: [URLQueryItem(name: "teamId", value: session.teamId)], token: store.token)
+            guard !Task.isCancelled else { return }
+            // A failed read keeps what was listed; the next poll tries again.
+            if let listed { guestChats = listed.chats }
+        }
         guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [
