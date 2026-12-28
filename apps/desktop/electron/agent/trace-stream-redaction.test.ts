@@ -50,7 +50,7 @@ const { traceStream } = await import('./chat-shared.ts')
 const { formatAgentSseError } = await import('./stream-errors.ts')
 
 setMainAnalyticsEnabled(true)
-initMainAnalytics()
+initMainAnalytics('0.0.0')
 
 const ids = { streamId: 'stream-1', sessionId: 'session-1' }
 
