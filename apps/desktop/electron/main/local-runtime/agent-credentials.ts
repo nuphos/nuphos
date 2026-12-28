@@ -192,9 +192,9 @@ function openCodeKeptLogin(home: string): string {
  * Whether the agent is still signed in once its credentials were deleted, so a reset fails
  * rather than reports a sign-out it could not make: a key in the computer's environment, say.
  * OpenCode is always signed in, to its free models, so its CLI status cannot tell: logs each
- * credential out, then asks OpenCode whether any provider is still connected. Only a list it
- * read and found empty will do; a 1.x CLI has no list, its login being the file deleted before
- * this. The error to fail with, or undefined.
+ * stored login out, then reads its database for any that is left. Only a database it read and
+ * found empty will do; a 1.x CLI keeps none, its login being the file deleted before this. The
+ * error to fail with, or undefined.
  */
 export async function credentialsLeft(
   provider: LocalAgentProvider,

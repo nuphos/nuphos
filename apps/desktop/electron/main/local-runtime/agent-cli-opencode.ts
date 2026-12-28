@@ -23,18 +23,11 @@ export function parseOpenCodeAuthList(output: string): { loggedIn: true; account
   return { loggedIn: true }
 }
 
-/** Whether `auth list` names a connected provider; undefined when it cannot be read, as from 1.x. */
-export function openCodeConnected(output: string): boolean | undefined {
+/** Whether `auth list` answered with its JSON list, which 1.x, printing its help, does not. */
+export function isOpenCodeList(output: string): boolean {
   try {
-    const integrations: unknown = JSON.parse(output)
-
-    if (Array.isArray(integrations))
-      return (integrations as { connections?: unknown[] }[]).some((integration) =>
-        Boolean(integration.connections?.length),
-      )
+    return Array.isArray(JSON.parse(output))
   } catch {
-    // A 1.x CLI, which prints its help instead.
+    return false
   }
-
-  return undefined
 }
