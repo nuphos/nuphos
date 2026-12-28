@@ -3,6 +3,7 @@ import { inspect } from 'node:util'
 import { config } from '@/config'
 import { trimUnderscores } from '@/lib/agent/text-scan'
 import { sanitizeProperties } from '@/lib/observability'
+import { redactSecretsSync } from '@/lib/secrets/scan'
 import { getTracer } from '@/otel/api'
 
 import type { Attributes, Context as OtelContext } from '@opentelemetry/api'
@@ -71,6 +72,18 @@ export function lookupOtelParent(exported: string | undefined): OtelContext | un
   return found.context
 }
 
+// A home directory, with either slash, also JSON-escaped, and the user name under it. A name with
+// spaces counts when a separator follows it.
+const HOME = /(?:\/(?:Users|home)|:[\\/]+Users)[\\/]+/
+const USER = /(?:[\w.-]{1,64}(?: [\w.-]{1,64}){1,2}(?=[\\/])|[^\\/\s"':,;)]+)/
+const HOME_USER = new RegExp(`(${HOME.source})${USER.source}`, 'g')
+const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w.-]{1,253}\.[A-Za-z]{2,24}/g
+
+/** Without the addresses and user names a trace has no use for. Secrets are masked by the caller. */
+function withoutPersonal(text: string): string {
+  return text.replace(HOME_USER, '$1[user]').replace(EMAIL, '[email]')
+}
+
 function attrKey(key: string): string {
   const collapsed = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-zA-Z0-9_.-]+/g, '_')
 
@@ -86,9 +99,10 @@ export function prefixedAttrs(
 
   for (const [key, value] of Object.entries(sanitized)) {
     if (value === null) continue
-    out[`${prefix}${attrKey(key)}`] = Array.isArray(value)
-      ? (truncateText(JSON.stringify(value), 1_000) as string)
-      : value
+    const text = Array.isArray(value) ? JSON.stringify(value) : value
+
+    out[`${prefix}${attrKey(key)}`] =
+      typeof text === 'string' ? (truncateText(withoutPersonal(text), 1_000) as string) : text
   }
 
   return out
@@ -120,12 +134,11 @@ export function payloadAttrs(prefix: string, value: unknown): Attributes {
 }
 
 export function errorForOtel(error: unknown): Error {
-  if (error instanceof Error) return error
   const safe = safeError(error)
-  const err = new Error(safe.message)
+  const err = new Error(withoutPersonal(redactSecretsSync(safe.message)))
 
   err.name = safe.name ?? 'Error'
-  if (safe.stack) err.stack = safe.stack
+  if (safe.stack) err.stack = withoutPersonal(redactSecretsSync(safe.stack))
 
   return err
 }
