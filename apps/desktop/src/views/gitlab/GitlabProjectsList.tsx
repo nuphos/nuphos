@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Age } from '../../components/Age'
 import { Table } from '../../components/Table'
 import { t } from '../../i18n'
@@ -42,7 +42,7 @@ export function ProjectsList({
       })
       .catch((e: unknown) => {
         if (req !== reqRef.current) return
-        setError(e instanceof Error && e.message ? e.message : t('Failed to load projects.'))
+        setError(parseAtlasError(e).message || t('Failed to load projects.'))
       })
   }, [teamId, binding.id, namespace?.fullPath])
 

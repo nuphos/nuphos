@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Age } from '../components/Age'
 import { Table } from '../components/Table'
 import { useSlowPollTick } from '../hooks/useSlowPoll'
@@ -134,7 +134,7 @@ export function GithubRepoListView({
     return (
       <div className="flex-1 flex items-center justify-center px-4">
         <div className="text-error text-[12.5px] max-w-lg text-center whitespace-pre-wrap">
-          {error}
+          {parseAtlasError(error).message}
         </div>
       </div>
     )
