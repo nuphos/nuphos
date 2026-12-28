@@ -3,6 +3,7 @@ import { getCookie } from 'hono/cookie'
 import { authenticateFromCookies } from '@/lib/cookie-auth'
 import { requestEmailOtp, verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
+import { signInTime } from '@/lib/identity/auth'
 import { isMfaEnabled } from '@/lib/identity/mfa'
 import { createMfaChallenge, verifyMfaChallenge } from '@/lib/identity/mfa-challenge'
 import { FIRST_TOUCH_COOKIE, recordSignupSource } from '@/lib/identity/signup-source'
@@ -95,6 +96,9 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
 
   // POST /oauth/authorize — verify OTP, mint the code, redirect back.
   router.handle('oauth.authorize.create', async (c) => {
+    // Taken before anything about the person is checked, so a sign-out
+    // everywhere that happens meanwhile is later than the grant.
+    const approvedAt = new Date()
     const form = await c.req.parseBody()
     const get = (k: string) => (typeof form[k] === 'string' ? (form[k] as string) : '')
 
@@ -128,6 +132,8 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
       )
     }
 
+    // For a challenge made below: dated before either first factor is checked.
+    const signedInAt = signInTime()
     let userId: string
     const consentToken = get('consent_token')
 
@@ -157,7 +163,7 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
         return c.html(
           mfaPage(validation.params, {
             clientName: client?.clientName ?? null,
-            mfaToken: await createMfaChallenge(identity.user.id),
+            mfaToken: await createMfaChallenge(identity.user.id, false, signedInAt),
           }),
         )
       }
@@ -210,7 +216,7 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
         return c.html(
           mfaPage(validation.params, {
             clientName: client?.clientName ?? null,
-            mfaToken: await createMfaChallenge(user.id),
+            mfaToken: await createMfaChallenge(user.id, false, signedInAt),
           }),
         )
       }
@@ -224,6 +230,7 @@ export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>)
       codeChallenge: validation.params.codeChallenge,
       scope: validation.params.scope,
       resource: validation.params.resource,
+      approvedAt,
     })
 
     const url = new URL(validation.params.redirectUri)

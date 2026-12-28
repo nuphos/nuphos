@@ -72,7 +72,7 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
 const mayAnswer = (session: AgentConversation | null, requestId: string) => {
   const request = session?.inputRequests?.find((candidate) => candidate.id === requestId)
 
-  return Boolean(request && request.category !== 'credential')
+  return Boolean(request && request.category !== 'credential' && request.category !== 'approval')
 }
 
 export function botTools(tools: Record<string, ToolHandler>, botSessionId: string) {

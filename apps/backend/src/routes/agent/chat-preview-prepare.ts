@@ -132,9 +132,8 @@ export function resumeMessage(resume: PreviewChatTurnArgs['resume']): string | n
 }
 
 /**
- * The desktop's per-turn context, which MCP handlers read back. Every field but
- * one is best-effort; `localTools` is not, because a stale `true` left by an
- * earlier Desktop turn would let this one publish a tool its client cannot run.
+ * The desktop's per-turn context, read back by MCP handlers. All best-effort but
+ * `localTools`: a stale `true` would let this turn publish a tool its client cannot run.
  */
 export async function persistPreviewTurnContext(
   args: PreviewChatTurnArgs,
@@ -146,6 +145,7 @@ export async function persistPreviewTurnContext(
     await setConversationPreviewContext(args.sessionId, args.teamId, {
       activeTurnKey: requestId,
       activeTurnOrigin: args.origin,
+      activeTurnUserId: args.actorUserId ?? args.userId,
       ...(args.localToolsEnabled ? { localTools: true } : {}),
       ...(args.secretCardEnabled ? { secretCard: true } : {}),
       ...(args.diagramId ? { diagramId: args.diagramId } : {}),

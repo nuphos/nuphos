@@ -3,7 +3,7 @@
 // no longer find them. As the backend does in a plaintext reply, messages and thoughts are read
 // apart, and what may be the start of a key waits for the rest of it until the turn ends.
 
-import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
+import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/streamed-keys.ts'
 
 import { record } from './turn-seal.ts'
 
@@ -17,6 +17,12 @@ export function ended(state: unknown) {
 
   return ENDED.has(String(name)) || ENDED_PHASES.has(String(phase))
 }
+
+// Only the error's name: its message may quote the reply.
+const reportUnchecked = (error: unknown) =>
+  console.error('[vault] a reply could not be checked for keys', {
+    error: error instanceof Error ? error.name : typeof error,
+  })
 
 /** One kind of chunk: the last one's frame, its text not read yet, and what holds back a key. */
 type Stream = { frame: string; text: string; keys: ReturnType<typeof streamedKeyShapes> }
@@ -41,7 +47,10 @@ export function heldReply(send: (frame: string, plain: string) => void) {
       frame,
       text: '',
       // A key that began in one message and ended in another goes with the later one.
-      keys: streamedKeyShapes((plain, owner) => send(owner?.messageId ?? stream.frame, plain)),
+      keys: streamedKeyShapes(
+        (plain, owner) => send(owner?.messageId ?? stream.frame, plain),
+        reportUnchecked,
+      ),
     }
 
     streams.set(kind, stream)

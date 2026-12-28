@@ -47,13 +47,17 @@ const RUN_IN_PROGRESS: SessionExecutionState = {
  *
  * A turn runs while its run holds the session, which is also where its channels
  * come from. A push can still say active just after the run ended; read alone,
- * it would be a turn that answers no channel.
+ * it would be a turn that answers no channel. One still holding a request is
+ * not such a leftover: a turn waiting on a desktop tool has ended its run, and
+ * the request is how the app learns it has to answer.
  */
 export function restingRuntimeState(
   stored: SessionExecutionState | null | undefined,
   liveRun: boolean,
 ): SessionExecutionState {
-  if (stored?.state === 'active' && !liveRun) return READY_FOR_NEXT_MESSAGE
+  if (stored?.state === 'active' && !liveRun && !stored.requests?.length) {
+    return READY_FOR_NEXT_MESSAGE
+  }
 
   return stored ?? (liveRun ? RUN_IN_PROGRESS : READY_FOR_NEXT_MESSAGE)
 }

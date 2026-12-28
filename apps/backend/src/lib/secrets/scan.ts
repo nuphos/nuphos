@@ -6,6 +6,7 @@ import { lintSource } from '@secretlint/core'
 import { secretLintProfiler } from '@secretlint/profiler'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
+import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { PROFILES, replaceFindings } from './scan-sync'
@@ -17,7 +18,7 @@ import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/ty
 
 export { shannonEntropy } from './entropy'
 
-export { findTokenShapesSync, redactSecretsSync, redactTokenShapesSync } from './scan-sync'
+export { redactSecretsSync, redactTokenShapesSync } from './scan-sync'
 
 export type { SecretFinding } from './scan-merge'
 
@@ -119,6 +120,13 @@ export async function findSecrets(
   profile: ScanProfile = 'everything',
 ): Promise<SecretFinding[]> {
   if (text.length === 0) return []
+  const codeless = codelessView(text)
+  const found = await findInText(text, profile)
+
+  return codeless ? codeless.join(found, await findInText(codeless.text, profile)) : found
+}
+
+async function findInText(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
   const view = scanView(text)
   const findings = await scanFindings(text, profile)
   const sealed = sealedSpans(text)

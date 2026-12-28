@@ -1,5 +1,9 @@
+import { extractTerminalOutput } from './terminal-output'
+
+import type { TerminalOutputUpdate } from './terminal-output'
 import type { TurnTiming } from './turn-timing'
 
+export type { TerminalOutputUpdate } from './terminal-output'
 export type { PreviewTextMetadata } from './text-owners'
 
 export type PreviewAgentUpdate =
@@ -34,10 +38,16 @@ export type PreviewAgentUpdate =
       /**
        * From a `ToolCallContent::Terminal` embed (`{type: 'terminal', terminalId}`)
        * on the raw ACP content array — correlates this chat-stream tool card with
-       * its shells-panel entry. Live output/status/exit for that terminal ride the
-       * `runtime-state` snapshot's `tools[].terminal` (openab#41), not this field.
+       * its shells-panel entry. Live output rides the run SSE as `tool-output-delta`
+       * via `terminalOutput`, not `runtime-state`.
        */
       terminalId?: string
+      /**
+       * Ephemeral live output from ACP `_meta.terminal_output` (string or `{ data }`)
+       * or `_meta.terminal_output_delta` (string or `{ data }`). Streamed over the
+       * run SSE, never stored in `runtime_state`, Redis, or MongoDB.
+       */
+      terminalOutput?: TerminalOutputUpdate
     }
   // The provider's reported usage for a finished turn. The runtime relays it as
   // a non-schema `turn_usage` session update carrying ACP `PromptResponse.usage`
@@ -198,6 +208,7 @@ export function parseToolUpdate(
   const updatePayload = asClaudeCodeMcpCall(codexOrClaudeUpdate)
   const contentText = extractToolContentText(updatePayload.content)
   const terminalId = extractTerminalId(updatePayload.content)
+  const terminalOutput = extractTerminalOutput(updatePayload)
   const rawTitle = typeof updatePayload.title === 'string' ? updatePayload.title : ''
   const meta = claudeCodeMeta(updatePayload)
   const parentToolUseId =
@@ -223,6 +234,7 @@ export function parseToolUpdate(
     ...(updatePayload.rawOutput === undefined ? {} : { rawOutput: updatePayload.rawOutput }),
     ...(contentText ? { contentText } : {}),
     ...(terminalId ? { terminalId } : {}),
+    ...(terminalOutput ? { terminalOutput } : {}),
     ...(parentToolUseId ? { parentToolUseId } : {}),
     ...(meta.subagent === true ? { subagent: true as const } : {}),
   }

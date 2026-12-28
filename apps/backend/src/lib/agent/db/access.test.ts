@@ -133,6 +133,7 @@ describe('readableConversationScope', () => {
     expect(readableConversationScope({ sessionId: 's' }, 'viewer', undefined)).toEqual({
       sessionId: 's',
       userId: 'viewer',
+      external: { $exists: false },
     })
   })
 

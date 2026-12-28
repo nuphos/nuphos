@@ -1,7 +1,9 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 
 import { messageWrites } from '@/lib/agent/db/transcript-message-writes'
+import * as scan from '@/lib/secrets/scan-sync'
 
+import { UNCHECKED } from './fail-closed-text'
 import { redactStreamedUpdates } from './streamed-token-redaction'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
@@ -53,3 +55,50 @@ test('an encrypted team still redacts text that is not wholly ciphertext', async
   expect(streamed(mixed, true)).not.toContain(KEY)
   expect(await stored(mixed, true)).not.toContain(KEY)
 })
+
+test.each([
+  ['text', 0],
+  ['thought', 0],
+  ['text', 1],
+  ['thought', 1],
+] as const)(
+  'after a failed check, a sealed piece goes out and the %s after it stays away (check %i)',
+  (kind, passes) => {
+    const seen: string[] = []
+    const live = redactStreamedUpdates(
+      (update) => {
+        if (update.kind === 'text') seen.push(update.text)
+        else if (update.kind === 'agent' && update.update.kind === 'thought')
+          seen.push(update.update.text)
+      },
+      () => true,
+    )
+    const send = (text: string) => {
+      live.deliver(
+        kind === 'text' ? { kind, text } : { kind: 'agent', update: { kind: 'thought', text } },
+      )
+    }
+    const log = spyOn(console, 'error').mockImplementation(() => null)
+    const failing = spyOn(scan, 'findTokenShapesSync')
+
+    for (let i = 0; i < passes; i++) failing.mockImplementationOnce(() => [])
+    failing.mockImplementationOnce(() => {
+      throw new RangeError('too much')
+    })
+
+    try {
+      send(`see ${KEY.slice(0, 12)}`)
+      send(SPELLS_A_KEY)
+      send(`${KEY.slice(12)} more`)
+      live.deliver({ kind: 'complete' })
+      send(`next ${KEY} turn`)
+      live.flush()
+    } finally {
+      failing.mockRestore()
+      log.mockRestore()
+    }
+
+    expect(seen.slice(0, 2)).toEqual([UNCHECKED, SPELLS_A_KEY])
+    expect(seen.slice(2).join('')).toBe('next [REDACTED:huggingface] turn')
+  },
+)

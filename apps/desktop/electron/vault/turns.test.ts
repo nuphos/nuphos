@@ -338,6 +338,46 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
   assert.equal(open(texts[1] ?? ''), 'never steered')
 })
 
+test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {
+  const { out, reply, ask } = setup()
+  const codex = { server: 'nuphos-tools', tool: 'channel_post', arguments: {} }
+  const antigravity = { ServerName: 'nuphos-tools', ToolName: 'channel_post', Arguments: {} }
+  const calls = [
+    { title: 'mcp.nuphos-tools.channel_post', rawInput: codex },
+    { title: 'MCP Tool channel_post', rawInput: antigravity },
+    { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
+    { title: 'MCP Tool for the launch plan', rawInput: antigravity },
+    { title: 'mcp.launch.plan' },
+    // A name that is not text is no name, and does not stop the computer.
+    { title: 'mcp.undefined.undefined' },
+    { title: 'MCP Tool undefined', rawInput: {} },
+    { title: 'MCP Tool a', rawInput: { ToolName: ['a'] } },
+    { title: 'mcp.a.b', rawInput: { server: { toString: 1, valueOf: 1 }, tool: 'b' } },
+  ]
+  const titles = [
+    'mcp.nuphos-tools.channel_post',
+    'MCP Tool channel_post',
+    ...Array(7).fill('other'),
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply({
+      method: 'session/update',
+      params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } },
+    })
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  const named = out as { params: { update?: { title: string }; toolCall?: { title: string } } }[]
+
+  assert.deepEqual(
+    named.map(({ params }) => (params.update ?? params.toolCall)?.title),
+    titles.flatMap((title) => [title, title]),
+  )
+})
+
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
   const { out, reply, ask, socket } = setup()
   const state = {
@@ -429,6 +469,18 @@ test('provider keys are redacted from a reply before it is sealed', async () => 
     opened(out, 0),
     'keys [REDACTED:aws-access-key-id], [REDACTED:openai] and [REDACTED:github-token] end',
   )
+})
+
+test('a provider key with terminal codes in it is redacted before it is sealed', async () => {
+  const { out, reply, ask } = setup()
+  const code = '\u001b[31m'
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`one ${GITHUB.slice(0, 9)}${code}${GITHUB.slice(9, 20)}`))
+  reply(chunk(`${code.slice(0, 2)}`))
+  reply(chunk(`${code.slice(2)}${GITHUB.slice(20)} two`))
+  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+  assert.equal(opened(out, 0), 'one [REDACTED:github-token] two')
 })
 
 test('a provider key split by a flush or by another frame is still redacted', async (t) => {

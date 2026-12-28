@@ -16,8 +16,7 @@ packages:
     url: https://github.com/ekazaev/ChatLayout
     exactVersion: 2.5.2
   MarkdownView:
-    url: https://github.com/Lakr233/MarkdownView
-    from: 4.8.5
+    path: ../Vendor/MarkdownView
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm
     exactVersion: 1.10.1
