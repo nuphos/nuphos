@@ -81,7 +81,7 @@ export async function openCodeStatus(
 ): Promise<{ loggedIn: true; account?: string }> {
   const listed = parseOpenCodeAuthList(output)
 
-  if (openCodeConnected(output) === undefined) return listed
+  if (!isOpenCodeList(output)) return listed
   const [stored] = await storedCredentials(agentHome).catch(() => [])
 
   return stored ? { loggedIn: true, account: stored.integration } : listed
