@@ -5,7 +5,7 @@ import path from 'node:path'
 
 import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
-import { OPENCODE_AUTH_LIST, openCodeConnected } from './agent-cli-opencode.ts'
+import { OPENCODE_AUTH_LIST, isOpenCodeList } from './agent-cli-opencode.ts'
 import { locateAgentCli, run } from './agent-cli.ts'
 import { agentCliEnv } from './config.ts'
 import { terminateTree } from './process-tree.ts'
@@ -104,9 +104,8 @@ async function storedCredentials(agentHome: string): Promise<string[]> {
  * Logs OpenCode 2.x out of every login its database holds in this home, one at a time; its
  * sessions stay. The CLI cannot: `auth logout` takes one provider, and its `--standalone` server
  * is asked before it knows any. A removal that fails is left to the read after it. Whether a
- * login is still stored, or its list still names a connection (a key from the environment):
- * false also without OpenCode, undefined for a CLI with no JSON list (1.x). With `listOnly` it
- * logs nothing out.
+ * login is still stored: false also without OpenCode, undefined for a CLI with no JSON list
+ * (1.x). With `listOnly` it logs nothing out.
  */
 export async function logoutOpenCode(
   env: NodeJS.ProcessEnv,
@@ -117,10 +116,9 @@ export async function logoutOpenCode(
 
   if (!file) return false
   const runtimeEnv = agentCliEnv({ provider: 'opencode', env, agentHome, cliPath: file })
-  const list = async () =>
-    openCodeConnected(await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => ''))
+  const printed = await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => '')
 
-  if ((await list()) === undefined) return undefined
+  if (!isOpenCodeList(printed)) return undefined
   const found = await storedCredentials(agentHome)
 
   if (found.length > 0 && !listOnly)
@@ -129,5 +127,5 @@ export async function logoutOpenCode(
         await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
     })
 
-  return (await storedCredentials(agentHome)).length > 0 || (await list())
+  return (await storedCredentials(agentHome)).length > 0
 }

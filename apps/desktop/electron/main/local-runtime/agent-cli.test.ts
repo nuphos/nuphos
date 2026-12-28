@@ -9,7 +9,7 @@ import type { TestContext } from 'node:test'
 
 import { parseOmpModels } from './agent-cli-omp.ts'
 import { updateAgentCli } from './agent-cli-update.ts'
-import { openCodeConnected } from './agent-cli-opencode.ts'
+import { isOpenCodeList } from './agent-cli-opencode.ts'
 import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './opencode-sign-out.ts'
 
@@ -464,16 +464,12 @@ test(
   },
 )
 
-test('OpenCode 2.x is still connected while any integration has a connection', () => {
-  const list = (connections: object[]) => JSON.stringify([{ id: 'openai', connections }])
-
-  assert.equal(openCodeConnected(list([{ type: 'credential', id: 'cred_a' }])), true)
-  assert.equal(openCodeConnected(list([{ type: 'env', id: 'OPENAI_API_KEY' }])), true)
-  assert.equal(openCodeConnected(list([])), false)
+test('only a JSON list is taken for OpenCode 2.x', () => {
+  assert.equal(isOpenCodeList('[]'), true)
   // Unread: a 1.x CLI prints its help, and a failed command prints nothing.
-  assert.equal(openCodeConnected('error: unknown option --standalone'), undefined)
-  assert.equal(openCodeConnected(''), undefined)
-  assert.equal(openCodeConnected('{}'), undefined)
+  assert.equal(isOpenCodeList('error: unknown option --standalone'), false)
+  assert.equal(isOpenCodeList(''), false)
+  assert.equal(isOpenCodeList('{}'), false)
 })
 
 /** A 2.x CLI and server over one login database; `refuses` answers removals without doing them. */
