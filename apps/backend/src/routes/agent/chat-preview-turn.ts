@@ -134,6 +134,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     runClaudeCodePreviewPrompt({
       teamId,
       conversationId: sessionId,
+      turnKey: requestId,
       userId: actorUserId,
       conversationOwnerUserId: userId,
       locale: args.locale,
@@ -258,6 +259,8 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
     return
   }
+  // Withheld with no Stop, as computer access ended: the run stops as if Stop had been pressed.
+  if ((await prompt).unsent) state.current().abortController.abort()
   if (state.signal.aborted && !(state.signal.reason instanceof RunHandoff)) {
     pauses.abort()
     try {

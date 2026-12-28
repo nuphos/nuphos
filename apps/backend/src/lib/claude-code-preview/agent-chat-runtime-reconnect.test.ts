@@ -139,6 +139,7 @@ const run = (
   runClaudeCodePreviewPrompt({
     teamId: 'team',
     conversationId: 'conversation',
+    turnKey: 'turn-1',
     userId: 'user',
     locale: 'en-US',
     message: '',

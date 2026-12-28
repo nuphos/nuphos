@@ -257,11 +257,15 @@ export async function setConversationInstructionsDigest(
 }
 
 /**
- * Whether computer access was lost since this turn stored its context. A cancel sent while the
- * turn was still being prepared found nothing at the runtime to stop.
+ * Whether computer access was lost for this turn. A cancel sent while the turn was still being
+ * prepared found nothing at the runtime to stop.
  */
-export async function isTurnRevoked(sessionId: string): Promise<boolean> {
-  const conversation = await agentConversations().findOne({ sessionId })
+export async function isTurnRevoked(sessionId: string, turnKey?: string): Promise<boolean> {
+  if (!turnKey) return false
+  const revoked = await agentConversations().findOne(
+    { sessionId, 'claudeCodePreviewContext.revokedTurnKey': turnKey },
+    { projection: { _id: 1 } },
+  )
 
-  return conversation?.claudeCodePreviewContext?.revokedStopAt !== undefined
+  return revoked !== null
 }

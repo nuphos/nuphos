@@ -15,6 +15,15 @@ import type { AgentDevice } from './store'
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { Filter } from 'mongodb'
 
+const ACTIVE_TURN = 'claudeCodePreviewContext.activeTurnKey'
+/** Conversations with something to stop. */
+const STOPPABLE: Filter<AgentConversation> = {
+  $or: [
+    { 'claudeCodePreview.openabSessionId': { $exists: true } },
+    { [ACTIVE_TURN]: { $exists: true } },
+  ],
+}
+
 /**
  * Ends what people who lost a computer have on it: their open streams and their running turns.
  * The cancel goes as a current team member: the computer's tunnel accepts no one else.
@@ -75,8 +84,7 @@ export async function stopDeviceTurns(userId: string, deviceId: string): Promise
 
   try {
     const teamIds = await agentConversations().distinct('teamId', {
-      ...onDevice(userId, deviceId),
-      'claudeCodePreview.openabSessionId': { $exists: true },
+      $and: [onDevice(userId, deviceId), STOPPABLE],
     })
 
     await Promise.race([
@@ -196,9 +204,9 @@ async function cancelTurns(
   device?: AgentDevice,
 ): Promise<void> {
   const conversations = await agentConversations()
-    .find({ ...filter, 'claudeCodePreview.openabSessionId': { $exists: true } })
+    .find({ $and: [filter, STOPPABLE] })
     // Running turns first.
-    .sort({ 'claudeCodePreviewContext.activeTurnKey': -1 })
+    .sort({ [ACTIVE_TURN]: -1 })
     .project<Pick<AgentConversation, 'sessionId'>>({ sessionId: 1 })
     .toArray()
 
@@ -208,6 +216,15 @@ async function cancelTurns(
     const conversation = await agentConversations().findOne(current)
 
     if (!conversation) return
+    const turnKey = conversation.claudeCodePreviewContext?.activeTurnKey
+
+    // Marked before the cancel: a turn still being prepared reads this, as there may be nothing at
+    // the runtime to cancel yet.
+    if (turnKey)
+      await agentConversations().updateOne(
+        { ...current, [ACTIVE_TURN]: turnKey },
+        { $set: { 'claudeCodePreviewContext.revokedTurnKey': turnKey } },
+      )
     // The conversation's own lookup is now refused, so the stored address is used.
     const attachment = liveAttachment(conversation)
     const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
@@ -219,9 +236,11 @@ async function cancelTurns(
     try {
       await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId, true)
       // The next turn replaces the whole context, and this with it.
-      await agentConversations().updateOne(current, {
-        $set: { 'claudeCodePreviewContext.revokedStopAt': new Date() },
-      })
+      await agentConversations().updateOne(
+        // Not a newer turn's context; the cancelled turn may have cleared its key by now.
+        { ...current, [ACTIVE_TURN]: { $in: [turnKey ?? null, null] } },
+        { $set: { 'claudeCodePreviewContext.revokedStopAt': new Date() } },
+      )
     } catch (error) {
       logError('agent.revoked_turns.cancel_failed', error, { session_id: sessionId }, 'warn')
     }
