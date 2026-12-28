@@ -51,7 +51,8 @@ export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
  * that belongs to another conversation than the text around it follows that one's name.
  */
 export const ENVELOPE_RUNS =
-  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,}?(?!(?!e2e1\.)[\w-]))+)/g
+  // eslint-disable-next-line sonarjs/regex-complexity -- the simpler forms miss a long payload or end it in the wrong place
+  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+)(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/g
 
 /**
  * `text` with its envelopes named as sealed for `conversationId`, for an agent that reads them

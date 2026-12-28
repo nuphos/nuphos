@@ -42,9 +42,10 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
  * anywhere in a string: a steer with files comes back as its envelope and then their names.
  * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long. A chat's
  * post in an agent's page follows the chat it is sealed for (the backend's `sealedFor`).
+ * `{59}` then `*`, since `{59,}` overflows V8's stack on a long message.
  */
 export const SEALED =
-  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,}?(?!(?!e2e1\.)[\w-]))+)/g
+  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+)(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/g
 
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
