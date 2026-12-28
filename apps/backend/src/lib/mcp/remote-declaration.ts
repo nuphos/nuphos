@@ -24,15 +24,7 @@ const MAX_TOOL_LIST_PAGES = 20
 const ENDLESS = 'its tools/list pages did not end'
 
 /** A failed tool list. `message` says only what went wrong, never a header or body. */
-export class McpListError extends Error {
-  constructor(
-    message: string,
-    /** The HTTP status, when the server refused the request with one. */
-    readonly status?: number,
-  ) {
-    super(message)
-  }
-}
+export class McpListError extends Error {}
 
 function statusReason(status: number): string {
   if (status === 405) {
@@ -48,18 +40,19 @@ function statusReason(status: number): string {
   return `the server answered HTTP ${String(status)}`
 }
 
-/** An aborted request wraps the timeout as its cause. */
-export function isMcpTimeout(err: unknown): boolean {
-  const { name, cause } = (err ?? {}) as { name?: unknown; cause?: { name?: unknown } }
-
-  return name === 'TimeoutError' || cause?.name === 'TimeoutError'
-}
-
 /** Why a tool list could not be read, safe to show and log. */
 export function mcpListFailure(err: unknown): string {
   if (err instanceof McpListError) return err.message
-  if (isMcpTimeout(err)) return 'the server did not answer within 8 seconds'
-  const { code } = (err ?? {}) as { code?: unknown }
+  const { name, cause, code } = (err ?? {}) as {
+    name?: unknown
+    cause?: { name?: unknown }
+    code?: unknown
+  }
+
+  // An aborted request wraps the timeout as its cause.
+  if (name === 'TimeoutError' || cause?.name === 'TimeoutError') {
+    return 'the server did not answer within 8 seconds'
+  }
 
   return typeof code === 'string' && /^[A-Z_]+$/.test(code)
     ? `the connection failed (${code})`
@@ -146,7 +139,7 @@ function nextCursorOf(message: unknown): string | undefined {
 
 function readMessage(response: McpHttpResponse, expectedId?: number | string): unknown {
   if (response.status < 200 || response.status >= 300) {
-    throw new McpListError(statusReason(response.status), response.status)
+    throw new McpListError(statusReason(response.status))
   }
   let message: unknown
 
@@ -209,15 +202,11 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** Posts one message. `deadline` ends a request in flight and refuses any later one. */
-export async function pinnedPost(
+async function pinnedPost(
   url: string,
   headers: Record<string, string>,
   body: unknown,
-  deadline?: AbortSignal,
 ): Promise<McpHttpResponse> {
-  deadline?.throwIfAborted()
-  const signal = AbortSignal.any([AbortSignal.timeout(8_000), ...(deadline ? [deadline] : [])])
   const response = await pinnedFetch(url, {
     method: 'POST',
     headers: {
@@ -226,17 +215,13 @@ export async function pinnedPost(
       accept: 'application/json, text/event-stream',
     },
     body: JSON.stringify(body),
-    signal,
+    signal: AbortSignal.timeout(8_000),
   })
 
   return {
     status: response.status,
     contentType: response.headers.get('content-type') ?? '',
-    // A body cut off by the limit fails as a stream error that does not say it timed out.
-    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES).catch((err: unknown) => {
-      signal.throwIfAborted()
-      throw err
-    }),
+    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES),
     sessionId: response.headers.get('mcp-session-id') ?? undefined,
   }
 }
