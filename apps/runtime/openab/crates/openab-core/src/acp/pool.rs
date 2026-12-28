@@ -1790,7 +1790,7 @@ impl SessionPool {
             let mut state = self.state.write().await;
             let now = std::time::Instant::now();
             state.stopped_at.insert(thread_id.to_string(), now);
-            let turn_age = state.activity.get(thread_id).map(|activity| activity.age());
+            let turn_age = state.activity.get(thread_id).map(|activity| activity.turn_age());
             if let Some(age) = turn_age {
                 let turn_began = now.checked_sub(age).unwrap_or(now);
                 if state.stop_began.get(thread_id).is_none_or(|at| *at < turn_began) {
@@ -1824,12 +1824,12 @@ impl SessionPool {
     async fn end_if_stop_ignored(&self, key: &str, stop: std::time::Instant) {
         tokio::time::sleep(std::time::Duration::from_secs(STOP_GRACE_SECS)).await;
         let mut state = self.state.write().await;
-        // `age` is the time since the last client prompt: a later turn is not the stopped one.
+        // A turn that began after the Stop is not the stopped one.
         let Some(age) = state
             .activity
             .get(key)
-            .filter(|activity| activity.in_flight() && activity.age() > stop.elapsed())
-            .map(|activity| activity.age())
+            .filter(|activity| activity.in_flight() && activity.turn_age() > stop.elapsed())
+            .map(|activity| activity.turn_age())
         else {
             return;
         };
