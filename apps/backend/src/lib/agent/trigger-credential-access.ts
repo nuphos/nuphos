@@ -51,6 +51,18 @@ const CREDENTIAL_ARRAY_KEYS = [
   'mcpServerIds',
 ] as const satisfies readonly CredentialArrayKey[]
 
+// Not credentials: computers, and whether to act as the team.
+type OtherArrayKey = 'deviceIds' | 'teamIdentity'
+type UnlistedKey = Exclude<
+  CredentialArrayKey,
+  (typeof CREDENTIAL_ARRAY_KEYS)[number] | OtherArrayKey
+>
+
+/** Every list of credentials a selection can hold; does not compile when one is left out above. */
+export const credentialArrayKeys: [UnlistedKey] extends [never]
+  ? typeof CREDENTIAL_ARRAY_KEYS
+  : UnlistedKey = CREDENTIAL_ARRAY_KEYS
+
 export type TriggerCredentialMode = 'all' | 'selected'
 
 /** The credential binding a Trigger row carries. */

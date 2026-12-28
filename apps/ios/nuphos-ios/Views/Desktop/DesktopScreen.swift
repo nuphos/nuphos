@@ -297,7 +297,7 @@ struct DesktopScreen: View {
         switch desktop.phase {
         case .connecting:
             // A picture already on screen means the computer is coming back, not that it is new.
-            ProgressView(desktop.screenSize == .zero ? "Connecting…" : "Reconnecting…")
+            ProgressView(desktop.hasShown ? "Reconnecting…" : "Connecting…")
                 .tint(.white)
                 .foregroundStyle(.white.opacity(0.7))
         case .failed(let message):

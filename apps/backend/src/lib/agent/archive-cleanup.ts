@@ -1,4 +1,5 @@
 import { mapPool } from '@/lib/concurrency'
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { descendantSessionIds } from './db/archive'
@@ -88,7 +89,7 @@ export async function retryArchivedTaskTriggers(sessionIds?: string[]): Promise<
 /**
  * The sweep reclaims the home generations archives queued; one whose runtime is
  * offline waits. Only the sweep: two reclaims of one home at once let the second
- * find it set aside and call it gone while the first is still removing it (#4629).
+ * race over one removal (#4629).
  */
 export async function retryArchivedHomes(): Promise<void> {
   const { reclaimPendingArchiveHome } =
@@ -173,7 +174,15 @@ export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
 
   await mapPool(conversations, ARCHIVE_STOP_CONCURRENCY, async (conversation) => {
     await stopConversationTurn(conversation).catch((error: unknown) => {
-      logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
+      // A removed or unshared runtime is out of the owner's reach: expected, not ours to page on.
+      const gone = error instanceof AppError && error.code === 'runtime_not_found'
+
+      logError(
+        'agent.archive_stop_turn.failed',
+        error,
+        { session_id: conversation.sessionId },
+        gone ? 'warn' : 'error',
+      )
     })
   })
 }

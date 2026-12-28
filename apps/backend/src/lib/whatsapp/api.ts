@@ -2,6 +2,7 @@
 // by long poll (there is no webhook), replies by POST. The key goes in the
 // Authorization header only; it is never part of a URL, a log line or an error.
 import { config } from '@/config'
+import { shownText } from '@/lib/secrets/shown-text'
 
 const BASE_URL = config.byos.whatsapp.apiBaseUrl ?? 'https://api.whatsapp.com/agent/v1'
 const SEND_LIMIT = 12 // Messages per minute, per agent.
@@ -152,7 +153,7 @@ export function createWhatsAppClient(options: WhatsAppClientOptions) {
 
     /** Sends `text` to `to`, in as many messages as its length needs. */
     async sendText(to: string, text: string): Promise<void> {
-      for (const chunk of splitText(text)) {
+      for (const chunk of splitText(await shownText(text))) {
         await takeSendSlot()
         await call('/messages', {
           method: 'POST',

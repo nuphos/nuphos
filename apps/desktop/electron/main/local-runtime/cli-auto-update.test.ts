@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { newerRelease } from '../auto-update.ts'
+
 import {
   autoInstallFiles,
   checkCliUpdate,
   cliAutoUpdate,
-  newerRelease,
   readCliAutoInstall,
   runCliUpdate,
   tickCliUpdate,
@@ -64,6 +65,26 @@ test('it waits while a task runs, and updates at the first check between turns (
   assert.equal(calls.update, 1)
 })
 
+test('agent CLIs update with the same switch, unless this host is updating itself', async () => {
+  let updates = 0
+  const updateAgents = async () => {
+    updates++
+  }
+  const { value } = deps({ updateAgents })
+
+  // The host restarts on its own new release first.
+  await tickCliUpdate(value)
+  assert.equal(updates, 0)
+  await tickCliUpdate(value)
+  assert.equal(updates, 1)
+  // An unreadable Nuphos release does not hold the CLIs back.
+  await tickCliUpdate({ ...value, latest: async () => null })
+  assert.equal(updates, 2)
+  writeCliAutoInstall(value.home, { enabled: false })
+  await tickCliUpdate(value)
+  assert.equal(updates, 2)
+})
+
 test('it does nothing when switched off, current, or the release cannot be read', async () => {
   const off = deps()
 
@@ -114,6 +135,7 @@ test('only a host that updates itself reports the switch, not one in the foregro
     cliAutoUpdate(
       () => 'http://127.0.0.1:1',
       () => {},
+      undefined,
       env,
     ).wrap(() => ({}))[0]()
 
@@ -135,6 +157,7 @@ test('Update from the card installs the newest release at once, and says when th
     const [status, handle] = cliAutoUpdate(
       () => 'http://127.0.0.1:1',
       () => {},
+      undefined,
       { NUPHOS_AGENT_HOME: home, NUPHOS_CLI_VERSION: '0.22.0', NUPHOS_CLI_EXE: '/bin/nuphos' },
       {
         latest: async () => release,

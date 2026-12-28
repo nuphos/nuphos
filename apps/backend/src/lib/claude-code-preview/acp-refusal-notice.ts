@@ -9,6 +9,11 @@ export class OpenAbRpcError extends Error {
     message: string,
     readonly code?: number,
     readonly adapter?: AcpAdapterError,
+    /**
+     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes up to
+     * v0.1.123 send none: delete the text matches that back it up once they are unsupported.
+     */
+    readonly kind?: string,
   ) {
     super(message)
     this.name = 'OpenAbRpcError'
@@ -43,7 +48,7 @@ export const RUNTIME_AUTH_REQUIRED_MESSAGE =
 const ACP_WRAPPED = /^\*\*[^*\n]+\*\* \(code: (-?\d+)\)\n([\s\S]*)/u
 
 /** The adapter's own error behind the gateway's -32603, from runtime v0.1.50 on its `data`. */
-function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
+export function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
   if (error.code !== -32603) return undefined
   if (error.adapter) return error.adapter
   const wrapped = ACP_WRAPPED.exec(error.message)
@@ -56,10 +61,12 @@ export function acpErrorCode(error: OpenAbRpcError): number | undefined {
 }
 
 /**
- * The provider answered HTTP 402: no usage left (Grok Build: `usage balance exhausted`). Only
- * credits or a reset fix it, so it is a product state, not a transport failure.
+ * No usage left: the provider answered HTTP 402 (Grok Build: `usage balance exhausted`), or Grok
+ * Build's 429 for a spent free allowance. Only credits or a reset fix it, so it is a product
+ * state, not a transport failure or a passing throttle.
  */
-const PROVIDER_PAYMENT_REQUIRED = /\(status 402 Payment Required\): ?([^\n]*)/u
+const PROVIDER_USAGE_SPENT =
+  /\(status (?:402 Payment Required\)|429 Too Many Requests\): subscription:free-usage-exhausted): ?([^\n]*)/u
 
 /** Claude: -32603 `Internal error: <notice>`. Codex: bare `Internal error`, notice on a `> ` line. */
 const CLAUDE_NOTICE = /^Internal error: (?:.* automatic compaction failed: )?([^\n]*)/u
@@ -129,13 +136,6 @@ export function claudeNotice(error: unknown): string | undefined {
   return notice || (detail && isProductStateNotice(detail) ? detail : undefined)
 }
 
-/** Claude Code's notice when it names a usage limit or a sign-in failure, or undefined. */
-export function claudeProductStateNotice(error: unknown): string | undefined {
-  const notice = claudeNotice(error)
-
-  return notice && isProductStateNotice(notice) ? notice : undefined
-}
-
 /** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
 function subscriptionInactive(error: OpenAbRpcError): boolean {
   const messages = [adapterError(error)?.message, error.message]
@@ -196,7 +196,7 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   let cause = error
 
   while (!match && cause instanceof Error) {
-    match = PROVIDER_PAYMENT_REQUIRED.exec(cause.message)
+    match = PROVIDER_USAGE_SPENT.exec(cause.message)
     cause = cause.cause
   }
   if (!match) return undefined

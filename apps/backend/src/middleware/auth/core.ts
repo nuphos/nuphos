@@ -1,12 +1,15 @@
 import { ObjectId } from 'mongodb'
 
+import { canMintCredentials } from '@/lib/byos/credential-role'
 import { AppError } from '@/lib/errors'
-import { authenticateToken, getTeamMembership } from '@/lib/identity'
+import { authenticateToken, getTeamMembership, signInTime } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
-import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up'
+import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
+import { isStepUpRequest, requireRecentVerification } from '@/lib/identity/step-up'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
+import { bindingAccessPrincipals } from '@/middleware/auth/binding-access'
 
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { AuthVariables, TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth/types'
@@ -19,6 +22,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
     throw new AppError(401, 'unauthorized', 'Missing Bearer token')
   }
   const token = header.slice('Bearer '.length)
+  const signedInAt = signInTime()
 
   const result = isCliToken(token)
     ? await authenticateCliToken(token)
@@ -30,13 +34,11 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
 
   const { user } = result
   const cliToken = 'cliToken' in result ? result.cliToken : undefined
-  const limited =
-    cliToken ?? ('agentRun' in result && result.agentRun ? { kind: 'run' as const } : null)
-  const denied = limited && cliTokenDenied(limited, c.req.method, c.req.path)
+  const denied = cliToken && cliTokenDenied(cliToken, c.req.method, c.req.path)
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
-  // CLI tokens and agent runs are exempt: minting them already took a step-up.
-  if (!limited && isStepUpRoute(c.req.method, c.req.path)) {
+  // CLI tokens are exempt: minting them already took a step-up.
+  if (!cliToken && isStepUpRequest(c)) {
     await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
   }
 
@@ -64,13 +66,14 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   }
 
   c.set('userId', user.id)
+  c.set('principal', mintPrincipal(cliToken ? cliTokenKind(cliToken) : 'session', user.id))
   c.set('userEmail', user.email)
   c.set('userName', user.name)
   c.set('user', user)
   c.set('authToken', token)
+  c.set('signedInAt', signedInAt)
   if ('sessionId' in result && result.sessionId) c.set('sessionId', result.sessionId)
   if (cliToken) c.set('cliToken', cliToken)
-  if ('agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken?.teamId) return runInTokenTeamScope(cliToken.teamId, next)
   await next()
 }
@@ -94,6 +97,11 @@ export function requireTeamMember(): MiddlewareHandler<{ Variables: TeamAuthVari
     c.set('teamId', teamIdParam as VerifiedTeamId)
     c.set('teamRole', membership.role)
     c.set('team', membership.team)
+    const others = bindingAccessPrincipals(c).filter((id) => id !== userId)
+
+    if (others.length > 0) {
+      c.set('conversationMayUseShared', await canMintCredentials(teamIdParam, others))
+    }
     await next()
   }
 }

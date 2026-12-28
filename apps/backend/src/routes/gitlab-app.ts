@@ -15,11 +15,12 @@ import { finishConnectorOAuth, reboundAccess } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { gitlabPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BindingAccess, GitlabBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const gitlabAppRoutes = new Hono()
+const router = createRouter('/gitlab-app', new Hono())
 
 // The Electron deep-link target. Matches GITHUB_PROTOCOL — same scheme,
 // different hostname so the desktop can route by it.
@@ -28,7 +29,7 @@ const DESKTOP_CALLBACK = 'nuphos://gitlab-callback'
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-gitlabAppRoutes.get('/setup', async (c) => {
+router.handle('gitlabApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -232,7 +233,7 @@ type GitlabWebhookPayload = {
   event_name?: string
 }
 
-gitlabAppRoutes.post('/webhook', async (c) => {
+router.handle('gitlabApp.webhook.create', async (c) => {
   if (!config.byos.gitlab.webhookSecret) {
     throw new AppError(503, 'webhook_not_configured', 'GITLAB_WEBHOOK_SECRET is not set')
   }
@@ -262,3 +263,5 @@ gitlabAppRoutes.post('/webhook', async (c) => {
 
   return c.body(null, 204)
 })
+
+export const gitlabAppRoutes = router.mount()

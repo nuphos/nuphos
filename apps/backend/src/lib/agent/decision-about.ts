@@ -9,8 +9,8 @@ import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
 import type { Asker } from './decision-answer'
 
-/** The sender of every notice about a question's fate. */
-export const DECISION_SENDER = 'nuphos:decision'
+/** The sender origin of every notice about a question's fate. */
+export const DECISION_SENDER = { kind: 'nuphos', subkind: 'decision' } as const
 
 /**
  * Tells each conversation the question was `about` the answer, as Nuphos, so

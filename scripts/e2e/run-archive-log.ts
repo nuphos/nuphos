@@ -68,7 +68,7 @@ try {
 
     must(read.status === 200, `detail of ${id}, got ${read.text}`)
 
-    return read.body as { archiveLog?: Change[]; archivedAt?: string }
+    return read.body as { archiveLog?: Change[]; archivedAt?: string; activeRun?: unknown }
   }
   const log = async (id: string) =>
     ((await detail(id)).archiveLog ?? []).map(({ archived, source, via, agentSessionId }) => ({
@@ -114,6 +114,16 @@ try {
     async () =>
       (await answered(one, 'E2E_DELIVERY:child-one')) && answered(two, 'E2E_DELIVERY:child-two'),
   )
+  // Each Task ends without report_task, so the parent gets a notice about it and takes a turn. One
+  // still waiting when the parent is archived below would bring it back before the owner does.
+  await until('the parent to finish with both notices', async () => {
+    const notices = await messages.countDocuments({
+      sessionId: parent,
+      messageId: { $regex: `^unreported-task-(${one}|${two})-` },
+    })
+
+    return notices === 2 && !(await detail(parent)).activeRun
+  })
   await say(
     parent,
     `${call('archive_thread', { threadId: one })}\nE2E_DELIVERY:archived-one`,

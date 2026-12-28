@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
-import type { VaultStatus } from '../../types/vault.ts'
+import type { TeamKeyStatus, VaultStatus } from '../../types/vault.ts'
 
 mock.module('../../api.ts', { namedExports: { api: {} } })
-const { vaultStatusQuery } = await import('./vault.ts')
+const { teamKeyQuery, vaultStatusQuery } = await import('./vault.ts')
 
 const device = (id: string, state: 'pending' | 'enrolled') => ({
   id,
@@ -30,4 +30,18 @@ test('the status is polled while this computer waits for approval from another d
   )
   assert.equal(interval({ thisDeviceId: null, devices: others }), false)
   assert.equal(interval(undefined), false)
+})
+
+test('the team key is polled only while this computer waits for it', () => {
+  const { refetchInterval } = teamKeyQuery('t1')
+  const every = (thisRecipientId: string | null, state: 'pending' | 'approved') =>
+    (refetchInterval as (q: unknown) => number | false)({
+      state: {
+        data: { thisRecipientId, recipients: [{ id: 'me', state }] } as TeamKeyStatus,
+      },
+    })
+
+  assert.ok(every('me', 'pending'))
+  assert.equal(every('me', 'approved'), false)
+  assert.equal(every(null, 'pending'), false)
 })

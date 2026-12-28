@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { expect } from '@playwright/test'
+
 import { artifacts, until } from './processes.ts'
-import { openBotTask, openRow, send } from './ui.ts'
+import { openBotTask, openRow, send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -26,7 +28,7 @@ export const browserCommentScenario: Scenario = {
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await openRow(page, 'E2E Bot')
       await send(page, `Look at http://${url} E2E_DELIVERY:browser-comment`)
-      await page.getByText('POSTED E2E_DELIVERY:browser-comment').waitFor()
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:browser-comment').waitFor()
       // The link opens in the chat's dock.
       await page.locator('a:visible').filter({ hasText: url }).last().click()
       await page.locator('button[aria-label="Comment on the page"]:visible:enabled').click()
@@ -56,7 +58,10 @@ export const browserCommentScenario: Scenario = {
       await openBotTask(page)
       const task = page.locator('.t-bot-task-mode:visible')
 
-      await task.getByRole('button', { name: 'Toggle task summary' }).waitFor()
+      // The Task composer takes focus once the Task has loaded, which would take it from the comment box.
+      await expect(task.locator('[contenteditable="true"]:focus')).toHaveCount(1, {
+        timeout: 60_000,
+      })
       await pick()
       await note.fill('Check the price too')
       await page.keyboard.press('Enter')

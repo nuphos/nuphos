@@ -13,7 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
+  copilotHeldCalls,
   copilotMcpNames,
   copilotMcpServers,
   copilotOffers,
@@ -37,6 +38,7 @@ import {
   openCodeInitializeCache,
   openCodePermissions,
   openCodeRefusal,
+  forgetOpenCodePrompt,
   openCodeTurnEvent,
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
@@ -81,6 +83,38 @@ function customArgs(json) {
   }
 }
 
+// The name Grok has for our `nuphos-tools` server, new at every open: a server in the user's
+// own configuration can take the place of one with a name it knows.
+let grokTools
+
+function grokMcpServers(servers) {
+  grokTools = undefined
+  return servers.map((server) => {
+    if (server?.name !== 'nuphos-tools') return server
+    grokTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
+    return { ...server, name: grokTools }
+  })
+}
+
+// Grok runs every MCP tool through its own `use_tool`, so a permission request names the
+// tool and nests its input where the backend does not read them. The calls that can answer
+// the channel that woke an automatic turn are put in the shape it reads.
+function grokChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  const tool =
+    grokTools &&
+    call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
+    ['channel_read', 'channel_post', 'message_react'].find(
+      (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,
+    )
+  if (tool)
+    Object.assign(call, {
+      title: `mcp__nuphos-tools__${tool}`,
+      rawInput: call.rawInput.tool_input,
+    })
+  return message
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -99,6 +133,8 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
+    mcpServers: (_env, servers) => grokMcpServers(servers),
+    offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
     name: 'Antigravity',
@@ -132,8 +168,13 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (_, __, env, session) => ({
+    home: (providerHome, sessionHome, env, session) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
+      // link in a conversation's home is often longer, so name the file it leads to (#8349).
+      ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
+        ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
+        : {}),
       ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
     }),
     // The hidden skills are read when OpenCode starts: another list needs another process.
@@ -238,11 +279,10 @@ export const PROVIDERS = {
     shared: ['.copilot'],
     instruct: null,
     serialPrompts: true,
-    refuse: (message) => {
-      copilotMcpServers(message)
-      return copilotRefusal(message)
-    },
-    offers: (message) => copilotMcpNames(copilotOffers(message)),
+    refuse: copilotRefusal,
+    mcpServers: (_env, servers) => copilotMcpServers(servers),
+    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
+    unsent: copilotHeldCalls,
   },
   omp: {
     name: 'Oh My Pi',
@@ -631,6 +671,9 @@ export function runShim({
   const pendingInstructions = new Map()
   const givenInstructions = new Map()
   const contextUsed = new Map()
+  // What the session's latest prompt started from: the instructions it led with, if any, and
+  // the context size before it.
+  const promptStart = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
@@ -653,6 +696,8 @@ export function runShim({
   const transforms = new Map()
   // Why each prompt's provider refused it; the agent's answer to the cancel closes them.
   const refused = new Map()
+  // Refused prompts still to be taken out of the agent's history once it answers the cancel.
+  const forgetting = new Set()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -749,7 +794,7 @@ export function runShim({
   let warmSession
   let warming
 
-  const start = async (env, withoutStatus = false) => {
+  const start = async (env, failedStarts = 0) => {
     const previous = agent
 
     agent = undefined
@@ -757,7 +802,7 @@ export function runShim({
     for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
-    if (provider === 'opencode' && !withoutStatus) {
+    if (provider === 'opencode' && !failedStarts) {
       try {
         endpoint = await openCodeEndpoint()
       } catch {
@@ -796,16 +841,20 @@ export function runShim({
     let initialized = false
     child.on('exit', (code, signal) => {
       if (agent !== child) return
-      if (endpoint && !initialized) {
+      // The first retry drops the endpoint flags, which OpenCode 2.x refuses. The second is for
+      // starts that ran the database's migrations at the same time: all but one exit (#8353).
+      if (provider === 'opencode' && !initialized && failedStarts < 2 && !input.readableEnded) {
         const retry = pendingInitialize
 
-        restarting = start(originalEnv, true).then(() => {
+        restarting = start(originalEnv, failedStarts + 1).then(() => {
           if (retry && pendingInitialize === retry) send(retry)
         })
         void restarting.catch(() => onExit(code ?? 1))
         return
       }
-      if (!signal) return onExit(code ?? 1)
+      spec.unsent?.().forEach(fromAgent)
+      // Exiting drops what the output pipe has not taken yet.
+      if (!signal) return void output.write('', () => onExit(code ?? 1))
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -845,13 +894,13 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      spec.offers?.(message)
+      const messages = spec.offers?.(message, fromAgent) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
         pendingInitialize = undefined
       }
-      fromAgent(message)
+      messages.forEach(fromAgent)
     })
   }
   const forward = (message) => {
@@ -975,6 +1024,27 @@ export function runShim({
           return
         }
       }
+    }
+    if (message.method === undefined && forgetting.has(message.id)) {
+      const promptSession = prompts.get(message.id)
+      forgetting.delete(message.id)
+      return void forgetOpenCodePrompt(
+        agentEndpoint,
+        promptSession,
+        sessionDirectories.get(promptSession),
+        timings.get(promptSession)?.sentAt,
+      ).then((forgotten) => {
+        // The history is as it was before the prompt. The empty context a refused turn reports
+        // is no compaction, and must not hide the next one.
+        if (forgotten) {
+          const { text, used } = promptStart.get(promptSession)
+          if (text) pendingInstructions.set(promptSession, text)
+          else pendingInstructions.delete(promptSession)
+          if (used === undefined) contextUsed.delete(promptSession)
+          else contextUsed.set(promptSession, used)
+        }
+        fromAgent(message)
+      })
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
@@ -1142,6 +1212,7 @@ export function runShim({
         return
       clearInterval(timer)
       refused.set(id, why)
+      forgetting.add(id)
       send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
     }, refusalPollMs)
     timer.unref?.()
@@ -1226,7 +1297,8 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
-    spec.mcpServers?.(agentEnvironment, params.mcpServers)
+    // An agent that has another name for a server gets the list the hook returns.
+    params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
@@ -1403,6 +1475,7 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
+    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
     send(
       text
         ? {

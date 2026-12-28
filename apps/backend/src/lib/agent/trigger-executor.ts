@@ -9,7 +9,7 @@ import { systemSender } from './message-metadata'
 import { isRetiredTriggerShape } from './trigger-db'
 import { resolveExecutionAuthorization } from './trigger-executor-authorization'
 import { readReportedStatus, resolveMessageTemplate } from './trigger-executor-context'
-import { TRIGGER_SENDER_PREFIX, recordTriggerRan } from './trigger-missed-runs'
+import { recordTriggerRan } from './trigger-missed-runs'
 
 import type { ConversationTriggerRun, ConversationTriggerRunKind } from './conversation-trigger-run'
 import type { AgentConversation } from './db'
@@ -84,7 +84,7 @@ function triggerMetadata(trigger: AgentTrigger): MessageMetadata {
   const triggerId = trigger._id!.toHexString()
 
   return systemSender(
-    `${TRIGGER_SENDER_PREFIX}${triggerId}`,
+    { kind: 'trigger', triggerId },
     trigger.name,
     `/teams/${trigger.teamId}/triggers/${triggerId}`,
   )

@@ -31,7 +31,8 @@ MCP surface for either agent runtime, without patching another upstream bundle.
 2. Continue chatting in the source conversation while the worker runs.
 3. The worker reports its result once with `report_task`, which wakes its
    parent, the source. A thread that is not the source's child calls
-   `send_message_to_thread` with the source ID instead. The existing run claim
+   `send_message_to_thread` with the source ID instead, unless the source is
+   another Bot, which is answered with `channel_post` in the two Bots' DM. The existing run claim
    starts an idle conversation (`status: "started"`) or delivers the message to
    an active one's turn (`status: "delivered"`).
    Agent-generated input is explicitly identified as such.

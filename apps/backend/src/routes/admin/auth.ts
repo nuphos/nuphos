@@ -4,12 +4,15 @@ import { AppError } from '@/lib/errors'
 import { authenticateSession, getTeamMembership } from '@/lib/identity'
 
 import type { NuphosUser } from '@/lib/identity'
+import type { Router } from '@/routes/registry/router'
 import type { MiddlewareHandler } from 'hono'
 
 export type AdminVars = {
   adminAuthSource: 'nuphos-token'
   adminUserId?: string
 }
+
+export type AdminRouter = Router<'/admin', { Variables: AdminVars }>
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -60,10 +63,10 @@ async function authenticateCookieAdmin(
     : { status: 'missing' }
 }
 
-// Admin = member of the admin team (config.admin.teamId). Unconfigured means
-// nobody is an admin, which is the safe end of that choice.
-// Membership is cached in-memory so the check doesn't add a Mongo query to
-// every admin request; a revoked member keeps access for at most the TTL.
+// Admin = Administrator of the admin team (config.admin.teamId). Unconfigured
+// means nobody is an admin, which is the safe end of that choice.
+// The answer is cached in-memory so the check doesn't add a Mongo query to
+// every admin request; a revoked role keeps access for at most the TTL.
 const ADMIN_MEMBERSHIP_TTL_MS = 5 * 60_000
 const ADMIN_MEMBERSHIP_CACHE_MAX = 1000
 const adminMembershipCache = new Map<string, { isAdmin: boolean; expiresAt: number }>()
@@ -77,7 +80,7 @@ async function isAdminUser(userId: string): Promise<boolean> {
 
   if (!adminTeamId) return false
   const membership = await getTeamMembership(userId, adminTeamId)
-  const isAdmin = membership !== null
+  const isAdmin = membership?.role === 'ADMINISTRATOR'
 
   if (adminMembershipCache.size >= ADMIN_MEMBERSHIP_CACHE_MAX) {
     const oldest = adminMembershipCache.keys().next().value

@@ -10,6 +10,8 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { reclaimSessionHomes } from '@/lib/claude-code-preview/runtime-session-home'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
+import { restoreExternalChats } from '@/lib/slack/external-chats'
+import { startupStep } from '@/lib/startup-step'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { Filter } from 'mongodb'
@@ -27,6 +29,8 @@ export function idleConversationFilter(now: Date, idleDays: number): Filter<Agen
 
   return {
     archivedAt: { $exists: false },
+    // A Slack or Telegram record stays for as long as it is connected.
+    external: { $exists: false },
     lastActiveAt: { $lt: cutoff },
     $and: [
       { $or: [{ avatar: { $exists: false } }, { messageCount: 0 }] },
@@ -102,6 +106,7 @@ async function botChats(filter: Filter<AgentConversation>, botFilter = {}) {
             userId: 1,
             teamId: 1,
             kind: 1,
+            external: 1,
             group: 1,
             agentSessionIds: 1,
             participantIds: 1,
@@ -183,6 +188,13 @@ function schedule(delayMs: number) {
 export const conversationAutoArchive = {
   init(): void {
     stopped = false
+    // Not awaited: it scans every conversation, which a busy MongoDB makes slow.
+    void startupStep('stranded_bot_chats', restoreStrandedBotChats).catch((err: unknown) => {
+      logError('backend.migration.bot_chats_restore_failed', err)
+    })
+    void startupStep('external_chats', restoreExternalChats).catch((err: unknown) => {
+      logError('backend.migration.external_chats_restore_failed', err)
+    })
     schedule(RETRY_DELAY_MS)
     logEvent('info', 'backend.conversation_auto_archive.ready', {
       idle_days: config.agent.autoArchiveIdleDays,

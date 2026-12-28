@@ -9,12 +9,16 @@ import {
 import { noteAdoptedTriggerTurn, takeAdoptedTriggerTurn } from './runtime-handoff-store'
 import { endAutonomousTranscriptAfterLoss } from './session-reattach'
 
+import type { ClaudeCodeAutonomousUpdate } from './autonomous-session-observer'
 import type { OpenAbSessionUpdate } from './openab-acp-client'
 import type { OpenAbPermissionHandler } from './openab-acp-session'
 import type { TeamSession } from './team-openab-runtime'
 import type { ConversationPreviewAttachment } from '@/lib/agent/db/shared'
 
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+
+import { parseToolUpdate } from './preview-agent-update'
 
 let attachment: ConversationPreviewAttachment | null = null
 
@@ -222,7 +226,7 @@ describe('autonomous Claude session observation', () => {
   })
 
   test('runtime idle cannot be overridden by late tools, including missing terminal updates', async () => {
-    const seen: OpenAbSessionUpdate[] = []
+    const seen: ClaudeCodeAutonomousUpdate['update'][] = []
 
     setClaudeCodeAutonomousUpdateHandler((event) => {
       seen.push(event.update)
@@ -249,7 +253,7 @@ describe('autonomous Claude session observation', () => {
   })
 
   test('a Codex turn starts only on runtime active, even before any content', async () => {
-    const seen: OpenAbSessionUpdate[] = []
+    const seen: ClaudeCodeAutonomousUpdate['update'][] = []
 
     setClaudeCodeAutonomousUpdateHandler((event) => {
       seen.push(event.update)
@@ -571,5 +575,134 @@ test('each closed autonomous segment logs the frame that closed it', async () =>
     ])
   } finally {
     log.mockRestore()
+  }
+})
+
+test('preserves live terminal stream state when a session is observed again during capability lookup', async () => {
+  const key = `ghp_${'A1b2C3d4E5f6'.repeat(3)}`
+  const plaintextCaps = {
+    encrypted: false,
+    plaintextTurns: true,
+    serverTitles: true,
+    pushPreviews: true,
+    channelBridges: true,
+    auditSearch: true,
+    memory: true,
+    cloudSearch: true,
+    liveVoice: 'available' as const,
+  }
+  const seen: ClaudeCodeAutonomousUpdate[] = []
+
+  setClaudeCodeAutonomousUpdateHandler((event) => {
+    seen.push(event)
+  })
+
+  const deferred = () => {
+    let resolve!: (value: typeof plaintextCaps) => void
+    const promise = new Promise<typeof plaintextCaps>((res) => {
+      resolve = res
+    })
+
+    return { promise, resolve }
+  }
+
+  let nextLookup = deferred()
+  const capsSpy = spyOn(teamEncryption, 'teamCapabilities').mockImplementation(
+    () => nextLookup.promise,
+  )
+
+  try {
+    // Case 1: prefix arrives after first lookup; session is re-observed; output-less update arrives
+    // during second lookup; remainder arrives once the second lookup completes.
+    const harness = sessionHarness('codex')
+
+    nextLookup.resolve(plaintextCaps)
+    await nextLookup.promise
+    await Bun.sleep(0)
+
+    harness.emit({ kind: 'status', status: 'active' })
+    harness.emit({
+      kind: 'agent',
+      update: parseToolUpdate('call-reobs-1', {
+        _meta: { terminal_output: { data: `x ${key.slice(0, 12)}` } },
+      }),
+    })
+
+    nextLookup = deferred()
+    observeAutonomousUpdates(harness.session)
+    harness.emit({ kind: 'status', status: 'active' })
+    harness.emit({
+      kind: 'agent',
+      update: parseToolUpdate('call-reobs-1', { status: 'in_progress' }),
+    })
+
+    nextLookup.resolve(plaintextCaps)
+    await nextLookup.promise
+    await Bun.sleep(0)
+
+    harness.emit({
+      kind: 'agent',
+      update: parseToolUpdate('call-reobs-1', {
+        _meta: { terminal_output: { data: `${key.slice(12)} y\n` } },
+      }),
+    })
+    await Bun.sleep(0)
+
+    const out1 = seen
+      .flatMap((e) =>
+        e.update.kind === 'agent' && e.update.update.kind === 'tool'
+          ? [e.update.update.terminalOutput?.data ?? '']
+          : [],
+      )
+      .join('')
+
+    expect(out1).toBe('x [REDACTED:github-token] y\n')
+    expect(out1).not.toContain(key.slice(12))
+
+    // Case 2: prefix itself arrives while capability lookup is still pending, remainder after.
+    seen.length = 0
+    nextLookup = deferred()
+    observeAutonomousUpdates(harness.session)
+    harness.emit({ kind: 'status', status: 'active' })
+    harness.emit({
+      kind: 'agent',
+      update: parseToolUpdate('call-reobs-2', {
+        _meta: { terminal_output: { data: `x ${key.slice(0, 12)}` } },
+      }),
+    })
+    await Bun.sleep(0)
+    expect(
+      seen.some(
+        (e) =>
+          e.update.kind === 'agent' &&
+          e.update.update.kind === 'tool' &&
+          Boolean(e.update.update.terminalOutput),
+      ),
+    ).toBe(false)
+
+    nextLookup.resolve(plaintextCaps)
+    await nextLookup.promise
+    await Bun.sleep(0)
+
+    harness.emit({
+      kind: 'agent',
+      update: parseToolUpdate('call-reobs-2', {
+        _meta: { terminal_output: { data: `${key.slice(12)} y\n` } },
+      }),
+    })
+    await Bun.sleep(0)
+
+    const out2 = seen
+      .flatMap((e) =>
+        e.update.kind === 'agent' && e.update.update.kind === 'tool'
+          ? [e.update.update.terminalOutput?.data ?? '']
+          : [],
+      )
+      .join('')
+
+    expect(out2).not.toContain(key.slice(12))
+    expect(out2).not.toContain(key)
+  } finally {
+    capsSpy.mockRestore()
   }
 })

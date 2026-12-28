@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import {
   NOTION_VERSION,
@@ -23,11 +23,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { NotionIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { NotionIntegrationBinding } from '@/models'
 
-export const notionIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/notion-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Notion binds with a static internal-integration token (Settings & members →
 // Connections → Develop or manage integrations → New integration → Internal
@@ -50,7 +54,7 @@ export function publicView(binding: NotionIntegrationBinding) {
   }
 }
 
-notionIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.notionIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -62,8 +66,8 @@ notionIntegrationsRoutes.get('/', async (c) => {
   })
 })
 
-notionIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.notionIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -120,12 +124,20 @@ notionIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: NotionIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/notion-integrations/:integrationId',
+  new Hono<{ Variables: NotionIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireNotionIntegration())
-registerBindingAccessRoutes(integrationScoped, 'notionIntegrations', (c) => c.get('notionBinding'))
+integrationRouter.use(requireNotionIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.notionIntegrations.access.list', put: 'teams.notionIntegrations.access.put' },
+  'notionIntegrations',
+  (c) => c.get('notionBinding'),
+)
 
-integrationScoped.get('/', (c) => {
+integrationRouter.handle('teams.notionIntegrations.get', (c) => {
   const binding = c.get('notionBinding')
 
   return c.json({
@@ -135,8 +147,8 @@ integrationScoped.get('/', (c) => {
   })
 })
 
-integrationScoped.delete(
-  '/',
+integrationRouter.handle(
+  'teams.notionIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('notionAccess'),
   async (c) => {
@@ -157,21 +169,27 @@ integrationScoped.delete(
 // api.notion.com directly. Gated by the per-binding member allow-list. Unlike
 // Secureframe (read-only server-side proxy), Notion is a full read/write surface
 // the agent drives itself, so it needs the raw token.
-integrationScoped.get('/credentials', requireNotionMemberAccess(), (c) => {
-  const binding = c.get('notionBinding')
-  const accessToken = tokenFromBinding(binding)
+integrationRouter.handle(
+  'teams.notionIntegrations.credentials.list',
+  requireNotionMemberAccess(),
+  (c) => {
+    const binding = c.get('notionBinding')
+    const accessToken = tokenFromBinding(binding)
 
-  // A reusable bearer token over GET must never be cached by intermediaries.
-  c.header('Cache-Control', 'no-store, private')
-  c.header('Pragma', 'no-cache')
+    // A reusable bearer token over GET must never be cached by intermediaries.
+    c.header('Cache-Control', 'no-store, private')
+    c.header('Pragma', 'no-cache')
 
-  return c.json({
-    bindingId: binding.id.toHexString(),
-    workspaceName: binding.workspaceName,
-    accessToken,
-    notionVersion: NOTION_VERSION,
-    authType: 'notion_bearer',
-  })
-})
+    return c.json({
+      bindingId: binding.id.toHexString(),
+      workspaceName: binding.workspaceName,
+      accessToken,
+      notionVersion: NOTION_VERSION,
+      authType: 'notion_bearer',
+    })
+  },
+)
 
-notionIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const notionIntegrationsRoutes = router.mount()

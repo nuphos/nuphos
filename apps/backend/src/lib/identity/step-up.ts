@@ -1,8 +1,13 @@
+import { matchedRoutes } from 'hono/route'
 import { ObjectId } from 'mongodb'
 
+import { routes } from '@/generated/route-registry'
 import { AppError } from '@/lib/errors'
 import { isMfaEnabled } from '@/lib/identity/mfa'
 import { userSessions } from '@/lib/identity/sessions'
+
+import type { RouteArea } from '@/routes/registry/types'
+import type { Context } from 'hono'
 
 /**
  * Step-up re-authentication. A session counts as recently verified for
@@ -15,68 +20,109 @@ import { userSessions } from '@/lib/identity/sessions'
  */
 const WINDOW_MS = 10 * 60 * 1000
 
-/** Where a tool or cloud credential is bound to a team. */
-const CONNECTORS = [
-  'aliyun-accounts',
-  'asana-accounts',
-  'aws-accounts',
-  'azure-accounts',
-  'betterstack-integrations',
-  'cloudflare-accounts',
-  'gcp-projects',
-  'github-installations',
-  'gitlab-bindings',
-  'google-oauth-client',
-  'grafana-instances',
-  'hetzner-accounts',
-  'huawei-accounts',
-  'instabox-accounts',
-  'jira-sites',
-  'linear-workspaces',
-  'linode-accounts',
-  'mcp-servers',
-  'notion-integrations',
-  'onprem-clusters',
-  'plaud-accounts',
-  'posthog-integrations',
-  'resend-integrations',
-  'secureframe-integrations',
-  'sentry-accounts',
-  'sonarqube-integrations',
-  'tailscale-clients',
-  'tencent-accounts',
-  'trello-integrations',
-  'upstash-accounts',
-  'figma-integrations',
-  'supabase-integrations',
-  'vercel-integrations',
-  'canva-integrations',
-  'uptime-kuma-instances',
-  'vanta-integrations',
-  'volcengine-accounts',
-  'zeabur-providers',
-].join('|')
-
-/** The sensitive actions: what a stolen session should not be able to do alone. */
-const STEP_UP: [RegExp, RegExp][] = [
+/**
+ * The sensitive actions: each needs a recent check, not only a signed-in session.
+ * Named by route, so a renamed or removed route does not compile here.
+ */
+const STEP_UP_ROUTES = [
   // Connecting or changing a credential, including starting its OAuth flow.
-  // `test` only tries a connection and binds nothing.
-  [/^(POST|PUT|PATCH)$/, new RegExp(`^/teams/[^/]+/(${CONNECTORS})(/(?!test/?$)[^/]+)?/?$`)],
-  [/^POST$/, /^\/teams\/[^/]+\/connector-oauth\/[^/]+\/complete\/?$/],
-  [/^POST$/, /^\/personal-credentials\/[^/]+\/(start|complete)\/?$/],
+  'teams.aliyunAccounts.create',
+  'teams.asanaAccounts.startOauth.create',
+  'teams.awsAccounts.create',
+  'teams.azureAccounts.create',
+  'teams.betterstackIntegrations.create',
+  'teams.betterstackIntegrations.update',
+  'teams.canvaIntegrations.startOauth.create',
+  'teams.cloudflareAccounts.create',
+  'teams.cloudflareAccounts.r2.s3Credentials.put',
+  'teams.cloudflareAccounts.startOauth.create',
+  'teams.connectorOauth.complete.create',
+  'teams.discordInstallations.startOauth.create',
+  'teams.figmaIntegrations.startOauth.create',
+  'teams.gcpProjects.create',
+  'teams.githubInstallations.create',
+  'teams.gitlabBindings.startOauth.create',
+  'teams.googleOauthClient.put',
+  'teams.grafanaInstances.create',
+  'teams.hetznerAccounts.create',
+  'teams.huaweiAccounts.create',
+  'teams.instaboxAccounts.create',
+  'teams.instaboxAccounts.key.put',
+  'teams.jiraSites.startOauth.create',
+  'teams.larkInstallations.put',
+  'teams.linearWorkspaces.startOauth.create',
+  'teams.linodeAccounts.create',
+  'teams.mcpServers.create',
+  'teams.mcpServers.oauth.start.create',
+  'teams.mcpServers.update',
+  'teams.monidIntegrations.create',
+  'teams.notionIntegrations.create',
+  'teams.onpremClusters.create',
+  'teams.onpremClusters.kubeconfig.put',
+  'teams.onpremClusters.rotateToken.create',
+  'teams.plaudAccounts.startOauth.create',
+  'teams.posthogIntegrations.startOauth.create',
+  'teams.resendIntegrations.create',
+  'teams.secureframeIntegrations.create',
+  'teams.sentryAccounts.startOauth.create',
+  'teams.slackInstallations.startOauth.create',
+  'teams.sonarqubeIntegrations.create',
+  'teams.supabaseIntegrations.startOauth.create',
+  'teams.tailscaleClients.create',
+  'teams.tailscaleClients.sandboxAccess.put',
+  'teams.telegram.put',
+  'teams.tencentAccounts.create',
+  'teams.trelloIntegrations.startOauth.create',
+  'teams.upstashAccounts.create',
+  'teams.uptimeKumaInstances.create',
+  'teams.uptimeKumaInstances.update',
+  'teams.vantaIntegrations.create',
+  'teams.vercelIntegrations.startOauth.create',
+  'teams.volcengineAccounts.create',
+  'teams.zeaburProviders.create',
+  'personalCredentials.complete.create',
+  'personalCredentials.start.create',
+  'whatsapp.put',
   // Minting a credential for a terminal, a device or an agent.
-  [/^POST$/, /^\/auth\/cli-tokens\/?$/],
-  [/^POST$/, /^\/auth\/device\/approve\/?$/],
-  [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
+  'agent.devices.joinTokens.create',
+  'auth.cliTokens.create',
+  'auth.device.approve.create',
+  // Letting someone else, or another device, in.
+  'teams.allowedEmailDomains.put',
+  'teams.invitations.create',
+  'teams.vault.teamKey.recipients.approve.create',
+  'teams.vault.teamKey.recovery.put',
+  'vault.devices.approve.create',
   // The team and the account themselves.
-  [/^DELETE$/, /^\/teams\/[^/]+\/?$/],
-  [/^PATCH$/, /^\/teams\/[^/]+\/members\/[^/]+\/?$/],
-  [/^POST$/, /^\/teams\/[^/]+\/transfer-ownership\/?$/],
-  [/^POST$/, /^\/auth\/account-deletion\/?$/],
-]
+  'auth.accountDeletion.create',
+  'teams.delete',
+  'teams.members.update',
+  'teams.transferOwnership.create',
+] as const satisfies readonly (keyof typeof routes)[]
 
-export function isStepUpRoute(method: string, path: string): boolean {
-  return STEP_UP.some(([m, p]) => m.test(method) && p.test(path))
+const asking: ReadonlySet<string> = new Set(STEP_UP_ROUTES)
+
+/** Whether each route asks, by every method and path it is served at. */
+const byEndpoint = new Map<string, boolean>(
+  Object.entries(routes as RouteArea).flatMap(([id, { method, path, aliases = [] }]) =>
+    [path, ...aliases].map((served): [string, boolean] => [
+      `${method.toUpperCase()} ${served}`,
+      asking.has(id),
+    ]),
+  ),
+)
+
+/** Whether the route this request reaches asks for a recent check. */
+export function isStepUpRequest(c: Context): boolean {
+  // In serving order, so the first known route is the one that answers. The
+  // middleware before it is matched too and has no entry.
+  for (const { path } of matchedRoutes(c)) {
+    const asks = byEndpoint.get(`${c.req.method} ${path}`) ?? byEndpoint.get(`ALL ${path}`)
+
+    if (asks !== undefined) return asks
+  }
+
+  return false
 }
 
 export async function requireRecentVerification(
@@ -103,6 +149,18 @@ export async function requireRecentVerification(
     mfa ? 'Enter a code from your authenticator app to continue.' : 'Sign in again to continue.',
     { method: mfa ? 'mfa' : 'sign_in' },
   )
+}
+
+/** The same rule for a page that asks for the code itself instead of answering an error. */
+export async function isRecentlyVerified(userId: string, sessionId: string | undefined) {
+  try {
+    await requireRecentVerification(userId, sessionId)
+
+    return true
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'reauth_required') return false
+    throw error
+  }
 }
 
 export async function markVerified(sessionId: string): Promise<void> {

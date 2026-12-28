@@ -127,6 +127,8 @@ struct ComputerSoftwareSheet: View {
     @ViewBuilder private func caption(_ row: ComputerUpdate.Row) -> some View {
         if row.updating, online, let latest = row.latest {
             Text("Installing \(latest)…").foregroundStyle(Theme.link)
+        } else if online, let current = row.unnamed {
+            Text(verbatim: "\(current) · \(String(localized: "Couldn't update"))").foregroundStyle(Theme.attention)
         } else if row.error != nil {
             Text("Couldn't update").foregroundStyle(Theme.attention)
         } else if row.newer, let current = row.current, let latest = row.latest {
@@ -181,9 +183,15 @@ struct ComputerSoftwareSheet: View {
                                      text: String(localized: "\(cli) Tasks on \(label) wait until it is back. Other Tasks are not interrupted.")))
         }
         if let failed = rows.first(where: { $0.error != nil }) {
-            let cli = name(failed.id)
-            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "Couldn't update \(cli)"),
-                                     text: String(localized: "\(cli) is still \(failed.current ?? "—"). Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")))
+            let cli = name(failed.id), current = failed.current ?? "—"
+            // The computer's own words come first, as it sent them; trying again may not be what fixes it (#8193).
+            // They can already say which version it is still on, so the line after them does not; when they don't, its row does.
+            let text = if let reason = failed.error, !reason.isEmpty {
+                reason + "\n" + String(localized: "Other CLIs, Nuphos and Tasks on other CLIs were not affected.")
+            } else {
+                String(localized: "\(cli) is still \(current). Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.")
+            }
+            return AnyView(StateLine(icon: .image("lucide-triangle-alert", Theme.attention), title: String(localized: "Couldn't update \(cli)"), text: text))
         }
         if let updated, let row = rows.first(where: { $0.id == updated }) {
             let cli = name(updated)

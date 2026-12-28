@@ -106,7 +106,7 @@ internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesSt
 
 /**
  * A computer's software on its header, once its host reported it: Update while anything is outdated,
- * Updating… while it runs, a chevron otherwise. As iOS's Runtimes page draws it.
+ * Updating… while it runs, a chevron otherwise and while the computer is offline. As iOS's Runtimes page draws it.
  */
 @Composable
 internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean, restarting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -117,7 +117,7 @@ internal fun ComputerSoftwareChip(update: ComputerUpdate.Update, online: Boolean
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.software_updating))
         }
-        ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
+        online && ComputerUpdate.outdated(update) -> TextButton(onClick = onClick, modifier = modifier,
             colors = ButtonDefaults.textButtonColors(contentColor = IosColor.link)) {
             Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -156,7 +156,11 @@ internal fun ComputerSoftwareSheet(
     var updated by remember { mutableStateOf<String?>(null) }
     /** A computer away reports nothing, so its last read can still say installing (#8080). */
     val online = device?.running == true
-    val rows = update?.let(ComputerUpdate::rows).orEmpty().map { if (online) it else it.copy(updating = false) }
+    val rows = update?.let(ComputerUpdate::rows).orEmpty().map {
+        // A CLI's Update sent and not answered yet shows as underway.
+        val sent = it.id == requesting && it.id != ComputerUpdate.RUNTIME
+        it.copy(updating = online && (it.updating || sent))
+    }
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
@@ -203,7 +207,7 @@ internal fun ComputerSoftwareSheet(
                 Column {
                     rows.forEachIndexed { index, row ->
                         if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = IosColor.separator)
-                        SoftwareRow(row, name(row.id), updated == row.id) {
+                        SoftwareRow(row, name(row.id), online, updated == row.id) {
                             when {
                                 row.updating -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 restarting && row.id == ComputerUpdate.RUNTIME -> SoftwareButton(stringResource(R.string.software_updating), row.id, enabled = false) {}
@@ -219,14 +223,21 @@ internal fun ComputerSoftwareSheet(
             }
             val failed = rows.firstOrNull { it.error != null }
             val done = updated?.let { id -> rows.firstOrNull { it.id == id } }
+            val underway = rows.firstOrNull { it.updating }
             when {
                 restarting -> SoftwareState(null, stringResource(R.string.software_restarting_nuphos), stringResource(R.string.software_restarting_nuphos_body, label))
                 !online -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.agent_computer_offline),
                     stringResource(R.string.shell_desktop_unreachable))
-                running != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(running.id)),
-                    stringResource(R.string.software_restarting_cli_body, name(running.id), label))
-                failed != null -> SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
-                    stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
+                    stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
+                failed != null -> {
+                    // The computer's own words, as it sent them. They can already say which version it is still on,
+                    // so the line after them does not; when they don't, its row does.
+                    val reason = failed.error.orEmpty()
+                    SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
+                        if (reason.isNotBlank()) "$reason\n${stringResource(R.string.software_failed_reason_body)}"
+                        else stringResource(R.string.software_failed_body, name(failed.id), failed.current ?: "—"))
+                }
                 done != null -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success, stringResource(R.string.software_cli_updated, name(done.id)),
                     stringResource(R.string.software_cli_updated_body, name(done.id), done.current ?: "—"))
                 update != null && outdated.isEmpty() -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success,
@@ -268,8 +279,16 @@ internal fun ComputerSoftwareSheet(
     }
 }
 
+/** The version a failed update left it on, when the computer's reason does not name it. Without a reason, the line under the rows names it. */
+private val ComputerUpdate.Row.unnamed: String?
+    get() = current?.takeIf { it.isNotEmpty() && !error.isNullOrBlank() && !namesVersion(it, error) }
+
+/** Whether [text] names this very [version]: 1.2 is not named by 1.2.3, nor 1.2.3 by 1.2.3-beta.1. */
+private fun namesVersion(version: String, text: String): Boolean =
+    Regex("""(?<![0-9A-Za-z.+-])v?""" + Regex.escape(version) + """(?![0-9A-Za-z+-]|\.[0-9A-Za-z])""").containsMatchIn(text)
+
 @Composable
-private fun SoftwareRow(row: ComputerUpdate.Row, name: String, justUpdated: Boolean, trailing: @Composable () -> Unit) {
+private fun SoftwareRow(row: ComputerUpdate.Row, name: String, online: Boolean, justUpdated: Boolean, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("software-${row.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
@@ -284,7 +303,7 @@ private fun SoftwareRow(row: ComputerUpdate.Row, name: String, justUpdated: Bool
                 val caption = MaterialTheme.typography.bodyMedium
                 when {
                     row.updating && row.latest != null -> Text(stringResource(R.string.software_installing, row.latest), style = caption, color = IosColor.link)
-                    row.error != null -> Text(stringResource(R.string.software_couldnt_update), style = caption, color = IosColor.attention)
+                    row.error != null -> Text(listOfNotNull(row.unnamed.takeIf { online }, stringResource(R.string.software_couldnt_update)).joinToString(" · "), style = caption, color = IosColor.attention)
                     row.newer && row.current != null && row.latest != null -> {
                         val heading = MaterialTheme.colorScheme.onSurface
                         Text(buildAnnotatedString {

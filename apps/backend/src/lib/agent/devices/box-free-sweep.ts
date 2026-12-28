@@ -26,6 +26,9 @@ import { isRunning } from './box-vcpu'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { agentDevices } from './store'
 
+import type { LocalRuntimePresence } from './local-runtime/presence'
+import type { LocalRuntimeStatus } from './local-runtime/protocol'
+
 const SWEEP_MS = 60_000
 const DELETE_SWEEP_MS = 3_600_000
 /** How long the sweep keeps starting deletions under a team's start lease, which lasts 60s. */
@@ -42,9 +45,9 @@ export type FreeSweepDeps = {
   /** Of these teams, the ones whose plan sets their own limit. */
   subscribed: (teamIds: string[]) => Promise<Set<string>>
   monthVcpuHours: typeof monthVcpuHours
-  usedAt: (userId: string, deviceId: string) => Promise<number | undefined>
+  presence: (userId: string, deviceId: string) => Promise<LocalRuntimePresence | null>
   /** Whether one of the Box's agents is mid-turn. */
-  busy: (teamId: string, userId: string, deviceId: string) => Promise<boolean>
+  busy: (teamId: string, box: RunningBox, status: LocalRuntimeStatus) => Promise<boolean>
   pause: (userId: string, deviceId: string) => Promise<unknown>
   noteUsage: (teamId: string) => void
 }
@@ -56,6 +59,12 @@ export async function runningBoxes(): Promise<RunningBox[]> {
       ? [{ teamId: metadata.teamId, userId: metadata.createdBy, deviceId: metadata.deviceId }]
       : [],
   )
+}
+
+export async function hostBusy(teamId: string, box: RunningBox, status: LocalRuntimeStatus) {
+  for (const id of hostAgents(box, status)) if (await agentBusy(teamId, id, box.userId)) return true
+
+  return false
 }
 
 async function subscribedTeams(teamIds: string[]): Promise<Set<string>> {
@@ -76,15 +85,8 @@ const defaultDeps: FreeSweepDeps = {
   running: runningBoxes,
   subscribed: subscribedTeams,
   monthVcpuHours,
-  usedAt: async (userId, deviceId) => (await runtimePresenceStore().get(userId, deviceId))?.usedAt,
-  busy: async (teamId, userId, deviceId) => {
-    const status = (await runtimePresenceStore().get(userId, deviceId))?.status
-
-    for (const id of status ? hostAgents({ userId, deviceId }, status) : [])
-      if (await agentBusy(teamId, id, userId)) return true
-
-    return false
-  },
+  presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
+  busy: hostBusy,
   pause: pauseBox,
   noteUsage: noteBoxUsage,
 }
@@ -103,12 +105,14 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
     deps.noteUsage(teamId)
     const spent = (await deps.monthVcpuHours(teamId, nowMs)) >= allowance.vcpuHours
 
-    for (const { userId, deviceId } of boxes) {
-      // A Box whose host has not connected has no use recorded; the hours still bound it.
-      const usedAt = spent ? undefined : await deps.usedAt(userId, deviceId)
+    for (const box of boxes) {
+      const { userId, deviceId } = box
+      // One read for both: a second one that failed would leave no agents to ask.
+      const { status, usedAt } = (spent ? null : await deps.presence(userId, deviceId)) ?? {}
 
+      // A Box whose host has not connected has no use recorded; the hours still bound it.
       if (!spent && (usedAt === undefined || nowMs - usedAt < IDLE_PAUSE_MS)) continue
-      if (!spent && (await deps.busy(teamId, userId, deviceId))) continue
+      if (status && (await deps.busy(teamId, box, status))) continue
       try {
         await deps.pause(userId, deviceId)
         logEvent('info', 'agent.box.free_paused', {

@@ -6,11 +6,12 @@ import { sealers } from '@/lib/byos/secrets'
 import { logError } from '@/lib/observability'
 import { handleTelegramUpdate } from '@/lib/telegram/inbound'
 import { getTelegramBotById } from '@/lib/telegram/installations'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TgUpdate } from '@/lib/telegram/inbound'
 
 // Telegram's webhook: public, so the secret header is the only proof it is Telegram.
-export const telegramRoutes = new Hono()
+const router = createRouter('/telegram', new Hono())
 
 function sameSecret(got: string | undefined, want: string): boolean {
   const a = Buffer.from(got ?? '')
@@ -19,7 +20,7 @@ function sameSecret(got: string | undefined, want: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-telegramRoutes.post('/webhook/:botId', async (c) => {
+router.handle('telegram.webhook.create', async (c) => {
   const bot = await getTelegramBotById(c.req.param('botId'))
 
   // An unknown bot and a wrong secret look alike, so ids cannot be probed.
@@ -47,3 +48,5 @@ telegramRoutes.post('/webhook/:botId', async (c) => {
 
   return c.body(null, 200)
 })
+
+export const telegramRoutes = router.mount()

@@ -1,4 +1,4 @@
-import { setSessionBypass } from '@/lib/agent/auto-mode/store'
+import { setFullAccess } from '@/lib/agent/auto-mode/store'
 import {
   discordAgentThreads,
   discordChannelMappings,
@@ -7,12 +7,13 @@ import {
 } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
+import { mintPrincipal, requirePerson } from '@/lib/identity/principal'
 import { logEvent } from '@/lib/observability'
 
 import type { DiscordCommandInteraction } from './channel-command'
 
 const defaultDependencies = {
-  setSessionBypass,
+  setFullAccess,
   discordAgentThreads,
   discordChannelMappings,
   discordInstallations,
@@ -27,7 +28,7 @@ export async function handleDiscordModeCommand(
   dependencies: DiscordModeDependencies = defaultDependencies,
 ): Promise<string | null> {
   const {
-    setSessionBypass,
+    setFullAccess,
     discordAgentThreads,
     discordChannelMappings,
     discordInstallations,
@@ -68,8 +69,14 @@ export async function handleDiscordModeCommand(
     return 'Link your Discord account to this Nuphos team first.'
   }
   // Permission grants are actor scoped: nobody can disarm a teammate's gate.
+  let owners: boolean
+
   try {
-    await setSessionBypass(thread.sessionId, mapping.nuphosUserId, command === 'full-access')
+    owners = await setFullAccess(
+      { sessionId: thread.sessionId, ownerUserId: thread.agentUserId },
+      requirePerson(mintPrincipal('chat', mapping.nuphosUserId)),
+      command === 'full-access',
+    )
   } catch (error) {
     // A Task under a Bot follows the Bot's mode; the refusal says where to change it.
     if (error instanceof AppError) return error.message
@@ -83,6 +90,7 @@ export async function handleDiscordModeCommand(
     discord_user_id: discordUserId,
     nuphos_user_id: mapping.nuphosUserId,
     mode: command,
+    by_owner: owners,
   })
 
   return command === 'full-access'

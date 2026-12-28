@@ -77,145 +77,177 @@ export function BotImportDialog({
       setResult(true)
     })
 
-  return (
-    <Modal open title={t('Import from Grok Bot')} width={680} onClose={onClose}>
-      <div className="space-y-5 p-5 text-sm text-primary">
-        <p className="text-secondary">
-          {t(
-            'Bring your Bots, shared chats and working context into Nuphos. Review everything before creating anything.',
-          )}
-        </p>
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
+  const bots = preview?.manifest.bots ?? []
+  const selectedCount = botKeys.length + chatKeys.length
+  const incomplete = preview?.items.some(
+    (item) =>
+      item.state !== 'applied' && (item.kind === 'bot' ? botKeys : chatKeys).includes(item.key),
+  )
+  let actions = (
+    <Button disabled={busy || runtime.blocked} onClick={() => void choose()}>
+      {busy ? t('Reading export…') : t('Choose ZIP…')}
+    </Button>
+  )
+
+  if (preview && !result)
+    actions = (
+      <>
+        <Menu>
+          <MenuTrigger
+            aria-label={t('More actions')}
+            disabled={busy}
+            render={<Button variant="ghost" size="icon-sm" className="mr-auto" />}
           >
-            <div className="min-w-0 flex-1">
-              <p className="text-status-danger">{error}</p>
-            </div>
-            {readFailed && (
-              <Button
-                variant="secondary"
-                disabled={busy || runtime.blocked}
-                onClick={() => void choose()}
-              >
-                {t('Try again')}
-              </Button>
-            )}
-          </div>
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem
+              onClick={() => {
+                setPreview(null)
+                setTarget(null)
+              }}
+            >
+              {t('Choose another file')}
+            </MenuItem>
+            <MenuItem onClick={() => void choose(true)}>{t('Create another copy…')}</MenuItem>
+          </MenuContent>
+        </Menu>
+        <Button disabled={busy || selectedCount === 0} onClick={() => void apply()}>
+          {busy ? t('Importing…') : t('Import {n}', { n: selectedCount })}
+        </Button>
+      </>
+    )
+  else if (preview)
+    actions = (
+      <>
+        {incomplete && (
+          <Button
+            variant="secondary"
+            disabled={busy || preview.running}
+            onClick={() => void apply()}
+          >
+            {t('Retry')}
+          </Button>
         )}
+        <Button onClick={onClose}>{t('Done')}</Button>
+      </>
+    )
+
+  return (
+    <Modal
+      open
+      title={t('Import from Grok Bot')}
+      width={560}
+      onClose={onClose}
+      footer={
+        <div className="space-y-3 border-t border-line-control px-5 py-4 text-sm">
+          {/* Pinned with the actions, so a failure shows wherever the list is scrolled. */}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-status-danger">{error}</p>
+              </div>
+              {readFailed && (
+                <Button
+                  variant="secondary"
+                  disabled={busy || runtime.blocked}
+                  onClick={() => void choose()}
+                >
+                  {t('Try again')}
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">{actions}</div>
+        </div>
+      }
+    >
+      <div className="space-y-4 p-5 text-sm text-primary">
         {!preview && (
-          <BotImportGuide
-            busy={busy}
-            blocked={runtime.blocked}
-            runtime={runtime.card}
-            server={server}
-            onSave={() => void run(() => api.agentSaveGrokExportSkill())}
-            onChoose={() => void choose()}
-          />
+          <>
+            <BotImportGuide
+              busy={busy}
+              onSave={() => void run(() => api.agentSaveGrokExportSkill())}
+            />
+            {runtime.card}
+            <p className="text-xs text-tertiary">
+              {t(
+                "Uploads to {server}. The preview expires after 30 minutes. Sign-ins, connector access and full chat history don't transfer.",
+                { server },
+              )}
+            </p>
+          </>
         )}
         {preview && !result && (
           <>
-            <div className="rounded-lg border border-line-control p-3">
-              <p className="font-medium">{t('Review before importing')}</p>
-              <p className="text-xs text-tertiary">
-                {t(
-                  'Previously completed items are kept. Retry finishes incomplete items; creating another copy is a separate choice.',
-                )}
-              </p>
-            </div>
             {runtime.card}
-            <div className="max-h-[45vh] space-y-3 overflow-y-auto">
-              {preview.manifest.bots.map((bot) => (
+            <div className="divide-y divide-line-control">
+              {bots.map((bot) => (
                 <SetupReview
                   key={bot.key}
+                  preview={preview}
                   setup={bot}
+                  kind="bot"
+                  summary={[
+                    bot.skills.length === 1
+                      ? t('1 skill')
+                      : bot.skills.length && t('{count} skills', { count: bot.skills.length }),
+                    bot.memories.length === 1
+                      ? t('1 memory')
+                      : bot.memories.length &&
+                        t('{count} memories', { count: bot.memories.length }),
+                    bot.files.length === 1
+                      ? t('1 file')
+                      : bot.files.length && t('{count} files', { count: bot.files.length }),
+                  ]}
                   selected={botKeys.includes(bot.key)}
                   onSelect={(checked) =>
                     setBotKeys((keys) =>
                       checked ? [...keys, bot.key] : keys.filter((key) => key !== bot.key),
                     )
                   }
-                >
-                  {preview.avatars?.[bot.key] && (
-                    <img
-                      src={preview.avatars[bot.key]}
-                      width={48}
-                      height={48}
-                      alt={bot.name}
-                      className="rounded-full"
-                    />
-                  )}
-                  <p className="text-secondary">
-                    {[
-                      bot.skills.length === 1
-                        ? t('1 skill')
-                        : bot.skills.length && t('{count} skills', { count: bot.skills.length }),
-                      bot.memories.length === 1
-                        ? t('1 memory')
-                        : bot.memories.length &&
-                          t('{count} memories', { count: bot.memories.length }),
-                      bot.files.length === 1
-                        ? t('1 file')
-                        : bot.files.length && t('{count} files', { count: bot.files.length }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || t('Instructions only')}
-                  </p>
-                  {bot.skills.length > 0 && (
-                    <p className="text-xs text-tertiary">
-                      {t(
-                        'Skills are added to your personal library under imported names; they do not replace team skills.',
-                      )}
-                    </p>
-                  )}
-                  {bot.files.length > 0 && (
-                    <p className="text-xs text-tertiary">
-                      {t(
-                        'Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.',
-                      )}
-                    </p>
-                  )}
-                </SetupReview>
+                />
               ))}
-              {preview.manifest.chats.map((chat) => (
-                <SetupReview
-                  key={chat.key}
-                  setup={chat}
-                  selected={chatKeys.includes(chat.key)}
-                  onSelect={(checked) =>
-                    setChatKeys((keys) =>
-                      checked ? [...keys, chat.key] : keys.filter((key) => key !== chat.key),
-                    )
-                  }
-                >
-                  <p className="text-secondary">
-                    {t('Shared chat')} ·{' '}
-                    {chat.members
-                      .map(
-                        (key) => preview.manifest.bots.find((bot) => bot.key === key)?.name ?? key,
+              {preview.manifest.chats.map((chat) => {
+                const name = (key: string) => bots.find((bot) => bot.key === key)?.name ?? key
+
+                return (
+                  <SetupReview
+                    key={chat.key}
+                    preview={preview}
+                    setup={chat}
+                    kind="chat"
+                    summary={[
+                      t('Shared chat'),
+                      chat.members.map(name).join(', '),
+                      chat.lead ? `${t('Lead')}: ${name(chat.lead)}` : false,
+                    ]}
+                    selected={chatKeys.includes(chat.key)}
+                    onSelect={(checked) =>
+                      setChatKeys((keys) =>
+                        checked ? [...keys, chat.key] : keys.filter((key) => key !== chat.key),
                       )
-                      .join(', ')}
-                  </p>
-                  {chat.lead && (
-                    <p className="text-secondary">
-                      {t('Lead')}:{' '}
-                      {preview.manifest.bots.find((bot) => bot.key === chat.lead)?.name}
-                    </p>
-                  )}
-                </SetupReview>
-              ))}
+                    }
+                  />
+                )
+              })}
             </div>
-            {[...preview.manifest.bots, ...preview.manifest.chats].some(
-              (setup) => setup.schedules.length > 0,
-            ) && (
-              <div className="flex items-start gap-3 rounded-lg border border-line-control p-3">
+            {bots.some((bot) => bot.skills.length > 0 || bot.files.length > 0) && (
+              <p className="text-xs text-tertiary">
+                {t(
+                  'Skills go to your personal library and files to a new folder. Nothing is replaced.',
+                )}
+              </p>
+            )}
+            {[...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
+              <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{t('Turn on schedules')}</p>
-                  <p className="text-secondary">
-                    {t(
-                      'Schedules marked active in this preview can run on their own. Left off, they are created disabled.',
-                    )}
+                  <p className="text-xs text-secondary">
+                    {t('Active schedules run on their own. Off: all are created disabled.')}
                   </p>
                 </div>
                 <Switch
@@ -226,36 +258,6 @@ export function BotImportDialog({
                 />
               </div>
             )}
-            <div className="flex items-center justify-end gap-2">
-              <Menu>
-                <MenuTrigger
-                  aria-label={t('More actions')}
-                  disabled={busy}
-                  render={<Button variant="ghost" size="icon-sm" />}
-                >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
-                </MenuTrigger>
-                <MenuContent>
-                  <MenuItem
-                    onClick={() => {
-                      setPreview(null)
-                      setTarget(null)
-                    }}
-                  >
-                    {t('Choose another file')}
-                  </MenuItem>
-                  <MenuItem onClick={() => void choose(true)}>{t('Create another copy…')}</MenuItem>
-                </MenuContent>
-              </Menu>
-              <Button
-                disabled={busy || botKeys.length + chatKeys.length === 0}
-                onClick={() => void apply()}
-              >
-                {busy
-                  ? t('Importing…')
-                  : t('Import {n} selected', { n: botKeys.length + chatKeys.length })}
-              </Button>
-            </div>
           </>
         )}
         {preview && result && (
@@ -268,12 +270,10 @@ export function BotImportDialog({
                 if (target) setPreview(await api.agentGetBotImportStatus(target, preview.id))
               })
             }
-            onRetry={() => void apply()}
             onOpen={(id) => {
               onClose()
               onOpen(id)
             }}
-            onDone={onClose}
           />
         )}
       </div>

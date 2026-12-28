@@ -61,6 +61,8 @@ export type PersonalCredential = {
    * the Google grant. Such a credential has no tokens of its own.
    */
   composioAccountId?: string
+  /** New with each sign-in to an account the provider does not identify; see `accountKeyOf`. */
+  signInId?: string
   encryptedAccessToken?: EncryptedSecret
   encryptedRefreshToken: EncryptedSecret | null
   accessTokenExpiresAt: Date | null

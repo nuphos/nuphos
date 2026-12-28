@@ -27,6 +27,7 @@ import { sessionConfigPickSchema } from '@/lib/claude-code-preview/session-confi
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerBrowserTabRoutes } from './browser-tabs'
 import { registerRuntimeDesktopRoutes } from './runtime-desktop'
@@ -39,10 +40,12 @@ import type { Context, Hono } from 'hono'
 const updateBodySchema = z.object({ target: z.enum(UPDATE_TARGETS).default('all') })
 
 export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
   registerRuntimeFileRoutes(teamScoped)
   registerRuntimeDesktopRoutes(teamScoped)
   registerBrowserTabRoutes(teamScoped)
-  teamScoped.get('/runtime-terminal/:sessionId', async (c) => {
+  router.handle('teams.runtimeTerminal.get', async (c) => {
     const target = await runtimeTerminalTarget(
       c.get('teamId'),
       c.get('userId'),
@@ -58,13 +61,13 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     )
   })
 
-  teamScoped.get('/agent-runtimes', async (c) => {
+  router.handle('teams.agentRuntimes.list', async (c) => {
     const teamId = c.get('teamId')
 
     return c.json({ runtimes: await listRuntimeInstances(teamId, c.get('userId')) })
   })
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/models',
+  router.handle(
+    'teams.agentRuntimes.models.list',
     zv('query', z.object({ model: z.string().trim().min(1).max(500).optional() })),
     async (c) =>
       c.json(
@@ -77,8 +80,8 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
       ),
   )
   // A conversation that has not started yet picks from the runtime's own choices.
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/model-config',
+  router.handle(
+    'teams.agentRuntimes.modelConfig.list',
     zv('query', sessionConfigPickSchema),
     async (c) => {
       const { options, reason } = await offeredSessionConfig(
@@ -90,8 +93,8 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
       return c.json({ status: 'dormant', options, ...(reason ? { reason } : {}) })
     },
   )
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/metrics',
+  router.handle(
+    'teams.agentRuntimes.metrics.list',
     zv('query', z.object({ hours: z.coerce.number().int().min(1).max(168).default(1) })),
     async (c) => {
       // With the actor, so a Box's agents are found as well.
@@ -113,7 +116,7 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
   registerRuntimeQuotaRoutes(teamScoped)
-  teamScoped.get('/agent-runtimes/:runtimeId/status', async (c) => {
+  router.handle('teams.agentRuntimes.status.list', async (c) => {
     const instance = await requireRuntimeInstance(
       c.get('teamId'),
       c.req.param('runtimeId'),
@@ -133,7 +136,7 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     return c.json(await runtimeStatusWithUpdate(c.get('teamId'), c.get('userId'), instance))
   })
   // Whoever manages the computer may; requestComputerUpdate checks.
-  teamScoped.post('/agent-runtimes/:runtimeId/update', async (c) => {
+  router.handle('teams.agentRuntimes.update.create', async (c) => {
     // With the actor, so agents on a computer (local runtimes) are found as well.
     const instance = await requireRuntimeInstance(
       c.get('teamId'),
@@ -151,20 +154,20 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
   })
 
   // Registering a runtime by address is gone: a runtime joins as a computer.
-  for (const path of [
-    '/agent-runtimes/external',
-    '/agent-runtimes/pair',
-    '/claude-code-runtimes',
-    '/codex-runtimes',
-  ])
-    teamScoped.post(path, requireTeamRole('ADMINISTRATOR'), () => {
+  for (const id of [
+    'teams.agentRuntimes.external.create',
+    'teams.agentRuntimes.pair.create',
+    'teams.claudeCodeRuntimes.create',
+    'teams.codexRuntimes.create',
+  ] as const)
+    router.handle(id, requireTeamRole('ADMINISTRATOR'), () => {
       throw new AppError(
         410,
         'runtime_registration_removed',
         'Connecting a runtime by address is no longer supported. Join it as a computer instead: create a token with `nuphos-admin join-token`, then start the runtime with `nuphos agent --join`.',
       )
     })
-  teamScoped.post('/agent-runtimes', requireTeamRole('ADMINISTRATOR'), () => {
+  router.handle('teams.agentRuntimes.create', requireTeamRole('ADMINISTRATOR'), () => {
     throw new AppError(
       410,
       'managed_runtime_retired',

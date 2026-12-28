@@ -35,9 +35,8 @@ tools. Nuphos uses it in two directions:
 </Steps>
 
 You'll know it worked when `/mcp` lists **nuphos** as connected. Claude Code
-keeps you signed in after that, until your account is signed out everywhere,
-for example when you reset your password. Then run `/mcp` and authenticate
-again.
+keeps you signed in after that. If it asks you to sign in again, run `/mcp` and
+authenticate again.
 
 Now try it. Ask Claude Code something like *"Ask Nuphos why the staging deploy
 is failing."* It starts a Task in your team, waits for the answer and shows it
@@ -86,6 +85,19 @@ Authorization: Bearer <your Nuphos token>
 Keep the token in your client's settings, never in a prompt or a repository.
 See [agent tokens](/developers/cli#agent-tokens) for how to create one.
 
+## Sign an app out
+
+An app you connected by signing in has its own sign-in. It isn't on your
+**Signed-in devices** list, and signing out a device, or all other devices,
+doesn't disconnect it. To sign it out, run one of these on the computer where
+the app runs. This clears the sign-in stored on that computer.
+
+- Claude Code: `claude mcp logout nuphos`, in the folder where you added the server
+- Codex: `codex mcp logout nuphos`
+
+In another MCP client, use the client's own sign-out. If your client sends a
+Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-revoke).
+
 ## What your AI tool can do
 
 Everything your AI tool does through Nuphos happens as you:
@@ -95,6 +107,9 @@ Everything your AI tool does through Nuphos happens as you:
   It can't reach anything you can't reach in the app.
 - A new Task may use all your connectors except
   [Resend](/connectors/resend), which sends email and is off until you turn it on.
+- A new Task started with an [agent token](/developers/cli#agent-tokens) also
+  starts without your computers and custom MCP servers. Turn them on in the
+  Task if it needs them.
 - Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
   the Task's [permission mode](/security/auto-mode) applies to every command,
   the same as in the app.
@@ -111,7 +126,7 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | --- | --- |
 | `nuphos_list_teams` | Lists your teams and their `team_id`. Call this first. |
 | `nuphos_list_runtimes` | Lists the [runtimes](/runtimes/overview) you can start a Task on in a team, and whether each is available now. |
-| `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events (`session.started`, `session.turn.completed`, `session.turn.failed`, `session.input_required`, `task.reported`) to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. |
+| `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events (`session.started`, `session.turn.completed`, `session.turn.failed`, `session.input_required`, `task.reported`) to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. A Bot's agent token can answer questions, but not approval or credential cards. |
 | `nuphos_check` | Shows where a Task stands: `running`, `waiting_for_input`, `completed` with the answer, or `failed`, plus any questions or approvals waiting for you. `from_index` returns part of its history. |
 | `nuphos_events` | Streams the running turn: text, reasoning and tool calls after a `cursor`. |
 | `nuphos_files` | Lists files a Task published, such as screenshots, recordings and logs, with short-lived download links. |
@@ -126,6 +141,9 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | `nuphos_update_credentials` | Replaces the set of connectors a Task may use. |
 | `nuphos_capabilities` | Shows what the team's runtime and Nuphos can do. |
 | `nuphos_webhooks` | Lists, creates, changes, deletes or tests team webhooks. Admins only. |
+
+In an end-to-end encrypted team, Nuphos refuses a prompt sent with
+`nuphos_ask`, because MCP clients don't encrypt it.
 
 To follow a long Task without waiting on one request:
 
@@ -170,9 +188,15 @@ call its tools.
       Register `https://api.nuphos.ai/personal-credentials/custom-mcp/callback`
       as the redirect URI with the provider that issues the Client ID.
 
+    Choosing **Browser sign-in** shows this **Redirect URL** with a copy button,
+    and every member can copy it from the connector's details. Some servers only
+    accept sign-in from listed redirect URLs. If yours does, add it to the
+    server's allowed list.
+
     Some providers only accept sign-in clients they have approved. Sign-in then
-    reports that the server did not register Nuphos: use a Client ID from the
-    provider, or **Static headers** with an API token.
+    reports that the server did not register Nuphos: ask its admin to allow the
+    **Redirect URL**, use a Client ID from the provider, or use **Static
+    headers** with an API token.
   </Step>
   <Step title="Save">
     Click **Save**.
@@ -190,7 +214,11 @@ or **Browser sign-in** (there is no stdio transport):
 
 - **Static headers (Admins only).** Shared across Admin Tasks. Only Admins can
   see or select static-header servers; an Admin's Task with **All** selected in
-  its **Credentials** picker can use them right away.
+  its **Credentials** picker can use them right away. Both the person who sends
+  the message and the owner of the conversation must be Admins. This is checked
+  each time the server is used; if either is not an Admin, the agent cannot use
+  the server. You may not see a notice, so if its tools are missing or refused,
+  check both people's roles.
 - **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
   URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
   Registration, with optional **Advanced** Client ID, Client secret, and
@@ -211,8 +239,12 @@ A legacy HTTP+SSE endpoint, often ending in `/sse`, doesn't work: use the
 server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use
 `https://` with no query string, and the server name must start with a letter or
 digit using only letters, digits, hyphens and underscores (up to 64 characters),
-so it cannot contain spaces. `nuphos-tools` and `nuphos-credentials` are
-reserved. Desktop says so under the **Name** field.
+so it cannot contain spaces. `nuphos`, `nuphos-tools`, `nuphos-credentials` and
+similar names, such as `nuphos_tools` or `nuphos-tools-2`, are reserved.
+Desktop says so under the **Name** field. Existing servers with those names can
+still be edited without renaming them. If the name is `nuphos-tools`,
+`nuphos-credentials` or either followed by an underscore, such as
+`nuphos-tools_x`, conversations leave the server out until you rename it.
 
 ## Self-hosted Nuphos
 

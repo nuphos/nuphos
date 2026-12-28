@@ -40,6 +40,8 @@ export type QueueableChat = {
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
+  /** An agent's request sends it. */
+  byAgent?: boolean
   /** Its Box is offline and resuming: the message waits in the queue for it. */
   runtimeOffline?: boolean
 }
@@ -132,6 +134,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
       streamId: args.streamId,

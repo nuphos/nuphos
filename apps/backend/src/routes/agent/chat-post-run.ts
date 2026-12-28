@@ -30,6 +30,7 @@ import { persistAcceptedConversationTurn } from './transcript'
 import { restoreArchivedSession } from './turn-unarchive'
 
 import type { SlackMirrorPayload } from './chat-slack-bound'
+import type { RequestedAccess } from './credential-requested'
 import type { AgentRunFrameSink } from './run-registry'
 import type { AgentChatBody, AgentRun, InternalChatCtx } from './types'
 import type { AgentCredentialAccess } from '@/lib/agent/db'
@@ -47,13 +48,12 @@ export type SlackBoundTurn = {
   mirror: SlackMirrorPayload | null
 }
 
-type AcceptedTurn = {
+type AcceptedTurn = RequestedAccess & {
   body: AgentChatBody
   teamId: string | undefined
   messages: UIMessage[]
   firstMessage: string
   locale: string
-  credentialAccess: AgentCredentialAccess | undefined
   chatRuntime: ConversationChatRuntime
 }
 
@@ -67,6 +67,7 @@ export function persistAppTurn(userId: string, turn: AcceptedTurn) {
     firstMessage: turn.firstMessage,
     locale: turn.locale,
     credentialAccess: turn.credentialAccess,
+    initialCredentialAccess: turn.initialCredentialAccess,
     source: 'app',
     agentRuntime: turn.chatRuntime.runtime,
     runtimeId: turn.chatRuntime.runtimeId,

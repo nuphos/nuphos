@@ -123,11 +123,11 @@ async function remindUnreported(agent: AgentConversation, message: WokeMessage, 
     },
     agent,
     `Your last turn ended without sending anything to the agent whose message woke it (threadId ${sender}): your turn's own text is never shown to that agent. ` +
-      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread. ' +
-      'If it was a report, an answer or an acknowledgement, end the turn without sending.',
+      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread, or with channel_post in your Bot DM when it is another Bot. ' +
+      'If you already sent it, or it was a report, an answer or an acknowledgement, end the turn without sending.',
     RESOURCE_SOURCE,
     systemSender(
-      `${THREAD_REMINDER_PREFIX}${sender}:${message.id}`,
+      { kind: 'nuphos', subkind: `thread-reminder:${sender}:${message.id}` },
       'Nuphos',
       `/teams/${teamId}/agent/${sender}`,
     ),
@@ -175,7 +175,7 @@ async function notifyParentUnreported(
     `Delegated Task ${child.sessionId} (${child.title}) finished without a recorded report_task report even after a reminder. ` +
       `Inspect its transcript with read_conversation (session_id: "${child.sessionId}") to see its result or error before taking next steps.`,
     RESOURCE_SOURCE,
-    systemSender('nuphos', 'Nuphos', `/teams/${parent.teamId}/agent/${child.sessionId}`),
+    systemSender({ kind: 'nuphos' }, 'Nuphos', `/teams/${parent.teamId}/agent/${child.sessionId}`),
   )
 
   run.catch((error: unknown) => {

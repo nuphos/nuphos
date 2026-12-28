@@ -1,5 +1,6 @@
 import type { CAPABILITIES } from './capabilities'
 import type { RouteIdFormat } from './route-ids'
+import type { ApiOperation } from '@/lib/api'
 import type { ParamKeys } from 'hono/types'
 
 export type RouteMethod = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'all'
@@ -11,6 +12,8 @@ export type RouteDef = {
   readonly path: RoutePath
   /** Other paths that serve the same handler under the same policy (legacy aliases, second mounts). */
   readonly aliases?: readonly RoutePath[]
+  /** Present when the route is in the OpenAPI document; the route id is its operation id. */
+  readonly openapi?: ApiOperation
 }
 
 export type RouteArea = Readonly<Record<RouteIdFormat, RouteDef>>

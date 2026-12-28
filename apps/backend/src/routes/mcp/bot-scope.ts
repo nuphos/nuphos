@@ -1,6 +1,7 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { getTeamMembership } from '@/lib/identity'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { toolError } from '@/lib/mcp/protocol'
 
 import type { AgentConversation } from '@/lib/agent/db'
@@ -38,21 +39,19 @@ export async function botIsLive(botSessionId: string, userId: string, teamId?: s
 export const inBotScope = (botSessionId: string, session?: { parentSessionId?: string } | null) =>
   !session || session.parentSessionId === botSessionId
 
-/** An agent acting for its person: a run, or an agent token not bound to a Bot (see `botTools`). */
-export const actsForPerson = (ctx: McpCallContext) =>
-  Boolean(ctx.agentRun) ||
-  (ctx.cliToken?.principal.kind === 'agent' && !ctx.cliToken.principal.botSessionId)
+export const FULL_ACCESS_REFUSED = 'Only its person changes Full Access, not a task or agent token.'
+
+/** An agent acting for its person: an agent token not bound to a Bot (see `botTools`). */
+export const actsForPerson = (ctx: Pick<McpCallContext, 'cliToken'>) =>
+  isAgentCredential(ctx.cliToken?.principal) && !ctx.cliToken?.principal.botSessionId
 
 /**
  * As over REST, such an agent answers none of its person's questions or tool
- * approvals and leaves Full Access and a session's credentials to them, also on
- * a session it starts; the rest it does as they would.
+ * approvals and leaves a session's credentials to them, as each tool does Full
+ * Access (`FULL_ACCESS_REFUSED`); the rest it does as they would.
  */
 export function agentTools(tools: Record<string, ToolHandler>): Record<string, ToolHandler> {
-  const { nuphos_ask: ask, nuphos_update_session: update } = tools as Record<
-    'nuphos_ask' | 'nuphos_update_session',
-    ToolHandler
-  >
+  const { nuphos_ask: ask } = tools as Record<'nuphos_ask', ToolHandler>
 
   return {
     ...tools,
@@ -61,15 +60,9 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
         return toolError(
           'A task or agent token cannot answer its person’s questions or tool approvals.',
         )
-      if (args.full_access === true)
-        return toolError('Only its person changes Full Access, not a task or agent token.')
 
       return ask(args)
     },
-    nuphos_update_session: async (args) =>
-      typeof args.full_access === 'boolean'
-        ? toolError('Only its person changes Full Access, not a task or agent token.')
-        : update(args),
     nuphos_update_credentials: async () =>
       toolError('Only its person changes a session’s credentials, not a task or agent token.'),
   }
@@ -79,7 +72,7 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
 const mayAnswer = (session: AgentConversation | null, requestId: string) => {
   const request = session?.inputRequests?.find((candidate) => candidate.id === requestId)
 
-  return Boolean(request && request.category !== 'credential')
+  return Boolean(request && request.category !== 'credential' && request.category !== 'approval')
 }
 
 export function botTools(tools: Record<string, ToolHandler>, botSessionId: string) {

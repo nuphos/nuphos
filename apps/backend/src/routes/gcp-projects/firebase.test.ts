@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
-import { firebaseRoutes } from './firebase'
+import { handleFirebaseRoutes } from './firebase'
 
 import type { GcpProjectVariables } from '@/middleware/auth'
 
 import { errorHandler } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 test('permission-admin bindings cannot use either Firebase route', async () => {
   const app = new Hono<{ Variables: GcpProjectVariables }>()
@@ -15,7 +16,16 @@ test('permission-admin bindings cannot use either Firebase route', async () => {
     c.set('gcpBinding', { purpose: 'permission-admin' } as never)
     await next()
   })
-  app.route('/firebase', firebaseRoutes)
+  const firebase = createRouter(
+    '/teams/:teamId/gcp-projects/:projectId/firebase',
+    new Hono<{ Variables: GcpProjectVariables }>(),
+  )
+
+  handleFirebaseRoutes(firebase, {
+    project: 'teams.gcpFirebase.project',
+    apps: 'teams.gcpFirebase.apps',
+  })
+  app.route('/firebase', firebase.mount())
   for (const path of ['/firebase/project', '/firebase/apps']) {
     const response = await app.request(path)
 
