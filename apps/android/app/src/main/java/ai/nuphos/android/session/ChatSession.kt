@@ -241,6 +241,8 @@ class ChatSession(
     private var pendingUserMessage: ChatMessage? = null
     private var retryUserMessage: ChatMessage? = null
     private var retrySubmission: ComposerSubmission? = null
+    /** The run the pending message was sent with: only its own output says the server took the message. */
+    private var submissionStreamId: String? = null
     private var submissionAccepted = false
     var runtimeRecoveryRequired by mutableStateOf(false)
         private set
@@ -692,6 +694,15 @@ class ChatSession(
         return true
     }
 
+    /**
+     * The server took the message, so the same words sent again are a new message with a new id.
+     * An unclear failure keeps the id, or the message could be stored twice.
+     */
+    private fun forgetRetry() {
+        retrySubmission = null
+        retryUserMessage = null
+    }
+
     fun clearRejectedSubmission() { rejectedSubmission = null }
 
     /** Retry only dispatches a new turn: while one is live it would queue the text and leave the bubble behind. */
@@ -744,7 +755,9 @@ class ChatSession(
         scrollToLatestRevision += 1
         syncTranscriptNow()
         if (!hasAiAccess) return
-        startTurn(TurnOptions(streamId = newId(), resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
+        val streamId = newId()
+        submissionStreamId = streamId
+        startTurn(TurnOptions(streamId = streamId, resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
     }
 
     /** iOS `ApprovalDecision`: a call is approved once or denied. */
@@ -937,6 +950,7 @@ class ChatSession(
                     TurnResult.Queued -> {
                         queuedSends += 1
                         submissionAccepted = true // HTTP 202 transfers ownership even without an SSE frame.
+                        forgetRetry()
                         pendingUserMessage?.let { pending -> messages = messages.filterNot { it.id == pending.id } }
                         releaseAcceptedAttachmentCopies()
                         pendingSubmission = null
@@ -1250,6 +1264,7 @@ class ChatSession(
         val idle = detail.activeRun == null && (!isNative || detail.runtimeState?.get("actions")?.get("send")?.boolValue == true)
         if (canonicalReply && idle) {
             submissionAccepted = true
+            forgetRetry()
             releaseAcceptedAttachmentCopies()
             pendingSubmission = null
             runtimeRecoveryRequired = false
@@ -1446,6 +1461,7 @@ class ChatSession(
                             paused = Paused(frame["reason"]?.stringValue ?: "other", frame["detail"])
                         }
                         autoResumeAttempts = 0
+                        if (pendingSubmission != null && options.streamId == submissionStreamId) forgetRetry()
                         handle(frame, type, assistantIndex, reducer).also {
                             assistantIndex = it.first
                             reducer = it.second
