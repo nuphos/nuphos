@@ -173,6 +173,41 @@ for (const [page, method] of [
     }
   })
 
+test('a silent CLI whose own child keeps its stdout open still ends at the time limit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-codebuddy-login-'))
+  const cli = join(dir, 'codebuddy')
+  const pidFile = join(dir, 'child.pid')
+  await writeFile(
+    cli,
+    `#!/bin/sh
+sleep 30 &
+echo $! > "${pidFile}"
+echo '{"jsonrpc":"2.0","id":1,"result":{}}'
+exec sleep 30
+`,
+  )
+  await chmod(cli, 0o755)
+  // In a process of its own, to see that it also exits.
+  const login = `import { runCodeBuddyLogin } from ${JSON.stringify(new URL('../image/codebuddy-login.mjs', import.meta.url).href)}
+await runCodeBuddyLogin({ lines: ['external'].values(), executable: ${JSON.stringify(cli)}, pageTimeout: 1_000 })
+  .catch((error) => console.log(error.reason))`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', login], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  let output = ''
+  child.stdout.on('data', (data) => (output += data))
+  const late = setTimeout(() => child.kill('SIGKILL'), 10_000)
+  try {
+    const [exit] = await once(child, 'close')
+    assert.match(output, /codebuddy_no_page_external/u)
+    assert.equal(exit, 0)
+  } finally {
+    clearTimeout(late)
+    process.kill(Number(await readFile(pidFile, 'utf8')), 'SIGKILL')
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('no CLI starts without one of the offered choices, or once cancelled', async () => {
   const executable = join(tmpdir(), 'nuphos-codebuddy-must-not-start')
   const emit = () => {}

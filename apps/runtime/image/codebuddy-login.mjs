@@ -91,8 +91,7 @@ export async function runCodeBuddyLogin({
   })
   const send = (id, method, params) =>
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
-  const stop = () => child.kill('SIGKILL')
-  const waiting = setTimeout(stop, pageTimeout)
+  let waiting
   let asked = false
   let announced = false
   const signedIn = new Promise((resolve) => {
@@ -116,17 +115,23 @@ export async function runCodeBuddyLogin({
       }
       if (reply.id === 2) resolve(!reply.error)
     })
-    child.once('error', () => resolve(false))
-    child.once('close', () => resolve(false))
+    const fail = () => resolve(false)
+
+    child.once('error', fail)
+    child.once('close', fail)
+    // Not left to `close`, which also waits for any process the CLI started that still
+    // holds its stdout.
+    waiting = setTimeout(fail, pageTimeout)
+    signal?.addEventListener('abort', fail, { once: true })
   })
 
-  signal?.addEventListener('abort', stop, { once: true })
   child.stdin.on('error', () => {})
   send(1, 'initialize', { protocolVersion: 1, clientCapabilities: {} })
   const ok = await signedIn
 
   clearTimeout(waiting)
-  stop()
+  child.kill('SIGKILL')
+  child.stdout.destroy()
   // Refused or silent before there was a page: the CLI could not reach the site it asks.
   // The reason names the choice, so the app can name the site to check.
   if (!ok && asked && !announced && !signal?.aborted)
