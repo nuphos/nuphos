@@ -1,4 +1,4 @@
-import { openConversation, sealText } from '../vault/conversation.ts'
+import { openConversation, sealText, sealTitle } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -25,7 +25,7 @@ export async function createChannel(
 ): Promise<{ sessionId: string }> {
   return callJson('POST', `/agent/channels${teamQuery(teamId)}`, {
     ...(group ? { group } : {}),
-    ...(title ? { title } : {}),
+    ...(title ? { title: await sealTitle(teamId, title) } : {}),
   })
 }
 
@@ -51,7 +51,10 @@ export async function createBot(
   teamId: string,
   bot: NewBot = {},
 ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }> {
-  return callJson('POST', `/agent/bots${teamQuery(teamId)}`, bot)
+  return callJson('POST', `/agent/bots${teamQuery(teamId)}`, {
+    ...bot,
+    ...(bot.title ? { title: await sealTitle(teamId, bot.title) } : {}),
+  })
 }
 
 /** "Make this a Bot": the Task gets its face and is asked to name itself. */

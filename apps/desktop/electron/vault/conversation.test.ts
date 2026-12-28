@@ -3,7 +3,7 @@ import { beforeEach, mock, test } from 'node:test'
 
 import { buildAtlasError } from '../atlas/error.ts'
 
-import { UNREADABLE, sealField } from './envelope.ts'
+import { UNREADABLE, sealField, sealName } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -47,7 +47,7 @@ mock.module('./team.ts', {
   },
 })
 
-const { inOrder, openConversation, sealMessages, sealText, sealTranscript } =
+const { inOrder, openConversation, openNames, sealMessages, sealText, sealTitle, sealTranscript } =
   await import('./conversation.ts')
 
 const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
@@ -205,6 +205,59 @@ test('streamed envelopes open as one text, and a title opens as a title', async 
     lastMessage: { text: 'Hello, world' },
     note: 'plain words',
   })
+})
+
+test('a name is sealed the same way everywhere, and opens wherever it is quoted', async () => {
+  const name = await sealTitle(TEAM, 'Release "notes"')
+
+  assert.match(name, /^sealed-for:name:e2e1\.1\.[\w-]+$/)
+  assert.equal(await sealTitle(PLAIN_TEAM, 'Release notes'), 'Release notes')
+  assert.equal(await sealTitle(undefined, 'Release notes'), 'Release notes')
+  assert.equal(await sealTitle(TEAM, ''), '')
+  assert.deepEqual(
+    await openConversation(TEAM, SESSION, { title: name, sender: { displayName: name } }),
+    { title: 'Release "notes"', sender: { displayName: 'Release "notes"' } },
+  )
+})
+
+test('a name in a sentence reads as it was typed, and one in JSON stays inside its quotes', async () => {
+  const name = sealName(held.get(1) as Buffer, 1, TEAM, 'The "blue" \\ <team>')
+
+  assert.deepEqual(
+    await openNames(TEAM, { line: `${name} (a Task) changed effort`, json: `{"title":"${name}"}` }),
+    {
+      line: 'The "blue" \\ <team> (a Task) changed effort',
+      json: String.raw`{"title":"The \"blue\" \\ &lt;team>"}`,
+    },
+  )
+})
+
+test('a list opens its names and leaves the text of its conversations sealed', async () => {
+  const name = sealName(held.get(1) as Buffer, 1, TEAM, 'Release notes')
+  const text = sealed('hello')
+  const post = `sealed-for:chat-1:${text}`
+
+  assert.deepEqual(await openNames(TEAM, [{ title: name, text, post, plain: 'New chat' }]), [
+    { title: 'Release notes', text, post, plain: 'New chat' },
+  ])
+  holdsKey = false
+  account.abort()
+  account = new AbortController()
+  assert.deepEqual(await openNames(TEAM, { title: name }), {
+    title: `${UNREADABLE} This device does not hold the team key yet.`,
+  })
+})
+
+test('an upload carries its title sealed, cut as the backend cuts one in words', async () => {
+  const title = async (words: string, team = TEAM) =>
+    (await sealTranscript(team, SESSION, { title: words, messages: turn })).title
+  const opened = async (words: string) =>
+    ((await openNames(TEAM, { title: await title(words) })) as { title: string }).title
+
+  assert.equal(await opened('Release notes'), 'Release notes')
+  assert.equal(await opened('字'.repeat(130)), '字'.repeat(120))
+  assert.equal(await title('Release notes', PLAIN_TEAM), 'Release notes')
+  assert.equal(await title(`${UNREADABLE} This device does not hold the team key yet.`), '')
 })
 
 test('a steer with files opens its envelope and keeps their names', async () => {

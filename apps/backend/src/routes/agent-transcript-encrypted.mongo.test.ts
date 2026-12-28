@@ -24,7 +24,7 @@ let token = ''
 app.route('/agent', agent)
 app.onError(errorHandler)
 
-const upload = (teamId: ObjectId, parts: object[]) => {
+const upload = (teamId: ObjectId, parts: object[], title = '') => {
   const sessionId = crypto.randomUUID()
   const send = app.request(
     `/agent/conversations/${sessionId}/transcript?teamId=${teamId.toHexString()}`,
@@ -32,7 +32,7 @@ const upload = (teamId: ObjectId, parts: object[]) => {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        title: '',
+        title,
         agentRuntime: 'claude-code',
         import: true,
         messages: [{ id: 'imported-0', role: 'user', parts }],
@@ -45,6 +45,7 @@ const upload = (teamId: ObjectId, parts: object[]) => {
     stored: await agentMessages().countDocuments({ sessionId }),
     parts: (await agentMessages().findOne({ sessionId }))?.parts,
     conversation: await agentConversations().countDocuments({ sessionId }),
+    title: (await agentConversations().findOne({ sessionId }))?.title,
   }))
 }
 
@@ -124,6 +125,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
       stored: 0,
       conversation: 0,
     })
+  })
+
+  test('keeps a sealed title whole, and drops one in words', async () => {
+    const sealed = `sealed-for:name:e2e1.1.${'c2VhbGVk'.repeat(40)}`
+    const parts = [{ type: 'text', text: SEALED }]
+
+    expect(await upload(ENCRYPTED, parts, sealed)).toMatchObject({ status: 200, title: sealed })
+    expect(await upload(ENCRYPTED, parts, 'Fictional')).toMatchObject({ status: 200, title: '' })
   })
 
   test('takes sealed text, and plaintext from a team that does not encrypt', async () => {
