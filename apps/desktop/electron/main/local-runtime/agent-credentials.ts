@@ -72,6 +72,13 @@ function inLinkedFolder(home: string, file: string): boolean {
   return false
 }
 
+/** Each conversation's home mirrors the agent's, and Pi copies its login into it. */
+function conversationHomes(home: string): string[] {
+  const sessions = path.join('.nuphos', 'session-homes')
+
+  return inLinkedFolder(home, path.join(sessions, '*')) ? [] : homesIn(path.join(home, sessions))
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -122,9 +129,7 @@ function dropOpenCodeSecrets(home: string): void {
  */
 export function deleteAgentCredentials(provider: LocalAgentProvider, home: string): void {
   const files = [...(CREDENTIAL_FILES[provider] ?? []), LOGIN_FILE[provider] ?? []].flat()
-  // Each conversation's home mirrors this one, and Pi copies its login into it.
-  const sessions = path.join(home, '.nuphos', 'session-homes')
-  const homes = [home, ...homesIn(sessions)]
+  const homes = [home, ...conversationHomes(home)]
 
   for (const at of homes)
     for (const file of files)
@@ -150,8 +155,24 @@ const OPENCODE_SIGNED_IN =
   'OpenCode still holds provider credentials Nuphos cannot remove. Sign them out in OpenCode, then try again'
 const STILL_SIGNED_IN =
   'The agent is still signed in, for example with an API key set on this computer. Remove it there, then try again'
+const OPENCODE_LINKED =
+  'An OpenCode folder in this agent’s home is a link, so Nuphos did not sign it out. Sign out in OpenCode, then try again'
 const OPENCODE_UNREAD =
   'Nuphos could not read which providers OpenCode is signed in to, so it did not sign it out. Try again'
+
+/**
+ * Whether OpenCode keeps a login where deleteAgentCredentials does not go. Its own logout would,
+ * so it must not run either.
+ */
+function openCodeBehindLink(home: string): boolean {
+  const data = path.join('.local', 'share', 'opencode')
+  const config = path.join('.config', 'opencode', 'opencode.json')
+
+  return [
+    [data, path.join(data, 'auth.json')],
+    [config, config],
+  ].some(([kept, file]) => inLinkedFolder(home, file) && existsSync(path.join(home, kept)))
+}
 
 /**
  * Logs OpenCode 2.x out of every provider credential its database holds in this home, one at a
@@ -197,6 +218,7 @@ export async function credentialsLeft(
 
     return cli?.installed && cli.loggedIn ? new Error(STILL_SIGNED_IN) : undefined
   }
+  if (openCodeBehindLink(home)) return new Error(OPENCODE_LINKED)
   const connected = await (deps.logout ?? logoutOpenCode)(env, home).catch(() => undefined)
 
   if (connected !== undefined) return connected ? new Error(OPENCODE_SIGNED_IN) : undefined

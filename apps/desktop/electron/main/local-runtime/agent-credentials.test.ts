@@ -359,3 +359,40 @@ test('signing OpenCode out leaves alone a linked gateway data folder', (t) => {
   deleteAgentCredentials('opencode', agent)
   assert.deepEqual(own.left(), ['owner/.local/share/opencode/auth.json'])
 })
+
+test('an OpenCode folder that is a link is left signed in, and no logout runs through it', async (t) => {
+  for (const [folder, file] of [
+    ['.local', '.local/share/opencode/auth.json'],
+    ['.config', '.config/opencode/opencode.json'],
+  ] as const) {
+    const own = home(t, { [`owner/${file}`]: '{"provider":{}}' })
+    const agent = path.join(own.root, 'agent')
+    let ran = false
+
+    mkdirSync(agent)
+    symlinkSync(path.join(own.root, 'owner', folder), path.join(agent, folder), 'junction')
+    deleteAgentCredentials('opencode', agent)
+    const error = await credentialsLeft('opencode', agent, {
+      userEnv: async () => ({}),
+      probeCli: async () => ({ installed: true, version: '1.19.6' }) as never,
+      logout: async () => {
+        ran = true
+
+        return false
+      },
+    })
+
+    assert.match(error?.message ?? '', /is a link/, folder)
+    assert.equal(ran, false, folder)
+  }
+})
+
+test('signing out leaves alone conversation homes reached through a link', (t) => {
+  const own = home(t, { 'owner/session-homes/one/.grok/auth.json': '{}' })
+  const agent = path.join(own.root, 'agent')
+
+  mkdirSync(agent)
+  symlinkSync(path.join(own.root, 'owner'), path.join(agent, '.nuphos'), 'junction')
+  deleteAgentCredentials('grok', agent)
+  assert.deepEqual(own.left(), ['owner/session-homes/one/.grok/auth.json'])
+})
