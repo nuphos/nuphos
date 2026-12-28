@@ -39,10 +39,12 @@ pick it in the message box of a new Task.
 
 Nuphos keeps each runtime's settings apart from your own terminal setup. Grok Build,
 DeepSeek Harness, Hermes Agent, Cursor, CodeBuddy and MiniMax Code on your own computer
-start signed in when the terminal tool already is: they link only its login file. DeepSeek
+start signed in only if the terminal tool was already signed in the first time Nuphos set up the
+agents on this computer: they link only its login file. One you add later with **+** starts signed
+out, so sign in inside Nuphos. DeepSeek
 Harness then uses the provider of that login, whether a DeepSeek API key, a DeepSeek account
 or OpenCode Go. Signing
-out in Nuphos removes that link and never touches your terminal's login; your terminal's login is then not linked again until the runtime is removed. Other tools may
+out in Nuphos removes that link and never touches your terminal's login. Nuphos does not link it again, even if you remove the runtime and add it back. Other tools may
 ask you to sign in even if they are already signed in in your terminal, and so do Cursor
 and MiniMax Code when they keep the login in the OS keychain instead of a file. Pi,
 Claude Code and Codex reuse part of your terminal setup instead; see [Pi](/runtimes/pi),
