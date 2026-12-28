@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -50,7 +51,7 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
-export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], instructions = []) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -74,7 +75,32 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
     }
     permission.skill = skill
   }
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission }) }
+  return {
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({
+      ...config,
+      permission,
+      ...(instructions.length
+        ? { instructions: [...(config.instructions ?? []), ...instructions] }
+        : {}),
+    }),
+  }
+}
+
+// A session runs without the project's own OpenCode config, and OpenCode then no longer looks
+// for the project's instruction file either. So the session names it: the first of these names
+// found between its directory and the git root, as OpenCode picks it.
+export function openCodeInstructions(directory) {
+  if (typeof directory !== 'string' || !isAbsolute(directory)) return []
+  const directories = []
+  for (let current = directory; ; current = dirname(current)) {
+    directories.push(current)
+    if (existsSync(join(current, '.git')) || dirname(current) === current) break
+  }
+  for (const name of ['AGENTS.md', 'CLAUDE.md', 'CONTEXT.md']) {
+    const found = directories.map((each) => join(each, name)).filter((file) => existsSync(file))
+    if (found.length) return found
+  }
+  return []
 }
 
 export function openCodeStatusRefusal(status, sessionId) {

@@ -36,6 +36,7 @@ rl.on('line', (line) => {
     GROK_HOME: process.env.GROK_HOME, NUPHOS_AGENT_HOME: process.env.NUPHOS_AGENT_HOME,
     XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     OPENCODE_DISABLE_AUTOUPDATE: process.env.OPENCODE_DISABLE_AUTOUPDATE,
+    OPENCODE_DISABLE_PROJECT_CONFIG: process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
@@ -312,6 +313,29 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     assert.equal(permission(other)['team_crm_*'], undefined)
     assert.equal(reordered.pid, first.pid)
     assert.notEqual(other.pid, first.pid)
+  })
+})
+
+test('OpenCode leaves the project config out and keeps the project instructions', async () => {
+  await withShim('opencode', async ({ call, home }) => {
+    const repository = join(home, 'repository')
+    const nested = join(repository, 'apps', 'web')
+    await fs.promises.mkdir(join(repository, '.git'), { recursive: true })
+    await fs.promises.mkdir(nested, { recursive: true })
+    await fs.promises.writeFile(join(home, 'AGENTS.md'), 'outside the repository')
+    await fs.promises.writeFile(join(repository, 'CLAUDE.md'), 'root rules')
+    const load = (cwd) => call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd })
+    const read = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').instructions
+    await call('initialize', { protocolVersion: 1 })
+
+    const first = (await load(nested)).result.seen
+    assert.equal(first.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    assert.deepEqual(read(first), [join(repository, 'CLAUDE.md')])
+
+    await fs.promises.writeFile(join(nested, 'AGENTS.md'), 'web rules')
+    await fs.promises.writeFile(join(repository, 'AGENTS.md'), 'root rules')
+    const second = (await load(nested)).result.seen
+    assert.deepEqual(read(second), [join(nested, 'AGENTS.md'), join(repository, 'AGENTS.md')])
   })
 })
 

@@ -63,6 +63,13 @@ On **This computer** in the desktop app, you can connect an OpenAI-compatible ga
 
 You'll know it worked when **Custom provider** displays your endpoint and model IDs, and OpenCode shows **Online**.
 
+## Project settings
+
+OpenCode in Nuphos does not apply the MCP servers, agents, commands, tools, models or permission
+rules in a project's `opencode.json` or `.opencode/` folder. The project's `AGENTS.md` or
+`CLAUDE.md` still applies. Put settings you want every Task to use in your global OpenCode config,
+and add MCP servers in Nuphos.
+
 ## Models, usage, and limits
 
 - **Model selection:** Pick the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
