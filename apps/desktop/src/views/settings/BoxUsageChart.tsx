@@ -144,7 +144,11 @@ export function BoxUsageChart({
                     return (
                       <div className="rounded-md border border-line-control bg-surface-raised px-2 py-1 text-[11px] shadow-lg">
                         <div className="text-tertiary">{timeLabel(point.at, range)}</div>
-                        <div className={atLimit ? 'font-mono text-warning' : 'font-mono text-main'}>
+                        <div
+                          className={
+                            atLimit ? 'font-mono text-status-danger' : 'font-mono text-main'
+                          }
+                        >
                           {point.used}
                           {showLimit && point.limit !== null && (
                             <span className="text-tertiary"> / {point.limit}</span>
