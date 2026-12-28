@@ -16,6 +16,7 @@ import {
   startSecondComputer,
 } from './second-computer.ts'
 import { startSlackStub } from './slack-stub.ts'
+import { throughStall } from './stall-proxy.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
 import { startWhatsAppStub } from './whatsapp-stub.ts'
@@ -130,7 +131,7 @@ export async function startStack(
   const mongoUri = startMongo(mongoPort)
   const fakes = {
     ...(options.redis ? await startRedis() : {}),
-    ...(await startStorage(storagePort)),
+    ...(await throughStall(await startStorage(storagePort))),
     ...(await startInstaboxStub()),
     ...(await startSlackStub()),
     ...(await startDiscordStub()),

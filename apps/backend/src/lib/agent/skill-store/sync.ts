@@ -193,7 +193,9 @@ async function runSync(normalized: string, storage: SyncStorage): Promise<SkillS
   const s3 = getSkillsStore({ scope: normalized })
   const prefix = skillScopeS3Prefix(normalized)
 
-  const remoteObjects = await storage.answer(s3.listUnderPrefix(prefix, storage.signal))
+  const remoteObjects = await storage.answer(
+    s3.listUnderPrefix(prefix, storage.signal, storage.answered),
+  )
   const previous = await readManifest(scopeDir, normalized)
 
   let downloaded = 0

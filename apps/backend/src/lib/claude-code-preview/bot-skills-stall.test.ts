@@ -16,7 +16,7 @@ import type * as dbActual from '@/lib/db'
 const userId = '64f1a2b3c4d5e6f7a8b9c0d2'
 const teamId = '64f1a2b3c4d5e6f7a8b9c0f1'
 const before = { s3: { ...config.skillsStore.s3 }, cacheDir: config.skillsStore.cacheDir }
-let mode: 'answers' | 'stalls' | 'fails' = 'answers'
+let mode: 'answers' | 'stalls' | 'fails' | 'two slow pages' = 'answers'
 let requests = 0
 let skill = 'report'
 let bot = ''
@@ -31,6 +31,8 @@ useDb({
   })) as unknown as typeof dbActual.db,
 })
 
+const list = (prefix: string) =>
+  `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${prefix}${skill}/SKILL.md</Key><ETag>"${skill}"</ETag><Size>9</Size></Contents></ListBucketResult>`
 const server = createServer((req, res) => {
   requests += 1
   if (mode === 'stalls') return
@@ -39,12 +41,22 @@ const server = createServer((req, res) => {
 
     return
   }
-  const prefix = new URL(req.url ?? '/', 'http://localhost').searchParams.get('prefix')
+  const query = new URL(req.url ?? '/', 'http://localhost').searchParams
+  const prefix = query.get('prefix')
+
+  if (mode === 'two slow pages' && prefix !== null) {
+    const last = query.has('continuation-token')
+    const page = last ? list(prefix) : '<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>2</NextContinuationToken></ListBucketResult>'
+
+    setTimeout(() => res.end(page), 1_800)
+
+    return
+  }
 
   res.end(
     prefix === null
       ? '---\nname: x\ndescription: Write a review.\n---\n'
-      : `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${prefix}${skill}/SKILL.md</Key><ETag>"${skill}"</ETag><Size>9</Size></Contents></ListBucketResult>`,
+      : list(prefix),
   )
 })
 
@@ -98,6 +110,16 @@ test('storage that never answers does not hold the turn, and the next one gets t
 
   mode = 'answers'
   expect((await turn()).text).toContain('- report: Write a review.')
+}, 20_000)
+
+test('a long list that storage answers page by page is not started again', async () => {
+  mode = 'two slow pages'
+  requests = 0
+  expect((await turn()).text).toBe('Earlier')
+  // Joins the same sync, which has one page to go.
+  expect((await turn()).text).toContain('- report: ')
+  // Two pages and one file.
+  expect(requests).toBe(3)
 }, 20_000)
 
 test('a turn uses the cached list while storage does not answer', async () => {
