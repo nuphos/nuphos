@@ -126,6 +126,13 @@ test('the review keeps warnings outside the fold and toggles a Bot by its name',
     .map((entry) => entry.textContent)
     .join('')
 
+  // happy-dom has no layout, so this checks the wrapping class the row's text sits in.
+  for (const words of ['Manual setup: Watch inbox', 'Poll · '])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent?.startsWith(words))
+        ?.closest('.break-words'),
+    )
   assert.match(text(), /Manual setup: Watch inbox/)
   assert.match(text(), /Requires manual setup/)
   assert.match(text(), /Requested active/)
