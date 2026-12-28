@@ -105,10 +105,8 @@ struct WhatsNewView: View {
 /// One article from the website, without its header and footer.
 struct ChangelogArticleView: View {
     let address: URL
-    /// How long a page may take before the reader is told. It keeps loading after that.
-    var patience: Duration = .seconds(12)
+    @State var state = LoadState.loading
     @Environment(\.openURL) private var openURL
-    @State private var state = LoadState.loading
     @State private var attempt = 0
 
     enum LoadState { case loading, shown, failed }
@@ -142,7 +140,8 @@ struct ChangelogArticleView: View {
             if state == .loading { ProgressView().tint(Theme.muted).accessibilityLabel("Loading news") }
         }
         .task(id: attempt) {
-            try? await Task.sleep(for: patience)
+            // Tells the reader after a while. The page keeps loading.
+            try? await Task.sleep(for: .seconds(12))
             if !Task.isCancelled, state == .loading { state = .failed }
         }
         .navigationTitle("")

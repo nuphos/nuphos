@@ -94,13 +94,13 @@ struct WhatsNewTests {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: NavigationStack {
-            ChangelogArticleView(address: URL(string: "https://nuphos.ai/changelog/a")!, patience: .zero)
+            ChangelogArticleView(address: URL(string: "https://nuphos.ai/changelog/a")!, state: .failed)
         })
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        try await Task.sleep(for: .seconds(1))
         func web(in view: UIView) -> WKWebView? { view as? WKWebView ?? view.subviews.lazy.compactMap { web(in: $0) }.first }
-        #expect(web(in: window) != nil, "The page is still there after the reader was told")
+        for _ in 0 ..< 50 where web(in: window) == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(web(in: window) != nil, "The page still loads while the error shows")
     }
 
     @Test func showsAnArticleThatArrivesAfterTheError() {
