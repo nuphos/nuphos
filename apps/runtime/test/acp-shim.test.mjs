@@ -2815,23 +2815,24 @@ test('omp’s channel calls reach the backend under the tool’s name, and no ot
       method: 'session/update',
       params: { update: { sessionUpdate: 'tool_call', toolCallId: 'a', name, title: name } },
     })[0].params.update.name
-  const askedByShell = (title) =>
+  const asked = (title, toolCallId = 'omp-side:b') =>
     offers({
       method: 'session/request_permission',
-      params: { toolCall: { toolCallId: 'omp-side:b', title } },
+      params: { toolCall: { toolCallId, title } },
     })[0].params.toolCall.title
 
   assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
   for (const tool of ['channel_read', 'channel_post', 'message_react']) {
     assert.equal(announced(`${prefix}${tool}`), `mcp__nuphos-tools__${tool}`)
-    assert.equal(askedByShell(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
+    assert.equal(asked(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
   }
   for (const name of [`${prefix}local_exec`, 'mcp__nuphos_tools_channel_post'])
     assert.equal(announced(name), name)
   for (const title of [`${own}/local_exec`, 'nuphos-tools/channel_post'])
-    assert.equal(askedByShell(title), title)
+    assert.equal(asked(title), title)
+  assert.equal(asked(`${own}/channel_post`, 'call_c'), `${own}/channel_post`)
   // Asked about by its id alone: the announcement above already named it.
-  assert.equal(askedByShell(undefined), undefined)
+  assert.equal(asked(undefined), undefined)
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {

@@ -116,8 +116,8 @@ function grokChannelCall(message) {
 }
 
 // Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
-// it by its id alone; one its shell runs it asks about as `<server>/<tool>`. The channel tools are
-// named here as the backend reads them.
+// it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
+// id of its own. The channel tools are named here as the backend reads them.
 function ompChannelCall(message) {
   const call =
     message.method === 'session/request_permission'
@@ -128,7 +128,7 @@ function ompChannelCall(message) {
     call &&
     CHANNEL_TOOLS.find((name) =>
       call.name === undefined
-        ? call.title === `${nuphosTools}/${name}`
+        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${nuphosTools}/${name}`
         : call.name === `mcp__${nuphosTools.replaceAll('-', '_')}_${name}`,
     )
   if (tool) call.name = call.title = `mcp__nuphos-tools__${tool}`
