@@ -18,6 +18,7 @@ import { hasConnectorManagement } from './connector-info/managementProviders'
 import { mcpServerConnectionMeta, useCustomMcpOAuthReload } from './connector-info/mcpServerActions'
 import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
 import { useEscapeToExit } from './connector-info/useEscapeToExit'
+import { withManageAccess } from './connector-info/withManageAccess'
 import { ManageOnpremCredentialDialog } from './ManageOnpremCredentialDialog'
 import { ReplaceInstaboxKeyDialog } from './ReplaceInstaboxKeyDialog'
 import { useResetOnKey } from './useResetOnKey'
@@ -38,17 +39,6 @@ export {
   CONNECTOR_INFO_LABELS,
   type ConnectorInfoProvider,
 } from '../lib/appRoutes'
-
-/** On-prem clusters edit their access credential from the detail view. */
-function withManageAccess(
-  actions: ConnectorInfoAction[],
-  cluster: OnpremCluster | undefined,
-  open: (cluster: OnpremCluster) => void,
-): ConnectorInfoAction[] {
-  return cluster
-    ? [...actions, { label: t('Manage access'), onOpen: () => open(cluster) }]
-    : actions
-}
 
 /**
  * Shared connector-info page. Fetches its own binding by id so a deep-linked
@@ -105,6 +95,7 @@ export function ConnectorInfoView({
   const [manageAccess, setManageAccess] = useState<OnpremCluster | null>(null)
   const [replaceKey, setReplaceKey] = useState<{ id: string; name: string } | null>(null)
   const [mcpEditor, setMcpEditor] = useState<McpServerEditorTarget>(null)
+  // Only administrators can add or remove a team connection.
   const isAdmin = useTeamRole(teamId) === 'ADMINISTRATOR'
   const mcpServers = useQuery({ ...mcpServersQuery(teamId), enabled: provider === 'mcp' }).data
 
@@ -150,7 +141,7 @@ export function ConnectorInfoView({
   useEscapeToExit(onExit, rootRef)
 
   const providerLabel = CONNECTOR_INFO_LABELS[provider]
-  const addAction = provider === 'mcp' && !isAdmin ? null : installedConnectorAddAction(provider)
+  const addAction = isAdmin ? installedConnectorAddAction(provider) : null
   const mcpMeta = (id: string) =>
     mcpServerConnectionMeta({
       teamId,
@@ -159,8 +150,9 @@ export function ConnectorInfoView({
       onEdit: setMcpEditor,
       onChanged: onBindingsChanged,
     })
+  const ownDisconnect = isAdmin ? disconnectActionForConnection : () => undefined
   const disconnectAction = (id: string) =>
-    provider === 'mcp' ? mcpMeta(id).disconnectAction : disconnectActionForConnection(id)
+    provider === 'mcp' ? mcpMeta(id).disconnectAction : ownDisconnect(id)
   const onBindingsChanged = () => {
     setReloadKey((key) => key + 1)
     onConnectionsChanged()
@@ -279,6 +271,7 @@ export function ConnectorInfoView({
       {disconnectTarget && (
         <DisconnectConnectorDialog
           target={disconnectTarget}
+          provider={provider}
           onClose={() => setDisconnectTarget(null)}
           onFailed={onBindingsChanged}
           onDisconnected={(id) => {
@@ -288,7 +281,8 @@ export function ConnectorInfoView({
             setSelectedId(remaining.length === 1 ? remaining[0].id : null)
             setState(remaining.length > 0 ? 'ready' : 'missing')
             setDisconnectTarget(null)
-            onConnectionsChanged()
+            // One Zeabur token backs several rows: reload so its other ones go too.
+            ;(provider === 'zeabur' ? onBindingsChanged : onConnectionsChanged)()
           }}
         />
       )}

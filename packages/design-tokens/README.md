@@ -6,10 +6,11 @@ change never means renaming code.
 
 `src/tokens.mjs` is the single source. Each platform reads it through an adapter:
 
-| Platform          | Adapter                                                | Status  |
-| ----------------- | ------------------------------------------------------ | ------- |
-| Desktop           | `src/tailwind.mjs` (Tailwind colors and CSS variables) | In use  |
-| Web, iOS, Android | Generators from the same object                        | Not yet |
+| Platform     | Adapter                                                | Status  |
+| ------------ | ------------------------------------------------------ | ------- |
+| Desktop      | `src/tailwind.mjs` (Tailwind colors and CSS variables) | In use  |
+| iOS, Android | `src/generate.mjs` (Swift and Kotlin source)           | In use  |
+| Web          | A generator from the same object                       | Not yet |
 
 ## Groups
 
@@ -40,6 +41,19 @@ Translucent tokens (`state.*`) carry their own alpha and don't take opacity modi
 
 Tailwind does not watch this package. After changing a token, restart the desktop dev server
 to see it.
+
+## iOS and Android
+
+`npm run generate` writes every token to a source file in each app. Run it after changing a token and
+commit the result; `npm run check` fails when a file is out of date or was edited by hand, and CI runs it.
+
+| Platform | Generated file                                            | `surface.sheet` becomes                    |
+| -------- | --------------------------------------------------------- | ------------------------------------------ |
+| iOS      | `apps/ios/Shared/DesignTokens.generated.swift`            | `DesignTokens.surfaceSheet`                |
+| Android  | `ui/theme/DesignTokens.generated.kt` in the app's package | `SurfaceSheetLight` and `SurfaceSheetDark` |
+
+Views don't read these names directly. On iOS they read `Theme`, on Android `NuphosTheme.colors`; both take
+their shared colors from the generated file and keep the ones only that platform uses.
 
 ## Rules
 

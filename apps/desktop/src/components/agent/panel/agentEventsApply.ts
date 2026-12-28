@@ -245,7 +245,9 @@ export function applyStreamEvent(
           : {}),
       }
 
-      if (partsChanged) queueTranscriptSync(nextTab, 1500)
+      // Ephemeral live output is stripped before persistence; syncing on each
+      // delta would issue redundant transcript writes while a command streams.
+      if (partsChanged && sse.type !== 'tool-output-delta') queueTranscriptSync(nextTab, 1500)
 
       return nextTab
     }),

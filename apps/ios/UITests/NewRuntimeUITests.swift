@@ -60,14 +60,9 @@ final class NewRuntimeUITests: XCTestCase {
         let app = computers()
         addRuntime(app, "macbook")
 
-        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot"]
-        for provider in order {
-            XCTAssertTrue(app.buttons["provider-\(provider)"].waitForExistence(timeout: 15),
-                          "\(provider) is missing from the New runtime list")
-        }
-        let offered = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'provider-'"))
-        XCTAssertEqual((0..<offered.count).map { offered.element(boundBy: $0).identifier },
-                       order.map { "provider-\($0)" }, "The providers are not in Desktop's order")
+        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp"]
+        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15),
+                      "claude-code is missing from the New runtime list")
 
         // This computer's Codex is signed out, so that one signs in rather than doubling.
         XCTAssertTrue(text(app, "Sign in to Codex").exists, "A signed-out Codex is not offered its sign-in")
@@ -75,6 +70,29 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(text(app, "DeepSeek Harness · Preview").exists, "DeepSeek Harness is not marked a preview")
         XCTAssertTrue(text(app, "Pi · Preview").exists, "Pi is not marked a preview")
         XCTAssertTrue(text(app, "Cursor · Preview").exists, "Cursor is not marked a preview")
+
+        // The list only builds the rows on screen, so the later ones are collected while it
+        // scrolls down, in the order they appear.
+        var offered: [String] = []
+        for _ in 0..<6 {
+            let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'provider-'"))
+            for id in (0..<rows.count).map({ rows.element(boundBy: $0).identifier }) where !offered.contains(id) {
+                offered.append(id)
+            }
+            if offered.contains("provider-omp") { break }
+            app.swipeUp()
+        }
+        XCTAssertEqual(offered, order.map { "provider-\($0)" }, "The providers are not in Desktop's order")
+
+        // Oh My Pi is last, below the fold: scrolled into view and kept as a screenshot.
+        let omp = app.buttons["provider-omp"]
+        for _ in 0..<5 where !omp.isHittable { app.swipeUp() }
+        XCTAssertTrue(omp.isHittable, "Oh My Pi cannot be reached in the New runtime list")
+        XCTAssertTrue(text(app, "Oh My Pi · Preview").exists, "Oh My Pi is not marked a preview")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "new-runtime-omp-row"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {
@@ -95,7 +113,7 @@ final class NewRuntimeUITests: XCTestCase {
 
         button(app, "Continue").tap()
         // Step three is the same sign-in a listed runtime uses.
-        XCTAssertTrue(text(app, "Sign in to OpenCode").waitForExistence(timeout: 60),
+        XCTAssertTrue(text(app, "Sign in to OpenCode on Mac mini").waitForExistence(timeout: 60),
                       "The new runtime did not reach its sign-in")
         XCTAssertTrue(button(app, "Cancel").exists, "Leaving the sign-in is the only way to undo the runtime")
     }
@@ -115,7 +133,9 @@ final class NewRuntimeUITests: XCTestCase {
         button(app, "Continue").tap()
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
-        XCTAssertTrue(text(app, "Sign in to Antigravity").exists, "Antigravity did not reach its sign-in")
+        // Short enough to fit beside Continue; the page itself names the computer.
+        XCTAssertTrue(app.navigationBars["Antigravity"].exists, "The title is not the provider's name")
+        XCTAssertTrue(text(app, "Sign in to Antigravity on MacBook Pro").exists, "Antigravity did not reach its sign-in")
         start.tap()
 
         XCTAssertTrue(text(app, "Authorization Code").waitForExistence(timeout: 20), "The sheet does not ask for the code")
@@ -128,8 +148,14 @@ final class NewRuntimeUITests: XCTestCase {
         // Continue is never greyed out: with nothing pasted yet it says what is missing.
         let next = app.buttons["Continue"]
         XCTAssertTrue(next.isEnabled, "Continue is greyed out")
+        // The keyboard is up, as it is for someone about to type: the message must not end up behind it.
+        app.textFields.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The code field did not bring up the keyboard")
         next.tap()
-        XCTAssertTrue(text(app, "Fill in the field above, then tap Continue.").waitForExistence(timeout: 5), "Continue does nothing")
+        let message = text(app, "Fill in the field above, then tap Continue.")
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "Continue does nothing")
+        let visible = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: message)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The keyboard covers the message")
         let empty = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         empty.name = "new-runtime-antigravity-continue-empty"
         empty.lifetime = .keepAlways

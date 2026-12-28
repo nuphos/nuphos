@@ -31,7 +31,8 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * #5825: "+" follows its tab, and New Group Chat makes a chat with the people and Bots picked.
+ * #5825: "+" follows its tab, and New Group Chat makes a chat with the people and Bots picked,
+ * a teammate's public Bot among them (#8130).
  * All responses are synthetic. Unknown requests fail; this client never opens a socket.
  */
 @RunWith(AndroidJUnit4::class)
@@ -45,6 +46,8 @@ class NewGroupChatFixtureDeviceTest {
     private val writes = CopyOnWriteArrayList<Triple<String, String, String>>()
     @Volatile private var botsJson = BOTS
     @Volatile private var membersJson = MEMBERS
+    /** The team directory, or null when it can't be read. */
+    @Volatile private var directoryJson: String? = """{"members":[]}"""
     @Volatile private var createFailures = 0
     @Volatile private var inviteRefused = false
     @Volatile private var made = false
@@ -91,6 +94,8 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams" -> ok(request, """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), listOf(a))}}""")
                     request.method == "GET" && path == "/teams/discoverable" -> ok(request, """{"teams":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/members" -> ok(request, """{"members":$membersJson}""")
+                    request.method == "GET" && path == "/agent/team-directory" && inTeam ->
+                        directoryJson?.let { ok(request, it) } ?: ok(request, """{"error":{"code":"internal","message":"Synthetic failure"}}""", 500)
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes" ->
                         ok(request, """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}""")
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes/quota" -> ok(request, """{"quotas":[]}""")
@@ -255,7 +260,7 @@ class NewGroupChatFixtureDeviceTest {
         inSheet("Lena Park").assertIsDisplayed()
         allInSheet(NuphosUser.preview.name).assertCountEquals(0) // The viewer is in it already.
         allInSheet("Ex Teammate").assertCountEquals(0)
-        allInSheet("Shared Helper").assertCountEquals(0) // Only the owner may add a Bot.
+        allInSheet("Shared Helper").assertCountEquals(0) // A teammate's Bot that is not public.
         shot("sheet-empty")
         pick("Atlas")
         pick("Lena Park")
@@ -283,6 +288,42 @@ class NewGroupChatFixtureDeviceTest {
             assertTrue("The new chat is not listed", agent.channels.any { it.sessionId == "group-1" })
             assertNull(agent.channelSession("group-1")?.notice)
         }
+    }
+
+    @Test fun aTeammatesPublicBotIsListedWithItsOwnerAndJoinsTheChat() {
+        directoryJson = DIRECTORY
+        render()
+        openSheet()
+        reach("No teammate's Bot is listed") { allInSheet("Mira · Lena Park") }
+        inSheet("Atlas").assertExists()
+        // A private Bot is never offered, and the viewer's own are not listed twice.
+        compose.onAllNodes(hasText("Secret", substring = true)).assertCountEquals(0)
+        compose.onAllNodesWithTag("new-group-bot").assertCountEquals(3)
+        shot("teammate-bots")
+        // Found by its owner too, as on Desktop.
+        compose.onNodeWithTag("new-group-search").performTextInput("lena")
+        compose.onAllNodesWithTag("new-group-bot").assertCountEquals(1)
+        compose.onNodeWithTag("new-group-search").performTextClearance()
+        pick("Mira · Lena Park")
+        shot("teammate-bot-picked")
+        compose.onNodeWithTag("new-group-create").performClick()
+
+        reach("The new chat did not open") { compose.onAllNodesWithText("Opened group-1") }
+        // It joins as a Bot, not as a person.
+        assertEquals(listOf("POST /agent/channels", "POST /agent/conversations/group-1/agents"), writePaths())
+        assertEquals(JsonValue.obj("sessionId" to JsonValue.Str("bot-mira")), JsonValue.parse(writes[1].third))
+    }
+
+    @Test fun anUnreadableDirectoryStillOffersYourOwnBots() {
+        directoryJson = null
+        render()
+        openSheet()
+        reach("The team is not listed") { allInSheet("Lena Park") }
+        compose.onAllNodesWithTag("new-group-bot").assertCountEquals(2)
+        pick("Atlas")
+        compose.onNodeWithTag("new-group-create").performClick()
+        reach("The new chat did not open") { compose.onAllNodesWithText("Opened group-1") }
+        assertEquals(JsonValue.obj("sessionId" to JsonValue.Str("bot-atlas")), JsonValue.parse(writes.last().third))
     }
 
     @Test fun aFailedCreateKeepsTheNameAndPicksForAnotherTry() {
@@ -350,6 +391,14 @@ class NewGroupChatFixtureDeviceTest {
             {"sessionId":"bot-orbit","teamId":"507f1f77bcf86cd799439021","title":"Orbit","avatar":"05-rembrandt","agentRuntime":"claude","isOwner":true,"lastActiveAt":"2026-01-01T00:00:00Z"},
             {"sessionId":"bot-shared","teamId":"507f1f77bcf86cd799439021","title":"Shared Helper","avatar":"05-rembrandt","agentRuntime":"codex","isOwner":false,"lastActiveAt":"2025-12-31T00:00:00Z"}
         ]"""
+        val DIRECTORY = """{"members":[
+            {"id":"${NuphosUser.preview.id}","name":"${NuphosUser.preview.name}","email":"${NuphosUser.preview.email}","avatarURL":"","bots":[
+                {"sessionId":"bot-atlas","name":"Atlas","avatar":"05-rembrandt","public":true}]},
+            {"id":"u-lena","name":"Lena Park","email":"lena@example.com","avatarURL":"","bots":[
+                {"sessionId":"bot-mira","name":"Mira","avatar":"07-ada","public":true},
+                {"sessionId":"bot-secret","name":"Secret","avatar":"09-frida","public":false}]},
+            {"id":"u-omar","name":"Omar Diaz","email":"omar@example.com","avatarURL":"","bots":[]}
+        ]}"""
         val MEMBERS = """[
             {"id":"${NuphosUser.preview.id}","name":"${NuphosUser.preview.name}","email":"${NuphosUser.preview.email}"},
             {"id":"u-lena","name":"Lena Park","email":"lena@example.com"},

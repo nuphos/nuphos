@@ -11,6 +11,7 @@ import { pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { CUSTOM_MCP_PROVIDER, personalCredentialPendingOAuth, personalCredentials } from '@/models'
 
+import { signInFields } from './account-key'
 import {
   buildOAuth21AuthorizeUrl,
   clearCachedOAuth21Client,
@@ -29,6 +30,7 @@ import type { PersonalOAuth21Metadata } from '@/models'
 
 export {
   customMcpOAuthStatuses,
+  customMcpServerOfState,
   disconnectCustomMcpOAuth,
   personalCustomMcpToken,
   revokeAllGrantsForCustomMcpServer,
@@ -280,7 +282,12 @@ export async function claimCustomMcpOAuth(
       customMcpServerId: ready.staged.customMcpServerId,
     },
     {
-      $set: { ...ready.staged, customMcpServerUrl: server.url, updatedAt: now },
+      $set: {
+        ...ready.staged,
+        ...signInFields(ready.staged, CUSTOM_MCP_PROVIDER),
+        customMcpServerUrl: server.url,
+        updatedAt: now,
+      },
       $unset: { reconnectRequiredAt: '' },
       $setOnInsert: { _id: newId, createdAt: now },
     },

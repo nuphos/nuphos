@@ -23,6 +23,7 @@ useIdentity({
 })
 // Only the owner's Bot is written, as the real update matches on owner and face.
 useAgentDb({
+  getConversationBySessionId: async () => null,
   updateBotSelf: (sessionId, userId, team, update) => {
     writes.push([sessionId, userId, team, update])
     if (sessionId !== 'bot' || userId !== owner) return Promise.resolve(false)

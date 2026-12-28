@@ -58,6 +58,9 @@ export type ConversationPreviewContext = {
   /** Exact active chat turn; MCP requests use it to durably join tool memory
    * activity back to the turn accumulator across backend replicas. */
   activeTurnKey?: string
+  /** Who sent the latest turn; in a shared conversation, not always its owner. Kept after the
+   * turn ends: what it left running is still theirs. */
+  activeTurnUserId?: string
   /** Origin of that active turn; conversation-principal writes that must come
    * from a live user (e.g. Instructions) require `user`. */
   activeTurnOrigin?: AgentSessionOrigin
@@ -144,6 +147,8 @@ export type AgentConversation = ConversationTaskState & {
     movedBy: string
   }
   runtimeFallback?: { failed: string[]; at: Date } // Agents a turn failed on, skipped for an hour
+  /** Shadow mode: the agent a reset suggestion named, open until that agent's quota resets. */
+  resetSuggestion?: { runtimeId: string; at: Date; until: Date }
   // Claude Code preview attachment: which OpenAB session carries this
   // conversation, on which runtime endpoint. Durable so any backend replica
   // reattaches to the same inner session instead of forking a new one.

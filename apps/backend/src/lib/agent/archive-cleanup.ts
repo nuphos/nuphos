@@ -1,4 +1,5 @@
 import { mapPool } from '@/lib/concurrency'
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { descendantSessionIds } from './db/archive'
@@ -173,7 +174,15 @@ export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
 
   await mapPool(conversations, ARCHIVE_STOP_CONCURRENCY, async (conversation) => {
     await stopConversationTurn(conversation).catch((error: unknown) => {
-      logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
+      // A removed or unshared runtime is out of the owner's reach: expected, not ours to page on.
+      const gone = error instanceof AppError && error.code === 'runtime_not_found'
+
+      logError(
+        'agent.archive_stop_turn.failed',
+        error,
+        { session_id: conversation.sessionId },
+        gone ? 'warn' : 'error',
+      )
     })
   })
 }

@@ -14,11 +14,13 @@ import type { LocalRuntimeController } from './controller.ts'
 function signIn(t: { after: (fn: () => void) => void }, loggedIn: boolean | null) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-cli-sign-in-'))
   const ran = path.join(root, 'ran')
-  const claude = path.join(root, 'claude')
+  const windows = process.platform === 'win32'
+  // npm and pnpm leave a .cmd on Windows, which only cmd.exe starts.
+  const claude = path.join(root, windows ? 'claude.cmd' : 'claude')
   const { PATH } = process.env
   const tty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY')
 
-  writeFileSync(claude, `#!/bin/sh\necho "$@" > '${ran}'\n`)
+  writeFileSync(claude, windows ? `@echo %* > "${ran}"\r\n` : `#!/bin/sh\necho "$@" > '${ran}'\n`)
   chmodSync(claude, 0o755)
   process.env.PATH = `${root}${path.delimiter}${PATH ?? ''}`
   Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true })
@@ -42,18 +44,16 @@ function signIn(t: { after: (fn: () => void) => void }, loggedIn: boolean | null
   const prepareHome = ((_provider: string, dir: string) => dir) as typeof prepareAgentHome
 
   return signInClaude(controller, root, 'user', prepareHome).then(() => ({
-    ran: existsSync(ran) ? readFileSync(ran, 'utf8').trim() : null,
+    ran: existsSync(ran) ? readFileSync(ran, 'utf8').replaceAll('"', '').trim() : null,
     requests,
   }))
 }
 
-const posix = { skip: process.platform === 'win32' }
-
-test('an unknown sign-in, such as a failed Vault read, starts no login', posix, async (t) => {
+test('an unknown sign-in, such as a failed Vault read, starts no login', async (t) => {
   assert.equal((await signIn(t, null)).ran, null)
 })
 
-test('a signed-out Claude Code is still signed in from the terminal', posix, async (t) => {
+test('a signed-out Claude Code is still signed in from the terminal', async (t) => {
   const { ran, requests } = await signIn(t, false)
 
   assert.equal(ran, 'auth login --claudeai')
