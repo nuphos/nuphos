@@ -15,14 +15,14 @@ corresponding source for the GPL components, which are built without source chan
 the two build-time adjustments to Git described in scripts/container/ndk.sh; Node.js is built with
 the one change to V8 described in scripts/container/node-trap-handler.py):
 
-  BusyBox 1.37.0          GPL-2.0-only              https://busybox.net
-  Git 2.56.1              GPL-2.0-only, parts       https://git-scm.com
+  BusyBox 1.38.0          GPL-2.0-only              https://busybox.net
+  Git 2.98.0              GPL-2.0-only, parts       https://git-scm.com
                           LGPL-2.1-or-later
-  curl 8.23.0             curl                      https://curl.se
-  OpenSSL 3.6.5           Apache-2.0                https://www.openssl.org
+  curl 8.24.0             curl                      https://curl.se
+  OpenSSL 3.5.10          Apache-2.0                https://www.openssl.org
   Mbed TLS 4.1.2          Apache-2.0 OR             https://www.trustedfirmware.org/projects/mbed-tls
                           GPL-2.0-or-later
-  nghttp2 1.71.0          MIT                       https://nghttp2.org
+  nghttp2 1.72.0          MIT                       https://nghttp2.org
   libssh2 1.11.1          BSD-3-Clause              https://libssh2.org
   zlib 1.4                Zlib                      https://zlib.net
   Expat 2.11.0            MIT                       https://libexpat.github.io
@@ -33,7 +33,7 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
                           listed in its COPYING,
                           and the bundled
                           Oniguruma (BSD-2-Clause)
-  Node.js 24.23.0         MIT, with bundled         https://nodejs.org
+  Node.js 24.24.0         MIT, with bundled         https://nodejs.org
                           components under their
                           own licences (V8, ICU,
                           libuv, llhttp, c-ares,
@@ -46,7 +46,7 @@ the one change to V8 described in scripts/container/node-trap-handler.py):
   The `npm` command (libnpm.so) is built from scripts/container/npm-launcher.c in this directory
   (Apache-2.0). It runs npm with the bundled Node.js.
 
-Taken unmodified from the Node.js 24.23.0 source tarball pinned in upstream.env (deps/npm, without
+Taken unmodified from the Node.js 24.24.0 source tarball pinned in upstream.env (deps/npm, without
 its docs, tests and Windows launchers), and packaged as npm/ in the phone bundle:
 
   npm 11.21.3             Artistic-2.0              https://github.com/npm/cli
