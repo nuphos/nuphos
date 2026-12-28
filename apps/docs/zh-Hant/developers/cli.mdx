@@ -201,7 +201,7 @@ sudo loginctl enable-linger "$USER"
 
 | 指令 | 用途 |
 | --- | --- |
-| `nuphos agents [NAME]` | 列出執行環境。帶上 `NAME` 時，`--session <id>` 會把任務移到該執行環境，`--default` 會讓它成為你從這個 CLI 開始新任務時使用的執行環境，`--login` 則讓 Nuphos 提供的電腦上名為 `NAME` 的執行環境登入它的供應商（Agent 權杖無法使用）。如果登入時會先問問題，例如要用哪個供應商，直接在終端機回答。只帶 `NAME` 會被拒絕 |
+| `nuphos agents [NAME]` | 列出執行環境。帶上 `NAME` 時，`--session <id>` 會把任務移到該執行環境，`--default` 會讓它成為你從這個 CLI 開始新任務時使用的執行環境，`--login` 則讓 Nuphos 提供的電腦上名為 `NAME` 的執行環境登入它的供應商（Agent 權杖無法使用）。只帶 `NAME` 會被拒絕 |
 | `nuphos bots [NAME]` | 列出你在團隊中的 Bot。`--create` 會建立一個名為 `NAME` 的 Bot：當你以自己的身分登入時，它以完整存取權執行；以 Agent 權杖登入時則不具備完整存取權。`--avatar` 挑選它的頭像，`--agent <runtime id or label>` 挑選它的執行環境。`NAME --token` 會印出 [Bot 權杖](#bot-權杖) |
 | `nuphos agent` | [將這台電腦作為執行環境](#將這台電腦作為執行環境) |
 | `nuphos agent-profile` | 變更 Agent 權杖的名稱（`--name`）或頭像（`--avatar`） |
