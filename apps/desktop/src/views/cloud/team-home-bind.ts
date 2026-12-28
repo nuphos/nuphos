@@ -93,6 +93,8 @@ export type IntegrationPlatformRow = {
   onAction?: () => void
   /** Set when the connection is bound but cannot work until someone acts, e.g. "Reconnect required". */
   attention?: string
+  /** The attention is a used-up allowance, which nobody can act on: it waits for the reset. */
+  limitReached?: boolean
   onDelete?: () => Promise<void>
 }
 

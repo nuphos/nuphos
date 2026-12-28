@@ -8,6 +8,7 @@ import { errorHandler } from '@/lib/errors'
 import { options } from '@/lib/test/credential-options-fixture'
 import { real, useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useDb } from '@/lib/test/doubles/db'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { createTeamMcpProxyHandler } from './proxy'
@@ -54,6 +55,8 @@ useDb({
     },
   }),
 })
+useHeldAccounts({ handOut: async (_sessionId, given) => given })
+
 // The roles in team-1, which a test may change; the admin-only filter itself is the real one.
 const roles = new Map<string, NuphosTeamRole>()
 
@@ -125,7 +128,11 @@ async function proxyRequest(
 
         return new Response('{}', { headers: { 'content-type': 'application/json' } })
       },
-      resolveOAuthToken: async () => ({ status: 'connected', token: 'member-token' }),
+      resolveOAuthToken: async () => ({
+        status: 'connected',
+        token: 'member-token',
+        account: 'acct',
+      }),
     }),
   )
 

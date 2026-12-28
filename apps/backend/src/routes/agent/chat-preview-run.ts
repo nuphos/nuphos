@@ -125,10 +125,7 @@ export async function requeueUnsent(
   error?: unknown,
   handedOff = false,
 ): Promise<boolean> {
-  // Its turn reached the computer, so a wait for one is over. The turn keeps `turn.queued` as
-  // stored, which takeLaunched matches by value.
-  const queued =
-    stopped && turn.direct ? undefined : turn.queued && { ...turn.queued, offlineSince: undefined }
+  const queued = stopped && turn.direct ? undefined : turn.queued
   const { teamId, userId, endpoint } = turn
   const usage = outOfUsageUntilReset(error) && {
     until: await getConversationBySessionId(turn.sessionId)
@@ -141,7 +138,7 @@ export async function requeueUnsent(
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
 
-  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, usage, waiting)
+  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, { usage, waiting })
   steered.length = 0
   // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
   await unstoreRequeuedMessages({

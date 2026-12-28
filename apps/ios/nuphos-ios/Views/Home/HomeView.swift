@@ -149,7 +149,7 @@ struct HomeView: View {
                     if sizeClass == .regular {
                         ToolbarItem(placement: .topBarLeading) {
                             Button { showProfile = true } label: {
-                                AvatarView(user: user, size: 36).frame(width: 40, height: 40)
+                                AvatarView(user: user, size: 36).modifier(WhatsNewBadge()).frame(width: 40, height: 40)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Account")
@@ -450,6 +450,7 @@ struct HomeView: View {
             // Keep the portrait as large as the cover icon. The horizontal
             // toolbar adds its own inset on both sides of the 30 pt slot.
             AvatarView(user: user, size: 38)
+                .modifier(WhatsNewBadge())
                 .frame(width: usesCoverToolbar ? 38 : 30, height: usesCoverToolbar ? 38 : 44)
         }
         .accessibilityLabel("Account")

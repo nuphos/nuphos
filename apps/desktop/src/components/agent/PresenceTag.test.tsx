@@ -16,8 +16,8 @@ test("a Bot's row says whether it can reply, in the runtime menu's colours", () 
     [{ state: 'online' }, 'bg-success', 'Online'],
     [{ state: 'busy' }, 'bg-success', 'Busy'],
     [{ state: 'offline', reason: 'computer_offline' }, 'bg-error', 'Offline'],
-    [{ state: 'offline', reason: 'sign_in_required' }, 'bg-warning', 'Needs sign-in'],
-    [{ state: 'offline', reason: 'usage_limit' }, 'bg-warning', 'Out of usage'],
+    [{ state: 'offline', reason: 'sign_in_required' }, 'bg-status-attention', 'Needs sign-in'],
+    [{ state: 'offline', reason: 'usage_limit' }, 'bg-error', 'Out of usage'],
     [{ state: 'offline', reason: 'runtime_deleted' }, 'bg-error', 'Unavailable'],
     [{ state: 'offline', reason: 'owner_removed' }, 'bg-error', 'Unavailable'],
   ]

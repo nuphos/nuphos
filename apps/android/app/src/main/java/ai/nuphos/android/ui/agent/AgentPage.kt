@@ -195,10 +195,8 @@ fun AgentPage(
     val showInitialLoading = store.phase == AgentStore.Phase.Loading || store.phase == AgentStore.Phase.Idle
     // When page 1 contains only hidden Bots/Bot-dispatched threads (#6551), keep loading pages while
     // `hasMore` is true so human Tasks on later pages are not hidden behind a false empty state.
-    var autoLoadAttemptedCount by remember(store, team?.id, revision) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(store.isRefreshing) {
-        if (store.isRefreshing) autoLoadAttemptedCount = null
-    }
+    // An attempt only counts for the list it was made on: a reload starts that list again.
+    var autoLoadAttemptedCount by remember(store, team?.id, revision, store.loadGeneration) { mutableStateOf<Int?>(null) }
     val needsMoreForEmptyList =
         store.phase == AgentStore.Phase.Loaded &&
             listedConversations.isEmpty() &&
@@ -206,9 +204,9 @@ fun AgentPage(
     val autoLoadingMore =
         needsMoreForEmptyList &&
             !store.isRefreshing &&
-            (store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
-    LaunchedEffect(store, team?.id, revision, needsMoreForEmptyList, store.isRefreshing, store.conversations.size) {
-        if (needsMoreForEmptyList && !store.isRefreshing && autoLoadAttemptedCount != store.conversations.size) {
+            (store.isReloading || store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
+    LaunchedEffect(store, team?.id, revision, store.loadGeneration, needsMoreForEmptyList, store.isRefreshing, store.isReloading, store.conversations.size) {
+        if (needsMoreForEmptyList && !store.isRefreshing && !store.isReloading && autoLoadAttemptedCount != store.conversations.size) {
             autoLoadAttemptedCount = store.conversations.size
             store.loadMore()
         }

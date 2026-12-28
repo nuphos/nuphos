@@ -167,6 +167,7 @@ export function TeamHomeView({
         principal: t('Included'),
         status: item.status === 'exhausted' ? t('Monthly limit reached') : t('Included'),
         attention: item.status === 'exhausted' ? t('Monthly limit reached') : undefined,
+        limitReached: item.status === 'exhausted',
         onAction: () =>
           onOpenConnectorInfo({ provider: item.id, connectorId: item.id, name: item.name }),
       })),

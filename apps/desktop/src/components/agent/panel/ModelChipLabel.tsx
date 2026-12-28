@@ -22,7 +22,7 @@ export function ModelChipLabel({
       size={13}
       strokeWidth={1.8}
       fill="currentColor"
-      className="shrink-0 text-status-attention"
+      className="shrink-0 text-status-warning"
     />
   )
 
