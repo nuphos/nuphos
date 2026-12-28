@@ -313,6 +313,7 @@ test('signing out of an agent linked to the terminal’s login removes the link 
     '.minimax/auth/prod/en/mcode-public/auth.json',
     '.minimax/auth/prod/cn/mcode-public/auth-state.json',
     '.minimax/auth/prod/cn/mcode-public/auth.json',
+    '.minimax/preferences/mcode-region.json',
   ]
 
   for (const file of files) {

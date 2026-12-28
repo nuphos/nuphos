@@ -131,7 +131,7 @@
     <string name="onboarding_ai_plan_pi">Clave de API o inicio de sesión de un proveedor de modelos</string>
     <string name="onboarding_ai_plan_cursor">Cuenta de Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Cuenta de CodeBuddy</string>
-    <string name="onboarding_ai_plan_minimax">Cuenta global de MiniMax</string>
+    <string name="onboarding_ai_plan_minimax">Cuenta de MiniMax</string>
     <string name="onboarding_ai_plan_copilot">Plan de GitHub Copilot</string>
     <string name="onboarding_ai_plan_omp">Clave de API o inicio de sesión de un proveedor de modelos</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>

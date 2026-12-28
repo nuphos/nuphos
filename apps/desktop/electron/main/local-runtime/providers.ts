@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { copilotSignedIn } from '../../../../runtime/image/copilot-auth.mjs'
 import { DSH_PROFILE_PATCH, dshSignedIn } from '../../../../runtime/image/dsh-auth.mjs'
-import { minimaxHomeSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
+import { minimaxRegion } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
@@ -95,7 +95,7 @@ export async function homeLogin(
   agentHome: string,
 ): Promise<boolean | undefined> {
   // mcode has a login per region, and writes its state file while it waits for approval too.
-  if (provider === 'minimax') return minimaxHomeSignedIn(agentHome)
+  if (provider === 'minimax') return minimaxRegion(agentHome) !== undefined
   const file = LOGIN_FILE[provider]
 
   if (!file) return undefined

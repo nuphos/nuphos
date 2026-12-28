@@ -1,24 +1,51 @@
 // Where `mcode login` keeps its login and what makes it one. Nothing runs on import, so the
 // Desktop and the CLI host can import it; minimax-login.mjs starts a login when it is run.
-import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // The CLI keeps one login per region: `en` for minimax.io, `cn` for minimax.cn.
-const AUTH_DIRS = ['en', 'cn'].map((region) => `.minimax/auth/prod/${region}/mcode-public`)
+const REGIONS = ['en', 'cn']
+const authDir = (region) => `.minimax/auth/prod/${region}/mcode-public`
+/** Where the CLI, and a sign-in from Nuphos, record the region last chosen. */
+export const MINIMAX_REGION_FILE = '.minimax/preferences/mcode-region.json'
 
-/** Every region's state and token file, relative to the home. */
-export const MINIMAX_LOGIN_FILES = AUTH_DIRS.flatMap((dir) => [
-  `${dir}/auth-state.json`,
-  `${dir}/auth.json`,
-])
+/** What a home takes from the terminal's login, relative to the home. */
+export const MINIMAX_LOGIN_FILES = [
+  ...REGIONS.flatMap((region) => [
+    `${authDir(region)}/auth-state.json`,
+    `${authDir(region)}/auth.json`,
+  ]),
+  MINIMAX_REGION_FILE,
+]
 
-/** Whether `home` holds a login for either region. */
-export async function minimaxHomeSignedIn(home) {
-  const states = await Promise.all(
-    AUTH_DIRS.map((dir) => readFile(join(home, dir, 'auth-state.json'), 'utf8').catch(() => '')),
-  )
+const read = (file) => {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return ''
+  }
+}
 
-  return states.some(minimaxSignedIn)
+const chosenRegion = (home) => {
+  try {
+    return JSON.parse(read(join(home, MINIMAX_REGION_FILE))).regions.prod
+  } catch {
+    return undefined
+  }
+}
+
+export const minimaxRegionSignedIn = (home, region) =>
+  minimaxSignedIn(read(join(home, authDir(region), 'auth-state.json')))
+
+/**
+ * The region `home` runs with: a signed-in one, the chosen one first. The CLI left to itself
+ * can take a region with no login, by time zone, when both have a state file.
+ */
+export function minimaxRegion(home) {
+  const signedIn = REGIONS.filter((region) => minimaxRegionSignedIn(home, region))
+  const chosen = chosenRegion(home)
+
+  return signedIn.includes(chosen) ? chosen : signedIn[0]
 }
 
 /**

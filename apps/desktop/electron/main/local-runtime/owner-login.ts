@@ -36,7 +36,7 @@ export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
   'minimax',
 ]
 
-/** The login files an agent's CLI writes: its LOGIN_FILE, or MiniMax's files for each region. */
+/** The login files an agent's CLI writes: its LOGIN_FILE, or MiniMax's for both regions. */
 export function ownerLoginFiles(provider: LocalAgentProvider): readonly string[] {
   if (provider === 'minimax') return MINIMAX_LOGIN_FILES
   const file = LOGIN_FILE[provider]

@@ -350,6 +350,7 @@ const OWNER_LOGINS = {
     '.minimax/auth/prod/en/mcode-public/auth.json',
     '.minimax/auth/prod/cn/mcode-public/auth-state.json',
     '.minimax/auth/prod/cn/mcode-public/auth.json',
+    '.minimax/preferences/mcode-region.json',
   ],
 } as const
 

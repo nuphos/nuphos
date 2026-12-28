@@ -31,7 +31,7 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   ],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
-  // MiniMax has no LOGIN_FILE: these are each region's state and token.
+  // MiniMax has no LOGIN_FILE: each region's state and token, and the chosen region.
   minimax: MINIMAX_LOGIN_FILES,
   // Oh My Pi's database of logins, with the settings, usage and cache it also keeps there. It runs in
   // WAL mode, so a login can still be in the -wal file, and a leftover one would replay into a new store.

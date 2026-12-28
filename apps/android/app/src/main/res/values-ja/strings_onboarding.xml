@@ -131,7 +131,7 @@
     <string name="onboarding_ai_plan_pi">モデルプロバイダの API キーまたはサインイン</string>
     <string name="onboarding_ai_plan_cursor">Cursor アカウント</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy アカウント</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax グローバルアカウント</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax アカウント</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot のプラン</string>
     <string name="onboarding_ai_plan_omp">モデルプロバイダの API キーまたはサインイン</string>
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>

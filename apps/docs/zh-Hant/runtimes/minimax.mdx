@@ -41,7 +41,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ## 登入
 
-在 Nuphos 中，MiniMax Code 內建的登入流程會開啟瀏覽器登入（不需貼回代碼）。和在終端機中一樣，區域由 `mcode` CLI 決定：中國大陸時區使用**中國區帳號**（`account.minimax.cn`），其他時區使用**國際站帳號**（`account.minimax.io`）。來自 Nuphos 的電腦通常開啟國際站頁面。如果在你自己的電腦上開啟的區域不對，請在終端機執行 `mcode login --region cn` 或 `mcode login --region global`，Nuphos 會沿用該登入。
+在 Nuphos 中，MiniMax Code 內建的登入流程會先讓你選擇帳號類型：**MiniMax 國際站**（`account.minimax.io`）或 **MiniMax 中國區**（`account.minimax.cn`），接著在瀏覽器中開啟對應頁面（不需貼回代碼）。
 
 <Steps>
   <Step title="開啟電腦">
