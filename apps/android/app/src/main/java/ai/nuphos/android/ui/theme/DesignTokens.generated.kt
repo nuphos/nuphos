@@ -32,8 +32,8 @@ internal val TextLinkDark = Color(0xFF7C9CCB)
 
 internal val LineControlLight = Color(0xFFE2DFDA)
 internal val LineControlDark = Color(0xFF33312E)
-internal val LineFocusLight = Color(0xFF69645D)
-internal val LineFocusDark = Color(0xFFA09C95)
+internal val LineFocusLight = Color(0xFF8B867E)
+internal val LineFocusDark = Color(0xFF7D7972)
 
 internal val ActionPrimaryLight = Color(0xFF1C1A17)
 internal val ActionPrimaryDark = Color(0xFFF2F0EC)
