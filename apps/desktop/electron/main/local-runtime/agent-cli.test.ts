@@ -3,11 +3,13 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import type { TestContext } from 'node:test'
 
 import { parseOmpModels } from './agent-cli-omp.ts'
 import { updateAgentCli } from './agent-cli-update.ts'
-import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
+import { openCodeConnected } from './agent-cli-opencode.ts'
 import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './opencode-sign-out.ts'
 
@@ -462,31 +464,6 @@ test(
   },
 )
 
-test('OpenCode 2.x names the credentials of each integration that auth logout takes', () => {
-  assert.deepEqual(
-    openCodeCredentials(
-      JSON.stringify([
-        { id: 'openai', connections: [{ type: 'credential', id: 'cred_a' }] },
-        {
-          id: 'openrouter',
-          connections: [
-            { type: 'credential', id: 'cred_b' },
-            { type: 'env', id: 'OPENROUTER_API_KEY' },
-          ],
-        },
-        { id: 'anthropic', connections: [] },
-      ]),
-    ),
-    [
-      { integration: 'openai', credential: 'cred_a' },
-      { integration: 'openrouter', credential: 'cred_b' },
-    ],
-  )
-  // A 1.x CLI rejects the flags; nothing it prints names a credential.
-  assert.deepEqual(openCodeCredentials('error: unknown option --standalone'), [])
-  assert.deepEqual(openCodeCredentials('{}'), [])
-})
-
 test('OpenCode 2.x is still connected while any integration has a connection', () => {
   const list = (connections: object[]) => JSON.stringify([{ id: 'openai', connections }])
 
@@ -499,58 +476,78 @@ test('OpenCode 2.x is still connected while any integration has a connection', (
   assert.equal(openCodeConnected('{}'), undefined)
 })
 
-test(
-  'OpenCode 2.x is logged out of each stored credential once its catalog has loaded',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-logout-'))
-    const home = path.join(dir, 'home')
-    const log = path.join(dir, 'log')
-    const server = path.join(dir, 'serve.mjs')
+/** A 2.x CLI and server over one login database; `refuses` answers removals without doing them. */
+function fakeOpenCode(t: TestContext, refuses = false) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-logout-'))
+  const home = path.join(dir, 'home')
+  const data = path.join(home, '.local', 'share', 'opencode')
+  const log = path.join(dir, 'log')
+  const server = path.join(dir, 'serve.mjs')
 
-    t.after(() => rmSync(dir, { recursive: true, force: true }))
-    mkdirSync(home)
-    // As OpenCode 2.x: `--standalone` lists nothing, its catalog not loaded yet, and a server's
-    // first answer is empty too.
-    writeFileSync(
-      server,
-      `import { appendFileSync } from 'node:fs'
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(data, { recursive: true })
+  const db = new DatabaseSync(path.join(data, 'opencode.db'))
+
+  db.exec("create table credential (id text); insert into credential values ('cred_a'), ('cred_b')")
+  db.close()
+  // Its provider list is still loading and names neither login.
+  writeFileSync(
+    server,
+    `import { appendFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-let asked = 0
-let stored = ['cred_a', 'cred_b']
+import { DatabaseSync } from 'node:sqlite'
 const server = createServer((request, response) => {
   appendFileSync('${log}', [process.env.HOME, request.method, request.url].join(' ') + '\\n')
-  if (request.method === 'DELETE') {
-    stored = stored.filter((id) => !request.url.endsWith(id))
-    return response.writeHead(204).end()
-  }
-  const connections = stored.map((id) => ({ type: 'credential', id }))
-  response.end(JSON.stringify({ data: asked++ ? [{ id: 'openai', connections }] : [] }))
+  if (request.method !== 'DELETE') return response.end('{"data":[{"id":"other","connections":[]}]}')
+  if (${String(refuses)}) return response.writeHead(500).end()
+  const db = new DatabaseSync('${path.join(data, 'opencode.db')}')
+  db.prepare('delete from credential where id = ?').run(request.url.split('/').pop())
+  db.close()
+  response.writeHead(204).end()
 })
 server.listen(0, '127.0.0.1', () =>
   console.log('server listening on http://127.0.0.1:' + server.address().port),
 )
 `,
-    )
-    writeFileSync(
-      path.join(dir, 'opencode'),
-      `#!/bin/sh
+  )
+  writeFileSync(
+    path.join(dir, 'opencode'),
+    `#!/bin/sh
 if [ "$1" = auth ]; then echo '[]'; exit 0; fi
 exec '${process.execPath}' '${server}'
 `,
-      { mode: 0o700 },
-    )
+    { mode: 0o700 },
+  )
 
-    assert.equal(await logoutOpenCode({ PATH: `${dir}:/usr/bin:/bin`, HOME: dir }, home), false)
+  return { home, log, env: { PATH: `${dir}:/usr/bin:/bin`, HOME: dir } }
+}
+
+test(
+  'OpenCode 2.x is logged out of every login its database holds',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { env, home, log } = fakeOpenCode(t)
+
+    assert.equal(await logoutOpenCode(env, home), false)
 
     // Asked in the agent's own home, never the owner's.
     assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
-      `${home} GET /api/integration`,
-      `${home} GET /api/integration`,
       `${home} DELETE /api/credential/cred_a`,
       `${home} DELETE /api/credential/cred_b`,
-      `${home} GET /api/integration`,
     ])
+  },
+)
+
+test(
+  'a login OpenCode 2.x still stores is never reported as signed out',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { env, home } = fakeOpenCode(t, true)
+
+    assert.equal(await logoutOpenCode(env, home), true)
+    assert.equal(await logoutOpenCode(env, home, true), true)
+    rmSync(path.join(home, '.local'), { recursive: true })
+    await assert.rejects(logoutOpenCode(env, home))
   },
 )
 

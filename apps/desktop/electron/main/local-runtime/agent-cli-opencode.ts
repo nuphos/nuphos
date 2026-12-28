@@ -38,27 +38,3 @@ export function openCodeConnected(output: string): boolean | undefined {
 
   return undefined
 }
-
-/**
- * The credentials `auth list` names: each integration's connections of the credential kind. Anything it cannot read names none.
- */
-export function openCodeCredentials(output: string): { integration: string; credential: string }[] {
-  try {
-    const integrations: unknown = JSON.parse(output)
-
-    if (!Array.isArray(integrations)) return []
-
-    return (integrations as { id?: unknown; connections?: unknown }[]).flatMap(
-      ({ id, connections }) =>
-        typeof id === 'string' && Array.isArray(connections)
-          ? (connections as { type?: unknown; id?: unknown }[]).flatMap((connection) =>
-              connection.type === 'credential' && typeof connection.id === 'string'
-                ? [{ integration: id, credential: connection.id }]
-                : [],
-            )
-          : [],
-    )
-  } catch {
-    return []
-  }
-}

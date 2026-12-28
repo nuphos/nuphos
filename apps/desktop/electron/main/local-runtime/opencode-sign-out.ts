@@ -1,16 +1,18 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
 import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
-import { OPENCODE_AUTH_LIST, openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
+import { OPENCODE_AUTH_LIST, openCodeConnected } from './agent-cli-opencode.ts'
 import { locateAgentCli, run } from './agent-cli.ts'
 import { agentCliEnv } from './config.ts'
 import { terminateTree } from './process-tree.ts'
 
 const START_TIMEOUT_MS = 30_000
-const CATALOG_TIMEOUT_MS = 15_000
-const CATALOG_POLL_MS = 150
+const REQUEST_TIMEOUT_MS = 15_000
 
 type Api = (method: string, route: string) => Promise<Response>
 
@@ -57,7 +59,7 @@ async function withOpenCodeServer<T>(
       fetch(`${base}${route}`, {
         method,
         headers: { authorization: `Basic ${credentials}` },
-        signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
     )
   } finally {
@@ -66,28 +68,41 @@ async function withOpenCodeServer<T>(
 }
 
 /**
- * The server's integrations, as `auth list` prints them. It answers with none until its provider
- * catalog has loaded, so an empty one is asked again and never counts as signed out.
+ * The logins OpenCode 2.x's database holds in this home. Read from the database itself: the
+ * server's provider list loads in parts, so a login missing from it may still be stored. Throws
+ * when no database here has a credential table, which confirms nothing.
  */
-async function integrations(api: Api): Promise<string> {
-  const deadline = Date.now() + CATALOG_TIMEOUT_MS
+function storedCredentials(agentHome: string): string[] {
+  const dir = path.join(agentHome, '.local', 'share', 'opencode')
+  let ids: string[] | undefined
 
-  while (Date.now() < deadline) {
-    const { data } = (await (await api('GET', '/api/integration')).json()) as { data?: unknown[] }
+  for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.db'))) {
+    const db = new DatabaseSync(path.join(dir, name), { readOnly: true })
 
-    if (data?.length) return JSON.stringify(data)
-    await new Promise((resolve) => setTimeout(resolve, CATALOG_POLL_MS))
+    try {
+      if (db.prepare("select 1 from sqlite_master where name = 'credential'").get())
+        ids = [
+          ...(ids ?? []),
+          ...db
+            .prepare('select id from credential')
+            .all()
+            .map((row) => String(row.id)),
+        ]
+    } finally {
+      db.close()
+    }
   }
-  throw new Error('OpenCode listed no providers')
+  if (!ids) throw new Error('OpenCode keeps no readable logins here')
+
+  return ids
 }
 
 /**
- * Logs OpenCode 2.x out of every provider credential its database holds in this home, one at a
- * time; its sessions stay. It asks a server it keeps running: the CLI's own `--standalone` one
- * is asked before the catalog loads, lists nothing and knows no provider to log out. A removal
- * that fails is left to the list read after it. Whether a provider is still connected: false also
- * without OpenCode, undefined for a CLI with no JSON list (1.x). With `listOnly` it logs nothing
- * out.
+ * Logs OpenCode 2.x out of every login its database holds in this home, one at a time; its
+ * sessions stay. The CLI cannot: `auth logout` takes one provider, and its `--standalone` server
+ * is asked before it knows any. A removal that fails is left to the read after it. Whether a
+ * login is still stored: false also without OpenCode, undefined for a CLI with no JSON list
+ * (1.x). With `listOnly` it logs nothing out.
  */
 export async function logoutOpenCode(
   env: NodeJS.ProcessEnv,
@@ -101,13 +116,13 @@ export async function logoutOpenCode(
   const printed = await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => '')
 
   if (openCodeConnected(printed) === undefined) return undefined
+  const found = storedCredentials(agentHome)
 
-  return withOpenCodeServer(file, runtimeEnv, agentHome, async (api) => {
-    const found = listOnly ? [] : openCodeCredentials(await integrations(api))
+  if (found.length > 0 && !listOnly)
+    await withOpenCodeServer(file, runtimeEnv, agentHome, async (api) => {
+      for (const credential of found)
+        await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
+    })
 
-    for (const { credential } of found)
-      await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
-
-    return openCodeConnected(await integrations(api))
-  })
+  return storedCredentials(agentHome).length > 0
 }
