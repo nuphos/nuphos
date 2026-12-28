@@ -82,35 +82,56 @@ function customArgs(json) {
   }
 }
 
-// The name Grok has for our `nuphos-tools` server, new at every open: a server in the user's
-// own configuration can take the place of one with a name it knows.
-let grokTools
+// The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
+// user's own configuration can take the place of one with a name it knows.
+let nuphosTools
 
-function grokMcpServers(servers) {
-  grokTools = undefined
+function renameNuphosTools(servers) {
+  nuphosTools = undefined
   return servers.map((server) => {
     if (server?.name !== 'nuphos-tools') return server
-    grokTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
-    return { ...server, name: grokTools }
+    nuphosTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
+    return { ...server, name: nuphosTools }
   })
 }
 
+// The calls that can answer the channel that woke an automatic turn.
+const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
+
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
-// tool and nests its input where the backend does not read them. The calls that can answer
-// the channel that woke an automatic turn are put in the shape it reads.
+// tool and nests its input where the backend does not read them. The channel tools are put
+// in the shape it reads.
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
-    grokTools &&
+    nuphosTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
-    ['channel_read', 'channel_post', 'message_react'].find(
-      (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,
-    )
+    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
   if (tool)
     Object.assign(call, {
       title: `mcp__nuphos-tools__${tool}`,
       rawInput: call.rawInput.tool_input,
     })
+  return message
+}
+
+// Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
+// it by its id alone; one its shell runs it asks about as `<server>/<tool>`. The channel tools are
+// named here as the backend reads them.
+function ompChannelCall(message) {
+  const call =
+    message.method === 'session/request_permission'
+      ? message.params.toolCall
+      : message.params?.update?.sessionUpdate === 'tool_call' && message.params.update
+  const tool =
+    nuphosTools &&
+    call &&
+    CHANNEL_TOOLS.find((name) =>
+      call.name === undefined
+        ? call.title === `${nuphosTools}/${name}`
+        : call.name === `mcp__${nuphosTools.replaceAll('-', '_')}_${name}`,
+    )
+  if (tool) call.name = call.title = `mcp__nuphos-tools__${tool}`
   return message
 }
 
@@ -132,7 +153,7 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
-    mcpServers: (_env, servers) => grokMcpServers(servers),
+    mcpServers: (_env, servers) => renameNuphosTools(servers),
     offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
@@ -285,7 +306,8 @@ export const PROVIDERS = {
   },
   omp: {
     name: 'Oh My Pi',
-    command: ['omp', 'acp'],
+    // Its default approves MCP tools, file writes and code by itself; this asks the conversation.
+    command: ['omp', 'acp', '--approval-mode', 'always-ask'],
     // Its credential store (agent.db), settings and sessions, under the OS home. Oh My Pi also
     // reads Pi's PI_CODING_AGENT_DIR, which a computer set up for Pi may have, so its agent
     // directory is pinned to its own one there.
@@ -294,6 +316,8 @@ export const PROVIDERS = {
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
+    mcpServers: (_env, servers) => renameNuphosTools(servers),
+    offers: (message) => [ompChannelCall(message)],
   },
   custom: {
     name: 'Custom agent',
