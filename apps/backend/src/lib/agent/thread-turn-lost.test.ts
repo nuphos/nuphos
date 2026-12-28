@@ -274,6 +274,41 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
   expect((await listPendingUserMessages('owner', 'child')).map((m) => m.id)).toEqual(['fire'])
 })
 
+test('a turn a restart cut off goes back without an earlier wait on its computer', async () => {
+  attach(true, 'idle')
+  const fire = (id: string): PendingUserMessage => ({
+    id,
+    renderedText: 'Nightly check',
+    source: 'agent.resource',
+    receivedAt: new Date().toISOString(),
+    metadata: systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly'),
+  })
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({
+      mode: 'run',
+      carried: [{ ...fire('waited'), offlineSince: new Date(Date.now() - 61_000).toISOString() }],
+      release: () => {},
+    }),
+    runAgentForTrigger: async () => ({ status: 'completed', finishReason: 'connection-lost' }),
+  })
+  await (
+    await startConversationTurn(
+      { ...data, messageId: 'fire' },
+      { ...conversation, sessionId: 'child' },
+      'Nightly check',
+      'agent.resource',
+      systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly'),
+    )
+  ).run
+  await settle()
+
+  const [head] = await listPendingUserMessages('owner', 'child')
+
+  expect(head?.id).toBe('waited')
+  expect(head?.offlineSince).toBeUndefined()
+})
+
 // #6001: sending a fire that already ran a tool again would run that tool a second time.
 test('a Trigger fire that ran a tool before the restart is not queued again', async () => {
   attach(true, 'idle')

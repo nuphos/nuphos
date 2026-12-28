@@ -1,0 +1,33 @@
+<resources>
+    <string name="team_key_title">チームキー</string>
+    <string name="team_key_load_failed">チームキーを読み込めませんでした。</string>
+    <string name="team_key_none">このチームにはまだチームキーがありません。</string>
+    <string name="team_key_none_admin">ボールトに登録済みのコンピューターの Nuphos で作成してください。</string>
+    <string name="team_key_none_member">チームの管理者が作成します。その後、アクセスをリクエストできます。</string>
+    <string name="team_key_phone_without">このスマートフォンにはチームキーがありません。</string>
+    <string name="team_key_needs_vault">先にボールトへの登録が必要です。ボールトで設定し、すでに使っているデバイスから承認してください。</string>
+    <string name="team_key_can_request">アクセスをリクエストしてから、チームの管理者にこのスマートフォンの承認を依頼してください。</string>
+    <string name="team_key_phone_waiting">このスマートフォンはチームキーを待っています。</string>
+    <string name="team_key_compare">チームの管理者に承認を依頼し、次と同じフィンガープリントが表示されていることを確認してもらってください:</string>
+    <string name="team_key_phone_holds">このスマートフォンはチームキーを持っています。</string>
+    <string name="team_key_incomplete">このスマートフォンは承認されましたが、チームキーを開けません。削除してから、もう一度アクセスをリクエストしてください。</string>
+    <string name="team_key_not_encryption">チームキーを設定しても、エンドツーエンド暗号化は有効になりません。</string>
+    <string name="team_key_rotate">チームキーの新しいバージョンが必要です。</string>
+    <string name="team_key_rotate_body">チームキーを持つコンピューターの Nuphos でローテーションしてください。</string>
+    <string name="team_key_requests">アクセスリクエスト</string>
+    <string name="team_key_requests_note">承認できるのはチームの管理者のみで、チームキーを持つデバイスで行う必要があります。Nuphos が読み取れる形でキーを受け取ることはありません。</string>
+    <string name="team_key_holders">チームキーを持つデバイス</string>
+    <string name="team_key_request">アクセスをリクエスト</string>
+    <string name="team_key_cancel_request">リクエストをキャンセル</string>
+    <string name="team_key_decline">拒否</string>
+    <string name="team_key_approve">承認…</string>
+    <string name="team_key_approve_body">そのデバイスに同じフィンガープリントが表示されていることを確認してください。承認するとチームキーが渡され、このチームのエンドツーエンド暗号化されたコンテンツをすべて読めるようになります。\n\n%1$s</string>
+    <string name="team_key_compared">%1$s で見比べ、一致することを確認しました。</string>
+    <string name="team_key_approve_permanent">デバイスがすでに読み取った内容は取り消せません。後で削除しても、止められるのは以後のアクセスだけです。</string>
+    <string name="team_key_open_vault">ボールトを開く</string>
+    <string name="team_key_this_phone">このスマートフォン</string>
+    <string name="team_key_computer">コンピューター</string>
+    <string name="team_key_unknown_member">不明なメンバー</string>
+    <string name="team_key_request_changed">開いた後にそのリクエストが変わりました。何も承認されていません。</string>
+    <string name="team_key_limit">チームキーを持てるデバイス数の上限に達しました。先に 1 台を削除してください。</string>
+</resources>

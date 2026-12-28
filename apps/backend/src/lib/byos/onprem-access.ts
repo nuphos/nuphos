@@ -290,7 +290,8 @@ function relayFailureReason(err: unknown): string {
   if (status === 502) {
     return 'The relay agent is connected but could not reach the API server address in the kubeconfig.'
   }
-  if (/timed out|timeout|aborted/i.test(message)) {
+  // `AbortSignal.timeout` rejects with a TimeoutError, an aborted request with an AbortError.
+  if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
     return 'The API server did not answer in time through the relay.'
   }
 

@@ -22,6 +22,7 @@ enum ChannelPostTests {
         readsBotPresence()
         showsTheBackendsSentenceForABotThatCannotReply()
         offersOnlyMyBotsNotHereYet()
+        offersTeammatesPublicBotsNotHereYet()
         saysWhatLeavingDoes()
         print("Chat posts, runs, sending and timeline passed")
     }
@@ -303,6 +304,20 @@ enum ChannelPostTests {
         let addable = bots.addable(to: here)
         #expect(addable.map(\.sessionId) == ["atlas"])
         #expect(addable[0].presence?.tag.tone == .down)
+    }
+
+    private static func offersTeammatesPublicBotsNotHereYet() {
+        let json = #"[{"id":"me","name":"Me","email":"me@example.com","bots":[{"sessionId":"scribe","name":"Scribe","avatar":"07","public":true}]},{"id":"riley","name":"Riley Chen","email":"rc@example.com","bots":[{"sessionId":"atlas","name":"Atlas","avatar":"03","public":true},{"sessionId":"diary","name":"Diary","avatar":"04","public":false},{"sessionId":"here","name":"Here","avatar":"05","public":true}]}]"#
+        let directory = try! JSONDecoder().decode([TeamDirectoryMember].self, from: Data(json.utf8))
+        let here = [ChannelAgent(sessionId: "here", title: "Here", ownerId: "riley")]
+        let bots = directory.teammateBots(viewerId: "me", notIn: here)
+        #expect(bots == [TeammateBot(id: "atlas", name: "Atlas · Riley Chen", email: "rc@example.com")])
+        // New Group Chat's search finds it by its name, its owner's name and their email.
+        for search in ["", "atlas", " riley ", "RC@example"] {
+            #expect(bots.filter { InviteRows.matches(search, $0.name, $0.email) } == bots, "\(search)")
+        }
+        #expect(!bots.contains { InviteRows.matches("morgan", $0.name, $0.email) })
+        #expect(directory.teammateBots(viewerId: nil, notIn: []).isEmpty)
     }
 
     private static func saysWhatLeavingDoes() {

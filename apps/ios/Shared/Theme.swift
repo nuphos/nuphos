@@ -6,30 +6,31 @@ import AppKit
 #endif
 
 /// Palette that follows the system appearance. Every color here has a light
-/// and a dark value; views never force a color scheme.
+/// and a dark value; views never force a color scheme. Shared colors come from
+/// `DesignTokens`, generated from `packages/design-tokens`; the rest are only for iOS.
 enum Theme {
     // Nuphos Design System v0.6, November 2026.
-    static let canvas = adaptive(light: 0xF5F4F2, dark: 0x141312)
-    static let surface = adaptive(light: 0xFCFBF9, dark: 0x1A1917)
-    static let sunken = adaptive(light: 0xEEECE8, dark: 0x272624)
+    static let canvas = DesignTokens.surfaceCanvas
+    static let surface = DesignTokens.surfaceSheet
+    static let sunken = DesignTokens.surfaceSunken
     /// Cards that ask for an action, as the composer: lifted by a ring, not a tint.
-    static let raised = adaptive(light: 0xFFFFFE, dark: 0x242321)
-    static let heading = adaptive(light: 0x1C1A17, dark: 0xF2F0EC)
-    static let body = adaptive(light: 0x5C5852, dark: 0xB8B4AD)
-    static let muted = adaptive(light: 0x69645D, dark: 0xA09C95)
-    static let link = adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
+    static let raised = DesignTokens.surfaceRaised
+    static let heading = DesignTokens.textPrimary
+    static let body = DesignTokens.textSecondary
+    static let muted = DesignTokens.textTertiary
+    static let link = DesignTokens.textLink
     /// A switch's on color. The app tints with `heading`, which is near-white in dark
     /// and blends into the white knob, so switches take the success green instead.
     static let toggleOn = success
-    static let success = adaptive(light: 0x2B7346, dark: 0x5FB57E)
-    static let attention = adaptive(light: 0xB83A0A, dark: 0xF47A3F)
+    static let success = DesignTokens.statusSuccess
+    static let attention = DesignTokens.statusAttention
     /// The Bot widget's card: `sunken`, a step lighter in the dark so it stands off the Home Screen.
     static let widgetCard = adaptive(light: 0xEEECE8, dark: 0x2A2927)
     /// A Bot widget's speech bubble: always a step lighter than the card under it.
     static let widgetBubble = adaptive(light: 0xFFFFFF, dark: 0x383633)
     static let warning = attention
     /// A schedule set aside: amber, apart from what waits on someone (#6602).
-    static let paused = adaptive(light: 0xA04606, dark: 0xF5A623)
+    static let paused = DesignTokens.statusWarning
     static let unread = heading
     static let badge = attention
 
@@ -69,7 +70,7 @@ enum Theme {
         static let card: CGFloat = 14
     }
 
-    private static func adaptive(
+    static func adaptive(
         light: UInt32, dark: UInt32,
         lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1
     ) -> Color {
