@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
+import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { OpenAbAcpClient } from '@/lib/claude-code-preview/openab-acp-client'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -234,6 +235,38 @@ test('a started turn that hits a usage limit reports incomplete execution once',
   expect(parseMessageMetadata(notices()[0]?.messages.at(-1)?.metadata)).toBeDefined()
   expect(noticeText()).toContain("could not finish: You've hit your 5-hour limit.")
   expect(noticeText()).toContain('Handed back: PR is green')
+})
+
+// Every caller of startConversationTurn logs what its run rejects with; only a person can
+// sign in again, so that is not an error to page on.
+test('a turn whose sign-in the provider refused is logged as a warning', async () => {
+  const refused = new OpenAbRpcError('Internal Error', -32603, {
+    code: -32603,
+    message: 'Internal error: Failed to authenticate. API Error: 401',
+  })
+  const warned = spyOn(console, 'warn').mockImplementation(() => {})
+  const errored = spyOn(console, 'error').mockImplementation(() => {})
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+    runAgentForTrigger: async (args) => {
+      if (args.sessionId === 'target') throw refused
+
+      return { status: 'completed' }
+    },
+  })
+
+  const { run } = await startThreadTurn(data)
+
+  await expect(run).rejects.toBe(refused)
+  await settle()
+  const events = (calls: unknown[][]) =>
+    calls.map(([line]) => String(line)).filter((line) => line.includes('agent.thread.turn_failed'))
+
+  expect(events(errored.mock.calls)).toHaveLength(0)
+  expect(events(warned.mock.calls)).toHaveLength(1)
+  warned.mockRestore()
+  errored.mockRestore()
 })
 
 test('a queued message whose turn fails tells its sender', async () => {
