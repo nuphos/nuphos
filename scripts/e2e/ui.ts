@@ -209,3 +209,11 @@ export async function openComputers(page: Page) {
   await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('Computers')
   await page.getByRole('option', { name: 'Computers' }).first().click()
 }
+
+/** Leaves Settings from a runtime's open details: Escape closes them, and again leaves. */
+export async function escapeRuntimeSettings(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.locator('aside.t-agent-panel:not([inert])').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+}

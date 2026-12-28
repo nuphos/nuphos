@@ -22,9 +22,11 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID"
 ```
 
 - Create a board with `{"title":"Project tasks","html":"<!doctype html>..."}`. Use metadata PATCH to change only supplied fields. The optional `botId` is the conversation ID of a Bot you own in this team; `null` clears it.
+- A Board saved from a chat artifact has `source` (`sessionId`, `artifactId`). When `render_artifact` returns `savedBoard`, the user saved that artifact as Board `savedBoard.id`: change its HTML with metadata PATCH and keep data in its items. A new artifact version does not update the Board.
 - Create items with `{"data":{"status":"open"}}`. The server supplies the item ID and starts its version at 1.
 - Update replaces the item's JSON data, using `{"version":1,"data":{"status":"done"}}`. Delete an item using `{"version":1}`. On HTTP 409 with code `board_item_conflict`, fetch the latest item, reconcile other edits with your intended change, then retry with its latest version. If it was deleted, preserve your draft and check before recreating it.
 - Keep credentials and private session data out of Board HTML and items. Anyone with read access to the team can read them. Write self-contained HTML that can run without network access.
+- A row of in-page anchor links (`<a href="#sec-…">` chips) must stay visible while the page scrolls. Make it a direct child of the scrolling page, not inside a header that scrolls away, with `position:sticky;top:0`, an opaque background from the page's background variable, a `z-index` above the content, and `flex-wrap:nowrap;overflow-x:auto` (links `flex:none`) so it scrolls sideways on narrow screens instead of wrapping. Give each target a `scroll-margin-top` slightly taller than the row, for example `[id^="sec-"]{scroll-margin-top:56px}`, so its heading is not hidden under it.
 
 ## Board page API
 

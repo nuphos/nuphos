@@ -1,17 +1,18 @@
 import { ObjectId } from 'mongodb'
 
-import { canSeeBinding } from '@/lib/byos/access'
+import { canSeeBinding, isPrivateAccess } from '@/lib/byos/access'
+import { visibleZeaburBindings } from '@/lib/byos/zeabur-provider-view'
 import {
   findGrafanaInstance,
   findGithubInstallation,
   findGitlabBinding,
   findCloudflareAccount,
-  findZeaburProviderByZeaburId,
+  listZeaburProviderBindings,
 } from '@/lib/byos/account'
 import { grafanaBindingToken } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { requireBindingMemberAccess } from '@/middleware/auth/binding-access'
+import { canRequestUseBinding, requireBindingMemberAccess } from '@/middleware/auth/binding-access'
 
 import type {
   CloudflareAccountVariables,
@@ -117,7 +118,13 @@ export function requireZeaburProvider(): MiddlewareHandler<{
       throw new AppError(400, 'invalid_zeabur_id', 'zeaburId is required')
     }
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await findZeaburProviderByZeaburId(teamId, zeaburId)
+    const bindings = visibleZeaburBindings(
+      await listZeaburProviderBindings(teamId),
+      zeaburId,
+      c.get('userId'),
+    )
+    // Several tokens can reach one identity; take one this request may use.
+    const binding = bindings.find((item) => canRequestUseBinding(c, item.access)) ?? bindings[0]
     const identity = binding?.identities?.find((item) => item.zeaburId === zeaburId)
 
     if (!binding || !identity) {
@@ -125,6 +132,14 @@ export function requireZeaburProvider(): MiddlewareHandler<{
         404,
         'zeabur_identity_not_bound',
         `Zeabur identity ${zeaburId} is not bound to this team`,
+      )
+    }
+    // A shared connection's role rule is applied by the route itself.
+    if (isPrivateAccess(binding.access) && !canRequestUseBinding(c, binding.access)) {
+      throw new AppError(
+        403,
+        'zeabur_provider_access_denied',
+        'You are not allowed to use this Zeabur connection',
       )
     }
     c.set('zeaburId', zeaburId)

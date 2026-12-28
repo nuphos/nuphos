@@ -319,7 +319,8 @@ fun ChannelScreen(
             access = {
                 BotAccessCard(shown)
             },
-            canManage = shown.canManage)
+            canManage = shown.canManage,
+            listsGuestChats = ownsShown)
     }
     val editing = editingBot
     val pickableFaces by produceState<Set<String>?>(null, editing?.sessionId) { if (editing != null) value = store.pickableFaces() }
@@ -719,14 +720,25 @@ private fun BotRuntimeCard(
     val runtimeId = bot.runtimeId ?: store.botRow(bot.sessionId)?.runtimeId
     val quota = if (owns) runtimeId?.let(quotas::get) else null
     ai.nuphos.android.ui.chat.SummaryCard {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.agent_runtime), style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.weight(1f))
-            if (quota != null) BotQuotaLine(quota)
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val title = stringResource(R.string.agent_runtime)
+            // A usage line that names a model family is long. It goes under the title in large text, and where the room
+            // beside the title could not hold its reset time on one line.
+            val usageBelow = quota?.tightestFamily != null && (ai.nuphos.android.ui.theme.isLargeText ||
+                maxWidth - ai.nuphos.android.ui.agent.lineWidth(title, CardTitle) - TITLE_GAP * 2 - QUOTA_BAR - QUOTA_BAR_GAP <
+                    ai.nuphos.android.ui.agent.widestResetTime(QuotaLineStyle))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TITLE_GAP),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, style = CardTitle, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.weight(1f))
+                    if (quota != null && !usageBelow) BotQuotaLine(quota)
+                }
+                if (quota != null && usageBelow) BotQuotaLine(quota)
+            }
         }
         BotDetailRow(
             icon = { ai.nuphos.android.ui.components.RuntimeMark(bot.agentRuntime, 14.dp) },
@@ -747,38 +759,31 @@ private fun BotRuntimeCard(
 
 /**
  * Mirrors iOS `QuotaLine`: a 44dp capacity bar beside `"62% left · resets in 2h 10m"` (or
- * `"Limit reached"`), tinted with semantic `IosColor.link` / `LocalAttention` (>=80%) /
- * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired.
+ * `"Limit reached"` at 100%), in `IosColor.link` until `usageTint` turns it to warning (>=80%) or danger
+ * (>=95%), or `"Sign in required"` when credentials expired. Antigravity's names the model family first, and
+ * wraps onto as many lines as it needs.
  */
 @Composable
 private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
     val window = quota.tightest
     if (window != null) {
-        val statusTint = when {
-            window.usedPercent >= 100.0 -> IosColor.destructive
-            window.usedPercent >= 80.0 -> LocalAttention.current
-            else -> null
-        }
-        val leftText = if (window.isExhausted) stringResource(R.string.agent_limit_reached)
-            else stringResource(R.string.agent_percent_left, window.leftPercent.toString())
-        val resetText = ai.nuphos.android.ui.agent.resetsInText(ai.nuphos.android.ui.agent.ResetsIn.of(window.resetsAt))
-        val summary = listOfNotNull(leftText, resetText).joinToString(" · ")
+        val statusTint = ai.nuphos.android.ui.agent.usageTint(window.usedPercent)
         Row(
             Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(QUOTA_BAR_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ai.nuphos.android.ui.agent.ContinuousUsageBar(
                 progress = window.leftPercent / 100f,
-                modifier = Modifier.width(44.dp),
+                modifier = Modifier.width(QUOTA_BAR),
                 color = statusTint ?: IosColor.link,
                 trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
             )
-            Text(
-                summary,
-                style = IosText.caption.copy(fontFeatureSettings = "tnum"),
+            ai.nuphos.android.ui.agent.QuotaText(
+                quota,
+                style = QuotaLineStyle,
                 color = statusTint ?: LocalMuted.current,
-                maxLines = 1,
+                maxLines = if (quota.tightestFamily == null) 1 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -920,6 +925,12 @@ private fun BotDetailRow(
 
 /** A Bot details card's title, as iOS's: 15sp semibold. */
 private val CardTitle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
+
+/** A Bot's usage line: its text, its bar, the gap after the bar, and the gap on each side of the spacer after the title. */
+private val QuotaLineStyle = IosText.caption.copy(fontFeatureSettings = "tnum")
+private val QUOTA_BAR = 44.dp
+private val QUOTA_BAR_GAP = 6.dp
+private val TITLE_GAP = 8.dp
 
 /** A chat with no posts yet: its icon, its name and how it works, in Desktop's words: a Bot's own chat introduces the Bot. */
 @Composable

@@ -84,7 +84,7 @@ export function TraceNoticeBanner({
     <div className="px-4 py-2.5 bg-state-selected text-secondary text-[12.5px] border-b border-line-control/80">
       <div className="flex items-start gap-2">
         <AlertCircle
-          className="w-4 h-4 mt-0.5 text-status-attention flex-shrink-0"
+          className="w-4 h-4 mt-0.5 text-status-warning flex-shrink-0"
           strokeWidth={1.8}
         />
         <div className="min-w-0 flex-1">

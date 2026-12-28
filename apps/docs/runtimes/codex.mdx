@@ -96,6 +96,8 @@ Inside that image Codex runs with full access: it runs commands without its own 
   </Accordion>
 </AccordionGroup>
 
+Nuphos adds its own MCP servers to each session under the names `nuphos-tools` and `nuphos-credentials`. If a Codex `config.toml`, including a project's `.codex/config.toml`, defines a server with either name, sessions there do not open. Rename or remove that entry; the error names the file.
+
 ## Next steps
 
 <CardGroup cols={3}>

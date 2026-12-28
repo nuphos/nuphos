@@ -75,6 +75,17 @@ describe('token rules and served routes', () => {
   })
 })
 
+test('an agent token or run cannot change the team avatar, and a personal token can', () => {
+  for (const operation of ['teams.avatar.put', 'teams.avatar.delete'] as const) {
+    const { method, path } = routes[operation]
+
+    for (const kind of ['agent', 'run'] as const) {
+      expect(cliTokenDenied({ kind }, method.toUpperCase(), path)).toBeString()
+    }
+    expect(cliTokenDenied({ kind: 'personal' }, method.toUpperCase(), path)).toBeNull()
+  }
+})
+
 const callers: [string, CliTokenPrincipal | undefined, boolean][] = [
   // Such as a sign-in session.
   ['a request without a CLI token', undefined, false],

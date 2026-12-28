@@ -38,7 +38,7 @@ export type TurnResolution =
   | {
       kind: 'disabled'
       providerId: string | null
-      reason: 'unregistered' | 'unavailable' | 'consent_revoked' | 'encrypted'
+      reason: 'unregistered' | 'unavailable' | 'consent_revoked' | 'encrypted' | 'team_off'
     }
 
 /** Called exactly once, at AgentConversation insert — the stamp records the
@@ -97,9 +97,16 @@ export async function resolveTurnProvider(
   const resolution = resolveForTurn(conversation, team)
 
   if (resolution.kind !== 'active') return resolution
-  // An end-to-end encrypted team's conversations are not the server's to remember (#7147).
-  if (!(await teamCapabilities(team.teamId)).cloudSearch)
-    return { kind: 'disabled', providerId: resolution.providerId, reason: 'encrypted' }
+  // An end-to-end encrypted team's conversations are not the server's to remember (#7147), and
+  // an administrator may turn memory off (#7802).
+  const { cloudSearch, memory } = await teamCapabilities(team.teamId)
+
+  if (!memory)
+    return {
+      kind: 'disabled',
+      providerId: resolution.providerId,
+      reason: cloudSearch ? 'team_off' : 'encrypted',
+    }
 
   return gateResolutionOnAvailability(resolution, team)
 }

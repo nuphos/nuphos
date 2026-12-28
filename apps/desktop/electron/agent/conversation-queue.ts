@@ -1,4 +1,5 @@
-import { UNREADABLE, openConversation } from '../vault/conversation.ts'
+import { openConversation } from '../vault/conversation.ts'
+import { UNREADABLE } from '../vault/envelope.ts'
 
 import { callJson, teamQuery } from './http.ts'
 

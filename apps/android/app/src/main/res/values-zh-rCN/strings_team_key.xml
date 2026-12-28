@@ -1,0 +1,33 @@
+<resources>
+    <string name="team_key_title">团队密钥</string>
+    <string name="team_key_load_failed">无法加载团队密钥。</string>
+    <string name="team_key_none">此团队还没有团队密钥。</string>
+    <string name="team_key_none_admin">请在已加入你的保险库的电脑上，用 Nuphos 创建。</string>
+    <string name="team_key_none_member">由团队管理员创建。之后你可以申请访问。</string>
+    <string name="team_key_phone_without">这部手机没有团队密钥。</string>
+    <string name="team_key_needs_vault">这部手机必须先加入你的保险库。请在保险库中设置它，再从你已在使用的设备批准。</string>
+    <string name="team_key_can_request">申请访问，再请团队管理员批准这部手机。</string>
+    <string name="team_key_phone_waiting">这部手机正在等待团队密钥。</string>
+    <string name="team_key_compare">请让团队管理员批准它，并确认对方看到的指纹与此相同：</string>
+    <string name="team_key_phone_holds">这部手机持有团队密钥。</string>
+    <string name="team_key_incomplete">这部手机已获批准，但无法打开团队密钥。请移除它，然后重新申请访问。</string>
+    <string name="team_key_not_encryption">设置团队密钥并不会开启端到端加密。</string>
+    <string name="team_key_rotate">团队密钥需要新版本。</string>
+    <string name="team_key_rotate_body">请在持有团队密钥的电脑上，用 Nuphos 轮换。</string>
+    <string name="team_key_requests">访问申请</string>
+    <string name="team_key_requests_note">只有团队管理员可以批准，且必须在持有团队密钥的设备上操作。Nuphos 绝不会收到可读形式的密钥。</string>
+    <string name="team_key_holders">持有团队密钥的设备</string>
+    <string name="team_key_request">申请访问</string>
+    <string name="team_key_cancel_request">取消申请</string>
+    <string name="team_key_decline">拒绝</string>
+    <string name="team_key_approve">批准…</string>
+    <string name="team_key_approve_body">请确认它显示的指纹与此相同。批准后它会获得团队密钥，因此可以读取此团队中所有端到端加密的内容。\n\n%1$s</string>
+    <string name="team_key_compared">我已在 %1$s 上比对过，指纹一致。</string>
+    <string name="team_key_approve_permanent">设备已经读取的内容无法撤回。之后移除它，只能阻止今后的访问。</string>
+    <string name="team_key_open_vault">打开保险库</string>
+    <string name="team_key_this_phone">这部手机</string>
+    <string name="team_key_computer">电脑</string>
+    <string name="team_key_unknown_member">未知成员</string>
+    <string name="team_key_request_changed">该申请在你打开之后变更了。没有批准任何设备。</string>
+    <string name="team_key_limit">团队密钥的设备数量已达上限。请先移除一台。</string>
+</resources>

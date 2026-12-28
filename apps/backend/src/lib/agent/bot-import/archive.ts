@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
-import { inflateRawSync } from 'node:zlib'
+import { setImmediate } from 'node:timers/promises'
+import { crc32, inflateRawSync } from 'node:zlib'
 
 import { findSecrets } from '@/lib/secrets/scan'
 
+import { checkFileReferences } from './files'
 import { BUNDLE_LIMITS, botBundleSchema, bundlePath } from './manifest'
 
 import type { BotBundle } from './manifest'
@@ -22,25 +24,15 @@ function invalid(reason: string): never {
 // anywhere. Its keyword and entropy rules match ordinary prose, code, links and
 // compressed bytes, so text instead refuses a secret keyword followed by a
 // key-shaped value (20+ characters, letters and digits).
+// The lookbehind starts one attempt per word.
 const KEYED_VALUE =
   // eslint-disable-next-line sonarjs/regex-complexity -- key names mirror the scanner's assignment rule
-  /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth)[\w-]*["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
+  /(?<![\w-])(?=[\w-]*?(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth))[\w-]+["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
 
 const secretBearing = () => invalid('secret-bearing content; remove credentials and export again')
 
 /** Checks text now for keyed values and queues it for the async key-shape scan. */
 type Check = (text: string, prose?: boolean) => void
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff
-
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
-  }
-
-  return (crc ^ 0xffffffff) >>> 0
-}
 
 function endOffset(bytes: Buffer): number {
   for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
@@ -243,12 +235,15 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   for (const entry of directory) {
     if (entry.name === 'manifest.json') continue
+    // Inflating and checking an entry is synchronous: let other requests run between entries.
+    await setImmediate()
     const data = decodeEntry(bytes, entry, payloads)
 
     checkAsset(entry.name, data, avatars, checkSecret)
     files.set(entry.name, data)
   }
   manifestReferences(result.data, files)
+  checkFileReferences(result.data)
   // Staging keeps the raw ZIP, so scan everything outside entry payloads too (comments,
   // extra fields, gaps). Payloads are scanned above once decoded.
   const outside: string[] = []
@@ -260,7 +255,11 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
   }
   outside.push(new TextDecoder().decode(bytes.subarray(from)))
   queued.push(outside.join('\n'))
-  for (const text of queued) if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  for (const text of queued) {
+    // A short text resolves in microtasks alone, so thousands of them would never yield.
+    await setImmediate()
+    if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  }
 
   return {
     digest: createHash('sha256').update(bytes).digest('hex'),

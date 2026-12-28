@@ -1,4 +1,4 @@
-// Live voice calls (#7096). Desktop talks to the Gemini Live API directly with a
+// Live voice calls (#7096). The app talks to the Gemini Live API directly with a
 // short-lived token minted here, so the deployment's key never leaves the backend
 // and the audio never passes through it. The token locks the model, the prompt and
 // the single `ask_nuphos` tool, and expires when the call's lease ends.

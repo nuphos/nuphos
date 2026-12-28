@@ -127,7 +127,7 @@ export function HuaweiBindWizard({
                   </li>
                 </StepList>
                 {oidc && !oidc.configured && (
-                  <div className="text-[11.5px] text-status-attention">
+                  <div className="text-[11.5px] text-status-warning">
                     {t(
                       "Nuphos's OIDC connector isn't configured on this backend yet — binding will fail until it is.",
                     )}

@@ -10,7 +10,7 @@ import type { DesktopPhase } from '../lib/desktopConnection'
 // connects nor disconnects until it is told to.
 const views: { disconnected: boolean }[] = []
 const rfbs: SilentRfb[] = []
-const channels: { refused?: number }[] = []
+const channels: { refused?: number; reason?: string }[] = []
 
 class SilentRfb extends EventTarget {
   viewOnly = false
@@ -114,7 +114,6 @@ test('a stream whose handshake never completes fails in time and reconnects', as
 })
 
 test('a stream the backend refused stops with its reason and does not reconnect', async () => {
-  const { refusalMessage } = await import('../lib/desktopConnection')
   const { root, phases, View } = await renderDesktop()
 
   jest.useFakeTimers()
@@ -126,14 +125,14 @@ test('a stream the backend refused stops with its reason and does not reconnect'
     const attempts = views.length
 
     await act(async () => {
-      channels.at(-1)!.refused = 409
+      Object.assign(channels.at(-1)!, { refused: 409, reason: 'Sharing was stopped.' })
       rfbs.at(-1)!.dispatchEvent(new Event('disconnect'))
       await Promise.resolve()
     })
     assert.deepEqual(phases.at(-1), {
       kind: 'stopped',
       reason: 'denied',
-      message: refusalMessage(409),
+      message: 'Sharing was stopped.',
     })
 
     await act(async () => {

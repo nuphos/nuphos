@@ -79,7 +79,11 @@ export type DeleteTeamResult = 'deleted' | 'team_not_found' | 'forbidden'
  * (`deletedAt: { $exists: false }`) excludes it, so the team disappears for all
  * members.
  */
-export async function deleteTeam(teamId: string, actorUserId: string): Promise<DeleteTeamResult> {
+export async function deleteTeam(
+  teamId: string,
+  actorUserId: string,
+  beforeDelete?: (teamId: string) => Promise<void>,
+): Promise<DeleteTeamResult> {
   if (!MongoObjectId.isValid(teamId) || !MongoObjectId.isValid(actorUserId)) {
     return 'team_not_found'
   }
@@ -93,6 +97,7 @@ export async function deleteTeam(teamId: string, actorUserId: string): Promise<D
 
   if (!team) return 'team_not_found'
   if (!team.ownerID.equals(actorObjectId)) return 'forbidden'
+  await beforeDelete?.(teamId)
 
   const result = await teams().updateOne(
     { _id: teamObjectId, deletedAt: { $exists: false }, ownerID: actorObjectId },
