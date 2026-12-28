@@ -147,6 +147,13 @@ test('the results show each outcome and offer Retry only for an incomplete item'
   assert.match(text(), /Reconnect Gmail\./)
   assert.match(text(), /The avatar could not be uploaded\./)
   assert.equal(button('Retry')?.disabled, false)
+  // happy-dom has no layout, so this checks the wrapping class each row's text sits in.
+  for (const words of ['Scout', 'Reconnect Gmail.', 'The avatar could not be uploaded.'])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent === words)
+        ?.closest('.break-words'),
+    )
   assert.ok(button('Done'))
 
   apply = () => Promise.resolve(applied(true))
