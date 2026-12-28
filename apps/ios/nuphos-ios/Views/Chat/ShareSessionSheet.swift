@@ -207,11 +207,13 @@ struct InviteRows: View {
     let invite: (TeamMember) -> Void
 
     static func invitable(members: [TeamMember], joined: Set<String>, search: String) -> [TeamMember] {
+        members.filter { !joined.contains($0.id) && !$0.isRemoved && matches(search, $0.displayName, $0.email) }
+    }
+
+    /// Whether `search` is empty or in one of `fields`.
+    nonisolated static func matches(_ search: String, _ fields: String...) -> Bool {
         let query = search.trimmingCharacters(in: .whitespaces)
-        return members.filter { member in
-            !joined.contains(member.id) && !member.isRemoved
-                && (query.isEmpty || member.displayName.localizedCaseInsensitiveContains(query) || member.email.localizedCaseInsensitiveContains(query))
-        }
+        return query.isEmpty || fields.contains { $0.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {

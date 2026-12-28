@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { redeemDeviceJoinToken } from '@/lib/agent/devices/join-tokens'
 import { requestEmailOtp, verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
-import { signInWithGoogleCode } from '@/lib/identity'
+import { signInTime, signInWithGoogleCode } from '@/lib/identity'
 import { getDeletionRequest, requestAccountDeletion } from '@/lib/identity/account-deletion'
 import { MAX_AVATAR_UPLOAD_BYTES, removeAvatar, uploadAvatar } from '@/lib/identity/avatar-upload'
 import { setPasswordWithEmailCode, signInFromRequest } from '@/lib/identity/password'
@@ -90,11 +90,11 @@ router.handle('auth.password.signIn.create', async (c) =>
 
 router.handle('auth.password.set.create', async (c) => {
   // Creates the account when the email is new.
-  const user = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
+  const signIn = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
 
-  await recordSignupSource(user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
+  await recordSignupSource(signIn.user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, signIn))
 })
 
 // Email OTP sign-in/sign-up for teams not on Google Workspace. Errors follow
@@ -117,11 +117,12 @@ router.handle('auth.email.verifyCode.create', async (c) => {
   const email = typeof body?.email === 'string' ? body.email : ''
   const code = typeof body?.code === 'string' ? body.code.trim() : ''
 
+  const signedInAt = signInTime()
   const user = await verifyEmailOtp(email, code)
 
   await recordSignupSource(user, 'email', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, { user, signedInAt }))
 })
 
 // ── Native-app sign-in (RFC 8252). These endpoints are unauthenticated by
@@ -155,9 +156,9 @@ router.handle('auth.native.session.delivery.create', async (c) => {
 
 router.handle('auth.native.session.redeem.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  const user = await redeemNativeSession(body?.handle, body?.codeVerifier, body?.code)
+  const signIn = await redeemNativeSession(body?.handle, body?.codeVerifier, body?.code)
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, signIn))
 })
 
 // `nuphos agent --join`: a one-time token from the device's owner becomes a
@@ -231,6 +232,7 @@ router.handle('auth.google.signIn.create', async (c) => {
   }
 
   try {
+    const signedInAt = signInTime()
     const user = await signInWithGoogleCode(code, redirectUri)
 
     // nuphos.ai's server makes this call, so it forwards the browser's cookie.
@@ -239,7 +241,7 @@ router.handle('auth.google.signIn.create', async (c) => {
     if (handle && delivery) {
       // No session here: the app starts its own by redeeming, so neither the
       // landing page nor the browser sees a credential.
-      const completed = await completeNativeSession(handle, user.id)
+      const completed = await completeNativeSession(handle, user.id, signedInAt)
 
       if (!completed) {
         return c.json(
@@ -270,7 +272,7 @@ router.handle('auth.google.signIn.create', async (c) => {
     }
 
     // Without a handle, only the nuphos.ai website's server calls this.
-    return c.json({ data: { googleSignIn: await startSession(c, user, true) } })
+    return c.json({ data: { googleSignIn: await startSession(c, { user, signedInAt }, true) } })
   } catch (e) {
     if (handle) await abandonNativeSession(handle)
 

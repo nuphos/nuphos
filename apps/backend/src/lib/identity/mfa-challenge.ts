@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
+import { getNuphosUserForCredential } from '@/lib/identity'
 import { verifySecondFactor } from '@/lib/identity/mfa'
 import { passkeyAssertionOptions } from '@/lib/identity/mfa-passkeys'
 import { users } from '@/lib/identity/shared'
@@ -16,6 +17,8 @@ type MfaChallengeDoc = {
   expiresAt: Date
   /** Set when the app asks to answer with a passkey. */
   passkeyChallenge?: string
+  /** When the first factor was checked. */
+  signedInAt?: Date
   /** Started by nuphos.ai's server, so the session is recorded as `startSession` would. */
   viaWebsite?: boolean
 }
@@ -29,12 +32,17 @@ export async function setupMfaChallengeIndexes(): Promise<void> {
   )
 }
 
-export async function createMfaChallenge(userId: string, viaWebsite = false): Promise<string> {
+export async function createMfaChallenge(
+  userId: string,
+  viaWebsite = false,
+  signedInAt = new Date(),
+): Promise<string> {
   const token = generateOpaqueToken()
 
   await mfaChallenges().insertOne({
     _id: hashToken(token),
     userId,
+    signedInAt,
     expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
     ...(viaWebsite ? { viaWebsite } : {}),
   })
@@ -42,15 +50,16 @@ export async function createMfaChallenge(userId: string, viaWebsite = false): Pr
   return token
 }
 
+const expired = () =>
+  new AppError(401, 'mfa_challenge_expired', 'This sign-in has expired. Sign in again.')
+
 async function liveChallenge(mfaToken: unknown) {
   const _id = typeof mfaToken === 'string' && mfaToken ? hashToken(mfaToken) : null
   const challenge = _id
     ? await mfaChallenges().findOne({ _id, expiresAt: { $gt: new Date() } })
     : null
 
-  if (!challenge) {
-    throw new AppError(401, 'mfa_challenge_expired', 'This sign-in has expired. Sign in again.')
-  }
+  if (!challenge) throw expired()
 
   return challenge
 }
@@ -76,15 +85,19 @@ export async function mfaChallengePasskeyOptions(mfaToken: unknown) {
 export async function verifyMfaChallenge(
   mfaToken: unknown,
   code: unknown,
-): Promise<{ userId: string; viaWebsite: boolean }> {
+): Promise<{ userId: string; viaWebsite: boolean; signedInAt: Date }> {
   const challenge = await liveChallenge(mfaToken)
 
   await verifySecondFactor(challenge.userId, code, challenge.passkeyChallenge ?? null)
   // A code is single-use, so only one request can get here per challenge; the
   // delete is what keeps a stolen token from being reused afterwards.
-  if (!(await mfaChallenges().findOneAndDelete({ _id: challenge._id }))) {
-    throw new AppError(401, 'mfa_challenge_expired', 'This sign-in has expired. Sign in again.')
-  }
+  if (!(await mfaChallenges().findOneAndDelete({ _id: challenge._id }))) throw expired()
+  // A challenge stored without the time is dated by its own creation.
+  const signedInAt =
+    challenge.signedInAt ?? new Date(challenge.expiresAt.getTime() - CHALLENGE_TTL_MS)
 
-  return { userId: challenge.userId, viaWebsite: challenge.viaWebsite === true }
+  // "Sign out everywhere" since the first factor ends this sign-in too.
+  if (!(await getNuphosUserForCredential(challenge.userId, signedInAt))) throw expired()
+
+  return { userId: challenge.userId, viaWebsite: challenge.viaWebsite === true, signedInAt }
 }

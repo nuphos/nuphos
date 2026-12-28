@@ -214,6 +214,7 @@ agent.post('/bots', async (c) => {
   return c.json(
     await createBot(c.get('userId'), teamId, fullAccessFrom(principal), {
       source: { via: 'new_bot' },
+      byAgent: !principal.person,
       onboarding: body.data.onboarding,
       persona: body.data.persona,
       starter: body.data.starter,

@@ -1,5 +1,5 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { isPrivateBotChat } from '@/lib/agent/db/archive'
+import { isBotChat } from '@/lib/agent/db/archive'
 
 /**
  * Whether one of the channels that woke a Bot's turn is its owner's own chat with
@@ -18,7 +18,7 @@ export async function wokenInOwnerBotChat(args: {
 
     if (
       chat &&
-      isPrivateBotChat(chat) &&
+      isBotChat(chat) &&
       chat.userId === args.ownerUserId &&
       chat.teamId === bot.teamId &&
       chat.agentSessionIds?.[0] === args.agentSessionId

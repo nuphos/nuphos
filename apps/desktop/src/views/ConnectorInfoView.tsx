@@ -105,6 +105,7 @@ export function ConnectorInfoView({
   const [manageAccess, setManageAccess] = useState<OnpremCluster | null>(null)
   const [replaceKey, setReplaceKey] = useState<{ id: string; name: string } | null>(null)
   const [mcpEditor, setMcpEditor] = useState<McpServerEditorTarget>(null)
+  // Only administrators can add or remove a team connection.
   const isAdmin = useTeamRole(teamId) === 'ADMINISTRATOR'
   const mcpServers = useQuery({ ...mcpServersQuery(teamId), enabled: provider === 'mcp' }).data
 
@@ -150,7 +151,7 @@ export function ConnectorInfoView({
   useEscapeToExit(onExit, rootRef)
 
   const providerLabel = CONNECTOR_INFO_LABELS[provider]
-  const addAction = provider === 'mcp' && !isAdmin ? null : installedConnectorAddAction(provider)
+  const addAction = isAdmin ? installedConnectorAddAction(provider) : null
   const mcpMeta = (id: string) =>
     mcpServerConnectionMeta({
       teamId,
@@ -159,8 +160,9 @@ export function ConnectorInfoView({
       onEdit: setMcpEditor,
       onChanged: onBindingsChanged,
     })
+  const ownDisconnect = isAdmin ? disconnectActionForConnection : () => undefined
   const disconnectAction = (id: string) =>
-    provider === 'mcp' ? mcpMeta(id).disconnectAction : disconnectActionForConnection(id)
+    provider === 'mcp' ? mcpMeta(id).disconnectAction : ownDisconnect(id)
   const onBindingsChanged = () => {
     setReloadKey((key) => key + 1)
     onConnectionsChanged()

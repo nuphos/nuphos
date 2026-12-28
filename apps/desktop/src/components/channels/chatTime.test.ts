@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { sentSinceOpening, startsTimeGap, timeGapLabel } from './chatTime.ts'
+import {
+  dateLabel,
+  sentSinceOpening,
+  startsNewDay,
+  startsTimeGap,
+  timeGapLabel,
+} from './chatTime.ts'
 
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 10, day, hour, minute).getTime()
@@ -37,4 +43,31 @@ test('opening a chat shows its posts at once; only posts sent after it spring in
   assert.equal(sentSinceOpening(at(6, 12, 59), openedAt), false)
   // Posted while it is open.
   assert.equal(sentSinceOpening(at(6, 13, 1), openedAt), true)
+})
+
+test('a date shows above the first post and the first of each later day (#7293)', () => {
+  assert.equal(startsNewDay(at(6, 13), undefined), true)
+  assert.equal(startsNewDay(at(6, 23, 59), at(6, 0, 1)), false)
+  assert.equal(startsNewDay(at(7, 0, 1), at(6, 23, 59)), true)
+  assert.equal(startsNewDay(0, at(6, 13)), false)
+  assert.equal(startsNewDay(at(5, 23), at(6, 0, 1)), false)
+})
+
+test('the date reads as a day, with the year only when it is not this one (#7293)', () => {
+  const now = at(6, 18)
+  const options = { weekday: 'short', month: 'short', day: 'numeric' } as const
+
+  assert.equal(dateLabel(at(3, 9), now), new Date(at(3, 9)).toLocaleDateString([], options))
+  const lastYear = new Date(2025, 11, 30, 9).getTime()
+
+  assert.equal(
+    dateLabel(lastYear, now),
+    new Date(lastYear).toLocaleDateString([], { ...options, year: 'numeric' }),
+  )
+  // A date further back than a week reads the same in the transcript's time label.
+  assert.ok(
+    timeGapLabel(new Date(2026, 9, 21, 9).getTime(), now).startsWith(
+      dateLabel(new Date(2026, 9, 21, 9).getTime(), now),
+    ),
+  )
 })

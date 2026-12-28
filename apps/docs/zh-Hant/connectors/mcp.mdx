@@ -22,7 +22,7 @@ description: "從 Claude Code、Codex 或其他 MCP 用戶端把工作交給你�
     開啟 Claude Code 並執行 `/mcp`。選擇 **nuphos**，再選擇 **Authenticate**。瀏覽器會開啟一個 Nuphos 頁面。
   </Step>
   <Step title="核准">
-    按一下 **Authorize**。如果你還沒登入 Nuphos，請先用你的電子郵件與 Nuphos 寄給你的驗證碼登入。如果你的帳號啟用了雙重驗證，也請輸入驗證器 App 中的驗證碼或一組復原碼。
+    按一下 **Authorize**。如果你還沒登入 Nuphos，請先用你的電子郵件與 Nuphos 寄給你的驗證碼登入。如果你的帳號啟用了兩步驟驗證，也請輸入驗證器 App 中的驗證碼或一組復原碼。
   </Step>
 </Steps>
 
@@ -84,6 +84,7 @@ Authorization: Bearer <your Nuphos token>
 - 它只看得到你所屬的團隊，以及你能開啟的任務。
 - 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
 - 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
+- 使用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)啟動的新任務，一開始也不會開啟你的電腦和自訂 MCP 伺服器。任務需要時，請在任務中開啟。
 - 破壞性或高風險的雲端變更仍會等待你的[核准](/zh-Hant/use/approvals)，而且任務的[權限模式](/zh-Hant/security/auto-mode)會套用到每個指令，與在應用程式中相同。
 
 屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。
@@ -96,7 +97,7 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的團隊與它們的 `team_id`。請先呼叫這個工具。 |
 | `nuphos_list_runtimes` | 列出你在某個團隊中可以用來啟動任務的[執行環境](/zh-Hant/runtimes/overview)，以及每個執行環境目前是否可用。 |
-| `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫。 |
+| `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫。Bot 的代理程式權杖可以回答問題，但不能回答核准或憑證卡片。 |
 | `nuphos_check` | 顯示任務目前的狀態：`running`、`waiting_for_input`、附帶答案的 `completed` 或 `failed`，以及任何等待你處理的問題或核准。`from_index` 會傳回部分歷史紀錄。 |
 | `nuphos_events` | 串流目前執行中的回合：在某個 `cursor` 之後的文字、推理與工具呼叫。 |
 | `nuphos_files` | 列出任務發布的檔案，例如螢幕截圖、錄影與日誌，並附上短期有效的下載連結。 |

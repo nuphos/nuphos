@@ -214,7 +214,7 @@ export function ComputerSettingsDialog({
           <ComputerSwitchCard
             title={t('Install updates automatically')}
             description={t(
-              'Update Nuphos on this computer to the newest release when nothing is running on it. The update restarts Nuphos on it.',
+              'Update Nuphos on this computer when nothing is running on it, and on a computer that runs the Nuphos CLI, also the runtimes installed with npm. An update restarts what it updated.',
             )}
             checked={autoInstall}
             online={Boolean(device.online)}

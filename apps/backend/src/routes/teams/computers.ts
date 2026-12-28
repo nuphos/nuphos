@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
-import { revokeBoxStreams } from '@/lib/agent/devices/box-access'
 import { dropDeviceShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { removeTeamGrant } from '@/lib/agent/devices/owner-grants'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import { listDevicesGrantedInTeam } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
@@ -59,8 +59,9 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
       const memberIds = (await getTeamMembers(teamId)).map((member) => member.id)
       const by = { actorUserId: c.get('userId'), via: 'admin_remove' as const }
 
-      await revokeBoxStreams([device], memberIds, teamId)
+      // Access goes first, so no turn can start after the ones to stop are looked up.
       await removeTeamGrant(teamId, ownerUserId, deviceId, by)
+      await revokeComputerUse([device], memberIds, teamId)
       await dropDeviceShareTrusts(ownerUserId, deviceId, teamId)
       // A person who left has no one to tell; one still here hears their computer was removed.
       if (memberIds.includes(ownerUserId) && ownerUserId !== c.get('userId'))

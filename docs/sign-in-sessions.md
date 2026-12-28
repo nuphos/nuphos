@@ -40,8 +40,8 @@ instead, which posts it to `POST /auth/social/mfa`.
 An authenticator code is accepted once (the last accepted time step is kept),
 a recovery code is spent when used. Every attempt is counted before its code
 is checked, so parallel guesses share one budget: after ten attempts within 15
-minutes without a right code, code entry is locked for the rest of that window. Turning it on or off and
-using a recovery code send an email, best effort.
+minutes without a right code, code entry is locked for the rest of that window. Turning it on or off,
+using a recovery code and adding a passkey send an email, best effort.
 
 Someone who lost both the authenticator and the recovery codes contacts
 support. Once support confirms who is asking, an admin calls
@@ -81,7 +81,7 @@ For an account with MFA on, these need a recent check (`STEP_UP_ROUTES` in
 `lib/identity/step-up.ts`): connecting or changing a tool, chat app or cloud credential
 (including starting its OAuth flow and completing a connector or personal
 credential), creating a CLI token, approving a device sign-in, creating a device
-join token, inviting a member, approving a Vault device, giving a device the team
+join token, inviting a member, turning email-domain joining on or off, approving a Vault device, giving a device the team
 key, setting the team key's recovery code, deleting a team, changing a member's
 role, transferring ownership and deleting the account.
 CLI tokens and agent runs are exempt: minting one already took a check, and they cannot answer a prompt. A terminal that holds a sign-in session (from the browser or Desktop) is asked: `vault approve`, `vault team approve` and `bots NAME --token` take the code and repeat the request. The two pages the server renders

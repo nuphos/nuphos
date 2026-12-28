@@ -70,3 +70,29 @@ test('live output retains the newest bounded tail', () => {
   assert.equal(stdout.startsWith('old'), false)
   assert.equal(stdout.endsWith('new'), true)
 })
+
+test('replace flag replaces prior live output while preserving the other stream', () => {
+  let parts = applyToolOutputDelta([], {
+    toolCallId: 'call-replace',
+    toolName: 'bash',
+    stream: 'stdout',
+    delta: 'first\n',
+  })
+
+  parts = applyToolOutputDelta(parts, {
+    toolCallId: 'call-replace',
+    stream: 'stderr',
+    delta: 'warn\n',
+  })
+  parts = applyToolOutputDelta(parts, {
+    toolCallId: 'call-replace',
+    stream: 'stdout',
+    delta: 'first\nsecond\n',
+    replace: true,
+  })
+
+  assert.deepEqual(tool(parts).liveOutput, {
+    stdout: 'first\nsecond\n',
+    stderr: 'warn\n',
+  })
+})

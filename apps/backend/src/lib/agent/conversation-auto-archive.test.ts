@@ -47,6 +47,7 @@ describe('idleConversationFilter', () => {
 
     expect(idleConversationFilter(now, 7)).toEqual({
       archivedAt: { $exists: false },
+      external: { $exists: false },
       lastActiveAt: { $lt: cutoff },
       $and: [
         { $or: [{ avatar: { $exists: false } }, { messageCount: 0 }] },
