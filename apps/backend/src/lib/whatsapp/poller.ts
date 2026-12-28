@@ -17,7 +17,12 @@ const SCAN_MS = 10_000
 const MAX_UNAVAILABLE_MS = 60_000
 const BACKOFF_MS = { conflict: 30_000, rate_limited: 60_000, unavailable: 5_000 } as const
 
-type Progress = { offset?: string; lastMessageId?: string; peer?: string }
+type Progress = {
+  offset?: string
+  lastMessageId?: string
+  peer?: string
+  senderChanged?: boolean
+}
 
 /**
  * Polls until `signal` aborts. `onMessage` resolves once a message is admitted
@@ -38,7 +43,7 @@ export async function pollLoop(args: {
   const { client, signal } = args
   const sleep = args.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const random = args.random ?? Math.random
-  let { offset, lastMessageId, peer } = args.progress
+  let { offset, lastMessageId, peer, senderChanged } = args.progress
   let unavailable = 0
 
   while (!signal.aborted) {
@@ -59,8 +64,17 @@ export async function pollLoop(args: {
         }
         if (message.from === peer) await args.onMessage(message)
         else logEvent('warn', 'whatsapp.sender.dropped')
+
+        // Another identifier marks the connection. Only a reconnect by the member
+        // rebinds it, never a message.
+        const changed = message.from !== peer
+
         lastMessageId = message.id
-        await args.save({ lastMessageId })
+        await args.save({
+          lastMessageId,
+          ...(changed !== Boolean(senderChanged) && { senderChanged: changed }),
+        })
+        senderChanged = changed
       }
       if (!signal.aborted && updates.nextOffset && updates.nextOffset !== offset) {
         offset = updates.nextOffset

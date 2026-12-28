@@ -18,6 +18,8 @@ export type WhatsAppAgent = {
   lastMessageId?: string
   // The one WhatsApp id we answer: the first sender seen after connecting.
   peer?: string
+  // The last message came from an identifier other than `peer`.
+  senderChanged?: boolean
   sessionId: string
   // Set when WhatsApp says the key is revoked; the member reconnects.
   invalid?: true

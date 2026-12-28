@@ -32,7 +32,11 @@ router.handle('whatsapp.list', async (c) => {
   const teamId = await teamIdOf(c, c.req.query('teamId'))
   const agent = await whatsappAgents().findOne({ teamId, userId: c.get('userId') })
 
-  return c.json({ connected: Boolean(agent), invalid: Boolean(agent?.invalid) })
+  return c.json({
+    connected: Boolean(agent),
+    invalid: Boolean(agent?.invalid),
+    ...(agent?.senderChanged ? { needsReconnect: true } : {}),
+  })
 })
 
 router.handle('whatsapp.put', async (c) => {
@@ -74,7 +78,10 @@ router.handle('whatsapp.put', async (c) => {
         $unset: {
           invalid: '',
           leaseUntil: '',
+          senderChanged: '',
           ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '' }),
+          // The member reconnected after their identifier changed.
+          ...(sameKey && existing.senderChanged ? { peer: '' } : {}),
         },
         $setOnInsert: { sessionId: randomUUID(), createdAt: new Date() },
       },
