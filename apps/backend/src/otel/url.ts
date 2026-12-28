@@ -29,10 +29,15 @@ export function tracePath(url: URL): string {
   return redactPath(url.pathname, url.hostname)
 }
 
-// A URL handed on inside a parameter (a redirect, a callback) keeps to the same rule.
+const HTTP_URL = /^https?:\/\//i
+
+// A URL handed on inside a parameter (a redirect, a callback) keeps to the same rule, one level
+// deep. One that carries a URL of its own is hidden whole: anyone can send a long chain of them.
 function nestedValue(value: string): string {
-  if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) return value
+  if (!HTTP_URL.test(value) || !URL.canParse(value)) return value
   const inner = new URL(value)
+
+  if ([...inner.searchParams.values()].some((nested) => HTTP_URL.test(nested))) return '***'
   const safe = traceUrl(inner)
 
   return safe === inner.toString() ? value : safe

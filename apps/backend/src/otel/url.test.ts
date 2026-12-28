@@ -136,4 +136,13 @@ describe('URL rule for traces', () => {
 
     expect(await outboundSpan(url)).toContain(url)
   })
+
+  test('follows a URL in a parameter one level only', async () => {
+    const chain = 'http://x.test?a='.repeat(2000)
+    const recorded = await outboundSpan(
+      `https://api.example.test/a?a=${chain}http://x.test?token=${VALUE}`,
+    )
+
+    expect(recorded).toContain('"url.full":"https://api.example.test/a?a=***"')
+  })
 })
