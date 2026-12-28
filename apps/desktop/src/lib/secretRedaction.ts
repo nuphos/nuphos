@@ -169,11 +169,18 @@ const ACCOUNT_ID = /(?<![\d-])\d{12}(?![\d-])/g
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
 const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
 const QUOTED_PATH = /(["'])(?:\/|[a-z]:\\)[^"'\n]{1,512}\1/giu
-const HOME_PATH =
-  /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}[/\\][^\s"']{0,512}/giu
+// A file or folder name, and a user's folder name, which may hold spaces.
+const SEGMENT = String.raw`[\p{L}\p{N}_.@+~-]{1,64}`
+const USER_NAME = `${SEGMENT}(?: ${SEGMENT}){0,2}`
+const HOME_PATH = new RegExp(
+  String.raw`(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})${USER_NAME}[/\\][^\s"']{0,512}`,
+  'giu',
+)
 const UNIX_PATH = /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
-const FILE_URL =
-  /(?:\b|(?<=\\[nrt]))file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}(?=\/))?[^\s"'<>]{0,1024}/giu
+const FILE_URL = new RegExp(
+  String.raw`(?:\b|(?<=\\[nrt]))file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/${USER_NAME}(?=\/))?[^\s"'<>]{0,1024}`,
+  'giu',
+)
 const WINDOWS_PATH =
   /(?:\b|(?<=\\[nrt]))[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu
 
