@@ -87,6 +87,7 @@ export const SHIM_SOURCES = [
   'process-death.mjs',
   'mcp-bridge-config.mjs',
   'mcp-http-bridge.mjs',
+  'minimax-auth.mjs',
   'runtime-defaults.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
