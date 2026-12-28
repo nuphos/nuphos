@@ -197,8 +197,7 @@ channelRoutes.handle('agent.conversations.agents.create', async (c) => {
   return c.json(await agentsResponse(c, channel))
 })
 
-// Either side may end it: the channel's owner, or the agent's owner, even when
-// they cannot read the channel it was brought into.
+// Either the channel's owner or the agent's may end it, even if they cannot read the channel.
 channelRoutes.handle('agent.conversations.agents.delete', async (c) => {
   const userId = c.get('userId')
   const teamId = await requireTeam(c)
