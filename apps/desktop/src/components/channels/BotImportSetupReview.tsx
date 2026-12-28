@@ -97,7 +97,9 @@ export function SetupReview({
             )}
           >
             {routine.name} · {scheduleText(routine)} ·{' '}
-            {routine.requestedEnabled ? t('Requested active') : t('Disabled')}
+            {preview.manifest.source.application === 'grok-bot' && routine.requestedEnabled
+              ? t('Requested active')
+              : t('Disabled')}
           </p>
         ))}
         <details className="text-xs text-secondary">

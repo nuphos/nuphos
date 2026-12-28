@@ -142,7 +142,7 @@ test('the review keeps warnings outside the fold and toggles a Bot by its name',
   await act(() => root.unmount())
 })
 
-test('only a Grok Bot export offers to turn on its schedules', async () => {
+test('only a Grok Bot export offers to turn on its schedules, others list them as disabled', async () => {
   const scheduleSwitch = () => dom.document.querySelector('[aria-label="Turn on schedules"]')
   let root = await openReview()
 
@@ -155,7 +155,8 @@ test('only a Grok Bot export offers to turn on its schedules', async () => {
       manifest: { ...preview.manifest, source: { application: 'nuphos-bot' } },
     })
   root = await openReview()
-  assert.match(text(), /Requires manual setup/)
+  assert.match(text(), /Poll · .* · Disabled/)
+  assert.doesNotMatch(text(), /Requested active/)
   assert.equal(scheduleSwitch(), null)
   await act(() => root.unmount())
 })
