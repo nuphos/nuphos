@@ -11,6 +11,7 @@ import type { InputRequest } from '@/lib/agent/db/pending-decision'
  */
 export const shownText = (text: string) => redactTokenShapes(redactSignedTokens(text))
 
+/** `map` applied to every string in a JSON value, property names included. */
 export async function mapStrings(
   value: unknown,
   map: (text: string) => Promise<string>,
@@ -19,7 +20,7 @@ export async function mapStrings(
   if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
   if (value && typeof value === 'object') {
     const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
+      await map(key),
       await mapStrings(item, map),
     ])
 

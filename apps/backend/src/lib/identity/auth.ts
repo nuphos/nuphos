@@ -164,6 +164,14 @@ export async function getNuphosUserById(userId: string): Promise<NuphosUser | nu
 }
 
 /**
+ * The `signedInAt` of what a request signs in or approves. Take it before the
+ * check, so that a "sign out everywhere" during the request, or before the
+ * credential is issued, still ends it. A second early because
+ * `sessionsInvalidBefore` counts whole seconds.
+ */
+export const signInTime = () => new Date(Date.now() - 1000)
+
+/**
  * The live user behind a credential issued at `issuedAt`, unless "sign out
  * everywhere" (a password reset) happened since, as for session tokens.
  */

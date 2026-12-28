@@ -52,13 +52,15 @@ class EmailSessionFixtureDeviceTest {
         }.build())
         val scope = AuthSession::class.java.getDeclaredField("scope").also { it.isAccessible = true }.get(auth) as CoroutineScope
         try {
+            lateinit var job: Job
             inst.runOnMainSync {
                 auth.signOut()
                 auth.emailSignIn("fixture@example.com", "123456")
                 auth.emailSignIn("fixture@example.com", "123456")
+                // Read here: the session clears loginJob on the main thread once sign-in ends.
+                job = AuthSession::class.java.getDeclaredField("loginJob").also { it.isAccessible = true }.get(auth) as Job
             }
             assertTrue(started.await(3, TimeUnit.SECONDS))
-            val job = AuthSession::class.java.getDeclaredField("loginJob").also { it.isAccessible = true }.get(auth) as Job
             if (cancel) inst.runOnMainSync { auth.cancelCredentialSignIn() }
             release.countDown()
             runBlocking { withTimeout(5_000) { job.join(); scope.coroutineContext[Job]!!.children.toList().forEach { it.join() } } }

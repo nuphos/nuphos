@@ -108,6 +108,8 @@ export async function mintCliToken(input: {
   name: string
   avatarUrl?: string
   createdIp?: string
+  /** When the sign-in behind it was checked, which "sign out everywhere" is compared with. */
+  signedInAt?: Date
 }): Promise<{ token: string; principal: CliTokenPrincipal }> {
   if (input.kind === 'agent' && !input.teamId) {
     throw new AppError(400, 'invalid_request', 'An agent token needs a team')
@@ -122,7 +124,7 @@ export async function mintCliToken(input: {
     ...(input.kind === 'agent' && input.botSessionId ? { botSessionId: input.botSessionId } : {}),
     name: input.name,
     ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
-    createdAt: new Date(),
+    createdAt: input.signedInAt ?? new Date(),
     ...(input.kind === 'personal' ? { expiresAt: personalExpiry(new Date()) } : {}),
     ...(input.createdIp ? { createdIp: input.createdIp } : {}),
   }

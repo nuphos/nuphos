@@ -1,5 +1,6 @@
 import { t } from '../../../i18n/index.ts'
 import { noteInputRequestFrame } from '../../../lib/inputRequestRefresh.ts'
+import { applyLiveToolOutputDelta, clearLiveToolOutput } from '../../../lib/liveToolOutput.ts'
 import { rememberTerminalRuntimeStream } from '../../../lib/runtimeWakeup'
 
 import { applyStreamEvent } from './agentEventsApply'
@@ -99,8 +100,22 @@ export function handleAgentEvent(ctx: AgentEventCtx, streamId: string, event: un
   if (owner && !owner.stored && provesStored(evType)) {
     setTabs((prev) => prev.map((t) => (t.streamId === streamId ? { ...t, stored: true } : t)))
   }
-  observeTurnUnread(owner?.sessionId ?? streamOwnersRef.current.get(streamId)?.sessionId, ev)
-  if (evType === 'sse') noteInputRequestFrame(ev.data)
+  const sessionId = owner?.sessionId ?? streamOwnersRef.current.get(streamId)?.sessionId
+
+  observeTurnUnread(sessionId, ev)
+  if (evType === 'sse') {
+    noteInputRequestFrame(ev.data)
+    const sse = ev.data as Record<string, unknown>
+
+    if (sse.type === 'tool-output-delta') applyLiveToolOutputDelta(sessionId, sse)
+    else if (
+      (sse.type === 'tool-output-available' || sse.type === 'tool-output-error') &&
+      typeof sse.toolCallId === 'string'
+    ) {
+      clearLiveToolOutput(sessionId, sse.toolCallId)
+    }
+  }
+  if (evType === 'aborted') clearLiveToolOutput(sessionId)
   if (
     evType === 'sse' &&
     handleSseControlFrame(ctx, streamId, ev.data as Record<string, unknown>)
@@ -111,6 +126,7 @@ export function handleAgentEvent(ctx: AgentEventCtx, streamId: string, event: un
   // partial assistant turn so the fresh stream's frames don't get merged
   // into a half-finished message.
   if (evType === 'reset-partial') {
+    clearLiveToolOutput(sessionId)
     const entry = textBuffersRef.current.get(streamId)
 
     if (entry?.timer !== null && entry?.timer !== undefined) {

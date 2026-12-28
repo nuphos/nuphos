@@ -3,7 +3,7 @@ import { getCookie } from 'hono/cookie'
 
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
-import { authenticateSession } from '@/lib/identity/auth'
+import { authenticateSession, signInTime } from '@/lib/identity/auth'
 import { decideDeviceLogin, findPendingDeviceLogin } from '@/lib/identity/device-login'
 import { deviceGuessQuota, redisQuota } from '@/lib/identity/device-login-quota'
 import { verifySecondFactor } from '@/lib/identity/mfa'
@@ -136,6 +136,7 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
   router.handle('auth.social.device.create', async (c) => {
     // The session cookie is SameSite=Lax, so a cross-site form never carries it either.
     requireOwnPage(c)
+    const signedInAt = signInTime()
     const identity = await signedIn(c)
 
     if (!identity) throw new AppError(401, 'unauthorized', 'Sign in first')
@@ -158,7 +159,7 @@ export function createDeviceApproval(quota: Quota = redisQuota) {
       }
       if (sessionId) await markVerified(sessionId)
     }
-    await decideDeviceLogin(form.code, user, { decision: deny ? 'deny' : 'personal' })
+    await decideDeviceLogin(form.code, user, { decision: deny ? 'deny' : 'personal' }, signedInAt)
 
     return c.html(
       page(

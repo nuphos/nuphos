@@ -65,10 +65,8 @@ function lastUserText(messages: UIMessage[]): string {
 function decisionPayload(
   body: AgentChatBody,
   part: ToolPartLike | undefined,
-  fromAgent: boolean,
 ): Record<string, unknown> {
-  // An approval is its person's say-so: one a task or agent token sends approves nothing.
-  const approved = fromAgent ? undefined : part?.approval?.approved
+  const approved = part?.approval?.approved
   const decided = approved === undefined ? undefined : approved ? 'approved' : 'rejected'
 
   return {
@@ -94,6 +92,8 @@ export async function resolvePreviewWaitFromChat(args: {
   /** Sent by a task or agent token rather than its person. */
   fromAgent?: boolean
 }): Promise<PreviewWait | null> {
+  // A wait takes its person's say-so or their app's result: a task or agent token gives neither.
+  if (args.fromAgent) return null
   if (args.snapshot?.schemaVersion === 2 && !args.snapshot.requests?.length) return null
   const pending = await listPendingPreviewWaits(args.userId, args.sessionId)
 
@@ -106,11 +106,7 @@ export async function resolvePreviewWaitFromChat(args: {
     userId: args.userId,
     sessionId: args.sessionId,
     waitId: wait.waitId,
-    payload: decisionPayload(
-      args.body,
-      toolPartFor(args.body.messages, wait),
-      args.fromAgent === true,
-    ),
+    payload: decisionPayload(args.body, toolPartFor(args.body.messages, wait)),
     streamId: args.streamId,
   })
 
