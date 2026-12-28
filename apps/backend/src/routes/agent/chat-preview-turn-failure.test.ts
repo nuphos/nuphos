@@ -2,6 +2,7 @@ import '@/routes/agent'
 
 import { expect, test } from 'bun:test'
 
+import { ACCESS_REMOVED_REASON } from '@/lib/agent/devices/local-runtime/protocol'
 import {
   OpenAbConnectionLostError,
   OpenAbRpcError,
@@ -25,6 +26,8 @@ let carried: PendingUserMessage[] = []
 let stopBeforeSend: ReturnType<typeof createAgentRun> | null = null
 /** Set to have the prompt withheld with no Stop, as when computer access ended. */
 let withheld = false
+/** Set when computer access was lost for the turn. */
+let revoked = false
 /** Set to lose the connection before the turn ran any tool. */
 let beforeAnyTool = false
 
@@ -33,6 +36,7 @@ useRedis({ redisEnabled: () => false, withRedis: async () => null })
 const unstored: string[][] = []
 
 useAgentDb({
+  isTurnRevoked: () => Promise.resolve(revoked),
   appendTranscriptMessages: (args) => {
     persisted.push({ messages: args.messages })
 
@@ -171,6 +175,31 @@ test('a connection lost before the runtime admitted the prompt stays an actionab
   )
   expect(run.frames.join('')).toContain('turn-interrupted')
   expect(run.frames.join('')).not.toContain('atlas-turn-complete')
+})
+
+test('a connection closed for lost computer access is shown as stopped', async () => {
+  // Unsharing names the reason; removing the computer only leaves the turn marked revoked.
+  for (const [reason, marked] of [
+    [ACCESS_REMOVED_REASON, false],
+    [offline, true],
+  ] as const) {
+    for (const admitted of [true, false]) {
+      revoked = marked
+      cause = new OpenAbConnectionLostError(reason, admitted)
+      const run = createAgentRun('user-failure', 'session-failure', `run-${marked}-${admitted}`)
+
+      try {
+        expect(await runClaudeCodePreviewChatTurn(turnArgs(run))).toBe('cancelled')
+      } finally {
+        revoked = false
+      }
+
+      expect(persisted.at(-1)!.messages.at(-1)!.parts).toContainEqual(
+        expect.objectContaining({ type: 'turn-interrupted', reason: 'cancelled' }),
+      )
+      expect(run.frames.join('')).toContain('turn-interrupted')
+    }
+  }
 })
 
 test('a lost runtime connection hands the turn to the reattached session instead of failing it', async () => {

@@ -36,6 +36,7 @@ import {
   HANDED_OFF_TOOL_ERROR,
   handedOff,
   lostToReattach,
+  stopOnAccessRemoval,
 } from './chat-preview-handoff'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
 import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
@@ -221,7 +222,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts: orderedParts.materialize(interruptToolSteps(toolLog.list(), toolError)),
       steered,
     })
-  const prompt = promptOnce()
+  const prompt = stopOnAccessRemoval(promptOnce(), state, sessionId, requestId)
 
   try {
     if ((await Promise.race([prompt, handedOff(state.signal)])) === HANDED_OFF) {
@@ -259,8 +260,6 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
     return
   }
-  // Withheld with no Stop, as computer access ended: the run stops as if Stop had been pressed.
-  if ((await prompt).unsent) state.current().abortController.abort()
   if (state.signal.aborted && !(state.signal.reason instanceof RunHandoff)) {
     pauses.abort()
     try {

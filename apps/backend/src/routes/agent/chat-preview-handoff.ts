@@ -1,3 +1,5 @@
+import { isTurnRevoked } from '@/lib/agent/db'
+import { ACCESS_REMOVED_REASON } from '@/lib/agent/devices/local-runtime/protocol'
 import { OpenAbConnectionLostError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { RunHandoff } from '@/lib/lifecycle'
 
@@ -27,4 +29,34 @@ export function handedOff(signal: AbortSignal): Promise<typeof HANDED_OFF> {
     if (signal.aborted) settle()
     else signal.addEventListener('abort', settle, { once: true })
   })
+}
+
+/**
+ * Computer access ending withholds the prompt or closes the runtime connection. No one pressed
+ * Stop, so the run is aborted as if someone had. Unsharing closes the stream before the turn is
+ * marked revoked; removing the computer drops the whole connection after it.
+ */
+export function stopOnAccessRemoval<T extends { unsent?: boolean; stopReason?: string }>(
+  prompt: Promise<T>,
+  state: { current: () => { abortController: AbortController } },
+  sessionId: string,
+  turnKey: string,
+) {
+  return prompt.then(
+    (result) => {
+      if (result.unsent) state.current().abortController.abort()
+
+      return result
+    },
+    async (error: unknown) => {
+      if (
+        !(error instanceof OpenAbConnectionLostError) ||
+        (error.reason !== ACCESS_REMOVED_REASON && !(await isTurnRevoked(sessionId, turnKey)))
+      )
+        throw error
+      state.current().abortController.abort()
+
+      return { stopReason: 'cancelled', unsent: !error.admitted }
+    },
+  )
 }

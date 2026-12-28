@@ -233,6 +233,9 @@ export type BackendFrame =
   | { t: 'ping'; every: number }
   | { t: 'metrics'; leaseMs: number }
 
+/** The close reason on a stream whose person just lost the computer. */
+export const ACCESS_REMOVED_REASON = 'Your access to this computer was removed'
+
 /** Any replica → the replica holding the device's tunnel. */
 export type HolderMessage =
   | {
