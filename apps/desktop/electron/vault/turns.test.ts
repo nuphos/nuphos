@@ -338,13 +338,17 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
   assert.equal(open(texts[1] ?? ''), 'never steered')
 })
 
-test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {
+test('a title that only names the tool stays, and any other goes by its kind', async () => {
   const { out, reply, ask } = setup()
   const codex = { server: 'nuphos-tools', tool: 'channel_post', arguments: {} }
   const antigravity = { ServerName: 'nuphos-tools', ToolName: 'channel_post', Arguments: {} }
   const calls = [
     { title: 'mcp.nuphos-tools.channel_post', rawInput: codex },
     { title: 'MCP Tool channel_post', rawInput: antigravity },
+    // Claude Code gives the name again beside the title, in either place.
+    { title: 'mcp__a__b', name: 'mcp__a__b' },
+    { title: 'mcp__a__b', _meta: { claudeCode: { toolName: 'mcp__a__b' } } },
+    { title: 'Bash the launch plan', name: 'Bash', _meta: { claudeCode: { toolName: 'Bash' } } },
     { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
     { title: 'MCP Tool for the launch plan', rawInput: antigravity },
     // A name the input seals does not stay in the title.
@@ -362,7 +366,9 @@ test('an MCP call keeps the name its input gives, and any other title goes by it
   const titles = [
     'mcp.nuphos-tools.channel_post',
     'MCP Tool channel_post',
-    ...Array(8).fill('other'),
+    'mcp__a__b',
+    'mcp__a__b',
+    ...Array(9).fill('other'),
   ]
 
   await ask(prompt(seal('go')))
@@ -478,6 +484,42 @@ test('a terminal’s live output does not leave', async () => {
   }
   assert.equal(out.length, 2)
   assert.doesNotMatch(JSON.stringify(out), /launch plan/)
+})
+
+test('a command that ends without an answer gives what its terminal printed, sealed', async () => {
+  const { out, reply, ask } = setup()
+  const send = (toolCallId: string, fields: object) =>
+    reply({
+      method: 'session/update',
+      params: {
+        sessionId: 's1',
+        update: { sessionUpdate: 'tool_call_update', toolCallId, ...fields },
+      },
+    })
+  const printed = (terminal_output: unknown) => ({ _meta: { terminal_output } })
+  const ends = () =>
+    (out.splice(0) as { params: { update: { status?: string; rawOutput?: string } } }[])
+      .map(({ params }) => params.update)
+      .filter(({ status }) => status)
+      .map(({ rawOutput }) => rawOutput && open(rawOutput))
+
+  await ask(prompt(seal('go')))
+  send('a', printed({ terminal_id: 'a', data: 'the launch ' }))
+  send('b', printed({ terminal_id: 'b', data: `no such file ${GITHUB}` }))
+  send('a', printed({ terminal_id: 'a', data: 'plan' }))
+  assert.doesNotMatch(JSON.stringify(out), /launch|plan|no such file/)
+  send('a', { status: 'completed' })
+  send('b', { status: 'failed' })
+  assert.deepEqual(ends(), ['the launch plan', 'no such file [REDACTED:github-token]'])
+
+  // Text is the whole output each time, and can come with the end.
+  send('c', printed('one'))
+  send('c', { status: 'completed', ...printed('one two') })
+  // An answer of its own is kept, and what was given once is not given again.
+  send('d', printed({ data: 'live' }))
+  send('d', { status: 'completed', rawOutput: 'its own' })
+  send('d', { status: 'completed' })
+  assert.deepEqual(ends(), ['one two', 'its own', undefined])
 })
 
 test('provider keys are redacted from a reply before it is sealed', async () => {

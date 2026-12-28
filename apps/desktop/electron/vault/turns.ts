@@ -9,7 +9,7 @@
 
 import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
-import { chunkShape, frameSealed, parse, stateSealed } from './turn-frames.ts'
+import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
 import { ended, heldReply } from './turn-reply.ts'
 import { at, openOne, sealer } from './turn-seal.ts'
 
@@ -204,6 +204,7 @@ function sealedSocket(
   // Each session's reply. Anything but a reply chunk (a tool call, an approval) first sends
   // what is held.
   const replies = new Map<string, ReturnType<typeof heldReply>>()
+  const answering = terminalAnswers()
   const replyOf = (sessionId: string, turn: Bound) => {
     const reply = heldReply((frame, plain) => {
       const { params, ...message } = JSON.parse(frame) as Rpc
@@ -242,7 +243,7 @@ function sealedSocket(
 
       replies.get(String(sessionId))?.before(ended(update?.snapshot))
 
-      return deliver(frameSealed(steering(message, turn), sealer(turn)))
+      return deliver(frameSealed(answering(steering(message, turn)), sealer(turn)))
     }
     const answer = asked.size ? parse(String(event.data)) : undefined
     const request = answer && asked.get(answer.id)

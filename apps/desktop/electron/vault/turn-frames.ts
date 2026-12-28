@@ -2,8 +2,8 @@
 // was given and answered leaves sealed. A tool's title, its description and its terminal's
 // command can quote what the agent was asked, so they go by the tool's kind instead, wherever
 // the runtime names them: a tool call, an approval request, and the runtime state it pushes or
-// is asked for. An MCP call's own name stays: the backend tells which tool ran by it. Of any
-// other update only what the server reads leaves.
+// is asked for. A title that only names the tool stays: the backend tells which tool ran by it.
+// Of any other update only what the server reads leaves.
 
 import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
@@ -52,20 +52,22 @@ export function chunkShape(message: Rpc): string | undefined {
   return JSON.stringify({ ...message, params: { ...params, update: blank } })
 }
 
-/** Whether a title only names the MCP tool its input names, as Codex and Antigravity send it. */
-function namesMcpTool({ title, rawInput }: Fields) {
+/** Whether a title only names the tool: by its own name, or as Codex and Antigravity name an MCP one. */
+function namesTool({ title, name, rawInput }: Fields, toolName: unknown) {
   const { server, tool, ToolName } = record(rawInput) ?? {}
 
   return (
+    title === name ||
+    title === toolName ||
     (typeof server === 'string' && typeof tool === 'string' && title === `mcp.${server}.${tool}`) ||
     (typeof ToolName === 'string' && title === `MCP Tool ${ToolName}`)
   )
 }
 
-function titled<T>(call: T): T {
+function titled<T>(call: T, toolName?: unknown): T {
   const fields = record(call)
 
-  if (!fields || typeof fields.title !== 'string' || namesMcpTool(fields)) return call
+  if (!fields || typeof fields.title !== 'string' || namesTool(fields, toolName)) return call
 
   return { ...fields, title: typeof fields.kind === 'string' ? fields.kind : 'other' } as T
 }
@@ -98,13 +100,14 @@ function only(value: unknown, ...names: string[]): Fields {
 function call(value: unknown, seal: Seal): Fields {
   const { content, rawInput, rawOutput, _meta } = record(value) ?? {}
   const claudeCode = record(_meta)?.claudeCode
+  const named = {
+    ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
+    ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }),
+  }
 
   return {
     // The title is read against the sealed input, so it only keeps a name that stays there too.
-    ...titled({
-      ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
-      ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }),
-    }),
+    ...titled(named, record(claudeCode)?.toolName),
     ...(Array.isArray(content) && {
       // A terminal block only names its terminal.
       content: content.map((block: unknown) =>
@@ -203,6 +206,33 @@ function updateSealed(update: Update, seal: Seal): Update {
 
   // A background task goes without its name; anything else, such as a plan, as its kind alone.
   return only(update, 'sessionUpdate', 'asyncTaskId', 'toolCallId', 'state')
+}
+
+/**
+ * A terminal's live output does not leave. Claude Code sends a command's output only that way, so
+ * a call that ends without an answer gets what its terminal printed as its answer.
+ */
+export function terminalAnswers() {
+  const printed = new Map<string, string>()
+
+  return (message: Rpc): Rpc => {
+    const { sessionId, update } = message.params ?? {}
+
+    if (update?.sessionUpdate !== 'tool_call_update') return message
+    const id = `${String(sessionId)} ${String(update.toolCallId)}`
+    const output = record(update._meta)?.terminal_output
+    const data = record(output)?.data
+
+    // Text is all of the output so far; an object's is the next part of it.
+    if (typeof output === 'string') printed.set(id, output)
+    if (typeof data === 'string') printed.set(id, (printed.get(id) ?? '') + data)
+    if (update.status !== 'completed' && update.status !== 'failed') return message
+    const rawOutput = update.rawOutput ?? printed.get(id)
+
+    printed.delete(id)
+
+    return { ...message, params: { ...message.params, update: { ...update, rawOutput } } }
+  }
 }
 
 /** A frame of a sealed turn with what it says of the agent's work sealed or left out. */
