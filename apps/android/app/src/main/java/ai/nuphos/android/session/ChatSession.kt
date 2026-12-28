@@ -1256,11 +1256,20 @@ class ChatSession(
         messages = messages.map { m -> byId[m.id]?.takeIf { it != m.reactions }?.let { m.copy(reactions = it) } ?: m }
     }
 
+    private fun hasReply(detail: AgentConversationDetail, userId: String): Boolean {
+        val index = detail.messages.indexOfFirst { it.id == userId && it.role == ChatMessage.Role.User }
+        return index >= 0 && detail.messages.drop(index + 1).takeWhile { it.role != ChatMessage.Role.User }.any { it.role == ChatMessage.Role.Assistant && it.hasRenderableContent }
+    }
+
     private fun reconcileAdmission(detail: AgentConversationDetail) {
+        // A resend whose run ended while the phone was offline ends quietly, with nothing to recover.
+        if (rejectedSubmission == null && retryUserMessage?.let { hasReply(detail, it.id) } == true) {
+            retrySubmission?.attachments?.forEach { it.releaseOwnedCopy() }
+            forgetRetry()
+        }
         if (!runtimeRecoveryRequired) return
         val userId = pendingUserMessage?.id ?: return
-        val index = detail.messages.indexOfFirst { it.id == userId && it.role == ChatMessage.Role.User }
-        val canonicalReply = index >= 0 && detail.messages.drop(index + 1).takeWhile { it.role != ChatMessage.Role.User }.any { it.role == ChatMessage.Role.Assistant && it.hasRenderableContent }
+        val canonicalReply = hasReply(detail, userId)
         val idle = detail.activeRun == null && (!isNative || detail.runtimeState?.get("actions")?.get("send")?.boolValue == true)
         if (canonicalReply && idle) {
             submissionAccepted = true

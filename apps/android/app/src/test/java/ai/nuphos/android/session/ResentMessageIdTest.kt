@@ -1,10 +1,13 @@
 package ai.nuphos.android.session
 
 import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.data.OwnedAttachmentFile
 import ai.nuphos.android.data.SseClient
 import ai.nuphos.android.data.SseEvent
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChatMessage
+import ai.nuphos.android.model.ChatPart
+import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
 import androidx.compose.runtime.MutableState
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +20,8 @@ import okhttp3.Request
 import okio.Buffer
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 /**
  * A refused message keeps its id until the server accepts it. After that the same words are a
@@ -24,12 +29,16 @@ import org.junit.Assert.*
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ResentMessageIdTest {
+    @get:Rule val files = TemporaryFolder()
+
     @Before fun setup() { AiAccess.activate("fixture-resend"); AiAccess.grant("fixture-resend") }
     @After fun cleanup() { AiAccess.revoke(); Dispatchers.resetMain() }
 
     private val refused: Flow<SseEvent> = flow { throw SseClient.Failure.BadStatus(422, REFUSED, REFUSED) }
     private val unclear: Flow<SseEvent> = flow { throw SseClient.Failure.BadStatus(500, UNCLEAR, UNCLEAR) }
     private val gone: Flow<SseEvent> = flow { throw SseClient.Failure.BadStatus(409, GONE, GONE) }
+    private val dropped: Flow<SseEvent> = flow { throw IOException("connection lost") }
+    private val unresumable = sse("""{"type":"error","errorCode":"stream_unresumable","errorText":"Gone"}""", """{"type":"atlas-stream-done"}""")
     private val queued: Flow<SseEvent> = flow { throw SseClient.Failure.Queued }
     private val answered = sse("""{"type":"start","messageId":"reply"}""", """{"type":"atlas-turn-complete"}""", """{"type":"atlas-stream-done"}""")
     private fun sse(vararg frames: String): Flow<SseEvent> = flowOf(*frames.map { SseEvent(data = it) }.toTypedArray())
@@ -42,10 +51,15 @@ class ResentMessageIdTest {
         fun answer(request: Request): Flow<SseEvent> {
             val answer = answers[requests++]
             val body = JsonValue.parse(Buffer().also { request.body!!.writeTo(it) }.readUtf8())!!
-            if (body["resume"]?.boolValue == true) return answer
+            if (body["resume"]?.boolValue == true) {
+                // The run of a stored message ended while the phone was offline.
+                if (stored.lastOrNull()?.role == ChatMessage.Role.User) stored += ChatMessage(role = ChatMessage.Role.Assistant,
+                    parts = listOf(ChatPart.Text(text = "Reply", state = ChatPart.StreamState.Done)))
+                return answer
+            }
             val id = body["messages"]!!.arrayValue!!.last { it["role"]?.stringValue == "user" }["id"]!!.stringValue!!
             sent += id
-            if ((answer === answered || answer === queued) && stored.none { it.id == id }) stored += ChatMessage.user(TEXT).copy(id = id)
+            if ((answer === answered || answer === queued || answer === dropped) && stored.none { it.id == id }) stored += ChatMessage.user(TEXT).copy(id = id)
             return answer
         }
         fun detail() = AgentConversationDetail(agentRuntime = "codex", isOwner = true, messages = stored.toList(),
@@ -74,6 +88,37 @@ class ResentMessageIdTest {
             assertEquals("the server keeps both", server.sent.drop(1), server.stored.map { it.id })
             chat.disposeForConsent(); AiAccess.activate("fixture-resend"); AiAccess.grant("fixture-resend")
         }
+    }
+
+    /** The resend is stored, the connection drops before the first frame, and its run is over when the phone is back. */
+    private fun resendWhoseRunEndedOffline(ended: Flow<SseEvent>) = runTest {
+        val server = Server(refused, dropped, ended, answered)
+        val chat = chat(server)
+        send(chat); retry(chat)
+        assertEquals("the resend has the refused message's id", server.sent[0], server.sent[1])
+        assertEquals("the resend was not resumed once", 3, server.requests)
+        assertFalse(chat.runtimeRecoveryRequired)
+        assertEquals("the reply is not shown", ChatMessage.Role.Assistant, chat.messages.last().role)
+        send(chat)
+        assertNotEquals("the next message reuses an id the server already took", server.sent[1], server.sent[2])
+        assertEquals("the server keeps both", server.sent.drop(1), server.stored.filter { it.role == ChatMessage.Role.User }.map { it.id })
+        chat.disposeForConsent()
+    }
+
+    @Test fun aResendWhoseStreamIsGoneAfterADropIsTaken() = resendWhoseRunEndedOffline(unresumable)
+    @Test fun aResendThatCannotBeResumedAfterADropIsTaken() = resendWhoseRunEndedOffline(gone)
+
+    @Test fun aResendWhoseRunEndedOfflineReleasesItsFile() = runTest {
+        val copy = OwnedAttachmentFile.restore(files.newFile("note.txt").apply { writeText("notes") }, 5)
+        val note = ComposerAttachment(name = "note.txt", kind = ComposerAttachment.Kind.RetainedFile(copy, "text/plain"))
+        val chat = chat(Server(refused, dropped, gone))
+        // The upload is done: `send` calls this once the files are ready.
+        val sendReady = ChatSession::class.java.getDeclaredMethod("sendPrepared", ComposerSubmission::class.java, ChatPart::class.java).apply { isAccessible = true }
+        assertEquals(true, sendReady.invoke(chat, ComposerSubmission(TEXT, listOf(note)), null)); settle()
+        assertTrue("a refused message lost its file", copy.exists)
+        retry(chat)
+        assertFalse("the file of a message the server took is still on the phone", copy.exists)
+        chat.disposeForConsent()
     }
 
     @Test fun aResendWithAnUnclearResultKeepsItsId() = runTest {
