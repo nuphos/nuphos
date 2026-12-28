@@ -9,7 +9,7 @@ import { parseOmpModels } from './agent-cli-omp.ts'
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
 import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
-import { logoutOpenCode } from './agent-credentials.ts'
+import { logoutOpenCode } from './opencode-sign-out.ts'
 
 // Real child processes make sure the status command sees the runtime environment,
 // rather than merely checking the object we intended to pass to execFile.
@@ -500,55 +500,57 @@ test('OpenCode 2.x is still connected while any integration has a connection', (
 })
 
 test(
-  'OpenCode 2.x is logged out of each credential, one at a time, in its own home',
+  'OpenCode 2.x is logged out of each stored credential once its catalog has loaded',
   { skip: process.platform === 'win32' },
   async (t) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-logout-'))
     const home = path.join(dir, 'home')
-    const state = path.join(dir, 'state')
     const log = path.join(dir, 'log')
+    const server = path.join(dir, 'serve.mjs')
 
     t.after(() => rmSync(dir, { recursive: true, force: true }))
     mkdirSync(home)
-    writeFileSync(state, 'cred_a\ncred_b\n')
-    // As OpenCode 2.3: list as JSON, log out a named credential (exit 1 once it is gone).
+    // As OpenCode 2.x: `--standalone` lists nothing, its catalog not loaded yet, and a server's
+    // first answer is empty too.
+    writeFileSync(
+      server,
+      `import { appendFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+let asked = 0
+let stored = ['cred_a', 'cred_b']
+const server = createServer((request, response) => {
+  appendFileSync('${log}', [process.env.HOME, request.method, request.url].join(' ') + '\\n')
+  if (request.method === 'DELETE') {
+    stored = stored.filter((id) => !request.url.endsWith(id))
+    return response.writeHead(204).end()
+  }
+  const connections = stored.map((id) => ({ type: 'credential', id }))
+  response.end(JSON.stringify({ data: asked++ ? [{ id: 'openai', connections }] : [] }))
+})
+server.listen(0, '127.0.0.1', () =>
+  console.log('server listening on http://127.0.0.1:' + server.address().port),
+)
+`,
+    )
     writeFileSync(
       path.join(dir, 'opencode'),
       `#!/bin/sh
-echo "$HOME $*" >> '${log}'
-if [ "$1 $2" = "auth list" ]; then
-  printf '[{"id":"openai","connections":['
-  sep=''
-  for c in $(cat '${state}'); do printf '%s{"type":"credential","id":"%s"}' "$sep" "$c"; sep=','; done
-  printf ']}]'
-  exit 0
-fi
-if [ "$1 $2" = "auth logout" ] && grep -qx "$4" '${state}'; then
-  grep -vx "$4" '${state}' > '${state}.next'; mv '${state}.next' '${state}'; exit 0
-fi
-exit 1
+if [ "$1" = auth ]; then echo '[]'; exit 0; fi
+exec '${process.execPath}' '${server}'
 `,
       { mode: 0o700 },
     )
 
-    // The stub uses the system's sh tools; OpenCode itself is the one in `dir`.
     assert.equal(await logoutOpenCode({ PATH: `${dir}:/usr/bin:/bin`, HOME: dir }, home), false)
 
-    assert.equal(readFileSync(state, 'utf8'), '')
-    const calls = readFileSync(log, 'utf8').trim().split('\n')
-
-    assert.deepEqual(
-      calls.map((line) => line.split(' ').slice(1).join(' ')),
-      [
-        'auth list --standalone --format json',
-        'auth logout openai cred_a --standalone',
-        'auth logout openai cred_b --standalone',
-        // Then whether any provider is still connected.
-        'auth list --standalone --format json',
-      ],
-    )
-    // In the agent's own home, never the owner's.
-    assert.ok(calls.every((line) => line.startsWith(`${home} `)))
+    // Asked in the agent's own home, never the owner's.
+    assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+      `${home} GET /api/integration`,
+      `${home} GET /api/integration`,
+      `${home} DELETE /api/credential/cred_a`,
+      `${home} DELETE /api/credential/cred_b`,
+      `${home} GET /api/integration`,
+    ])
   },
 )
 

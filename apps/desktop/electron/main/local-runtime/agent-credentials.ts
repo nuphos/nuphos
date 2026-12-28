@@ -9,14 +9,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 
-import { locateAgentCli, run } from './agent-cli.ts'
-import {
-  OPENCODE_AUTH_LIST,
-  openCodeConnected,
-  openCodeCredentials,
-  openCodeLogout,
-} from './agent-cli-opencode.ts'
-import { agentCliEnv } from './config.ts'
+import { logoutOpenCode } from './opencode-sign-out.ts'
 import { dropOwnerCodexProvider } from './owner-codex-provider.ts'
 import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { LOGIN_FILE } from './providers.ts'
@@ -193,32 +186,6 @@ function openCodeKeptLogin(home: string): string {
   return inLinkedFolder(home, OPENCODE_AUTH) && Object.keys(logins ?? {}).length > 0
     ? OPENCODE_LINKED
     : ''
-}
-
-/**
- * Logs OpenCode 2.x out of every provider credential its database holds in this home, one at a
- * time; its sessions stay. A logout that fails is left to the list read after it: OpenCode exits
- * 1 for a credential that is already gone. Whether a provider is still connected: false also
- * without OpenCode, undefined when the list cannot be read (a 1.x CLI has none). With
- * `listOnly` it logs nothing out.
- */
-export async function logoutOpenCode(
-  env: NodeJS.ProcessEnv,
-  agentHome: string,
-  listOnly = false,
-): Promise<boolean | undefined> {
-  const file = await locateAgentCli('opencode', env)
-
-  if (!file) return false
-  const runtimeEnv = agentCliEnv({ provider: 'opencode', env, agentHome, cliPath: file })
-  const list = () => run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => '')
-
-  const found = listOnly ? [] : openCodeCredentials(await list())
-
-  for (const { integration, credential } of found)
-    await run(file, openCodeLogout(integration, credential), runtimeEnv).catch(() => '')
-
-  return openCodeConnected(await list())
 }
 
 /**

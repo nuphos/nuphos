@@ -40,8 +40,7 @@ export function openCodeConnected(output: string): boolean | undefined {
 }
 
 /**
- * The credentials `auth list` names, as OpenCode 2.x's `auth logout` takes them: each
- * integration's connections of the credential kind. Anything it cannot read names none.
+ * The credentials `auth list` names: each integration's connections of the credential kind. Anything it cannot read names none.
  */
 export function openCodeCredentials(output: string): { integration: string; credential: string }[] {
   try {
@@ -63,12 +62,3 @@ export function openCodeCredentials(output: string): { integration: string; cred
     return []
   }
 }
-
-/** Removes one credential through a private server; off a terminal it must be named. */
-export const openCodeLogout = (integration: string, credential: string) => [
-  'auth',
-  'logout',
-  integration,
-  credential,
-  '--standalone',
-]
