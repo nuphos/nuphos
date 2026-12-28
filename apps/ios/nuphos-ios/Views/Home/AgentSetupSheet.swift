@@ -108,6 +108,7 @@ struct AgentSetupView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
             signIn(currentRuntime)
             if canRemove, !agentStarting, login?.pending != true, !connected {
@@ -125,10 +126,10 @@ struct AgentSetupView: View {
                 }
             }
             if let error {
-                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
+                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
-        .navigationTitle(runtime.label)
+        .navigationTitle(runtime.providerName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -140,6 +141,10 @@ struct AgentSetupView: View {
                     Button("Done") { finish(runtime) }.glassProminentButton()
                 }
             }
+        }
+        // The error is the last row, so the keyboard or large text can leave it out of view.
+        .onChange(of: error) { _, error in
+            if error != nil { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
         }
         .interactiveDismissDisabled(busy || login?.pending == true)
         .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
@@ -161,6 +166,7 @@ struct AgentSetupView: View {
                 catch {}
             }
         }
+        }
     }
 
     // MARK: - Sign in
@@ -180,8 +186,9 @@ struct AgentSetupView: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.providerName)")
+                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.label)")
                     .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
                 Text(headline(runtime))
                     .font(.subheadline)
                     .foregroundStyle(Theme.body)

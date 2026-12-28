@@ -8,6 +8,8 @@ import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { mintPrincipal } from '@/lib/identity/principal'
 import { requireAuth } from '@/middleware/auth'
 
+import { refuseExternalRecord } from './external-record-gate'
+
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { NuphosUser } from '@/lib/identity'
 import type { AuthVariables } from '@/middleware/auth'
@@ -106,3 +108,4 @@ export function requireAuthOrDeviceCredential(
 export const agent = new Hono<{ Variables: AuthVariables }>()
 
 agent.use('*', requireAuthOrDeviceCredential())
+agent.use('/conversations/:sessionId/*', refuseExternalRecord)

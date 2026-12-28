@@ -1,0 +1,33 @@
+<resources>
+    <string name="team_key_title">Clave del equipo</string>
+    <string name="team_key_load_failed">No se pudo cargar la clave del equipo.</string>
+    <string name="team_key_none">Este equipo aún no tiene clave de equipo.</string>
+    <string name="team_key_none_admin">Créala en Nuphos en una computadora que esté en tu bóveda.</string>
+    <string name="team_key_none_member">La crea un administrador del equipo. Después podrás solicitar acceso.</string>
+    <string name="team_key_phone_without">Este teléfono no tiene la clave del equipo.</string>
+    <string name="team_key_needs_vault">Primero debe estar en tu bóveda. Configúralo allí y apruébalo desde un dispositivo que ya uses.</string>
+    <string name="team_key_can_request">Solicita acceso y luego pide a un administrador del equipo que apruebe este teléfono.</string>
+    <string name="team_key_phone_waiting">Este teléfono espera la clave del equipo.</string>
+    <string name="team_key_compare">Pide a un administrador del equipo que la apruebe y que compruebe que ve esta misma huella:</string>
+    <string name="team_key_phone_holds">Este teléfono tiene la clave del equipo.</string>
+    <string name="team_key_incomplete">Este teléfono se aprobó, pero no puede abrir la clave del equipo. Quítalo y vuelve a solicitar acceso.</string>
+    <string name="team_key_not_encryption">Configurar la clave del equipo no activa el cifrado de extremo a extremo.</string>
+    <string name="team_key_rotate">La clave del equipo necesita una versión nueva.</string>
+    <string name="team_key_rotate_body">Rótala en Nuphos en una computadora que tenga la clave del equipo.</string>
+    <string name="team_key_requests">Solicitudes de acceso</string>
+    <string name="team_key_requests_note">Solo un administrador del equipo puede aprobar, desde un dispositivo que tenga la clave del equipo. Nuphos nunca recibe la clave en formato legible.</string>
+    <string name="team_key_holders">Dispositivos con la clave del equipo</string>
+    <string name="team_key_request">Solicitar acceso</string>
+    <string name="team_key_cancel_request">Cancelar solicitud</string>
+    <string name="team_key_decline">Rechazar</string>
+    <string name="team_key_approve">Aprobar…</string>
+    <string name="team_key_approve_body">Comprueba que muestre esta misma huella. Al aprobarlo, recibe la clave del equipo, así que puede leer todo el contenido cifrado de extremo a extremo de este equipo.\n\n%1$s</string>
+    <string name="team_key_compared">La comparé en %1$s y coincide.</string>
+    <string name="team_key_approve_permanent">No puedes deshacer lo que un dispositivo ya ha leído. Quitarlo más adelante solo impide el acceso futuro.</string>
+    <string name="team_key_open_vault">Abrir la bóveda</string>
+    <string name="team_key_this_phone">Este teléfono</string>
+    <string name="team_key_computer">Computadora</string>
+    <string name="team_key_unknown_member">Miembro desconocido</string>
+    <string name="team_key_request_changed">Esa solicitud cambió después de que la abriste. No se aprobó nada.</string>
+    <string name="team_key_limit">La clave del equipo alcanzó su límite de dispositivos. Quita uno primero.</string>
+</resources>

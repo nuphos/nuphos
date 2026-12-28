@@ -1,17 +1,14 @@
-// A Mac's own screen as a conversation's desktop. The bundle's mac-screen-host
-// serves it as display 0 on a unix socket in the pool: ScreenCaptureKit and
-// VideoToolbox H.264 over RFB with security None, so no Mac account is asked
-// for; only the Mac's owner reaches it, through the authenticated relay, and
-// the stream also refuses any viewer who is not the account signed in here. The
-// host takes connections only from this process, exits a minute
-// after its last viewer leaves or as soon as this process does, and opening the
-// screen starts it again. It needs Screen Recording and Accessibility for
-// Nuphos. There is one screen, and every conversation on this computer shows the
+// A Mac's own screen as a conversation's desktop. The bundle's mac-screen-host serves it as display
+// 0 on a unix socket in the pool: ScreenCaptureKit and VideoToolbox H.264 over RFB with security
+// None, so no Mac account is asked for; only the Mac's owner reaches it, through the authenticated
+// relay, and the stream also refuses any viewer who is not the account signed in here. The host
+// takes connections only from this process, exits a minute after its last viewer leaves or as soon
+// as this process does, and opening the screen starts it again. It needs Screen Recording and
+// Accessibility for Nuphos. There is one screen, and every conversation on this computer shows the
 // same one (#5547). Opening it records the session the way a Box's desktop does
-// (desktop-session.mjs), and the stream touches that record every minute while
-// someone watches; one nobody has watched for IDLE_MS is dropped, and a stream
-// whose record went ends (vnc-stream.ts). Unlike a Box, nothing pauses the
-// agent's input tools here while the owner has the screen.
+// (desktop-session.mjs), and the stream touches that record every minute while someone watches; one
+// nobody has watched for IDLE_MS is dropped, and a stream whose record went ends (vnc-stream.ts).
+// Unlike a Box, nothing pauses the agent's input tools here while the owner has the screen.
 //
 // A Linux computer on an X11 session hands its own screen over the same way, with
 // TigerVNC's x0vncserver as the host (#5321). Wayland is not supported yet.
@@ -126,6 +123,7 @@ function listening(socket: string): Promise<boolean> {
 }
 
 let host: ChildProcess | undefined
+let starting: Promise<void> | undefined
 
 /**
  * Starts the bundle's host for this screen unless one already listens; rejects with its reason.
@@ -214,7 +212,11 @@ export async function openMacScreen(
   sessionId: string,
   start: () => Promise<void>,
 ): Promise<number> {
-  await start()
+  // Viewers that open it together share one start: a second would kill the first one's host.
+  starting ??= start().finally(() => {
+    starting = undefined
+  })
+  await starting
   writeFileSync(sessionFile(pool, sessionId), JSON.stringify({ sessionId, since: Date.now() }), {
     mode: 0o600,
   })

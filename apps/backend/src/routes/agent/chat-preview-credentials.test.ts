@@ -116,6 +116,33 @@ describe('ensurePreviewChannelCredentials', () => {
     expect(updated).toMatchObject({ allCredentials: true, allDevices: true })
   })
 
+  test('MCP first turn from an agent leaves out computers and custom MCP servers', async () => {
+    let updated: AgentCredentialAccess | undefined
+    const options = credentialOptions()
+
+    options.devices = [{ deviceId: 'mac', label: 'Mac', platform: 'darwin', available: true }]
+    options.mcpServers = [
+      { id: 'srv', name: 'Internal', authType: 'headers' },
+    ] as AgentCredentialOptions['mcpServers']
+    const conversation = { sessionId: 'conversation-1' } as AgentConversation
+
+    await ensurePreviewChannelCredentials(
+      { ...baseArgs, appDefaults: true, byAgent: true },
+      {
+        getConversation: async () => conversation,
+        getCredentialOptions: async () => options,
+        updateCredentialAccess: async (_sessionId, _userId, _teamId, access) => {
+          updated = access
+
+          return { ...conversation, credentialAccess: access }
+        },
+      },
+    )
+    expect(updated).toMatchObject({ awsRoleIds: ['role-1'], deviceIds: [], mcpServerIds: [] })
+    expect(updated).not.toHaveProperty('allCredentials')
+    expect(updated).not.toHaveProperty('allDevices')
+  })
+
   test('explicit channel defaults select every available connector, including Resend', async () => {
     let updated: AgentCredentialAccess | undefined
     const options = credentialOptions()

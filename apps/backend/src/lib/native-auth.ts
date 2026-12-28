@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
-import { getNuphosUserById } from '@/lib/identity'
+import { getNuphosUserForCredential } from '@/lib/identity'
 import { generateOpaqueToken, hashToken, safeEqualStr, verifyPkceS256 } from '@/lib/oauth/tokens'
 
 import type { NuphosUser } from '@/lib/identity'
@@ -49,6 +49,8 @@ export type NativeAuthSession = {
   userId?: string
   /** hashToken(deliveryCode) — the code itself is never stored. */
   deliveryCodeHash?: string
+  /** When the sign-in behind `userId` was checked. */
+  signedInAt?: Date
   createdAt: Date
   expiresAt: Date
 }
@@ -221,11 +223,14 @@ export async function findNativeDeliveryTarget(
 export async function completeNativeSession(
   handle: string,
   userId: string,
+  signedInAt = new Date(),
 ): Promise<{ deliveryCode: string } | null> {
   const deliveryCode = generateOpaqueToken()
   const result = await nativeAuthSessions().findOneAndUpdate(
     { _id: hashToken(handle), status: 'pending', expiresAt: { $gt: new Date() } },
-    { $set: { status: 'ready', userId, deliveryCodeHash: hashToken(deliveryCode) } },
+    {
+      $set: { status: 'ready', userId, signedInAt, deliveryCodeHash: hashToken(deliveryCode) },
+    },
     { returnDocument: 'after' },
   )
 
@@ -246,7 +251,7 @@ export async function redeemNativeSession(
   handle: unknown,
   codeVerifier: unknown,
   deliveryCode: unknown,
-): Promise<NuphosUser> {
+): Promise<{ user: NuphosUser; signedInAt: Date }> {
   const invalid = new AppError(400, 'invalid_handle', 'This sign-in request is no longer valid')
 
   if (typeof handle !== 'string' || handle === '') throw invalid
@@ -281,9 +286,11 @@ export async function redeemNativeSession(
 
   if (!consumed) throw invalid
 
-  const user = await getNuphosUserById(consumed.userId!)
+  // A handoff stored without the time is dated by its registration.
+  const signedInAt = consumed.signedInAt ?? consumed.createdAt
+  const user = await getNuphosUserForCredential(consumed.userId!, signedInAt)
 
   if (!user) throw invalid
 
-  return user
+  return { user, signedInAt }
 }

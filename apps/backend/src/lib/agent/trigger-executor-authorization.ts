@@ -88,7 +88,7 @@ export async function resolveExecutionAuthorization(trigger: AgentTrigger) {
     ? await getConversationBySessionId(trigger.targetSessionId)
     : null
 
-  if (!target?.teamId || target.teamId !== trigger.teamId) {
+  if (!target?.teamId || target.teamId !== trigger.teamId || target.external) {
     const error = 'The Task this Trigger belongs to no longer exists. The Trigger was paused.'
 
     await pauseTrigger(trigger, error, now)

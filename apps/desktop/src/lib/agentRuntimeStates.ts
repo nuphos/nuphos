@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
+import { pruneLiveToolOutputForState } from './liveToolOutput.ts'
 import { acceptRuntimeSnapshot } from './runtimeExecution.ts'
 
 import type { RuntimeExecution } from './runtimeExecution.ts'
@@ -43,6 +44,7 @@ export function publishRuntimeStates(states: Iterable<readonly [string, RuntimeE
 
     if (selected === current) continue
     next.set(sessionId, selected)
+    pruneLiveToolOutputForState(sessionId, selected)
     changed = true
   }
   if (!changed) return

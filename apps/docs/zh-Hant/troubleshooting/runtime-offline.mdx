@@ -111,7 +111,7 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
 
 <AccordionGroup>
   <Accordion title="在你的筆電上">
-    Nuphos App 會使用系統設定裡的 HTTP 或 HTTPS proxy，不必再設定一次。遇到下列情況才需要自己設定 proxy：
+    Nuphos App 會使用系統設定裡的 HTTP 或 HTTPS proxy，不必再設定一次。如果 Nuphos 工具透過這個 proxy 載入不了，就會改用直接連線。遇到下列情況才需要自己設定 proxy：
 
     - 系統設定用的是 SOCKS proxy，這裡不支援。
     - Nuphos 工具要走另一個 proxy。只要 shell 設了 proxy，就會改用 shell 的，不用系統設定的。
