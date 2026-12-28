@@ -162,6 +162,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateEndPadding
 import ai.nuphos.android.ui.components.SetupEmptyState
+import ai.nuphos.android.ui.components.unreadDotShift
+import ai.nuphos.android.ui.components.unreadGap
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
 import ai.nuphos.android.ui.profile.ProfileSheet
@@ -646,8 +648,9 @@ internal fun HomeScreen(
                             contentDescription = profileLabel,
                             unread = offersWhatsNew && whatsNew.unread,
                         ) {
+                            val gap = if (offersWhatsNew && whatsNew.unread) Modifier.unreadGap() else Modifier
                             NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
-                                modifier = Modifier.testTag("home-account-avatar"))
+                                modifier = gap.testTag("home-account-avatar"))
                         }
                     }
                 },
@@ -917,7 +920,7 @@ private fun HomeAccountCircle(
     contentDescription: String,
     unread: Boolean,
     content: @Composable () -> Unit,
-) = Box {
+) = Box(contentAlignment = Alignment.Center) {
     val newUpdates = stringResource(R.string.home_toolbar_account_new)
     Surface(
         modifier = Modifier
@@ -940,9 +943,9 @@ private fun HomeAccountCircle(
             contentAlignment = Alignment.Center,
         ) { content() }
     }
-    // The ring keeps the dot apart from initials, which are drawn in the same ink.
-    if (unread) ai.nuphos.android.ui.components.UnreadDot(
-        Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).testTag("home-account-unread"), ringed = true)
+    // Outside the button, whose circle would clip the dot on a larger avatar.
+    val edge = unreadDotShift(HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp)
+    if (unread) ai.nuphos.android.ui.components.UnreadDot(Modifier.offset(x = edge, y = -edge).testTag("home-account-unread"))
 }
 
 /** The 1dp light rim on iOS 26's Liquid Glass edge: white in light mode, 16% white over the raised fill in dark. */

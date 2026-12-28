@@ -10,8 +10,9 @@ import {
 import { isBotChat } from '@/lib/agent/db/archive'
 import { conversationParticipantIds } from '@/lib/agent/db/participants'
 import { systemSender } from '@/lib/agent/message-metadata'
+import { titleOf } from '@/lib/agent/title-schema'
 import { AppError } from '@/lib/errors'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
 
 import { buildConversationOwnerMap } from './conversation-view'
 import { agent } from './router'
@@ -19,7 +20,7 @@ import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 agent.patch('/conversations/:sessionId/title', async (c) => {
   const body = await c.req.json<Record<string, unknown>>()
-  const title = z.string().trim().min(1).max(120).safeParse(body.title)
+  const title = titleOf(120).safeParse(body.title)
 
   if (!title.success)
     throw new AppError(400, 'invalid_request', 'Title must contain 1–120 characters')
@@ -52,8 +53,6 @@ async function announceRename(
   title: string,
 ) {
   const name = (await buildConversationOwnerMap(teamId, [actorId])).get(actorId)?.name ?? 'Someone'
-  // Annotated, so the guard does not narrow the title to never on the readable side.
-  const sealed: boolean = isEnvelope(title)
 
   await appendConversationMessages({
     sessionId: chat.sessionId,
@@ -66,7 +65,9 @@ async function announceRename(
         parts: [
           {
             type: 'text',
-            text: sealed ? `${name} renamed the chat.` : `${name} renamed the chat to "${title}".`,
+            text: isSealedTitle(title)
+              ? `${name} renamed the chat.`
+              : `${name} renamed the chat to "${title}".`,
           },
         ],
         metadata: systemSender({ kind: 'nuphos', subkind: 'chat' }, 'Nuphos'),

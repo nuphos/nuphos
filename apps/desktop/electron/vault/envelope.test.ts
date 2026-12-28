@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { OVERHEAD, keyVersion, openField, sealField } from './envelope.ts'
+import { OVERHEAD, keyVersion, openField, openRuns, sealField, sealName } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -55,4 +55,14 @@ test('a value moved, changed or from a later format does not open', () => {
   assert.throws(() => sealField(TEAM_KEY, 0, AT, 'hi'))
   assert.throws(() => sealField(TEAM_KEY, 1, { ...AT, kind: 'foo' as Place['kind'] }, 'hi'))
   assert.throws(() => sealField(TEAM_KEY, 1, { ...AT, recordId: 'a|b' }, 'hi'))
+})
+
+test('a name alone opens as it was typed, and one quoted in a text cannot leave its quote', () => {
+  const named = sealName(TEAM_KEY, 1, AT.teamId, 'The "blue" <team>\n')
+  const open = (text: string) =>
+    openRuns(text, (run, chatId) => openField(key, { ...AT, recordId: String(chatId) }, run))
+
+  assert.match(named, /^sealed-for:name:e2e1\.1\.[\w-]+$/)
+  assert.equal(open(named), 'The "blue" <team>\n')
+  assert.equal(open(`{"title":"${named}"}`), '{"title":"The \\"blue\\" &lt;team>\\n"}')
 })

@@ -199,9 +199,6 @@ export function observeAutonomousUpdates(session: TeamSession): void {
           ? 'interrupted'
           : snapshot.state,
       }
-    } else if (update.kind === 'status' && session.runtimeProjectionObserved) {
-      // Native-provider idle may precede gateway completion and buffered text.
-      return
     }
     // Legacy usage frames are accounting, never session lifecycle.
     if (
@@ -288,7 +285,11 @@ export function observeAutonomousUpdates(session: TeamSession): void {
   const { sealed, allowPlaintextTerminal } = watchTurnEncryption(session.teamId)
   const terminals = sessionTerminalRedactor(session)
   const live = redactStreamedUpdates(deliver, sealed, allowPlaintextTerminal, terminals)
-  const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, live.deliver)
+  const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, (update) => {
+    // Native-provider idle may precede gateway completion and buffered text, so it ends no text.
+    if (update.kind === 'status' && session.runtimeProjectionObserved) return
+    live.deliver(update)
+  })
 
   session.stopObserving = () => {
     clearCodexAsyncTaskState(session)

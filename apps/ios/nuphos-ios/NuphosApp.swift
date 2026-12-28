@@ -45,7 +45,8 @@ struct NuphosApp: App {
                 StickerPeelDebug()
             } else if CommandLine.arguments.contains("-connect-ai-direct") {
                 // The Connect AI step on its own, for the blocked and load-failed states (ConnectAIRequiredUITests).
-                NavigationStack { ConnectAIStep(team: .preview, deviceId: "box1", onContinue: { _ in }) }
+                let free = RuntimeInstance(id: "local_preview_box1_opencode", provider: .opencode, label: "OpenCode", status: .active, kind: "local", local: nil)
+                NavigationStack { ConnectAIStep(team: .preview, deviceId: "box1", free: free, onContinue: { _ in }) }
                     .environment(session).task { await session.restore() }
             } else if CommandLine.arguments.contains("-cloud-tour") {
                 if ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_RESPONSES"] != nil {

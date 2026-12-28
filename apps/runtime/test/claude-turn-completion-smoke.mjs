@@ -331,6 +331,58 @@ test('compaction is a step that ends, not reply text', async (t) => {
   assert.equal(updates[3].rawOutput, 'too long')
 })
 
+// What Claude Code 2.1.358 sends when a few large messages fill the context: an
+// attempt that does nothing, then a full compaction or simply the next answer.
+const compaction = (fields) => ({
+  type: 'system',
+  subtype: 'status',
+  session_id: 'test-session',
+  uuid: randomUUID(),
+  ...fields,
+})
+const emptyAttempt = [
+  compaction({ status: 'compacting' }),
+  compaction({ status: null, compact_result: 'failed', compact_error: 'too_few_groups' }),
+]
+const compacted = [
+  compaction({ status: 'compacting' }),
+  compaction({ status: null, compact_result: 'success' }),
+]
+const compactionSteps = (h) =>
+  h.updates
+    .map(({ update }) => update)
+    .filter((u) => u._meta?.contextCompaction)
+    .map((u) => [u.toolCallId, u.title])
+const compactedStep = [
+  [`compaction-${compacted[0].uuid}`, 'Context compacting'],
+  [`compaction-${compacted[0].uuid}`, 'Context compacted'],
+]
+
+test('compaction that falls back to a full summary is one step', async (t) => {
+  const h = harness(t)
+  for (const message of [...emptyAttempt, ...compacted]) await h.emit(message)
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
+test('a compaction attempt that does nothing is no step, in its turn or the next', async (t) => {
+  const h = harness(t)
+  for (const message of [...emptyAttempt, result('original'), idle]) await h.emit(message)
+  await until(() => h.settled.length === 1)
+  assert.deepEqual(compactionSteps(h), [])
+
+  for (const message of compacted) await h.emit(message)
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
+test('a running compaction shows before it ends', async (t) => {
+  const h = harness(t)
+  await h.emit(compacted[0])
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  assert.deepEqual(compactionSteps(h), compactedStep.slice(0, 1))
+  await h.emit(compacted[1])
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
 // Claude Code folds a prompt sent while it runs a turn of its own (a background
 // task finished) into that turn. The result keeps the task-notification origin
 // but names the prompt, so it is the prompt's answer: settle or fail it there.

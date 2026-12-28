@@ -38368,58 +38368,6 @@
         }
       }
     },
-    "Nuphos does not include AI usage. Your Bots use a subscription of your own. Once you have one, come back here to connect it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya. Cuando tengas una, vuelve aquí para conectarla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Une fois que vous en avez un, revenez ici pour le connecter."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri. Setelah Anda memilikinya, kembali ke sini untuk menghubungkannya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。サブスクリプションをお持ちになったら、ここへ戻って接続してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 본인의 구독을 사용합니다. 구독이 생기면 여기로 돌아와 연결하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้กลับมาเชื่อมต่อที่นี่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。有了订阅后，回到这里连接。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱。有了訂閱後，回到這裡連線。"
-          }
-        }
-      }
-    },
     "Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy." : {
       "localizations" : {
         "es" : {
@@ -55720,6 +55668,58 @@
         }
       }
     },
+    "Start with free OpenCode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar gratis con OpenCode"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer avec OpenCode gratuit"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai dengan OpenCode gratis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料の OpenCode で始める"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무료 OpenCode로 시작"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เริ่มด้วย OpenCode ฟรี"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用免费的 OpenCode 开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用免費的 OpenCode 開始"
+          }
+        }
+      }
+    },
     "Started" : {
       "localizations" : {
         "es" : {
@@ -59322,6 +59322,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個串流屬於另一個任務。"
+          }
+        }
+      }
+    },
+    "The Bot’s owner can view this chat." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El propietario del bot puede ver este chat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le propriétaire du Bot peut voir cette discussion."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemilik Bot dapat melihat obrolan ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Bot のオーナーはこのチャットを見られます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 소유자가 이 채팅을 볼 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เจ้าของ Bot ดูแชตนี้ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 的所有者可以查看这个对话。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 的擁有者可以查看這個對話。"
           }
         }
       }
@@ -69216,58 +69268,6 @@
         }
       }
     },
-    "Visit instabox.sh" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visitar instabox.sh"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visiter instabox.sh"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kunjungi instabox.sh"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "instabox.sh を開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "instabox.sh 방문"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไปที่ instabox.sh"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "访问 instabox.sh"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "前往 instabox.sh"
-          }
-        }
-      }
-    },
     "Voice call transcript will appear when the call ends" : {
       "localizations" : {
         "es" : {
@@ -73419,6 +73419,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Bot 和它們的最新貼文會顯示在這裡。"
+          }
+        }
+      }
+    },
+    "Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign in from Computers & runtimes once you have one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus Bots pueden empezar con OpenCode en tu computadora gratuita, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, inicia sesión desde Equipos y entornos de ejecución cuando tengas una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos Bots peuvent démarrer avec OpenCode sur votre ordinateur gratuit, qui inclut une utilisation d’IA gratuite limitée. Pour utiliser votre propre abonnement, connectez-vous depuis Ordinateurs et runtimes une fois que vous en avez un."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Untuk memakai langganan sendiri, masuk dari Komputer & runtime setelah Anda memilikinya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。自分のサブスクリプションを使うには、サブスクリプションをお持ちになってから、「コンピューターとランタイム」でサインインしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 본인의 구독을 사용하려면 구독이 생긴 뒤 ‘컴퓨터 및 런타임’에서 로그인하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot ของคุณเริ่มต้นด้วย OpenCode บนคอมพิวเตอร์ฟรีของคุณได้ ซึ่งมีการใช้งาน AI ฟรีแบบจำกัด หากต้องการใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้ลงชื่อเข้าใช้จาก “คอมพิวเตอร์และรันไทม์”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。要使用自己的订阅，有了订阅后到“计算机与运行时”登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 可以先用免費電腦上的 OpenCode 開始，其中包含有限的免費 AI 用量。要使用自己的訂閱，有了訂閱後到「電腦與執行環境」登入。"
           }
         }
       }

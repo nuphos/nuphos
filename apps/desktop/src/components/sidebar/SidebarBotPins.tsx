@@ -199,7 +199,6 @@ export function SidebarBotPins({
                     bot={bot}
                     span={bubbleSpan(faces, i, columns, cellWidth, margin)}
                     cellWidth={cellWidth}
-                    faceSize={faceSize}
                   />
                 )}
                 <span className="line-clamp-2 w-full shrink-0 break-words px-1 text-center text-[12px] leading-4 text-secondary">

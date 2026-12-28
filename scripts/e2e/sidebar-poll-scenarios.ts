@@ -9,7 +9,7 @@ import type { Scenario } from './ui.ts'
 
 // Five pages of group chats in one listing: a poll that read every page would ask eight times.
 const CHATS = 450
-// The sidebar polls every 4 s (AGENT_SESSIONS_POLL_MS); four polls show how much one reads.
+// The sidebar polls every 10 s (AGENT_SESSIONS_POLL_MS); four polls show how much one reads.
 const POLLS = 4
 
 export const sidebarPollScenarios: Scenario[] = [
@@ -63,7 +63,7 @@ export const sidebarPollScenarios: Scenario[] = [
       }
 
       // A later burst has begun, so the first POLLS are whole.
-      await until(`${String(POLLS)} sidebar polls`, async () => pollBursts().length > POLLS)
+      await until(`${String(POLLS)} sidebar polls`, async () => pollBursts().length > POLLS, 90_000)
       const bursts = pollBursts().slice(0, POLLS)
 
       writeFileSync(`${artifacts}/sidebar-poll.json`, JSON.stringify({ chats: CHATS, bursts }))

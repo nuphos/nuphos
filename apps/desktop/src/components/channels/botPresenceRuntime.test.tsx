@@ -30,6 +30,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
       'Couldn’t reach the model provider',
     ],
+    ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
     [
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',

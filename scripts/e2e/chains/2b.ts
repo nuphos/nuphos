@@ -6,6 +6,7 @@ import { botImportModeScenarios } from '../bot-import-mode-scenarios.ts'
 import { botImportRuntimeScenarios } from '../bot-import-runtime-scenarios.ts'
 import { chain } from '../chain.ts'
 import { cliBrowserScenarios } from '../cli-browser-scenarios.ts'
+import { codexDeviceCodeScenarios } from '../codex-device-code-scenarios.ts'
 import { composerScenario } from '../composer-scenario.ts'
 import { fallbackScenarios } from '../fallback-scenarios.ts'
 import { formScenario } from '../form-scenario.ts'
@@ -58,6 +59,8 @@ chain('2b', [
   // Last: this computer has Claude Code from then on.
   ...installScenarios,
   ...antigravityTerminalSignInScenarios,
+  // Adds a Codex of its own and removes it again.
+  ...codexDeviceCodeScenarios,
   formScenario,
   // Last of all: it signs the app out.
   sessionRevokedScenario,
