@@ -101,33 +101,26 @@ export async function sealTranscript<M>(
   return { title: messages === transcript.messages ? transcript.title : '', messages }
 }
 
-/** The field that holds a part's own words, by its type. */
-const WORDS = new Map<unknown, string>([
-  ['text', 'text'],
-  ['reasoning', 'text'],
-  ['memory-ingest', 'text'],
-  ['turn-interrupted', 'message'],
-  ['local-file', 'path'],
-])
-
 /**
  * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * answered, as the computer that ran the tool sealed it. What a memory says is left out: the
- * server keeps that itself.
+ * answered, as the computer that ran the tool sealed it.
  */
-function sealPart(sent: unknown, seal: Seal) {
-  const { memories: _memories, labels: _labels, ...part } = sent as Record<string, unknown>
-  const { type, output, errorText } = part
-  const data = part.data as { text?: unknown } | undefined
-  const field = WORDS.get(type)
-  const words = field && part[field]
+function sealPart(part: unknown, seal: Seal) {
+  const { type, text, data, output, errorText } = part as {
+    type?: unknown
+    text?: unknown
+    data?: { text?: unknown }
+    output?: unknown
+    errorText?: unknown
+  }
 
-  if (field && typeof words === 'string') return { ...part, [field]: seal(words, 'text') }
+  if ((type === 'text' || type === 'reasoning') && typeof text === 'string')
+    return { ...(part as object), text: seal(text, 'text') }
   if (type === 'data-steering' && typeof data?.text === 'string')
-    return { ...part, data: { ...data, text: seal(data.text, 'text') } }
+    return { ...(part as object), data: { ...data, text: seal(data.text, 'text') } }
   if (output !== undefined || errorText !== undefined)
     return {
-      ...part,
+      ...(part as object),
       ...(output !== undefined && { output: answered(output, seal) }),
       ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
     }
