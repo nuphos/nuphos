@@ -680,11 +680,11 @@ private fun ChatRowView(
     when (row) {
         is ChatRow.Timestamp -> TimestampLabel(row.date)
         is ChatRow.Event -> AgentEventRow(row, onLink, onOpenChannel) {
-            UserAttachments(row.content, session, userRefs(row.content))
+            UserAttachments(row.content, session, userRefs(row.content, session.canReadAttachments))
         }
         is ChatRow.Answered -> AnsweredLine(row, onLink)
         is ChatRow.User -> {
-            val refs = userRefs(row)
+            val refs = userRefs(row, session.canReadAttachments)
             if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
                 UserMessageContent(row.sender, row.text, selectable = selecting, refs = refs) { UserAttachments(row, session, refs) }
             } else UserMessageContent(row.sender, row.text, refs = refs) { UserAttachments(row, session, refs) }
@@ -1005,10 +1005,11 @@ internal fun UserMessageContent(sender: MessageAttribution?, text: String, selec
 
 /** Inline pictures first, then uploads in order, as Desktop numbers them; an unnamed picture still counts. */
 @Composable
-private fun userRefs(row: ChatRow.User): AttachmentRefState {
-    val names = remember(row.images, row.imageNames, row.uploads) {
+private fun userRefs(row: ChatRow.User, canRead: Boolean): AttachmentRefState {
+    // An upload this reader may not open gets no chip: its token stays as typed.
+    val names = remember(row.images, row.imageNames, row.uploads, canRead) {
         List(row.images.size) { row.imageNames.getOrNull(it)?.takeIf { name -> refKind(name) == RefKind.Image } ?: "image.png" } +
-            row.uploads.flatMap { it.names }
+            if (canRead) row.uploads.flatMap { it.names } else emptyList()
     }
     return rememberAttachmentRefs(names, row.text)
 }
