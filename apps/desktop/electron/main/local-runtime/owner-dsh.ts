@@ -1,4 +1,12 @@
-import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -43,13 +51,25 @@ export function routeOwnerDsh(home: string, env: NodeJS.ProcessEnv): void {
     // With nothing to take, the shipped route: a custom one the terminal left must not stay.
     const method = dshLoginMethod(credentials) ?? 'api-key'
 
-    if (!custom && method === current) return
+    // Nor into a linked folder: the file would land wherever it points.
+    const folders = ['.dsh', '.dsh/profiles', path.join('.dsh', path.dirname(DSH_PROFILE_PATCH))]
+    const linked = folders.some((folder) =>
+      lstatSync(path.join(home, folder), { throwIfNoEntry: false })?.isSymbolicLink(),
+    )
+
+    if (linked || (!custom && method === current)) return
     // A new file renamed into place: always private, and never written through a link.
     const next = `${profile}.${String(process.pid)}.tmp`
 
     mkdirSync(path.dirname(profile), { recursive: true, mode: 0o700 })
-    writeFileSync(next, custom || PROFILE_PATCHES[method], { mode: 0o600 })
-    renameSync(next, profile)
+    // Whatever is at that name keeps its mode, or leads elsewhere: remove it and require a new one.
+    rmSync(next, { force: true })
+    try {
+      writeFileSync(next, custom || PROFILE_PATCHES[method], { mode: 0o600, flag: 'wx' })
+      renameSync(next, profile)
+    } finally {
+      rmSync(next, { force: true })
+    }
   } catch {
     // The agent still runs, on the route it had.
   }

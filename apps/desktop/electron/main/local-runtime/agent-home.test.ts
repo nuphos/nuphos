@@ -562,6 +562,37 @@ test('the custom provider overlay is not written through a link', (t) => {
   assert.equal(lstatSync(f.overlay).isSymbolicLink(), false)
 })
 
+test('the custom provider overlay is not written into a linked folder', (t) => {
+  const f = customDsh(t)
+  const elsewhere = path.join(f.dir, 'elsewhere')
+  const target = path.join(elsewhere, path.basename(f.overlay))
+
+  mkdirSync(elsewhere)
+  writeFileSync(target, '[]\n')
+  mkdirSync(path.dirname(path.dirname(f.overlay)), { recursive: true })
+  symlinkSync(elsewhere, path.dirname(f.overlay), 'junction')
+  f.prepare()
+  assert.equal(readFileSync(target, 'utf8'), '[]\n')
+})
+
+test('a file or link left at the temporary name is replaced, not written into', (t) => {
+  const f = customDsh(t)
+  const next = `${f.overlay}.${String(process.pid)}.tmp`
+  const elsewhere = path.join(f.dir, 'elsewhere.yml')
+
+  writeFileSync(elsewhere, '[]\n')
+  mkdirSync(path.dirname(f.overlay), { recursive: true })
+  symlinkSync(elsewhere, next)
+  f.prepare()
+  assert.equal(readFileSync(elsewhere, 'utf8'), '[]\n')
+  assert.equal(lstatSync(f.overlay).isSymbolicLink(), false)
+
+  rmSync(f.overlay)
+  writeFileSync(next, '', { mode: 0o644 })
+  f.prepare()
+  if (process.platform !== 'win32') assert.equal(statSync(f.overlay).mode & 0o777, 0o600)
+})
+
 test('signing DSH out of Nuphos removes the provider it copied from the terminal', (t) => {
   const f = customDsh(t)
 
