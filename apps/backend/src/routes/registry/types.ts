@@ -54,9 +54,9 @@ export type RoutePolicy<P extends string = string> = {
   readonly access: RouteAccess
   /**
    * An upper bound on the limited credentials the route accepts: a kind that
-   * is not named here is denied. It records what the authentication middleware
-   * decides, not checks a handler makes on its own, so a named kind may still
-   * be refused inside the handler.
+   * is not named here is denied. A write route names every kind (`PolicyFor`).
+   * It records what the authentication middleware decides, not checks a handler
+   * makes on its own, so an allowed kind may still be refused inside the handler.
    */
   readonly agents?: Readonly<Partial<Record<LimitedCredentialKind, AgentAnswer>>>
   readonly scope: RouteScope<P>
@@ -68,7 +68,14 @@ export type RoutePolicy<P extends string = string> = {
 export type RoutePaths<D extends RouteDef> =
   D['path'] | (D extends { readonly aliases: readonly (infer A extends RoutePath)[] } ? A : never)
 
-/** One policy per route of an area, each checked against that route's paths. */
+/** A read route may leave a kind out; every other route declares an answer for each. */
+type DeclaredFor<M extends RouteMethod> = M extends 'get'
+  ? unknown
+  : { readonly agents: Readonly<Record<LimitedCredentialKind, AgentAnswer>> }
+
+/** One policy per route of an area, each checked against that route's method and paths. */
 export type PolicyFor<R extends RouteArea> = {
-  readonly [K in keyof R]: R[K] extends RouteDef ? RoutePolicy<RoutePaths<R[K]>> : never
+  readonly [K in keyof R]: R[K] extends RouteDef
+    ? RoutePolicy<RoutePaths<R[K]>> & DeclaredFor<R[K]['method']>
+    : never
 }

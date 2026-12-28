@@ -15,13 +15,15 @@ export type ServedRoute = { method: string; path: string; behindRequireAuth: boo
 /** A row of the committed `*.routes.ts` files. */
 export type CommittedRoute = { id: string; method: string; path: string }
 
+export type AgentAnswers = Partial<Record<LimitedCredentialKind, AgentAnswer>>
+
 export type GeneratedRoute = {
   id: string
   method: RouteMethod
   path: string
   access: RouteAccess
   scope: 'none' | 'user' | 'team' | 'conversation'
-  agents: Partial<Record<LimitedCredentialKind, AgentAnswer>>
+  agents: AgentAnswers
   refine?: RefineHookName
 }
 
@@ -118,13 +120,52 @@ function assignIds(
   return ids
 }
 
+const DECLARED_KINDS = [
+  'personal',
+  'agent',
+  'run',
+  'bot',
+  'conversation',
+  'panel',
+] as const satisfies readonly LimitedCredentialKind[]
+
+/** A route that may change something: every method but GET, and one endpoint for all methods. */
+const isWrite = (route: { method: string }) => route.method.toLowerCase() !== 'get'
+
+/** What a write route's committed policy says, for every kind of limited credential. */
+function declaredAnswers(
+  id: string,
+  key: string,
+  answers: AgentAnswers | undefined,
+): Record<LimitedCredentialKind, AgentAnswer> {
+  const undeclared = DECLARED_KINDS.filter((kind) => answers?.[kind] === undefined)
+
+  if (undeclared.length > 0) {
+    throw new Error(
+      `${key} does not declare whether it accepts: ${undeclared.join(', ')}. Every write route ` +
+        `declares who may call it: add an answer for each to the agents of ${id} in ` +
+        `src/generated/route-registry/${fileOf(areaOf(id))}.policy.ts and run this again.`,
+    )
+  }
+
+  return Object.fromEntries(DECLARED_KINDS.map((kind) => [kind, answers?.[kind]])) as Record<
+    LimitedCredentialKind,
+    AgentAnswer
+  >
+}
+
 const refineOf = (refine: RefineHookName | undefined) => (refine ? { refine } : {})
 
-/** Every served route with its id and the policy the access code enforces today. */
+/**
+ * Every served route with its id and policy. A write route keeps the answers its
+ * committed policy declares, and one that declares none is refused. The answers
+ * of a read route are what the access code decides today.
+ */
 export function buildRegistry(
   served: readonly ServedRoute[],
   access: Readonly<Record<string, RouteAccess>>,
   committed: readonly CommittedRoute[],
+  declarations: Readonly<Record<string, AgentAnswers | undefined>>,
 ): GeneratedRoute[] {
   const routes = served
     .map((route) => ({ ...route, method: route.method.toLowerCase() }))
@@ -143,14 +184,17 @@ export function buildRegistry(
           : `${key} has no entry in route-access.json`,
       )
     }
-    const agents = Object.fromEntries(
-      Object.entries(currentAgentAnswers(route.method, route.path, route.behindRequireAuth)).filter(
-        ([, answer]) => answer !== 'deny',
-      ),
-    )
+    const id = ids.get(key) ?? ''
+    const agents = isWrite(route)
+      ? declaredAnswers(id, key, declarations[id])
+      : Object.fromEntries(
+          Object.entries(
+            currentAgentAnswers(route.method, route.path, route.behindRequireAuth),
+          ).filter(([, answer]) => answer !== 'deny'),
+        )
 
     return {
-      id: ids.get(key) ?? '',
+      id,
       method: route.method as RouteMethod,
       path: route.path,
       access: declared,
@@ -163,6 +207,11 @@ export function buildRegistry(
 
 const HEADER =
   '// Generated from the served routes and the current access code. Do not edit by hand:\n' +
+  '// run `ROUTE_REGISTRY_WRITE=1 bun test src/routes/registry/parity.test.ts`.\n'
+
+const POLICY_HEADER =
+  '// Generated from the served routes and the current access code. Do not edit by hand, except\n' +
+  '// `agents` of a write route, which declares who may call it and is kept as written. Then\n' +
   '// run `ROUTE_REGISTRY_WRITE=1 bun test src/routes/registry/parity.test.ts`.\n'
 
 const q = (value: string) => JSON.stringify(value).replaceAll('"', "'")
@@ -189,7 +238,7 @@ function renderArea(area: string, routes: readonly GeneratedRoute[]): [string, s
     ],
     [
       `${file}.policy.ts`,
-      `${HEADER}import type { ${area}Routes } from './${file}.routes'\n` +
+      `${POLICY_HEADER}import type { ${area}Routes } from './${file}.routes'\n` +
         `import type { PolicyFor } from '@/routes/registry/types'\n\n` +
         `export const ${area}Policies = {\n${policies.join('\n')}\n} as const satisfies PolicyFor<typeof ${area}Routes>\n`,
     ],
