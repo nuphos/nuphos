@@ -36,6 +36,7 @@ import {
   openCodeEndpoint,
   openCodeEvents,
   openCodeParent,
+  openCodeToolInput,
   openCodePermissionReply,
   openCodeInitializeCache,
   openCodePermissions,
@@ -680,6 +681,15 @@ export function runShim({
   // OpenCode's ACP layer drops a permission request from a subagent's session, which then
   // waits for good, so the shim asks for it under the session that started the subagent.
   const subagentAsks = new Map()
+  // OpenCode's request for an MCP tool names the call but not its arguments, which the person
+  // answering needs. Unread, none are sent: `{}` would replace the ones the call's update shows.
+  const hasArguments = (toolCall) => Object.keys(toolCall.rawInput ?? {}).length > 0
+  const withArguments = async (endpoint, directory, sessionId, toolCall) => {
+    if (hasArguments(toolCall)) return toolCall
+    const { rawInput: _, ...rest } = toolCall
+    const input = await openCodeToolInput(endpoint, sessionId, toolCall.toolCallId, directory)
+    return input ? { ...rest, rawInput: input } : rest
+  }
   const askForSubagent = async (endpoint, directory, asked) => {
     let sessionId = asked.sessionID
     while (sessionId && !sessionDirectories.has(sessionId))
@@ -688,18 +698,19 @@ export function runShim({
     if (!sessionId || sessionId === asked.sessionID) return
     const id = `nuphos-shim-${String(++nextId)}`
     subagentAsks.set(id, { endpoint, directory, permissionId: asked.id })
+    const toolCall = await withArguments(endpoint, directory, asked.sessionID, {
+      toolCallId: asked.tool?.callID ?? asked.id,
+      title: asked.metadata?.command ?? asked.permission,
+      status: 'pending',
+      rawInput: asked.metadata,
+    })
     write({
       jsonrpc: '2.0',
       id,
       method: 'session/request_permission',
       params: {
         sessionId,
-        toolCall: {
-          toolCallId: asked.tool?.callID ?? asked.id,
-          title: asked.metadata?.command ?? asked.permission,
-          status: 'pending',
-          rawInput: asked.metadata,
-        },
+        toolCall,
         options: [
           { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
           { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
@@ -977,6 +988,17 @@ export function runShim({
         id: message.id,
         result: { outcome: { outcome: 'selected', optionId: allow.optionId } },
       })
+    if (
+      message.method === 'session/request_permission' &&
+      agentEndpoint &&
+      !hasArguments(message.params.toolCall)
+    )
+      return void withArguments(
+        agentEndpoint,
+        sessionDirectories.get(sessionId),
+        sessionId,
+        message.params.toolCall,
+      ).then((toolCall) => write({ ...message, params: { ...message.params, toolCall } }))
     if (kind === 'config_option_update')
       rememberModel(sessionId, message.params.update.configOptions)
     const timing = message.method === 'session/update' && timings.get(sessionId)

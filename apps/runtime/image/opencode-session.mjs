@@ -186,6 +186,25 @@ export async function openCodeParent(endpoint, sessionId, directory) {
   }
 }
 
+/** The arguments of a tool call in one of the session's latest messages; undefined if unread. */
+export async function openCodeToolInput(endpoint, sessionId, callId, directory) {
+  try {
+    const url = new URL(
+      openCodeUrl(endpoint, `/session/${encodeURIComponent(sessionId)}/message`, directory),
+    )
+    url.searchParams.set('limit', '10')
+    const response = await fetch(url, {
+      headers: { Authorization: openCodeAuthorization(endpoint) },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return undefined
+    const parts = (await response.json()).flatMap((message) => message.parts)
+    return parts.findLast((part) => part.callID === callId)?.state.input
+  } catch {
+    return undefined
+  }
+}
+
 /** Answers a permission request OpenCode is waiting on: `once`, `always` or `reject`. */
 export async function openCodePermissionReply(endpoint, permissionId, reply, directory) {
   const response = await fetch(
