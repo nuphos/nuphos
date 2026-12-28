@@ -144,6 +144,8 @@ class NewRuntimeFixtureDeviceTest {
             compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Antigravity").assertIsDisplayed()
             shot("new-runtime-antigravity-install-list-$theme.png")
+            compose.onNodeWithTag("new-runtime-provider-omp").performScrollTo().assertIsDisplayed()
+            shot("new-runtime-omp-$theme.png")
         }
         compose.runOnIdle { dark = false }
         compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().performClick()

@@ -93,6 +93,11 @@ final class NewRuntimeUITests: XCTestCase {
         shot.name = "new-runtime-omp-row"
         shot.lifetime = .keepAlways
         add(shot)
+        for (name, look) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
+            XCUIDevice.shared.appearance = look
+            sleep(3)
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/omp-shots/ios-new-runtime-\(name).png"))
+        }
     }
 
     func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {

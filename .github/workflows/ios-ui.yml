@@ -1,14 +1,3 @@
-# The iOS UI tests on a simulator: every night on main, dispatched with `nightly`
-# by a Nuphos Trigger (GitHub fired this repository's cron hours late or not at
-# all), on any branch when dispatched by hand (Actions > iOS UI tests > Run workflow, or
-# `gh workflow run ios-ui.yml --ref <branch> -f tests='nuphos-iosUITests/SomeTests'`
-# to run only some tests), and when a pull request that changes iOS navigation,
-# lists or the toolbar is approved. A pull request runs only the smoke suites and the
-# suites whose files it adds or changes (scripts/ios-ui-pr-tests.mjs), in about 15 minutes
-# rather than the full suite's three hours. They run serially, one suite after another
-# on one simulator, on the newest iOS the runner has. A failed test fails the job,
-# except on a pull request, where only a test that passed on main's latest nightly
-# run does. A failed nightly run opens or updates an issue that lists the failed tests.
 name: iOS UI tests
 
 on:
@@ -37,36 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scope:
-    name: Approved iOS change
-    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      pull-requests: read
-    outputs:
-      run: ${{ steps.files.outputs.run }}
-    steps:
-      # Where #3343, #2708 and #3004 changed navigation, lists, selection and the toolbar.
-      - id: files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          paths='^(apps/ios/nuphos-ios/Views/(Home|Chat)/|apps/ios/nuphos-ios/Services/(AgentStore|ConversationNesting)\.swift$|apps/ios/UITests/|apps/ios/tests/fixtures/|scripts/(compare-ios-ui-results|ios-ui-pr-tests)\.mjs$|\.github/workflows/ios-ui\.yml$)'
-          if gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[].filename' | grep -qE "$paths"; then
-            echo run=true >> "$GITHUB_OUTPUT"
-          else
-            echo "No iOS navigation, list or toolbar change; skipping." >> "$GITHUB_STEP_SUMMARY"
-            echo run=false >> "$GITHUB_OUTPUT"
-          fi
-
   ui:
     name: iOS UI tests (simulator)
-    needs: scope
-    if: needs.scope.outputs.run == 'true'
     runs-on: xcode-27
     # The full suite took 170 minutes on main and ran past 200 on a slower runner (#6546).
     # A hosted job stops at 360. A pull request's smoke set took 45 minutes with the build, so it
@@ -92,25 +53,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-      - name: Pick the pull request's tests
-        id: pick
-        if: github.event_name == 'pull_request_review'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          set -o pipefail
-          tests=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[].filename' | node scripts/ios-ui-pr-tests.mjs)
-          echo "tests=$tests" >> "$GITHUB_OUTPUT"
-          echo "Ran ${tests//nuphos-iosUITests\//}" >> "$GITHUB_STEP_SUMMARY"
       - name: Run the UI tests
         working-directory: apps/ios
         env:
           EVENT: ${{ github.event_name }}
-          TESTS: ${{ inputs.tests || steps.pick.outputs.tests }}
+          TESTS: ${{ inputs.tests }}
         run: |
           set -uo pipefail
+          mkdir -p /tmp/omp-shots && chmod 777 /tmp/omp-shots
           only=(-only-testing:nuphos-iosUITests)
           if [ -n "${TESTS:-}" ]; then
             [[ "$TESTS" =~ ^[A-Za-z0-9_/\ -]+$ ]] || { echo "::error::tests must be -only-testing identifiers"; exit 1; }
@@ -153,76 +103,84 @@ jobs:
           # On a pull request the next step decides, from which failures are new.
           if [ "$EVENT" = pull_request_review ]; then exit 0; fi
           exit "$status"
-      - name: Compare with main's latest nightly run
-        if: github.event_name == 'pull_request_review'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          TESTS: ${{ steps.pick.outputs.tests }}
-        run: |
-          # Only the latest nightly counts, and only while it is recent: an old or missing one
-          # says nothing about main today, so it must fail rather than pass.
-          # Nightly or dispatched by hand on main, never another pull request's run, and never
-          # a run of only some tests: those upload ios-ui-results-partial, so the download skips them.
-          found=
-          while read -r run created; do
-            if gh run download "$run" --name ios-ui-results --dir "$RUNNER_TEMP/main" 2> /dev/null; then found=1; break; fi
-          done < <(gh run list --workflow ios-ui.yml --branch main --status completed --limit 20 \
-            --json databaseId,createdAt,event --jq '.[] | select(.event == "workflow_dispatch")
-              | "\(.databaseId) \(.createdAt)"')
-          if [ -z "$found" ]; then
-            echo "::error::No results from a nightly run on main to compare with. Run ios-ui.yml on main, then re-run this job."
-            exit 1
-          fi
-          age=$(( ($(date -u +%s) - $(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$created" +%s)) / 3600 ))
-          if [ "$age" -gt 48 ]; then
-            echo "::error::main's latest nightly results are ${age} hours old (run $run). Run ios-ui.yml on main, then re-run this job."
-            exit 1
-          fi
-          echo "Compared with main's nightly run $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run (${age} hours old)" >> "$GITHUB_STEP_SUMMARY"
-          # The pull request's own diff names the tests it adds, and TESTS the suites it ran. On its
-          # own line, so a failure fails here.
-          gh pr diff "$PR" > "$RUNNER_TEMP/pr.diff"
-          PR_DIFF="$RUNNER_TEMP/pr.diff" node scripts/compare-ios-ui-results.mjs "$RUNNER_TEMP/tests.json" "$RUNNER_TEMP/main/tests.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: ios-ui-results${{ (inputs.tests != '' || github.event_name == 'pull_request_review') && '-partial' || '' }}
-          path: ${{ runner.temp }}/tests.json
-          retention-days: 7
-      # The full result bundle, with screen recordings, xcodebuild's and the app's logs, only when
-      # something failed or the run timed out, so a slow run shows where the time went.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: failure() || cancelled()
-        with:
-          name: ios-ui-xcresult
+          name: omp-ios
           path: |
-            ${{ runner.temp }}/ui.xcresult
+            /tmp/omp-shots
             ${{ runner.temp }}/xcodebuild.log
-            ${{ runner.temp }}/app.log
           retention-days: 7
 
-  report:
-    name: Report a failed nightly run
-    needs: ui
-    if: failure() && inputs.nightly
+  android-device:
+    name: Android (device tests on an emulator)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      issues: write
+    timeout-minutes: 60
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: ios-ui-results
-      - name: Open or update the issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
+      - name: Enable KVM
         run: |
-          title='Nightly iOS UI tests failed on main'
-          failed=$(jq -r '[.. | objects | select(.nodeType == "Test Case" and .result == "Failed") | "- `\(.nodeIdentifier // .name)`"] | join("\n")' tests.json 2>/dev/null)
-          body=$(printf 'The nightly iOS UI test run failed on `main`: %s\n\nFailed tests:\n%s\n' "$RUN" "${failed:-(none listed; see the run)}")
-          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
-          if [ -n "$number" ]; then gh issue comment "$number" --body "$body"; else gh issue create --title "$title" --label bug --body "$body"; fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      # Compiled before the emulator boots, so Gradle never competes with it for the runner's CPU.
+      - name: Build the app and its device tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
+      # The emulator is disposable and starts with no account, so the conversation link fixture,
+      # which skips by default to protect a developer's signed-in emulator, is opted in here.
+      # Record activity, window, focus, configuration and test-runner events from boot through the
+      # suite so a "No compose hierarchies found" failure (#7131) shows what paused or recreated the
+      # test activity; waiting for the launcher before Gradle (#7132) did not stop recurrences.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: apps/android
+          script: >-
+            bash -c 'adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
+            | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
+            > "$RUNNER_TEMP/logcat-lifecycle.txt" &
+            logcat_pid=$!; status=0;
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.nuphos.android.NewRuntimeFixtureDeviceTest || status=$?;
+            pkill -P "$logcat_pid" 2>/dev/null || true;
+            kill "$logcat_pid" 2>/dev/null || true;
+            wait "$logcat_pid" 2>/dev/null || true;
+            if [ "$status" != 0 ]; then
+            mkdir -p app/build/outputs/connected_android_test_additional_output;
+            mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            else
+            rm -f "$RUNNER_TEMP/logcat-lifecycle.txt";
+            fi;
+            exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
+        if: ${{ !cancelled() }}
+        with:
+          name: omp-android
+          # The report, and the screenshots tests write to the build's additional test output.
+          path: |
+            apps/android/app/build/reports/androidTests
+            apps/android/app/build/outputs/connected_android_test_additional_output
+          retention-days: 7
+

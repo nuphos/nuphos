@@ -49,6 +49,16 @@ enum BotAvatarTests {
         print("Bot avatar backgrounds passed")
     }
 
+    @Test static func ompNotificationShots() throws {
+        for (name, style) in [("light", UIUserInterfaceStyle.light), ("dark", .dark)] {
+            var png: Data?
+            UITraitCollection(userInterfaceStyle: style).performAsCurrent {
+                png = BotAvatars.notificationPNG(avatar: nil, provider: "omp")
+            }
+            try #require(png).write(to: URL(filePath: "/tmp/omp-shots/ios-notification-\(name).png"))
+        }
+    }
+
     @Test static func run() throws {
         sharedPreferenceSurvivesLegacyConflicts()
         try backgroundsFollowTheirFace()
