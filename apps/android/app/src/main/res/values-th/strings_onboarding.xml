@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">ใช้เวลานานกว่าปกติ</string>
     <string name="onboarding_claim_ready">พร้อม</string>
     <string name="onboarding_claim_instabox_body">InstaBox เปิดคอมพิวเตอร์ให้ใช้งาน คอมพิวเตอร์ Nuphos ของคุณก็เป็นหนึ่งในนั้น บอทจึงเก็บไฟล์และเครื่องมือไว้ที่เดียว และทำงานต่อแม้โทรศัพท์จะล็อก</string>
-    <string name="onboarding_claim_instabox_visit">ไปที่ instabox.sh</string>
     <string name="onboarding_claim_failed">คอมพิวเตอร์ฟรีไม่เริ่มทำงาน คุณใช้คอมพิวเตอร์ของตัวเองแทนได้</string>
     <string name="onboarding_claim_nubie_failed">ตั้งค่า Nubie ไม่สำเร็จ ลองอีกครั้ง</string>
     <string name="onboarding_connector_connect">เชื่อมต่อ %1$s</string>

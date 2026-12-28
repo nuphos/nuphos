@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">Plus long que d’habitude</string>
     <string name="onboarding_claim_ready">Prêt</string>
     <string name="onboarding_claim_instabox_body">InstaBox fait tourner des ordinateurs. Votre ordinateur Nuphos en fait partie : vos Bots gardent leurs fichiers et leurs outils au même endroit et continuent de travailler quand votre téléphone est verrouillé.</string>
-    <string name="onboarding_claim_instabox_visit">Visiter instabox.sh</string>
     <string name="onboarding_claim_failed">Votre ordinateur gratuit n’a pas démarré. Vous pouvez utiliser votre propre ordinateur à la place.</string>
     <string name="onboarding_claim_nubie_failed">Impossible de configurer Nubie. Réessayez.</string>
     <string name="onboarding_connector_connect">Connecter %1$s</string>

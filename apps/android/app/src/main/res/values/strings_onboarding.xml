@@ -107,7 +107,6 @@
     <string name="onboarding_claim_slow">Taking longer than usual</string>
     <string name="onboarding_claim_ready">Ready</string>
     <string name="onboarding_claim_instabox_body">InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.</string>
-    <string name="onboarding_claim_instabox_visit">Visit instabox.sh</string>
     <string name="onboarding_claim_failed">Your free computer didn’t start. You can use your own computer instead.</string>
     <string name="onboarding_claim_nubie_failed">Couldn’t set up Nubie. Try again.</string>
     <string name="onboarding_connector_connect">Connect %1$s</string>
