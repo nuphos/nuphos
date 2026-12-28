@@ -112,7 +112,7 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   )
 })
 
-test('what a tool was given and answered is sealed again when its message is sent back or uploaded', async () => {
+test('what a tool answered is sealed again when its message is sent back or uploaded', async () => {
   const answers = [
     {
       id: 'm3',
@@ -122,19 +122,12 @@ test('what a tool was given and answered is sealed again when its message is sen
           type: 'tool-channel_read',
           toolCallId: 't1',
           state: 'output-available',
-          input: { channelId: 'chat-1', query: 'words from Ann' },
           output: {
             content: [{ type: 'text', text: 'from the chat' }],
             structuredContent: { title: 'the chat', posts: [{ text: 'from Ann' }], count: 1 },
           },
         },
-        {
-          type: 'tool',
-          toolName: 'Bash',
-          toolCallId: 't2',
-          input: { command: 'cat no such file' },
-          output: 'printed by a command',
-        },
+        { type: 'tool', toolName: 'Bash', toolCallId: 't2', output: 'printed by a command' },
         {
           type: 'dynamic-tool',
           toolCallId: 't3',
@@ -154,34 +147,9 @@ test('what a tool was given and answered is sealed again when its message is sen
     // Its shape stays readable, as when the tool's own turn sealed it.
     assert.match(wire, /"content":\[\{"type":"text"/)
     assert.match(wire, /"count":1/)
-    assert.match(wire, /"channelId":"chat-1"/)
     assert.deepEqual(await openConversation(TEAM, SESSION, sent), answers)
   }
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
-})
-
-test('a provider key an agent printed is redacted before it is sealed; what a person wrote is not', async () => {
-  const text = `use ghp_${'x9Y2'.repeat(9)}` // Made up.
-  const said = ['user', 'assistant'].map((role) => ({
-    role,
-    parts: [
-      { type: 'text', text },
-      { type: 'tool', toolCallId: 't', output: text },
-    ],
-  }))
-  const shown = 'use [REDACTED:github-token]'
-  const { messages } = await sealTranscript(TEAM, SESSION, { title: '', messages: said })
-
-  assert.deepEqual(await openConversation(TEAM, SESSION, messages), [
-    said[0],
-    {
-      role: 'assistant',
-      parts: [
-        { type: 'text', text: shown },
-        { type: 'tool', toolCallId: 't', output: shown },
-      ],
-    },
-  ])
 })
 
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {

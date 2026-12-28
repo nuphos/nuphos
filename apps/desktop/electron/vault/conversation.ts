@@ -3,17 +3,16 @@
 // A conversation's text is bound to its team and session, as computers seal agent replies: it
 // opens in no other team or conversation, though nothing stops reordering within one.
 
-import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
 
 import { SEALED, UNREADABLE, envelopes, openField, openRuns, sealField } from './envelope.ts'
 import { teamKeys } from './team.ts'
-import { answered, given } from './turn-seal.ts'
+import { answered } from './turn-frames.ts'
 
 import type { Place } from './envelope.ts'
-import type { Seal } from './turn-seal.ts'
+import type { Seal } from './turn-frames.ts'
 
 const place = (teamId: string, sessionId: string, key?: string): Place =>
   key === 'title'
@@ -75,17 +74,15 @@ export async function sealMessages(
 
   if (!key) throw new Error('Create the team key first.')
   const seal: Seal = (text, field) => sealField(key, version, place(teamId, sessionId, field), text)
-  // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
-  const redacted: Seal = (text, field) => seal(redactTokenShapesSync(text), field)
 
   return messages.map((message) => {
-    const { parts, role } = message as { parts?: unknown[]; role?: unknown }
+    const { parts } = message as { parts?: unknown[] }
 
     if (!Array.isArray(parts)) return message
 
     return {
       ...(message as object),
-      parts: parts.map((part) => sealPart(part, role === 'assistant' ? redacted : seal)),
+      parts: parts.map((part) => sealPart(part, seal)),
     }
   })
 }
@@ -106,14 +103,13 @@ export async function sealTranscript<M>(
 
 /**
  * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * was given and answered, as the computer that ran the tool sealed it.
+ * answered, as the computer that ran the tool sealed it.
  */
 function sealPart(part: unknown, seal: Seal) {
-  const { type, text, data, input, output, errorText } = part as {
+  const { type, text, data, output, errorText } = part as {
     type?: unknown
     text?: unknown
     data?: { text?: unknown }
-    input?: unknown
     output?: unknown
     errorText?: unknown
   }
@@ -122,10 +118,9 @@ function sealPart(part: unknown, seal: Seal) {
     return { ...(part as object), text: seal(text, 'text') }
   if (type === 'data-steering' && typeof data?.text === 'string')
     return { ...(part as object), data: { ...data, text: seal(data.text, 'text') } }
-  if (input !== undefined || output !== undefined || errorText !== undefined)
+  if (output !== undefined || errorText !== undefined)
     return {
       ...(part as object),
-      ...(input !== undefined && { input: given(input, seal) }),
       ...(output !== undefined && { output: answered(output, seal) }),
       ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
     }
