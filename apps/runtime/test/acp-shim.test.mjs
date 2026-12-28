@@ -274,10 +274,10 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
       const permission = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission ?? {}
 
       for (const tool of [
-        'bash',
-        'shell',
-        'edit',
-        'webfetch',
+        'bash**',
+        'shell**',
+        'edit**',
+        'webfetch**',
         'nuphos-tools_*',
         'nuphos-credentials_*',
       ])

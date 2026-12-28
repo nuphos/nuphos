@@ -29,10 +29,10 @@ test('Codex turns off the provider skills the conversation has no credential for
 
 // The rules every OpenCode session gets, after the runtime's own.
 const RULES = {
-  bash: 'ask',
-  shell: 'ask',
-  edit: 'ask',
-  webfetch: 'ask',
+  'bash**': 'ask',
+  'shell**': 'ask',
+  'edit**': 'ask',
+  'webfetch**': 'ask',
   'nuphos-tools_*': 'ask',
   'nuphos-credentials_*': 'ask',
   'nuphos-tools_memory_get': 'allow',

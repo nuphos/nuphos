@@ -32,17 +32,16 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 // pattern, and a numeric one sorts before the other skill rules; provider skill names are
 // plain words.
 //
-// A rule read last would also turn the person's `deny` for one of a server's tools into a
-// question. So a server's rule is written under `<server>_**`, the same pattern under a key no
-// config of theirs uses, and a plugin has `orderAskRules` move it once OpenCode has merged its
-// config. Where that plugin does not load, the server's tools still ask.
+// A rule read last would also turn the person's `deny` for a shell, edit, fetch or server tool
+// into a question. So those rules are written under `bash**` or `<server>_**`, the same pattern
+// under a key no config of theirs uses, and a plugin has `orderAskRules` move them once OpenCode
+// has merged its config. Where that plugin does not load, the tools still ask.
 const ASK_PLUGIN = new URL('./opencode-ask-plugin.mjs', import.meta.url).href
 
+const BUILT_IN = ['bash', 'shell', 'edit', 'webfetch'].map((tool) => `${tool}**`)
+
 const RULES = {
-  bash: 'ask',
-  shell: 'ask',
-  edit: 'ask',
-  webfetch: 'ask',
+  ...Object.fromEntries(BUILT_IN.map((key) => [key, 'ask'])),
   'nuphos-tools_*': 'ask',
   'nuphos-credentials_*': 'ask',
   'nuphos-tools_memory_get': 'allow',
@@ -84,11 +83,11 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
     }
     permission.skill = skill
   }
-  const plugin = servers.length ? { plugin: [...(config.plugin ?? []), ASK_PLUGIN] } : {}
+  const plugin = [...(config.plugin ?? []), ASK_PLUGIN]
   // OpenCode installs its plugin package before it loads any plugin, the first message waiting.
   // npm's own limits let a registry that does not answer hold it for a quarter of an hour.
   const bound = Object.keys(INSTALL_BOUND).some((name) => env[name]) ? {} : INSTALL_BOUND
-  return { ...bound, OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, ...plugin, permission }) }
+  return { ...bound, OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, plugin, permission }) }
 }
 
 const INSTALL_BOUND = { npm_config_fetch_retries: '0', npm_config_fetch_timeout: '30000' }
@@ -112,34 +111,43 @@ const asking = (rule) => {
 const opensEverything = ([key, rule]) => key === '*' && rule !== 'deny' && rule?.['*'] !== 'deny'
 
 /**
- * Rewrites a merged OpenCode config in place so that the servers' tools ask without loosening
- * what the person already denies. OpenCode applies the last rule that matches, so each server's
- * `ask` goes just after their last `*` that does not deny, where their rules for its tools
- * still follow it; their `allow`s for those tools become `ask`. The built-in `explore` agent
- * denies `*` in a rule read before the person's, so it is told again to deny the servers' tools.
+ * Rewrites a merged OpenCode config in place so that the tools ask without loosening what the
+ * person already denies. OpenCode applies the last rule that matches, so each `ask` goes just
+ * after their last `*` that does not deny, where their rules for the same tools still follow it;
+ * their `allow`s for those tools become `ask`. The built-in `explore` agent denies `*` in a rule
+ * read before the person's, so it is told again to deny the servers' tools.
  */
 export function orderAskRules(config) {
   const entries = Object.entries(config.permission ?? {})
-  const prefixes = entries.filter(([key]) => key.endsWith('_**')).map(([key]) => key.slice(0, -2))
-  if (!prefixes.length) return
-  const named = (key) => prefixes.some((prefix) => key.startsWith(prefix))
+  const marked = (key) => BUILT_IN.includes(key) || key.endsWith('_**')
+  // `bash**` stands for the tool `bash`, `team_**` for the tools named `team_…`.
+  const names = entries.filter(([key]) => marked(key)).map(([key]) => key.slice(0, -2))
+  if (!names.length) return
+  const prefixes = names.filter((name) => name.endsWith('_'))
+  const served = (key) => prefixes.some((prefix) => key.startsWith(prefix))
+  const named = (key) => names.includes(key) || served(key)
   const rules = entries
-    .filter(([key]) => !key.endsWith('_**'))
+    .filter(([key]) => !marked(key))
     .map(([key, rule]) => [key, named(key) ? asking(rule) : rule])
-  const theirs = rules.filter(([key]) => named(key))
-  for (const prefix of prefixes) {
-    const all = `${prefix}*`
+  const theirs = rules.filter(([key]) => served(key))
+  for (const name of names) {
+    const all = name.endsWith('_') ? `${name}*` : name
     const own = rules.findIndex(([key]) => key === all)
-    if (own > rules.findLastIndex(opensEverything)) continue
+    if (own > rules.findLastIndex(opensEverything)) {
+      // Rules of theirs that name only some patterns leave the rest to ask.
+      const rule = rules[own][1]
+      if (typeof rule === 'object') rules[own] = [all, { '*': 'ask', ...rule }]
+      continue
+    }
     if (own >= 0) rules.splice(own, 1)
     rules.splice(rules.findLastIndex(opensEverything) + 1, 0, [all, 'ask'])
   }
   config.permission = Object.fromEntries(rules)
-  if ('*' in config.permission) return
+  if (!prefixes.length || '*' in config.permission) return
   const explore = config.agent?.explore
   const set = Object.entries(explore?.permission ?? {}).map(([key, rule]) => [
     key,
-    named(key) ? asking(rule) : rule,
+    served(key) ? asking(rule) : rule,
   ])
   const denied = Object.fromEntries([
     ...prefixes.map((prefix) => [`${prefix}*`, 'deny']),

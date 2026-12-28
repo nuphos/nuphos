@@ -247,14 +247,41 @@ const applied = (permission, tool) =>
     new RegExp(`^${key.replaceAll('*', '.*')}$`).test(tool),
   )?.[1]
 
-test('a session with MCP servers has OpenCode load the plugin that orders their rules', () => {
+test('OpenCode loads the plugin that orders the rules of the session', () => {
   const config = added(['team', 'nuphos-tools'], { plugin: ['theirs'] })
 
   assert.equal(config.plugin[0], 'theirs')
   assert.match(config.plugin[1], /^file:.*\/opencode-ask-plugin\.mjs$/)
   assert.equal(config.permission['team_**'], 'ask')
   assert.equal(config.permission['nuphos-tools_**'], undefined)
-  assert.equal(added(['nuphos-tools']).plugin, undefined)
+  assert.equal(added([]).plugin.length, 1)
+})
+
+test('what the person denies for the shell, edits or web fetches stays denied', async () => {
+  for (const tool of ['bash', 'edit', 'webfetch']) {
+    for (const theirs of [
+      { [tool]: 'deny' },
+      { '*': 'deny' },
+      { '*': 'allow', [tool]: 'deny' },
+      { [tool]: { '*': 'deny' } },
+    ]) {
+      const { permission } = await merged(theirs)
+      const rule = applied(permission, tool)
+      assert.equal(rule?.['*'] ?? rule, 'deny', `${tool}: ${JSON.stringify(theirs)}`)
+    }
+    for (const theirs of [
+      {},
+      { [tool]: 'allow' },
+      { [tool]: 'allow', '*': 'allow' },
+      { '*': 'allow', [tool]: 'allow' },
+    ]) {
+      const { permission } = await merged(theirs)
+      assert.equal(applied(permission, tool), 'ask', `${tool}: ${JSON.stringify(theirs)}`)
+    }
+  }
+  // A rule for some commands keeps its denials, and the other commands ask.
+  const { permission } = await merged({ bash: { 'rm *': 'deny' } })
+  assert.deepEqual(permission.bash, { '*': 'ask', 'rm *': 'deny' })
 })
 
 test('what the person denies for an MCP tool stays denied', async () => {
