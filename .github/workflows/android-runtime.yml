@@ -160,6 +160,7 @@ jobs:
           python3 -I scripts/fetch_runtime_executables.py --local-dir "$RUNNER_TEMP/local" \
             --cache "$RUNNER_TEMP/cache" --out "$RUNNER_TEMP/apk-libs"
           python3 scripts/test_fetch_runtime_executables.py
+          python3 runtime/scripts/test_check_upstream.py
 
   # bundle.zip: phone.cjs, the Codex part of the desktop Local runtime for linux-arm64 with the phone's
   # patches, and the licences. Kept as a short-lived artifact for device builds; nothing is published.

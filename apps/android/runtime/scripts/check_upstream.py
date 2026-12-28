@@ -2,9 +2,10 @@
 """Report pins in upstream.env that upstream has moved past.
 
 Reads the latest release of each component from upstream (for Node.js, the latest release of the
-pinned major line). OpenSSL and Mbed TLS follow their pinned LTS lines, the Rust images follow what
-Docker Hub has published, and openab's toolchain follows the Desktop build. Prints a Markdown table (for the job summary) and exits 1 when something is
-outdated.
+pinned major line). OpenSSL and Mbed TLS follow their pinned LTS lines,
+the Rust images follow what Docker Hub has published, and openab's toolchain must equal the Desktop
+build's. Prints a Markdown table (for the job summary) and exits 1 when something is outdated or
+cannot be checked.
 
     python3 -I scripts/check_upstream.py        # GITHUB_TOKEN, when set, raises the API rate limit
 """
@@ -121,19 +122,24 @@ def main() -> int:
         ("openab_rust", pins["OPENAB_RUST_VERSION"], desktop_rust),
         *[(name.lower(), pins[f"{name}_VERSION"], lambda spec=spec: latest_github(*spec)) for name, spec in GITHUB.items()],
     ]
-    rows, outdated = [], 0
+    rows, failed = [], 0
     for name, pinned, latest_of in checks:
         try:
             latest = latest_of()
         except Exception as error:  # noqa: BLE001 - report and continue
             latest = f"? ({error})"
-        stale = latest[:1].isdigit() and key(latest) > key(pinned)
-        outdated += stale
-        rows.append((name, pinned, latest, "update available" if stale else ""))
+        if not latest[:1].isdigit():
+            status = "could not check"
+        elif name == "openab_rust":
+            status = "" if latest == pinned else "differs from the Desktop build"
+        else:
+            status = "update available" if key(latest) > key(pinned) else ""
+        failed += bool(status)
+        rows.append((name, pinned, latest, status))
     print("| Component | Pinned | Upstream | |\n|---|---|---|---|")
     for row in rows:
         print("| " + " | ".join(row) + " |")
-    return 1 if outdated else 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
