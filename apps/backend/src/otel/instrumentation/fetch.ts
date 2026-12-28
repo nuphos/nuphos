@@ -16,6 +16,7 @@ import {
 } from '@opentelemetry/semantic-conventions'
 
 import { config } from '@/config'
+import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
 
@@ -151,11 +152,10 @@ export function instrumentGlobalFetch(): void {
     } catch (err) {
       const durationMs = performance.now() - start
 
-      if (err instanceof Error) span.recordException(err)
-      span.setStatus({
-        code: SpanStatusCode.ERROR,
-        message: err instanceof Error ? err.message : String(err),
-      })
+      const safe = errorForOtel(err)
+
+      if (err instanceof Error) span.recordException(safe)
+      span.setStatus({ code: SpanStatusCode.ERROR, message: safe.message })
       m.httpClientRequestDuration.record(durationMs / 1_000, {
         [ATTR_HTTP_REQUEST_METHOD]: method,
         [ATTR_SERVER_ADDRESS]: parsed.hostname,

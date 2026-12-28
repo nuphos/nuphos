@@ -19,6 +19,7 @@ import {
   ATTR_USER_AGENT_ORIGINAL,
 } from '@opentelemetry/semantic-conventions'
 
+import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer, cleanAttrs } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
 
@@ -139,11 +140,10 @@ export const otelHono = (): MiddlewareHandler => {
         // when an upstream middleware bubbles. We tag the span and rethrow so
         // errorHandler still serializes the response.
         caughtError = true
-        span.recordException(err as Error)
-        span.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: err instanceof Error ? err.message : String(err),
-        })
+        const safe = errorForOtel(err)
+
+        span.recordException(safe)
+        span.setStatus({ code: SpanStatusCode.ERROR, message: safe.message })
         throw err
       } finally {
         const durationMs = performance.now() - start
