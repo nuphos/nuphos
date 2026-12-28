@@ -1166,7 +1166,7 @@ describe('reading a channel', () => {
   })
 
   test('a quote of a typed answer keeps the name of the conversation it is sealed for', async () => {
-    const answer = `sealed-for:asker:e2e1.1.${'A'.repeat(300)}`
+    const answer = `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:e2e1.1.${'A'.repeat(300)}`
 
     await say(answer, cardAnswer)
     await say('why this one?', { ...person, replyTo: await replyQuote(await channel(), 'm1') })

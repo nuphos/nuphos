@@ -92,19 +92,30 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('lastMessage', () => {
     })
 
     // A typed answer's record names the conversation that opens it.
-    await post(`sealed-for:asker:${envelope}`, { type: 'user', id: 'viewer' })
+    await post(`sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:${envelope}`, {
+      type: 'user',
+      id: 'viewer',
+    })
 
     expect(await lastMessage(channel, 'viewer')).toEqual({
-      text: `sealed-for:asker:${envelope}`,
+      text: `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:${envelope}`,
       mine: true,
     })
-    await post(`sealed-for:asker:${envelope.repeat(40)}`, { type: 'user', id: 'viewer' })
+    await post(`sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:${envelope.repeat(40)}`, {
+      type: 'user',
+      id: 'viewer',
+    })
     const cut = (await lastMessage(channel, 'viewer'))!.text
 
-    expect(cut).toBe(`sealed-for:asker:${envelope.repeat(Math.floor(4079 / envelope.length))}`)
+    expect(cut).toBe(
+      `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:${envelope.repeat(Math.floor(4048 / envelope.length))}`,
+    )
 
     // One envelope too long to preview leaves nothing, not a name alone.
-    await post(`sealed-for:asker:e2e1.1.${'A'.repeat(5000)}`, { type: 'user', id: 'viewer' })
+    await post(`sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:e2e1.1.${'A'.repeat(5000)}`, {
+      type: 'user',
+      id: 'viewer',
+    })
 
     expect(await lastMessage(channel, 'viewer')).toEqual({ text: '', mine: true })
   })
