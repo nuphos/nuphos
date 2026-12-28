@@ -201,7 +201,7 @@ sudo loginctl enable-linger "$USER"
 
 | 命令 | 用途 |
 | --- | --- |
-| `nuphos agents [NAME]` | 列出运行环境。带上 `NAME` 时，`--session <id>` 会把任务移到该运行环境，`--default` 会让它成为你从这个 CLI 开始新任务时使用的运行环境，`--login` 则让 Nuphos 提供的电脑上名为 `NAME` 的运行环境登录它的提供商（Agent 令牌无法使用）。只带 `NAME` 会被拒绝 |
+| `nuphos agents [NAME]` | 列出运行环境。带上 `NAME` 时，`--session <id>` 会把任务移到该运行环境，`--default` 会让它成为你从这个 CLI 开始新任务时使用的运行环境，`--login` 则让 Nuphos 提供的电脑上名为 `NAME` 的运行环境登录它的提供商（Agent 令牌无法使用）。如果登录时会先问问题，例如要用哪个提供商，直接在终端回答。只带 `NAME` 会被拒绝 |
 | `nuphos bots [NAME]` | 列出你在团队中的 Bot。`--create` 会创建一个名为 `NAME` 的 Bot：当你以自己的身份登录时，它以完全访问权限运行；以 Agent 令牌登录时则不具备完全访问权限。`--avatar` 选择它的头像，`--agent <runtime id or label>` 选择它的运行环境。`NAME --token` 会打印 [Bot 令牌](#bot-令牌) |
 | `nuphos agent` | [将这台电脑作为运行环境](#将这台电脑作为运行环境) |
 | `nuphos agent-profile` | 更改 Agent 令牌的名称（`--name`）或头像（`--avatar`） |
