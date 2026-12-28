@@ -1,6 +1,7 @@
 import { forgetConversationPreviewSession } from '@/lib/agent/db'
 import { logError } from '@/lib/observability'
 
+import { OpenAbConnectError } from './openab-acp-connect'
 import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
 import { refusal } from './runtime-refusal'
 
@@ -43,7 +44,10 @@ export async function promptFailure(
   defaults?: RuntimeDefaults,
   putBack: (() => Promise<unknown>)[] = [],
 ): Promise<unknown> {
-  if (error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))) {
+  const refused =
+    error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))
+
+  if (refused || error instanceof OpenAbConnectError) {
     // The prompt never reached the agent: its resend still needs what this turn used up.
     // A failed write must not replace the refusal: it is what gets the message sent again.
     await Promise.all(putBack.map((restore) => restore())).catch((writeError: unknown) => {
@@ -54,7 +58,7 @@ export async function promptFailure(
       })
     })
 
-    return refusal(error.message)
+    return refused ? refusal(error.message) : error
   }
   // A failed write must not replace the agent's error; the next message forgets it again.
   if (agentLostSession(error))

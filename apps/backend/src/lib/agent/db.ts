@@ -6,6 +6,14 @@ export {
 } from './db/admin'
 export { getAdminConversationWithMessages, getAdminFeedback } from './db/admin-feedback'
 export {
+  forgetDeletedPins,
+  MAX_PINNED_BOARDS,
+  pinnedBoards,
+  setBotPinnedBoard,
+  teamBot,
+} from './db/bot-pinned-boards'
+export type { PinnedBoard } from './db/bot-pinned-boards'
+export {
   buildModelFallbackMark,
   getConversation,
   getConversationBySessionId,

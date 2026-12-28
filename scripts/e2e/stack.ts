@@ -7,7 +7,16 @@ import { join, resolve } from 'node:path'
 import { assertLoopbackOnly, backendEnv } from './backend-env.ts'
 import { startDiscordStub } from './discord-stub.ts'
 import { startInstaboxStub } from './instabox-stub.ts'
-import { artifacts, freePorts, frozen, signInCode, spawn, stop, until } from './processes.ts'
+import {
+  artifacts,
+  freePorts,
+  frozen,
+  logPath,
+  signInCode,
+  spawn,
+  stop,
+  until,
+} from './processes.ts'
 import { rollBackend, startRedis } from './replicas.ts'
 import {
   agentOnline,
@@ -15,6 +24,7 @@ import {
   signedInAgent,
   startSecondComputer,
 } from './second-computer.ts'
+import { shortSweeps } from './short-sweeps.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
@@ -43,8 +53,9 @@ export type Stack = {
   restartAgentHost: (whileDown?: () => Promise<void>, jobs?: string) => Promise<void>
   /** Freezes OpenAB and its agents, so its sockets stay open and nothing answers, runs `whileFrozen`, then lets them go on. */
   freezeAgentHost: (whileFrozen: () => Promise<void>) => Promise<void>
-  /** Stops the backend and starts it again on the same address and database, as a deploy does. */
-  restartBackend: () => Promise<void>
+  /** Stops the backend and starts it again on the same address and database, as a deploy does,
+   *  with `env` added to it and any backend started after it. */
+  restartBackend: (env?: Record<string, string>) => Promise<void>
   /** A rolling deploy: a new replica on its own address is ready, then the old one is sent SIGTERM and drains. Needs `redis`. */
   rollBackend: () => Promise<{ apiUrl: string; log: string; exited: Promise<void> }>
   /** Freezes the backend, so every request waits, runs `whileFrozen`, then lets it go on. */
@@ -153,6 +164,8 @@ export async function startStack(
   writeFileSync(acpLog, '')
   // The newest CLI release is fixed: GitHub rate-limits its unauthenticated lookup.
   const stub = resolve(import.meta.dirname, 'cli-release-stub.ts')
+  const sweeps = shortSweeps(logPath('backend'))
+  let restartEnv: Record<string, string> = {}
   const startBackend = (name = 'backend', port = backendPort, url = apiUrl) =>
     spawn(name, ['bun', 'run', '--preload', options.backendStub?.preload ?? stub, 'src/index.ts'], {
       cwd: BACKEND_DIR,
@@ -163,11 +176,13 @@ export async function startStack(
           ? { COMPUTER_DEFAULT_MONTHLY_HOURS: '50', COMPUTER_DEFAULT_VCPU_LIMIT: '2' }
           : {}),
         ...fakes,
-        ...options.backendStub?.env,
+        ...sweeps.started(name, { ...options.backendStub?.env, ...restartEnv }),
       },
     })
-  const backendReady = () =>
-    until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
+  const backendReady = async () => {
+    await until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
+    await until('both sweep timers to be shortened', sweeps.shortened)
+  }
   const backends = [startBackend()]
 
   await backendReady()
@@ -224,7 +239,8 @@ export async function startStack(
       await agentOnline(stack, token, computers[0].deviceId)
     },
     freezeAgentHost: (whileFrozen) => computers[0].freeze(whileFrozen),
-    restartBackend: async () => {
+    restartBackend: async (env = {}) => {
+      restartEnv = env
       await stop(backends.at(-1)!)
       backends.push(startBackend())
       await backendReady()

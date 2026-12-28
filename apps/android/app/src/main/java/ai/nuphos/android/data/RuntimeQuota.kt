@@ -3,6 +3,15 @@ package ai.nuphos.android.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
+/** How close a quota or a computer's meter is to its limit: warning from 80% used and danger from 95%, as on iOS and Desktop. */
+enum class UsageLevel {
+    Ok, Warning, Danger;
+
+    companion object {
+        fun of(usedPercent: Double) = if (usedPercent >= 95) Danger else if (usedPercent >= 80) Warning else Ok
+    }
+}
+
 @Serializable
 data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reason: String? = null, val windows: List<Window> = emptyList(),
     val provider: String? = null) {

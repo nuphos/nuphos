@@ -205,7 +205,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   }
 
   handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-    const error = normalizeError(event.reason ?? 'Unhandled promise rejection')
+    // The reason as it is: redaction has to see its strings before JSON escaping.
+    const error: unknown = event.reason ?? new Error('Unhandled promise rejection')
 
     captureRendererException(error, { kind: 'unhandled_rejection' })
   }

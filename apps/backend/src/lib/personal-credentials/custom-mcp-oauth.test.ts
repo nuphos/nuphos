@@ -232,6 +232,7 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     ).toEqual({
       status: 'connected',
       token: 'access-tok-1',
+      account: expect.any(String),
     })
     expect(
       await personalCustomMcpToken(

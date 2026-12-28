@@ -46,8 +46,36 @@ export function capabilities(state: EncryptionState = 'off', memoryOff = false):
  */
 export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
-/** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
-export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+/**
+ * Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. A run
+ * that belongs to another conversation than the text around it follows that one's name.
+ */
+export const ENVELOPE_RUNS =
+  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
+
+/**
+ * `text` with its envelopes named as sealed for `conversationId`, for an agent that reads them
+ * outside it: a chat's posts, in a page of JSON. Its computer opens them there as JSON text.
+ */
+export const sealedFor = (conversationId: string, text: string) =>
+  text.replace(ENVELOPE_RUNS, (whole, run: string) =>
+    whole.startsWith(TITLE) ? whole : `sealed-for:${conversationId}:${run}`,
+  )
+
+const TITLE = 'sealed-for:name:'
+// 900 characters of base64url hold the longest title a route takes: 200 characters of any script.
+const SEALED_TITLE = new RegExp(`^${TITLE}e2e1\\.[1-9]\\d{0,3}\\.[\\w-]{59,900}$`)
+
+/**
+ * A conversation's title or a Bot's name, as a member's device or a computer sealed it (#7148).
+ * All are sealed for one place, `name`, so one opens wherever it is quoted: a list, a card, a
+ * prompt. A reader keeps it whole, as part of it opens nowhere.
+ */
+export const isSealedTitle = (value?: string): boolean => SEALED_TITLE.test(value ?? '')
+
+/** `title` cut to `max` characters by `cut`, unless it is sealed. */
+export const cutTitle = (title: string, max: number, cut = (text: string) => text.slice(0, max)) =>
+  title.length > max && !isSealedTitle(title) ? cut(title) : title
 
 /** `text` cut to `max`, unless it holds sealed text: a cut envelope opens on no device. */
 export function cutUnsealed(text: string, max: number): string {

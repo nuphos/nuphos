@@ -269,7 +269,7 @@ private fun SecureWindow() {
 internal fun vaultTargets(devices: List<VaultDevice>, isNew: Boolean, existing: List<String>) =
     devices.filter { it.enrolled && (if (isNew) it.computer != true else it.id in existing) }
 
-private fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
+internal fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
 private fun copySensitive(context: Context, value: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)

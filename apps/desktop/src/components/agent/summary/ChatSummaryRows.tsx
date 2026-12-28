@@ -254,7 +254,8 @@ export function ThreadRow({
 }) {
   let note: ReactNode = t('Done')
 
-  if (state === 'waiting') note = <span className="text-warning">{t('Waiting for you')}</span>
+  if (state === 'waiting')
+    note = <span className="text-status-attention">{t('Waiting for you')}</span>
   else if (state === 'running')
     note = (
       <span className="flex items-center gap-1.5">

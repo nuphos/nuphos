@@ -159,7 +159,7 @@ enum AgentChatAPI {
         let events = OnboardingEvents()
         sendOnboarding(events)
         let sent = Array(sdk.events.dropFirst(start))
-        let steps = ["ai_consent", "bots", "computer", "tools", "notifications", "claim", "create_bot"]
+        let steps = ["ai_consent", "bots", "computer", "tools", "notifications", "claim", "connect_ai", "create_bot"]
         let perStep = ["onboarding_step_viewed", "onboarding_step_completed", "onboarding_step_skipped", "onboarding_step_failed"]
         precondition(sent.map(\.name) == steps.flatMap { _ in perStep } + ["onboarding_completed"], "One view per step, in order")
         precondition(sent.dropLast().map { $0.properties["step"] as? String } == steps.flatMap { step in perStep.map { _ in step } })

@@ -44,7 +44,7 @@ export function PersonalAccountLines({
                 {account.workspaceName && ` · ${account.workspaceName}`}
               </span>
               {account.status === 'reconnect_required' && (
-                <span className="shrink-0 whitespace-pre text-warning">
+                <span className="shrink-0 whitespace-pre text-status-attention">
                   {' '}
                   · {t('Reconnect required')}
                 </span>

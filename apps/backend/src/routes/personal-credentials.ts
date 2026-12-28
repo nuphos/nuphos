@@ -14,8 +14,10 @@ import {
 } from '@/lib/personal-credentials'
 import {
   claimCustomMcpOAuth,
+  customMcpServerOfState,
   stageCustomMcpOAuth,
 } from '@/lib/personal-credentials/custom-mcp-oauth'
+import { OAuth21UpstreamError } from '@/lib/personal-credentials/oauth21-http'
 import { requireAuth } from '@/middleware/auth'
 import { CUSTOM_MCP_PROVIDER } from '@/models'
 
@@ -99,6 +101,16 @@ personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {
   return c.body(null, 204)
 })
 
+function callbackErrorCode(provider: string, error: unknown): string {
+  if (error instanceof AppError) return error.code
+  // A custom MCP server's token endpoint says which setting it refused.
+  if (provider === CUSTOM_MCP_PROVIDER && error instanceof OAuth21UpstreamError) {
+    return /^[a-z_]{1,64}$/u.exec(error.oauthError ?? '')?.[0] ?? 'exchange_failed'
+  }
+
+  return 'exchange_failed'
+}
+
 // Public: the provider redirects the browser here. The state ties the code to
 // the member who started the flow; it is single-use and expires in 10 minutes.
 personalCredentialRoutes.get('/:provider/callback', async (c) => {
@@ -112,9 +124,16 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   const error = c.req.query('error') ?? (composio === 'failed' ? 'access_denied' : undefined)
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, DESKTOP_RETURN, params)
+  // Two custom MCP sign-ins can be open at once, so a failure has to say whose it is.
+  const serverId =
+    provider === CUSTOM_MCP_PROVIDER && state
+      ? await customMcpServerOfState(state).catch(() => undefined)
+      : undefined
+  const refused = (error: string) =>
+    back({ provider, ...(state ? { state } : {}), ...(serverId ? { serverId } : {}), error })
 
   if (!state || error || (!code && composio !== 'success')) {
-    return back({ provider, ...(state ? { state } : {}), error: error ?? 'missing_code' })
+    return refused(error ?? 'missing_code')
   }
   try {
     const staged =
@@ -126,10 +145,6 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 
-    return back({
-      provider,
-      state,
-      error: error instanceof AppError ? error.code : 'exchange_failed',
-    })
+    return refused(callbackErrorCode(provider, error))
   }
 })

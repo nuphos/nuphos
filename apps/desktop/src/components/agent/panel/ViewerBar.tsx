@@ -25,7 +25,7 @@ import type { ViewerItem } from './viewerItems'
 
 const ICON_BUTTON = 'h-7 w-7 rounded-md disabled:bg-transparent disabled:opacity-40'
 const TRIGGER =
-  'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-2 focus-visible:ring-line-focus data-[popup-open]:bg-state-selected data-[popup-open]:text-primary motion-reduce:transition-none'
+  'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-1 focus-visible:ring-line-focus data-[popup-open]:bg-state-selected data-[popup-open]:text-primary motion-reduce:transition-none'
 // Menus opened from the viewer must sit above it, not on the usual floating layer.
 const MENU = { side: 'top', sideOffset: 10, positionerClassName: 'z-lightbox' } as const
 // The arrows, the file name and the zoom come and go together. A 528px window (the bar's

@@ -80,7 +80,7 @@ export const botOnboardingScenarios: Scenario[] = [
       // A Bot still in setup that is working shows its work dots, and its setup again at rest.
       const row = page.locator('[data-sidebar-row]').filter({ hasText: 'Release Helper' }).first()
 
-      // The row learns a turn ended from its 4 s poll: until then its dots are the last turn's.
+      // The row learns a turn ended from its 10 s poll: until then its dots are the last turn's.
       // Its setup chat was opened, so the row no longer says "Getting started"; the chat's bar still does.
       await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
       assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)

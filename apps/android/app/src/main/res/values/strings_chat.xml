@@ -228,4 +228,6 @@
     <string name="chat_link_unopenable">Could not open link</string>
     <string name="chat_guest_chats">Teammates’ chats</string>
     <string name="chat_guest_unknown_sender">Unknown</string>
+    <string name="chat_bot_edit_photo">Photo</string>
+    <string name="chat_bot_edit_photo_failed">Could not update photo</string>
 </resources>
