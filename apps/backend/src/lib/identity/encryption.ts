@@ -44,7 +44,7 @@ export function capabilities(state: EncryptionState = 'off', memoryOff = false):
  * back; a `.` appears only in their prefixes, so a reader splits before each `e2e1.<version>.`.
  * A payload holds at least salt, nonce and tag: 44 bytes, 59 characters of base64url.
  */
-const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
+export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
 /**
  * Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. A run
@@ -54,20 +54,11 @@ export const ENVELOPE_RUNS =
   /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
 
 /**
- * `text` with its envelopes named as sealed for `conversationId`, for a reader outside it: an
- * agent given a chat's posts, or a chat that records a typed answer. One already named keeps its
- * name. Inside other text, the reader opens them as JSON text.
+ * `text` with its envelopes named as sealed for `conversationId`, for an agent that reads them
+ * outside it: a chat's posts, in a page of JSON. Its computer opens them there as JSON text.
  */
 export const sealedFor = (conversationId: string, text: string) =>
-  text.replace(ENVELOPE_RUNS, (whole, run: string) =>
-    whole === run ? `sealed-for:${conversationId}:${run}` : whole,
-  )
-
-/**
- * A stored text that is sealed whole, named or not. Only the server names one, so what a client
- * sends is checked with `isEnvelope`.
- */
-export const SEALED_TEXT = /^(?:sealed-for:[\w-]+:)?(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
+  text.replace(ENVELOPE_RUNS, (_, run: string) => `sealed-for:${conversationId}:${run}`)
 
 /** `text` cut to `max`, unless it holds sealed text: a cut envelope opens on no device. */
 export function cutUnsealed(text: string, max: number): string {
