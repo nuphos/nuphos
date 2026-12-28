@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -161,6 +162,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateEndPadding
 import ai.nuphos.android.ui.components.SetupEmptyState
+import ai.nuphos.android.ui.components.unreadDotShift
+import ai.nuphos.android.ui.components.unreadGap
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
 import ai.nuphos.android.ui.profile.ProfileSheet
@@ -645,10 +648,9 @@ internal fun HomeScreen(
                             contentDescription = profileLabel,
                             unread = offersWhatsNew && whatsNew.unread,
                         ) {
-                            val size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp
-                            ai.nuphos.android.ui.components.UnreadAvatar(offersWhatsNew && whatsNew.unread, size, Modifier.testTag("home-account-unread")) {
-                                NuphosAvatar(user, size = size, modifier = Modifier.testTag("home-account-avatar"))
-                            }
+                            val gap = if (offersWhatsNew && whatsNew.unread) Modifier.unreadGap() else Modifier
+                            NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
+                                modifier = gap.testTag("home-account-avatar"))
                         }
                     }
                 },
@@ -918,7 +920,7 @@ private fun HomeAccountCircle(
     contentDescription: String,
     unread: Boolean,
     content: @Composable () -> Unit,
-) {
+) = Box(contentAlignment = Alignment.Center) {
     val newUpdates = stringResource(R.string.home_toolbar_account_new)
     Surface(
         modifier = Modifier
@@ -941,6 +943,9 @@ private fun HomeAccountCircle(
             contentAlignment = Alignment.Center,
         ) { content() }
     }
+    // Outside the button, whose circle would clip the dot on a larger avatar.
+    val edge = unreadDotShift(HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp)
+    if (unread) ai.nuphos.android.ui.components.UnreadDot(Modifier.offset(x = edge, y = -edge).testTag("home-account-unread"))
 }
 
 /** The 1dp light rim on iOS 26's Liquid Glass edge: white in light mode, 16% white over the raised fill in dark. */

@@ -3,11 +3,9 @@ package ai.nuphos.android.ui.components
 import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -27,26 +25,18 @@ internal fun UnreadDot(modifier: Modifier = Modifier) {
     Box(modifier.size(UnreadDotSize).background(NuphosTheme.colors.textPrimary, CircleShape))
 }
 
+/** From the centre of a round avatar of [size] to its edge at the top right, along each axis: the dot is centred there. */
+internal fun unreadDotShift(size: Dp): Dp = size * 0.3536f
+
 /**
- * A round [avatar] of [size] with the dot centred on its edge at the top right, as on iOS.
- * A 2dp gap cut out of the avatar keeps the dot apart from artwork in the same ink and shows whatever is behind.
+ * Cuts a 2dp gap for the dot out of a round avatar, as on iOS.
+ * The gap keeps the dot apart from artwork in the same ink and shows whatever is behind the avatar.
  */
-@Composable
-internal fun UnreadAvatar(unread: Boolean, size: Dp, dotModifier: Modifier = Modifier, avatar: @Composable () -> Unit) {
-    // How far the avatar's edge is from its box's top and right sides at 45 degrees.
-    val inset = size * 0.1464f
-    Box {
-        Box(
-            if (!unread) Modifier else Modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val side = inset.toPx()
-                    val x = if (layoutDirection == LayoutDirection.Ltr) this.size.width - side else side
-                    drawCircle(Color.Black, (UnreadDotSize / 2 + 2.dp).toPx(), Offset(x, side), blendMode = BlendMode.Clear)
-                },
-        ) { avatar() }
-        val shift = UnreadDotSize / 2 - inset
-        if (unread) UnreadDot(Modifier.align(Alignment.TopEnd).offset(x = shift, y = -shift).then(dotModifier))
+internal fun Modifier.unreadGap(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val shift = unreadDotShift(size.width.toDp()).toPx()
+        val x = if (layoutDirection == LayoutDirection.Ltr) center.x + shift else center.x - shift
+        drawCircle(Color.Black, (UnreadDotSize / 2 + 2.dp).toPx(), Offset(x, center.y - shift), blendMode = BlendMode.Clear)
     }
-}

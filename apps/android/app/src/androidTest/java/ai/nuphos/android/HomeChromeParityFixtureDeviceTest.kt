@@ -371,17 +371,17 @@ class HomeChromeParityFixtureDeviceTest {
             mount()
             compose.waitForIdle()
             assertEquals("a self-hosted account never asks nuphos.ai for news", 0, downloads)
-            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
 
             compose.runOnIdle { state(auth, "serverOrigin").value = BackendOrigin.DEFAULT }
             val announced = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, app.getString(R.string.home_toolbar_account_new))
             compose.waitUntil(8_000) { store.unread }
             compose.onNodeWithTag("home-account").assert(announced)
-            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("home-account-unread").assertIsDisplayed()
             capture("whats-new-home")
 
             compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
-            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
             compose.onNodeWithTag("home-account").performClick()
             compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-sheet-title").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("account-whats-new").assertDoesNotExist()
@@ -393,7 +393,7 @@ class HomeChromeParityFixtureDeviceTest {
             compose.waitUntil(8_000) { !store.unread }
             compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
             capture("whats-new-list")
-            compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("home-account-unread").assertDoesNotExist()
         } finally {
             field.set(app, saved)
         }
@@ -428,6 +428,7 @@ class HomeChromeParityFixtureDeviceTest {
             }
             val button = pixels[pixels.width / 2, (compose.density.density * 5).toInt()].toArgb()
             assertTrue("The dot differs from the button", towardsAvatar(0f) != button)
+            assertEquals("The button does not clip the dot", towardsAvatar(0f), towardsAvatar(-4.8f))
             assertEquals("The button shows through the gap", button, towardsAvatar(6.35f))
             assertEquals("The picture starts after the gap", picture, towardsAvatar(9f))
             val shot = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
