@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb'
 
 import { canMintCredentials } from '@/lib/byos/credential-role'
 import { AppError } from '@/lib/errors'
-import { authenticateToken, getTeamMembership } from '@/lib/identity'
+import { authenticateToken, getTeamMembership, signInTime } from '@/lib/identity'
 import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
 import { cliTokenDenied } from '@/lib/identity/cli-token-access'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
@@ -22,6 +22,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
     throw new AppError(401, 'unauthorized', 'Missing Bearer token')
   }
   const token = header.slice('Bearer '.length)
+  const signedInAt = signInTime()
 
   const result = isCliToken(token)
     ? await authenticateCliToken(token)
@@ -70,6 +71,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   c.set('userName', user.name)
   c.set('user', user)
   c.set('authToken', token)
+  c.set('signedInAt', signedInAt)
   if ('sessionId' in result && result.sessionId) c.set('sessionId', result.sessionId)
   if (cliToken) c.set('cliToken', cliToken)
   if (cliToken?.teamId) return runInTokenTeamScope(cliToken.teamId, next)

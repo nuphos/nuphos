@@ -95,7 +95,7 @@ final class NewRuntimeUITests: XCTestCase {
 
         button(app, "Continue").tap()
         // Step three is the same sign-in a listed runtime uses.
-        XCTAssertTrue(text(app, "Sign in to OpenCode").waitForExistence(timeout: 60),
+        XCTAssertTrue(text(app, "Sign in to OpenCode on Mac mini").waitForExistence(timeout: 60),
                       "The new runtime did not reach its sign-in")
         XCTAssertTrue(button(app, "Cancel").exists, "Leaving the sign-in is the only way to undo the runtime")
     }
@@ -115,7 +115,9 @@ final class NewRuntimeUITests: XCTestCase {
         button(app, "Continue").tap()
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
-        XCTAssertTrue(text(app, "Sign in to Antigravity").exists, "Antigravity did not reach its sign-in")
+        // Short enough to fit beside Continue; the page itself names the computer.
+        XCTAssertTrue(app.navigationBars["Antigravity"].exists, "The title is not the provider's name")
+        XCTAssertTrue(text(app, "Sign in to Antigravity on MacBook Pro").exists, "Antigravity did not reach its sign-in")
         start.tap()
 
         XCTAssertTrue(text(app, "Authorization Code").waitForExistence(timeout: 20), "The sheet does not ask for the code")
@@ -128,8 +130,14 @@ final class NewRuntimeUITests: XCTestCase {
         // Continue is never greyed out: with nothing pasted yet it says what is missing.
         let next = app.buttons["Continue"]
         XCTAssertTrue(next.isEnabled, "Continue is greyed out")
+        // The keyboard is up, as it is for someone about to type: the message must not end up behind it.
+        app.textFields.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The code field did not bring up the keyboard")
         next.tap()
-        XCTAssertTrue(text(app, "Fill in the field above, then tap Continue.").waitForExistence(timeout: 5), "Continue does nothing")
+        let message = text(app, "Fill in the field above, then tap Continue.")
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "Continue does nothing")
+        let visible = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: message)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The keyboard covers the message")
         let empty = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         empty.name = "new-runtime-antigravity-continue-empty"
         empty.lifetime = .keepAlways

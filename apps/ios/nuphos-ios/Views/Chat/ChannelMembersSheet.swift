@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A group chat's members, opened from its title as Desktop's member list is:
 /// its Bots, each with whether it can reply now, its people, and leaving it.
-/// Anyone here adds people and their own Bots; only the owner removes people.
+/// Anyone here adds people, their own Bots and teammates' public ones; only the owner removes people.
 struct ChannelMembersSheet: View {
     let channel: ChannelSession
     /// After leaving: the chat is no longer the viewer's to show.
@@ -18,6 +18,7 @@ struct ChannelMembersSheet: View {
     @State private var access: SessionAccess?
     @State private var loadError: String?
     @State private var members: [TeamMember]?
+    @State private var directory: [TeamDirectoryMember] = []
     @State private var membersError: String?
     @State private var search = ""
     /// What a request is changing: `leave`, or a person's or Bot's id.
@@ -167,28 +168,41 @@ struct ChannelMembersSheet: View {
         List {
             Section {
                 ForEach(store.bots.addable(to: channel.agents)) { bot in
-                    Button {
-                        run(bot.sessionId, "Couldn’t add the Bot") { try await channel.addAgent(bot.sessionId) }
-                    } label: {
-                        HStack(spacing: 10) {
-                            AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 28)
-                            Text(bot.displayTitle).foregroundStyle(Theme.heading).lineLimit(1)
-                            Spacer()
-                            if let presence = bot.presence, presence.tag.tone != .ready { PresenceTag(presence: presence) }
-                            if pending == bot.sessionId { ProgressView() } else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
-                        }
-                    }
-                    .disabled(pending != nil)
-                    .accessibilityIdentifier("channel.addBot.\(bot.sessionId)")
+                    addBotRow(bot.sessionId, name: bot.displayTitle, runtime: bot.agentRuntime, presence: bot.presence)
                 }
             } header: {
                 Text("Your Bots")
             } footer: {
                 Text("Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.")
             }
+            let teammateBots = directory.teammateBots(viewerId: viewerId, notIn: channel.agents)
+            if !teammateBots.isEmpty {
+                Section { ForEach(teammateBots) { addBotRow($0.id, name: $0.name) } }
+            }
         }
         .navigationTitle("Add Bot")
         .navigationBarTitleDisplayMode(.inline)
+        // Without it the viewer's own Bots can still be added.
+        .task {
+            guard directory.isEmpty else { return }
+            directory = (try? await channel.teamDirectory()) ?? []
+        }
+    }
+
+    private func addBotRow(_ id: String, name: String, runtime: String? = nil, presence: BotPresence? = nil) -> some View {
+        Button {
+            run(id, "Couldn’t add the Bot") { try await channel.addAgent(id) }
+        } label: {
+            HStack(spacing: 10) {
+                AgentAvatar(agentId: id, runtime: runtime, size: 28)
+                Text(name).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer()
+                if let presence, presence.tag.tone != .ready { PresenceTag(presence: presence) }
+                if pending == id { ProgressView() } else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
+            }
+        }
+        .disabled(pending != nil)
+        .accessibilityIdentifier("channel.addBot.\(id)")
     }
 
     /// The Share sheet's invite list, for the people of this chat's team.

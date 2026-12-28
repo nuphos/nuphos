@@ -13,7 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
@@ -38,6 +38,7 @@ import {
   openCodeInitializeCache,
   openCodePermissions,
   openCodeRefusal,
+  forgetOpenCodePrompt,
   openCodeTurnEvent,
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
@@ -82,6 +83,38 @@ function customArgs(json) {
   }
 }
 
+// The name Grok has for our `nuphos-tools` server, new at every open: a server in the user's
+// own configuration can take the place of one with a name it knows.
+let grokTools
+
+function grokMcpServers(servers) {
+  grokTools = undefined
+  return servers.map((server) => {
+    if (server?.name !== 'nuphos-tools') return server
+    grokTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
+    return { ...server, name: grokTools }
+  })
+}
+
+// Grok runs every MCP tool through its own `use_tool`, so a permission request names the
+// tool and nests its input where the backend does not read them. The calls that can answer
+// the channel that woke an automatic turn are put in the shape it reads.
+function grokChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  const tool =
+    grokTools &&
+    call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
+    ['channel_read', 'channel_post', 'message_react'].find(
+      (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,
+    )
+  if (tool)
+    Object.assign(call, {
+      title: `mcp__nuphos-tools__${tool}`,
+      rawInput: call.rawInput.tool_input,
+    })
+  return message
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -100,6 +133,8 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
+    mcpServers: (_env, servers) => grokMcpServers(servers),
+    offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
     name: 'Antigravity',
@@ -636,6 +671,9 @@ export function runShim({
   const pendingInstructions = new Map()
   const givenInstructions = new Map()
   const contextUsed = new Map()
+  // What the session's latest prompt started from: the instructions it led with, if any, and
+  // the context size before it.
+  const promptStart = new Map()
   // session/prompt ids in flight, by session, and the sessions running a turn the
   // agent started on its own.
   const prompts = new Map()
@@ -658,6 +696,8 @@ export function runShim({
   const transforms = new Map()
   // Why each prompt's provider refused it; the agent's answer to the cancel closes them.
   const refused = new Map()
+  // Refused prompts still to be taken out of the agent's history once it answers the cancel.
+  const forgetting = new Set()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -985,6 +1025,27 @@ export function runShim({
         }
       }
     }
+    if (message.method === undefined && forgetting.has(message.id)) {
+      const promptSession = prompts.get(message.id)
+      forgetting.delete(message.id)
+      return void forgetOpenCodePrompt(
+        agentEndpoint,
+        promptSession,
+        sessionDirectories.get(promptSession),
+        timings.get(promptSession)?.sentAt,
+      ).then((forgotten) => {
+        // The history is as it was before the prompt. The empty context a refused turn reports
+        // is no compaction, and must not hide the next one.
+        if (forgotten) {
+          const { text, used } = promptStart.get(promptSession)
+          if (text) pendingInstructions.set(promptSession, text)
+          else pendingInstructions.delete(promptSession)
+          if (used === undefined) contextUsed.delete(promptSession)
+          else contextUsed.set(promptSession, used)
+        }
+        fromAgent(message)
+      })
+    }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
@@ -1151,6 +1212,7 @@ export function runShim({
         return
       clearInterval(timer)
       refused.set(id, why)
+      forgetting.add(id)
       send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
     }, refusalPollMs)
     timer.unref?.()
@@ -1413,6 +1475,7 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
+    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
     send(
       text
         ? {

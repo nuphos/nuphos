@@ -118,6 +118,44 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
   }
 }
 
+/**
+ * Takes a refused prompt back out of OpenCode's history. OpenCode stores a prompt before it asks
+ * the model and keeps it when the model refuses, so a message sent again until the allowance
+ * resets would add a copy each time, until the history no longer fits the model nor its own
+ * compaction. A turn that wrote anything or ran a tool stays. Says whether the prompt is gone.
+ */
+export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since) {
+  const query = new URLSearchParams(directory ? { directory } : {})
+  const call = async (path, method, params = query) => {
+    const response = await fetch(
+      `http://127.0.0.1:${endpoint.port}/session/${sessionId}/message${path}?${params}`,
+      {
+        method,
+        headers: {
+          Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
+        },
+        signal: AbortSignal.timeout(1500),
+      },
+    )
+    if (!response.ok) throw new Error(`OpenCode answered ${String(response.status)}`)
+    return await response.json()
+  }
+  try {
+    const recent = await call('', 'GET', new URLSearchParams([...query, ['limit', '20']]))
+    const turn = recent.filter(({ info }) => info.time.created >= since)
+    const answered = turn.some(
+      ({ info, parts }) =>
+        info.role === 'assistant' &&
+        parts.some(({ type }) => ['text', 'reasoning', 'tool'].includes(type)),
+    )
+    if (!turn.length || answered) return false
+    for (const { info } of turn.reverse()) await call(`/${info.id}`, 'DELETE')
+    return true
+  } catch {
+    return false
+  }
+}
+
 const clip = (text, length = 300) =>
   typeof text === 'string' && text.trim() ? text.trim().slice(0, length) : undefined
 

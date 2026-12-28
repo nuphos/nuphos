@@ -10,7 +10,27 @@ export function startsTimeGap(at: number, previous: number | undefined): boolean
   if (!at) return false
   if (!previous) return true
 
-  return at - previous > GAP_MS || startOfDay(at) > startOfDay(previous)
+  return at - previous > GAP_MS || startsNewDay(at, previous)
+}
+
+/** The first post, or one on a later day than the one before it. */
+export function startsNewDay(at: number, previous: number | undefined): boolean {
+  if (!at) return false
+  if (!previous) return true
+
+  return startOfDay(at) > startOfDay(previous)
+}
+
+/** A day by its date, "Mon, Dec 15"; the year only when it is not this year. */
+export function dateLabel(at: number, now = Date.now()): string {
+  const d = new Date(at)
+
+  return d.toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
+  })
 }
 
 /** "Today 13:05", "Yesterday 09:12", the weekday within a week, otherwise the date. */
@@ -21,17 +41,8 @@ export function timeGapLabel(at: number, now = Date.now()): string {
 
   if (days === 0) return t('Today {time}', { time })
   if (days === 1) return t('Yesterday {time}', { time })
-  const day = d.toLocaleDateString(
-    [],
-    days > 1 && days < 7
-      ? { weekday: 'long' }
-      : {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
-        },
-  )
+  const day =
+    days > 1 && days < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : dateLabel(at, now)
 
   return `${day} ${time}`
 }
