@@ -1,10 +1,12 @@
 // Turning on end-to-end encryption through Hono against a real MongoDB: only an administrator,
-// only behind the backup gate and with no chat bridge, and once on it stays on and connects none.
+// only on a server that offers it, behind the backup gate and with no chat bridge, and once on it
+// stays on and connects none.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
@@ -32,6 +34,10 @@ const TEAM = new ObjectId()
 const ADMIN = new ObjectId()
 const EDITOR = new ObjectId()
 const KEY = Buffer.alloc(32, 1).toString('base64')
+
+/** What `NUPHOS_TEAM_ENCRYPTION_ENABLED` sets when the server starts. */
+const offered = (on: boolean) => Object.assign(config, { teamEncryptionEnabled: on })
+const byDefault = config.teamEncryptionEnabled
 
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 const scoped = new Hono<{ Variables: TeamAuthVariables }>()
@@ -64,6 +70,7 @@ async function device() {
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () => {
   beforeAll(async () => {
     await connectDb()
+    offered(true)
     const now = new Date()
 
     await teams().insertOne({
@@ -84,6 +91,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     ])
   })
   afterAll(async () => {
+    offered(byDefault)
     await teams().deleteOne({ _id: TEAM })
     await closeDb()
   })
@@ -122,6 +130,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
       'Disconnect Lark first',
     )
     await teamByosBindings().deleteOne({ _id: TEAM })
+    // Nothing else is in the way now, but a server does not offer it unless it is set to.
+    offered(byDefault)
+    const unavailable = await enable(ADMIN)
+
+    expect(unavailable.status).toBe(403)
+    expect(((await unavailable.json()) as { error: { code: string } }).error.code).toBe(
+      'team_encryption_unavailable',
+    )
+    expect((await teams().findOne({ _id: TEAM }))?.encryption).toBeUndefined()
+    offered(true)
     const response = await enable(ADMIN)
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
@@ -132,6 +150,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     expect(body.encryption.state).toBe('enabling')
     expect(body.capabilities).toEqual({
       cloudSearch: false,
+      memory: false,
       pushPreviews: false,
       serverTitles: false,
       liveVoice: 'notice',

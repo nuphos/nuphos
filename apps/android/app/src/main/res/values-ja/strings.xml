@@ -33,4 +33,16 @@
     <string name="bypass_permissions">フルアクセス</string>
     <string name="shell_desktop_trackpad">ドラッグでポインタを移動。タップでクリック、2本指でスクロール。</string>
     <string name="nuphos_field_invalid_input">入力が正しくありません</string>
+    <string name="whats_new_title">新機能</string>
+    <string name="whats_new_unread">新機能、新しい記事があります</string>
+    <string name="whats_new_item_new">新しい記事</string>
+    <string name="whats_new_loading">お知らせを読み込み中</string>
+    <string name="whats_new_empty_title">お知らせはまだありません</string>
+    <string name="whats_new_empty_message">Nuphos のお知らせがここに表示されます。</string>
+    <string name="whats_new_error_title">お知らせを読み込めませんでした</string>
+    <string name="whats_new_error_message">接続を確認して、もう一度お試しください。</string>
+    <string name="whats_new_stale">更新できませんでした。保存済みの内容を表示しています。</string>
+    <string name="article_error_title">このページを読み込めませんでした</string>
+    <string name="article_open_browser">ブラウザで開く</string>
+    <string name="home_toolbar_account_new">新しい記事があります</string>
 </resources>

@@ -228,4 +228,6 @@
     <string name="chat_bot_edit_instructions_placeholder">Indiquez à ce Bot comment travailler…</string>
     <string name="chat_bot_edit_save_failed">Impossible d’enregistrer le Bot</string>
     <string name="chat_link_unopenable">Impossible d’ouvrir le lien</string>
+    <string name="chat_guest_chats">Discussions des coéquipiers</string>
+    <string name="chat_guest_unknown_sender">Inconnu</string>
 </resources>

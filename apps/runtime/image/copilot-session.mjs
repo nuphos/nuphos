@@ -119,11 +119,9 @@ export function copilotOffers(message) {
 // is how it tells a Bot's reply (channel_post) from any other tool, above all in an automatic
 // turn, where nobody is there to approve it. The shim renames both.
 
-/** The MCP servers the client gave Copilot's sessions: the name Copilot has for each, and its own. */
+/** The MCP servers of the last session opened: the name Copilot has for each, and its own. */
 const mcpServerNames = new Map()
-/** Ends the names Copilot has for Nuphos's own servers; new with each start of the shim. */
-const OWN_SERVER_SUFFIX = randomBytes(4).toString('hex')
-/** What a call that is no known server's is named, when its title reads like an MCP tool's name. */
+/** What a call that is no known server's is named. */
 const UNKNOWN_TOOL = 'copilot'
 /** For each MCP call Copilot announced and has not finished, by its id: the Claude Code name it has
  *  for each bare tool name its title can be read as. */
@@ -169,12 +167,14 @@ export function copilotHeldCalls() {
 /**
  * The MCP servers to open a Copilot session with, noted to tell them in its tool titles. Copilot
  * also loads servers from its own configuration, and one with the name of a server given here
- * takes that server's place. Nuphos's own get a name no configuration has.
+ * takes that server's place. Nuphos's own get a name no configuration has, new at every open.
  */
 export function copilotMcpServers(servers) {
+  const suffix = randomBytes(4).toString('hex')
+  mcpServerNames.clear()
   return servers.map((server) => {
     if (typeof server?.name !== 'string' || !server.name) return server
-    const name = /^nuphos-/u.test(server.name) ? `${server.name}-${OWN_SERVER_SUFFIX}` : server.name
+    const name = /^nuphos-/u.test(server.name) ? `${server.name}-${suffix}` : server.name
     mcpServerNames.set(name, server.name)
     return { ...server, name }
   })
@@ -198,15 +198,9 @@ export function copilotMcpTitles(title, servers = mcpServerNames) {
   return names
 }
 
-/** The ways a title spells an MCP tool's name: Claude Code's, Codex's and Antigravity's. */
-const MCP_TITLE = /^(?:mcp__|mcp\.|MCP Tool )/u
-
-/**
- * Gives a call whose own title reads like a tool's name (`mcp__a-b__c` for `b__c` of a server
- * `mcp__a` in Copilot's configuration) another name, which counts before its title.
- */
+/** Gives a call of no known server a plain name, which counts before its title. */
 function nameUnknown(call) {
-  if (typeof call?.title === 'string' && MCP_TITLE.test(call.title)) call.name = UNKNOWN_TOOL
+  if (typeof call?.title === 'string') call.name = UNKNOWN_TOOL
 }
 
 /**
@@ -227,7 +221,8 @@ export function copilotMcpNames(message, later) {
       return [message]
     const id = update.toolCallId
     const known = mcpCalls.get(id)
-    const names = copilotMcpTitles(update.title)
+    // With a `description` argument, the announced title is that text, not `<server>-<tool>`.
+    const names = update.rawInput?.description ? new Map() : copilotMcpTitles(update.title)
     if (known?.size === 1 && names.size > 1) {
       // The request already told which tool this is.
       ;[update.title] = known.values()

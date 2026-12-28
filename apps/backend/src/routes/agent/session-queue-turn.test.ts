@@ -9,7 +9,7 @@ import {
   enqueuePendingUserMessage,
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
-import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { hasWaitingMessageFrom, listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { queuedRefusal, refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError, errorHandler } from '@/lib/errors'
@@ -127,6 +127,27 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await clearPendingUserMessages(OWNER, SESSION)
+})
+
+test.each([
+  ['a person', false, true],
+  ['an agent', true, false],
+])('whether a queued message of %s ends the owner’s wait', async (_, byAgent, ends) => {
+  // The message names the owner as its sender either way.
+  const metadata = {
+    version: 1,
+    sender: { type: 'user', id: OWNER, displayName: 'Owner' },
+    source: 'nuphos',
+    sentAt: new Date().toISOString(),
+  }
+  const done = busy()
+
+  try {
+    await admit('stored', { clientView: [{ ...message('stored'), metadata }], byAgent })
+  } finally {
+    done()
+  }
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(ends)
 })
 
 test('a continuation keeps the earlier admission', async () => {
