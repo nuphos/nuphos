@@ -32,7 +32,7 @@ export function SidebarTeamPages({
   listProps: Omit<ComponentProps<typeof SidebarSectionList>, 'sections'>
   onScroll: UIEventHandler<HTMLElement>
   openSessionId: string | null
-  unlistedPage: SidebarPage
+  unlistedPage: SidebarPage | null
 }) {
   // An open question counts on the Inbox alone, not again on the Bot or Task that asked.
   const count = countUnreadTasks(sections)

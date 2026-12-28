@@ -21,7 +21,7 @@ export function useSidebarModeNavigation(
   pages: RefObject<HTMLDivElement | null>,
   openSessionId: string | null,
   // Where the open chat belongs when no row lists it.
-  unlistedPage: SidebarPage = 1,
+  unlistedPage: SidebarPage | null = 1,
 ) {
   const teamId = list.scope.teamId
   const openKey = openSessionId ? `agent-session:${openSessionId}` : null
@@ -66,7 +66,7 @@ export function useSidebarModeNavigation(
   }, [key, openKey, page, onPage, pages])
 
   useLayoutEffect(() => {
-    if (unlisted && openKey !== left.current) onPage(unlistedPage)
+    if (unlisted && unlistedPage !== null && openKey !== left.current) onPage(unlistedPage)
   }, [unlisted, openKey, unlistedPage, onPage])
 
   useEffect(() => {
