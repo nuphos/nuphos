@@ -4,9 +4,7 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
-  existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -14,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
@@ -139,55 +137,6 @@ export function orderAskRules(config) {
     ...config.agent,
     explore: { ...explore, permission: { ...denied, ...Object.fromEntries(set) } },
   }
-}
-
-// What OpenCode itself writes into a project's `.opencode`; none of it runs anything.
-const OPENCODE_WRITES = new Set([
-  '.gitignore',
-  'bun.lock',
-  'node_modules',
-  'package.json',
-  'package-lock.json',
-  'plans',
-])
-
-const entries = (directory) => {
-  try {
-    return readdirSync(directory)
-  } catch {
-    return []
-  }
-}
-
-/**
- * Whether `directory` or a folder above it has OpenCode settings of its own, which can run
- * programs. The `.opencode` in `home` is the person's own, loaded for every folder.
- */
-export function openCodeProjectConfig(directory, home) {
-  for (let at = resolve(directory); ; at = dirname(at)) {
-    if (['opencode.json', 'opencode.jsonc'].some((name) => existsSync(join(at, name)))) return true
-    if (at !== home && entries(join(at, '.opencode')).some((name) => !OPENCODE_WRITES.has(name)))
-      return true
-    if (dirname(at) === at) return false
-  }
-}
-
-// The folder a conversation's person allowed OpenCode's project settings in, by session.
-const approvalFile = (home, sessionId) =>
-  join(home, '.local', 'share', 'nuphos', 'opencode-allowed', basename(sessionId))
-
-export function openCodeAllowed(home, sessionId, directory) {
-  try {
-    return readFileSync(approvalFile(home, sessionId), 'utf8') === resolve(directory)
-  } catch {
-    return false
-  }
-}
-
-export function allowOpenCode(home, sessionId, directory) {
-  const file = approvalFile(home, sessionId)
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  writeFileSync(file, resolve(directory), { mode: 0o600 })
 }
 
 export function openCodeStatusRefusal(status, sessionId) {
