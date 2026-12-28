@@ -1,20 +1,16 @@
-import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { decryptPlaudSecret, encryptPlaudSecret } from '@/lib/byos/secrets'
 import { tokenStillFresh } from '@/lib/byos/token-freshness'
+import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { teamByosBindings } from '@/models'
+
+import { currentPlaudAccount, PlaudMcpError } from './plaud-mcp'
 
 import type { PlaudAccountBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
 
-// Plaud's hosted MCP server is also its public OAuth 2.1 authorization server:
-// it accepts dynamic client registration and PKCE public clients, and its token
-// endpoint hands back the user's Plaud developer-platform token. So a connect
-// registers a client for our callback, and no Plaud client id/secret is
-// configured anywhere. The token works against both the MCP server and the
-// REST API the agent calls.
+// Use the hosted MCP grant only for its intended resource.
 const PLAUD_OAUTH_BASE = 'https://mcp.plaud.ai'
 
-export const PLAUD_API_BASE_URL = 'https://platform.plaud.ai/developer/api'
 export const PLAUD_MCP_URL = 'https://mcp.plaud.ai/mcp'
 export const PLAUD_CALLBACK_PATH = '/plaud-app/callback'
 const PLAUD_FETCH_TIMEOUT_MS = 30_000
@@ -137,35 +133,23 @@ export async function exchangePlaudCode(input: {
 export type PlaudUser = { id: string; name: string | null; email: string | null }
 
 export async function fetchPlaudUser(accessToken: string): Promise<PlaudUser> {
-  const raw = await plaudFetchJson<Record<string, unknown>>(
-    `${PLAUD_API_BASE_URL}/open/third-party/users/current`,
-    { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' } },
-  )
-  const user = (raw.data && typeof raw.data === 'object' ? raw.data : raw) as Record<
-    string,
-    unknown
-  >
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  let user: Record<string, unknown>
+
+  try {
+    user = await currentPlaudAccount(PLAUD_MCP_URL, accessToken)
+  } catch (err) {
+    const status = err instanceof PlaudMcpError ? err.status : undefined
+
+    const suffix = status ? ` (HTTP ${String(status)})` : ''
+
+    throw new PlaudApiError(status ?? 502, `Plaud MCP get_current_user failed${suffix}`)
+  }
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
   const id = str(user.id)
 
   if (!id) throw new PlaudApiError(502, 'Plaud did not return the authorising user')
 
   return { id, name: str(user.nickname) ?? str(user.name), email: str(user.email) }
-}
-
-// Best-effort: unbind must still succeed when Plaud is unreachable.
-export async function revokePlaudGrant(teamId: ObjectId, binding: PlaudAccountBinding) {
-  try {
-    const token = await getPlaudAccessToken(teamId, binding)
-
-    await fetch(`${PLAUD_API_BASE_URL}/open/third-party/users/current/revoke`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token.token}` },
-      signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
-    })
-  } catch {
-    // The local binding is already gone.
-  }
 }
 
 // ── Access-token handout with on-demand refresh ──

@@ -1,12 +1,7 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import {
-  getPlaudAccessToken,
-  PLAUD_API_BASE_URL,
-  PLAUD_MCP_URL,
-  PlaudApiError,
-} from '@/lib/byos/plaud'
+import { getPlaudAccessToken, PLAUD_MCP_URL, PlaudApiError } from '@/lib/byos/plaud'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
@@ -67,7 +62,6 @@ plaudScoped.handle('agentSessions.teams.plaudAccounts.credentials.list', async (
     label: binding.label,
     userName: binding.userName,
     userEmail: binding.userEmail,
-    apiBaseUrl: PLAUD_API_BASE_URL,
     mcpUrl: PLAUD_MCP_URL,
     accessToken: token,
     expiresAt: expiresAt?.toISOString() ?? null,
