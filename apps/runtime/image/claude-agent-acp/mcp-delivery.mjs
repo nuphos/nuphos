@@ -49,7 +49,11 @@ export function nuphosKeepMcpValuesOffArgv(options) {
   const reference = (value) => {
     if (!value) return value
     const name = `NUPHOS_MCP_VALUE_${Object.keys(values).length}`
-    values[name] = value
+    // Claude Code fills `${VAR}` references in the config, not ones inside what it reads.
+    values[name] = value.replace(/\$\{([^}]+)\}/g, (match, inner) => {
+      const [variable, fallback] = inner.split(':-', 2)
+      return options.env?.[variable] ?? fallback ?? match
+    })
     return `\${${name}}`
   }
   const referenced = (server) =>

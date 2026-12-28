@@ -120,6 +120,20 @@ test('on the command line, server env and headers are left as references', () =>
   assert.equal(options.mcpServers.local.env.KEY, 'one')
 })
 
+test('references inside a value are filled in, as Claude Code does for the config', () => {
+  const result = nuphosKeepMcpValuesOffArgv({
+    mcpServersDelivery: 'argv',
+    env: { TOKEN: 'fake' },
+    mcpServers: {
+      local: { env: { A: 'Bearer ${TOKEN}', B: '${UNSET:-other}', C: '${UNSET} $TOKEN' } },
+    },
+  })
+
+  assert.equal(result.env.NUPHOS_MCP_VALUE_0, 'Bearer fake')
+  assert.equal(result.env.NUPHOS_MCP_VALUE_1, 'other')
+  assert.equal(result.env.NUPHOS_MCP_VALUE_2, '${UNSET} $TOKEN')
+})
+
 test('over stdin the options are passed as they are', () => {
   const options = { env: {}, mcpServers: { local: { env: { KEY: 'one' } } } }
 
