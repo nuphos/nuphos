@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
+import { isImeEscape } from '../../../lib/imeEscape'
 import { Button } from '../../ui/button'
 import { InputGroup, InputGroupInput } from '../../ui/input-group'
 
@@ -33,8 +34,8 @@ export function EditMessageForm({
         aria-label={t('Edit message')}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
+          if (event.key === 'Escape' && !isImeEscape(event.nativeEvent)) onCancel()
           if (event.nativeEvent.isComposing) return
-          if (event.key === 'Escape') onCancel()
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
             if (trimmed) onSend(trimmed)
