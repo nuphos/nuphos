@@ -5,7 +5,7 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { OWNER_LOGIN_OFF } from './providers.ts'
+import { OWNER_LOGIN_OFF } from './owner-login.ts'
 
 const ROOT_BEGIN = '# Terminal model provider (begin)'
 const ROOT_END = '# Terminal model provider (end)'

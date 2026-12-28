@@ -25,7 +25,8 @@ import {
   prepareIsolatedAgentHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
-import { homeLogin, OWNER_LOGIN_OFF, prepareShimHome } from './providers.ts'
+import { OWNER_LOGIN_OFF } from './owner-login.ts'
+import { homeLogin, prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -480,6 +481,29 @@ test('the computer’s own DSH takes the terminal’s custom provider, and is si
   // A key that is gone signs it out.
   dshTerminalLogin(f.owner, 'version: 1\nrefs: {}\n')
   assert.equal(await homeLogin('dsh', home), false)
+
+  // A default whose key the login does not hold leaves the old provider, signed out.
+  dshTerminalLogin(f.owner, 'version: 1\nrefs:\n  OLLAMA_API_KEY: ollama\n')
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  patch(
+    'cordis.patch.yml',
+    '- id: agent-default-model\n  config:\n    provider: other\n    model: tiny\n',
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), '[]\n')
+  assert.equal(await homeLogin('dsh', home), false)
+
+  // An overlay edited since Nuphos wrote it is left alone, as any other Nuphos did not write.
+  patch('cordis.patch.yml', '[]\n')
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  const edited = `${route()}# mine\n`
+
+  writeFileSync(path.join(home, DSH_PROFILE), edited)
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  // homeLogin answers for it instead of failing to read it.
+  assert.equal(await homeLogin('dsh', home), false)
+  assert.equal(route(), edited)
+  writeFileSync(path.join(home, DSH_PROFILE), '[]\n')
 
   // Back on a DeepSeek key, with no custom default, the shipped route returns.
   patch('cordis.patch.yml', '[]\n')

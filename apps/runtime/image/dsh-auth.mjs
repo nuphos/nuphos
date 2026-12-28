@@ -112,7 +112,15 @@ export function dshLoginMethod(text) {
  */
 export function dshProfileMethod(patch) {
   if (patch == null) return 'api-key'
-  if (patch.startsWith(CUSTOM)) return 'custom'
+  // One edited since is no longer Nuphos's: it stops being JSON.
+  if (patch.startsWith(CUSTOM))
+    try {
+      JSON.parse(patch.slice(CUSTOM.length))
+
+      return 'custom'
+    } catch {
+      return undefined
+    }
 
   return Object.keys(PROFILE_PATCHES).find((method) => PROFILE_PATCHES[method] === patch)
 }
