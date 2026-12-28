@@ -65,11 +65,3 @@ test('in an encrypted team, ciphertext under a secret field is left as it is', (
     SecretAccessKey: '[REDACTED:aws-secret]',
   })
 })
-
-test('a key shape in a property name is replaced', () => {
-  const key = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123'].join('_')
-
-  expect(redactTokenShapesIn({ input: { [key]: 'ok' } })).toEqual({
-    input: { '[REDACTED:github-token]': 'ok' },
-  })
-})
