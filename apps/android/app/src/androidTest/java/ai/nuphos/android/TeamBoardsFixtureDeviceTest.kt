@@ -386,7 +386,10 @@ class TeamBoardsFixtureDeviceTest {
         }
         assertTrue("The Board scrolled well away from its top (${state()})", compose.runOnUiThread { web.scrollY > web.height })
         val bottom = compose.runOnUiThread { web.scrollY }
-        compose.onNodeWithText("Q4 Release Readiness").performClick()
+        val title = compose.onNodeWithText("Q4 Release Readiness")
+        assertEquals("What a screen reader says a tap on the title does", "Scroll back to the top",
+            title.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label)
+        title.performClick()
         runCatching { compose.waitUntil(5_000) { compose.runOnUiThread { web.scrollY == 0 } } }
         assertEquals("The Board is back at its top after its title is tapped (it was at ${bottom}px; ${state()})", 0, compose.runOnUiThread { web.scrollY })
         shot("board-top")
