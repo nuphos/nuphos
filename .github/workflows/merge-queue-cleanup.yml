@@ -1,0 +1,40 @@
+name: Merge queue cleanup
+
+# When the merge queue rebuilds its groups (a PR fails, jumps or leaves), GitHub deletes the old
+# gh-readonly-queue branches but lets their CI runs finish. Nothing can merge from a deleted
+# branch, so cancel those runs and free their runners.
+
+on:
+  merge_group:
+
+permissions: {}
+
+# One sweep covers every stale run, so a waiting sweep may replace another.
+concurrency:
+  group: merge-queue-cleanup
+
+jobs:
+  cancel-stale-runs:
+    name: Cancel stale merge queue runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # cancel runs
+      contents: read # see which queue branches still exist
+    steps:
+      - name: Cancel CI runs whose queue branch is gone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for status in queued in_progress; do
+            gh api --paginate "repos/$REPO/actions/workflows/ci.yml/runs?event=merge_group&status=$status&per_page=100" \
+              --jq '.workflow_runs[] | "\(.id) \(.head_branch)"'
+          done | while read -r run branch; do
+            # Only a successful, empty answer counts as gone: a failed request cancels nothing.
+            refs=$(gh api "repos/$REPO/git/matching-refs/heads/$branch" --jq length) || continue
+            if [ "$refs" = 0 ]; then
+              echo "Cancelling run $run: $branch is gone"
+              gh api -X POST "repos/$REPO/actions/runs/$run/cancel" --silent || true
+            fi
+          done
