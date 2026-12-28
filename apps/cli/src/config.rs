@@ -388,7 +388,7 @@ pub fn write_prefs(prefs: &Prefs) {
     }
 }
 
-pub fn write_private(path: &PathBuf, data: &[u8]) -> anyhow::Result<()> {
+pub fn write_private(path: &Path, data: &[u8]) -> anyhow::Result<()> {
     let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
     // A new file (mode 0600 on Unix) renamed over the old one, so a failed or

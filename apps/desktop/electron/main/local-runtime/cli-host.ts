@@ -234,9 +234,9 @@ const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 const poolPeers = desktopPool
   ? pixelPeers(path.join(bundleRoot, 'rtc-host'), path.join(dataDir, 'openh264'), sendStatus)
   : () => undefined
-// Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
-const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
+// Keeps this computer's Nuphos and agent CLIs current when idle, and updates a CLI on request.
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
+const autoUpdate = cliAutoUpdate(apiUrl, sendStatus, agentUpdates.updateOutdated)
 const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */

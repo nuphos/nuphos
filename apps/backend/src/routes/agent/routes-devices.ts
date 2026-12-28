@@ -177,6 +177,7 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
     const { token, expiresAt } = await deps.issueJoinToken(c.get('userId'), {
       ...(label ? { label } : {}),
       expiresInSec,
+      signedInAt: c.get('signedInAt'),
     })
 
     // Where the joining machine dials: this deployment's public URL.

@@ -3,7 +3,7 @@ import { signedPayload } from './mcp-token'
 
 // Every signed token's header starts like this, whatever stands before it. The first part also
 // matches alone, so a long one is read once.
-const HEADER_START = 'eyJhbGciOi'
+export const HEADER_START = 'eyJhbGciOi'
 const SIGNED_TOKEN = /eyJhbGciOi[\w-]*(?:\.[\w-]+\.[\w-]+)?/gu
 const SIGNATURE_LENGTHS = [43, 86] // HS256, ES256
 // Every signed token ends like this, so text without it is not searched for one.

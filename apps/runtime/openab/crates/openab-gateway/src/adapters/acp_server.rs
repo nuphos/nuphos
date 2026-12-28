@@ -149,6 +149,48 @@ pub fn warn_if_tunnel_timeout_is_ineffective(configured_secs: u64) {
         );
     }
 }
+fn login_kind(code: i32) -> Option<&'static str> {
+    match code {
+        runtime_login::LOGIN_FAILED => Some("login_failed"),
+        runtime_login::LOGIN_NOT_RUNNING => Some("login_not_running"),
+        _ => None,
+    }
+}
+
+fn job_kind(code: i32) -> Option<&'static str> {
+    match code {
+        runtime_job::JOB_FAILED => Some("job_failed"),
+        runtime_job::JOB_UNKNOWN => Some("job_unknown"),
+        _ => None,
+    }
+}
+
+fn steer_kind(code: i32) -> Option<&'static str> {
+    match code {
+        -32001 => Some("steer_unacknowledged"),
+        -32004 => Some("steer_unavailable"),
+        _ => None,
+    }
+}
+
+fn config_kind(code: i32) -> Option<&'static str> {
+    match code {
+        -32004 => Some("session_dormant"),
+        -32005 => Some("session_busy"),
+        _ => None,
+    }
+}
+
+fn dispatch_kind(error: &str) -> Option<&'static str> {
+    match error {
+        RUNTIME_BUSY => Some("session_busy"),
+        OUTPUT_SINK_UNAVAILABLE => Some("output_sink_unavailable"),
+        CONTINUATION_CANCELLED => Some("continuation_cancelled"),
+        NO_AGENT_BACKEND => Some("no_agent_backend"),
+        _ => None,
+    }
+}
+
 /// Cap on `type:acp` servers a single session may declare (review R3-F1).
 ///
 /// Every declaration costs a spawned task, a pending `mcp/connect` holding a 30s timeout, and an
@@ -176,6 +218,12 @@ fn oversized_for_its_kind(len: usize, raw: &Value) -> Option<&str> {
 const MAX_NON_TUNNEL_FRAME_BYTES: usize = 1 << 20; // 1 MiB
 /// JSON-RPC implementation-defined server error for a hit resource cap.
 const ACP_OVERLOADED: i32 = -32000;
+
+// Dispatch refusals: the message says which one it is, and `error.data.kind` follows from it.
+const RUNTIME_BUSY: &str = "Runtime session is busy";
+const OUTPUT_SINK_UNAVAILABLE: &str = "ACP session output sink is unavailable";
+pub(super) const CONTINUATION_CANCELLED: &str = "Runtime continuation cancelled";
+const NO_AGENT_BACKEND: &str = "No agent backend connected";
 
 /// WebSocket subprotocol prefix that carries the bearer token from a browser client
 /// (browsers cannot set an `Authorization` header on a WS handshake, but they CAN offer
@@ -1056,6 +1104,19 @@ impl JsonRpcResponse {
         Self::error_with_data(id, code, message, None)
     }
 
+    /// A refusal of the gateway's own. Several share a numeric code, so `error.data.kind`
+    /// names which one this is; a client branches on it and leaves the message to people.
+    fn refusal(id: Value, code: i32, kind: &str, message: impl Into<String>) -> Self {
+        Self::error_with_data(id, code, message, Some(json!({ "kind": kind })))
+    }
+
+    /// An error relayed from a runtime module as `(code, message)`; `kind` when the code
+    /// identifies the refusal in that module.
+    fn relayed(id: Value, code: i32, kind: Option<&str>, message: impl Into<String>) -> Self {
+        let data = kind.map(|kind| json!({ "kind": kind }));
+        Self::error_with_data(id, code, message, data)
+    }
+
     fn error_with_data(
         id: Value,
         code: i32,
@@ -1107,12 +1168,16 @@ impl SessionScope {
     }
 
     /// Takes an unowned channel for this binding, or says why it cannot.
-    fn claim_or_refusal(&self, channel: &str) -> Option<(i32, &'static str)> {
+    fn claim_or_refusal(&self, channel: &str) -> Option<(i32, &'static str, &'static str)> {
         match self.claim(channel) {
             Ok(Claim::Owned) => None,
-            Ok(Claim::Foreign) => Some((-32003, FOREIGN_SESSION)),
-            Ok(Claim::Full) => Some((ACP_OVERLOADED, BINDING_SESSIONS_IN_USE)),
-            Err(_) => Some((-32603, OWNERSHIP_UNRECORDED)),
+            Ok(Claim::Foreign) => Some((-32003, "foreign_session", FOREIGN_SESSION)),
+            Ok(Claim::Full) => Some((
+                ACP_OVERLOADED,
+                "binding_sessions_full",
+                BINDING_SESSIONS_IN_USE,
+            )),
+            Err(_) => Some((-32603, "ownership_unrecorded", OWNERSHIP_UNRECORDED)),
         }
     }
 
@@ -1349,7 +1414,7 @@ pub fn permission_relay_required(
     let reg = registry.lock().unwrap_or_else(|e| e.into_inner());
     let sink = reg
         .get(channel_id)
-        .ok_or_else(|| "ACP session output sink is unavailable".to_string())?;
+        .ok_or_else(|| OUTPUT_SINK_UNAVAILABLE.to_string())?;
     Ok(sink.permission_relay.is_some())
 }
 
@@ -1437,7 +1502,7 @@ async fn relay_permission(
         let reg = registry.lock().unwrap_or_else(|e| e.into_inner());
         let sink = reg
             .get(channel_id)
-            .ok_or_else(|| "ACP session output sink is unavailable".to_string())?;
+            .ok_or_else(|| OUTPUT_SINK_UNAVAILABLE.to_string())?;
         (sink.session_id.clone(), sink.permission_relay.clone())
     };
     let handle = handle.ok_or_else(|| {
@@ -2337,13 +2402,18 @@ async fn handle_acp_connection(
                 // A notification MUST NOT be answered; drop it and keep the connection.
                 if !is_notification {
                     let id = raw.get("id").cloned().unwrap_or(Value::Null);
-                    let err_resp = JsonRpcResponse::error(
+                    let err_resp = JsonRpcResponse::refusal(
                         id,
                         ACP_OVERLOADED,
+                        if method == "session/prompt" {
+                            "prompt_too_large"
+                        } else {
+                            "frame_too_large"
+                        },
                         format!(
                             "Frame too large: {} exceeds the {MAX_NON_TUNNEL_FRAME_BYTES}-byte limit for `{method}`",
                             text.len()
-                        ),
+                        )
                     );
                     let _ = out_tx.send(serde_json::to_string(&err_resp).unwrap());
                 }
@@ -2472,7 +2542,8 @@ async fn handle_acp_connection(
             }
             "session/new" => {
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -2490,7 +2561,12 @@ async fn handle_acp_connection(
                     match accept_acp_servers(parse_acp_mcp_servers(req.params.as_ref())) {
                         Ok(list) => list,
                         Err(msg) => {
-                            let resp = JsonRpcResponse::error(id, ACP_OVERLOADED, msg);
+                            let resp = JsonRpcResponse::refusal(
+                                id,
+                                ACP_OVERLOADED,
+                                "too_many_mcp_servers",
+                                msg,
+                            );
                             let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                             continue;
                         }
@@ -2512,9 +2588,9 @@ async fn handle_acp_connection(
                 let (resp, channel_id) =
                     handle_session_new(&sessions, id.clone(), http_mcp_servers, session_meta).await;
                 let session_id = channel_id.replacen("acp_", "sess_", 1);
-                if let Some((code, message)) = scope.claim_or_refusal(&channel_id) {
+                if let Some((code, kind, message)) = scope.claim_or_refusal(&channel_id) {
                     sessions.lock().await.remove(&session_id);
-                    let resp = JsonRpcResponse::error(id, code, message);
+                    let resp = JsonRpcResponse::refusal(id, code, kind, message);
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -2559,7 +2635,8 @@ async fn handle_acp_connection(
             }
             "session/resume" => {
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -2578,7 +2655,12 @@ async fn handle_acp_connection(
                     match accept_acp_servers(parse_acp_mcp_servers(req.params.as_ref())) {
                         Ok(list) => list,
                         Err(msg) => {
-                            let resp = JsonRpcResponse::error(id, ACP_OVERLOADED, msg);
+                            let resp = JsonRpcResponse::refusal(
+                                id,
+                                ACP_OVERLOADED,
+                                "too_many_mcp_servers",
+                                msg,
+                            );
                             let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                             continue;
                         }
@@ -2589,8 +2671,8 @@ async fn handle_acp_connection(
                     .and_then(|p| p["sessionId"].as_str())
                     .unwrap_or_default();
                 if let Some(channel) = derive_channel_id(requested) {
-                    if let Some((code, message)) = scope.claim_or_refusal(&channel) {
-                        let resp = JsonRpcResponse::error(id, code, message);
+                    if let Some((code, kind, message)) = scope.claim_or_refusal(&channel) {
+                        let resp = JsonRpcResponse::refusal(id, code, kind, message);
                         let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                         continue;
                     }
@@ -2761,9 +2843,14 @@ async fn handle_acp_connection(
             }
             "_openab/runtime/state" => {
                 let response = if !runtime_control {
-                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                    JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    )
                 } else if !initialized {
-                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                    JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                 } else if let Some(inventory) = &state.acp_session_inventory {
                     let mut channels = inventory().await;
                     channels.extend(state.acp_session_operations.channels());
@@ -2801,9 +2888,14 @@ async fn handle_acp_connection(
             }
             "_openab/runtime/reclaim_idle" => {
                 let response = if !runtime_control {
-                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                    JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    )
                 } else if !initialized {
-                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                    JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                 } else if let Some(reclaim) = &state.acp_reclaim_idle {
                     let min_idle_secs = req
                         .params
@@ -2824,9 +2916,14 @@ async fn handle_acp_connection(
             | "_openab/runtime/terminal/resize"
             | "_openab/runtime/terminal/close" => {
                 let response = if !runtime_control {
-                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                    JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    )
                 } else if !initialized {
-                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                    JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                 } else {
                     match terminals.request(
                         &req.method,
@@ -2834,7 +2931,9 @@ async fn handle_acp_connection(
                         out_tx.clone(),
                     ) {
                         Ok(value) => JsonRpcResponse::success(id, value),
-                        Err(message) => JsonRpcResponse::error(id, -32006, &message),
+                        Err(message) => {
+                            JsonRpcResponse::refusal(id, -32006, "terminal_failed", &message)
+                        }
                     }
                 };
                 let _ = out_tx.send(serde_json::to_string(&response).unwrap());
@@ -2849,13 +2948,18 @@ async fn handle_acp_connection(
                     .and_then(|params| params["attemptId"].as_str())
                     .map(str::to_string);
                 if !runtime_control {
-                    let response =
-                        JsonRpcResponse::error(id, -32003, "Runtime operator credential required");
+                    let response = JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    );
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
                 }
                 if !initialized {
-                    let response = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let response =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
                 }
@@ -2876,7 +2980,9 @@ async fn handle_acp_connection(
                         text,
                     ) {
                         Ok(()) => JsonRpcResponse::success(id, json!({"delivered": true})),
-                        Err((code, message)) => JsonRpcResponse::error(id, code, message),
+                        Err((code, message)) => {
+                            JsonRpcResponse::relayed(id, code, login_kind(code), message)
+                        }
                     };
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
@@ -2903,19 +3009,26 @@ async fn handle_acp_connection(
                     state.acp_runtime_suspend.clone(),
                 ) {
                     Ok(()) => JsonRpcResponse::success(id, json!({"started": true})),
-                    Err((code, message)) => JsonRpcResponse::error(id, code, message),
+                    Err((code, message)) => {
+                        JsonRpcResponse::relayed(id, code, login_kind(code), message)
+                    }
                 };
                 let _ = out_tx.send(serde_json::to_string(&response).unwrap());
             }
             "_openab/runtime/job" | "_openab/runtime/job/cancel" => {
                 if !runtime_control {
-                    let response =
-                        JsonRpcResponse::error(id, -32003, "Runtime operator credential required");
+                    let response = JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    );
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
                 }
                 if !initialized {
-                    let response = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let response =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
                 }
@@ -2947,21 +3060,33 @@ async fn handle_acp_connection(
                 prompt_tasks.push(tokio::spawn(async move {
                     let response = match runtime_job::run(&jobs, request, &connection_id).await {
                         Ok(result) => JsonRpcResponse::success(id, result),
-                        Err((code, message)) => JsonRpcResponse::error(id, code, message),
+                        Err((code, message)) => {
+                            JsonRpcResponse::relayed(id, code, job_kind(code), message)
+                        }
                     };
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                 }));
             }
             "_openab/session/requests" => {
                 let response = if !runtime_control {
-                    JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                    JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "operator_required",
+                        "Runtime operator credential required",
+                    )
                 } else if !initialized {
-                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                    JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                 } else if let Some(params) = req.params.as_ref() {
                     if let Some(channel) = params["sessionId"].as_str().and_then(derive_channel_id)
                     {
                         if !scope.owns(&channel) {
-                            let response = JsonRpcResponse::error(id, -32003, FOREIGN_SESSION);
+                            let response = JsonRpcResponse::refusal(
+                                id,
+                                -32003,
+                                "foreign_session",
+                                FOREIGN_SESSION,
+                            );
                             let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                             continue;
                         }
@@ -2969,9 +3094,10 @@ async fn handle_acp_connection(
                         if params["operation"] == "register"
                             && !snapshot.as_ref().is_some_and(|s| s["state"] == "active")
                         {
-                            let response = JsonRpcResponse::error(
+                            let response = JsonRpcResponse::refusal(
                                 id,
                                 -32001,
+                                "no_active_operation",
                                 "No active runtime operation owns this request",
                             );
                             let _ = out_tx.send(serde_json::to_string(&response).unwrap());
@@ -3003,12 +3129,22 @@ async fn handle_acp_connection(
                             .filter(Value::is_object)
                     };
                     let response = if !runtime_control {
-                        JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                        JsonRpcResponse::refusal(
+                            id,
+                            -32003,
+                            "operator_required",
+                            "Runtime operator credential required",
+                        )
                     } else if !initialized {
-                        JsonRpcResponse::error(id, -32002, "Not initialized")
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                     } else if !scope.owns_session(session) {
-                        JsonRpcResponse::error(id, -32003, FOREIGN_SESSION)
-                    } else if let (Some(channel), Some(expected), Some(credentials), Some(refresh)) = (
+                        JsonRpcResponse::refusal(id, -32003, "foreign_session", FOREIGN_SESSION)
+                    } else if let (
+                        Some(channel),
+                        Some(expected),
+                        Some(credentials),
+                        Some(refresh),
+                    ) = (
                         session.and_then(derive_channel_id),
                         object("expected"),
                         object("credentials"),
@@ -3016,7 +3152,12 @@ async fn handle_acp_connection(
                     ) {
                         match refresh(channel, expected, credentials).await {
                             Ok(()) => JsonRpcResponse::success(id, json!({})),
-                            Err(message) => JsonRpcResponse::error(id, -32004, message),
+                            Err(message) => JsonRpcResponse::refusal(
+                                id,
+                                -32004,
+                                "credentials_not_refreshed",
+                                message,
+                            ),
                         }
                     } else {
                         JsonRpcResponse::error(id, -32602, "Invalid credentials request")
@@ -3031,13 +3172,18 @@ async fn handle_acp_connection(
                 let scope = scope.clone();
                 tokio::spawn(async move {
                     let response = if !runtime_control {
-                        JsonRpcResponse::error(id, -32003, "Runtime operator credential required")
+                        JsonRpcResponse::refusal(
+                            id,
+                            -32003,
+                            "operator_required",
+                            "Runtime operator credential required",
+                        )
                     } else if !initialized {
-                        JsonRpcResponse::error(id, -32002, "Not initialized")
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                     } else if !scope
                         .owns_session(params.as_ref().and_then(|p| p["sessionId"].as_str()))
                     {
-                        JsonRpcResponse::error(id, -32003, FOREIGN_SESSION)
+                        JsonRpcResponse::refusal(id, -32003, "foreign_session", FOREIGN_SESSION)
                     } else if let Some(params) = params.as_ref() {
                         let message_id = params["messageId"]
                             .as_str()
@@ -3055,9 +3201,10 @@ async fn handle_acp_connection(
                                 .as_ref()
                                 .is_some_and(|s| s["actions"]["steer"] == true)
                             {
-                                JsonRpcResponse::error(
+                                JsonRpcResponse::refusal(
                                     id,
                                     -32004,
+                                    "steer_unavailable",
                                     "Runtime cannot accept steering now",
                                 )
                             } else {
@@ -3088,9 +3235,12 @@ async fn handle_acp_connection(
                                         }
                                         JsonRpcResponse::success(id, result)
                                     }
-                                    Err((code, message)) => {
-                                        JsonRpcResponse::error(id, code, message)
-                                    }
+                                    Err((code, message)) => JsonRpcResponse::relayed(
+                                        id,
+                                        code,
+                                        steer_kind(code),
+                                        message,
+                                    ),
                                 }
                             }
                         } else {
@@ -3108,7 +3258,8 @@ async fn handle_acp_connection(
             }
             "_openab/session/state" => {
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -3118,7 +3269,8 @@ async fn handle_acp_connection(
                     .and_then(|p| p.get("sessionId"))
                     .and_then(Value::as_str);
                 if !scope.owns_session(session_id) {
-                    let response = JsonRpcResponse::error(id, -32003, FOREIGN_SESSION);
+                    let response =
+                        JsonRpcResponse::refusal(id, -32003, "foreign_session", FOREIGN_SESSION);
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     continue;
                 }
@@ -3129,9 +3281,10 @@ async fn handle_acp_connection(
                         .await
                         .contains_key(session_id.unwrap_or_default())
                 {
-                    let response = JsonRpcResponse::error(
+                    let response = JsonRpcResponse::refusal(
                         id,
                         -32003,
+                        "session_not_attached",
                         "Session is not attached to this connection",
                     );
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
@@ -3167,16 +3320,18 @@ async fn handle_acp_connection(
                 }
 
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
                 // Cap concurrent in-flight prompts per connection (drop finished first).
                 prompt_tasks.retain(|h| !h.is_finished());
                 if prompt_tasks.len() >= MAX_INFLIGHT_PROMPTS {
-                    let resp = JsonRpcResponse::error(
+                    let resp = JsonRpcResponse::refusal(
                         id,
                         ACP_OVERLOADED,
+                        "too_many_prompts",
                         format!("Too many in-flight prompts (max {MAX_INFLIGHT_PROMPTS})"),
                     );
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
@@ -3219,9 +3374,10 @@ async fn handle_acp_connection(
                         }
                         Some(s) if s.busy => {
                             drop(guard);
-                            let resp = JsonRpcResponse::error(
+                            let resp = JsonRpcResponse::refusal(
                                 id,
                                 -32001,
+                                "session_busy",
                                 "Session busy: a prompt is already in progress",
                             );
                             let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
@@ -3261,20 +3417,26 @@ async fn handle_acp_connection(
             }
             "session/set_config_option" | "_openab/session/config_options" => {
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
                 if !scope.owns_session(req.params.as_ref().and_then(|p| p["sessionId"].as_str())) {
-                    let resp = JsonRpcResponse::error(id, -32003, FOREIGN_SESSION);
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32003, "foreign_session", FOREIGN_SESSION);
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
                 // Keep the reader free to accept cancellations and permission
                 // replies while a setting is being acknowledged by the agent.
                 if prompt_tasks.len() >= MAX_INFLIGHT_PROMPTS {
-                    let resp =
-                        JsonRpcResponse::error(id, ACP_OVERLOADED, "Too many in-flight requests");
+                    let resp = JsonRpcResponse::refusal(
+                        id,
+                        ACP_OVERLOADED,
+                        "too_many_requests",
+                        "Too many in-flight requests",
+                    );
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -3296,7 +3458,8 @@ async fn handle_acp_connection(
             // client learns the agent's models before its first conversation.
             "_openab/agent/config_options" => {
                 if !initialized {
-                    let resp = JsonRpcResponse::error(id, -32002, "Not initialized");
+                    let resp =
+                        JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized");
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -3320,8 +3483,12 @@ async fn handle_acp_connection(
                     continue;
                 };
                 if prompt_tasks.len() >= MAX_INFLIGHT_PROMPTS {
-                    let resp =
-                        JsonRpcResponse::error(id, ACP_OVERLOADED, "Too many in-flight requests");
+                    let resp = JsonRpcResponse::refusal(
+                        id,
+                        ACP_OVERLOADED,
+                        "too_many_requests",
+                        "Too many in-flight requests",
+                    );
                     let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
                     continue;
                 }
@@ -3329,14 +3496,19 @@ async fn handle_acp_connection(
                 prompt_tasks.push(tokio::spawn(async move {
                     let (reply, response) = tokio::sync::oneshot::channel();
                     let resp = if tx.try_send((model, reply)).is_err() {
-                        JsonRpcResponse::error(id, ACP_OVERLOADED, "Configuration queue is full")
+                        JsonRpcResponse::refusal(
+                            id,
+                            ACP_OVERLOADED,
+                            "configuration_queue_full",
+                            "Configuration queue is full",
+                        )
                     } else {
                         match tokio::time::timeout(std::time::Duration::from_secs(60), response)
                             .await
                         {
                             Ok(Ok(Ok(value))) => JsonRpcResponse::success(id, value),
                             Ok(Ok(Err((code, message)))) => {
-                                JsonRpcResponse::error(id, code, message)
+                                JsonRpcResponse::relayed(id, code, config_kind(code), message)
                             }
                             _ => JsonRpcResponse::error(
                                 id,
@@ -3352,16 +3524,21 @@ async fn handle_acp_connection(
             "session/close" => {
                 let session_id = req.params.as_ref().and_then(|p| p["sessionId"].as_str());
                 let resp = if !initialized {
-                    JsonRpcResponse::error(id, -32002, "Not initialized")
+                    JsonRpcResponse::refusal(id, -32002, "not_initialized", "Not initialized")
                 } else if !scope.owns_session(session_id) {
-                    JsonRpcResponse::error(id, -32003, FOREIGN_SESSION)
+                    JsonRpcResponse::refusal(id, -32003, "foreign_session", FOREIGN_SESSION)
                 } else if !runtime_control
                     && !sessions
                         .lock()
                         .await
                         .contains_key(session_id.unwrap_or_default())
                 {
-                    JsonRpcResponse::error(id, -32003, "Session is not attached to this connection")
+                    JsonRpcResponse::refusal(
+                        id,
+                        -32003,
+                        "session_not_attached",
+                        "Session is not attached to this connection",
+                    )
                 } else {
                     handle_session_close(&state, &sessions, id, session_id).await
                 };
@@ -3370,7 +3547,12 @@ async fn handle_acp_connection(
             "session/cancel" => {
                 if !scope.owns_session(req.params.as_ref().and_then(|p| p["sessionId"].as_str())) {
                     if !is_notification {
-                        let response = JsonRpcResponse::error(id, -32003, FOREIGN_SESSION);
+                        let response = JsonRpcResponse::refusal(
+                            id,
+                            -32003,
+                            "foreign_session",
+                            FOREIGN_SESSION,
+                        );
                         let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                     }
                     continue;
@@ -3383,9 +3565,10 @@ async fn handle_acp_connection(
                         .unwrap_or_default();
                     if !sessions.lock().await.contains_key(session_id) {
                         if !is_notification {
-                            let response = JsonRpcResponse::error(
+                            let response = JsonRpcResponse::refusal(
                                 id,
                                 -32003,
+                                "session_not_attached",
                                 "Session is not attached to this connection",
                             );
                             let _ = out_tx.send(serde_json::to_string(&response).unwrap());
@@ -3698,9 +3881,10 @@ async fn handle_session_resume(
     // connection, so reject deterministically instead of stomping it.
     if guard.get(&session_id).is_some_and(|s| s.busy) {
         return (
-            JsonRpcResponse::error(
+            JsonRpcResponse::refusal(
                 id,
                 -32001,
+                "session_busy",
                 "Session busy: a prompt is in progress; cannot resume",
             ),
             None,
@@ -3781,7 +3965,12 @@ async fn handle_session_close(
         );
     };
     if tx.try_send(format!("acp:{channel}")).is_err() {
-        return JsonRpcResponse::error(id, ACP_OVERLOADED, "Close queue is full");
+        return JsonRpcResponse::refusal(
+            id,
+            ACP_OVERLOADED,
+            "close_queue_full",
+            "Close queue is full",
+        );
     }
     if let Some(session_id) = session_id {
         sessions.lock().await.remove(session_id);
@@ -4056,11 +4245,18 @@ async fn handle_session_config(
         })
         .is_err()
     {
-        return JsonRpcResponse::error(id, ACP_OVERLOADED, "Configuration queue is full");
+        return JsonRpcResponse::refusal(
+            id,
+            ACP_OVERLOADED,
+            "configuration_queue_full",
+            "Configuration queue is full",
+        );
     }
     match tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), response).await {
         Ok(Ok(Ok(value))) => JsonRpcResponse::success(id, value),
-        Ok(Ok(Err((code, message)))) => JsonRpcResponse::error(id, code, message),
+        Ok(Ok(Err((code, message)))) => {
+            JsonRpcResponse::relayed(id, code, config_kind(code), message)
+        }
         _ => JsonRpcResponse::error(id, -32603, "Runtime did not confirm session configuration"),
     }
 }
@@ -4237,7 +4433,8 @@ async fn handle_session_prompt(
                 .is_some_and(|op| op != "none")
             || !state.acp_session_requests.pending(&channel_id).is_empty()
         {
-            let response = JsonRpcResponse::error(id, -32001, "Runtime session is busy");
+            let response =
+                JsonRpcResponse::refusal(id, -32001, "session_busy", "Runtime session is busy");
             let _ = out_tx.send(serde_json::to_string(&response).unwrap());
             release_prompt(sessions, &session_id).await;
             return;
@@ -4297,7 +4494,7 @@ async fn handle_session_prompt(
         &turn_id,
         || {
             if state.acp_session_operations.snapshot(&channel_id)["cancelling"] == true {
-                return Err("Runtime session is busy".into());
+                return Err(RUNTIME_BUSY.into());
             }
             if let Some(registry) = &state.acp_reply_registry {
                 if !activate_reply_sink(
@@ -4313,7 +4510,7 @@ async fn handle_session_prompt(
                         permission_relay,
                     },
                 ) {
-                    return Err("ACP session output sink is unavailable".into());
+                    return Err(OUTPUT_SINK_UNAVAILABLE.into());
                 }
             }
             admitted = true;
@@ -4327,12 +4524,13 @@ async fn handle_session_prompt(
             state
                 .event_tx
                 .send(payload)
-                .map_err(|_| "No agent backend connected".to_string())?;
+                .map_err(|_| NO_AGENT_BACKEND.to_string())?;
             Ok(())
         },
     );
     if let Err(error) = dispatch {
-        let response = JsonRpcResponse::error(id, -32603, error);
+        let kind = dispatch_kind(&error);
+        let response = JsonRpcResponse::relayed(id, -32603, kind, error);
         if admitted {
             state
                 .acp_session_operations
@@ -8766,6 +8964,11 @@ mod acp_ws_integration {
                     assert!(response.get("result").is_some(), "{response}");
                 } else {
                     assert_eq!(response["error"]["code"], -32003, "{response}");
+                    let kind = match method {
+                        "_openab/session/state" => "session_not_attached",
+                        _ => "operator_required",
+                    };
+                    assert_eq!(response["error"]["data"]["kind"], kind);
                 }
             }
         }
@@ -11867,11 +12070,12 @@ mod acp_ws_integration {
             call(&mut b_transport, 2, "session/resume", resume(&sess_b)).await["result"]
                 .is_object()
         );
+        let foreign = call(&mut b_transport, 3, "session/resume", resume(&sess_a)).await;
         assert_eq!(
-            call(&mut b_transport, 3, "session/resume", resume(&sess_a)).await["error"]["code"],
-            -32003,
+            foreign["error"]["code"], -32003,
             "a binding cannot take over another binding's session"
         );
+        assert_eq!(foreign["error"]["data"]["kind"], "foreign_session");
 
         let a_state = call(&mut a_control, 2, "_openab/runtime/state", json!({})).await;
         assert_eq!(listed_sessions(&a_state), vec![sess_a.clone()]);
@@ -11949,6 +12153,7 @@ mod acp_ws_integration {
         assert!(first["result"]["sessionId"].is_string(), "{first}");
         let second = call(&mut ws, 3, "session/new", new_session).await;
         assert_eq!(second["error"]["code"], ACP_OVERLOADED, "{second}");
+        assert_eq!(second["error"]["data"]["kind"], "binding_sessions_full");
         assert_eq!(second["error"]["message"], BINDING_SESSIONS_IN_USE);
         assert_eq!(store.sessions.claimed_count(), 1);
     }
@@ -12130,6 +12335,124 @@ mod acp_ws_integration {
         )
         .await;
         assert_ne!(recv(&mut operator).await["error"]["code"], -32003);
+    }
+
+    async fn refusal(
+        ws: &mut Ws,
+        id: u64,
+        method: &str,
+        params: Value,
+    ) -> (i64, String) {
+        send(
+            ws,
+            json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}),
+        )
+        .await;
+        loop {
+            let frame = recv(ws).await;
+            if frame["id"] == id {
+                return (
+                    frame["error"]["code"].as_i64().unwrap_or_default(),
+                    frame["error"]["data"]["kind"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned(),
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn refusals_that_share_a_code_name_themselves() {
+        let (url, _, _, _events) = serve_with_events().await;
+        let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+        let new_session = json!({"cwd":"/tmp","mcpServers":[]});
+        let kind = |code: i64, kind: &str| (code, kind.to_owned());
+
+        assert_eq!(
+            refusal(&mut ws, 1, "session/new", new_session.clone()).await,
+            kind(-32002, "not_initialized")
+        );
+        send(&mut ws, json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":1}})).await;
+        let _ = recv(&mut ws).await;
+
+        let servers: Vec<Value> = (0..=MAX_ACP_SERVERS_PER_SESSION)
+            .map(|n| json!({"type":"acp","id":format!("s{n}"),"name":format!("s{n}")}))
+            .collect();
+        assert_eq!(
+            refusal(&mut ws, 3, "session/new", json!({"cwd":"/tmp","mcpServers":servers})).await,
+            kind(-32000, "too_many_mcp_servers")
+        );
+        let large = "x".repeat(MAX_NON_TUNNEL_FRAME_BYTES);
+        assert_eq!(
+            refusal(&mut ws, 4, "session/new", json!({"cwd":large,"mcpServers":[]})).await,
+            kind(-32000, "frame_too_large")
+        );
+        assert_eq!(
+            refusal(&mut ws, 5, "session/prompt", json!({"prompt":large})).await,
+            kind(-32000, "prompt_too_large")
+        );
+
+        // Nothing answers these prompts, so each one stays in flight.
+        let mut sessions = Vec::new();
+        for n in 0..=MAX_INFLIGHT_PROMPTS as u64 {
+            send(&mut ws, json!({"jsonrpc":"2.0","id":100 + n,"method":"session/new","params":new_session})).await;
+            let created = recv(&mut ws).await;
+            sessions.push(created["result"]["sessionId"].as_str().unwrap().to_owned());
+        }
+        let prompt = |session: &str| json!({"sessionId":session,"prompt":[{"type":"text","text":"hi"}]});
+        for (n, session) in sessions.iter().take(MAX_INFLIGHT_PROMPTS).enumerate() {
+            send(&mut ws, json!({"jsonrpc":"2.0","id":200 + n,"method":"session/prompt","params":prompt(session)})).await;
+        }
+        assert_eq!(
+            refusal(&mut ws, 6, "session/prompt", prompt(&sessions[MAX_INFLIGHT_PROMPTS])).await,
+            kind(-32000, "too_many_prompts")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_prompt_the_session_cannot_take_says_why() {
+        let (url, _, _, events) = serve_with_events().await;
+        let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+        send(&mut ws, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}})).await;
+        let _ = recv(&mut ws).await;
+        send(&mut ws, json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}})).await;
+        let session = recv(&mut ws).await["result"]["sessionId"].clone();
+        let prompt = json!({"sessionId":session,"prompt":[{"type":"text","text":"hi"}]});
+
+        send(&mut ws, json!({"jsonrpc":"2.0","id":3,"method":"session/prompt","params":prompt})).await;
+        assert_eq!(
+            refusal(&mut ws, 4, "session/prompt", prompt.clone()).await,
+            (-32001, "session_busy".to_owned())
+        );
+
+        send(&mut ws, json!({"jsonrpc":"2.0","id":5,"method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}})).await;
+        let idle = recv(&mut ws).await["result"]["sessionId"].clone();
+        let prompt = json!({"sessionId":idle,"prompt":[{"type":"text","text":"hi"}]});
+        drop(events);
+        assert_eq!(
+            refusal(&mut ws, 6, "session/prompt", prompt).await,
+            (-32603, "no_agent_backend".to_owned())
+        );
+    }
+
+    #[test]
+    fn relayed_refusals_are_named_by_the_module_they_came_from() {
+        assert_eq!(login_kind(runtime_login::LOGIN_FAILED), Some("login_failed"));
+        assert_eq!(login_kind(runtime_login::LOGIN_NOT_RUNNING), Some("login_not_running"));
+        assert_eq!(job_kind(runtime_job::JOB_FAILED), Some("job_failed"));
+        assert_eq!(job_kind(runtime_job::JOB_UNKNOWN), Some("job_unknown"));
+        assert_eq!(steer_kind(-32001), Some("steer_unacknowledged"));
+        assert_eq!(steer_kind(-32004), Some("steer_unavailable"));
+        assert_eq!(config_kind(-32004), Some("session_dormant"));
+        assert_eq!(config_kind(-32005), Some("session_busy"));
+        assert_eq!(config_kind(-32603), None);
+        assert_eq!(
+            dispatch_kind(OUTPUT_SINK_UNAVAILABLE),
+            Some("output_sink_unavailable")
+        );
+        assert_eq!(dispatch_kind(RUNTIME_BUSY), Some("session_busy"));
+        assert_eq!(dispatch_kind("Internal error"), None);
     }
 }
 
@@ -12406,7 +12729,9 @@ mod session_close_tests {
         state.acp_pool_close = Some(tx);
         let full = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
 
-        assert_eq!(full.error.unwrap().code, ACP_OVERLOADED);
+        let error = full.error.unwrap();
+        assert_eq!(error.code, ACP_OVERLOADED);
+        assert_eq!(error.data, Some(json!({"kind": "close_queue_full"})));
         assert!(sessions.lock().await.contains_key(&sid));
     }
 

@@ -148,13 +148,13 @@ jobs:
       windows_cua: ${{ steps.filter.outputs.windows_cua }}
       windows_screen: ${{ steps.filter.outputs.windows_screen }}
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
-      # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
+      # Which of the three e2e lanes, 1 to 3, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
       # What the diff changes, for the e2e job to run only the shards it reaches.
       e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
-        run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
+        run: echo "lane=$((GITHUB_RUN_ID % 3 + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -799,7 +799,7 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
+    # Trusted pull request runs share three lanes per part, at most 18 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
@@ -1612,6 +1612,10 @@ jobs:
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      KUBECONFORM_VERSION: v0.7.0
+      # The schemas the chart is validated against: the Kubernetes of the kind node below.
+      KUBERNETES_VERSION: 1.37.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1620,6 +1624,16 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+      # kubeconform fetches its schemas from raw.githubusercontent.com, which fails now and
+      # then. The nightly run saves them on main, where every pull request can read them.
+      - name: Restore the Kubernetes schemas
+        id: schemas
+        if: ${{ !inputs.no_cache }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-cache
+          key: kubeconform-${{ env.KUBECONFORM_VERSION }}-k8s-${{ env.KUBERNETES_VERSION }}-${{ hashFiles('deploy/helm/**') }}
+          restore-keys: kubeconform-${{ env.KUBECONFORM_VERSION }}-k8s-${{ env.KUBERNETES_VERSION }}-
       # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
       # Compose file, the backend's Dockerfile and the Railway test use.
       - name: Pull the Docker Hub images
@@ -1638,10 +1652,21 @@ jobs:
               python3 smoke.py
           - name: Lint and validate the rendered Helm manifests
             run: |
-              curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
-              curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" kubeconform
+              fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$1" "$2"; }
+              fetch helm.tar.gz https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+              fetch kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+              tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP" linux-amd64/helm
+              tar -xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP" kubeconform
               "$RUNNER_TEMP/linux-amd64/helm" lint deploy/helm/nuphos -f deploy/helm/ci-values.yaml --strict
-              "$RUNNER_TEMP/linux-amd64/helm" template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml | "$RUNNER_TEMP/kubeconform" -strict -summary
+              "$RUNNER_TEMP/linux-amd64/helm" template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml > "$RUNNER_TEMP/manifests.yaml"
+              mkdir -p "$RUNNER_TEMP/kubeconform-cache"
+              # A schema that is not cached yet still needs the network. Each pass keeps what it
+              # fetched; an invalid manifest fails all three.
+              for attempt in 1 2 3; do
+                "$RUNNER_TEMP/kubeconform" -strict -summary -kubernetes-version "$KUBERNETES_VERSION" -cache "$RUNNER_TEMP/kubeconform-cache" "$RUNNER_TEMP/manifests.yaml" && break
+                [ "$attempt" = 3 ] && exit 1
+                sleep $((attempt * 20))
+              done
           - name: Validate the Railway project specifications
             working-directory: deploy/railway
             run: |
@@ -1649,6 +1674,12 @@ jobs:
               npm run check
               npm test
               python3 smoke.py
+      - name: Save the Kubernetes schemas
+        if: ${{ !inputs.no_cache && steps.schemas.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-cache
+          key: ${{ steps.schemas.outputs.cache-primary-key }}
       - name: Show container health
         if: always()
         working-directory: deploy/compose

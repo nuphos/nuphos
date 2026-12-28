@@ -10,6 +10,7 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 
 import type { AgentZeaburVars } from './shared'
 import type { VerifiedTeamId } from '@/middleware/auth'
+import type { BindingAccess } from '@/models'
 
 const teamId = new ObjectId().toHexString()
 const providerId = 'provider-1'
@@ -25,14 +26,19 @@ useIdentity({
     return role ? { role } : null
   },
 })
+let access: BindingAccess | undefined
+
 useByosAccount({
-  findZeaburProviderByZeaburId: () =>
+  listZeaburProviderBindings: () =>
     bound
-      ? {
-          identities: [{ zeaburId: providerId, kind: 'team', name: 'Fixture' }],
-          encryptedToken: {},
-        }
-      : null,
+      ? [
+          {
+            access,
+            identities: [{ zeaburId: providerId, kind: 'team', name: 'Fixture' }],
+            encryptedToken: {},
+          },
+        ]
+      : [],
 })
 useByosSecrets({
   decryptZeaburToken: () => {
@@ -44,6 +50,7 @@ useByosSecrets({
 useAgentSessionsShared({ getAgentCredentialAccess: () => ({ zeaburIds: selected }) })
 
 const { zeaburScoped } = await import('./zeabur')
+const { requireTeamMember } = await import('@/middleware/auth')
 
 function request(sender = 'editor', owner = 'editor', path = '/credentials') {
   const app = new Hono<{ Variables: AgentZeaburVars }>()
@@ -55,14 +62,16 @@ function request(sender = 'editor', owner = 'editor', path = '/credentials') {
     c.set('agent', { userId: sender, conversationOwnerUserId: owner, sessionId: 'fixture' })
     await next()
   })
-  app.route('/zeabur-providers/:zeaburId', zeaburScoped.mount())
+  app.use('/teams/:teamId/*', requireTeamMember())
+  app.route('/teams/:teamId/zeabur-providers/:zeaburId', zeaburScoped.mount())
 
-  return app.request(`/zeabur-providers/${providerId}${path}`)
+  return app.request(`/teams/${teamId}/zeabur-providers/${providerId}${path}`)
 }
 
 beforeEach(() => {
   selected = [providerId]
   bound = true
+  access = undefined
   decrypted = 0
   roles.clear()
   roles.set('admin', 'ADMINISTRATOR')
@@ -151,4 +160,20 @@ test('projects lists projects and servers lists servers', async () => {
   } finally {
     upstream.mockRestore()
   }
+})
+
+test("a personal connection is only its owner's, in conversations too", async () => {
+  access = {
+    memberAllowList: ['admin'],
+    ownerUserId: 'admin',
+    updatedAt: new Date(),
+    updatedBy: '',
+  }
+
+  expect((await request('admin', 'admin')).status).toBe(200)
+  decrypted = 0
+  expect((await request('editor', 'editor')).status).toBe(404)
+  expect((await request('admin', 'editor')).status).toBe(403)
+  expect((await request('editor', 'admin')).status).toBe(404)
+  expect(decrypted).toBe(0)
 })

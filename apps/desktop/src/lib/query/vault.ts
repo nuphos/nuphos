@@ -21,3 +21,14 @@ export const vaultStatusQuery = (userId: string) =>
 /** The item names; values are read one at a time when asked for. */
 export const vaultItemsQuery = (userId: string) =>
   queryOptions({ queryKey: queryKeys.vaultItems(userId), queryFn: () => api.vaultItems() })
+
+/** The team key's holders and requests. Polled, as above, while this app waits for approval. */
+export const teamKeyQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.teamKey(teamId),
+    queryFn: () => api.vaultTeamStatus(teamId),
+    refetchInterval: ({ state: { data } }) =>
+      data?.recipients.some((r) => r.id === data.thisRecipientId && r.state === 'pending')
+        ? 3_000
+        : false,
+  })

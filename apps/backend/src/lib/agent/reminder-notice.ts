@@ -1,4 +1,5 @@
 import { logError, logEvent } from '@/lib/observability'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import { describeDueAt } from './reminder-time'
 import { PermanentFailure, pushOwner, writeOnce } from './reminder-transcript'
@@ -59,6 +60,9 @@ export async function noticeFailedReminders(now: Date, notify: Notify): Promise<
       team_id: claimed.teamId,
       reason: claimed.failureReason,
     })
-    await pushOwner(notify, claimed, 'Reminder not delivered', noticeText(claimed).slice(0, 240))
+    // Masked before the cut, or a cut value goes unrecognized.
+    const body = (await shownText(noticeText(claimed))).slice(0, 240)
+
+    await pushOwner(notify, claimed, 'Reminder not delivered', body)
   }
 }
