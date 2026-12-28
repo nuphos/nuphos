@@ -4,6 +4,7 @@ import { listChannelAgents } from './db/channel-agents'
 import { conversationParticipantIds } from './db/participants'
 import { agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
+import { perTranscript } from './per-transcript'
 
 import type { AgentConversation } from './db/shared'
 
@@ -22,6 +23,15 @@ const FACES = 3
 // Enough recent posts to find who spoke last.
 const RECENT_POSTS = 20
 
+const recentPosts = perTranscript((chat) =>
+  agentMessages()
+    .find({ sessionId: chat.sessionId, userId: chat.userId })
+    .sort({ index: -1 })
+    .limit(RECENT_POSTS)
+    .project<{ metadata?: unknown }>({ _id: 0, metadata: 1 })
+    .toArray(),
+)
+
 /**
  * A chat's members other than the viewer, as iMessage orders them: whoever
  * spoke last first, then the rest in the order they joined.
@@ -38,19 +48,12 @@ export async function channelMembers(
     | 'external'
     | 'group'
     | 'botToBot'
+    | 'transcriptUpdatedAt'
   >,
   viewerId: string,
   people: Map<string, Person>,
 ): Promise<ChannelFace[]> {
-  const [agents, posts] = await Promise.all([
-    listChannelAgents(channel),
-    agentMessages()
-      .find({ sessionId: channel.sessionId, userId: channel.userId })
-      .sort({ index: -1 })
-      .limit(RECENT_POSTS)
-      .project<{ metadata?: unknown }>({ _id: 0, metadata: 1 })
-      .toArray(),
-  ])
+  const [agents, posts] = await Promise.all([listChannelAgents(channel), recentPosts(channel)])
   const members = new Map<string, ChannelFace>()
 
   for (const agent of agents)
