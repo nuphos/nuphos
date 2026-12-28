@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import askPlugin from '../image/opencode-ask-plugin.mjs'
 import {
   openCodeBuild,
   openCodeEvents,
   openCodeInitializeCache,
+  openCodePermissions,
   openCodeRefusal,
   openCodeStatusRefusal,
   openCodeTurnEvent,
@@ -221,4 +223,75 @@ test('a kept initialize answer is read back only for the same build and request'
   } finally {
     await rm(home, { recursive: true, force: true })
   }
+})
+
+const added = (servers, config = {}) =>
+  JSON.parse(
+    openCodePermissions({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }, '', servers)
+      .OPENCODE_CONFIG_CONTENT,
+  )
+
+// What OpenCode holds once it has merged the person's rules with a session's, after the plugin.
+const merged = async (theirs, explore) => {
+  const config = {
+    permission: { ...theirs, ...added(['team']).permission },
+    ...(explore ? { agent: { explore: { permission: explore } } } : {}),
+  }
+  await (await askPlugin()).config(config)
+  return config
+}
+
+// OpenCode applies the last rule whose pattern matches.
+const applied = (permission, tool) =>
+  Object.entries(permission).findLast(([key]) =>
+    new RegExp(`^${key.replaceAll('*', '.*')}$`).test(tool),
+  )?.[1]
+
+test('a session with MCP servers has OpenCode load the plugin that orders their rules', () => {
+  const config = added(['team', 'nuphos-tools'], { plugin: ['theirs'] })
+
+  assert.equal(config.plugin[0], 'theirs')
+  assert.match(config.plugin[1], /^file:.*\/opencode-ask-plugin\.mjs$/)
+  assert.equal(config.permission['team_**'], 'ask')
+  assert.equal(config.permission['nuphos-tools_**'], undefined)
+  assert.equal(added(['nuphos-tools']).plugin, undefined)
+})
+
+test('what the person denies for an MCP tool stays denied', async () => {
+  for (const theirs of [
+    { team_delete_thing: 'deny' },
+    { 'team_*': 'deny' },
+    { '*': 'deny' },
+    { '*': 'allow', team_delete_thing: 'deny' },
+    { '*_thing': 'deny' },
+  ]) {
+    const { permission } = await merged(theirs)
+    assert.equal(applied(permission, 'team_delete_thing'), 'deny', JSON.stringify(theirs))
+  }
+})
+
+test('an MCP tool the person allows, or says nothing about, asks', async () => {
+  for (const theirs of [
+    {},
+    { '*': 'allow' },
+    { team_delete_thing: 'allow' },
+    { 'team_*': 'allow' },
+    { 'team_*': 'deny', '*': 'allow' },
+  ]) {
+    const { permission } = await merged(theirs)
+    assert.equal(applied(permission, 'team_delete_thing'), 'ask', JSON.stringify(theirs))
+  }
+})
+
+test('the explore agent keeps denying MCP tools unless the person allows them', async () => {
+  const explore = async (theirs, own) => (await merged(theirs, own)).agent?.explore.permission
+
+  assert.deepEqual(await explore({}), { 'team_*': 'deny' })
+  assert.deepEqual(await explore({ 'team_*': 'allow' }), { 'team_*': 'ask' })
+  assert.deepEqual(await explore({}, { team_delete_thing: 'allow' }), {
+    'team_*': 'deny',
+    team_delete_thing: 'ask',
+  })
+  // A `*` of theirs already decides for `explore`, as it does without any server.
+  assert.equal(await explore({ '*': 'allow' }), undefined)
 })

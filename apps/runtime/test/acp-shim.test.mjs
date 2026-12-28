@@ -307,10 +307,10 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     const other = (await load(['notes', 'billing'])).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
-    assert.equal(permission(first)['team_crm_*'], 'ask')
-    assert.equal(permission(first)['notes_*'], 'ask')
-    assert.equal(permission(other)['billing_*'], 'ask')
-    assert.equal(permission(other)['team_crm_*'], undefined)
+    assert.equal(permission(first)['team_crm_**'], 'ask')
+    assert.equal(permission(first)['notes_**'], 'ask')
+    assert.equal(permission(other)['billing_**'], 'ask')
+    assert.equal(permission(other)['team_crm_**'], undefined)
     assert.equal(reordered.pid, first.pid)
     assert.notEqual(other.pid, first.pid)
   })
@@ -2371,6 +2371,90 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       },
     },
   )
+})
+
+test('an OpenCode subagent’s permission request is asked under the session that started it, and answered', async () => {
+  const replies = []
+  const parents = { child: 's1', grandchild: 'child' }
+  let server
+  let watch
+  const listening = new Promise((resolve) => {
+    watch = (endpoint, directory, onEvent) => {
+      server = createServer(async (request, response) => {
+        const { pathname } = new URL(request.url, 'http://opencode')
+        const authorization = `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`
+        if (request.headers.authorization !== authorization) return response.writeHead(401).end()
+        const id = decodeURIComponent(pathname.split('/')[2] ?? '')
+        if (pathname.startsWith('/session/'))
+          return response.end(JSON.stringify({ id, parentID: parents[id] }))
+        if (request.method === 'POST' && pathname.startsWith('/permission/')) {
+          let body = ''
+          for await (const chunk of request) body += chunk
+          replies.push({ id, ...JSON.parse(body) })
+          return response.end('true')
+        }
+        response.writeHead(404).end()
+      }).listen(endpoint.port, '127.0.0.1', () => resolve(onEvent))
+      return () => {}
+    }
+  })
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const onEvent = await listening
+      const ask = (id, sessionID) =>
+        onEvent({
+          type: 'permission.asked',
+          properties: {
+            id,
+            sessionID,
+            permission: 'team_delete_thing',
+            metadata: {},
+            tool: { messageID: 'm1', callID: `call-${id}` },
+          },
+        })
+      const asks = () => outputs.filter((m) => m.method === 'session/request_permission')
+      const until = async (done) => {
+        for (let i = 0; i < 200 && !done(); i++)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const answer = (request, outcome) =>
+        input.write(`${JSON.stringify({ jsonrpc: '2.0', id: request.id, result: { outcome } })}\n`)
+
+      // The session's own request and another session's are not the shim's to ask.
+      ask('own', 's1')
+      ask('other', 'unrelated')
+      ask('one', 'child')
+      await until(() => asks().length)
+      ask('two', 'grandchild')
+      await until(() => asks().length > 1)
+
+      assert.deepEqual(
+        asks().map(({ params }) => [params.sessionId, params.toolCall.toolCallId]),
+        [
+          ['s1', 'call-one'],
+          ['s1', 'call-two'],
+        ],
+      )
+      answer(asks()[0], { outcome: 'selected', optionId: 'once' })
+      answer(asks()[1], { outcome: 'cancelled' })
+      await until(() => replies.length > 1)
+
+      assert.deepEqual(
+        replies.sort((a, b) => a.id.localeCompare(b.id)),
+        [
+          { id: 'one', reply: 'once' },
+          { id: 'two', reply: 'reject' },
+        ],
+      )
+    },
+    TIMED_AGENT,
+    undefined,
+    { watchOpenCodeEvents: watch },
+  ).finally(() => server?.close())
 })
 
 test('a prompt follows OpenCode events again once the last stream for its directory ended', async () => {

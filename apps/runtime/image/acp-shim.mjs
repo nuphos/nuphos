@@ -35,6 +35,8 @@ import {
   openCodeBuild,
   openCodeEndpoint,
   openCodeEvents,
+  openCodeParent,
+  openCodePermissionReply,
   openCodeInitializeCache,
   openCodeInstructions,
   openCodePermissions,
@@ -687,16 +689,57 @@ export function runShim({
   // streams, by directory, that report its model requests' retries and errors.
   const timings = new Map()
   const eventStreams = new Map()
+  // OpenCode's ACP layer drops a permission request from a subagent's session, which then
+  // waits for good, so the shim asks for it under the session that started the subagent.
+  const subagentAsks = new Map()
+  const askForSubagent = async (endpoint, directory, asked) => {
+    let sessionId = asked.sessionID
+    while (sessionId && !sessionDirectories.has(sessionId))
+      sessionId = await openCodeParent(endpoint, sessionId, directory)
+    // OpenCode asks for its ACP sessions itself.
+    if (!sessionId || sessionId === asked.sessionID) return
+    const id = `nuphos-shim-${String(++nextId)}`
+    subagentAsks.set(id, { endpoint, directory, permissionId: asked.id })
+    write({
+      jsonrpc: '2.0',
+      id,
+      method: 'session/request_permission',
+      params: {
+        sessionId,
+        toolCall: {
+          toolCallId: asked.tool?.callID ?? asked.id,
+          title: asked.metadata?.command ?? asked.permission,
+          status: 'pending',
+          rawInput: asked.metadata,
+        },
+        options: [
+          { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
+          { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
+          { optionId: 'reject', kind: 'reject_once', name: 'Reject' },
+        ],
+      },
+    })
+  }
+  const answerSubagent = ({ endpoint, directory, permissionId }, optionId) =>
+    openCodePermissionReply(
+      endpoint,
+      permissionId,
+      optionId === 'once' || optionId === 'always' ? optionId : 'reject',
+      directory,
+    ).catch((error) => log(`subagent permission reply failed: ${error.message}`))
   const followEvents = (sessionId) => {
     const directory = sessionDirectories.get(sessionId)
     if (!agentEndpoint || !directory || eventStreams.has(directory)) return
     // A stream that ends or never connects is dropped, so the directory's next prompt follows
     // it again.
     const follower = {}
+    const endpoint = agentEndpoint
     follower.stop = watchOpenCodeEvents(
-      agentEndpoint,
+      endpoint,
       directory,
       (event) => {
+        if (event?.type === 'permission.asked')
+          return void askForSubagent(endpoint, directory, event.properties)
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
@@ -1300,6 +1343,11 @@ export function runShim({
   const handle = async (message) => {
     trace('client', message)
     if (restarting) await restarting
+    const asked = message.method === undefined && subagentAsks.get(message.id)
+    if (asked) {
+      subagentAsks.delete(message.id)
+      return void answerSubagent(asked, message.result?.outcome?.optionId)
+    }
     // What the agent would do without asking the conversation is answered here instead.
     const refusal = spec.refuse?.(message)
     if (refusal) return void refusal.forEach(write)
