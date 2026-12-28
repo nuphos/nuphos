@@ -1183,6 +1183,16 @@ describe('reading a channel', () => {
     expect(messages[2]!.replyTo).toContain(`Owner: ${named}`)
   })
 
+  test('a quote of a typed answer keeps the name of the conversation it is sealed for', async () => {
+    const answer = `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:e2e1.1.${'A'.repeat(300)}`
+
+    await say(answer, cardAnswer)
+    await say('why this one?', { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+
+    expect(messages.at(-1)!.replyTo).toContain(`: ${answer}\n`)
+  })
+
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
     await say(`deploy ${'x'.repeat(300)}`)
     const quote = await replyQuote(await channel(), 'm1')

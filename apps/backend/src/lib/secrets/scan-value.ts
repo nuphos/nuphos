@@ -1,4 +1,4 @@
-import { isEnvelope } from '@/lib/identity/encryption'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 
 import { redactTokenShapesSync } from './scan'
 
@@ -45,7 +45,7 @@ export function redactTokenShapesIn<T extends object>(value: T, sealed = false):
   if (redactTokenShapesSync(text) === text) return value
 
   return mapStrings(value, (inner, field) => {
-    if (sealed && isEnvelope(inner)) return inner
+    if (sealed && SEALED_TEXT.test(inner)) return inner
     const name = nameBefore(field)
 
     return redactTokenShapesSync(name + inner).slice(name.length)
