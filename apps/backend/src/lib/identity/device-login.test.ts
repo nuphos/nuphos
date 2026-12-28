@@ -355,10 +355,12 @@ describe('what each token kind may call', () => {
     expect(cliTokenDenied(personal, 'DELETE', '/auth/cli-tokens/abc')).toBeNull()
   })
 
-  test('no CLI token sees or ends sign-in sessions', () => {
+  test('no CLI token sees or ends sign-in sessions or connected AI tools', () => {
     for (const token of [personal, agent]) {
       expect(cliTokenDenied(token, 'GET', '/auth/sessions')).not.toBeNull()
       expect(cliTokenDenied(token, 'DELETE', '/auth/sessions/current')).not.toBeNull()
+      expect(cliTokenDenied(token, 'GET', '/auth/mcp-connections')).not.toBeNull()
+      expect(cliTokenDenied(token, 'DELETE', '/auth/mcp-connections/mcp_1')).not.toBeNull()
     }
   })
 
@@ -391,6 +393,11 @@ describe('what each token kind may call', () => {
       ['PUT', '/agent/devices/d1/share'],
       ['POST', `/teams/${TEAM}/computers/d1/app-update`],
       ['PUT', `/teams/${TEAM}/agent-runtime`],
+      ['PUT', `/teams/${TEAM}/agent-memory`],
+      ['GET', '/agent/memories'],
+      ['GET', '/agent/memories/m1'],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/team`],
+      ['PUT', `/teams/${TEAM}/instructions/scopes/personal`],
       ['POST', `/teams/${TEAM}/agent-runtimes`],
       ['POST', `/teams/${TEAM}/agent-runtimes/external`],
       ['POST', `/teams/${TEAM}/agent-runtimes/pair`],

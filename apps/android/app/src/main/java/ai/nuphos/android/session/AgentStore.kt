@@ -115,7 +115,9 @@ class AgentStore(
 
     private val refreshRequests = HistoryRefresh()
     val isRefreshing get() = refreshRequests.running
-    private var isReloading = false
+    /** A newer [reload] drops what [loadMore] has in flight, so the list has to be able to see both. */
+    var isReloading by mutableStateOf(false)
+        private set
 
     /** Work belongs to the store, rather than to the current composition. */
     fun refresh() {
@@ -499,7 +501,7 @@ class AgentStore(
         }
     }
 
-    /** The viewer's own Bots that may join a group chat: only a Bot's owner may add it. */
+    /** The viewer's own Bots that may join a group chat; a teammate's public ones come from the team directory. */
     val addableBots: List<AgentConversation> get() = bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null }
 
     /**
@@ -1111,7 +1113,8 @@ class AgentStore(
 
     /** For work that has to finish even when the page that started it is gone. */
     val workScope: CoroutineScope get() = storeScope
-    private var loadGeneration = 0
+    var loadGeneration by mutableStateOf(0)
+        private set
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
     private val sessions = mutableMapOf<SessionKey, ChatSession>()
@@ -1371,7 +1374,8 @@ class AgentStore(
         }
     }
 
-    suspend fun loadMore() = loadMore(allowDuringRefresh = false)
+    /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
+    suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam

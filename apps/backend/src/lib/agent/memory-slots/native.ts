@@ -14,7 +14,11 @@ import {
   listMemoryItems,
   restoreMemoryItem,
 } from '../memory-native/records-api'
-import { createMemoryRecord, setupTeamMemoryIndexes } from '../memory-native/store'
+import {
+  createMemoryRecord,
+  eraseMemoryRecords,
+  setupTeamMemoryIndexes,
+} from '../memory-native/store'
 import { createTeamMemoryTools } from '../memory-native/tools'
 
 import { MEMORY_SPI_VERSION } from './types'
@@ -158,21 +162,32 @@ export const nativeMemoryProvider: MemoryProvider = {
 
   records: {
     importFacts: async ({ userId, teamId, conversationId, facts }) => {
-      for (const text of facts) {
-        const result = await createMemoryRecord({
-          scope: 'personal',
-          ownerUserId: userId,
-          teamId,
-          type: 'fact',
-          text,
-          source: 'save_memory',
-          conversationId,
-          restrictedToSessionId: conversationId,
-        })
+      const added: string[] = []
 
-        if (!result.ok) throw new Error('Could not import a memory')
+      try {
+        for (const text of facts) {
+          const result = await createMemoryRecord({
+            scope: 'personal',
+            ownerUserId: userId,
+            teamId,
+            type: 'fact',
+            text,
+            source: 'save_memory',
+            conversationId,
+            restrictedToSessionId: conversationId,
+          })
+
+          if (!result.ok) throw new Error('Could not import a memory')
+          if (!result.existing) added.push(result.memoryId)
+        }
+      } catch (error) {
+        await eraseMemoryRecords(userId, added)
+        throw error
       }
+
+      return added
     },
+    removeImportedFacts: eraseMemoryRecords,
     cursorTier: 'strict',
     list: async (input) => {
       const page = await listMemoryItems(input.viewer.userId, {

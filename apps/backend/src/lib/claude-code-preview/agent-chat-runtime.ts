@@ -255,7 +255,8 @@ async function promptTurn(args: {
       openabSessionId: session.openabSessionId,
     }
     const e2e = await e2eTurn(target)
-    const text = redactedPromptUpdates(args.onTextDelta, args.onAgentUpdate, target, Boolean(e2e))
+    const { onTextDelta, onAgentUpdate } = args
+    const text = redactedPromptUpdates(onTextDelta, onAgentUpdate, target, Boolean(e2e), session)
 
     if (args.renewRuntimeEnv)
       renewal = renewTurnCredentials({
@@ -293,8 +294,6 @@ async function promptTurn(args: {
   } finally {
     renewal?.stop()
     args.signal.removeEventListener('abort', onAbort)
-    if (session.activeTurn === activeTurn) {
-      session.activeTurn = undefined
-    }
+    if (session.activeTurn === activeTurn) session.activeTurn = undefined
   }
 }

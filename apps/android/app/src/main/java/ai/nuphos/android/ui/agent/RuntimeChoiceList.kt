@@ -110,16 +110,16 @@ internal fun resourceMeterPercent(value: Double) = value.coerceIn(0.0, 100.0)
 @Composable
 internal fun RuntimeResourceMeter(title: String, value: Double, modifier: Modifier) {
     val percent = resourceMeterPercent(value)
-    val tint = if (percent >= 95) MaterialTheme.colorScheme.error else if (percent >= 80) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val tint = usageTint(percent)
     val rounded = kotlin.math.round(percent).toInt()
     val usage = stringResource(R.string.agent_meter_usage, title)
     val used = stringResource(R.string.agent_percent_used, rounded)
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = usage; stateDescription = used }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.agent_percent, rounded), style = MaterialTheme.typography.bodySmall, color = if (percent >= 80) tint else MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.agent_percent, rounded), style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurface)
         }
-        ContinuousUsageBar(progress = (percent / 100).toFloat(), modifier = Modifier.height(3.dp), color = tint,
+        ContinuousUsageBar(progress = (percent / 100).toFloat(), modifier = Modifier.height(3.dp), color = tint ?: MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.outlineVariant)
     }
 }

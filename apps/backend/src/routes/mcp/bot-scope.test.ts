@@ -125,17 +125,19 @@ describe('nuphos_ask', () => {
     expect(calls).toHaveLength(0)
   })
 
-  test('answers a question but not a credential ask or a tool approval', async () => {
-    conversations.mine!.inputRequests = [
-      { id: 'q', category: 'preference' },
-      { id: 'c', category: 'credential' },
-    ] as never
+  test('answers a preference question and nothing else', async () => {
+    const others = ['approval', 'risk_tradeoff', 'integration', 'computer', 'credential']
+
+    conversations.mine!.inputRequests = ['preference', ...others].map((category) => ({
+      id: category,
+      category,
+    })) as never
     const ask = (requestId: string) =>
       call('nuphos_ask', { prompt: 'yes', session_id: 'mine', request_id: requestId })
 
-    expect((await ask('q')).isError).toBeUndefined()
-    expect((await ask('c')).isError).toBe(true)
-    expect((await ask('tool-approval')).isError).toBe(true)
+    expect((await ask('preference')).isError).toBeUndefined()
+    for (const id of [...others, 'tool-approval']) expect((await ask(id)).isError).toBe(true)
+    expect(calls).toHaveLength(1)
   })
 })
 

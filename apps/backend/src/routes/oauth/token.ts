@@ -1,9 +1,11 @@
-import { getNuphosUserForCredential } from '@/lib/identity'
+import { openConnection, renewConnection } from '@/lib/oauth/connections'
 import {
-  authCodeIssuedAt,
+  authCodeApprovedAt,
   consumeAuthCode,
   consumeRefreshToken,
+  getGrantUser,
   issueRefreshToken,
+  refreshTokenApprovedAt,
   refreshTokenIssuedAt,
 } from '@/lib/oauth/store'
 import {
@@ -91,24 +93,40 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
         return tokenError(c, 'invalid_grant', 'PKCE verification failed')
       }
       // Like a session, a grant ends with its account: deleted, or signed out
-      // everywhere (a password or two-factor reset) since it was issued.
-      if (!(await getNuphosUserForCredential(record.userId, authCodeIssuedAt(record)))) {
+      // everywhere (a password or two-factor reset) since it was approved.
+      const approvedAt = authCodeApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
+        return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
+      }
+      const grantId = await openConnection({
+        userId: record.userId,
+        clientId: record.clientId,
+        redirectUri: record.redirectUri,
+        approvedAt,
+      })
+
+      if (!grantId) {
         return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
       }
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
+        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       const refreshToken = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
+        grantId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({
@@ -131,24 +149,39 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
 
       if (!record) return tokenError(c, 'invalid_grant', 'Refresh token is invalid or expired')
       if (record.clientId !== clientId) return tokenError(c, 'invalid_grant', 'client_id mismatch')
-      if (!(await getNuphosUserForCredential(record.userId, refreshTokenIssuedAt(record)))) {
+      const approvedAt = refreshTokenApprovedAt(record)
+
+      if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
       }
+      const grantId = await renewConnection({
+        userId: record.userId,
+        clientId: record.clientId,
+        grantId: record.grantId,
+        issuedAt: refreshTokenIssuedAt(record),
+      })
+
+      // Disconnected, even if only after this request spent the token.
+      if (!grantId) return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
+        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
+        approvedAt,
         ttlSec: ACCESS_TOKEN_TTL_SEC,
       })
       // Rotate: issue a fresh refresh token, invalidating the consumed one.
       const rotated = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
+        grantId,
         scope: record.scope,
         resource: record.resource,
+        approvedAt,
       })
 
       return c.json({

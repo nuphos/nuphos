@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
+import { NOT_YOU, notify } from '@/lib/identity/mfa-notify'
 import { users } from '@/lib/identity/shared'
 import {
   generateAuthenticationOptions,
@@ -94,7 +95,7 @@ export async function passkeyRegistrationOptions(userId: string) {
 }
 
 export async function addPasskey(userId: string, response: unknown, name: unknown) {
-  const { passkeyChallenge } = await account(userId)
+  const { email, passkeyChallenge } = await account(userId)
 
   if (!passkeyChallenge || Date.now() - passkeyChallenge.createdAt.getTime() > CHALLENGE_TTL_MS) {
     throw new AppError(400, 'passkey_challenge_expired', 'Start adding the passkey again')
@@ -118,10 +119,23 @@ export async function addPasskey(userId: string, response: unknown, name: unknow
     createdAt: new Date(),
   }
 
-  await users().updateOne(
-    { _id: new ObjectId(userId), 'mfa.passkeys.id': { $ne: passkey.id } },
+  const { modifiedCount } = await users().updateOne(
+    { _id: new ObjectId(userId), mfa: { $exists: true }, 'mfa.passkeys.id': { $ne: passkey.id } },
     { $push: { 'mfa.passkeys': passkey }, $unset: { passkeyChallenge: '' } },
   )
+
+  if (modifiedCount) {
+    void notify(
+      email,
+      'Passkey added',
+      'A passkey was added to your Nuphos account.',
+      NOT_YOU.passkey,
+    )
+  } else {
+    // Nothing written: the passkey is already stored, or two-factor was turned
+    // off meanwhile, which this refuses.
+    await account(userId)
+  }
 
   return publicPasskeys([passkey])[0]
 }

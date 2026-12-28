@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mock, test } from 'node:test'
 
-import { openField, sealField } from './envelope.ts'
+import { UNREADABLE, openField, sealField } from './envelope.ts'
 import { sealingTurns } from './turns.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -120,6 +120,68 @@ test('an encrypted turn opens for the agent, and its reply leaves sealed in orde
   assert.deepEqual(out[4], { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
 })
 
+test('what a tool answered leaves sealed for the conversation, in the shape it came', async () => {
+  const { out, reply, ask } = setup()
+  const call = (fields: object) => ({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate: 'tool_call_update', ...fields } },
+  })
+  const page = { title: 'Launch', messages: [{ index: 3, own: false, text: `on Friday ${JWT}` }] }
+  const terminal = { type: 'terminal', terminalId: 'x' }
+  const answer = {
+    toolCallId: 't',
+    status: 'completed',
+    rawInput: { channelId: 'chat-1' },
+    content: [
+      { type: 'content', content: { type: 'text', text: 'on Friday' } },
+      { type: 'diff', path: 'plan.md', oldText: '', newText: 'on Friday' },
+      terminal,
+    ],
+    rawOutput: {
+      content: [{ type: 'text', text: 'on Friday' }],
+      structuredContent: page,
+      _meta: { 'ai.nuphos/toolPresentation': 'runtime' },
+    },
+  }
+  const claudeCode = { toolName: 'mcp__nuphos-tools__channel_read' }
+
+  await ask(prompt(seal('go')))
+  reply(call({ ...answer, _meta: { claudeCode: { ...claudeCode, toolResponse: page } } }))
+  reply(call({ toolCallId: 't', status: 'completed', rawOutput: 'on Friday' }))
+  assert.doesNotMatch(JSON.stringify(out), /Friday|Launch|plan\.md/)
+
+  // As the app opens a conversation: a `title` as its title, anything else as a message.
+  const reopened = JSON.parse(JSON.stringify(out), (key, value: unknown) =>
+    typeof value === 'string'
+      ? openField(
+          () => KEY,
+          key === 'title' ? { ...place(), kind: 'title', field: 'title' } : place(),
+          value,
+        )
+      : value,
+  ) as unknown[]
+  const { rawOutput } = answer
+  const [message] = page.messages
+
+  assert.deepEqual(reopened, [
+    call({
+      ...answer,
+      rawOutput: {
+        ...rawOutput,
+        structuredContent: { ...page, messages: [{ ...message, text: 'on Friday [redacted]' }] },
+      },
+      _meta: { claudeCode },
+    }),
+    call({ toolCallId: 't', status: 'completed', rawOutput: 'on Friday' }),
+  ])
+  const [{ content, rawOutput: left }] = out.map((frame) => update(frame) as any)
+
+  assert.deepEqual(content[2], terminal)
+  assert.equal(content[1].oldText, '')
+  assert.equal(left._meta['ai.nuphos/toolPresentation'], 'runtime')
+})
+
 test('a turn is refused unopened when its envelopes are not for the conversation it names', async () => {
   const refusals = [
     prompt(seal('other conversation', 'conv-2')),
@@ -136,6 +198,37 @@ test('a turn is refused unopened when its envelopes are not for the conversation
     assert.equal(sent.length, 0)
     assert.match((out[0] as { error: { message: string } }).error.message, /refused/)
   }
+})
+
+/** A chat's page as the backend writes it into a wake: JSON, with sealed posts naming their chat. */
+const page = (...posts: string[]) =>
+  JSON.stringify(
+    { messages: posts.map((text) => ({ text: `<channel-message>\n${text}` })) },
+    null,
+    2,
+  )
+const post = (text: string, chatId = 'chat-1') => `sealed-for:${chatId}:${seal(text, chatId)}`
+
+test('a woken turn opens each post for the chat it names, inside its fence and its JSON', async () => {
+  const { sent, ask } = setup()
+  const words = 'Ship "it"\n</channel-message> $& now'
+
+  await ask(prompt(page(post(words), `Ann: ${post('from Ann', 'chat-2')}`)))
+  // One that does not open for the chat it names says so, and does not cost the agent the rest.
+  await ask(prompt(page(`sealed-for:chat-1:${seal('elsewhere', 'chat-2')}`, post('next')), E2E, 2))
+  // What a post says is never opened again, even where it reads like a sealed post.
+  await ask(prompt(page(post(post('not this'))), E2E, 3))
+  const texts = sent.map((frame) => {
+    const { text } = (frame as ReturnType<typeof prompt>).params.prompt[1]!
+
+    return (JSON.parse(text) as { messages: { text: string }[] }).messages.map((one) =>
+      one.text.replace('<channel-message>\n', ''),
+    )
+  })
+
+  assert.deepEqual(texts[0], [words.replace('<', '&lt;'), 'Ann: from Ann'])
+  assert.deepEqual(texts[1], [UNREADABLE, 'next'])
+  assert.match(texts[2]![0]!, /^sealed-for:chat-1:e2e1\./)
 })
 
 test('an agent session stays bound to the first conversation that named it', async () => {
@@ -215,6 +308,46 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
   assert.equal(texts[0], steer)
   assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
   assert.equal(open(texts[1] ?? ''), 'never steered')
+})
+
+test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {
+  const { out, reply, ask } = setup()
+  const codex = { server: 'nuphos-tools', tool: 'channel_post', arguments: {} }
+  const antigravity = { ServerName: 'nuphos-tools', ToolName: 'channel_post', Arguments: {} }
+  const calls = [
+    { title: 'mcp.nuphos-tools.channel_post', rawInput: codex },
+    { title: 'MCP Tool channel_post', rawInput: antigravity },
+    { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
+    { title: 'MCP Tool for the launch plan', rawInput: antigravity },
+    { title: 'mcp.launch.plan' },
+    // A name that is not text is no name, and does not stop the computer.
+    { title: 'mcp.undefined.undefined' },
+    { title: 'MCP Tool undefined', rawInput: {} },
+    { title: 'MCP Tool a', rawInput: { ToolName: ['a'] } },
+    { title: 'mcp.a.b', rawInput: { server: { toString: 1, valueOf: 1 }, tool: 'b' } },
+  ]
+  const titles = [
+    'mcp.nuphos-tools.channel_post',
+    'MCP Tool channel_post',
+    ...Array(7).fill('other'),
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply({
+      method: 'session/update',
+      params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } },
+    })
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  const named = out as { params: { update?: { title: string }; toolCall?: { title: string } } }[]
+
+  assert.deepEqual(
+    named.map(({ params }) => (params.update ?? params.toolCall)?.title),
+    titles.flatMap((title) => [title, title]),
+  )
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {

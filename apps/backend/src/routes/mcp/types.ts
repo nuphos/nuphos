@@ -1,9 +1,10 @@
 import type { AgentClientMeta } from '@/lib/agent/db'
 import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 import type { Principal } from '@/lib/identity/principal'
+import type { McpGrantRef } from '@/lib/oauth/connections'
 import type { AuthVariables } from '@/middleware/auth'
 
-export type McpVariables = AuthVariables & { mcpOauthClientId: string | undefined }
+export type McpVariables = AuthVariables & { mcpGrant: McpGrantRef | undefined }
 
 export type McpCallContext = {
   userId: string

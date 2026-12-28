@@ -68,12 +68,9 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
   }
 }
 
-/** Only an answer to a question: a credential ask and a tool approval widen the Bot and stay with a person. */
-const mayAnswer = (session: AgentConversation | null, requestId: string) => {
-  const request = session?.inputRequests?.find((candidate) => candidate.id === requestId)
-
-  return Boolean(request && request.category !== 'credential')
-}
+/** Only a preference question: every other card, and a tool approval, stays with a person. */
+const mayAnswer = (session: AgentConversation | null, requestId: string) =>
+  session?.inputRequests?.find((candidate) => candidate.id === requestId)?.category === 'preference'
 
 export function botTools(tools: Record<string, ToolHandler>, botSessionId: string) {
   return Object.fromEntries(
@@ -99,9 +96,7 @@ export function botTools(tools: Record<string, ToolHandler>, botSessionId: strin
               'A Bot token starts Tasks on its Bot’s own agent and mode, with no webhook.',
             )
           if (requestId && !mayAnswer(session, requestId))
-            return toolError(
-              'A Bot token answers questions only, not approvals or credential asks.',
-            )
+            return toolError('A Bot token answers preference questions only.')
 
           return tool(!session ? { ...args, parent_session_id: botSessionId } : args)
         },

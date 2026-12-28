@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
+import { OpenAbAcpClient } from '@/lib/claude-code-preview/openab-acp-client'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
@@ -49,11 +50,13 @@ const base = {
 } as AgentConversation
 // The one conversation, if any, that reads as archived.
 let archived: string | null = null
+let archivedBy = 'user'
 let deleted = false
 let runtimeError: Error | null = null
 let boxResuming = false
 let claims = 0
 const runs: Parameters<TurnRunner['runAgentForTrigger']>[0][] = []
+const kept: string[] = []
 
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
@@ -92,6 +95,11 @@ useDb({
   })) as unknown as typeof dbActual.db,
 })
 useAgentDb({
+  appendConversationMessages: async ({ messages }) => {
+    kept.push(...messages.map((message) => message.id))
+
+    return true
+  },
   agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
   getConversationBySessionId: async (id) =>
     deleted && id === 'target'
@@ -99,7 +107,12 @@ useAgentDb({
       : {
           ...base,
           sessionId: id,
-          ...(archived === id ? { archivedAt: new Date() } : {}),
+          ...(archived === id
+            ? {
+                archivedAt: new Date(),
+                archiveLog: [{ archived: true, at: new Date(), source: archivedBy as 'user' }],
+              }
+            : {}),
         },
   getConversationWithMessages: async (id) => ({
     conversation: { ...base, sessionId: id },
@@ -132,6 +145,7 @@ function threadMessage(receivedAt = new Date().toISOString()) {
 
 beforeEach(() => {
   archived = null
+  archivedBy = 'user'
   deleted = false
   runtimeError = null
   boxResuming = false
@@ -139,6 +153,7 @@ beforeEach(() => {
   runs.length = 0
   reopened.length = 0
   waiting.length = 0
+  kept.length = 0
   installTurnRunner({
     claimAgentRunOrEnqueue: async () => {
       claims++
@@ -304,6 +319,7 @@ test('an archived sender is still told, and its notice turn restores it', async 
   })
   await enqueuePendingUserMessage('owner', 'target', threadMessage())
   archived = 'source'
+  archivedBy = 'archive_thread'
 
   await expect(startQueuedTurn('owner', 'target')).rejects.toThrow('Thread run failed')
   await settle()
@@ -439,4 +455,122 @@ test('an answer that can never run reopens the question with one plain line', as
   expect(reopened[0]?.body).toBe(
     '> Your earlier answer did not run: Internal error: something broke while reading the answer\n\nPick one.',
   )
+})
+
+test('a notice whose stream closed before its prompt was sent waits for the computer', async () => {
+  // A computer's stream, which refuses a send once it is closed.
+  const listeners = new Map<string, ((event: object) => void)[]>()
+  let open = true
+  const emit = (type: string) => {
+    for (const listener of listeners.get(type) ?? []) listener({})
+  }
+  const client = await OpenAbAcpClient.connect({
+    url: 'wss://runtime.example/acp',
+    authKey: 'transport-key',
+    socketFactory: (_url, protocols) => {
+      queueMicrotask(() => {
+        emit('open')
+      })
+
+      return {
+        protocol: protocols.at(-1) ?? '',
+        readyState: 1,
+        addEventListener: (type: string, listener: (event: object) => void) => {
+          listeners.set(type, [...(listeners.get(type) ?? []), listener])
+        },
+        removeEventListener: () => {},
+        send: () => {
+          if (!open) throw new Error('Local runtime stream is not open')
+        },
+        close: () => {},
+      }
+    },
+  })
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+    runAgentForTrigger: async () => {
+      // The computer drops after the turn took its connection.
+      open = false
+      emit('close')
+      await client.prompt('session', 'notice', () => {})
+
+      return { status: 'completed' }
+    },
+  })
+
+  const { run } = await startConversationTurn(
+    {
+      userId: 'owner',
+      teamId: 'team',
+      targetSessionId: 'target',
+      messageId: 'notice',
+      locale: 'en',
+    },
+    { ...base, sessionId: 'target' },
+    'Delegated Task finished without a recorded report_task report.',
+    'agent.resource',
+    systemSender({ kind: 'nuphos' }, 'Nuphos', '/teams/team/agent/source'),
+  )
+
+  await run
+
+  const [waits] = await listPendingUserMessages('owner', 'target')
+
+  expect(waits?.id).toBe('notice')
+  expect(waits?.offlineSince).toBeDefined()
+})
+
+const notice = (id: string, sender: Parameters<typeof systemSender>[0]) => ({
+  ...buildPendingUserMessage({
+    renderedText: 'A notice',
+    source: 'agent.resource',
+    actorUserId: 'owner',
+    metadata: systemSender(sender, 'Nuphos'),
+  }),
+  id,
+})
+
+test('a waiting server notice leaves a conversation a person archived at rest', async () => {
+  archived = 'target'
+  await enqueuePendingUserMessage('owner', 'target', notice('unreported', { kind: 'nuphos' }))
+  await enqueuePendingUserMessage(
+    'owner',
+    'target',
+    notice('reminder', { kind: 'nuphos', subkind: 'thread-reminder:source:woke' }),
+  )
+
+  await startQueuedTurn('owner', 'target')
+
+  expect(runs).toHaveLength(0)
+  expect(kept).toEqual(['unreported', 'reminder'])
+  expect(await hasPendingUserMessages('owner', 'target')).toBeFalse()
+})
+
+for (const [name, message] of [
+  ['a person’s card answer', notice('answer', { kind: 'nuphos', subkind: 'decision' })],
+  ['a Trigger run', notice('fire', { kind: 'trigger', triggerId: 'trigger' })],
+  ['an agent’s message', threadMessage()],
+] as const) {
+  test(`${name} still runs in an archived conversation`, async () => {
+    archived = 'target'
+    await enqueuePendingUserMessage('owner', 'target', notice('unreported', { kind: 'nuphos' }))
+    await enqueuePendingUserMessage('owner', 'target', message)
+
+    await startQueuedTurn('owner', 'target')
+
+    expect(runs).toHaveLength(1)
+    expect(kept).toHaveLength(0)
+  })
+}
+
+test('a waiting server notice still runs in a conversation an agent archived', async () => {
+  archived = 'target'
+  archivedBy = 'archive_thread'
+  await enqueuePendingUserMessage('owner', 'target', notice('unreported', { kind: 'nuphos' }))
+
+  await startQueuedTurn('owner', 'target')
+
+  expect(runs).toHaveLength(1)
+  expect(kept).toHaveLength(0)
 })

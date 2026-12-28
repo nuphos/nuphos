@@ -116,6 +116,48 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(log.contains("PATCH"), log)
     }
 
+    /// The Bot changed elsewhere while the sheet was open: renaming it must not write the old
+    /// instructions back (#8438).
+    func testRenamingKeepsInstructionsChangedElsewhere() throws {
+        let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
+        let fixture = URL.temporaryDirectory.appending(path: "edit-bot-live-\(UUID()).json")
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: sent)
+            try? FileManager.default.removeItem(at: fixture)
+        }
+        func setInstructions(_ text: String, in responses: inout [String: Any]) throws {
+            var listing = try XCTUnwrap(responses["GET /agent/conversations"] as? [String: Any])
+            var body = try XCTUnwrap(listing["body"] as? [String: Any])
+            var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
+            rows[1]["instructions"] = text
+            body["conversations"] = rows
+            listing["body"] = body
+            responses["GET /agent/conversations"] = listing
+        }
+        let app = try launch(owner: true, requests: sent, fixtureFile: fixture, responses: { responses in
+            try setInstructions("Old text.", in: &responses)
+            responses["PATCH /agent/conversations/bot-plain/title"] = ["status": 200, "body": [:]]
+            responses["PATCH /agent/conversations/bot-plain/instructions"] = ["status": 200, "body": ["instructions": "Old text."]]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let name = app.textFields["edit-bot-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textViews["edit-bot-instructions"].value as? String, "Old text.")
+        var changed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        try setInstructions("Newer text written elsewhere.", in: &changed)
+        try JSONSerialization.data(withJSONObject: changed).write(to: fixture, options: .atomic)
+        // Nothing on screen shows the next read of the Bots; the app makes one every few seconds.
+        sleep(10)
+        name.tap()
+        name.typeText(" v2")
+        app.buttons["Save"].tap()
+        XCTAssertFalse(name.waitForExistence(timeout: 5), "The sheet stayed open after saving")
+        let log = try String(contentsOf: sent, encoding: .utf8).replacingOccurrences(of: "\\/", with: "/")
+        XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/title"), log)
+        XCTAssertFalse(log.contains("PATCH /agent/conversations/bot-plain/instructions"), log)
+    }
+
     private func quota(used: Int, provider: String = "claude-code", label: String = "5-hour") -> (inout [String: Any]) -> Void {
         { responses in
             let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
@@ -128,9 +170,9 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// One usage bar reads the same as the picker's: amber from 80% used, spent at 100%.
-    func testUsageBarShowsAmberAndSpentStates() throws {
-        for (used, text, name) in [(85, "15% left", "amber"), (100, "Limit reached", "spent")] {
+    /// One usage bar reads the same as the picker's: amber from 80% used, red from 95%, spent at 100%.
+    func testUsageBarShowsAmberRedAndSpentStates() throws {
+        for (used, text, name) in [(85, "15% left", "amber"), (96, "4% left", "red"), (100, "Limit reached", "spent")] {
             let app = try launch(owner: true, responses: quota(used: used))
             openDetails(app)
             let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch

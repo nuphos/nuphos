@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -91,4 +93,11 @@ internal fun GroupedHeader(text: String, modifier: Modifier = Modifier, @Drawabl
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(13.dp), tint = NuphosTheme.colors.textTertiary)
         Text(text, style = IosText.footnote, fontWeight = FontWeight.SemiBold, color = NuphosTheme.colors.textSecondary)
     }
+}
+
+/** A centred note under a card. */
+@Composable
+internal fun GroupedNote(text: String, modifier: Modifier = Modifier) {
+    BasicText(text, modifier.fillMaxWidth().padding(16.dp),
+        style = IosText.footnote.copy(color = NuphosTheme.colors.textTertiary, textAlign = TextAlign.Center))
 }

@@ -45,25 +45,20 @@ export function useBotRuntimeCard(teamId: string, targetId?: string) {
       ? { label: t('Offline'), tone: 'warning' as const }
       : { label: t('Ready'), tone: 'running' as const }
 
+  const name = local
+    ? t('{runtime} on {computer}', {
+        runtime: agentDisplayName({ provider: runtime.provider, label: runtime.label, local }),
+        computer: local.deviceLabel,
+      })
+    : runtime.label
+
   return {
     blocked: false,
     card: (
-      <section className="flex items-center gap-3 rounded-lg border border-line-control p-3 text-sm">
+      <section className="flex items-center gap-3 text-sm">
         <Monitor className="size-4 shrink-0 text-secondary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-tertiary">{t('Runs on')}</p>
-          <p className="truncate font-medium">
-            {local
-              ? t('{runtime} on {computer}', {
-                  runtime: agentDisplayName({
-                    provider: runtime.provider,
-                    label: runtime.label,
-                    local,
-                  }),
-                  computer: local.deviceLabel,
-                })
-              : runtime.label}
-          </p>
+          <p className="truncate">{t('Runs on {runtime}', { runtime: name })}</p>
           {paused && (
             <p className="text-xs text-secondary">{t('Starts when you send the first message')}</p>
           )}
