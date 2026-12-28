@@ -306,10 +306,10 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     const other = (await load(['notes', 'billing'])).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
-    assert.equal(permission(first)['team_crm_*'], 'ask')
-    assert.equal(permission(first)['notes_*'], 'ask')
-    assert.equal(permission(other)['billing_*'], 'ask')
-    assert.equal(permission(other)['team_crm_*'], undefined)
+    assert.equal(permission(first)['team_crm_**'], 'ask')
+    assert.equal(permission(first)['notes_**'], 'ask')
+    assert.equal(permission(other)['billing_**'], 'ask')
+    assert.equal(permission(other)['team_crm_**'], undefined)
     assert.equal(reordered.pid, first.pid)
     assert.notEqual(other.pid, first.pid)
   })

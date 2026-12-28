@@ -31,6 +31,13 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 // decides them, and so does an agent's own `permission`. Each skill name is an OpenCode
 // pattern, and a numeric one sorts before the other skill rules; provider skill names are
 // plain words.
+//
+// A rule read last would also turn the person's `deny` for one of a server's tools into a
+// question. So a server's rule is written under `<server>_**`, the same pattern under a key no
+// config of theirs uses, and a plugin has `orderAskRules` move it once OpenCode has merged its
+// config. Where that plugin does not load, the server's tools still ask.
+const ASK_PLUGIN = new URL('./opencode-ask-plugin.mjs', import.meta.url).href
+
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -60,7 +67,10 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const servers = mcpServers.map((name) => [`${name.replace(/[^\w-]/g, '_')}_*`, 'ask'])
+  const servers = mcpServers
+    .map((name) => `${name.replace(/[^\w-]/g, '_')}_*`)
+    .filter((key) => !(key in RULES))
+    .map((key) => [`${key}*`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = action
@@ -74,7 +84,59 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
     }
     permission.skill = skill
   }
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission }) }
+  const plugin = servers.length ? { plugin: [...(config.plugin ?? []), ASK_PLUGIN] } : {}
+  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, ...plugin, permission }) }
+}
+
+// A rule with every `allow` turned into `ask`. A `deny` stays.
+const asking = (rule) => {
+  if (rule === 'deny') return rule
+  if (typeof rule === 'string') return 'ask'
+  return Object.fromEntries(Object.entries(rule).map(([key, action]) => [key, asking(action)]))
+}
+
+// A `*` rule that lets a tool run or ask.
+const opensEverything = ([key, rule]) => key === '*' && rule !== 'deny' && rule?.['*'] !== 'deny'
+
+/**
+ * Rewrites a merged OpenCode config in place so that the servers' tools ask without loosening
+ * what the person already denies. OpenCode applies the last rule that matches, so each server's
+ * `ask` goes just after their last `*` that does not deny, where their rules for its tools
+ * still follow it; their `allow`s for those tools become `ask`. The built-in `explore` agent
+ * denies `*` in a rule read before the person's, so it is told again to deny the servers' tools.
+ */
+export function orderAskRules(config) {
+  const entries = Object.entries(config.permission ?? {})
+  const prefixes = entries.filter(([key]) => key.endsWith('_**')).map(([key]) => key.slice(0, -2))
+  if (!prefixes.length) return
+  const named = (key) => prefixes.some((prefix) => key.startsWith(prefix))
+  const rules = entries
+    .filter(([key]) => !key.endsWith('_**'))
+    .map(([key, rule]) => [key, named(key) ? asking(rule) : rule])
+  const theirs = rules.filter(([key]) => named(key))
+  for (const prefix of prefixes) {
+    const all = `${prefix}*`
+    const own = rules.findIndex(([key]) => key === all)
+    if (own > rules.findLastIndex(opensEverything)) continue
+    if (own >= 0) rules.splice(own, 1)
+    rules.splice(rules.findLastIndex(opensEverything) + 1, 0, [all, 'ask'])
+  }
+  config.permission = Object.fromEntries(rules)
+  if ('*' in config.permission) return
+  const explore = config.agent?.explore
+  const set = Object.entries(explore?.permission ?? {}).map(([key, rule]) => [
+    key,
+    named(key) ? asking(rule) : rule,
+  ])
+  const denied = Object.fromEntries([
+    ...prefixes.map((prefix) => [`${prefix}*`, 'deny']),
+    ...theirs,
+  ])
+  for (const [key] of set) delete denied[key]
+  config.agent = {
+    ...config.agent,
+    explore: { ...explore, permission: { ...denied, ...Object.fromEntries(set) } },
+  }
 }
 
 export function openCodeStatusRefusal(status, sessionId) {
