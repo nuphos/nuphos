@@ -184,6 +184,19 @@ test('a sign-in that ran out of time says so, and a plain failure keeps the gene
   )
 })
 
+test('a CodeBuddy sign-in that never got a page points at the network, not at an approval', () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'CodeBuddy advice.',
+  )
+
+  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page' })}\n`)
+  expect(messages).toEqual([
+    "CodeBuddy did not give a sign-in link. Check that this runtime's computer can reach copilot.tencent.com (WeChat) or codebuddy.ai (Google / GitHub), then start again.",
+  ])
+})
+
 test('a reason this backend does not know shows the provider own advice, not another provider', () => {
   const messages: string[] = []
   const read = loginFrameReader(
