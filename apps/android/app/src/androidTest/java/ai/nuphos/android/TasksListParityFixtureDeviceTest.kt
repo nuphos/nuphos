@@ -446,4 +446,27 @@ class TasksListParityFixtureDeviceTest {
         compose.waitUntil(8_000) { next.isCompleted }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("conversation-row:task-page-2").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    @Test fun aCancelledCallerDoesNotDropTheNextPage() {
+        onlyBotThreads = false
+        pagedBotFirstPage = true
+        failPage2 = false
+        requestedCursors.clear()
+        val release = CountDownLatch(1)
+        holdPage2 = release
+        compose.runOnIdle {
+            agent = AgentStore(token, app)
+            agent.acceptMemberships(listOf(team), team.id)
+        }
+        val first = compose.runOnIdle { MainScope().launch { agent.reload() } }
+        compose.waitUntil(8_000) { first.isCompleted }
+
+        // The list's effect restarts while page 2 is in flight, which cancels its call.
+        val caller = compose.runOnIdle { MainScope().launch { agent.loadMore() } }
+        compose.waitUntil(8_000) { "page-2" in requestedCursors }
+        compose.runOnIdle { caller.cancel() }
+        release.countDown()
+
+        compose.waitUntil(8_000) { agent.conversations.any { it.sessionId == "task-page-2" } }
+    }
 }
