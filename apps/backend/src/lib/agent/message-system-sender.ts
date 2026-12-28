@@ -9,6 +9,7 @@ export type SystemSenderOrigin =
   | { kind: 'trigger'; triggerId: string }
   | { kind: 'channel'; channelId: string }
   | { kind: 'slack-channel'; channelId: string }
+  | { kind: 'board'; boardId: string }
   | { kind: 'nuphos'; subkind?: string }
 
 /** Result of parsing a stored system `sender.id`; unrecognized prefixes become `unknown`. */
@@ -31,6 +32,8 @@ export function systemSenderId(origin: SystemSenderOrigin): string {
       return `channel:${origin.channelId}`
     case 'slack-channel':
       return `slack-channel:${origin.channelId}`
+    case 'board':
+      return `board:${origin.boardId}`
     case 'nuphos':
       return origin.subkind ? `nuphos:${origin.subkind}` : 'nuphos'
   }
@@ -72,6 +75,10 @@ export function parseSystemSenderOrigin(senderId: string): ParsedSystemSenderOri
   const slackChannelId = afterPrefix(senderId, 'slack-channel:')
 
   if (slackChannelId) return { kind: 'slack-channel', channelId: slackChannelId }
+
+  const boardId = afterPrefix(senderId, 'board:')
+
+  if (boardId) return { kind: 'board', boardId }
 
   return { kind: 'unknown', id: senderId }
 }

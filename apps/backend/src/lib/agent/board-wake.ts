@@ -137,7 +137,11 @@ export async function confirmBoardWake(scope: Scope, input: BoardWakeInput, serv
   }
 
   try {
-    const sender = systemSender(`board:${board_}`, board.title, `/teams/${teamId}/boards/${board_}`)
+    const sender = systemSender(
+      { kind: 'board', boardId: board_ },
+      board.title,
+      `/teams/${teamId}/boards/${board_}`,
+    )
     const text = wakeText(board_, action, itemIds)
     const { run } = await services.deliver(bot, teamId, _id, text, sender)
 

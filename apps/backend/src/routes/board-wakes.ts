@@ -5,6 +5,7 @@ import { confirmBoardWake, getBoardWake, getBoardWakeTarget } from '@/lib/agent/
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
@@ -34,16 +35,23 @@ function wakeScope(c: Context<{ Variables: TeamAuthVariables }>) {
   }
 }
 
-export const boardWakesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/boards/:boardId/wake',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-boardWakesRoutes.get('/', edit, async (c) => c.json(await getBoardWakeTarget(wakeScope(c))))
+router.handle('teams.boards.wake.list', edit, async (c) =>
+  c.json(await getBoardWakeTarget(wakeScope(c))),
+)
 
-boardWakesRoutes.post('/', edit, zv('json', wakeInput), async (c) => {
+router.handle('teams.boards.wake.create', edit, zv('json', wakeInput), async (c) => {
   const receipt = await confirmBoardWake(wakeScope(c), c.req.valid('json'))
 
   return c.json(receipt, receipt.status === 'queued' ? 202 : 200)
 })
 
-boardWakesRoutes.get('/:requestId', edit, zv('param', z.object({ requestId })), async (c) =>
+router.handle('teams.boards.wake.get', edit, zv('param', z.object({ requestId })), async (c) =>
   c.json(await getBoardWake(wakeScope(c), c.req.valid('param').requestId)),
 )
+
+export const boardWakesRoutes = router.mount()
