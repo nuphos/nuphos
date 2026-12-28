@@ -162,3 +162,41 @@ test('a storage server that never answers fails the request', async () => {
     silent.close()
   }
 }, 10_000)
+
+test('a conditional write answered late is not retried into a false conflict', async () => {
+  let etag = 'etag-1'
+  let puts = 0
+  // Applies the write at once, then takes longer than the read limit to say so.
+  const slow = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      puts += 1
+      if (request.headers.get('if-match') !== `"${etag}"`) {
+        return new Response('<Error><Code>PreconditionFailed</Code></Error>', { status: 412 })
+      }
+      etag = 'etag-2'
+      await Bun.sleep(6_000)
+
+      return new Response('', { headers: { ETag: `"${etag}"` } })
+    },
+  })
+
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(slow.port ?? 0)}`,
+    })
+    const written = SkillsS3Client.fromConfig().putObject(
+      'teams/t/skills/x/SKILL.md',
+      Buffer.from('new'),
+      null,
+      { ifMatch: 'etag-1' },
+    )
+
+    expect(await written).toBe('etag-2')
+    expect(puts).toBe(1)
+  } finally {
+    await slow.stop(true)
+  }
+}, 30_000)
