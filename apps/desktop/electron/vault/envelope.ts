@@ -44,7 +44,7 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
  * post in an agent's page follows the chat it is sealed for (the backend's `sealedFor`).
  */
 export const SEALED =
-  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
+  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,}?(?!(?!e2e1\.)[\w-]))+)/g
 
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)

@@ -51,7 +51,7 @@ export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
  * that belongs to another conversation than the text around it follows that one's name.
  */
 export const ENVELOPE_RUNS =
-  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
+  /(?:sealed-for:[\w-]+:|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,}?(?!(?!e2e1\.)[\w-]))+)/g
 
 /**
  * `text` with its envelopes named as sealed for `conversationId`, for an agent that reads them

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { outOfUsageUntilReset, refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
+import { cutUnsealed, sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
@@ -268,7 +269,7 @@ export async function reportUndelivered(
         (data.teamId && sender.teamId !== data.teamId)
       )
         continue
-      const excerpt = message.renderedText.slice(0, 200)
+      const excerpt = sealedFor(data.targetSessionId, cutUnsealed(message.renderedText, 200))
       const notice = `Your message to thread ${data.targetSessionId} ${reason} It began: "${excerpt}". Check that thread before resending anything, since work may be partly done. If its agent is unavailable, move it to a running agent (update_task runtimeId) first.`
       // Not awaited: this turn still holds its own target, and the sender may be busy.
       const { run } = await startConversationTurn(
