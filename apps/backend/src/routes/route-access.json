@@ -699,6 +699,7 @@
   "GET /teams/:teamId/volcengine-accounts/oidc-info": "member",
   "GET /teams/:teamId/webhooks": "admin",
   "GET /teams/:teamId/zeabur-providers": "member",
+  "GET /teams/:teamId/zeabur-providers/:zeaburId/access": "member",
   "GET /teams/:teamId/zeabur-providers/:zeaburId/credentials": "editor",
   "GET /teams/:teamId/zeabur-providers/:zeaburId/projects": "editor",
   "GET /teams/:teamId/zeabur-providers/:zeaburId/servers": "editor",
@@ -1052,6 +1053,7 @@
   "PUT /slack/user-mappings": "user",
   "PUT /slack/user-mappings/self": "user",
   "PUT /teams/:teamId/agent-memory": "admin",
+  "PUT /teams/:teamId/instructions/scopes/:scope": "member",
   "PUT /teams/:teamId/agent-runtime": "admin",
   "PUT /teams/:teamId/aliyun-accounts/:accountId/access": "member",
   "PUT /teams/:teamId/allowed-email-domains": "admin",
@@ -1130,6 +1132,7 @@
   "PUT /teams/:teamId/vault/team-key/recovery": "admin",
   "PUT /teams/:teamId/vercel-integrations/:integrationId/access": "member",
   "PUT /teams/:teamId/volcengine-accounts/:accountId/access": "member",
+  "PUT /teams/:teamId/zeabur-providers/:zeaburId/access": "member",
   "PUT /vault/devices/:id/computer": "user",
   "PUT /vault/items/:name": "user",
   "PUT /whatsapp": "user"

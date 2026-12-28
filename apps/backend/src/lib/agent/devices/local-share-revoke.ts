@@ -1,19 +1,19 @@
 import { getTeamMembers, getTeamsByIds } from '@/lib/identity'
 
 import { endSignInsOnLeave } from './agent-sign-ins'
-import { revokeBoxStreams, revokeTeamBoxStreams } from './box-access'
 import { dropFromTeamGrants, transferTeamComputers } from './device-grants'
-import { dropOwnerTeamGrants } from './owner-grants'
 import { dropDeviceShareTrusts, dropMemberShareTrusts } from './local-share-trust'
-import { listDevicesGrantedInTeam } from './store'
+import { dropOwnerTeamGrants } from './owner-grants'
+import { revokeComputerUse } from './revoked-turns'
+import { listDevicesGrantedInTeam, listTeamBoxes } from './store'
 
 import type { DeviceAccessChanger } from './access-audit'
 import type { AgentDevice } from './store'
 
 export type MemberRevocationDeps = {
-  revokeTeamBoxStreams: typeof revokeTeamBoxStreams
+  revokeTeamBoxStreams: (teamId: string, actorId: string) => Promise<void>
   listGranted: (teamId: string) => Promise<AgentDevice[]>
-  revokeStreams: typeof revokeBoxStreams
+  revokeStreams: typeof revokeComputerUse
   dropFromGrants: typeof dropFromTeamGrants
   dropOwnerGrants: typeof dropOwnerTeamGrants
   transferComputers: typeof transferTeamComputers
@@ -23,9 +23,11 @@ export type MemberRevocationDeps = {
   memberIds: (teamId: string) => Promise<string[]>
 }
 const memberRevocationDeps: MemberRevocationDeps = {
-  revokeTeamBoxStreams,
+  // For a person who left the team or lost a role: every Box of that team.
+  revokeTeamBoxStreams: async (teamId, actorId) =>
+    revokeComputerUse(await listTeamBoxes(teamId).catch(() => []), [actorId], teamId),
   listGranted: (teamId) => listDevicesGrantedInTeam(teamId),
-  revokeStreams: revokeBoxStreams,
+  revokeStreams: revokeComputerUse,
   dropFromGrants: dropFromTeamGrants,
   dropOwnerGrants: dropOwnerTeamGrants,
   transferComputers: transferTeamComputers,

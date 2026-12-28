@@ -9,12 +9,15 @@ export const BUNDLE_LIMITS = {
   ratio: 100,
 } as const
 
+/** What one Bot may carry. Its instructions and prompts are counted with file paths filled in. */
+export const BOT_LIMITS = { instructionChars: 8000 } as const
+
 const key = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(64)
 const name = z.string().trim().min(1).max(120)
-const instruction = z.string().max(8000)
+const instruction = z.string().max(BOT_LIMITS.instructionChars)
 const memory = z.string().trim().min(1).max(500)
 
 export function bundlePath(path: string): boolean {
@@ -163,6 +166,13 @@ export const botBundleSchema = z
             .max(64),
         })
         .strict(),
+      // A Bot exported by its owner from Nuphos.
+      z
+        .object({
+          application: z.literal('nuphos-bot'),
+          exportedAt: z.string().datetime({ offset: true }),
+        })
+        .strict(),
     ]),
     requirements: z
       .array(
@@ -198,6 +208,18 @@ export const botBundleSchema = z
       }
     } else if (value.requirements) {
       context.addIssue({ code: 'custom', message: 'Requirements are only supported for templates' })
+    }
+    if (value.source.application === 'nuphos-bot') {
+      if (value.bots.length !== 1 || value.chats.length)
+        context.addIssue({
+          code: 'custom',
+          message: 'Bot exports contain exactly one Bot and no chats',
+        })
+      if (value.bots.some((item) => item.memories.length || item.files.length || item.greeting))
+        context.addIssue({
+          code: 'custom',
+          message: 'Bot exports cannot contain memories, working files or a greeting',
+        })
     }
     const unique = (keys: string[], label: string) => {
       if (new Set(keys).size !== keys.length)
@@ -240,5 +262,14 @@ export const botBundleSchema = z
   })
 
 export type BotBundle = z.infer<typeof botBundleSchema>
+
+/**
+ * Imported schedules start disabled. Only a Grok Bot export may start them, and only when
+ * the importer also asks for it; a new source stays disabled unless it is added here.
+ */
+export function mayEnableSchedules(manifest: BotBundle): boolean {
+  return manifest.source.application === 'grok-bot'
+}
+
 export type ImportedBot = BotBundle['bots'][number]
 export type ImportedChat = BotBundle['chats'][number]
