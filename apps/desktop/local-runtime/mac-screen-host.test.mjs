@@ -366,6 +366,115 @@ test(
   },
 )
 
+/**
+ * ScreenCaptureKit's stream and the host's Encoder, in place of the system's. `deliver` captures one frame, on the
+ * capture queue. The encoder behaves as VideoToolbox was seen to: one encode at a time, which returns only once its
+ * frame's callback, on another thread, has. Another frame is captured while the second is being encoded.
+ */
+const FAKE_CAPTURE = `
+struct SCDisplay { let displayID = CGMainDisplayID(), width = 320, height = 200 }
+struct SCContentFilter {
+    init(display: SCDisplay, excludingWindows: [SCWindow]) {}
+    init(desktopIndependentWindow: SCWindow) {}
+}
+nonisolated(unsafe) var capture: SCStream!
+nonisolated final class SCStream: @unchecked Sendable {
+    var viewer: Viewer!, queue: DispatchQueue!, stopped = false
+    init(filter: SCContentFilter, configuration: SCStreamConfiguration, delegate: SCStreamDelegate?) {}
+    func addStreamOutput(_ output: any SCStreamOutput, type: SCStreamOutputType, sampleHandlerQueue: DispatchQueue?) throws {
+        (viewer, queue) = (output as? Viewer, sampleHandlerQueue)
+    }
+    func startCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { capture = self }
+    func stopCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { stopped = true }
+    func updateConfiguration(_ config: SCStreamConfiguration, completionHandler: @escaping @Sendable ((any Error)?) -> Void) {}
+    func deliver(_ number: Int64) {
+        var image: CVPixelBuffer?, format: CMFormatDescription?, sample: CMSampleBuffer?
+        CVPixelBufferCreate(nil, 320, 200, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, nil, &image)
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image!, formatDescriptionOut: &format)
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(value: number, timescale: 30), decodeTimeStamp: .invalid)
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: image!, formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample)
+        let info = CMSampleBufferGetSampleAttachmentsArray(sample!, createIfNecessary: true) as! [NSMutableDictionary]
+        info[0][SCStreamFrameInfo.status.rawValue] = SCFrameStatus.complete.rawValue
+        queue.sync { viewer.stream(self, didOutputSampleBuffer: sample!, of: .screen) }
+    }
+}
+nonisolated final class Encoder: @unchecked Sendable {
+    static let bitrates = [Int](repeating: 6_000_000, count: 10)
+    private let compression = DispatchQueue(label: "compression"), output = DispatchQueue(label: "output")
+    init(width: Int, height: Int, bitrate: Int) {}
+    func bitrate(_ rate: Int) {}
+    func encode(_ image: CVPixelBuffer, at time: CMTime, keyframe: Bool, done: @escaping @Sendable ([UInt8]?) -> Void) {
+        compression.sync {
+            if time.value == 2 { capture.deliver(3) }
+            let returned = DispatchSemaphore(value: 0)
+            output.async { done([UInt8(time.value)]); returned.signal() }
+            returned.wait()
+        }
+    }
+}
+`
+
+test(
+  'a frame captured while another is being encoded is sent after it, and the capture stops when the viewer leaves',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+    const program = path.join(dir, 'main.swift')
+
+    writeFileSync(
+      program,
+      [
+        'import AppKit',
+        'import CoreMedia',
+        'import ScreenCaptureKit',
+        'let parent: pid_t = 1',
+        ...source
+          .split('\n')
+          .filter((line) =>
+            /^(let fittedLock|nonisolated\(unsafe\) var fittedWindows)/u.test(line),
+          ),
+        FAKE_CAPTURE,
+        source.slice(source.indexOf('// MARK: - Socket'), source.indexOf('// MARK: - Encoder')),
+        source.slice(source.indexOf('// MARK: - Input'), source.indexOf('// MARK: - Display')),
+        'var ends: [Int32] = [0, 0]',
+        'socketpair(AF_UNIX, SOCK_STREAM, 0, &ends)',
+        'var patience = timeval(tv_sec: 5, tv_usec: 0)',
+        'setsockopt(ends[1], SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))',
+        'let viewer = Connection(fd: ends[1])',
+        'let host = Viewer(connection: Connection(fd: ends[0]), display: SCDisplay())',
+        'let ended = DispatchSemaphore(value: 0)',
+        'Thread.detachNewThread { host.run(); ended.signal() }',
+        // A viewer that takes pushed frames: it offers Fence and ContinuousUpdates, then enables them.
+        'viewer.send(Array("RFB 003.008\\n".utf8) + [1, 1] + [2, 0] + be16(2) + be32(-312) + be32(-313))',
+        'guard viewer.read(12 + 2 + 4 + 34 + 1) != nil else { fatalError("no handshake") }',
+        'viewer.send([150, 1] + be32(0) + be32(0))',
+        'usleep(300_000)',
+        // One update and its fence; the encoded frame is its number.
+        'func frame() -> String { viewer.read(4 + 12 + 8 + 1 + 9).map { String($0[24]) } ?? "nothing" }',
+        'capture.deliver(1)',
+        'print(frame())',
+        // The second waits for the answer to the first one's fence, so the thread that reads the viewer encodes it.
+        'capture.deliver(2)',
+        // The slower the link, the longer the third may wait to be pushed: it must not be a busy Mac that stops it.
+        'usleep(300_000)',
+        'viewer.send([248, 0, 0, 0] + be32(0) + [0])',
+        'print(frame())',
+        'print(frame())',
+        // The thread that reads the viewer must be there to see it leave, and clean up.
+        'viewer.close()',
+        'print(ended.wait(timeout: .now() + 5) == .success && capture.stopped ? "capture stopped" : "still capturing")',
+      ].join('\n'),
+    )
+    execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'encodes'), program], {
+      stdio: 'inherit',
+    })
+    assert.deepEqual(
+      execFileSync(path.join(dir, 'encodes'), { encoding: 'utf8' }).trim().split('\n'),
+      ['1', '2', '3', 'capture stopped'],
+    )
+  },
+)
+
 /** One window of the frontmost app at `at`, in place of the Accessibility calls the host makes. */
 const ONE_WINDOW = `
 let parent: pid_t = 1
@@ -436,5 +545,91 @@ test(
       '400x300',
       '900x700',
     ])
+  },
+)
+
+/** ScreenCaptureKit's stream, in place of the system's: it captures nothing, and says it failed when told to or stopped. */
+const FAKE_STREAM = `
+struct SCDisplay { let displayID = CGMainDisplayID(), width = 320, height = 200 }
+struct SCContentFilter {
+    init(display: SCDisplay, excludingWindows: [SCWindow]) {}
+    init(desktopIndependentWindow: SCWindow) {}
+}
+protocol SCStreamDelegate: AnyObject { func stream(_ stream: SCStream, didStopWithError error: any Error) }
+nonisolated(unsafe) var streams: [SCStream] = []
+nonisolated(unsafe) var startError: (any Error)?
+nonisolated final class SCStream: @unchecked Sendable {
+    weak var delegate: SCStreamDelegate?
+    init(filter: SCContentFilter, configuration: SCStreamConfiguration, delegate: SCStreamDelegate?) {
+        self.delegate = delegate
+        streams.append(self)
+    }
+    func addStreamOutput(_ output: any SCStreamOutput, type: SCStreamOutputType, sampleHandlerQueue: DispatchQueue?) throws {}
+    func startCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(startError) }
+    func stopCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { fail(); completionHandler(nil) }
+    func updateConfiguration(_ config: SCStreamConfiguration, completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(nil) }
+    func fail() { delegate?.stream(self, didStopWithError: error(.systemStoppedStream)) }
+}
+func error(_ code: SCStreamError.Code) -> any Error { NSError(domain: SCStreamErrorDomain, code: code.rawValue) }
+`
+
+test(
+  'the screen host closes a connection whose capture failed or was stopped, so its viewer reconnects (#7873)',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+    const program = path.join(dir, 'main.swift')
+
+    writeFileSync(
+      program,
+      [
+        'import AppKit',
+        'import CoreMedia',
+        'import ScreenCaptureKit',
+        'import VideoToolbox',
+        'func fail(_ message: String) -> Never { fatalError(message) }',
+        'let parent: pid_t = 1',
+        ...source
+          .split('\n')
+          .filter((line) =>
+            /^(let fittedLock|nonisolated\(unsafe\) var fittedWindows)/u.test(line),
+          ),
+        FAKE_STREAM,
+        source.slice(source.indexOf('// MARK: - Socket'), source.indexOf('// MARK: - Display')),
+        // A viewer past its handshake: what it sends, then whether the host lets go of it within 2 s.
+        'func watch(_ name: String, sending bytes: [UInt8] = [], then act: () -> Void = {}) {',
+        '    var ends: [Int32] = [0, 0]',
+        '    socketpair(AF_UNIX, SOCK_STREAM, 0, &ends)',
+        '    streams = []',
+        '    let host = Viewer(connection: Connection(fd: ends[0]), display: SCDisplay())',
+        '    let finished = DispatchSemaphore(value: 0)',
+        '    Thread.detachNewThread { host.run(); finished.signal() }',
+        '    let hello = Array("RFB 003.008\\n".utf8) + [1, 1] + bytes',
+        '    write(ends[1], hello, hello.count)',
+        '    usleep(500_000)',
+        '    act()',
+        '    print("\\(name): \\(finished.wait(timeout: .now() + 2) == .success ? "closed" : "open") after \\(streams.count)")',
+        '    close(ends[1])',
+        '}',
+        'watch("running")',
+        'watch("stopped") { streams[0].fail() }',
+        // SetDesktopSize for the whole display starts a second stream: what the first one says no longer matters.
+        'watch("replaced", sending: [251, 0, 0, 0, 0, 0, 0, 0]) { streams[0].fail() }',
+        'startError = error(.failedToStart)',
+        'watch("refused")',
+      ].join('\n'),
+    )
+    execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'capture'), program], {
+      stdio: 'inherit',
+    })
+    assert.deepEqual(
+      execFileSync(path.join(dir, 'capture'), { encoding: 'utf8' }).trim().split('\n'),
+      [
+        'running: open after 1',
+        'stopped: closed after 1',
+        'replaced: open after 2',
+        'refused: closed after 1',
+      ],
+    )
   },
 )

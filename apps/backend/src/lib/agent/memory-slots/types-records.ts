@@ -67,13 +67,18 @@ export type MemoryRecordPage = {
 }
 
 export type RecordsSurface = {
-  /** Import reviewed summaries into a private conversation pool, without promoting them to team facts. */
+  /**
+   * Import reviewed summaries into a private conversation pool, without promoting them to team
+   * facts. Returns the ids of the ones it added; when it fails, it added none.
+   */
   importFacts?(input: {
     userId: string
     teamId: string
     conversationId: string
     facts: string[]
-  }): Promise<void>
+  }): Promise<string[]>
+  /** Take back what `importFacts` added, leaving no trace that would refuse the same facts later. */
+  removeImportedFacts?(userId: string, ids: string[]): Promise<void>
   /** Cursor conformance tier (A5⑦): 'strict' = complete + duplicate-free
    * (native); 'best-effort' = no infinite loops, eventual completeness
    * (page-number vendors, group-scoped walks). Surfaced in the capability

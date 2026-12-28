@@ -62,7 +62,7 @@ qualifies() {
   git merge-base --is-ancestor "$c" origin/main || return 1
   signer="$(gh api "repos/$repo/commits/$c" --jq 'select(.commit.verification.verified) | .committer.login')"
   [[ "$signer" == web-flow ]] || return 1
-  queued="$(gh api "repos/$repo/actions/runs?head_sha=$c&event=merge_group&status=success" \
+  queued="$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$c&event=merge_group&status=success" \
     --jq '[.workflow_runs[] | select(.head_branch | startswith("gh-readonly-queue/main/"))] | length')"
   [[ "$queued" -gt 0 ]]
 }

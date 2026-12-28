@@ -85,7 +85,7 @@ export function SearchResults({
       }
       openChatWithBot(teamId, result.bot.sessionId).then(
         (chatId) => onOpen(chatId, beside),
-        (error: unknown) => toast.apiError(t('Failed to open task'), error),
+        (error: unknown) => toast.apiError(t('Failed to open chat'), error),
       )
     },
     [onChoosePerson, onOpen, query, teamId],

@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { stopTeamTurns } from '@/lib/agent/devices/revoked-turns'
 import { fetchDirectoryTeams, fetchDirectoryUsers } from '@/lib/agent/directory'
 import { AppError } from '@/lib/errors'
 import {
@@ -73,7 +74,7 @@ export function registerAdminDirectoryRoutes(router: AdminRouter) {
 
   router.handle('admin.directory.teams.delete', async (c) => {
     const teamId = c.req.param('id')
-    const result = await deleteTeamForAdmin(teamId)
+    const result = await deleteTeamForAdmin(teamId, stopTeamTurns)
 
     if (result === 'team_not_found') {
       throw new AppError(404, 'not_found', 'Team not found')

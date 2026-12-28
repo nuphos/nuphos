@@ -2,6 +2,7 @@ import type {
   AgentChatDeepLinkPayload,
   AgentChatSkillId,
   AgentChatSkillInstallResult,
+  BoardCreateInput,
   AgentChatSkillStatus,
   AgentChatSkillTarget,
   AgentChatSkillUninstallResult,
@@ -164,7 +165,7 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   designsStamp(teamId: string, designId: string): Promise<{ updatedAt: string }>
   designsGet(teamId: string, designId: string): Promise<Design>
   designsCreate(teamId: string, input: { name?: string; pages?: DesignPage[] }): Promise<Design>
-  boardsCreate(teamId: string, input: { title: string; html: string }): Promise<{ id: string }>
+  boardsCreate(teamId: string, input: BoardCreateInput): Promise<{ id: string; updated?: boolean }>
   designsReplace(
     teamId: string,
     designId: string,

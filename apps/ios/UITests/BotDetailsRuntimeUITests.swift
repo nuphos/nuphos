@@ -170,9 +170,9 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// One usage bar reads the same as the picker's: amber from 80% used, spent at 100%.
-    func testUsageBarShowsAmberAndSpentStates() throws {
-        for (used, text, name) in [(85, "15% left", "amber"), (100, "Limit reached", "spent")] {
+    /// One usage bar reads the same as the picker's: amber from 80% used, red from 95%, spent at 100%.
+    func testUsageBarShowsAmberRedAndSpentStates() throws {
+        for (used, text, name) in [(85, "15% left", "amber"), (96, "4% left", "red"), (100, "Limit reached", "spent")] {
             let app = try launch(owner: true, responses: quota(used: used))
             openDetails(app)
             let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch

@@ -74,7 +74,7 @@ internal object OnboardingAi {
      * Hidden from the list until their sign-in works from a phone. Their renderers, strings and tests stay;
      * removing a provider from this set is all it takes to list it again.
      */
-    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot")
+    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot", "omp")
 
     val providers = NewRuntime.providers - "opencode" - hiddenOnMobile
 
@@ -109,6 +109,7 @@ internal object OnboardingAi {
         "cursor" -> R.string.onboarding_ai_plan_cursor
         "codebuddy" -> R.string.onboarding_ai_plan_codebuddy
         "copilot" -> R.string.onboarding_ai_plan_copilot
+        "omp" -> R.string.onboarding_ai_plan_omp
         else -> R.string.onboarding_ai_plan_minimax
     }
 }

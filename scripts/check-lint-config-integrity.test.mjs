@@ -8,6 +8,7 @@ import {
   auditRule,
   collectRuleImplementations,
   handWrittenBlocks,
+  sampleBlock,
   severityOf,
   visitorKeys,
 } from './check-lint-config-integrity.mjs'
@@ -131,4 +132,17 @@ test('a live rule that resolves to a real severity passes', () => {
     }),
     null,
   )
+})
+
+test('a block is not sampled on the files its ignores leave out', async () => {
+  const eslint = {
+    isPathIgnored: async () => false,
+    calculateConfigForFile: async () => ({}),
+  }
+  const block = { files: ['src/**/*.ts'], ignores: ['**/*.test.ts'] }
+  const files = [...Array.from({ length: 30 }, (_, i) => `src/a${i}.test.ts`), 'src/route.ts']
+
+  const sample = await sampleBlock(eslint, '/repo', files, block, new Map())
+
+  assert.deepEqual(sample, ['/repo/src/route.ts'])
 })

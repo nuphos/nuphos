@@ -69,20 +69,13 @@ export function sampleBucket(nowMs: number): Date {
   )
 }
 
-export async function recordRuntimeMetricSample(
-  sample: Omit<RuntimeMetricSampleDoc, '_id'>,
-): Promise<void> {
-  await runtimeMetricSamples().updateOne(
-    { _id: `${sample.runtimeId}:${String(sample.at.getTime())}` },
-    { $set: sample },
-    { upsert: true },
-  )
-}
-
 /** Where a computer's own reports are kept: one series per computer, whichever agents it runs. */
 export function deviceMetricsRuntimeId(userId: string, deviceId: string): string {
   return localRuntimeId({ userId, deviceId, provider: 'claude-code' })
 }
+
+/** The interval this process last wrote for each computer. */
+const writtenBuckets = new Map<string, number>()
 
 /** Keeps the first report in each sampling interval; the host sends one every few seconds. */
 export function recordDeviceMetricSample(
@@ -93,6 +86,9 @@ export function recordDeviceMetricSample(
 ): void {
   const runtimeId = deviceMetricsRuntimeId(userId, deviceId)
   const at = sampleBucket(nowMs)
+
+  if (writtenBuckets.get(runtimeId) === at.getTime()) return
+  writtenBuckets.set(runtimeId, at.getTime())
   const sample: Omit<RuntimeMetricSampleDoc, '_id'> = {
     runtimeId,
     at,
@@ -112,6 +108,7 @@ export function recordDeviceMetricSample(
       { upsert: true },
     )
     .catch((err: unknown) => {
+      writtenBuckets.delete(runtimeId) // the next report tries again
       logError('agent.local_runtime.metrics_record_failed', err, { device_id: deviceId })
     })
 }
