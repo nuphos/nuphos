@@ -114,6 +114,29 @@ class RefusedSteeringTest {
         }
     }
 
+    @Test fun aMessageTheServerMayHaveCannotBeTakenBack() = runTest {
+        for (unclear in listOf(dropped, failed)) {
+            val chat = busyChat(Server(UNAVAILABLE, unclear, queued))
+            assertTrue(chat.send("Also this")); settle()
+            assertFalse("it may run anyway", chat.canTakeQueued(0))
+            chat.removeQueued(0)
+            assertEquals(listOf("Also this"), chat.queued)
+            assertTrue("Retry settles it", chat.retryQueued()); settle()
+            assertTrue(chat.queued.isEmpty())
+            chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer")
+        }
+    }
+
+    @Test fun aMessageTheQueueRefusesCanBeTakenBack() = runTest {
+        val chat = busyChat(Server(UNAVAILABLE, flow { throw AgentChatApi.Conflict.Other("team_end_to_end_encrypted", "Refused", 409) }))
+        assertTrue(chat.send("Also this")); settle()
+        assertTrue(chat.steeringRetryRequired)
+        assertTrue(chat.canTakeQueued(0))
+        chat.removeQueued(0)
+        assertTrue(chat.queued.isEmpty())
+        chat.disposeForConsent()
+    }
+
     @Test fun aTurnThatStartsTakesTheMessageOnceItIsStored() = runTest {
         val rest = Channel<SseEvent>(Channel.UNLIMITED)
         val server = Server(UNAVAILABLE, early(rest.receiveAsFlow()))

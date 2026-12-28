@@ -234,6 +234,8 @@ class ChatSession(
      * however often it is sent. The rest of [queued] follows it there, so nothing overtakes it.
      */
     private var behindTurn by mutableStateOf<ChatMessage?>(null)
+    /** The id of a [behindTurn] the server may already have: taking it back here would not stop it. */
+    private var unclearBehindTurn by mutableStateOf<String?>(null)
     /** A runtime's refusal of the turn, with the error it was shown as; any later error retires it. */
     private var blockedError by mutableStateOf<Pair<String, AgentChatApi.Conflict.RuntimeBlocked>?>(null)
     /** The runtime refusal [error] shows: the conversation offers Switch runtime, and an ask when it is signed out. */
@@ -737,11 +739,11 @@ class ChatSession(
 
     /** Whether a queued message can still be taken back: the first one may already be on its way into the turn. */
     fun canTakeQueued(index: Int) = permissions.writable && index in queued.indices &&
-        !(index == 0 && (steeringPending || steeringUnconfirmed))
+        !(index == 0 && (steeringPending || steeringUnconfirmed || behindTurn?.let { it.id == unclearBehindTurn } == true))
 
     fun removeQueued(index: Int) {
-        if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
-        if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
+        if (!canTakeQueued(index)) return
+        queued = queued.toMutableList().also { it.removeAt(index) }
         if (index == 0) nextBehindTurn()
         if (queued.isEmpty()) { steeringRetryRequired = false; if (!steeringUnconfirmed) error = null }
     }
@@ -1206,8 +1208,10 @@ class ChatSession(
                 val failure = sendBehindTurn(message)
                 if (!hasAiAccess) return@launch
                 if (failure != null) {
+                    unclearBehindTurn = message.id
                     steeringRetryRequired = true
                     error = failure
+                    if (!isStreaming) scope.launch { reloadFromServer() }
                     return@launch
                 }
                 takenBehindTurn(message.id)
@@ -1221,6 +1225,7 @@ class ChatSession(
                 if (RuntimeApi.definitelyRejected(e)) {
                     showError(e, Words(R.string.convtext_steering_rejected))
                 } else {
+                    unclearBehindTurn = message.id
                     error = Words(R.string.convtext_delivery_unconfirmed)
                     if (!isStreaming) scope.launch { reloadFromServer() }
                 }
@@ -1965,6 +1970,7 @@ class ChatSession(
         steeringPending = false
         steeringHold = null
         behindTurn = null
+        unclearBehindTurn = null
         credentialAccess = null
     }
 
