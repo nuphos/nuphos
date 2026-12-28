@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { api } from '../api'
-import { userIsActingOn } from '../components/agent/artifacts/artifactSandbox'
+import { ACTION_GAP_MS, userIsActingOn } from '../components/agent/artifacts/artifactSandbox'
 import { VISUALIZE_FRAME_NAME } from '../components/agent/visualize/visualizeFrameName'
 import { useStableCallback } from '../hooks/useStableCallback'
 
 import { createTeamBoardHost } from './teamBoardHost'
-import { readTeamBoardRequest, TEAM_BOARD_FRAME_SANDBOX, teamBoardSrcDoc } from './teamBoardSandbox'
-import { createTeamBoardWake } from './teamBoardWake'
+import {
+  readTeamBoardLink,
+  readTeamBoardRequest,
+  TEAM_BOARD_FRAME_SANDBOX,
+  teamBoardSrcDoc,
+} from './teamBoardSandbox'
 
 import type { TeamBoardReply } from './teamBoardHost'
 import type { TeamBoardRequest } from './teamBoardSandbox'
-import type { TeamBoardWakeAsk } from './teamBoardWake'
 import type { TeamBoardItem } from '../api'
 
 function boardMessageHandler(
@@ -36,7 +39,6 @@ export function TeamBoardFrame({
   html,
   items,
   theme,
-  onWake,
 }: {
   teamId: string
   boardId: string
@@ -44,8 +46,6 @@ export function TeamBoardFrame({
   html: string
   items: TeamBoardItem[] | undefined
   theme: 'light' | 'dark'
-  /** Asks the person about a wake the page requests; settles with their answer. */
-  onWake: (wake: TeamBoardWakeAsk) => Promise<unknown>
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const port = useRef<MessagePort | null>(null)
@@ -53,15 +53,10 @@ export function TeamBoardFrame({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nonce = useMemo(() => crypto.randomUUID(), [html])
   const srcDoc = useMemo(() => teamBoardSrcDoc(html, nonce), [html, nonce])
-  const ask = useStableCallback(onWake)
-  const isUserActing = useStableCallback(() => userIsActingOn(frame.current))
-  const host = useMemo(() => {
-    const wake = createTeamBoardWake({ ask, isUserActing })
-
-    return createTeamBoardHost({ teamId, boardId, api, wake })
-  }, [ask, isUserActing, teamId, boardId])
+  const host = useMemo(() => createTeamBoardHost({ teamId, boardId, api }), [teamId, boardId])
   const answer = useStableCallback(host)
   const currentTheme = useStableCallback(() => theme)
+  const lastOpen = useRef(0)
 
   useLayoutEffect(() => {
     const connect = (event: MessageEvent<{ nuphosBoardReady?: unknown } | null>) => {
@@ -99,6 +94,25 @@ export function TeamBoardFrame({
   useEffect(() => {
     if (items) port.current?.postMessage({ type: 'change', items })
   }, [items])
+  // A link the user clicked in the page goes to their browser, like a link in a reply: the main
+  // window's open handler refuses a new window and passes the URL to the OS.
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      const win = frame.current?.contentWindow
+      const url = win && event.source === win ? readTeamBoardLink(event.data, nonce) : null
+      const now = Date.now()
+
+      if (!url || !userIsActingOn(frame.current) || now - lastOpen.current < ACTION_GAP_MS) return
+      lastOpen.current = now
+      window.open(url, '_blank', 'noopener')
+    }
+
+    // The page has an opaque origin, so `receive` checks the sender's window instead.
+    // eslint-disable-next-line sonarjs/post-message
+    window.addEventListener('message', receive)
+
+    return () => window.removeEventListener('message', receive)
+  }, [nonce])
 
   return (
     <iframe

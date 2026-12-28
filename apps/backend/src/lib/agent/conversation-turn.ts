@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { outOfUsageUntilReset, refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
@@ -12,39 +11,27 @@ import { systemSender } from './message-metadata'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
-import { triggerIdOf } from './trigger-missed-runs'
+import { teammateTurn } from './teammate-answer-turn'
+import { recordFailedFires } from './trigger-failed-runs'
+import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { recordDelivered, recordUndelivered } from './turn-outcomes'
 import { isHumanWake, turnRunner } from './turn-runner'
-import { keepUndelivered, LOST_TURN, runtimeRestarted, requeuedAfter } from './undelivered-send'
+import {
+  keepUndelivered,
+  keptForArchived,
+  LOST_TURN,
+  runtimeRestarted,
+  requeuedAfter,
+} from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
-import type { ConversationTriggerRun } from './conversation-trigger-run'
+import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
 import type { AgentConversation } from './db'
-import type { MessageMetadata } from './message-metadata'
 import type { PendingUserMessage } from './pending-messages'
 import type { UIMessage } from 'ai'
-
-type ConversationTurn = {
-  userId: string
-  teamId: string
-  targetSessionId: string
-  messageId: string
-  locale: string
-  /** The Trigger fire this turn answers, when it came from one. */
-  trigger?: ConversationTriggerRun
-  // `answers`: the question this message answers, when it carries a person's answer to one.
-} & Pick<PendingUserMessage, 'answers' | 'speaksIn'>
-
-type TurnArgs = [
-  data: ConversationTurn,
-  target: AgentConversation,
-  renderedText: string,
-  source: 'agent.thread' | 'agent.resource',
-  metadata: MessageMetadata,
-]
 
 /** Shared durable delivery path for agent messages and authenticated resource events. */
 export async function executeConversationTurn(...args: TurnArgs): Promise<void> {
@@ -74,7 +61,12 @@ export async function startConversationTurn(
   )
     return queued
   const message = {
-    ...buildPendingUserMessage({ renderedText, metadata, source, actorUserId: data.userId }),
+    ...buildPendingUserMessage({
+      renderedText,
+      metadata,
+      source,
+      actorUserId: (source === 'agent.resource' ? data.actorUserId : undefined) ?? data.userId,
+    }),
     id: data.messageId,
     ...(data.answers ? { answers: data.answers } : {}),
     ...(data.speaksIn ? { speaksIn: data.speaksIn } : {}),
@@ -101,10 +93,6 @@ export async function startConversationTurn(
   return { status: 'started', run: run() }
 }
 
-type DeliveredTo = Pick<ConversationTurn, 'userId' | 'teamId' | 'targetSessionId'> & {
-  locale?: string
-}
-
 /**
  * Runs a turn for messages delivered to a conversation, after its history. A
  * thread message it takes and cannot run is reported to its sender.
@@ -122,7 +110,14 @@ export async function runTurn(
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
     taken = pending
+    if (pending.length === 0 || (await keptForArchived(data, pending))) return
+    // A teammate's answer runs as that teammate, never together with anyone else's messages.
+    const { answerer, pending: mine } = await teammateTurn(data, target, pending)
+
+    pending = mine
+    taken = pending
     if (pending.length === 0) return
+    const actorUserId = answerer ?? data.userId
     const history = await readTurnHistory(data, pending, source)
 
     if (!history) throw new Error('Target conversation no longer exists.')
@@ -144,10 +139,10 @@ export async function runTurn(
     started = true
     const outcome = await turnRunner
       .runAgentForTrigger({
-        userId: data.userId,
+        userId: actorUserId,
+        ...(answerer ? { conversationOwnerUserId: data.userId, humanTurn: true } : {}),
         teamId: data.teamId,
         sessionId: data.targetSessionId,
-        nuphosToken: signNuphosToken(data.userId, 8 * 60 * 60),
         messages: [
           ...prior,
           ...fresh.map((message): UIMessage => ({
@@ -267,7 +262,7 @@ export async function reportUndelivered(
     try {
       const sender = await getConversationBySessionId(senderId)
 
-      // The same owner and team the delivery was authorized for; an archived one is restored.
+      // The same owner and team the delivery was authorized for. An archived one is restored, unless a person archived it.
       if (
         sender?.userId !== data.userId ||
         !sender.teamId ||
@@ -288,7 +283,11 @@ export async function reportUndelivered(
         sender,
         notice,
         'agent.resource',
-        systemSender('nuphos', 'Nuphos', `/teams/${sender.teamId}/agent/${data.targetSessionId}`),
+        systemSender(
+          { kind: 'nuphos' },
+          'Nuphos',
+          `/teams/${sender.teamId}/agent/${data.targetSessionId}`,
+        ),
       )
 
       run.catch(failed)
