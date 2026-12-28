@@ -43,21 +43,8 @@ struct NuphosApp: App {
                 AIConsentView(user: .preview, previewAgree: {}).environment(session)
             } else if CommandLine.arguments.contains("-sticker-debug") {
                 StickerPeelDebug()
-            } else if CommandLine.arguments.contains("-connect-ai-direct") {
-                // The Connect AI step on its own, for the blocked and load-failed states (ConnectAIRequiredUITests).
-                let free = RuntimeInstance(id: "local_preview_box1_opencode", provider: .opencode, label: "OpenCode", status: .active, kind: "local", local: nil)
-                NavigationStack { ConnectAIStep(team: .preview, deviceId: "box1", free: free, onContinue: { _ in }) }
-                    .environment(session).task { await session.restore() }
             } else if CommandLine.arguments.contains("-cloud-tour") {
-                if ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_RESPONSES"] != nil {
-                    // With a fixture the tour gets a session, so the claim and the Connect AI step are
-                    // answered by `NUPHOS_PREVIEW_RESPONSES` (ConnectAIRequiredUITests).
-                    CloudOnboardingTour(more: { EmptyView() }, session: session)
-                        .environment(session).task { await session.restore() }
-                } else {
-                    // No fixture: no session, so nothing can reach a real backend or a saved account.
-                    CloudOnboardingTour(more: { EmptyView() })
-                }
+                CloudOnboardingTour(more: { EmptyView() })
             } else if CommandLine.arguments.contains("-mobile-onboarding")
                         || UserDefaults.standard.bool(forKey: "previewMobileOnboarding") {
                 MobileOnboardingPreview()
