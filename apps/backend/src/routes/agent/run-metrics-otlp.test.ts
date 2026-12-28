@@ -93,15 +93,15 @@ function lifecycleScript(): [string, string, string] {
     frames.appendAgentRunTurnComplete(completed)
     frames.appendAgentRunDone(completed)
     frames.finishAgentRun(completed)
-    // A turn the user stopped mid-answer: paused frame, no complete frame.
+    // A turn the user stopped mid-answer: Stop aborts and closes with a turn-complete frame.
     const stopped = registry.createAgentRun('otel-user-2', 'otel-session-2', 'otel-stream-2')
     registry.registerAgentRun(stopped)
     frames.appendAgentRunPhase(stopped, 'connecting-model')
     await wait(120)
     stopped.abortController.abort()
-    frames.appendAgentRunTurnPaused(stopped, 'stopped-by-user')
+    frames.appendAgentRunTurnComplete(stopped)
     frames.appendAgentRunDone(stopped)
-    frames.finishAgentRun(stopped, 'stopped-by-user')
+    frames.finishAgentRun(stopped)
     // Exports are flushed by shutdown; the agent modules leave timers behind.
     await shutdown()
     process.exit(0)`,
@@ -161,12 +161,21 @@ test('the four agent.run.* instruments reach an OTLP collector for a completed a
   expect(byName.get('agent.run.outcomes')?.unit).toBe('{run}')
 
   // Both turns ended, so the up-down counter's cumulative total is back at 0.
-  const active = pointsOf(byName.get('agent.run.active')).map((p) => p.asDouble)
+  const activePoints = pointsOf(byName.get('agent.run.active'))
+  const active = activePoints.map((p) => p.asDouble)
 
   expect(active).toEqual([0])
+  for (const point of activePoints) expect(attrsOf(point)).toEqual({ runtime_owned: false })
 
-  // The stopped turn exports the outcome its paused frame earned, not aborted.
-  expect(sorted(outcomes(metrics))).toEqual(['completed', 'paused'])
+  for (const point of pointsOf(byName.get('agent.run.outcomes'))) {
+    const attrs = attrsOf(point)
+
+    expect(attrs.runtime_owned).toBe(false)
+    expect(attrs.wake_source).toBe('user')
+  }
+
+  // The stopped turn is aborted even though Stop closes it with a turn-complete frame.
+  expect(sorted(outcomes(metrics))).toEqual(['aborted', 'completed'])
 
   for (const metric of metrics) {
     for (const point of pointsOf(metric)) {
@@ -186,13 +195,12 @@ test('the four agent.run.* instruments reach an OTLP collector for a completed a
   }
 
   // `request-accepted` once, `connecting-model` for each turn.
-  const phases = pointsOf(byName.get('agent.run.phase.duration')).map((p) => [
-    attrsOf(p).phase,
-    p.count,
-  ])
+  const phasePoints = pointsOf(byName.get('agent.run.phase.duration'))
+  const phases = phasePoints.map((p) => [attrsOf(p).phase, p.count])
 
   expect(phases).toEqual([
     ['request-accepted', 1],
     ['connecting-model', 2],
   ])
+  for (const point of phasePoints) expect(point.sum).toBeLessThan(30)
 }, 30_000)
