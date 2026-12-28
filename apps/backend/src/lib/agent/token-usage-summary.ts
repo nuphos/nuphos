@@ -188,8 +188,9 @@ export async function refreshConversationTokenUsageSummary(
 
 /**
  * Adds one turn's rows to the stored summary, so a turn does not read the whole
- * conversation's usage. When the row count (read from the index alone) shows the
- * stored summary covers anything other than every earlier row, sums them all.
+ * conversation's usage. Sums them all unless the row count shows only these rows
+ * are missing and they are newer than the stored summary: with overlapping turns
+ * a matching count alone can hide rows counted twice.
  */
 export async function addToConversationTokenUsageSummary(
   sessionId: string,
@@ -208,7 +209,12 @@ export async function addToConversationTokenUsageSummary(
       ? await summarize(sessionId, userId, recordIds)
       : undefined
 
-  if (!stored || !added) return refreshConversationTokenUsageSummary(sessionId, userId, teamId)
+  if (!stored?.lastRecordedAt || !added?.lastRecordedAt) {
+    return refreshConversationTokenUsageSummary(sessionId, userId, teamId)
+  }
+  if (stored.lastRecordedAt >= added.lastRecordedAt) {
+    return refreshConversationTokenUsageSummary(sessionId, userId, teamId)
+  }
   await storeSummary(filter, addSummaries(stored, added))
 }
 

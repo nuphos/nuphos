@@ -4,7 +4,10 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { closeDb, connectDb, db } from '@/lib/db'
 
 import { agentTokenUsage, setupTokenUsageIndexes } from './token-usage-db'
-import { refreshConversationTokenUsageSummary } from './token-usage-summary'
+import {
+  addToConversationTokenUsageSummary,
+  refreshConversationTokenUsageSummary,
+} from './token-usage-summary'
 import { writeRuntimeTurnUsage } from './turn-usage-record'
 
 const RUN = `usage-summary-${String(Date.now())}`
@@ -80,5 +83,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('conversation token usage summary
     await turn('claude-opus-4-1')
 
     expect((await stored()).recordCount).toBe(await agentTokenUsage().countDocuments({ userId }))
+  })
+
+  // Turns overlap: another turn's full sum already holds this turn's rows but
+  // not a third turn's, so the row count alone still looks right.
+  test('rows the summary already holds are not added again', async () => {
+    await turn('claude-opus-4-1')
+    const rows = await agentTokenUsage().find({ userId }).sort({ createdAt: -1 }).limit(3).toArray()
+
+    await agentTokenUsage().insertMany(
+      rows.map(({ _id, ...row }) => ({ ...row, recordId: `${row.recordId}-x`, modelId: 'other' })),
+    )
+    await addToConversationTokenUsageSummary(
+      sessionId,
+      userId,
+      teamId,
+      rows.map((row) => row.recordId),
+    )
+    const added = await stored()
+
+    await refreshConversationTokenUsageSummary(sessionId, userId, teamId)
+    expect(added).toEqual(await stored())
   })
 })
