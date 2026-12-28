@@ -506,7 +506,7 @@ const server = createServer((request, response) => {
   response.writeHead(204).end()
 })
 server.listen(0, '127.0.0.1', () =>
-  console.log('server listening on http://127.0.0.1:' + server.address().port),
+  console.log(JSON.stringify({ url: 'http://127.0.0.1:' + server.address().port })),
 )
 `,
   )

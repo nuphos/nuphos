@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
 import { readInstances } from './agent-instances.ts'
@@ -197,6 +198,12 @@ test(
 
     await instances.load('alice')
     const agent = await signedIn(context, 'opencode')
+    const home = path.join(dirOf(agent.instanceId), 'opencode-home')
+    // As a real 2.x leaves one once it has run; no login is stored in it.
+    const db = new DatabaseSync(path.join(home, '.local', 'share', 'opencode', 'opencode.db'))
+
+    db.exec('create table credential (id text)')
+    db.close()
 
     // OpenCode 2.x keeps provider credentials in its database, which no file deletion reaches.
     writeFileSync(connections, JSON.stringify([{ id: 'openai', connections: [{ type: 'env' }] }]))

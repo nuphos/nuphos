@@ -24,12 +24,13 @@ async function withOpenCodeServer<T>(
   work: (api: Api) => Promise<T>,
 ): Promise<T> {
   const password = randomBytes(24).toString('hex')
-  const command = cmdShell(file, ['serve', '--hostname', '127.0.0.1', '--port', '0'])
+  // `--stdio` stops the server when its stdin closes, so it cannot outlive a Nuphos that is killed.
+  const command = cmdShell(file, ['serve', '--stdio', '--hostname', '127.0.0.1', '--port', '0'])
   const child = spawn(command.file, command.args, {
     env: { ...env, OPENCODE_SERVER_PASSWORD: password },
     cwd,
     shell: command.shell,
-    stdio: ['ignore', 'pipe', 'ignore'],
+    stdio: ['pipe', 'pipe', 'ignore'],
   })
 
   try {
@@ -46,7 +47,7 @@ async function withOpenCodeServer<T>(
       child.once('exit', failed)
       child.stdout.on('data', (chunk: Buffer) => {
         output = (output + chunk.toString()).slice(-4096)
-        const found = /listening on (http:\/\/127\.0\.0\.1:\d+)/u.exec(output)?.[1]
+        const found = /"url":"(http:\/\/127\.0\.0\.1:\d+)"/u.exec(output)?.[1]
 
         if (!found) return
         clearTimeout(timer)
@@ -101,8 +102,9 @@ function storedCredentials(agentHome: string): string[] {
  * Logs OpenCode 2.x out of every login its database holds in this home, one at a time; its
  * sessions stay. The CLI cannot: `auth logout` takes one provider, and its `--standalone` server
  * is asked before it knows any. A removal that fails is left to the read after it. Whether a
- * login is still stored: false also without OpenCode, undefined for a CLI with no JSON list
- * (1.x). With `listOnly` it logs nothing out.
+ * login is still stored, or its list still names a connection (a key from the environment):
+ * false also without OpenCode, undefined for a CLI with no JSON list (1.x). With `listOnly` it
+ * logs nothing out.
  */
 export async function logoutOpenCode(
   env: NodeJS.ProcessEnv,
@@ -113,9 +115,10 @@ export async function logoutOpenCode(
 
   if (!file) return false
   const runtimeEnv = agentCliEnv({ provider: 'opencode', env, agentHome, cliPath: file })
-  const printed = await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => '')
+  const list = async () =>
+    openCodeConnected(await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => ''))
 
-  if (openCodeConnected(printed) === undefined) return undefined
+  if ((await list()) === undefined) return undefined
   const found = storedCredentials(agentHome)
 
   if (found.length > 0 && !listOnly)
@@ -124,5 +127,5 @@ export async function logoutOpenCode(
         await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
     })
 
-  return storedCredentials(agentHome).length > 0
+  return storedCredentials(agentHome).length > 0 || (await list())
 }
