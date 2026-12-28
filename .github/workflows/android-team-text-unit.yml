@@ -1,0 +1,30 @@
+name: Android team text unit
+on:
+  push:
+    branches: [ci/android-team-text-unit]
+permissions:
+  contents: read
+jobs:
+  unit:
+    if: contains(github.event.head_commit.message, '[run]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
+      - run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - working-directory: apps/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*TeamTextInterceptorTest*'
+      - if: always()
+        run: python3 -c "import re,glob;[print(open(f).read()[:20000]) for f in glob.glob('apps/android/app/build/test-results/testDebugUnitTest/*TeamTextInterceptor*.xml')]"
