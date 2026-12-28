@@ -65,6 +65,8 @@ export class SkillsS3Client {
         secretAccessKey,
         endpoint,
         requestChecksumCalculation: 'WHEN_REQUIRED',
+        // Turns wait on this store, so a server that stops answering has to fail.
+        idleTimeoutMs: 5_000,
       }),
       bucket,
     )
