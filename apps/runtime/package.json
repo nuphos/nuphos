@@ -5,6 +5,6 @@
   "description": "Container image for the Nuphos agent runtime.",
   "license": "Apache-2.0",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --import ../../scripts/test-tmpdir.mjs --test test/*.test.mjs"
   }
 }
