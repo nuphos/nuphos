@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chat
 
+import androidx.compose.material3.ripple
+import ai.nuphos.android.ui.components.AttachmentBadge
+import ai.nuphos.android.ui.components.AttachmentRefState
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64InputStream
@@ -146,11 +149,19 @@ internal fun imageLoad(source: String, edge: Int, loader: MessageImageLoader): S
 @Composable
 internal fun MessageImages(images: List<String>, messageId: String, loader: MessageImageLoader = inlineImageLoader, originalWriter: ImageOriginalWriter = ImageExports::writeInline, alignEnd: Boolean = false,
     /** Each image's file name where it is known, at the same index, for the viewer's bar. */
-    names: List<String?> = emptyList()) {
+    names: List<String?> = emptyList(),
+    /** The message's references; these images are the first of [AttachmentRefState.names]. */
+    refs: AttachmentRefState? = null) {
     // Save only the selected index, never duplicate base64 in saved instance state.
     var selected by rememberSaveable(messageId) { mutableIntStateOf(-1) }
     // Where each thumbnail is and what it shows, for the viewer to grow out of and shrink back into.
     val openers = remember(messageId) { ViewerOpeners() }
+    // A chip opens its image even where the image has no thumbnail of its own (past the fourth).
+    if (refs != null) SideEffect {
+        refs.refs.take(images.size).forEachIndexed { index, ref ->
+            if (ref != null && ref !in refs.openers) refs.openers[ref] = { selected = index }
+        }
+    }
     // A row while they fit, then the next line: more than fit must never push the message off screen.
     if (images.isNotEmpty()) FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp, if (alignEnd) Alignment.End else Alignment.Start),
@@ -160,11 +171,15 @@ internal fun MessageImages(images: List<String>, messageId: String, loader: Mess
             val load by imageLoad(source, 256, loader)
             SideEffect { openers.show(index, (load as? ImageLoad.Ready)?.bitmap) }
             DisposableEffect(openers, index) { onDispose { openers.forget(index) } }
-            Box(Modifier.size(96.dp)
+            val ref = refs?.refs?.getOrNull(index)
+            if (ref != null) SideEffect {
+                (load as? ImageLoad.Ready)?.let { refs.thumbnails[ref] = it.bitmap }
+            }
+            Box(Modifier.size(84.dp)
                 .onGloballyPositioned { openers.place(index, Rect(it.positionOnScreen(), it.size.toSize())) }
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable(onClickLabel = stringResource(R.string.chat_image_open_position, index + 1, images.size)) { selected = index },
+                .clickable(ref?.let(refs::presses), ripple(), onClickLabel = stringResource(R.string.chat_image_open_position, index + 1, images.size)) { selected = index },
                 contentAlignment = Alignment.Center) {
                 when (val result = load) {
                     is ImageLoad.Ready -> Image(result.bitmap, stringResource(R.string.chat_image_position, index + 1, images.size),
@@ -172,6 +187,7 @@ internal fun MessageImages(images: List<String>, messageId: String, loader: Mess
                     ImageLoad.Loading -> Text(stringResource(R.string.chat_image_loading), style = MaterialTheme.typography.labelSmall)
                     ImageLoad.Unavailable -> Text(stringResource(R.string.chat_image_unavailable), style = MaterialTheme.typography.labelSmall)
                 }
+                if (ref != null && ref in refs.referenced) AttachmentBadge(ref.number, Modifier.align(Alignment.TopStart))
                 if (index == 3 && images.size > 4) Text("+${images.size - 4}", color = Color.White,
                     modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .7f)).padding(6.dp))
             }
