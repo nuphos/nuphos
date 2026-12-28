@@ -1,17 +1,17 @@
 // Token shapes in text that arrives in pieces: what may still become a key is found before it is
 // shown, so the pieces that did arrive can be scanned as whole text.
 
-import { endsSealed } from '@/lib/identity/encryption'
+import { endsSealed } from '../identity/encryption.ts'
 
-import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem'
-import { ARRIVING_TOKENS } from './nuphos-rule'
-import { findTokenShapesSync, replaceFindings } from './scan'
-import { mergeFindings } from './scan-merge'
-import { scanView, shortenBlanks, withoutHidden } from './scan-view'
-import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
+import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem.ts'
+import { ARRIVING_TOKENS } from './nuphos-rule.ts'
+import { findTokenShapesSync, replaceFindings } from './scan-sync.ts'
+import { mergeFindings } from './scan-merge.ts'
+import { scanView, shortenBlanks, withoutHidden } from './scan-view.ts'
+import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start.ts'
 
-import type { ScanView } from './scan-view'
-import type { ArrivingText, ShapesInText } from './shapes-in-text'
+import type { ScanView } from './scan-view.ts'
+import type { ArrivingText, ShapesInText } from './shapes-in-text.ts'
 
 /** How much shown text a scan needs back: a key's name and what stands between it and the value. */
 const SHOWN_CHARS = 64

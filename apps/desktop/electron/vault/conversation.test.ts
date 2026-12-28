@@ -152,6 +152,30 @@ test('what a tool answered is sealed again when its message is sent back or uplo
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
 })
 
+test('a provider key an agent printed is redacted before it is sealed; what a person wrote is not', async () => {
+  const text = `use ghp_${'x9Y2'.repeat(9)}` // Made up.
+  const said = ['user', 'assistant'].map((role) => ({
+    role,
+    parts: [
+      { type: 'text', text },
+      { type: 'tool', toolCallId: 't', output: text },
+    ],
+  }))
+  const shown = 'use [REDACTED:github-token]'
+  const { messages } = await sealTranscript(TEAM, SESSION, { title: '', messages: said })
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, messages), [
+    said[0],
+    {
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: shown },
+        { type: 'tool', toolCallId: 't', output: shown },
+      ],
+    },
+  ])
+})
+
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {
   await sealMessages(TEAM, SESSION, turn)
   assert.notEqual(await sealText(TEAM, SESSION, 'steer'), 'steer')

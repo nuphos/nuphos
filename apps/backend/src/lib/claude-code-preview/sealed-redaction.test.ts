@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from 'bun:test'
 
 import { messageWrites } from '@/lib/agent/db/transcript-message-writes'
-import * as scan from '@/lib/secrets/scan'
+import * as scan from '@/lib/secrets/scan-sync'
 
 import { UNCHECKED } from './fail-closed-text'
 import { redactStreamedUpdates } from './streamed-token-redaction'

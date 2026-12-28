@@ -4,8 +4,9 @@
 // them: a tool call, an approval request, and the runtime state it pushes or is asked for. An MCP
 // call's own name stays: the backend tells which tool ran by it.
 
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { sealField } from './envelope.ts'
-import { redactTokens } from './turn-redact.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -175,7 +176,7 @@ export function retitled(
       key,
       version,
       field === 'title' ? { ...at, kind: 'title', field } : at,
-      redactTokens(text),
+      redactTokenShapesSync(text),
     )
 
   if (message.method === 'session/request_permission')

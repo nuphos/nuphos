@@ -4,11 +4,7 @@ import type { TerminalOutputUpdate } from './terminal-output'
 import type { TurnTiming } from './turn-timing'
 
 export type { TerminalOutputUpdate } from './terminal-output'
-
-export type PreviewTextMetadata = {
-  messageId?: string
-  phase?: 'commentary' | 'final_answer'
-}
+export type { PreviewTextMetadata } from './text-owners'
 
 export type PreviewAgentUpdate =
   | { kind: 'thought'; text: string }

@@ -1,7 +1,4 @@
-import { logRedactionFailure } from './redaction-failure'
-
-import type { PreviewTextMetadata } from './preview-agent-update'
-import type { EmitText } from './text-owners'
+import type { EmitText, PreviewTextMetadata } from './text-owners.ts'
 
 export type TextStream = {
   push: (text: string, metadata?: PreviewTextMetadata) => void
@@ -20,9 +17,14 @@ export const UNCHECKED = '[REDACTED:unchecked-text]'
 /**
  * A stream that `create` makes, of which nothing is shown unchecked when a step of it throws. All
  * the text it held then goes away with it, and one mark is shown instead. Text that follows may be
- * the rest of a key that went away, so it is dropped too, up to the next flush.
+ * the rest of a key that went away, so it is dropped too, up to the next flush. `report` gets the
+ * error once the mark is sent.
  */
-export function failClosed(create: (emit: EmitText) => TextStream, emit: EmitText): TextStream {
+export function failClosed(
+  create: (emit: EmitText) => TextStream,
+  emit: EmitText,
+  report: (error: unknown) => void,
+): TextStream {
   let ready: Parameters<EmitText>[] = []
   const start = () =>
     create((text, metadata) => {
@@ -51,7 +53,7 @@ export function failClosed(create: (emit: EmitText) => TextStream, emit: EmitTex
 
     ready = []
     for (const [text, metadata] of texts) emit(text, metadata)
-    if (failure) logRedactionFailure(failure.error)
+    if (failure) report(failure.error)
   }
 
   return {

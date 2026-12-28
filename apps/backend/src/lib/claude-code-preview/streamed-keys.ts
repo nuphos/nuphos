@@ -1,16 +1,15 @@
-import { replaceFindings } from '@/lib/secrets/scan'
-import { mergeFindings } from '@/lib/secrets/scan-merge'
-import { codesIn, codeSoFar, hasCode, withoutCodes } from '@/lib/secrets/terminal-codes'
+import { replaceFindings } from '../secrets/scan-sync.ts'
+import { mergeFindings } from '../secrets/scan-merge.ts'
+import { codesIn, codeSoFar, hasCode, withoutCodes } from '../secrets/terminal-codes.ts'
 
-import { failClosed } from './fail-closed-text'
-import { keyShapeReader, readsOnAlike } from './streamed-key-shapes'
-import { textOwners } from './text-owners'
+import { failClosed } from './fail-closed-text.ts'
+import { keyShapeReader, readsOnAlike } from './streamed-key-shapes.ts'
+import { textOwners } from './text-owners.ts'
 
-import type { PreviewTextMetadata } from './preview-agent-update'
-import type { TextStream } from './fail-closed-text'
-import type { FoundKey, KeyShapeReader } from './streamed-key-shapes'
-import type { EmitText } from './text-owners'
-import type { ShapesInText } from '@/lib/secrets/shapes-in-text'
+import type { TextStream } from './fail-closed-text.ts'
+import type { FoundKey, KeyShapeReader } from './streamed-key-shapes.ts'
+import type { EmitText, PreviewTextMetadata } from './text-owners.ts'
+import type { ShapesInText } from '../secrets/shapes-in-text.ts'
 
 // How far the reading without terminal codes may stay behind. Codes have no bound of their own.
 const MAX_BEHIND = 65_536
@@ -264,7 +263,10 @@ function keyShapes(emit: EmitText, joined: boolean[]): TextStream {
 /**
  * Replaces the known key shapes in text that arrives in pieces, before they are sent. Text with
  * terminal codes is read as it is and also without them, since a code may stand inside a key: only
- * what every reading lets through is shown.
+ * what every reading lets through is shown. `report` hears of text that could not be checked.
  */
-export const streamedKeyShapes = (emit: EmitText, readings = READINGS) =>
-  failClosed((shown) => keyShapes(shown, readings), emit)
+export const streamedKeyShapes = (
+  emit: EmitText,
+  report: (error: unknown) => void,
+  readings = READINGS,
+) => failClosed((shown) => keyShapes(shown, readings), emit, report)
