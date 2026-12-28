@@ -5,6 +5,7 @@ import { conversationParticipantIds } from '@/lib/agent/db/participants'
 import { computerUseGap } from '@/lib/agent/devices/conversation-computer'
 import { addTeamUse } from '@/lib/agent/devices/device-grants'
 import { moveConversationRuntime } from '@/lib/claude-code-preview/conversation-runtime-move'
+import { noteResetSwitch } from '@/lib/claude-code-preview/runtime-reset-suggestion'
 import { AppError } from '@/lib/errors'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { requestClient } from '@/lib/request-origin'
@@ -96,6 +97,8 @@ agent.post('/conversations/:sessionId/runtime', async (c) => {
   })
 
   const by = { actorUserId: userId, via: 'conversation_move' as const }
+
+  if (!isAgentCredential(c.get('cliToken'))) noteResetSwitch(conversation, body.runtimeId)
 
   if (
     gap?.computer &&

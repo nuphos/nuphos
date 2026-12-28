@@ -9,6 +9,7 @@ import { useRedis } from '@/lib/test/doubles/redis'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
+import * as previewToken from '@/lib/claude-code-preview/mcp-token'
 import * as runtimeCatalog from '@/lib/claude-code-preview/runtime-catalog'
 import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
@@ -17,7 +18,8 @@ import { createAgentRun } from '@/routes/agent/run-registry'
 import { acceptAgentRun } from '@/routes/agent/turn-start-frame'
 
 import { startConversationTurn } from './conversation-turn'
-import { systemSender } from './message-metadata'
+import { createMessageMetadata } from './message-attribution'
+import { parseMessageMetadata, systemSender } from './message-metadata'
 import { reorderPendingUserMessages } from './pending-reorder'
 import { startQueuedTurn } from './queued-turn'
 import {
@@ -132,6 +134,26 @@ function chatTurn(text: string): QueuedChatTurn {
     localTools: true,
   }
 }
+
+test.each(['app', 'mcp'])("a message an agent token sent as '%s' ends no wait", async (source) => {
+  const metadata = parseMessageMetadata(
+    await createMessageMetadata(OWNER, 'nuphos', undefined, {
+      id: 'token-1',
+      kind: 'agent',
+      name: 'Helper',
+    } as never),
+  )
+
+  await queue({ ...human('from an agent'), source, metadata })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(false)
+  // The same send by the owner still ends their wait.
+  await queue({
+    ...human('from the owner'),
+    source,
+    metadata: parseMessageMetadata(await createMessageMetadata(OWNER, 'nuphos')),
+  })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(true)
+})
 
 function human(text: string, actorUserId = OWNER): PendingUserMessage {
   return {
@@ -386,6 +408,58 @@ test('a refused send that still waits is counted where it is, ahead of what queu
 
   expect(queued.map((message) => message.renderedText)).toEqual(['refused', 'behind'])
   expect(queued[0]?.attempts).toBe(1)
+})
+
+test('a send that once waited for its computer still counts the refusals of its turn', async () => {
+  const { requeueUnsent } = await import('@/routes/agent/chat-preview-run')
+
+  await queue({ ...human('refused'), offlineSince: new Date().toISOString() })
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async () => ({ status: 'completed' }),
+    launchQueuedChatTurn: async (_conversation, item) => {
+      const turn = { userId: OWNER, teamId: 'team', sessionId: SESSION, queued: item, endpoint: {} }
+
+      await requeueUnsent(
+        turn as Parameters<typeof requeueUnsent>[0],
+        [],
+        [],
+        false,
+        refusal('Running tools…'),
+      )
+    },
+  })
+  for (let tries = 0; tries < 3; tries++) await startQueuedTurn(OWNER, SESSION)
+  const [waiting] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect([waiting?.attempts, waiting?.offlineSince]).toEqual([3, undefined])
+  expect(waiting?.retryAfter).toBeDefined()
+})
+
+test('a send whose turn could not get its access does not stay marked as offline', async () => {
+  const { previewTurnAccess } = await import('@/routes/agent/chat-preview-access')
+  const send = { ...human('held'), offlineSince: new Date().toISOString() }
+  const args = { userId: OWNER, teamId: 'team', sessionId: SESSION, queued: send, endpoint: {} }
+  // Minting the turn's token fails, as in a signing outage.
+  const mint = spyOn(previewToken, 'mintPreviewMcpToken').mockRejectedValue(new Error('no key'))
+
+  await queue(send)
+  await expect(
+    previewTurnAccess(
+      { ...args, endpoint: { backendUrl: 'https://backend.example' } } as unknown as Parameters<
+        typeof previewTurnAccess
+      >[0],
+      { carried: [], clearActiveTurn: async () => {}, accessOptions: {} } as unknown as Parameters<
+        typeof previewTurnAccess
+      >[1],
+      () => {},
+    ),
+  ).rejects.toThrow('no key')
+  mint.mockRestore()
+  const [waiting] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect([waiting?.attempts, waiting?.offlineSince]).toEqual([1, undefined])
 })
 
 test("a queued send's agent out of usage after it was taken back does not bring it back", async () => {

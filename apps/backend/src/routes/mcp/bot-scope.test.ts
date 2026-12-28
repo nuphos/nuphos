@@ -129,12 +129,14 @@ describe('nuphos_ask', () => {
     conversations.mine!.inputRequests = [
       { id: 'q', category: 'preference' },
       { id: 'c', category: 'credential' },
+      { id: 'a', category: 'approval' },
     ] as never
     const ask = (requestId: string) =>
       call('nuphos_ask', { prompt: 'yes', session_id: 'mine', request_id: requestId })
 
     expect((await ask('q')).isError).toBeUndefined()
     expect((await ask('c')).isError).toBe(true)
+    expect((await ask('a')).isError).toBe(true)
     expect((await ask('tool-approval')).isError).toBe(true)
   })
 })

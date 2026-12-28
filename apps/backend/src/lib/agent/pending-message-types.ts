@@ -25,6 +25,8 @@ export type PendingUserMessage = {
   /** Execution principal this instruction is allowed to steer. */
   actorUserId?: string
   metadata?: MessageMetadata
+  /** An agent's request queued it, whichever sender `metadata` names. */
+  byAgent?: true
   /** Fully rendered for the model by the bridge that received it, so draining
    *  never has to know which channel the message came from. */
   renderedText: string

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
 import { AppError } from '@/lib/errors'
-import { authenticateSession } from '@/lib/identity/auth'
+import { authenticateSession, signInTime } from '@/lib/identity/auth'
 import { FIRST_TOUCH_COOKIE, recordSignupSource } from '@/lib/identity/signup-source'
 import { config } from '@/config'
 import {
@@ -157,6 +157,8 @@ const finishSignIn = async (c: Context<Env, '/:provider/callback'>) => {
 
   if (attempt.handle && !delivery)
     throw new AppError(400, 'invalid_handle', 'Start sign-in again from the app')
+  const signedInAt = signInTime()
+
   try {
     if (typeof input.code !== 'string' || !input.code || input.error)
       throw new Error('Provider sign-in was cancelled')
@@ -168,7 +170,7 @@ const finishSignIn = async (c: Context<Env, '/:provider/callback'>) => {
     await recordSignupSource(identity.user, provider, attempt.firstTouch)
 
     if (attempt.handle && delivery) {
-      const completed = await completeNativeSession(attempt.handle, identity.user.id)
+      const completed = await completeNativeSession(attempt.handle, identity.user.id, signedInAt)
 
       if (!completed) throw new Error('Sign-in expired')
       const target = new URL(delivery.redirectUri)
@@ -179,7 +181,7 @@ const finishSignIn = async (c: Context<Env, '/:provider/callback'>) => {
       return c.redirect(target.toString())
     }
 
-    return await continueBrowserSignIn(c, identity.user, attempt.next)
+    return await continueBrowserSignIn(c, identity.user, signedInAt, attempt.next)
   } catch {
     if (attempt.handle) await abandonNativeSession(attempt.handle)
     if (delivery) {

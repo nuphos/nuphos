@@ -12,7 +12,7 @@ import {
 import { createCallTimer, refreshSessionTimers } from './openab-acp-timers.ts'
 import { observeOpenAbSessionUpdates, routeOpenAbSessionUpdate } from './openab-acp-updates.ts'
 import { createdSession } from './openab-session-created'
-import { parseRuntimeFrame } from './runtime-frame'
+import { readRuntimeFrame } from './runtime-frame'
 import { rememberPushedRuntimeState } from './runtime-state-store'
 
 import type { OpenAbAcpConnection } from './openab-acp-connect.ts'
@@ -196,13 +196,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
   private readonly onMessage = (event: SocketEvent) => {
     if (typeof event.data !== 'string') return
 
-    let frame: unknown
+    const frame = readRuntimeFrame(event.data)
 
-    try {
-      frame = parseRuntimeFrame(event.data)
-    } catch {
-      return
-    }
     if (!frame || typeof frame !== 'object') return
 
     const message = frame as Record<string, unknown>

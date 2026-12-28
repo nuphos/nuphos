@@ -36,6 +36,11 @@ enum ComputerUpdate {
         var updating = false
         var error: String? = nil
         var newer: Bool { ComputerUpdate.newer(latest, than: current) }
+        /// The version a failed update left it on, when the computer's reason does not name it.
+        var unnamed: String? {
+            guard let error, !error.isEmpty, let current, !current.isEmpty, !ComputerUpdate.names(current, in: error) else { return nil }
+            return current
+        }
     }
 
     /// Nuphos restarting on a computer into `version`, from an Update asked here.
@@ -80,6 +85,12 @@ enum ComputerUpdate {
     static func newer(_ candidate: String?, than current: String?) -> Bool {
         guard let a = stable(candidate), let b = stable(current) else { return false }
         return b.lexicographicallyPrecedes(a)
+    }
+
+    /// Whether `text` names this very version: 1.2 is not named by 1.2.3, nor 1.2.3 by 1.2.3-beta.1.
+    static func names(_ version: String, in text: String) -> Bool {
+        let exact = #"(?<![0-9A-Za-z.+-])v?"# + NSRegularExpression.escapedPattern(for: version) + #"(?![0-9A-Za-z+-]|\.[0-9A-Za-z])"#
+        return text.range(of: exact, options: .regularExpression) != nil
     }
 
     private static func stable(_ version: String?) -> [Int]? {

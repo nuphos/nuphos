@@ -9,6 +9,8 @@ type Props = {
   title: string
   description: ReactNode
   confirmLabel?: string
+  /** Until the person has done what the description asks, such as ticking a box in it. */
+  confirmDisabled?: boolean
   cancelLabel?: string
   destructive?: boolean
   icon?: ReactNode
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = t('Confirm'),
+  confirmDisabled,
   cancelLabel = t('Cancel'),
   destructive,
   icon,
@@ -33,6 +36,7 @@ export function ConfirmDialog({
       title={title}
       description={description}
       confirmLabel={confirmLabel}
+      confirmDisabled={confirmDisabled}
       cancelLabel={cancelLabel}
       destructive={destructive}
       icon={icon}
