@@ -13,6 +13,7 @@ import { mock, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  PROVIDERS,
   SESSION_META,
   SPAWN_ENV_META,
   agentEnv,
@@ -2859,14 +2860,14 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   assert.equal(JSON.parse(last).params.update.rawInput.text.length, 512 * 1024)
 })
 
-test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
+test('omp asks for approvals and runs in its own agent directory, shared from the runtime home', async () => {
   await withShim(
     'omp',
     async ({ call, children, home }) => {
       await call('initialize', { protocolVersion: 1 })
       const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-      assert.deepEqual(children[1].command, ['omp', 'acp'])
+      assert.deepEqual(children[1].command, ['omp', 'acp', '--approval-mode', 'always-ask'])
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
       assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
       // Not the directory the computer set for Pi, which Oh My Pi would read too.
@@ -2883,6 +2884,35 @@ test('omp runs `omp acp` in its own agent directory, shared from the runtime hom
     undefined,
     { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
   )
+})
+
+test('omp’s channel calls reach the backend under the tool’s name, and no other call does', () => {
+  const { mcpServers, offers } = PROVIDERS.omp
+  const [{ name: own }] = mcpServers({}, [{ name: 'nuphos-tools' }])
+  const prefix = `mcp__${own.replaceAll('-', '_')}_`
+  const announced = (name) =>
+    offers({
+      method: 'session/update',
+      params: { update: { sessionUpdate: 'tool_call', toolCallId: 'a', name, title: name } },
+    })[0].params.update.name
+  const asked = (title, toolCallId = 'omp-side:b') =>
+    offers({
+      method: 'session/request_permission',
+      params: { toolCall: { toolCallId, title } },
+    })[0].params.toolCall.title
+
+  assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
+  for (const tool of ['channel_read', 'channel_post', 'message_react']) {
+    assert.equal(announced(`${prefix}${tool}`), `mcp__nuphos-tools__${tool}`)
+    assert.equal(asked(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
+  }
+  for (const name of [`${prefix}local_exec`, 'mcp__nuphos_tools_channel_post'])
+    assert.equal(announced(name), name)
+  for (const title of [`${own}/local_exec`, 'nuphos-tools/channel_post'])
+    assert.equal(asked(title), title)
+  assert.equal(asked(`${own}/channel_post`, 'call_c'), `${own}/channel_post`)
+  // Asked about by its id alone: the announcement above already named it.
+  assert.equal(asked(undefined), undefined)
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {
