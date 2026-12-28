@@ -287,6 +287,28 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
   })
 })
 
+test('OpenCode reads the person’s config for a session without MCP servers, in each directory', async () => {
+  const reads = []
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push(cwd)
+    return { permission: cwd === '/other' ? { bash: 'deny' } : {} }
+  }
+  const check = async ({ call }) => {
+    const load = (cwd) =>
+      call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd, mcpServers: [] })
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load('/work')).result.seen
+    const moved = (await load('/other')).result.seen
+    const bash = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).permission['bash *']
+
+    assert.deepEqual(bash(first), { '*': 'ask' })
+    assert.deepEqual(bash(moved), { '*': 'deny' })
+    assert.notEqual(moved.pid, first.pid)
+    assert.deepEqual(reads, ['/work', '/other'])
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
+})
+
 test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
   const reads = []
   let theirs = { permission: { team_crm_delete: 'deny' } }

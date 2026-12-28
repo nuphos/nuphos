@@ -254,7 +254,12 @@ const merged = (permission, explore, plan) => {
 
 // An OpenCode wildcard: one ending in ` *` also matches without.
 const matches = (wildcard, value) =>
-  new RegExp(`^${wildcard.replaceAll('*', '.*').replace(/ \.\*$/, '( .*)?')}$`).test(value)
+  new RegExp(
+    `^${wildcard
+      .replaceAll('*', '.*')
+      .replaceAll('?', '.')
+      .replace(/ \.\*$/, '( .*)?')}$`,
+  ).test(value)
 
 // OpenCode applies the last rule whose permission and pattern both match, in ruleset order.
 const applied = (rulesets, tool, argument = '') =>
@@ -344,6 +349,23 @@ test('what the person denies for the shell, edits or web fetches stays denied', 
   const { permission } = merged({ bash: { 'rm *': 'deny' } })
   assert.equal(applied(permission, 'bash', 'rm -r made-up'), 'deny')
   assert.equal(applied(permission, 'bash', 'ls'), 'ask')
+})
+
+test('a wildcard of the person’s that allows the shell, edits or web fetches still asks', () => {
+  for (const theirs of [
+    { 'bas*': 'allow' },
+    { 'b*': 'allow' },
+    { '?ash': 'allow' },
+    { '*sh': 'allow' },
+    { '**': 'allow' },
+    { 'web*': 'allow', 'e*': 'allow' },
+    { '*': 'allow', 'b*': 'allow' },
+    { bash: 'ask', 'b*': 'allow' },
+  ]) {
+    const { permission } = merged(theirs)
+    for (const tool of ['bash', 'edit', 'webfetch'])
+      assert.equal(applied(permission, tool), 'ask', `${tool} ${JSON.stringify(theirs)}`)
+  }
 })
 
 test('the explore and plan agents keep denying edits unless the person allows them', () => {

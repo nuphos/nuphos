@@ -149,8 +149,8 @@ export const PROVIDERS = {
     // The hidden skills and the MCP servers' rules are read when OpenCode starts: another list
     // needs another process, and so does another directory, whose config the rules follow.
     boundTo: (session, mcpServers, cwd) =>
-      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, mcpServers.length && cwd]),
-    // The servers' rules are written after the person's, so those are read first.
+      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, cwd]),
+    // The rules that ask are written after the person's, so those are read first.
     prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
       const theirs = await readConfig(
         env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
@@ -1287,7 +1287,7 @@ export function runShim({
       ? (message.params?.mcpServers ?? []).map((server) => server.name).sort()
       : []
     const env =
-      context?.env || spawnEnv || servers.length
+      context?.env || spawnEnv || spec.prepare
         ? agentEnv(provider, context, runtimeEnv, servers)
         : undefined
     const cwd = message.params?.cwd
@@ -1298,7 +1298,7 @@ export function runShim({
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
       boundHome = bound
-      const ready = servers.length
+      const ready = spec.prepare
         ? await spec.prepare(env, {
             runtimeEnv,
             session: context?.env,

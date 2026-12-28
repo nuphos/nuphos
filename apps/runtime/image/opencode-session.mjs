@@ -65,7 +65,7 @@ const RULES = {
 
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`, when the session has MCP servers.
+ * `openCodeConfig`.
  */
 export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
