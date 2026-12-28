@@ -416,7 +416,7 @@ test('OpenCode does not run a prompt in a folder whose own settings are not allo
     const said = notifications.find(
       (message) => message.params.update?.sessionUpdate === 'agent_message_chunk',
     )
-    assert.match(said.params.update.content.text, /OpenCode did not run/)
+    assert.match(said.params.update.content.text, /OpenCode did not run.*automatic turn/)
 
     const stopped = prompt()
     await card(2)
@@ -443,6 +443,31 @@ test('OpenCode asks about a folder only when it has settings that can run progra
     const nested = join(plain, 'apps', 'web')
     await fs.promises.mkdir(nested, { recursive: true })
     assert.equal((await load(nested)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+test('OpenCode sees the settings above the folder a link leads to', async () => {
+  await openProject(async ({ home, folder, load }) => {
+    await fs.promises.mkdir(join(folder, 'sub'))
+    const link = join(home, 'link')
+    fs.symlinkSync(join(folder, 'sub'), link, 'junction')
+    assert.equal((await load(link)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+test('OpenCode asks about settings added after the folder was opened', async () => {
+  await openProject(async ({ home, load, prompt, card, answer, calls }) => {
+    const plain = join(home, 'plain')
+    await fs.promises.mkdir(plain)
+    await load(plain)
+    await fs.promises.writeFile(join(plain, 'opencode.json'), '{}')
+
+    const running = prompt()
+    const request = await Promise.race([card(1), running])
+    assert.equal(request.method, 'session/request_permission')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+    assert.equal((await running).result.seen.method, 'session/prompt')
   })
 })
 

@@ -5,7 +5,9 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -15,7 +17,7 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { cmdShell } from './cmd-shell.mjs'
@@ -236,6 +238,69 @@ export async function openCodeConfig(executable, env, cwd) {
   } catch {
     return undefined
   }
+}
+
+// What OpenCode itself writes into a project's `.opencode`; none of it runs anything.
+const OPENCODE_WRITES = new Set([
+  '.gitignore',
+  'bun.lock',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+  'plans',
+])
+
+const entries = (directory) => {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Whether `directory` or a folder above it has OpenCode settings of its own, which can run
+ * programs. The `.opencode` in `home` is the person's own, loaded for every folder.
+ */
+export function openCodeProjectConfig(directory, home) {
+  const own = [home, realPath(home)]
+  const has = (at) => {
+    if (['opencode.json', 'opencode.jsonc'].some((name) => existsSync(join(at, name)))) return true
+    if (
+      !own.includes(at) &&
+      entries(join(at, '.opencode')).some((name) => !OPENCODE_WRITES.has(name))
+    )
+      return true
+    return dirname(at) !== at && has(dirname(at))
+  }
+  // OpenCode reads the folders above where a link leads, not only those above the link.
+  return has(resolve(directory)) || has(realPath(directory))
+}
+
+const realPath = (path) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+// The folder a conversation's person allowed OpenCode's project settings in, by session.
+const approvalFile = (home, sessionId) =>
+  join(home, '.local', 'share', 'nuphos', 'opencode-allowed', basename(sessionId))
+
+export function openCodeAllowed(home, sessionId, directory) {
+  try {
+    return readFileSync(approvalFile(home, sessionId), 'utf8') === realPath(directory)
+  } catch {
+    return false
+  }
+}
+
+export function allowOpenCode(home, sessionId, directory) {
+  const file = approvalFile(home, sessionId)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeFileSync(file, realPath(directory), { mode: 0o600 })
 }
 
 export function openCodeStatusRefusal(status, sessionId) {
