@@ -288,11 +288,18 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
 })
 
 test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
-  await withShim('opencode', async ({ call }) => {
-    const load = (names) =>
+  const reads = []
+  let theirs = { permission: { team_crm_delete: 'deny' } }
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push({ executable, content: env.OPENCODE_CONFIG_CONTENT, cwd })
+    return theirs
+  }
+  const check = async ({ call }) => {
+    const load = (names, cwd = '/work') =>
       call('session/load', {
         ...session('Be Nuphos.'),
         sessionId: 's1',
+        cwd,
         mcpServers: names.map((name) => ({
           type: 'http',
           name,
@@ -303,16 +310,28 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     await call('initialize', { protocolVersion: 1 })
     const first = (await load(['team crm', 'notes'])).result.seen
     const reordered = (await load(['notes', 'team crm'])).result.seen
-    const other = (await load(['notes', 'billing'])).result.seen
+    const moved = (await load(['notes', 'team crm'], '/other')).result.seen
+    theirs = undefined
+    const unread = (await load(['notes', 'billing'])).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
     assert.equal(permission(first)['team_crm_**'], 'ask')
     assert.equal(permission(first)['notes_**'], 'ask')
-    assert.equal(permission(other)['billing_**'], 'ask')
-    assert.equal(permission(other)['team_crm_**'], undefined)
+    assert.equal(permission(first)['team_crm_delete *'], 'deny')
     assert.equal(reordered.pid, first.pid)
-    assert.notEqual(other.pid, first.pid)
-  })
+    assert.notEqual(moved.pid, first.pid)
+    // Each read is of the person's config alone, in the session's directory.
+    assert.deepEqual(reads, [
+      { executable: 'opencode', content: '', cwd: '/work' },
+      { executable: 'opencode', content: '', cwd: '/other' },
+      { executable: 'opencode', content: '', cwd: '/work' },
+    ])
+    // Unread, the servers' tools still ask.
+    assert.equal(permission(unread)['billing_**'], 'ask')
+    assert.equal(permission(unread)['team_crm_**'], undefined)
+    assert.equal(permission(unread)['team_crm_delete *'], undefined)
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
 })
 
 test('opencode shares only its own data directory with the runtime home', async () => {
