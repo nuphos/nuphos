@@ -488,7 +488,8 @@ function fakeOpenCode(t: TestContext, refuses = false) {
   mkdirSync(data, { recursive: true })
   const db = new DatabaseSync(path.join(data, 'opencode.db'))
 
-  db.exec("create table credential (id text); insert into credential values ('cred_a'), ('cred_b')")
+  db.exec(`create table credential (id text, integration_id text);
+    insert into credential values ('cred_a', 'openai'), ('cred_b', 'anthropic')`)
   db.close()
   // Its provider list is still loading and names neither login.
   writeFileSync(
@@ -548,6 +549,17 @@ test(
     assert.equal(await logoutOpenCode(env, home, true), true)
     rmSync(path.join(home, '.local'), { recursive: true })
     await assert.rejects(logoutOpenCode(env, home))
+  },
+)
+
+test(
+  'the OpenCode 2.x status names a stored login its cold list leaves out',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { env, home } = fakeOpenCode(t)
+    const status = await probeAgentCli('opencode', env, home)
+
+    assert.equal(status.installed && status.account, 'openai')
   },
 )
 
