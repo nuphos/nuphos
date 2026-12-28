@@ -39,7 +39,6 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 import kotlin.math.pow
-import ai.nuphos.android.vault.TeamKeys
 
 class ChatSession(
     private val token: String,
@@ -471,9 +470,8 @@ class ChatSession(
 
     /** What a read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail) {
-        // Opened words stay in memory.
-        val cache = kept?.takeUnless { TeamKeys.encrypts(teamId) } ?: return
-        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, sessionId, detail) } }
+        val cache = kept ?: return
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, teamId, sessionId, detail) } }
             .exceptionOrNull()?.let { if (it is CancellationException) throw it }
     }
 

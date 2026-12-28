@@ -174,10 +174,11 @@ class ChannelTest {
             val chats = ai.nuphos.android.session.LaunchChats(dir)
             val kept = Http.json.decodeFromString<AgentConversationDetail>(
                 "{\"kind\":\"channel\",\"title\":\"kept-title\",\"transcriptUpdatedAt\":\"t1\",\"messageCount\":1,\"messages\":[" + FakeTransport.POST + "]}")
-            chats.keep("token-a", "chat-release", kept)
-            chats.keep("token-a", "chat-release", listOf(ChannelAgent("agent-kept", "Kept ops")))
+            chats.settle("token-a", setOf("team"))
+            chats.keep("token-a", "team", "chat-release", kept)
+            chats.keep("token-a", "team", "chat-release", listOf(ChannelAgent("agent-kept", "Kept ops")))
             val transport = FakeTransport().apply { stamp = "t1"; count = 1 }
-            val session = ChannelSession("team", "chat-release", "Chat", transport, chats.Login("token-a"))
+            val session = ChannelSession("team", "chat-release", "Chat", transport, chats.Login("token-a", "team"))
 
             assertTrue("a chat read before waited on its read", session.loaded && session.loadError == null)
             assertEquals(listOf("m1"), session.stored.map { it.id })
@@ -201,7 +202,7 @@ class ChannelTest {
     @Test fun aChatNeverReadOpensAsBefore() {
         val dir = java.nio.file.Files.createTempDirectory("launch-chats").toFile()
         try {
-            val session = ChannelSession("team", "chat-release", "Chat", FakeTransport(), ai.nuphos.android.session.LaunchChats(dir).Login("token-a"))
+            val session = ChannelSession("team", "chat-release", "Chat", FakeTransport(), ai.nuphos.android.session.LaunchChats(dir).Login("token-a", "team"))
             assertFalse(session.loaded)
             assertTrue(session.needsLoad)
         } finally { dir.deleteRecursively() }

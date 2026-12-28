@@ -92,8 +92,8 @@ class ChatLaunchCacheFixtureDeviceTest {
         // What an earlier launch read of this chat.
         chats = LaunchChats.cache(target)
         chats.settle(token, setOf(team.id))
-        chats.keep(token, "chat-a", Http.json.decodeFromString(AgentConversationDetail.serializer(), detail(kept)))
-        chats.keep(token, "chat-a", listOf(ChannelAgent("agent-ops", "Release ops")))
+        chats.keep(token, team.id, "chat-a", Http.json.decodeFromString(AgentConversationDetail.serializer(), detail(kept)))
+        chats.keep(token, team.id, "chat-a", listOf(ChannelAgent("agent-ops", "Release ops")))
         val app = target.applicationContext as NuphosApplication
         val authContext = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this

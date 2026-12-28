@@ -658,7 +658,7 @@ class AgentStore(
         if (channelSessions.size >= RETAINED_CHATS) channelSessions.entries.firstOrNull { it.value.idle }?.let { channelSessions.remove(it.key) }
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
-                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))
+                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token, team.id))
                 // The list row's icon shows at once; the chat's own load keeps it current.
                 .also { session ->
                     val row = channel(sessionId)
@@ -1523,17 +1523,11 @@ class AgentStore(
     /** The record last read from or written to the device, so a poll that changed nothing writes nothing. */
     private var savedLists: LaunchLists.Lists? = null
 
-    /** The teams the kept chats were last settled for. */
-    private var settledTeams: Set<String>? = null
-
     /** What the device keeps follows the memberships just read, and what a chat has said of its team since. */
     private fun settleChats() {
         if (teamsPhase != Phase.Loaded) return
         teams.forEach { if (it.isEncrypted) TeamKeys.markEncrypted(it.id) }
-        val keeps = teams.map { it.id }.filterNot(TeamKeys::encrypts).toSet()
-        if (keeps == settledTeams) return
-        settledTeams = keeps
-        if (!launchChats.settle(token, keeps)) return
+        if (!launchChats.settle(token, teams.map { it.id }.filterNot(TeamKeys::encrypts).toSet())) return
         savedLists = null
         launchLists.forget(token)
     }
@@ -1546,7 +1540,7 @@ class AgentStore(
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
             bots ?: kept?.bots, pins ?: kept?.pins).bounded().let {
             // The rows carry opened titles and last messages, which stay in memory.
-            if (TeamKeys.encrypts(team.id)) LaunchLists.Lists(team, pins = it.pins) else it
+            if (launchChats.keeps(token, team.id)) it else LaunchLists.Lists(team, pins = it.pins)
         }
         if (next == kept?.copy(savedAt = 0)) return
         savedLists = next
