@@ -2,14 +2,42 @@
 import { joinTeam } from './dashboard-scenarios.ts'
 import { listed, rest, rowOf } from './leave-helpers.ts'
 import { artifacts, until } from './processes.ts'
-import { invite, laptopOnline, myId, onLaptop, sharedTask } from './shared-task-helpers.ts'
+import {
+  inDatabase,
+  invite,
+  laptopOnline,
+  myId,
+  onLaptop,
+  sharedTask,
+} from './shared-task-helpers.ts'
 
+import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
 const TASK = 'E2E shared Task to fork'
 const LAPTOP = 'e2e-fork-task-laptop'
-const RUNTIMES = /\/agent-runtimes(\?|$)/
+const ELSEWHERE = 'e2e-fork-another-team'
+
+/**
+ * Leaves the person with no computer in this team, or gives theirs back. The app lists runtimes
+ * from its main process, where no page route reaches, so the backend itself must list none: a
+ * computer that belongs to another team is not theirs to run on here.
+ */
+function computersElsewhere(stack: Stack, userId: string, elsewhere: boolean) {
+  inDatabase(
+    stack.mongoUri,
+    elsewhere
+      ? `await db.collection('agent_devices').updateMany(
+          { userId: process.argv[2], box: { $exists: false } },
+          { $set: { box: { provider: 'k8s', teamId: process.argv[3], createdBy: process.argv[2] } } })`
+      : `await db.collection('agent_devices').updateMany(
+          { userId: process.argv[2], 'box.teamId': process.argv[3] },
+          { $unset: { box: '' } })`,
+    userId,
+    ELSEWHERE,
+  )
+}
 
 async function forkOpenTask(page: Page) {
   await page.getByRole('tab', { name: 'Tasks' }).click()
@@ -35,7 +63,7 @@ export const forkSharedTaskScenarios: Scenario[] = [
         const before = await mine()
 
         // Someone with no computer or agent of their own.
-        await page.route(RUNTIMES, (route) => route.fulfill({ json: { runtimes: [] } }))
+        computersElsewhere(stack, me, true)
         await page.reload()
         await forkOpenTask(page)
         await page.getByText('Could not fork', { exact: true }).waitFor()
@@ -47,7 +75,7 @@ export const forkSharedTaskScenarios: Scenario[] = [
         if ((await mine()).length !== before.length)
           throw new Error('A fork was made with no agent to run it')
 
-        await page.unroute(RUNTIMES)
+        computersElsewhere(stack, me, false)
         await page.reload()
         await forkOpenTask(page)
         let fork: string | undefined
@@ -66,7 +94,7 @@ export const forkSharedTaskScenarios: Scenario[] = [
         if (!stored.runtimeId?.startsWith(`local_${me}_`))
           throw new Error(`The fork is not on my own agent: ${String(stored.runtimeId)}`)
       } finally {
-        await page.unroute(RUNTIMES)
+        computersElsewhere(stack, me, false)
         goOffline()
       }
     },

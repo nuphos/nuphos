@@ -48,7 +48,13 @@ before(async () => {
       // Only the effects that run after every render.
       useEffect: (run: () => void, deps?: unknown[]) => (deps ? null : run()),
       // Refs outlive a render, so mounting again in a test renders the same hook again.
-      useRef: (current: unknown) => (hooks[hook++] ??= { current }),
+      useRef: (current: unknown) => {
+        const slot = hook++
+
+        hooks[slot] ??= { current }
+
+        return hooks[slot]
+      },
     },
   })
   mock.module('../../../api.ts', {
