@@ -16,7 +16,8 @@ const KEY = ['ghp', 'Zq7rT2mK9wX4pL8vB3nDZq7rT2mK9wX4pL8v'].join('_')
 function traced(write: (span: AgentTraceSpan) => void): string {
   const written: unknown[] = []
   const otel = {
-    recordException: (error: Error) => written.push(error.name, error.message, error.stack),
+    recordException: (error: Error) =>
+      written.push('exception', error.name, error.message, error.stack),
     setStatus: (status: unknown) => written.push(status),
     addEvent: (name: string, attrs: unknown) => written.push(name, attrs),
     setAttributes: (attrs: unknown) => written.push(attrs),
@@ -50,6 +51,39 @@ describe('text written to a trace', () => {
     })
 
     for (const private_ of ['ada', 'Ada', 'Lovelace', KEY]) expect(written).not.toContain(private_)
+  })
+
+  test('has none of them in an input or output preview', () => {
+    const written = traced((span) => span.log({ input: { message }, output: message }))
+
+    for (const private_ of ['ada', 'Ada', 'Lovelace', KEY]) expect(written).not.toContain(private_)
+  })
+
+  // Padded so that the preview limit, or the attribute limit, falls inside the address.
+  test.each([
+    ['an attribute', 990, (note: string) => ({ metadata: { note } })],
+    ['a preview', 1_990, (output: string) => ({ output })],
+  ])('has no part of an address cut off at the end of %s', (_kind, padding, event) => {
+    const text = `${'x '.repeat(padding / 2)}${EMAIL}`
+
+    expect(traced((span) => span.log(event(text)))).not.toContain('ada+')
+  })
+
+  test('has none of them in an error name', () => {
+    const error = new Error('boom')
+
+    error.name = `Failure for ${EMAIL}`
+
+    expect(traced((span) => span.log({ error }))).not.toContain('ada')
+  })
+
+  test.each([
+    ['undefined', undefined],
+    ['an object', { reason: 'closed' }],
+  ])('still records an Error whose message is %s', (_kind, value) => {
+    const error = Object.assign(new Error('boom'), { message: value })
+
+    expect(traced((span) => span.log({ error }))).toContain('exception')
   })
 
   test('keeps what only looks like an address or a home', () => {
