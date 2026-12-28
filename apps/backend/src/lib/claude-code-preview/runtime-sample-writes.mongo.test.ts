@@ -4,7 +4,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-
 import {
   recordDeviceMetricSample,
   runtimeMetricSamples,
