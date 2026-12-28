@@ -25,7 +25,7 @@ enum DesignTokens {
     static let actionPrimary = Theme.adaptive(light: 0x1C1A17, dark: 0xF2F0EC)
 
     static let statusSuccess = Theme.adaptive(light: 0x2B7346, dark: 0x5FB57E)
-    static let statusWarning = Theme.adaptive(light: 0xA04606, dark: 0xF5A623)
+    static let statusWarning = Theme.adaptive(light: 0x7A5A00, dark: 0xF5A623)
     static let statusDanger = Theme.adaptive(light: 0xB91C1C, dark: 0xEF6252)
     static let statusAttention = Theme.adaptive(light: 0xB83A0A, dark: 0xF47A3F)
 

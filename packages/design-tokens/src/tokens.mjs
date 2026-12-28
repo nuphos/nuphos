@@ -38,7 +38,7 @@ export const themes = {
     'action.primary': '#1C1A17',
 
     'status.success': '#2B7346',
-    'status.warning': '#A04606',
+    'status.warning': '#7A5A00',
     'status.danger': '#B91C1C',
     // Something needs the person's attention: unread counts, waiting questions.
     'status.attention': '#B83A0A',

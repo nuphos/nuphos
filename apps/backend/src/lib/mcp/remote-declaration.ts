@@ -1,6 +1,7 @@
 import { pinnedFetch } from '@/lib/net/safe-outbound'
 
 import { declarationBytes } from './declaration-budget'
+import { mcpAuthError, mcpRequestHeaders } from './upstream-request'
 
 import type { McpToolDeclaration } from './declaration-budget'
 
@@ -9,6 +10,7 @@ export type McpHttpResponse = {
   contentType: string
   text: string
   sessionId?: string
+  authError?: string
 }
 
 export type McpPost = (
@@ -23,7 +25,7 @@ const TOO_LARGE = 'the response was larger than 512 KiB'
 const MAX_TOOL_LIST_PAGES = 20
 const ENDLESS = 'its tools/list pages did not end'
 
-/** A failed tool list. `message` says only what went wrong, never a header or body. */
+/** A failed tool list. `message` says only what went wrong, never header or body text. */
 export class McpListError extends Error {}
 
 function statusReason(status: number): string {
@@ -139,7 +141,9 @@ function nextCursorOf(message: unknown): string | undefined {
 
 function readMessage(response: McpHttpResponse, expectedId?: number | string): unknown {
   if (response.status < 200 || response.status >= 300) {
-    throw new McpListError(statusReason(response.status))
+    const detail = response.authError ? ` (WWW-Authenticate error: ${response.authError})` : ''
+
+    throw new McpListError(statusReason(response.status) + detail)
   }
   let message: unknown
 
@@ -209,11 +213,11 @@ async function pinnedPost(
 ): Promise<McpHttpResponse> {
   const response = await pinnedFetch(url, {
     method: 'POST',
-    headers: {
+    headers: mcpRequestHeaders({
       ...headers,
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-    },
+    }),
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(8_000),
   })
@@ -223,6 +227,7 @@ async function pinnedPost(
     contentType: response.headers.get('content-type') ?? '',
     text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES),
     sessionId: response.headers.get('mcp-session-id') ?? undefined,
+    authError: mcpAuthError(response.headers.get('www-authenticate')),
   }
 }
 
