@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { claudeCodePreviewConfig } from './claude-code-preview'
 
 const keys = [
+  'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
   'CODEX_RUNTIME_DEV_URL',
   'CODEX_RUNTIME_DEV_AUTH_KEY',
   'CLAUDE_CODE_RUNTIME_DEV_URL',
@@ -23,7 +24,10 @@ afterEach(() => {
 describe('claudeCodePreviewConfig', () => {
   test('defaults with no development runtime override', () => {
     for (const key of keys) delete process.env[key]
-    expect(claudeCodePreviewConfig()).toEqual({ developmentRuntimeEndpoint: undefined })
+    expect(claudeCodePreviewConfig()).toEqual({
+      autoCompactWindow: 200_000,
+      developmentRuntimeEndpoint: undefined,
+    })
   })
 
   test('reads the explicit development runtime endpoint outside production', () => {
@@ -55,4 +59,17 @@ test('Codex has an independent loopback override, ignored in production', () => 
   )
   process.env.NODE_ENV = 'production'
   expect(claudeCodePreviewConfig().codexDevelopmentRuntimeEndpoint).toBeUndefined()
+})
+
+test.each([
+  ['400000', 400_000],
+  ['100000', 100_000],
+  ['', 200_000],
+  ['99999', 200_000],
+  ['400k', 200_000],
+  ['250000.5', 200_000],
+  ['-400000', 200_000],
+])('CLAUDE_CODE_AUTO_COMPACT_WINDOW=%p gives a window of %p tokens', (value, tokens) => {
+  process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = value
+  expect(claudeCodePreviewConfig().autoCompactWindow).toBe(tokens)
 })
