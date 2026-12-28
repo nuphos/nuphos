@@ -338,7 +338,7 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
   assert.equal(open(texts[1] ?? ''), 'never steered')
 })
 
-test('a title that only names the tool stays, and any other goes by its kind', async () => {
+test('a title that only names the tool stays, and any other goes by its kind or name', async () => {
   const { out, reply, ask } = setup()
   const codex = { server: 'nuphos-tools', tool: 'channel_post', arguments: {} }
   const antigravity = { ServerName: 'nuphos-tools', ToolName: 'channel_post', Arguments: {} }
@@ -348,7 +348,13 @@ test('a title that only names the tool stays, and any other goes by its kind', a
     // Claude Code gives the name again beside the title, in either place.
     { title: 'mcp__a__b', name: 'mcp__a__b' },
     { title: 'mcp__a__b', _meta: { claudeCode: { toolName: 'mcp__a__b' } } },
-    { title: 'Bash the launch plan', name: 'Bash', _meta: { claudeCode: { toolName: 'Bash' } } },
+    // Any other title goes by its kind, or by its name when the kind says nothing.
+    { title: 'Tail the launch plan', name: 'Bash', kind: 'execute' },
+    { title: 'Tail the launch plan', name: 'Bash', kind: 'other' },
+    { title: 'Tail the launch plan', name: 'Bash' },
+    // The server does not see this name in an approval request, so the title does not take it.
+    { title: 'Tail the launch plan', _meta: { claudeCode: { toolName: 'Bash' } } },
+    { title: 'Tail the launch plan', name: ['Bash'] },
     { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
     { title: 'MCP Tool for the launch plan', rawInput: antigravity },
     // A name the input seals does not stay in the title.
@@ -368,7 +374,10 @@ test('a title that only names the tool stays, and any other goes by its kind', a
     'MCP Tool channel_post',
     'mcp__a__b',
     'mcp__a__b',
-    ...Array(9).fill('other'),
+    'execute',
+    'Bash',
+    'Bash',
+    ...Array(10).fill('other'),
   ]
 
   await ask(prompt(seal('go')))

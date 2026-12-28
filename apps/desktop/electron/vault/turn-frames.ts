@@ -1,8 +1,9 @@
 // The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). What a tool
 // was given and answered leaves sealed. A tool's title, its description and its terminal's
-// command can quote what the agent was asked, so they go by the tool's kind instead, wherever
-// the runtime names them: a tool call, an approval request, and the runtime state it pushes or
-// is asked for. A title that only names the tool stays: the backend tells which tool ran by it.
+// command can quote what the agent was asked, so they go by the tool's kind instead, or by its
+// name when it has no kind of its own, wherever the runtime names them: a tool call, an approval
+// request, and the runtime state it pushes or is asked for. A title that only names the tool
+// stays: the backend tells which tool ran by it.
 // Of any other update only what the server reads leaves.
 
 import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
@@ -69,7 +70,13 @@ function titled<T>(call: T, toolName?: unknown): T {
 
   if (!fields || typeof fields.title !== 'string' || namesTool(fields, toolName)) return call
 
-  return { ...fields, title: typeof fields.kind === 'string' ? fields.kind : 'other' } as T
+  const { kind, name } = fields
+
+  if (typeof kind === 'string' && kind !== 'other') return { ...fields, title: kind } as T
+
+  // Only `name`, which leaves beside the title: the server goes by it before any title, so this
+  // one cannot make it allow a call it would have asked about.
+  return { ...fields, title: typeof name === 'string' && name ? name : 'other' } as T
 }
 
 /** A background task's name is the command it runs. */
@@ -96,7 +103,7 @@ function only(value: unknown, ...names: string[]): Fields {
   return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
 }
 
-/** A tool call, or an approval's: its texts sealed, its title its kind, and what no reader needs left out. */
+/** A tool call, or an approval's: its texts sealed, titled as above, what no reader needs left out. */
 function call(value: unknown, seal: Seal): Fields {
   const { content, rawInput, rawOutput, _meta } = record(value) ?? {}
   const claudeCode = record(_meta)?.claudeCode
