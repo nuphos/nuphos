@@ -5,31 +5,33 @@ import { redactTokenShapesSync } from './scan'
 // An AWS secret has no shape of its own, so its field is read together with its name.
 const AWS_SECRET_FIELD =
   /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
-const nameBefore = (field: string) => (AWS_SECRET_FIELD.test(field) ? `${field}=` : '')
+const isAwsSecret = (name: string, value: unknown): value is string =>
+  typeof value === 'string' && AWS_SECRET_FIELD.test(name)
 
-// The items of a list are read with the name of the field that holds it.
-function mapStrings(value: unknown, sealed: boolean, field = ''): unknown {
-  if (typeof value === 'string') {
-    // Ciphertext is kept as it is.
-    if (sealed && isEnvelope(value)) return value
-    const name = nameBefore(field)
-
-    return redactTokenShapesSync(name + value).slice(name.length)
-  }
-  if (Array.isArray(value)) return value.map((item) => mapStrings(item, sealed, field))
+function mapStrings(value: unknown, sealed: boolean): unknown {
+  if (typeof value === 'string')
+    return sealed && isEnvelope(value) ? value : redactTokenShapesSync(value)
+  if (Array.isArray(value)) return value.map((item) => mapStrings(item, sealed))
   if (!value || typeof value !== 'object') return value
 
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, mapStrings(inner, sealed, key)]),
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      // Ciphertext is left to the string branch, which keeps it.
+      isAwsSecret(key, inner) && !(sealed && isEnvelope(inner))
+        ? redactTokenShapesSync(`${key}=${inner}`).slice(key.length + 1)
+        : mapStrings(inner, sealed),
+    ]),
   )
 }
 
-const stringsIn = (value: unknown, field = ''): string[] => {
-  if (typeof value === 'string') return [nameBefore(field) + value]
-  if (Array.isArray(value)) return value.flatMap((item) => stringsIn(item, field))
+const stringsIn = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value]
 
   return value && typeof value === 'object'
-    ? Object.entries(value).flatMap(([key, inner]) => stringsIn(inner, key))
+    ? Object.entries(value).flatMap(([key, inner]) =>
+        isAwsSecret(key, inner) ? [`${key}=${inner}`] : stringsIn(inner),
+      )
     : []
 }
 
