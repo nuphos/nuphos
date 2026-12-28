@@ -1,26 +1,23 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { t } from '../../i18n'
 import { isMac } from '../../lib/platform'
 import { searchKeyAction } from '../../lib/searchKeyboard'
 import { AgentAvatar } from '../agent/AgentAvatar'
-import { openChatWithBot } from '../channels/botChannel'
+import { Avatar } from '../Avatar'
 import { ChatIcon } from '../channels/channelParts'
 import { onBotsPage } from '../sidebar/chat-item'
-import { toast } from '../ui/toast'
 
 import { searchPreview } from './matchedResource'
 import { PaletteCommandRows } from './PaletteCommandRows'
 import { matchPaletteCommands } from './paletteCommands'
-import { PeopleResultRow } from './PeopleResultRow'
 import { kindOf, metaFor, trackOpened } from './searchResultMeta'
 import { GroupLabel, ResultSkeleton } from './searchResultParts'
 import { SearchResultRow } from './SearchResultRow'
 import { useSearchResults } from './useSearchResults'
 
-import type { TeamDirectoryMember } from '../../api/bot-directory-types'
-import type { PeopleResult } from './peopleResults'
 import type { SessionResult } from './useSearchResults'
+import type { TeamMember } from '../../types'
 import type { RefObject } from 'react'
 
 /** When it was opened, and whose it is when it isn't yours. */
@@ -46,11 +43,11 @@ export function SearchResults({
   otherTeams?: { id: string; name: string }[]
   mode: 'sessions' | 'people'
   query: string
-  owner: TeamDirectoryMember | null
+  owner: TeamMember | null
   inputRef: RefObject<HTMLInputElement | null>
   pending: boolean
-  loadPeople: () => Promise<TeamDirectoryMember[]>
-  onChoosePerson: (person: TeamDirectoryMember) => void
+  loadPeople: () => Promise<TeamMember[]>
+  onChoosePerson: (person: TeamMember) => void
   onOpen: (sessionId: string, beside: boolean) => void
   onCommand: (id: string) => void
 }) {
@@ -74,22 +71,6 @@ export function SearchResults({
   const count = commands.length + (busy ? 0 : resultCount)
   const selectedIndex = Math.min(selected, Math.max(0, count - 1))
   const activeId = count > 0 ? `${listId}-${selectedIndex}` : undefined
-  // A teammate filters by them; one of their public Bots opens the viewer's chat with it.
-  const choosePeopleResult = useCallback(
-    (result: PeopleResult, at: number, method: 'mouse' | 'keyboard', beside: boolean) => {
-      trackOpened(result.kind, at, method, query)
-      if (result.kind === 'person') {
-        onChoosePerson(result.member)
-
-        return
-      }
-      openChatWithBot(teamId, result.bot.sessionId).then(
-        (chatId) => onOpen(chatId, beside),
-        (error: unknown) => toast.apiError(t('Failed to open chat'), error),
-      )
-    },
-    [onChoosePerson, onOpen, query, teamId],
-  )
 
   useEffect(() => {
     const input = inputRef.current
@@ -110,12 +91,8 @@ export function SearchResults({
         trackOpened('command', selectedIndex, 'keyboard', query)
         onCommand(commands[selectedIndex].id)
       } else if (mode === 'people') {
-        choosePeopleResult(
-          results.people[selectedIndex],
-          selectedIndex,
-          'keyboard',
-          action === 'beside',
-        )
+        trackOpened('person', selectedIndex, 'keyboard', query)
+        onChoosePerson(results.people[selectedIndex])
       } else {
         const result = sessions.ordered[selectedIndex - commands.length]
 
@@ -139,7 +116,7 @@ export function SearchResults({
     inputRef,
     listId,
     mode,
-    choosePeopleResult,
+    onChoosePerson,
     onCommand,
     onOpen,
     query,
@@ -213,15 +190,28 @@ export function SearchResults({
         {!busy && mode === 'people' && resultCount > 0 && <GroupLabel text={heading} />}
         {!busy &&
           mode === 'people' &&
-          results.people.map((result, index) => (
-            <PeopleResultRow
-              key={result.kind === 'bot' ? result.bot.sessionId : result.member.id}
-              id={`${listId}-${String(index)}`}
-              result={result}
+          results.people.map((person, index) => (
+            <SearchResultRow
+              key={person.id}
+              id={`${listId}-${index}`}
+              title={person.name || person.email}
+              meta={person.email}
               query={query}
               selected={index === selectedIndex}
+              avatar={
+                <Avatar
+                  src={person.avatarURL}
+                  name={person.name || person.email}
+                  size={24}
+                  className="shrink-0 rounded-full"
+                />
+              }
+              action={t('View Bots and tasks')}
               onSelect={() => setSelected(index)}
-              onOpen={(beside) => choosePeopleResult(result, index, 'mouse', beside)}
+              onOpen={() => {
+                trackOpened('person', index, 'mouse', query)
+                onChoosePerson(person)
+              }}
             />
           ))}
         {!busy && mode === 'sessions' && sessions.chats.length > 0 && (
