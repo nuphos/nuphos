@@ -49,6 +49,10 @@ describe.each(Object.entries(SCANS))('%s', (_name, scan) => {
       )
 
       expect(await scan(body)).toBe(body)
+
+      const unquoted = encoded(JSON.stringify({ password: null, name: 'Something' }), times)
+
+      expect(await scan(unquoted)).toBe(unquoted)
     }
   })
 })
