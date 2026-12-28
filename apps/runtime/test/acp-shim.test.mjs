@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { syncBuiltinESMExports } from 'node:module'
 import { createInterface } from 'node:readline'
@@ -42,7 +42,7 @@ rl.on('line', (line) => {
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
     COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
-    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR, PI_CONFIG_FILES: process.env.PI_CONFIG_FILES }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -3052,6 +3052,13 @@ test('omp asks for approvals and runs in its own agent directory, shared from th
       assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
       // Not the directory the computer set for Pi, which Oh My Pi would read too.
       assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      // After the computer's own overlay, so Nuphos's settings are the ones that hold.
+      const overlays = seen.env.PI_CONFIG_FILES.split(delimiter)
+      assert.deepEqual(
+        overlays.map((file) => basename(file)),
+        ['omp.yml', 'omp-config.yml'],
+      )
+      assert.match(await readFile(overlays[1], 'utf8'), /^  maxRecursionDepth: 0$/mu)
       assert.equal(seen.params._meta?.rules, undefined)
       const prompt = (
         await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
@@ -3062,7 +3069,12 @@ test('omp asks for approvals and runs in its own agent directory, shared from th
     },
     undefined,
     undefined,
-    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
+    {
+      runtimeEnv: {
+        PI_CODING_AGENT_DIR: '/somewhere/pi/agent',
+        PI_CONFIG_FILES: '/somewhere/omp.yml',
+      },
+    },
   )
 })
 
