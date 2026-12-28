@@ -100,18 +100,6 @@ Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-
 
 ## What your AI tool can do
 
-An app you authorize by signing in acts as you. It can answer questions and
-approve actions for you, and can start Tasks that don't ask before acting.
-
-- A new Task it starts is in [Full Access](/security/auto-mode) unless it asks
-  otherwise, so it runs commands without asking. A Task under one of your Bots
-  follows that Bot's permission mode instead.
-- It can answer a Task's questions, including [approvals](/use/approvals) of
-  destructive or high-risk changes.
-
-A client that sends an [agent token](/developers/cli#agent-tokens) instead
-doesn't answer questions or approvals for you.
-
 Everything your AI tool does through Nuphos happens as you:
 
 - It sees only the teams you belong to, and only the Tasks you can open.
@@ -119,6 +107,9 @@ Everything your AI tool does through Nuphos happens as you:
   It can't reach anything you can't reach in the app.
 - A new Task may use all your connectors except
   [Resend](/connectors/resend), which sends email and is off until you turn it on.
+- Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
+  the Task's [permission mode](/security/auto-mode) applies to every command,
+  the same as in the app.
 
 A token that belongs to a Bot acts as that Bot instead, and only in that Bot's
 team.
