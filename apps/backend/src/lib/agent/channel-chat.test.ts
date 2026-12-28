@@ -2056,38 +2056,40 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   // What the agent's turn records after the message: a reply, or only its own text.
   let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
   let finishReason = 'stop'
+  let runAgent: TurnRunner['runAgentForTrigger']
 
   beforeEach(async () => {
     await seed('lead')
     turns = []
     reply = [{ type: 'text', text: 'Rejected.' }]
     finishReason = 'stop'
+    runAgent = async ({ sessionId, messages }) => {
+      const last = messages.at(-1)!
+      const part = last.parts[0]
+      const agent = (await agentConversations().findOne({ sessionId }))!
+      const stored = await agentMessages().countDocuments({ sessionId })
+
+      turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+      for (const [offset, message] of [
+        { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
+        { id: `${last.id}-reply`, role: 'assistant', parts: reply },
+      ].entries())
+        await agentMessages().insertOne({
+          sessionId,
+          userId: agent.userId,
+          index: stored + offset,
+          messageId: message.id,
+          role: message.role,
+          parts: message.parts,
+          metadata: message.metadata,
+          createdAt: new Date(),
+        } as never)
+
+      return { status: 'completed', finishReason }
+    }
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId, messages }) => {
-        const last = messages.at(-1)!
-        const part = last.parts[0]
-        const agent = (await agentConversations().findOne({ sessionId }))!
-        const stored = await agentMessages().countDocuments({ sessionId })
-
-        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
-        for (const [offset, message] of [
-          { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
-          { id: `${last.id}-reply`, role: 'assistant', parts: reply },
-        ].entries())
-          await agentMessages().insertOne({
-            sessionId,
-            userId: agent.userId,
-            index: stored + offset,
-            messageId: message.id,
-            role: message.role,
-            parts: message.parts,
-            metadata: message.metadata,
-            createdAt: new Date(),
-          } as never)
-
-        return { status: 'completed', finishReason }
-      },
+      runAgentForTrigger: runAgent,
     })
   })
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
@@ -2380,5 +2382,58 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   test('a Task’s report to its parent needs no answer', async () => {
     await delegate('task-report-1')
     expect(turns).toHaveLength(1)
+  })
+
+  /** The runner refuses the turn Nuphos starts in `target` `times` times, as when the queue cannot be reached. */
+  async function refuseNotice(target: string, times: number, queuedAnyway = false) {
+    const offers: string[] = []
+    const sleep = spyOn(Bun, 'sleep').mockResolvedValue(undefined)
+
+    installTurnRunner({
+      runAgentForTrigger: runAgent,
+      claimAgentRunOrEnqueue: async ({ userId, sessionId, message }) => {
+        const refusable = sessionId === target && message.source === 'agent.resource'
+
+        if (refusable) offers.push(message.id)
+        if (!refusable || offers.length > times)
+          return { mode: 'run', release: () => {}, carried: [] }
+        if (queuedAnyway) await enqueuePendingUserMessage(userId, sessionId, message)
+
+        return { mode: 'dropped' }
+      },
+    })
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    await delegate()
+    sleep.mockRestore()
+
+    return offers
+  }
+  const woken = () => turns.map((turn) => turn.sessionId)
+
+  for (const [name, target] of [
+    ['reminder', 'agent-a'],
+    ['parent notice', 'lead'],
+  ] as const) {
+    test(`a ${name} the queue refused once is sent again`, async () => {
+      const offers = await refuseNotice(target, 1)
+
+      expect(offers).toHaveLength(2)
+      expect(new Set(offers).size).toBe(1)
+      expect(woken()).toEqual(['agent-a', 'agent-a', 'lead'])
+    })
+
+    test(`a ${name} that was queued despite the refusal is not offered twice`, async () => {
+      expect(await refuseNotice(target, 1, true)).toHaveLength(1)
+      expect(await listPendingUserMessages('lead-owner', target)).toHaveLength(1)
+      await clearPendingUserMessages('lead-owner', target)
+    })
+  }
+
+  test('a parent notice refused twice is not retried again', async () => {
+    expect(await refuseNotice('lead', 2)).toHaveLength(2)
+    expect(woken()).toEqual(['agent-a', 'agent-a'])
   })
 })
