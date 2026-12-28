@@ -79,6 +79,8 @@ function heldBack(emit: EmitText) {
   let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
+  // What may still go out unread after cut-off tokens. Only other text renews it.
+  let allowance = SHORT_CHARS
   let messageId: string | undefined
 
   const carry = (text: string) => {
@@ -122,10 +124,11 @@ function heldBack(emit: EmitText) {
       if (cutOff) {
         sent = goesOnIn(sent, held + text)
         cutOff = sent !== ''
-        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+        if (cutOff && held.length + text.length <= allowance) {
           owners.consume(text)
           sent += text
           sentAfter += text.length
+          allowance -= text.length
 
           return
         }
@@ -150,6 +153,7 @@ function heldBack(emit: EmitText) {
         owners.consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
         cutOff = false
+        if (all === raw) allowance = SHORT_CHARS
       }
     },
     flush() {
@@ -197,9 +201,10 @@ const ENDED_PHASES = new Set(['failed', 'resume_failed', 'interrupted'])
 
 function snapshotEnds(update: OpenAbSessionUpdate): boolean {
   if (update.kind !== 'agent' || update.update.kind !== 'runtime-state') return false
-  const { state, phase = '' } = update.update.snapshot
+  const { state, phase = '', operation } = update.update.snapshot
+  const idle = state === 'idle' && operation !== 'prompt' // A running prompt is not over.
 
-  return state === 'idle' || state === 'interrupted' || ENDED_PHASES.has(phase)
+  return idle || state === 'interrupted' || ENDED_PHASES.has(phase)
 }
 
 // A completion, an interruption, or the runtime thread leaving `active`.

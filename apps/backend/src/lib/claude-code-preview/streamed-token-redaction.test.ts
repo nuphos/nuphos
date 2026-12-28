@@ -816,6 +816,40 @@ test('the first word after a token that the end of a turn cut off stays', () => 
     }
 })
 
+test('a token that other updates cut again and again is not shown piece by piece', () => {
+  for (const update of [between['a tool call']!, between['a runtime snapshot that ends the turn']!])
+    for (const next of [token, skills])
+      for (const size of [1, 2, 3]) {
+        const { live, emitted } = collect()
+
+        for (let at = 0; at < next.length; at += size) {
+          live.deliver(say.text(next.slice(at, at + size)))
+          live.deliver(update)
+        }
+        live.flush()
+        const shown = emitted().replaceAll(/\[redacted\]|\|agent\|/gu, '')
+
+        // No more than the header every token has, and the two characters that may be a word.
+        expect(shown.length).toBeLessThanOrEqual(next.split('.')[0]!.length + 3)
+      }
+})
+
+test('an idle snapshot while the prompt is still running releases no part of a key', () => {
+  const key = ['ghp', 'R7kQ2mZx9aTb4LcVp8WnE3sYd6HfJ1gUo5Ai'].join('_')
+  const { live, emitted } = collect()
+
+  for (const piece of `use ${key} now`.match(/[^]{1,3}/gu)!) {
+    live.deliver(say.text(piece))
+    live.deliver({
+      kind: 'agent',
+      update: { kind: 'runtime-state', snapshot: { state: 'idle', operation: 'prompt' } },
+    } as OpenAbSessionUpdate)
+  }
+  live.flush()
+  // The public prefix may go out first, never what follows it.
+  expect(emitted().replaceAll('|agent|', '')).toMatch(/^use ghp?_?\[REDACTED:github-token\] now$/u)
+})
+
 test('the first word after a tool call stays when the text before it names the token format', () => {
   const { live, emitted } = collect()
 
