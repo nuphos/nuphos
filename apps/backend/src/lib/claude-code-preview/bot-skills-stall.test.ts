@@ -19,7 +19,7 @@ const teamId = '64f1a2b3c4d5e6f7a8b9c0f1'
 const before = { s3: { ...config.skillsStore.s3 }, cacheDir: config.skillsStore.cacheDir }
 let mode: 'answers' | 'stalls' | 'fails' = 'answers'
 let requests = 0
-const held: ServerResponse[] = []
+const held: (() => void)[] = []
 let skill = 'report'
 let bot = ''
 let bots = 0
@@ -37,17 +37,21 @@ const list = (prefix: string) =>
   `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${prefix}${skill}/SKILL.md</Key><ETag>"${skill}"</ETag><Size>9</Size></Contents></ListBucketResult>`
 const server = createServer((req, res) => {
   requests += 1
-  if (mode === 'stalls') return void held.push(res)
+  if (mode === 'stalls') held.push(() => { answer(req.url ?? '/', res) })
+  else answer(req.url ?? '/', res)
+})
+
+function answer(url: string, res: ServerResponse) {
   if (mode === 'fails') {
     res.writeHead(403).end()
 
     return
   }
-  const query = new URL(req.url ?? '/', 'http://localhost').searchParams
+  const query = new URL(url, 'http://localhost').searchParams
   const prefix = query.get('prefix')
 
   res.end(prefix === null ? '---\nname: x\ndescription: Write a review.\n---\n' : list(prefix))
-})
+}
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -76,10 +80,10 @@ beforeEach(() => {
   bot = `bot-${String(bots++)}`
 })
 
-/** Storage works again, or fails, and the requests it held end. The client then tries them again. */
+/** Storage works again, or fails. The requests it held get that answer now. */
 function release(next: typeof mode) {
   mode = next
-  for (const res of held.splice(0)) res.destroy()
+  for (const late of held.splice(0)) late()
 }
 
 async function turn() {
@@ -131,14 +135,14 @@ test('a sync that fails after the turn went on is not an unhandled error', async
   process.on('unhandledRejection', note)
   mode = 'stalls'
   await turn()
-  requests = 0
+  expect(held).toHaveLength(1)
   release('fails')
-  // The next turn shares the sync that is failing, or starts one that fails too.
-  expect((await turn()).text).toBe('Earlier')
-  await Bun.sleep(100)
+  // No other turn waits for this sync, so nothing else takes its failure.
+  await Bun.sleep(200)
   process.off('unhandledRejection', note)
-  expect(requests).toBeGreaterThan(0)
   expect(unhandled).toEqual([])
+  mode = 'answers'
+  expect((await turn()).text).toContain('- report: ')
 }, 20_000)
 
 test('a storage error still leaves the cached list, or none, at once', async () => {
