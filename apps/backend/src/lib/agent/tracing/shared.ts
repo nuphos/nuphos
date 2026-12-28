@@ -7,10 +7,9 @@ import { getTracer } from '@/otel/api'
 
 import type { Attributes, Context as OtelContext } from '@opentelemetry/api'
 
-export const otelEnabled = config.otel.enabled && config.otel.traces.enabled
+export const otelEnabled = () => config.otel.enabled && config.otel.traces.enabled
 
-// Lightweight span surface so callers do not have to know which tracing sinks
-// are enabled. The implementation can write MongoDB, OTel, or both.
+// Lightweight span surface so callers do not have to know whether OTel is enabled.
 export type SpanLike = {
   export: () => Promise<string>
   end: () => number
