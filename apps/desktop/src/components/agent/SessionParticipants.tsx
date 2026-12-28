@@ -206,9 +206,9 @@ export function SessionParticipants({
   const listed = (id: string) => id === channel?.ownerId || participants.some((p) => p.id === id)
   const invitable: Pickable[] = [
     ...(canInvite ? (members ?? []).filter((m) => !listed(m.id)) : []),
-    ...bots.all,
+    ...bots,
   ]
-  const canPick = canInvite || bots.all.length > 0
+  const canPick = canInvite || bots.length > 0
 
   return (
     <Popover.Root onOpenChange={onOpenChange}>
@@ -278,7 +278,6 @@ export function SessionParticipants({
                     members={members}
                     invitable={invitable}
                     picked={picked}
-                    teammateBots={bots.teammates}
                     onToggle={togglePicked}
                     chat={channel !== undefined}
                     pending={pending}

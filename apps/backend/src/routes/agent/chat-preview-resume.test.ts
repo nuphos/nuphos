@@ -5,11 +5,17 @@ import type { AgentChatBody } from './types'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
 
-useRedis({ redisEnabled: () => false, withRedis: async () => null })
+const installRedis = useRedis({ redisEnabled: () => false, withRedis: async () => null })
 
-const { awaitPreviewDecision, registerPreviewWait, resetLocalPreviewWaits } =
-  await import('@/lib/claude-code-preview/decision-waiter')
-const { resolvePreviewWaitFromChat } = await import('./chat-preview-resume')
+const {
+  awaitPreviewDecision,
+  listPendingPreviewWaits,
+  registerPreviewWait,
+  resetLocalPreviewWaits,
+} = await import('@/lib/claude-code-preview/decision-waiter')
+const { awaitAdoptedPreviewRun, resolvePreviewWaitFromChat } = await import('./chat-preview-resume')
+const { withAdoptingStream } = await import('@/lib/agent/run-store')
+const { agentRunKey, agentRuns } = await import('./run-registry')
 
 function body(messages: AgentChatBody['messages'], extra: Partial<AgentChatBody> = {}) {
   return { id: 'conv-1', messages, ...extra }
@@ -194,46 +200,49 @@ describe('resolvePreviewWaitFromChat', () => {
     })
   })
 
-  test('an approval a task or agent token sends approves nothing', async () => {
-    const wait = await registerPreviewWait({
+  test('a task or agent token answers no wait, as an approval, a tool result or a reply', async () => {
+    const approval = await registerPreviewWait({
       userId: 'u1',
       sessionId: 'conv-1',
       kind: 'agent-permission',
       ref: 'tool-dangerous',
     })
-
-    await resolvePreviewWaitFromChat({
+    const clientTool = await registerPreviewWait({
       userId: 'u1',
       sessionId: 'conv-1',
-      streamId: 'st-agent',
-      fromAgent: true,
-      body: body(
-        [
-          {
-            id: 'm2',
-            role: 'assistant',
-            parts: [
-              {
-                type: 'tool',
-                toolCallId: 'tool-dangerous',
-                toolName: 'Bash',
-                state: 'approval-responded',
-                approval: { id: `openab:${wait.waitId}`, approved: true, source: 'openab' },
-              } as never,
-            ],
-          },
-        ],
-        { resumeReason: 'approval-decision' },
-      ),
+      kind: 'client-tool',
     })
+    const sent = (parts: unknown[]) =>
+      resolvePreviewWaitFromChat({
+        userId: 'u1',
+        sessionId: 'conv-1',
+        streamId: 'st-agent',
+        fromAgent: true,
+        body: body([{ id: 'm2', role: 'assistant', parts: parts as never }]),
+      })
 
-    const { decision } = (await awaitPreviewDecision({
-      userId: 'u1',
-      sessionId: 'conv-1',
-      waitId: wait.waitId,
-    })) as { decision: { payload: Record<string, unknown> } }
-
-    expect(decision.payload.decision).toBeUndefined()
+    expect(
+      await sent([
+        {
+          type: 'tool',
+          toolCallId: 'tool-dangerous',
+          state: 'approval-responded',
+          approval: { id: `openab:${approval.waitId}`, approved: true },
+        },
+      ]),
+    ).toBeNull()
+    expect(
+      await sent([
+        {
+          type: 'tool',
+          toolCallId: clientTool.waitId,
+          state: 'output-available',
+          output: { ok: true },
+        },
+      ]),
+    ).toBeNull()
+    expect(await sent([{ type: 'text', text: 'go on' }])).toBeNull()
+    expect(await listPendingPreviewWaits('u1', 'conv-1')).toHaveLength(2)
   })
 
   test('a plain user reply resolves the newest wait with its text', async () => {
@@ -299,5 +308,86 @@ describe('resolvePreviewWaitFromChat with the runtime snapshot', () => {
     })
 
     expect(resolved?.waitId).toBe(wait.waitId)
+  })
+})
+
+describe('awaitAdoptedPreviewRun', () => {
+  test('caps local wait at 1s, marks adopting, and returns null when Redis is enabled and no local run appears', async () => {
+    const setCalls: unknown[][] = []
+
+    installRedis({
+      redisEnabled: () => true,
+      withRedis: ((op: (redis: unknown) => unknown) =>
+        Promise.resolve(
+          op({
+            set: (...args: unknown[]) => {
+              setCalls.push(args)
+
+              return Promise.resolve('OK')
+            },
+          }),
+        )) as never,
+    })
+    const startedAt = Date.now()
+
+    expect(await awaitAdoptedPreviewRun('u1', 'st-remote', 5_000)).toBeNull()
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeGreaterThanOrEqual(900)
+    expect(elapsedMs).toBeLessThan(2_000)
+    expect(setCalls).toHaveLength(1)
+    expect(setCalls[0]?.[0]).toBe('atlas:agentrun:u1:st-remote:adopting')
+    expect(setCalls[0]?.[2]).toBe('EX')
+    expect(setCalls[0]?.[3]).toBe(4)
+  })
+
+  test('still serves a local run adopted within 1s when Redis is enabled', async () => {
+    installRedis({ redisEnabled: () => true, withRedis: () => Promise.resolve(null) })
+    const key = agentRunKey('u1', 'st-local-400ms')
+    const fakeRun = { key, streamId: 'st-local-400ms' } as never
+    const timer = setTimeout(() => {
+      agentRuns.set(key, fakeRun)
+    }, 400)
+
+    try {
+      expect(await awaitAdoptedPreviewRun('u1', 'st-local-400ms', 5_000)).toBe(fakeRun)
+    } finally {
+      clearTimeout(timer)
+      agentRuns.delete(key)
+    }
+  })
+
+  test('waits past 1s for a local run when Redis is disabled', async () => {
+    const key = agentRunKey('u1', 'st-local-delayed')
+    const fakeRun = { key, streamId: 'st-local-delayed' } as never
+    const timer = setTimeout(() => {
+      agentRuns.set(key, fakeRun)
+    }, 150)
+
+    try {
+      expect(await awaitAdoptedPreviewRun('u1', 'st-local-delayed', 1_000)).toBe(fakeRun)
+    } finally {
+      clearTimeout(timer)
+      agentRuns.delete(key)
+    }
+  })
+})
+
+describe('withAdoptingStream', () => {
+  test('does not block sends or refusals when Redis stalls', async () => {
+    installRedis({
+      redisEnabled: () => true,
+      withRedis: () => new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+    })
+
+    const t0 = Date.now()
+
+    await withAdoptingStream('u1', 'st-stalled-ok', (keep) => {
+      keep()
+
+      return Promise.resolve()
+    })
+    await withAdoptingStream('u1', 'st-stalled-refused', () => Promise.resolve())
+    expect(Date.now() - t0).toBeLessThan(100)
   })
 })

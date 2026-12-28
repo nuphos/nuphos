@@ -168,6 +168,19 @@ test('unknown principal, runtime or source selection fields are rejected', async
   expect(writes).toBe(0)
 })
 
+test.each(['fullAccess', 'permissionMode'])('an apply cannot ask for %s', async (field) => {
+  const response = await request(
+    'some-batch/apply',
+    JSON.stringify({ botKeys: [], chatKeys: [], enableSchedules: false, [field]: true }),
+  )
+
+  expect(response.status).toBe(400)
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+    'invalid_request',
+  )
+  expect(writes).toBe(0)
+})
+
 test('import auth does not gate sibling /agent routes such as device runtime tunnels', async () => {
   const shared = new Hono().route('/agent', agent.mount()).route(
     '/agent',

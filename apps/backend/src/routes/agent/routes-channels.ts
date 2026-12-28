@@ -31,6 +31,7 @@ import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
+import { isSealedTitle } from '@/lib/identity/encryption'
 
 import { assertSealedPost } from './channel-post-sealed'
 import { buildConversationOwnerMap } from './conversation-view'
@@ -100,7 +101,7 @@ channelRoutes.post('/channels', async (c) => {
   // A chat may go unnamed: each member then sees it called by the others in it.
   const title = typeof body.title === 'string' ? body.title.trim() : ''
 
-  if (title.length > MAX_TITLE_LENGTH)
+  if (title.length > MAX_TITLE_LENGTH && !isSealedTitle(title))
     throw new AppError(
       400,
       'invalid_request',

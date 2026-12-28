@@ -47,7 +47,8 @@ function partText(part: unknown): string | null {
 function outsideEnvelopes(text: string, from: number): number {
   for (const { index, 0: run } of text.matchAll(ENVELOPE_RUNS)) {
     if (index >= from || from >= index + run.length) continue
-    const next = run.indexOf('e2e1.', from - index)
+    // One that names its conversation loses that name with its start, so it goes whole.
+    const next = run.startsWith('e2e1.') ? run.indexOf('e2e1.', from - index) : -1
 
     return next < 0 ? index + run.length : index + next
   }

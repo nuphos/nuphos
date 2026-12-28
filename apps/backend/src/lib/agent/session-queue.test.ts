@@ -9,6 +9,7 @@ import { useRedis } from '@/lib/test/doubles/redis'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
+import * as previewToken from '@/lib/claude-code-preview/mcp-token'
 import * as runtimeCatalog from '@/lib/claude-code-preview/runtime-catalog'
 import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
@@ -17,7 +18,8 @@ import { createAgentRun } from '@/routes/agent/run-registry'
 import { acceptAgentRun } from '@/routes/agent/turn-start-frame'
 
 import { startConversationTurn } from './conversation-turn'
-import { systemSender } from './message-metadata'
+import { createMessageMetadata } from './message-attribution'
+import { parseMessageMetadata, systemSender } from './message-metadata'
 import { reorderPendingUserMessages } from './pending-reorder'
 import { startQueuedTurn } from './queued-turn'
 import {
@@ -132,6 +134,26 @@ function chatTurn(text: string): QueuedChatTurn {
     localTools: true,
   }
 }
+
+test.each(['app', 'mcp'])("a message an agent token sent as '%s' ends no wait", async (source) => {
+  const metadata = parseMessageMetadata(
+    await createMessageMetadata(OWNER, 'nuphos', undefined, {
+      id: 'token-1',
+      kind: 'agent',
+      name: 'Helper',
+    } as never),
+  )
+
+  await queue({ ...human('from an agent'), source, metadata })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(false)
+  // The same send by the owner still ends their wait.
+  await queue({
+    ...human('from the owner'),
+    source,
+    metadata: parseMessageMetadata(await createMessageMetadata(OWNER, 'nuphos')),
+  })
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(true)
+})
 
 function human(text: string, actorUserId = OWNER): PendingUserMessage {
   return {
@@ -276,6 +298,20 @@ test('a runtime busy with work outside any backend turn leaves the queue alone',
   expect(await waiting()).toEqual(['wait'])
 })
 
+test('a requeue forgets an earlier wait on the computer unless this try made it', async () => {
+  const offlineSince = new Date(Date.now() - 61_000).toISOString()
+
+  await requeueTurnQueue(OWNER, SESSION, [{ ...human('carried'), offlineSince }], {
+    ...human('head'),
+    offlineSince,
+    attempts: 1,
+  })
+  const [head, carried] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect(head?.attempts).toBe(2)
+  expect([head?.offlineSince, carried?.offlineSince]).toEqual([undefined, undefined])
+})
+
 test('a refused queued turn goes back to the front of the queue', async () => {
   const refused = human('refused')
 
@@ -289,7 +325,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
   const before = Date.now()
 
   await requeueTurnQueue(OWNER, SESSION, [], human('limited'), {
-    until: new Date(before + 5 * 86_400_000).toISOString(),
+    usage: { until: new Date(before + 5 * 86_400_000).toISOString() },
   })
   const until = Date.parse((await listPendingUserMessages(OWNER, SESSION))[0]?.retryAfter ?? '')
 
@@ -300,7 +336,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
 test('a usage-limit refusal marks the head as held, and its next ordinary refusal clears it', async () => {
   const until = new Date(Date.now() + 3_600_000).toISOString()
 
-  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { until })
+  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { usage: { until } })
   const [held] = await listPendingUserMessages(OWNER, SESSION)
 
   expect(held?.usageHold).toEqual({ until })
@@ -388,6 +424,58 @@ test('a refused send that still waits is counted where it is, ahead of what queu
   expect(queued[0]?.attempts).toBe(1)
 })
 
+test('a send that once waited for its computer still counts the refusals of its turn', async () => {
+  const { requeueUnsent } = await import('@/routes/agent/chat-preview-run')
+
+  await queue({ ...human('refused'), offlineSince: new Date().toISOString() })
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async () => ({ status: 'completed' }),
+    launchQueuedChatTurn: async (_conversation, item) => {
+      const turn = { userId: OWNER, teamId: 'team', sessionId: SESSION, queued: item, endpoint: {} }
+
+      await requeueUnsent(
+        turn as Parameters<typeof requeueUnsent>[0],
+        [],
+        [],
+        false,
+        refusal('Running tools…'),
+      )
+    },
+  })
+  for (let tries = 0; tries < 3; tries++) await startQueuedTurn(OWNER, SESSION)
+  const [waiting] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect([waiting?.attempts, waiting?.offlineSince]).toEqual([3, undefined])
+  expect(waiting?.retryAfter).toBeDefined()
+})
+
+test('a send whose turn could not get its access does not stay marked as offline', async () => {
+  const { previewTurnAccess } = await import('@/routes/agent/chat-preview-access')
+  const send = { ...human('held'), offlineSince: new Date().toISOString() }
+  const args = { userId: OWNER, teamId: 'team', sessionId: SESSION, queued: send, endpoint: {} }
+  // Minting the turn's token fails, as in a signing outage.
+  const mint = spyOn(previewToken, 'mintPreviewMcpToken').mockRejectedValue(new Error('no key'))
+
+  await queue(send)
+  await expect(
+    previewTurnAccess(
+      { ...args, endpoint: { backendUrl: 'https://backend.example' } } as unknown as Parameters<
+        typeof previewTurnAccess
+      >[0],
+      { carried: [], clearActiveTurn: async () => {}, accessOptions: {} } as unknown as Parameters<
+        typeof previewTurnAccess
+      >[1],
+      () => {},
+    ),
+  ).rejects.toThrow('no key')
+  mint.mockRestore()
+  const [waiting] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect([waiting?.attempts, waiting?.offlineSince]).toEqual([1, undefined])
+})
+
 test("a queued send's agent out of usage after it was taken back does not bring it back", async () => {
   const { requeueUnsent } = await import('@/routes/agent/chat-preview-run')
   const send = human('taken back')
@@ -423,7 +511,7 @@ test('a turn that ends takes the send it ran, but not the one it put back counte
   expect(await waiting()).toEqual(['behind'])
 
   await queue(send)
-  await requeueTurnQueue(OWNER, SESSION, [], send, undefined, true)
+  await requeueTurnQueue(OWNER, SESSION, [], send, { waiting: true })
   await takeLaunched(OWNER, SESSION, send)
   expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => [m.id, m.attempts])).toEqual([
     [send.id, 1],
@@ -1005,7 +1093,7 @@ test.skipIf(!realRedis)(
       const sent = await launch()
 
       // Refused while still listed: counted in place, ahead of what waited behind it.
-      await requeueTurnQueue(OWNER, session, [], sent, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], sent, { waiting: true })
       expect(await stored()).toEqual([
         ['sent', 1],
         ['behind', undefined],
@@ -1023,7 +1111,7 @@ test.skipIf(!realRedis)(
       const head = await launch()
 
       await takePendingUserMessages(OWNER, session, [head])
-      await requeueTurnQueue(OWNER, session, [], head, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], head, { waiting: true })
       expect(await stored()).toEqual([])
 
       // A requeue sets no expiry.

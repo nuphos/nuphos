@@ -48,3 +48,25 @@ describe('a turn throttled by its model provider', () => {
     expect(faults.map(isUpstreamRateLimit)).toEqual(faults.map(() => false))
   })
 })
+
+// The person's own sign-in expired mid-turn, as Claude Code relays the provider's 401.
+const expiredSignIn = new OpenAbRpcError(
+  '**Internal Error** (code: -32603)\nInternal error: Failed to authenticate. API Error: 401 the sign-in expired\n> {"errorKind":"authentication_failed"}',
+  -32603,
+)
+
+test('an expired sign-in is traced as a warning, while other internal errors stay errors', () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+  const error = spyOn(console, 'error').mockImplementation(() => null)
+
+  try {
+    traceAgentChatError('agent.example.failed', expiredSignIn, undefined)
+    expect([warn.mock.calls.length, error.mock.calls.length]).toEqual([1, 0])
+    for (const message of ['Internal error: API Error: 500', 'Internal error: stream closed'])
+      traceAgentChatError('agent.example.failed', new OpenAbRpcError(message, -32603), undefined)
+    expect([warn.mock.calls.length, error.mock.calls.length]).toEqual([1, 2])
+  } finally {
+    warn.mockRestore()
+    error.mockRestore()
+  }
+})

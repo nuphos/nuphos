@@ -78,7 +78,7 @@ export function useLiveDesktop(
         const stopWaiting = awaitPicture(element, opened, closed)
         // A refusal carries the backend's status, which decides whether retrying can help.
         const disconnected = () => {
-          closed(channel.refused)
+          closed(channel.refused, channel.reason)
         }
 
         rfb.addEventListener('disconnect', disconnected)

@@ -80,7 +80,7 @@ export type RuntimeControl = {
 
 const AGENT_DOT = {
   ready: { color: 'bg-success', label: t('Computer online · runtime ready') },
-  signIn: { color: 'bg-warning', label: t('Computer online · runtime needs sign-in') },
+  signIn: { color: 'bg-status-attention', label: t('Computer online · runtime needs sign-in') },
   offline: { color: 'bg-error', label: t('Computer offline') },
 } as const
 

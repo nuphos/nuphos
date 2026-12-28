@@ -2,7 +2,7 @@
  * Semantic design tokens: named for what they do, never for how they look.
  *
  * This file is the single source for every platform. Desktop reads it through
- * `./tailwind.mjs`; web and mobile generators can read the same object later.
+ * `./tailwind.mjs`; `./generate.mjs` writes it out for iOS and Android.
  *
  * Opaque colors are hex. A translucent state is `{ color, alpha }`: it tints
  * whatever surface it sits on, so one hover works on canvas, sheet and raised.
@@ -38,7 +38,7 @@ export const themes = {
     'action.primary': '#1C1A17',
 
     'status.success': '#2B7346',
-    'status.warning': '#A04606',
+    'status.warning': '#7A5A00',
     'status.danger': '#B91C1C',
     // Something needs the person's attention: unread counts, waiting questions.
     'status.attention': '#B83A0A',

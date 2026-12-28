@@ -47,6 +47,10 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
   and **Import from Grok Bot…**, to bring your Bots over. You can also turn an
   existing Task into a Bot at any time — see
   [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+
+  A Bot from a template or an import starts with
+  [Full Access](/security/auto-mode#full-access) off, so it asks you before
+  actions that need permission.
 </Tip>
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
@@ -55,7 +59,9 @@ If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a
 
 A template is a ready-made Bot for a common job, with its instructions already
 written. Each template adds one Bot. It belongs to you, and you can change it
-like any Bot you created yourself.
+like any Bot you created yourself. It starts with
+[Full Access](/security/auto-mode#full-access) off, so it asks you before
+actions that need permission.
 
 <Steps>
   <Step title="Open the templates">
@@ -265,7 +271,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 
 ## Let teammates use your Bot
 
-A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
+A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it, chat with it one-on-one and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
 
 <Steps>
   <Step title="Open the Bot’s settings">
@@ -295,6 +301,8 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
   teammates to use that access, or narrow the connections selected for it.
   See [Access control](/security/access-control).
 </Warning>
+
+To chat with a teammate’s public Bot, select **+** next to **Bots** in the sidebar, then **Add a public Bot**, and pick the Bot. Its chat opens like a chat with your own Bot. Picking a Bot you already chat with opens that chat again instead of starting another. The Bot’s owner can view the chat.
 
 When you turn **Public** off again:
 

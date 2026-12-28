@@ -134,7 +134,8 @@ An agent token:
   desktop or browser tabs, change the team key or encryption, or answer your questions, tool approvals,
   permission requests, and credential choices. Full Access and the connections a Task may use stay
   yours to change too, so a Bot or Task it creates starts without Full
-  Access;
+  Access, and a Bot it creates or a Task it starts over
+  [MCP](/connectors/mcp) starts without your computers and custom MCP servers;
 - can also get the credentials of the connections you may use in that team,
   whether the team shares them or only you can use them, such as a cloud
   account; cloud credentials go only to Admins and Editors;
@@ -183,6 +184,7 @@ nuphos agent-profile --name "Grok Bot" --avatar bot.png
 ```
 
 The avatar is a PNG, JPEG or WebP file, or an `http(s)` URL to download one from.
+That is the token's own avatar. An agent token cannot set or remove the team's picture.
 
 ### Bot tokens
 
@@ -364,8 +366,9 @@ Add these to any command:
   import Bots, grant Full Access, switch a connection between personal and
   shared, or answer your questions, tool approvals, permission requests, and
   credential choices. It also cannot share what you own, link a chat account to
-  you, open an instance shell, replace an on-prem relay token, or connect or
-  disconnect a Slack, Lark or WhatsApp channel.
+  you, open an instance shell, replace an on-prem relay token, connect or
+  disconnect a Slack, Lark or Discord channel or the team's Slack, Lark or
+  Discord app, or connect or remove your WhatsApp.
 - `nuphos vault set` reads values from stdin only. To change who an item is
   shared with, use the desktop app.
 

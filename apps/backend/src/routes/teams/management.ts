@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { deleteTeamBoxes } from '@/lib/agent/devices/box-delete'
+import { stopTeamTurns } from '@/lib/agent/devices/revoked-turns'
 import { listTeamBoxes } from '@/lib/agent/devices/store'
 import { revokeDepartedMember } from '@/lib/byos/departing-member'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
@@ -231,7 +232,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
   // ADMINISTRATOR gate just rejects non-admins early with a clean 403.
   router.handle('teams.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const boxes = await listTeamBoxes(c.get('teamId'))
-    const result = await deleteTeam(c.get('teamId'), c.get('userId'))
+    const result = await deleteTeam(c.get('teamId'), c.get('userId'), stopTeamTurns)
 
     if (result === 'deleted') {
       await deleteTeamBoxes(c.get('teamId'), boxes)

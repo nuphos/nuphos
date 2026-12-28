@@ -33,7 +33,7 @@ export function createCoordinationTools(userId: string, sessionId: string, teamI
       .refine((data) => JSON.stringify(data).length <= 8192, 'data must be at most 8 KB as JSON.')
       .optional()
       .describe(
-        'Optional JSON object passed unchanged to webhooks as task_report.data, in a shape the instructions that started this Task define. Never include secrets.',
+        'Optional JSON object passed to webhooks as task_report.data, recognized secrets masked, in a shape the instructions that started this Task define. Never include secrets.',
       ),
   }
 

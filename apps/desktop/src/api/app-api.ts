@@ -4,6 +4,7 @@ import type {
   AgentChatSkillTarget,
   AgentFocusSessionPayload,
   AppOpenDeepLinkPayload,
+  BoardCreateInput,
   LocalSessionSource,
   MacPermission,
   PastedAttachmentPayload,
@@ -137,8 +138,7 @@ export const appApi = {
   designsGet: (teamId: string, designId: string) => window.api.designsGet(teamId, designId),
   designsCreate: (teamId: string, input: { name?: string; pages?: DesignPage[] }) =>
     window.api.designsCreate(teamId, input),
-  boardsCreate: (teamId: string, input: { title: string; html: string }) =>
-    window.api.boardsCreate(teamId, input),
+  boardsCreate: (teamId: string, input: BoardCreateInput) => window.api.boardsCreate(teamId, input),
   designsReplace: (
     teamId: string,
     designId: string,

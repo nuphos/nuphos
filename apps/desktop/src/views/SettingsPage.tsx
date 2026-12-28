@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { HeaderEdge } from '../components/ui/header-edge'
+import { isImeEscape } from '../lib/imeEscape'
 
 import { ArchivedChatsSection } from './settings/ArchivedChatsSection'
 import { BillingSection } from './settings/BillingSection'
@@ -73,9 +74,13 @@ export function SettingsPage({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      // A detail pane open in a section closes on this Escape; Settings stays.
-      if (!root.current?.querySelector('.t-detail-sidebar-frame')) onClose()
+      if (e.key !== 'Escape' || isImeEscape(e) || e.defaultPrevented) return
+      // A side panel open in a section closes on this Escape; Settings stays.
+      const panel = root.current?.querySelector(
+        '.t-detail-sidebar-frame, .t-agent-panel:not([inert])',
+      )
+
+      if (!panel) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
 

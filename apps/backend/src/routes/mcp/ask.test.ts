@@ -32,6 +32,9 @@ const session = (userId = 'a'.repeat(24)) =>
 let stored: AgentConversation | null
 let participant: boolean
 let answered: { requestId: string; answer: unknown; actor: string }[]
+let answeredByAgent: unknown[] = []
+// The kind of sender each answer was given as.
+let answeredAs: (string | undefined)[]
 let refuse: AppError | undefined
 let runs: Record<string, unknown>[]
 let finishRun: () => void
@@ -92,9 +95,11 @@ useRuntimeModels({
 })
 useConversationComputer({ canReplyIn: async () => participant })
 useDecisionAnswer({
-  answerDecision: async ({ requestId, answer, actor }) => {
+  answerDecision: async ({ requestId, answer, actor, byAgent }) => {
     if (refuse) throw refuse
+    answeredByAgent.push(byAgent)
     answered.push({ requestId, answer, actor: actor.id })
+    answeredAs.push(actor.sentBy?.type)
   },
 })
 let running = false
@@ -178,6 +183,7 @@ beforeEach(() => {
   stored = session()
   participant = false
   answered = []
+  answeredAs = []
   refuse = undefined
   runs = []
   events = []
@@ -202,6 +208,16 @@ describe('nuphos_ask request_id', () => {
     expect(answered).toEqual([{ requestId: 'q1', answer: { text: 'eu' }, actor: ME }])
     expect(runs).toEqual([])
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
+  })
+
+  test('says when an agent token, not the person, answered', async () => {
+    answeredByAgent = []
+    const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }
+
+    await nuphosAsk(answer, ctx)
+    await nuphosAsk(answer, { userId: ME, principal: signIn(ME, principal as never) })
+
+    expect(answeredByAgent).toEqual([false, true])
   })
 
   test('a question that must be answered in its own card is a tool error', async () => {
@@ -600,6 +616,25 @@ describe('nuphos_ask request_id from an agent token', () => {
     expect(runs).toEqual([])
   })
 
+  test('a Bot token’s answer is given as the Bot, not as its owner', async () => {
+    bots.bot = { sessionId: 'bot', userId: ME, teamId: 't1', avatar: 'x' } as AgentConversation
+    stored = {
+      ...session(),
+      parentSessionId: 'bot',
+      inputRequests: [{ id: 'q1', category: 'preference' }] as never,
+    }
+    await ask(answer, {
+      userId: ME,
+      principal: signIn(ME, { kind: 'agent' }),
+      cliToken: {
+        principal: { id: 'k2', kind: 'agent', name: 'Scribe', botSessionId: 'bot' },
+        token: 'nup_bot',
+      },
+    } as never)
+
+    expect(answeredAs).toEqual(['agent'])
+  })
+
   test('it still sends its own prompts', async () => {
     await ask({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, agentToken)
 
@@ -638,6 +673,12 @@ describe('nuphos_ask starting a session from an agent token', () => {
     expect(events).toEqual([])
   })
 
+  test('its first turn is marked as an agent’s, for the connections it starts with', async () => {
+    await startNew({}, agentToken)
+
+    expect(runs.at(-1)).toMatchObject({ byAgent: true })
+  })
+
   test('it cannot start one with Full Access', async () => {
     const { result } = await startNew({ full_access: true }, agentToken)
 
@@ -656,6 +697,7 @@ describe('nuphos_ask starting a session from an agent token', () => {
     const { id } = await startNew({}, personal)
 
     expect(steps).toEqual([`mode ${String(id)} ${ME} true`, `run ${String(id)}`])
+    expect(runs.at(-1)).not.toHaveProperty('byAgent')
   })
 })
 

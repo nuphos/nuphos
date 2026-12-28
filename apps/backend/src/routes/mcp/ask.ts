@@ -70,7 +70,8 @@ async function answerQuestion(
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
+      byAgent: !ctx.principal.person,
       teamId,
     })
     recordAgentEvent({
@@ -110,9 +111,8 @@ export async function nuphosAsk(
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
 
-  // Required: every conversation must belong to a team so it stays visible and
-  // governable in that team's workspace (teamless sessions are invisible to
-  // team admins and audit).
+  // Required: every conversation must belong to a team so it stays visible and governable in that
+  // team's workspace (teamless sessions are invisible to team admins and audit).
   const teamId =
     typeof args.team_id === 'string' && args.team_id.trim() ? args.team_id.trim() : undefined
 
@@ -177,9 +177,8 @@ export async function nuphosAsk(
   // The caller's own request, made through their MCP client: attributed to them.
   // Resolved before the claim below, which nothing would release if this threw.
   const attribution = await attribute(ctx)
-  // A prompt sent while this session is already running is handed to the turn
-  // in flight instead of being refused: the agent sees it at its next step and
-  // decides whether to ignore it, finish first, or change course.
+  // A prompt sent while this session is already running is handed to the turn in flight instead of
+  // being refused: the agent sees it at its next step and decides to ignore, finish or change course.
   const own = buildPendingUserMessage({
     renderedText,
     source: 'mcp',
@@ -242,6 +241,7 @@ export async function nuphosAsk(
         firstMessage: prompt,
         source: 'mcp',
         client: ctx.client,
+        ...(ctx.principal.person ? {} : { byAgent: true }),
         ...(start.runtimeId ? { runtimeId: start.runtimeId } : {}),
         ...(start.pick ? { initialSessionConfig: start.pick } : {}),
         ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),

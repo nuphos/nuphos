@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
+import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -15,6 +16,13 @@ import {
 } from './pending-queue'
 
 import type { PendingUserMessage } from './pending-message-types'
+
+// Not ours to page on: the provider's rate limit clears on its own, a removed or unshared
+// runtime is its owner's to restore, and a refused sign-in is a person's to renew.
+export const isOwnersOrProvidersToClear = (error: unknown): boolean =>
+  isUpstreamRateLimit(error) ||
+  turnFailureCause(error) === 'auth' ||
+  (error instanceof AppError && error.code === 'runtime_not_found')
 
 type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) => Promise<void>
 
@@ -55,14 +63,11 @@ function start(userId: string, sessionId: string, released = false): void {
       // Best effort: a failed lookup must not hide the failure being logged.
       const team = await getConversationBySessionId(sessionId).catch(() => null)
 
-      const gone = error instanceof AppError && error.code === 'runtime_not_found'
-
       logError(
         'agent.pending_messages.queued_turn_failed',
         error,
         { ...fields, team_id: team?.teamId },
-        // A removed or unshared runtime is the owner's to fix, not ours to page on.
-        gone || isUpstreamRateLimit(error) ? 'warn' : 'error',
+        isOwnersOrProvidersToClear(error) ? 'warn' : 'error',
       )
     }
   })
@@ -108,22 +113,33 @@ export function queuedTurnSettled(userId: string, sessionId: string): void {
  * release that follows. Only the head's count sets that wait. A head held by
  * the usage limit says so, with its reset when known, until its next try.
  * `waiting` when the head never left the queue (requeuePendingAtHead).
+ * `offlineSince` only from a try that found the computer away: any other try
+ * reached it, so an earlier wait is over.
  */
 export async function requeueTurnQueue(
   userId: string,
   sessionId: string,
   carried: PendingUserMessage[],
   queued?: PendingUserMessage,
-  usage?: PendingUserMessage['usageHold'] | false,
-  waiting = false,
+  {
+    usage,
+    waiting = false,
+    offlineSince,
+  }: {
+    usage?: NonNullable<PendingUserMessage['usageHold']> | false
+    waiting?: boolean
+    offlineSince?: string
+  } = {},
 ): Promise<void> {
+  const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
+
   if (!queued) {
-    for (const entry of carried) await enqueuePendingUserMessage(userId, sessionId, entry)
+    for (const entry of behind) await enqueuePendingUserMessage(userId, sessionId, entry)
 
     return
   }
   // A try that found the computer away is no refusal: the count starts over.
-  const attempts = queued.offlineSince ? 1 : (queued.attempts ?? 0) + 1
+  const attempts = offlineSince ? 1 : (queued.attempts ?? 0) + 1
   const now = Date.now()
   // Each try reads the whole history. A runtime still refusing after a few quick
   // ones is busy for minutes, so every replica's backstop and retry wait it out.
@@ -155,8 +171,9 @@ export async function requeueTurnQueue(
         retryAfter,
         refusedAt: retryAfter && new Date(now).toISOString(),
         usageHold: usage || undefined,
+        offlineSince,
       },
-      ...carried.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
+      ...behind.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
     ],
     waiting,
   )

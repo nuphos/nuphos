@@ -81,11 +81,15 @@ async function checkKey(baseUrl, apiKey) {
   try {
     response = await fetch(`${baseUrl}/v1beta/models?pageSize=1`, {
       headers: { 'x-goog-api-key': apiKey },
+      // A redirect would carry the key to an address the user never entered.
+      redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     })
   } catch {
     return // Unreachable from here: the key is saved unchecked, and the status says if it works.
   }
+  if (response.status >= 300 && response.status < 400)
+    throw new LoginError('The address redirects. Enter the final address.')
   if (response.status === 401 || response.status === 403 || response.status === 400)
     throw new LoginError('Key rejected')
 }

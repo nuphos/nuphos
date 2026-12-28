@@ -22,6 +22,7 @@ const usageCollection = {
     return Promise.resolve({ insertedCount: rows.length })
   },
   aggregate: () => ({ toArray: () => Promise.resolve(summaryRows) }),
+  countDocuments: () => Promise.resolve(inserted.length),
 }
 const conversationCollection = {
   findOne: () => Promise.resolve({ claudeCodePreview: preview }),

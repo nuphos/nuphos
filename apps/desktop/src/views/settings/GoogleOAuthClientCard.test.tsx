@@ -111,3 +111,62 @@ test('the card names every Google tool members connect through the client', asyn
     client.clear()
   }
 })
+
+test('shows copyable redirect URIs for admins only when provided', async () => {
+  const team = { id: 'team-uris', name: 'Fixture', role: 'ADMINISTRATOR' as const }
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const key = queryKeys.teamGoogleClient(team.id)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const uris = [
+    'https://api.example.com/personal-credentials/gmail/callback',
+    'https://api.example.com/personal-credentials/google-drive/callback',
+  ]
+  const copied: string[] = []
+  const originalClipboard = navigator.clipboard
+
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: (text: string) => {
+        copied.push(text)
+
+        return Promise.resolve()
+      },
+    },
+  })
+
+  notifyManager.setScheduler(queueMicrotask)
+  try {
+    client.setQueryData(key, { clientId: null, composio: false, redirectUris: [] })
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <GoogleOAuthClientCard team={team} />
+        </QueryClientProvider>,
+      )
+    })
+    assert.ok(!container.textContent?.includes('Authorized redirect URIs'))
+
+    await act(async () => {
+      client.setQueryData(key, { clientId: null, composio: false, redirectUris: uris })
+    })
+    assert.ok(container.textContent?.includes('Authorized redirect URIs'))
+    for (const uri of uris) assert.ok(container.textContent?.includes(uri))
+
+    const copyButtons = container.querySelectorAll<HTMLButtonElement>('button[title="Copy"]')
+
+    assert.equal(copyButtons.length, uris.length)
+    await act(async () => {
+      copyButtons[0]!.click()
+    })
+    assert.deepEqual(copied, [uris[0]])
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: originalClipboard,
+    })
+    await act(async () => root.unmount())
+    client.clear()
+  }
+})

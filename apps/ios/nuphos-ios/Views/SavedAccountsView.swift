@@ -76,7 +76,7 @@ struct SavedAccountsView: View {
                             Text("Continue with this account").font(.caption).foregroundStyle(Theme.muted)
                         }
                         if account.token == nil {
-                            Text("Sign in again").font(.caption).foregroundStyle(Theme.warning)
+                            Text("Sign in again").font(.caption).foregroundStyle(Theme.attention)
                         }
                     }
                     .lineLimit(1)

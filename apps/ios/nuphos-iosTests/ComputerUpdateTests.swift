@@ -9,6 +9,8 @@ struct ComputerUpdateTests {
         try readsAnUpdateRunningOnOneCli()
         readsAnOlderBackend()
         offersOnlyANewerStableVersion()
+        tellsAVersionFromOneThatContainsIt()
+        addsTheVersionAFailureLeavesOut()
         try waitsForNuphosToComeBackOnItsVersion()
         print("Computer update passed")
     }
@@ -59,6 +61,26 @@ struct ComputerUpdateTests {
         #expect(!ComputerUpdate.newer("0.9.0", than: "1.0.0"))
         #expect(!ComputerUpdate.newer("2.0.0-beta.1", than: "1.0.0"), "a prerelease is never offered")
         #expect(!ComputerUpdate.newer(nil, than: "1.0.0") && !ComputerUpdate.newer("1.0.0", than: nil))
+    }
+
+    private static func tellsAVersionFromOneThatContainsIt() {
+        for text in ["Codex is still 1.2.3: npm found nothing newer.", "It stays on 1.2.3.", "1.2.3", "codex@1.2.3 failed", "on v1.2.3, not newer", "目前是1.2.3。"] {
+            #expect(ComputerUpdate.names("1.2.3", in: text), "\(text) names 1.2.3")
+        }
+        for text in ["1.2.30", "11.2.3", "0.1.2.3", "1.2.3.4", "1.2.3-beta.1", "1.2.3+5", "1x2x3", "npm error code ECONNREFUSED", ""] {
+            #expect(!ComputerUpdate.names("1.2.3", in: text), "\(text) does not name 1.2.3")
+        }
+        #expect(!ComputerUpdate.names("1.2", in: "Codex is still 1.2.3"))
+        #expect(ComputerUpdate.names("2.0.0-beta.1", in: "Codex is still 2.0.0-beta.1: npm found nothing newer."))
+    }
+
+    private static func addsTheVersionAFailureLeavesOut() {
+        let unnamed = { (current: String?, error: String?) in ComputerUpdate.Row(id: "codex", current: current, latest: "1.3.0", error: error).unnamed }
+        #expect(unnamed("1.2.3", "npm error code ECONNREFUSED") == "1.2.3")
+        #expect(unnamed("1.2.3", "Codex is still 1.2.3: npm found nothing newer.") == nil, "the reason says it")
+        #expect(unnamed("1.2.3", "") == nil, "with no reason, the sheet says it under the rows")
+        #expect(unnamed("1.2.3", nil) == nil, "nothing failed")
+        #expect(unnamed(nil, "npm error code ECONNREFUSED") == nil && unnamed("", "npm error code ECONNREFUSED") == nil, "not known")
     }
 
     private static func waitsForNuphosToComeBackOnItsVersion() throws {
