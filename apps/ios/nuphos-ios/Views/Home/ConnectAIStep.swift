@@ -3,13 +3,15 @@ import SwiftUI
 
 /// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. It is a page
 /// pushed onto the tour's navigation. The computer is already claimed, so the page has no Back and no swipe back.
-/// Continue, once an account is connected, goes on to naming the Bot. There is no skip. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
-/// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
+/// Continue, once an account is connected, goes on to naming the Bot. There is no skip; without a subscription the first Bot starts on
+/// the computer's free OpenCode (#8508). The sign-in is the Runtimes page's (`NewRuntimeSheet`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
     let team: Team
     /// The Box the sign-in runs on.
     let deviceId: String
+    /// The Box's own OpenCode, which the claim waited for. Someone without a subscription starts on it.
+    let free: RuntimeInstance
     /// The person continued with this signed-in runtime, which the first Bot then uses.
     let onContinue: (RuntimeInstance) -> Void
 
@@ -17,6 +19,8 @@ struct ConnectAIStep: View {
     @State private var loadFailed = false
     /// The sheet for someone who has no subscription yet.
     @State private var showingNoSubscription = false
+    /// The sheet's free button was tapped: go on once the sheet is gone, so the push is not lost.
+    @State private var startingFree = false
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
@@ -53,7 +57,12 @@ struct ConnectAIStep: View {
         .task { await load() }
         // Every provider signs in in this one sheet; closing it returns to the list, with nothing said. A sign-in
         // that fails shows its reason inside the sheet, where it can be retried.
-        .sheet(isPresented: $showingNoSubscription) { NoSubscriptionSheet() }
+        .sheet(isPresented: $showingNoSubscription, onDismiss: {
+            if startingFree { onContinue(free) }
+            startingFree = false
+        }) {
+            NoSubscriptionSheet(startFree: { startingFree = true; showingNoSubscription = false })
+        }
         .sheet(item: $signingIn) { provider in
             if let store, let device {
                 SignInModal(provider: provider, team: team, device: device, existing: existing,
@@ -227,18 +236,24 @@ extension RuntimeInstance.Provider: Identifiable {
 
 // MARK: - No subscription yet
 
-/// Says that Nuphos includes no AI usage. Closing it returns to the list, where the person signs in. It links to
-/// no plans page: App Review limits links to purchases outside the App Store (guideline 3.1.1).
+/// Offers the computer's free OpenCode (#8508). Closing it returns to the list, where the person signs in.
+/// It links to no plans page: App Review limits links to purchases outside the App Store (guideline 3.1.1).
 private struct NoSubscriptionSheet: View {
     @Environment(\.dismiss) private var dismiss
+    let startFree: () -> Void
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text("Nuphos does not include AI usage. Your Bots use a subscription of your own. Once you have one, come back here to connect it.")
-                    .font(.subheadline).foregroundStyle(Theme.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(24)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, come back here to connect it once you have one.")
+                        .font(.subheadline).foregroundStyle(Theme.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(action: startFree) { Text("Start with free OpenCode").multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+                        .buttonStyle(DesignPrimaryButtonStyle())
+                        .accessibilityIdentifier("connect-ai.free")
+                }
+                .padding(24)
             }
             .background(Theme.canvas)
             .foregroundStyle(Theme.heading)
@@ -246,7 +261,7 @@ private struct NoSubscriptionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .accessibilityIdentifier("connect-ai.explainer")
     }
 }

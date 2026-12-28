@@ -1446,9 +1446,10 @@ private struct ClaimFlow: View {
                               session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks,
                               progress: progress, pushedNaming: true, more: more, events: events)
                         .transition(.push(from: .trailing))
-                } else if let team = progress.team, let deviceId = progress.runtime?.local?.deviceId {
-                    ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
-                        events?.completed(.connectAI)
+                } else if let team = progress.team, let claimed = progress.runtime, let deviceId = claimed.local?.deviceId {
+                    ConnectAIStep(team: team, deviceId: deviceId, free: claimed, onContinue: { connected in
+                        // The free OpenCode is not a connected subscription.
+                        if connected.provider == .opencode { events?.skipped(.connectAI) } else { events?.completed(.connectAI) }
                         events?.viewed(.createBot)
                         progress.runtime = connected
                         withAnimation(animate ? .easeInOut(duration: 0.35) : nil) { progress.aiConnected = true }
