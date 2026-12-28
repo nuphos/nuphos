@@ -343,6 +343,7 @@ test('what the person denies for the shell, edits or web fetches stays denied', 
       { '*': 'deny' },
       { '*': 'allow', [tool]: 'deny' },
       { [tool]: 'allow', '*': 'deny' },
+      { [`${tool[0]}*`]: 'allow', [`${tool} *`]: 'deny' },
     ])
       assert.equal(applied(merged(theirs).permission, tool), 'deny', JSON.stringify(theirs))
     for (const theirs of [
@@ -352,6 +353,7 @@ test('what the person denies for the shell, edits or web fetches stays denied', 
       { '*': 'deny', [tool]: 'allow' },
       { [tool]: 'deny', '*': 'allow' },
       { [tool]: 'deny', [`${tool[0]}*`]: 'allow' },
+      { [`${tool} *`]: 'ask', '?*': 'allow' },
     ])
       assert.equal(applied(merged(theirs).permission, tool), 'ask', JSON.stringify(theirs))
   }

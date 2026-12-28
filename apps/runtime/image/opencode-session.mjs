@@ -199,7 +199,13 @@ function afterServerAsks(config, permission, prefixes, theirs) {
     permission: {
       ...permission,
       ...Object.fromEntries(rest.map(again)),
-      ...Object.fromEntries(BUILT_IN.map((tool) => [`${tool} *`, layered('ask', person(tool))])),
+      // A key they have would keep its place, ahead of the rules that follow it.
+      ...Object.fromEntries(
+        BUILT_IN.map((tool) => [
+          `${tool} *` in merged ? `${tool}**` : `${tool} *`,
+          layered('ask', person(tool)),
+        ]),
+      ),
     },
     agent: {
       ...config.agent,
