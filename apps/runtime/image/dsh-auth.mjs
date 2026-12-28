@@ -112,7 +112,8 @@ export function dshLoginMethod(text) {
  */
 export function dshProfileMethod(patch) {
   if (patch == null) return 'api-key'
-  // One edited since is no longer Nuphos's: it stops being JSON.
+  // The custom overlay is a generated file, known by its header and by parsing as JSON: an edit
+  // that keeps both is replaced on the next start and removed on sign-out.
   if (patch.startsWith(CUSTOM))
     try {
       JSON.parse(patch.slice(CUSTOM.length))
