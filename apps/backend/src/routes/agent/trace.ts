@@ -1,6 +1,5 @@
 import { logSpanError, startTraceSpan } from '@/lib/agent/tracing'
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { isMessageQueued } from '@/lib/claude-code-preview/runtime-refusal'
 import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
 
@@ -76,12 +75,12 @@ export function traceAgentChatError(
 ): void {
   const errorProps = errorTelemetryProperties(error)
 
-  // A provider throttling the turn, or a sign-in only a person can renew: a warning, not a fault.
+  // A provider throttling the agent's turn clears on its own: a warning, not a fault.
   logError(
     event,
     error,
     agentTraceLogProperties(trace, extras),
-    isUpstreamRateLimit(error) || turnFailureCause(error) === 'auth' ? 'warn' : 'error',
+    isUpstreamRateLimit(error) ? 'warn' : 'error',
   )
   for (const span of traceSpans(trace)) {
     logSpanError(span, error)

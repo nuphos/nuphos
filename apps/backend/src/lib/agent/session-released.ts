@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -17,12 +16,10 @@ import {
 
 import type { PendingUserMessage } from './pending-message-types'
 
-// Not ours to page on: the provider's rate limit clears on its own, a removed or unshared
-// runtime is its owner's to restore, and a refused sign-in is a person's to renew.
+// Not ours to page on: the provider's rate limit clears on its own, and a removed or unshared
+// runtime is its owner's to restore.
 export const isOwnersOrProvidersToClear = (error: unknown): boolean =>
-  isUpstreamRateLimit(error) ||
-  turnFailureCause(error) === 'auth' ||
-  (error instanceof AppError && error.code === 'runtime_not_found')
+  isUpstreamRateLimit(error) || (error instanceof AppError && error.code === 'runtime_not_found')
 
 type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) => Promise<void>
 
