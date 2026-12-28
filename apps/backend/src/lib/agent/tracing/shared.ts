@@ -94,7 +94,7 @@ export function prefixedAttrs(
   prefix: string,
   values: Record<string, unknown> | undefined,
 ): Attributes {
-  const sanitized = sanitizeProperties(values)
+  const sanitized = sanitizeProperties(values, withoutPersonal)
   const out: Attributes = {}
 
   for (const [key, value] of Object.entries(sanitized)) {
@@ -108,28 +108,23 @@ export function prefixedAttrs(
   return out
 }
 
+// Masked before it is cut: half of a value no longer matches its shape.
+function previewAttrs(prefix: string, text: string): Attributes {
+  const shown = withoutPersonal(redactSecretsSync(text))
+
+  return {
+    [`${prefix}.size`]: text.length,
+    [`${prefix}.preview`]: truncateText(shown, 2_000) as string,
+  }
+}
+
 export function payloadAttrs(prefix: string, value: unknown): Attributes {
   if (value === undefined) return {}
-  if (typeof value === 'string') {
-    return {
-      [`${prefix}.size`]: value.length,
-      [`${prefix}.preview`]: truncateText(value, 2_000) as string,
-    }
-  }
+  if (typeof value === 'string') return previewAttrs(prefix, value)
   try {
-    const json = JSON.stringify(value)
-
-    return {
-      [`${prefix}.size`]: json.length,
-      [`${prefix}.preview`]: truncateText(json, 2_000) as string,
-    }
+    return previewAttrs(prefix, JSON.stringify(value))
   } catch {
-    const text = inspect(value, { depth: 3 })
-
-    return {
-      [`${prefix}.size`]: text.length,
-      [`${prefix}.preview`]: truncateText(text, 2_000) as string,
-    }
+    return previewAttrs(prefix, inspect(value, { depth: 3 }))
   }
 }
 
@@ -137,18 +132,27 @@ export function errorForOtel(error: unknown): Error {
   const safe = safeError(error)
   const err = new Error(withoutPersonal(redactSecretsSync(safe.message)))
 
-  err.name = safe.name ?? 'Error'
+  err.name = withoutPersonal(redactSecretsSync(safe.name ?? 'Error'))
   if (safe.stack) err.stack = withoutPersonal(redactSecretsSync(safe.stack))
 
   return err
 }
 
+// A library can hand over an Error whose fields are not strings.
+function asText(value: unknown, fallback: string): string {
+  if (typeof value === 'string') return value
+
+  return value === undefined || value === null ? fallback : inspect(value, { depth: 3 })
+}
+
 export function safeError(error: unknown) {
   if (error instanceof Error) {
+    const { name, message, stack } = error as { name: unknown; message: unknown; stack: unknown }
+
     return {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
+      name: asText(name, 'Error'),
+      message: asText(message, ''),
+      stack: typeof stack === 'string' ? stack : undefined,
     }
   }
 
