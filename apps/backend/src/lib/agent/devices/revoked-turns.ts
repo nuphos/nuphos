@@ -1,19 +1,13 @@
-import { setTimeout } from 'node:timers/promises'
-
 import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
-import { onDevice } from '@/lib/agent/deliver-waiting-answers'
 import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
-import { getMyTeams, getTeamMembers } from '@/lib/identity'
+import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
-import { deviceAccess, deviceOwner, revokeBoxStreams } from './box-access'
-import { localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
-import { getAgentDevice, listDevicesGrantedInTeam, listTeamBoxes } from './store'
+import { deviceOwner, revokeBoxStreams } from './box-access'
+import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
 
 import type { AgentDevice } from './store'
-import type { AgentConversation } from '@/lib/agent/db/shared'
-import type { Filter } from 'mongodb'
 
 /**
  * Ends what people who lost a computer have on it: their open streams and their running turns.
@@ -32,155 +26,56 @@ export async function revokeComputerUse(
     })
 }
 
-/**
- * Ends every turn in a team about to be deleted, on anyone's computer, then the members' open
- * streams to its computers. It runs first: a deleted team's computers accept no one. The cancels
- * are bounded, so a computer never holds up deletion, and the streams close either way.
- */
-export async function stopTeamTurns(teamId: string): Promise<void> {
-  const failed = (error: unknown) => {
-    logError('agent.revoked_turns.lookup_failed', error, { team_id: teamId }, 'warn')
-  }
-
-  try {
-    const members = (await getTeamMembers(teamId)).map((member) => member.id)
-    const sender = members[0]
-
-    if (!sender) {
-      logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
-
-      return
-    }
-    const boxes = await listTeamBoxes(teamId)
-    const granted = await listDevicesGrantedInTeam(teamId)
-
-    await Promise.race([
-      cancelTurns({ teamId }, teamId, sender).catch(failed),
-      setTimeout(10_000, undefined, { ref: false }),
-    ])
-    await revokeBoxStreams([...boxes, ...granted], members, teamId)
-  } catch (error) {
-    failed(error)
-  }
-}
-
-/**
- * A computer that was offline missed the cancel, so it is sent again when it connects: to the
- * turns on it of everyone who may no longer use it, or whose team is gone.
- */
-export async function stopRevokedTurns(userId: string, deviceId: string): Promise<void> {
-  const device = await getAgentDevice(userId, deviceId)
-
-  if (!device) return
-  const held = await agentConversations()
-    .find({ ...onDevice(userId, deviceId), 'claudeCodePreview.openabSessionId': { $exists: true } })
-    .toArray()
-
-  for (const teamId of new Set(held.map((conversation) => conversation.teamId))) {
-    if (!teamId) continue
-    const members = new Set((await getTeamMembers(teamId)).map((member) => member.id))
-    // A teammate's computer counts only while its owner is still in the team.
-    const shared = device.box !== undefined || members.has(device.userId)
-    const actors = held
-      .filter((conversation) => conversation.teamId === teamId)
-      .map((c) => c.claudeCodePreviewContext?.activeTurnUserId ?? c.userId)
-    const lost = [...new Set(actors)].filter(
-      (id) => !(shared && members.has(id) && deviceAccess(device, id, teamId)),
-    )
-
-    // What an earlier connect or change already delivered a cancel for is not sent one again.
-    const unsent = { 'claudeCodePreviewContext.revokedStopAt': { $exists: false } }
-
-    if (lost.length) await stopTurns([device], lost, teamId, unsent)
-  }
-}
-
-async function stopTurns(
-  devices: AgentDevice[],
-  actorIds: string[],
-  teamId: string,
-  only?: Filter<AgentConversation>,
-) {
+async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: string) {
   const members = (await getTeamMembers(teamId)).map((member) => member.id)
+  const sender = members[0]
 
-  await mapPool(devices, 4, async (device) => {
+  if (!sender) {
+    logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
+
+    return
+  }
+  for (const device of devices) {
     const owner = deviceOwner(device)
     // An owner keeps their own computer, unless they are the one who left.
     const lost = actorIds.filter((id) => id !== owner || !members.includes(id))
 
-    if (lost.length === 0) return
-    // A deleted team admits no one, so the cancel goes in as the computer's owner, through a
-    // team they still have.
-    const viaTeamId = members[0] ? teamId : (await getMyTeams(device.userId))[0]?.id
-    const sender = members[0] ?? device.userId
-
-    if (!viaTeamId) {
-      logError('agent.revoked_turns.no_sender', undefined, { team_id: teamId }, 'warn')
-
-      return
-    }
-    // A turn, and what it leaves running, acts as whoever sent it; with none recorded, as the
-    // conversation's owner.
+    if (lost.length === 0) continue
+    const runtimeId = localRuntimeId({
+      userId: device.userId,
+      deviceId: device.deviceId,
+      provider: 'claude-code',
+    })
+    // A turn acts as whoever sent it; with none recorded, as the conversation's owner.
     const actor = 'claudeCodePreviewContext.activeTurnUserId'
-
-    await cancelTurns(
-      {
+    const conversations = await agentConversations()
+      .find({
         teamId,
-        $and: [
-          onDevice(device.userId, device.deviceId),
-          {
-            $or: [
-              { [actor]: { $in: lost } },
-              { [actor]: { $exists: false }, userId: { $in: lost } },
-            ],
-          },
-        ],
-        ...only,
-      },
-      viaTeamId,
-      sender,
-      device,
-    )
-  })
-}
-
-/** Cancels the turn of each matching conversation, at its computer, as `sender`. */
-async function cancelTurns(
-  filter: Filter<AgentConversation>,
-  teamId: string,
-  sender: string,
-  /** When set, only an address on this computer is used. */
-  device?: AgentDevice,
-): Promise<void> {
-  const conversations = await agentConversations()
-    .find({ ...filter, 'claudeCodePreview.openabSessionId': { $exists: true } })
-    // Running turns first.
-    .sort({ 'claudeCodePreviewContext.activeTurnKey': -1 })
-    .project<Pick<AgentConversation, 'sessionId'>>({ sessionId: 1 })
-    .toArray()
-
-  await mapPool(conversations, 8, async ({ sessionId }) => {
-    // Read again: someone who may still use the computer may have sent a turn since the list.
-    const current = { ...filter, sessionId }
-    const conversation = await agentConversations().findOne(current)
-
-    if (!conversation) return
-    // The conversation's own lookup is now refused, so the stored address is used.
-    const attachment = liveAttachment(conversation)
-    const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
-
-    if (!ref) return
-    if (device && (ref.userId !== device.userId || ref.deviceId !== device.deviceId)) return
-    const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
-
-    try {
-      await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId, true)
-      // The next turn replaces the whole context, and this with it.
-      await agentConversations().updateOne(current, {
-        $set: { 'claudeCodePreviewContext.revokedStopAt': new Date() },
+        $or: [{ [actor]: { $in: lost } }, { [actor]: { $exists: false }, userId: { $in: lost } }],
+        // This computer's id, alone or followed by an agent's own suffix.
+        runtimeId: { $regex: `^${runtimeId}(_|$)` },
+        'claudeCodePreview.openabSessionId': { $exists: true },
       })
-    } catch (error) {
-      logError('agent.revoked_turns.cancel_failed', error, { session_id: sessionId }, 'warn')
-    }
-  })
+      .toArray()
+
+    await mapPool(conversations, 4, async (conversation) => {
+      // The conversation's own lookup is now refused, so the stored address is used.
+      const attachment = liveAttachment(conversation)
+      const ref = attachment && parseLocalRuntimeUrl(attachment.runtimeUrl)
+
+      if (!ref) return
+      const endpoint = { url: localRuntimeUrl(ref, teamId, sender), authKey: 'control' }
+
+      await cancelRuntimeTurn(endpoint, conversation, attachment.openabSessionId).catch(
+        (error: unknown) => {
+          logError(
+            'agent.revoked_turns.cancel_failed',
+            error,
+            { session_id: conversation.sessionId },
+            'warn',
+          )
+        },
+      )
+    })
+  }
 }
