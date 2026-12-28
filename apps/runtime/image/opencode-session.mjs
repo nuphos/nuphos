@@ -85,8 +85,21 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
     permission.skill = skill
   }
   const plugin = servers.length ? { plugin: [...(config.plugin ?? []), ASK_PLUGIN] } : {}
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, ...plugin, permission }) }
+  // OpenCode installs its plugin package before it loads any plugin, the first message waiting.
+  // npm's own limits let a registry that does not answer hold it for a quarter of an hour.
+  const bound = Object.keys(INSTALL_BOUND).some((name) => env[name]) ? {} : INSTALL_BOUND
+  return { ...bound, OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, ...plugin, permission }) }
 }
+
+const INSTALL_BOUND = { npm_config_fetch_retries: '0', npm_config_fetch_timeout: '30000' }
+
+// The agent's own `npm` keeps npm's limits: it reads an empty setting as unset.
+export const openCodeShellEnv = (env) =>
+  Object.fromEntries(
+    Object.entries(INSTALL_BOUND)
+      .filter(([name, value]) => env[name] === value)
+      .map(([name]) => [name, '']),
+  )
 
 // A rule with every `allow` turned into `ask`. A `deny` stays.
 const asking = (rule) => {

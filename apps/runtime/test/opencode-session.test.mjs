@@ -295,3 +295,32 @@ test('the explore agent keeps denying MCP tools unless the person allows them', 
   // A `*` of theirs already decides for `explore`, as it does without any server.
   assert.equal(await explore({ '*': 'allow' }), undefined)
 })
+
+test('OpenCode’s own install is bounded without changing the agent’s npm', async () => {
+  const bound = { npm_config_fetch_retries: '0', npm_config_fetch_timeout: '30000' }
+  // Every start: the one without servers holds the install lock the next one waits for.
+  for (const servers of [[], ['team']]) {
+    const { OPENCODE_CONFIG_CONTENT: _, ...env } = openCodePermissions({}, '', servers)
+    assert.deepEqual(env, bound)
+  }
+  const own = openCodePermissions({ npm_config_fetch_timeout: '600000' }, '', ['team'])
+  assert.deepEqual(Object.keys(own), ['OPENCODE_CONFIG_CONTENT'])
+
+  const hooks = await (await import('../image/opencode-ask-plugin.mjs')).default()
+  const shell = async (theirs) => {
+    const output = { env: {} }
+    const before = { ...process.env }
+    Object.assign(process.env, theirs)
+    try {
+      await hooks['shell.env']({}, output)
+    } finally {
+      process.env = before
+    }
+    return output.env
+  }
+  assert.deepEqual(await shell(bound), {
+    npm_config_fetch_retries: '',
+    npm_config_fetch_timeout: '',
+  })
+  assert.deepEqual(await shell({ npm_config_fetch_timeout: '600000' }), {})
+})
