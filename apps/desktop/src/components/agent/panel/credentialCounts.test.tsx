@@ -63,7 +63,7 @@ const options = {
 } as unknown as AgentCredentialOptions
 const read = options.personalCredentials.map((account, i) => ({ id: `c${i}`, ...account }))
 
-async function render(value: AgentCredentialSelection) {
+async function render(value: AgentCredentialSelection, given = options) {
   const dom = new Window()
 
   for (const [key, global] of Object.entries({
@@ -84,7 +84,7 @@ async function render(value: AgentCredentialSelection) {
     act(() =>
       root.render(
         createElement(CredentialSelectorButton, {
-          options,
+          options: given,
           value: next,
           saving: false,
           unseen: undefined,
@@ -174,5 +174,27 @@ test('Select all and Clear all cover every row, who the team acts as included', 
   assert.deepEqual(none.personalCredentialIds, [])
   assert.deepEqual(drawn(), [0, 7])
   assert.deepEqual(said(), [0, 7])
+  await unmount()
+})
+
+test('an account the options do not list yet is neither drawn nor counted', async () => {
+  // The two lists load on their own: GitHub was just connected and the options are still the old ones.
+  personal = read
+  const { said, drawn, texts, press, unmount } = await render(
+    { ...some, personalCredentialIds: ['gmail'] },
+    {
+      ...options,
+      personalCredentials: options.personalCredentials.filter((c) => c.provider !== 'github'),
+    },
+  )
+
+  // Two team connections, who Linear acts as, and the member's own Linear and Gmail.
+  assert.deepEqual(drawn(), [2, 5])
+  assert.deepEqual(said(), drawn())
+  assert.ok(!texts().some((text) => text?.includes('octo')), texts().join(' | '))
+
+  await press('Clear all')
+  assert.deepEqual(drawn(), [0, 5])
+  assert.deepEqual(said(), drawn())
   await unmount()
 })

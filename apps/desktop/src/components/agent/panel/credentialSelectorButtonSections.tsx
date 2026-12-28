@@ -49,8 +49,7 @@ export function CredentialSelectorSectionList({
         {ownRow(provider)}
         <PersonalIdentityItem
           provider={provider}
-          // Until the accounts are read, the options already name the login.
-          accounts={[...personal, ...ownCredentials]}
+          accounts={ownCredentials}
           value={value}
           onChange={onChange}
         />
