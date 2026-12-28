@@ -167,11 +167,11 @@ class ConnectAiFixtureDeviceTest {
         show()
         waitFor("onboarding.ai.provider.claude-code")
         shot("list-light")
-        listOf("claude-code", "codex", "grok", "codebuddy").forEach {
+        listOf("claude-code", "codex", "grok", "antigravity", "codebuddy").forEach {
             tag("onboarding.ai.provider.$it").performScrollTo().assertExists()
         }
         // Opencode, and the providers hidden until their sign-in works on a phone, are not listed.
-        listOf("opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "minimax", "copilot", "omp").forEach {
+        listOf("opencode", "dsh", "hermes", "pi", "cursor", "minimax", "copilot", "omp").forEach {
             compose.onAllNodesWithTag("onboarding.ai.provider.$it").assertCountEquals(0)
         }
         compose.onAllNodesWithText("CodeBuddy \u00b7 Preview", substring = true).assertCountEquals(1)
