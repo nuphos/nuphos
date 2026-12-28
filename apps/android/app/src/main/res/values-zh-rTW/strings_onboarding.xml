@@ -142,11 +142,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">正在準備你的電腦…</string>
     <string name="onboarding_ai_retry">再試一次</string>
-    <string name="onboarding_ai_nosub_title">需要一個 AI 訂閱</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos 不內含 AI 用量，Bot 會使用你自己的方案。請先到供應商網站訂閱，再回到這裡，進度會保留。</string>
-    <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
-    <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
-    <string name="onboarding_ai_nosub_other">其他供應商，例如 Grok 與 CodeBuddy，需使用各自的帳號。</string>
+    <string name="onboarding_ai_nosub_title">AI 訂閱</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱。有了訂閱後，回到這裡連接。</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先開啟裝置代碼登入</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性設定，約 1 分鐘。</string>

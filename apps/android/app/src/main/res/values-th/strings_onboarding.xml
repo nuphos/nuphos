@@ -137,11 +137,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">กำลังเตรียมคอมพิวเตอร์ของคุณ…</string>
     <string name="onboarding_ai_retry">ลองอีกครั้ง</string>
-    <string name="onboarding_ai_nosub_title">ต้องมีการสมัครสมาชิก AI</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos ไม่รวมโควตา AI Bot จะใช้แพ็กเกจของคุณเอง โปรดสมัครกับผู้ให้บริการก่อน แล้วกลับมาที่นี่ ความคืบหน้าของคุณจะถูกเก็บไว้</string>
-    <string name="onboarding_ai_nosub_chatgpt">ไปที่ chatgpt.com (Plus, Pro, Team หรือ Enterprise)</string>
-    <string name="onboarding_ai_nosub_claude">ไปที่ claude.ai (Pro, Max หรือ Team)</string>
-    <string name="onboarding_ai_nosub_other">ผู้ให้บริการอื่น เช่น Grok และ CodeBuddy ใช้บัญชีของแต่ละราย</string>
+    <string name="onboarding_ai_nosub_title">การสมัครสมาชิก AI</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้กลับมาเชื่อมต่อที่นี่</string>
     <string name="onboarding_ai_nosub_back">กลับ</string>
     <string name="onboarding_ai_gpt_title">เปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ก่อน</string>
     <string name="onboarding_ai_gpt_detail">การตั้งค่าครั้งเดียวใน ChatGPT ใช้เวลาประมาณ 1 นาที</string>
