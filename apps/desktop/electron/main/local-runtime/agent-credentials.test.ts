@@ -360,30 +360,42 @@ test('signing OpenCode out leaves alone a linked gateway data folder', (t) => {
   assert.deepEqual(own.left(), ['owner/.local/share/opencode/auth.json'])
 })
 
-test('an OpenCode folder that is a link is left signed in, and no logout runs through it', async (t) => {
-  for (const [folder, file] of [
-    ['.local', '.local/share/opencode/auth.json'],
-    ['.config', '.config/opencode/opencode.json'],
+test('a login behind a linked OpenCode folder fails the reset until it is signed out', async (t) => {
+  for (const [folder, file, signedIn, signedOut] of [
+    ['.local', '.local/share/opencode/auth.json', '{"openai":{}}', '{}'],
+    ['.local', '.local/share/opencode/opencode.db', '', ''],
+    [
+      '.config',
+      '.config/opencode/opencode.json',
+      '{"provider":{"openrouter":{}}}',
+      '{"model":"a"}',
+    ],
   ] as const) {
-    const own = home(t, { [`owner/${file}`]: '{"provider":{}}' })
+    const own = home(t, { [`owner/${file}`]: signedIn })
     const agent = path.join(own.root, 'agent')
-    let ran = false
+    let connected = file.endsWith('.db')
+    const reset = () => {
+      deleteAgentCredentials('opencode', agent)
+
+      return credentialsLeft('opencode', agent, {
+        userEnv: async () => ({}),
+        probeCli: async () => ({ installed: true, version: '1.19.6' }) as never,
+        logout: async (_env, _home, listOnly) => {
+          assert.equal(listOnly, folder === '.local', 'no logout through a linked data folder')
+
+          return connected
+        },
+      })
+    }
 
     mkdirSync(agent)
     symlinkSync(path.join(own.root, 'owner', folder), path.join(agent, folder), 'junction')
-    deleteAgentCredentials('opencode', agent)
-    const error = await credentialsLeft('opencode', agent, {
-      userEnv: async () => ({}),
-      probeCli: async () => ({ installed: true, version: '1.19.6' }) as never,
-      logout: async () => {
-        ran = true
+    assert.match((await reset())?.message ?? '', /is a link/, file)
 
-        return false
-      },
-    })
-
-    assert.match(error?.message ?? '', /is a link/, folder)
-    assert.equal(ran, false, folder)
+    // Signed out where the link points, as the error asks.
+    writeFileSync(path.join(own.root, 'owner', file), signedOut)
+    connected = false
+    assert.equal(await reset(), undefined, file)
   }
 })
 

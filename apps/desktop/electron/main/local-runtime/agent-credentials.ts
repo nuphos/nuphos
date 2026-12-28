@@ -82,22 +82,35 @@ function conversationHomes(home: string): string[] {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const objectAt = (json: unknown, at: readonly string[]): Record<string, unknown> | undefined => {
+  const found = at.reduce((value, key) => (isRecord(value) ? value[key] : undefined), json)
+
+  return isRecord(found) ? found : undefined
+}
+
+/** What a JSON file holds; undefined when it is missing or not plain JSON. */
+function readJson(file: string): unknown {
+  let json: unknown
+
+  try {
+    json = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    // Missing or not JSON.
+  }
+
+  return json
+}
+
 /**
  * Drops `keys` from the object at `at` in a JSON file and keeps the rest of it. A file that
  * is missing or not plain JSON stays as it is: opencode-login.mjs and claude-login.mjs only
  * ever save a credential in plain JSON.
  */
 function dropJsonKeys(file: string, at: readonly string[], keys: readonly string[]): void {
-  let json: unknown
+  const json = readJson(file)
+  const parent = objectAt(json, at)
 
-  try {
-    json = JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return
-  }
-  const parent = at.reduce((value, key) => (isRecord(value) ? value[key] : undefined), json)
-
-  if (!isRecord(parent) || !keys.some((key) => key in parent)) return
+  if (!parent || !keys.some((key) => key in parent)) return
   for (const key of keys) Reflect.deleteProperty(parent, key)
   const next = `${file}.${String(process.pid)}.tmp`
 
@@ -156,33 +169,43 @@ const OPENCODE_SIGNED_IN =
 const STILL_SIGNED_IN =
   'The agent is still signed in, for example with an API key set on this computer. Remove it there, then try again'
 const OPENCODE_LINKED =
-  'An OpenCode folder in this agent’s home is a link, so Nuphos did not sign it out. Sign out in OpenCode, then try again'
+  'OpenCode’s data folder in this agent’s home is a link and still holds a login, so Nuphos did not sign it out. Run `opencode auth logout` for it, then try again'
+const OPENCODE_LINKED_CONFIG =
+  'OpenCode’s config folder in this agent’s home is a link, so Nuphos did not change it. Remove the Amazon Bedrock keys and the openrouter entry from its opencode.json, then try again'
 const OPENCODE_UNREAD =
   'Nuphos could not read which providers OpenCode is signed in to, so it did not sign it out. Try again'
 
-/**
- * Whether OpenCode keeps a login where deleteAgentCredentials does not go. Its own logout would,
- * so it must not run either.
- */
-function openCodeBehindLink(home: string): boolean {
-  const data = path.join('.local', 'share', 'opencode')
+const OPENCODE_AUTH = path.join('.local', 'share', 'opencode', 'auth.json')
+
+/** The error for a login that deleteAgentCredentials left behind a linked folder, or ''. */
+function openCodeKeptLogin(home: string): string {
   const config = path.join('.config', 'opencode', 'opencode.json')
 
-  return [
-    [data, path.join(data, 'auth.json')],
-    [config, config],
-  ].some(([kept, file]) => inLinkedFolder(home, file) && existsSync(path.join(home, kept)))
+  if (inLinkedFolder(home, config)) {
+    const providers = objectAt(readJson(path.join(home, config)), ['provider'])
+    const bedrock = objectAt(providers, ['amazon-bedrock', 'options'])
+
+    if (providers?.openrouter || BEDROCK_SECRETS.some((key) => bedrock?.[key]))
+      return OPENCODE_LINKED_CONFIG
+  }
+  const logins = objectAt(readJson(path.join(home, OPENCODE_AUTH)), [])
+
+  return inLinkedFolder(home, OPENCODE_AUTH) && Object.keys(logins ?? {}).length > 0
+    ? OPENCODE_LINKED
+    : ''
 }
 
 /**
  * Logs OpenCode 2.x out of every provider credential its database holds in this home, one at a
  * time; its sessions stay. A logout that fails is left to the list read after it: OpenCode exits
  * 1 for a credential that is already gone. Whether a provider is still connected: false also
- * without OpenCode, undefined when the list cannot be read (a 1.x CLI has none).
+ * without OpenCode, undefined when the list cannot be read (a 1.x CLI has none). With
+ * `listOnly` it logs nothing out.
  */
 export async function logoutOpenCode(
   env: NodeJS.ProcessEnv,
   agentHome: string,
+  listOnly = false,
 ): Promise<boolean | undefined> {
   const file = await locateAgentCli('opencode', env)
 
@@ -190,7 +213,9 @@ export async function logoutOpenCode(
   const runtimeEnv = agentCliEnv({ provider: 'opencode', env, agentHome, cliPath: file })
   const list = () => run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => '')
 
-  for (const { integration, credential } of openCodeCredentials(await list()))
+  const found = listOnly ? [] : openCodeCredentials(await list())
+
+  for (const { integration, credential } of found)
     await run(file, openCodeLogout(integration, credential), runtimeEnv).catch(() => '')
 
   return openCodeConnected(await list())
@@ -218,10 +243,17 @@ export async function credentialsLeft(
 
     return cli?.installed && cli.loggedIn ? new Error(STILL_SIGNED_IN) : undefined
   }
-  if (openCodeBehindLink(home)) return new Error(OPENCODE_LINKED)
-  const connected = await (deps.logout ?? logoutOpenCode)(env, home).catch(() => undefined)
+  const kept = openCodeKeptLogin(home)
 
-  if (connected !== undefined) return connected ? new Error(OPENCODE_SIGNED_IN) : undefined
+  if (kept) return new Error(kept)
+  // OpenCode's logout would follow a linked data folder, so only its list is read there.
+  const linked = inLinkedFolder(home, OPENCODE_AUTH)
+  const logout = deps.logout ?? logoutOpenCode
+  const connected = await logout(env, home, linked).catch(() => undefined)
+
+  const stillIn = linked ? OPENCODE_LINKED : OPENCODE_SIGNED_IN
+
+  if (connected !== undefined) return connected ? new Error(stillIn) : undefined
   const cli = await deps.probeCli(provider, env, home).catch(() => {})
 
   if (!cli) return new Error(OPENCODE_UNREAD)
