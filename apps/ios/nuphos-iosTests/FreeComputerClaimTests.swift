@@ -92,6 +92,16 @@ enum FreeComputerClaimTests {
         expect(FreeComputerClaim.step(devices: [], runtimes: [], elapsed: limit), "failed", "No Box does not fail at the limit")
         expect(FreeComputerClaim.step(devices: [mac], runtimes: [openCode(on: "d-mac")], elapsed: limit + 30),
                "failed", "No Box does not fail after the limit")
+
+        // A way out: before the claim, and again whenever the computer or the first Bot fails.
+        check(FreeComputerClaim.canSkip(claimed: false, claimFailed: false, createFailed: false),
+              "The free computer cannot be skipped before it is claimed")
+        check(!FreeComputerClaim.canSkip(claimed: true, claimFailed: false, createFailed: false),
+              "Skip stays while the claim or the Bot's creation is under way")
+        check(FreeComputerClaim.canSkip(claimed: true, claimFailed: true, createFailed: false),
+              "A computer that did not start leaves no way out")
+        check(FreeComputerClaim.canSkip(claimed: true, claimFailed: false, createFailed: true),
+              "A first Bot that could not be created leaves no way out")
         print("Free computer claim passed")
     }
 }

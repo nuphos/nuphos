@@ -8,9 +8,9 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
-import { conversationAsksForHostTools, nuphosAsksFirst } from './host-tool-approval'
 import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { nuphosAsksFirst } from './tool-approval'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -18,7 +18,8 @@ import { previewToolCall } from './decision-waiter'
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
-import type { KnownTool, UnattendedRun } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
+import type { UnattendedRun } from './unattended-permission'
 
 // OpenAB's ACP gateway currently gives a prompt roughly three minutes to
 // finish. Keep the human decision inside that envelope so a missed approval
@@ -61,8 +62,6 @@ type PermissionBridgeDeps = {
     agentSessionId: string
     ownerUserId: string
   }) => Promise<boolean>
-  /** Whether Nuphos itself asks before a host tool runs in this conversation. */
-  nuphosAsksForHostTools?: (conversationId: string) => Promise<boolean>
 }
 
 const defaultDeps: PermissionBridgeDeps = {
@@ -87,6 +86,8 @@ export async function handleOpenAbPermissionRequest(
     signal?: AbortSignal
     /** Called with the decision before the agent is answered, so the continuation lands on the decider's stream. */
     onDecision?: (decision: PreviewDecision) => void
+    /** Runs before anything is asked: the turn's own send leaves the queue, so it cannot supersede its approval. */
+    beforeAsk?: () => Promise<unknown>
     /** The turn's run: a headless one has nobody in the app to approve its requests. */
     run?: UnattendedRun
   },
@@ -94,6 +95,9 @@ export async function handleOpenAbPermissionRequest(
 ): Promise<OpenAbPermissionOutcome> {
   const { request } = args
   const unattended = unattendedTurn(args.run)
+
+  await args.beforeAsk?.()
+  if (args.signal?.aborted) return cancelled()
   const toolCallId = request.toolCall.toolCallId
 
   if (!toolCallId || request.options.length === 0) {
@@ -108,9 +112,7 @@ export async function handleOpenAbPermissionRequest(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
   )
-  const asks = deps.nuphosAsksForHostTools ?? conversationAsksForHostTools
-  const nuphosAsks =
-    !bypass && (await nuphosAsksFirst(args.conversationId, request, args.knownTool, asks))
+  const nuphosAsks = !bypass && nuphosAsksFirst(request, args.knownTool)
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.

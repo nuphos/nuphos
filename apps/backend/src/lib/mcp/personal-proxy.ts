@@ -1,5 +1,6 @@
 import { credentialSourceOf } from '@/lib/agent/db/credential-source'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError } from '@/lib/observability'
@@ -160,10 +161,6 @@ export type SelectedPersonalMcpArgs = {
   listDeclaration?: typeof listRemoteMcpDeclaration
 }
 
-function databaseDisconnected(err: unknown): boolean {
-  return err instanceof Error && err.message.includes('Database not connected')
-}
-
 /**
  * Resolves explicitly opted-in personal MCP servers (e.g. Robinhood) for the
  * conversation owner's interactive human turns only. Automated turns, Triggers,
@@ -185,7 +182,7 @@ export async function selectedPersonalMcpServers(
   try {
     source = await credentialSourceOf(args.conversationId)
   } catch (err) {
-    if (databaseDisconnected(err)) return empty
+    if (err instanceof DatabaseNotConnectedError) return empty
     logError('agent.personal_mcp.selection_unreadable', err, {
       session_id: args.conversationId,
       team_id: args.teamId,

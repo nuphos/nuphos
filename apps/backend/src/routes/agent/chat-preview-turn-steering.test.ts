@@ -16,6 +16,7 @@ import {
   drainPendingUserMessages,
   enqueuePendingUserMessage,
 } from '@/lib/agent/pending-messages'
+import { recordSteerSender } from '@/lib/agent/steer-senders'
 import { useChatPreviewFinish } from '@/lib/test/doubles/chat-preview-finish'
 import { useChatPreviewPrepare } from '@/lib/test/doubles/chat-preview-prepare'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
@@ -261,5 +262,32 @@ describe('runClaudeCodePreviewChatTurn steering', () => {
 
     expect(whenSteered).toBeUndefined()
     expect(run.triggerWoken).toBeUndefined()
+  })
+
+  test('a steer whose sealed text names no files gets them from its record', async () => {
+    const id = 'aaaaaaaa-aaaa-8aaa-8aaa-aaaaaaaaaaaa'
+
+    await recordSteerSender(SESSION, id, {} as never, ['shot.png'])
+    onPrompt = async () => {
+      prompting.onAgentUpdate?.({ kind: 'steering', id, text: 'sealed' })
+      await Bun.sleep(1)
+    }
+    await runClaudeCodePreviewChatTurn(turnArgs(createAgentRun(USER, SESSION, 'stream-sealed')))
+
+    expect(JSON.stringify(seen.finish[0])).toContain('"fileName":"shot.png"')
+  })
+
+  test('a steer keeps the text on its record, not the text echoed back', async () => {
+    const id = 'bbbbbbbb-bbbb-8bbb-8bbb-bbbbbbbbbbbb'
+
+    await recordSteerSender(SESSION, id, {} as never, ['shot.png'], '')
+    onPrompt = async () => {
+      prompting.onAgentUpdate?.({ kind: 'steering', id, text: '<nuphos_message_metadata>' })
+      await Bun.sleep(1)
+    }
+    await runClaudeCodePreviewChatTurn(turnArgs(createAgentRun(USER, SESSION, 'stream-header')))
+
+    expect(JSON.stringify(seen.finish[0])).toContain(`"id":"${id}","text":"",`)
+    expect(JSON.stringify(seen.finish[0])).not.toContain('nuphos_message_metadata')
   })
 })

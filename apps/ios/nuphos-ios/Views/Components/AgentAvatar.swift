@@ -32,7 +32,7 @@ struct AgentAvatar: View {
                 }
                     .frame(width: size, height: size)
                     // White unless the Bot picked a tint; never see-through.
-                    .background(Circle().fill(Theme.avatarBackground(avatarBackground ?? BotFaces.shared.background(for: agentId))))
+                    .background(AvatarBackground(name: avatarBackground ?? BotFaces.shared.background(for: agentId)))
                     .overlay(alignment: .bottomTrailing) {
                         if showBadge, runtime != nil {
                             AgentRuntimeBadge(runtime: runtime, size: badgeSize)

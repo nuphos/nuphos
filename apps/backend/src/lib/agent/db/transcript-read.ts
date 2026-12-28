@@ -169,3 +169,13 @@ export async function getConversationTranscriptForAgent(
     lastAssistantAt: last?.role === 'assistant' ? last.createdAt : null,
   }
 }
+
+/** Whether a person's or a Trigger's message began a turn after `since`. */
+export async function hasUserMessageSince(sessionId: string, since: Date): Promise<boolean> {
+  const message = await agentMessages().findOne(
+    { sessionId, role: 'user', createdAt: { $gt: since } },
+    { projection: { _id: 1 } },
+  )
+
+  return message !== null
+}

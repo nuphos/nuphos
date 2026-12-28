@@ -184,7 +184,7 @@ const text = (result: ToolResult) => (result.content[0] as { text: string }).tex
 describe('approvedFirst', () => {
   const ran: string[] = []
   const module: PreviewToolModule = {
-    definitions: [{ name: 'local_exec' }, { name: 'vault_list' }],
+    definitions: [{ name: 'local_exec' }, { name: 'vault_list' }, { name: 'brand_new' }],
     handlers: () => ({
       local_exec: (args) => {
         ran.push(`local_exec ${String(args.command)}`)
@@ -196,6 +196,11 @@ describe('approvedFirst', () => {
 
         return Promise.resolve(toolResult({ items: [] }))
       },
+      brand_new: () => {
+        ran.push('brand_new')
+
+        return Promise.resolve(toolResult({}))
+      },
     }),
   }
   const call = async (
@@ -204,12 +209,12 @@ describe('approvedFirst', () => {
     name = 'local_exec',
   ) => {
     ran.length = 0
-    const handlers = approvedFirst(module, ['local_exec'], deps).handlers({ ...ctx, ...over })
+    const handlers = approvedFirst(module, deps).handlers({ ...ctx, ...over })
 
     return handlers[name]!({ command: 'ls' })
   }
 
-  test.each([['opencode'], ['codex']])(
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
     'asks on a card in Auto mode on %p, and runs once approved',
     async (agentRuntime) => {
       const { deps, frames, waits } = harness({ await: decided('approved') })
@@ -251,7 +256,7 @@ describe('approvedFirst', () => {
     expect([frames, waits]).toEqual([[], []])
   })
 
-  test.each([['opencode'], ['codex']])(
+  test.each([['opencode'], ['codex'], ['claude-code'], ['antigravity'], [undefined]])(
     'refuses an automatic turn on %p, which nobody is there to approve',
     async (agentRuntime) => {
       const { deps, frames, waits } = harness({})
@@ -276,7 +281,16 @@ describe('approvedFirst', () => {
     expect(waits).toHaveLength(1)
   })
 
-  test('leaves the tools it was not given alone', async () => {
+  test('asks about a tool that states no answer', async () => {
+    const { deps, waits } = harness({ await: decided('rejected') })
+    const result = await call(deps, {}, 'brand_new')
+
+    expect(result.isError).toBe(true)
+    expect(waits).toHaveLength(1)
+    expect(ran).toEqual([])
+  })
+
+  test('runs a tool that needs no approval at once', async () => {
     const { deps, frames } = harness({})
     const result = await call(
       deps,
@@ -288,18 +302,88 @@ describe('approvedFirst', () => {
     expect(ran).toEqual(['vault_list'])
     expect(frames).toEqual([])
   })
+})
 
-  test.each([['claude-code'], ['antigravity'], [undefined]])(
-    'adds nothing on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const { deps, frames, waits } = harness({
-        bypass: () => Promise.reject(new Error('unexpected Full Access lookup')),
-      })
-      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
+describe('approvedFirst on a foreground local_cua call', () => {
+  const ran: unknown[] = []
+  const module: PreviewToolModule = {
+    definitions: [{ name: 'local_cua' }],
+    handlers: () => ({
+      local_cua: (args) => {
+        ran.push(args)
 
-      expect(result.isError).toBeUndefined()
-      expect(ran).toEqual(['local_exec ls'])
-      expect([frames, waits]).toEqual([[], []])
-    },
-  )
+        return Promise.resolve(toolResult({}))
+      },
+    }),
+  }
+  const call = (deps: AppApprovalDeps, args: Record<string, unknown>) => {
+    ran.length = 0
+
+    return approvedFirst(module, deps).handlers(ctx).local_cua!(args)
+  }
+  const click = (extra: Record<string, unknown>) => ({ tool: 'click', arguments: extra })
+
+  test.each([
+    ['an argument', click({ delivery_mode: 'foreground' })],
+    [
+      'a step',
+      {
+        tool: 'run_steps',
+        arguments: { steps: [{ click: { delivery_mode: 'foreground' } }] },
+      },
+    ],
+    ['a batch fallback', { tool: 'run_steps', arguments: { foreground_fallback: true } }],
+    [
+      'a script',
+      {
+        tool: 'run_script',
+        arguments: { script: "await cua.click({ delivery_mode: 'foreground' })" },
+      },
+    ],
+    ['a capitalized value', click({ delivery_mode: 'Foreground' })],
+    ['the dispatch alias', click({ dispatch: 'foreground' })],
+    [
+      'a script with a line break before the value',
+      { tool: 'run_script', arguments: { script: 'click({"delivery_mode":\n"foreground"})' } },
+    ],
+    ['a replayed recording', { tool: 'replay_trajectory', arguments: { dir: '/recordings/1' } }],
+    ['a fallback given as text', { tool: 'run_steps', arguments: { foreground_fallback: 'True' } }],
+    ['bring_to_front', { tool: 'bring_to_front', arguments: { pid: 1 } }],
+    ['a step shorthand', { tool: 'run_steps', arguments: { steps: [{ bring_to_front: {} }] } }],
+    ['desktop scope', click({ scope: 'desktop', x: 1, y: 2 })],
+    ['a desktop target', click({ target: { kind: 'desktop' } })],
+  ])('asks under Full Access when it is in %s', async (_where, args) => {
+    const { deps, waits } = harness({
+      bypass: () => Promise.resolve(true),
+      await: decided('rejected'),
+    })
+    const result = await call(deps, args)
+
+    expect(text(result)).toBe('Not run: local_cua was not approved.')
+    expect(waits).toHaveLength(1)
+    expect(ran).toEqual([])
+  })
+
+  test.each([
+    ['in the background', click({ delivery_mode: 'background' })],
+    ['with no delivery mode', click({ x: 1, y: 2 })],
+    ['that only types the word', { tool: 'type_text', arguments: { text: 'foreground' } }],
+  ])('runs at once under Full Access %s', async (_how, args) => {
+    const { deps, waits } = harness({ bypass: () => Promise.resolve(true) })
+
+    expect((await call(deps, args)).isError).toBeUndefined()
+    expect(waits).toEqual([])
+    expect(ran).toEqual([args])
+  })
+
+  test('does not suggest Full Access to an automatic turn, which already has it', async () => {
+    ran.length = 0
+    const { deps } = harness({ bypass: () => Promise.resolve(true) })
+    const automatic = approvedFirst(module, deps).handlers({ ...ctx, turnOrigin: 'trigger' })
+    const result = await automatic.local_cua!(click({ delivery_mode: 'foreground' }))
+
+    expect(text(result)).toContain('even under Full Access')
+    expect(text(result)).not.toContain('switch')
+    expect(ran).toEqual([])
+  })
 })

@@ -198,7 +198,7 @@ internal fun ClaimPage(
     var connectingAi by remember { mutableStateOf(false) }
     var aiRuntime by remember { mutableStateOf<AgentRuntime?>(null) }
     val jobs = remember { arrayOfNulls<Job>(2) } // provisioning, picking
-    // The faces the workspace can pick, read once it is known; null lists every bundled face, as New Bot does.
+    // The faces the workspace can pick, read once it is known; null, before then or with no account, lists every bundled face.
     var pickable by remember { mutableStateOf<Set<String>?>(null) }
     // Read when used, as selectedAvatar(), so provisioning sees the list it has just read.
     fun shownFaces() = BotAvatars.offered(pickable)
@@ -212,8 +212,9 @@ internal fun ClaimPage(
     var stickerMotion by remember { mutableStateOf<TourMotion>(TourMotion.None) }
 
     // Read when used, so a callback from an earlier composition still sees the face picked since.
-    fun selectedAvatar() = face.ifEmpty { "14-napoleon" }
-    val suggestedName = defaultBotName(selectedAvatar())
+    // No face, when the workspace can pick none or its list couldn't be read: the Bot keeps the one it is given.
+    fun selectedAvatar(): String? = face.ifEmpty { null }
+    fun suggestedName() = defaultBotName(face.ifEmpty { "14-napoleon" })
 
     fun pick(newFace: String) {
         if (newFace == face) return
@@ -253,7 +254,7 @@ internal fun ClaimPage(
     fun createBot() {
         focus.clearFocus()
         val input = name.trim()
-        val title = input.ifEmpty { defaultBotName(selectedAvatar()) }
+        val title = input.ifEmpty { suggestedName() }
         if (token == null) {
             phase = m(TourMotion.easeInOut(0.35))
             name = title; created = true
@@ -322,9 +323,13 @@ internal fun ClaimPage(
                     try {
                         val team = resolveTeam(tokenValue)
                         teamId = team.id
-                        pickable = BotActions.pickableFaces(tokenValue, team.id)
+                        // Read again rather than offer every face, which may hold one the backend refuses; still unread, none is offered.
+                        pickable = BotActions.pickableFaces(tokenValue, team.id, attempts = 3) ?: emptySet()
                         // A face picked while the list was read may be one the workspace can't pick, and the backend would refuse it.
-                        if (face.isNotEmpty() && face !in shownFaces()) BotAvatars.draw(pickable)?.let { pick(it) }
+                        if (face.isNotEmpty() && face !in shownFaces()) {
+                            val drawn = BotAvatars.draw(pickable)
+                            if (drawn != null) pick(drawn) else { jobs[1]?.cancel(); face = ""; displayedSticker = "" }
+                        }
                         runtime = waitForOpenCode(tokenValue, team.id)
                         revealIfReady()
                     } catch (e: CancellationException) {
@@ -417,7 +422,7 @@ internal fun ClaimPage(
                 Box(Modifier.fillMaxSize().background(TourColors.surface, CircleShape)
                     .border(1.dp, TourColors.muted.copy(alpha = 0.2f), CircleShape).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center) {
-                    if (name.isEmpty()) Text(suggestedName, color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    if (name.isEmpty()) Text(suggestedName(), color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center, maxLines = 1)
                     inner()
                 }

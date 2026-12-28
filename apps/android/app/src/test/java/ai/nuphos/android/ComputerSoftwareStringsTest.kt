@@ -26,6 +26,7 @@ class ComputerSoftwareStringsTest {
         "software_restarting_nuphos" to "Updating, restarting…", "software_restarting_nuphos_body" to "Tasks on %@ wait until it reconnects.",
         "software_restarting_cli" to "Restarting %@…", "software_restarting_cli_body" to "%@ Tasks on %@ wait until it is back. Other Tasks are not interrupted.",
         "software_failed" to "Couldn't update %@", "software_failed_body" to "%@ is still %@. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.",
+        "software_failed_reason_body" to "Other CLIs, Nuphos and Tasks on other CLIs were not affected.",
         "software_cli_updated" to "%@ updated", "software_cli_updated_body" to "Send a message to continue a %@ Task that stopped. New Tasks use %@.",
         "software_up_to_date_body" to "Nuphos and its CLIs are on the latest version.",
         "software_restarts_only" to "Restarts only %@.", "software_restarts_only_others" to "Restarts only %@. %@ and their Tasks keep running.",

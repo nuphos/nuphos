@@ -4,7 +4,6 @@ import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
 
 import { getConversation } from '@/lib/agent/db'
 import { appendMessageOriginLine, buildSlackMessageOrigin } from '@/lib/agent/message-origin'
-import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 import {
   getOrCreateSlackAgentThread,
@@ -245,7 +244,6 @@ export async function handleAssistantMessage(envelope: SlackEventEnvelope): Prom
       teamId: thread.teamId,
       channel: event.channel,
       threadTs,
-      nuphosToken: signNuphosToken(turnIdentity.actorUserId, 60 * 60 * 8),
       sender: { slackUserId: event.user, displayName: senderName },
       messages,
       firstMessage: text,

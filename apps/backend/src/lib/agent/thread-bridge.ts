@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
-import { getSessionBypass, setSessionBypass } from '@/lib/agent/auto-mode/store'
+import { setThreadFullAccess } from '@/lib/agent/auto-mode/store'
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { fallBackBeforeTurn } from '@/lib/claude-code-preview/runtime-fallback'
@@ -9,7 +9,6 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
-import { withBotDm } from './bot-dm-record'
 import {
   getConversationBySessionId,
   recordAgentEvent,
@@ -19,6 +18,7 @@ import {
 import { isChannel } from './db/channels'
 import { relatedQuestionsNote } from './db/pending-decision'
 import { entityLink } from './entity-link'
+import { refuseOtherBot } from './refuse-other-bot'
 import { prepareThread } from './thread-delegation'
 
 import type { AgentConversation } from './db'
@@ -99,9 +99,11 @@ export async function createAgentThread(
 
 export async function sendAgentThreadMessage(actor: ThreadActor, threadId: string, prompt: string) {
   const data = { ...actor, targetSessionId: threadId, messageId: randomUUID(), prompt }
-  const sent = receipt(actor, data.messageId, await startThreadTurn(data))
+  const { source, target } = await authorizeThreadDelivery(data)
 
-  return withBotDm(actor, threadId, prompt, sent)
+  await refuseOtherBot(source, target)
+
+  return receipt(actor, data.messageId, await startThreadTurn(data))
 }
 
 /** The agents the owner can run a thread on, each with its readiness and usage. */
@@ -141,12 +143,9 @@ export async function updateThread(
     return { threadId, model: await updateOwnModel(actor, change), appliesFrom: 'next_turn' }
   const { target } = await authorizeThreadDelivery({ ...actor, targetSessionId: threadId })
 
-  if (change.fullAccess && !(await getSessionBypass(actor.sessionId, actor.userId))) {
-    throw new Error('Only a conversation in Full Access can give a thread Full Access.')
-  }
   // First, so a Task under a Bot is refused before anything else changes.
   if (change.fullAccess !== undefined) {
-    await setSessionBypass(threadId, actor.userId, change.fullAccess)
+    await setThreadFullAccess(threadId, actor, change.fullAccess)
     recordAgentEvent({
       conversationId: threadId,
       userId: actor.userId,
@@ -286,7 +285,7 @@ export async function setAgentThreadArchived(
   await authorizeThreadActor(actor)
   const target = await getConversationBySessionId(threadId)
 
-  if (!target || target.userId !== actor.userId || target.teamId !== actor.teamId) {
+  if (target?.userId !== actor.userId || target.teamId !== actor.teamId || target.external) {
     throw new Error('Target must be a conversation you own in this team.')
   }
   await setConversationArchived(threadId, archived, {

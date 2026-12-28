@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">正在連線…</string>
+    <string name="live_voice_reconnecting">重新連線中…</string>
+    <string name="live_voice_muted">已靜音</string>
+    <string name="live_voice_speaking">正在說話</string>
+    <string name="live_voice_thinking">正在思考…</string>
+    <string name="live_voice_listening">正在聆聽</string>
+    <string name="live_voice_calling">正在撥給 %1$s</string>
+    <string name="live_voice_still_open">通話仍在進行</string>
+    <string name="live_voice_mic_off">麥克風已關閉 · 通話仍在進行</string>
+    <string name="live_voice_speak_to_interrupt">開口即可打斷</string>
+    <string name="live_voice_working_in_chat">%1$s 正在聊天中處理</string>
+    <string name="live_voice_talking_with">正在與 %1$s 通話</string>
+    <string name="live_voice_minutes_used">本月的語音分鐘數已用完。</string>
+    <string name="live_voice_too_long">本次通話已達最長通話時間。</string>
+    <string name="live_voice_mic_denied">請在「設定」中允許 Nuphos 取用麥克風以開始語音通話。</string>
+    <string name="live_voice_bot_unavailable">此 Bot 目前無法接聽通話。</string>
+    <string name="live_voice_connect_failed">無法連線語音通話，請再試一次。</string>
+    <string name="live_voice_open_settings">打開設定</string>
+    <string name="live_voice_unmute">取消麥克風靜音</string>
+    <string name="live_voice_mute">靜音麥克風</string>
+    <string name="live_voice_end">結束語音通話</string>
+    <string name="live_voice_dismiss">關閉語音提示</string>
+    <string name="live_voice_start">開始語音通話</string>
+    <string name="live_voice_bot_offline">%1$s 目前離線</string>
+    <string name="live_voice_transcript_held">語音通話文字將在通話結束後展開顯示</string>
+    <string name="live_voice_route_interrupted">音訊裝置變更或遭到中斷，通話已結束。</string>
+    <string name="live_voice_connection_lost">語音連線已中斷。</string>
+    <string name="live_voice_mic_failed">無法為這次通話啟動麥克風。</string>
+</resources>

@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
+import { answerInTime } from './answer-in-time.ts'
 import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
 import { userDir } from './controller-types.ts'
 import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
@@ -163,15 +164,15 @@ export class InstanceControllers {
     entry.expiry.unref?.()
   }
 
-  /** Signed in: kept. Otherwise a final check removes it, unless its legacy login is unreadable. */
-  async settle(entry: Entry, final: boolean): Promise<boolean> {
+  /** Signed in, or unknown after a reported sign-in: kept. Else a final check may remove it. */
+  async settle(entry: Entry, final: boolean, signedInReported = false): Promise<boolean> {
     const userId = this.userId
 
     if (!userId || this.entries.get(entry.metadata.instanceId) !== entry) return false
     const cli = entry.controller.state().agents[entry.metadata.provider].cli
     const loggedIn = cli?.installed ? cli.loggedIn : undefined
 
-    if (loggedIn === true) {
+    if (loggedIn === true || (signedInReported && loggedIn === null)) {
       if (entry.metadata.state !== 'ready') {
         clearTimeout(entry.expiry)
         const { createdAt: _created, ...kept } = entry.metadata
@@ -243,14 +244,15 @@ export class InstanceControllers {
   ): Promise<unknown> {
     if (typeof instanceId !== 'string' || !UUID.test(instanceId))
       throw new Error('Invalid runtime instance')
-    if (method === 'remove') return this.remove(instanceId, userId).then(() => ({}))
+    if (method === 'remove') return answerInTime(this.remove(instanceId, userId))
     const entry = this.entries.get(instanceId)
 
     if (!entry) throw new Error('Runtime instance not found')
     if (method === 'reset') return this.reset(entry, userId)
     await entry.starting?.catch(() => {})
     await entry.controller.refresh(method === 'restart', undefined, method === 'commit')
-    if (!(await this.settle(entry, false))) throw new Error('The runtime is not signed in yet')
+    if (!(await this.settle(entry, false, method === 'commit')))
+      throw new Error('The runtime is not signed in yet')
 
     return { instance: publicMetadata(entry.metadata) }
   }
@@ -273,7 +275,6 @@ export class InstanceControllers {
       }
     if (method !== 'create') throw new Error('Unsupported instance method')
     const metadata = parseInstance(request)
-
     const existing = this.entries.get(metadata.instanceId)
 
     if (existing) {

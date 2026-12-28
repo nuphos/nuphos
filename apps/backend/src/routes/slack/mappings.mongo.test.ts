@@ -10,6 +10,7 @@ import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { useSlackInstallations } from '@/lib/test/doubles/slack-installations'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -27,7 +28,7 @@ useAuthMiddleware({
 useIdentity({
   getTeamMembership: async (userId, teamId) =>
     teamId === TEAM && [ADMIN, MEMBER].includes(userId)
-      ? ({ role: userId === ADMIN ? 'ADMINISTRATOR' : 'MEMBER' } as never)
+      ? { role: userId === ADMIN ? 'ADMINISTRATOR' : 'MEMBER' }
       : null,
   getTeamsByIds: async () => [],
   getTeamMembers: async () =>
@@ -56,29 +57,29 @@ useSessionExecutionState({
 })
 // The workspace is this team's own installation, so the channel side needs nothing more.
 useSlackInstallations({
-  getSlackBindingByWorkspaceId: async () =>
-    ({ nuphosTeamId: new ObjectId(TEAM), binding: {} }) as never,
+  getSlackBindingByWorkspaceId: async () => ({ nuphosTeamId: new ObjectId(TEAM), binding: {} }),
   resolveInstalledWorkspaceBot: async () => null,
 })
 
-const { registerSlackMappingRoutes } = await import('./mappings')
+const { registerSlackMappingRoutes, teamSlackMappings } = await import('./mappings')
 const { agentConversations, agentMessages } = await import('@/lib/agent/db')
 const { addChannelAgent } = await import('@/lib/agent/db/channels')
 const { setupSlackAgentIndexes, slackChannelMappings } = await import('@/lib/slack/agent-bot')
 const { closeDb, connectDb } = await import('@/lib/db')
-const app = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/slack', new Hono<{ Variables: AuthVariables }>())
 
-registerSlackMappingRoutes(app)
+registerSlackMappingRoutes(router, 'slack')
+
+const app = router.mount()
+
 app.onError(errorHandler)
 const teamApp = new Hono<{ Variables: AuthVariables }>()
-const scopedMappings = new Hono<{ Variables: AuthVariables }>()
 
 teamApp.use('*', async (c, next) => {
   c.set('userId', viewer)
   await next()
 })
-registerSlackMappingRoutes(scopedMappings, true)
-teamApp.route('/teams/:teamId/slack', scopedMappings)
+teamApp.route('/teams/:teamId/slack', teamSlackMappings)
 teamApp.onError(errorHandler)
 
 let channel = 'C1'

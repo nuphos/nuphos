@@ -3,7 +3,7 @@ import { logEvent } from '@/lib/observability'
 import { lastTextChunkTracker } from './codex-turn-settle'
 import { isAdapterWarning } from './openab-acp-timers'
 import { previewTextMetadata } from './preview-text-metadata'
-import { redactStreamedUpdates } from './streamed-token-redaction'
+import { redactStreamedUpdates, sessionTerminalRedactor } from './streamed-token-redaction'
 
 import type {
   PreviewAgentUpdate,
@@ -40,6 +40,8 @@ export function redactedPromptUpdates(
   onText: (text: string, metadata?: PreviewTextMetadata) => void,
   onAgent?: (update: ShownAgentUpdate) => void,
   target?: PromptTarget,
+  sealed = false,
+  session?: object,
 ) {
   // How long the model takes to start answering, per agent (#4859).
   // A runtime that measures the turn itself (the OpenCode shim) says which
@@ -70,11 +72,16 @@ export function redactedPromptUpdates(
     })
   }
   const text = lastTextChunkTracker(onText)
-  const live = redactStreamedUpdates((update) => {
-    if (update.kind === 'text') text.onTextDelta(update.text, previewTextMetadata(update))
-    else if (update.kind === 'agent' && update.update.kind !== 'turn-timing')
-      onAgent?.(update.update)
-  })
+  const live = redactStreamedUpdates(
+    (update) => {
+      if (update.kind === 'text') text.onTextDelta(update.text, previewTextMetadata(update))
+      else if (update.kind === 'agent' && update.update.kind !== 'turn-timing')
+        onAgent?.(update.update)
+    },
+    () => sealed,
+    () => !sealed,
+    session ? sessionTerminalRedactor(session) : undefined,
+  )
 
   return {
     last: text.last,

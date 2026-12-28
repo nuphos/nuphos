@@ -58,7 +58,7 @@ let currentAvatar: string | undefined
 let member = true
 let claimWins = true
 let parentSessionId: string | undefined
-// What the token is besides its person: an agent run or a CLI token.
+// The CLI token the request came with, when it came with one.
 let signedInAs: Record<string, unknown> = {}
 
 useIdentity({
@@ -322,16 +322,55 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
   ])
 })
 
-test.each([
-  ['an agent run', { agentRun: true }],
-  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
-])('%s creates a Bot without Full Access, which stays its person’s', async (_who, as) => {
-  signedInAs = as
+test('an agent token creates a Bot without Full Access, which stays its person’s', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
   const response = await createBot()
   const { sessionId } = (await response.json()) as { sessionId: string }
 
   expect(response.status).toBe(201)
   expect(bypass.get(`${caller}:${sessionId}`)).toBe(false)
+})
+
+test('an agent token creates a Bot without its person’s computers and custom MCP servers', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  optionsLoad = () =>
+    Promise.resolve({
+      ...options,
+      mcpServers: [{ id: 'srv', name: 'Internal', authType: 'headers' }],
+    } as never)
+  try {
+    expect((await createBot()).status).toBe(201)
+  } finally {
+    optionsLoad = () => Promise.resolve(options)
+  }
+  const { credentialAccess } = shells[0] as { credentialAccess: Record<string, unknown> }
+
+  expect(credentialAccess).toMatchObject({
+    awsRoleIds: ['role-1'],
+    githubInstallationIds: ['github'],
+    deviceIds: [],
+    mcpServerIds: [],
+  })
+  // No "All": it would fill both in again on a later turn.
+  expect(credentialAccess).not.toHaveProperty('allCredentials')
+  expect(credentialAccess).not.toHaveProperty('allDevices')
+})
+
+test('an agent token cannot create a public Bot, which is its person’s to share', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  const response = await createBot({ public: true })
+
+  expect(response.status).toBe(403)
+  expect(shells).toEqual([])
+})
+
+test('a personal token can still create a public Bot', async () => {
+  signedInAs = { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } }
+
+  expect((await createBot({ public: true })).status).toBe(201)
+  expect(shells).toEqual([
+    expect.objectContaining({ bot: expect.objectContaining({ public: true }) }),
+  ])
 })
 
 test('a personal token creates a Bot in Full Access, as its person does', async () => {

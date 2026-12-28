@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 
 import { isObservabilityActive } from '../../app/navItems'
+import { cachedIsChannel } from '../../components/channels/channelKind'
+import { seedChannelComposer } from '../../components/channels/channelSeed'
 import { setSidebarMode } from '../../components/sidebar/sidebarModeStore'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
@@ -164,6 +166,22 @@ export function useWorkspaceScopeActions(a: Args) {
       options?: { forceOpen?: boolean; mode?: 'mention' | 'text'; filePaths?: string[] },
     ) => {
       if (!href) return
+      const mode = options?.mode ?? 'mention'
+      const { sessionId, botTaskSessionId, mainPageOpen } = workspaceStore.getState()
+      const teamId = selectScope(workspaceStore.getState())?.teamId
+
+      // A Bot or group chat has its own composer, which never reads the Task prompt queue.
+      // With a Bot Task open over the chat, the composer on screen is the Task's.
+      if (!botTaskSessionId && sessionId && teamId && cachedIsChannel(teamId, sessionId)) {
+        if (mainPageOpen) workspaceActions.selectSession(sessionId, { teamId })
+        seedChannelComposer(sessionId, href, {
+          mode,
+          filePaths: options?.filePaths,
+          replace: false,
+        })
+
+        return
+      }
       // Bump the ref-backed monotonic counter so each push gets a strictly
       // larger nonce than any previously consumed one — even after the
       // consumer dequeues the prompt.
@@ -171,14 +189,24 @@ export function useWorkspaceScopeActions(a: Args) {
       // A seeded prompt is an interactive entry — leave any audit read-only
       // context or the composer would refuse the seed.
       workspaceActions.setSessionReadOnly(false)
-      enqueueChatPrompt({
+      const prompt = {
         text: href,
-        mode: options?.mode ?? 'mention',
+        mode,
         filePaths: options?.filePaths,
         nonce: chatPromptNonceRef.current,
-      })
+      }
+
+      // A Bot Task takes no new-Task prompt, so this must not wait behind one.
+      if (botTaskSessionId) setPendingChatPromptQueue((prev) => [prompt, ...prev])
+      else enqueueChatPrompt(prompt)
     },
-    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions],
+    [
+      chatPromptNonceRef,
+      enqueueChatPrompt,
+      setPendingChatPromptQueue,
+      workspaceActions,
+      workspaceStore,
+    ],
   )
 
   // Open a fresh agent chat with a plain-text prompt. Auto-sends by default

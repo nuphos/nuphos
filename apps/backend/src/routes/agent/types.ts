@@ -59,7 +59,6 @@ export type InternalChatCtx = {
   // Shared external threads keep a single durable conversation owned by the
   // user who created it. Omitted for ordinary single-user turns.
   conversationOwnerUserId?: string
-  nuphosToken: string
   locale: string
   currentUrl: string | null
   localToolsEnabled: boolean
@@ -114,6 +113,11 @@ export type AgentRun = {
   /** A person steered into the turn: its end is never a quiet internal one. */
   humanJoined?: boolean
   frames: string[]
+  /** Indices and sizes of buffered `tool-output-delta` frames in `frames`, bounded per toolCallId. */
+  liveToolOutputFrames?: Map<
+    string,
+    { entries: { index: number; bytes: number }[]; totalBytes: number }
+  >
   /** The last runtime snapshot this run carried, to drop an unchanged repeat. */
   lastRuntimeSnapshot?: string
   /** The slash commands a snapshot last carried; later ones leave unchanged ones out. */

@@ -95,7 +95,9 @@ useDb({
     collection: () => ({
       findOne: (filter: { conversationId: string; userId: string }) =>
         Promise.resolve(
-          filter.conversationId === 'c' && filter.userId === 'u' ? { bypass: callerBypass } : null,
+          filter.conversationId === 'c' && filter.userId === 'u'
+            ? { bypass: callerBypass }
+            : { bypass: bypass.get(`${filter.userId}:${filter.conversationId}`) },
         ),
       updateOne: (
         filter: { conversationId: string; userId: string },
@@ -362,7 +364,10 @@ test('update_self changes only the fields it is given, on the current conversati
 })
 
 // A face the team has not been given.
-useBotFaces({ faceUnavailable: async (_team, name) => name === '30-christmas-napoleon' })
+useBotFaces({
+  faceUnavailable: async (_team, name) => name === '30-christmas-napoleon',
+  pickableFaces: async () => ['05-rembrandt', '07-ada'],
+})
 
 test('update_self keeps a limited face the Bot already wears, and refuses it to the others', async () => {
   const self = { label: 'Face', avatar: '30-christmas-napoleon' } as const
@@ -376,7 +381,11 @@ test('update_self keeps a limited face the Bot already wears, and refuses it to 
   })
 
   expect(kept).toEqual({ updated: ['avatar'] })
-  expect(refused).toHaveProperty('error')
+  // The refusal names the faces the team can pick, so the agent can choose again.
+  expect(refused).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
 })
 
 test('update_self refuses an empty change and a conversation that is not a Bot', async () => {
@@ -437,6 +446,18 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
   // A caller in full access makes a Bot in full access.
   expect(bypass.get(`u:${result.session_id}`)).toBe(true)
   expect(selfUpdates.at(-1)).toEqual({ instructions: 'Watch releases.' })
+})
+
+test('create_bot refuses a face the team cannot pick, naming the ones it can', async () => {
+  const result = await createSessionTools('u', 'c', 'team').create_bot!.execute!(
+    { label: 'New Bot', name: 'Helper', avatar: '30-christmas-napoleon' },
+    { toolCallId: 'bot', messages: [] },
+  )
+
+  expect(result).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
 })
 
 test('create_bot picks a face when none is given and writes no empty instructions', async () => {

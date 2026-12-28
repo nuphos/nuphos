@@ -9,6 +9,8 @@ export type TeamEncryption = { state: EncryptionState; since: string | null }
 export type TeamCapabilities = {
   /** Server-side conversation and memory search. */
   cloudSearch: boolean
+  /** Agent memory: the `save_memory` / `memory_get` tools and what the prompt says about them. */
+  memory: boolean
   /** Message text in push notifications. */
   pushPreviews: boolean
   /** Titles the backend generates from conversation text. */
@@ -21,11 +23,13 @@ export type TeamCapabilities = {
   plaintextTurns: boolean
 }
 
-export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
+/** `memoryOff` is an administrator's choice (#7802); an encrypted team has no memory either way. */
+export function capabilities(state: EncryptionState = 'off', memoryOff = false): TeamCapabilities {
   const plaintext = state === 'off'
 
   return {
     cloudSearch: plaintext,
+    memory: plaintext && !memoryOff,
     pushPreviews: plaintext,
     serverTitles: plaintext,
     liveVoice: plaintext ? 'available' : 'notice',
@@ -44,6 +48,18 @@ export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
 /** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
 export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+
+/** `text` cut to `max`, unless it holds sealed text: a cut envelope opens on no device. */
+export function cutUnsealed(text: string, max: number): string {
+  return text.search(ENVELOPE_RUNS) < 0 ? text.slice(0, max) : text
+}
+
+/** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
+export function endsSealed(text: string): boolean {
+  const last = text.lastIndexOf('e2e1.')
+
+  return last >= 0 && isEnvelope(text.slice(last))
+}
 
 export function isEnvelope(value: unknown): value is string {
   return typeof value === 'string' && ENVELOPES.test(value)

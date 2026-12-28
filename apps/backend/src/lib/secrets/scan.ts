@@ -3,17 +3,20 @@
 // what the preset leaves out, whose scan we call directly (see findSecrets). Redaction replaces the ranges secretlint reports.
 
 import { lintSource } from '@secretlint/core'
+import { secretLintProfiler } from '@secretlint/profiler'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
+import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { scanView } from './scan-view'
 
 import type { NuphosRuleOptions } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
+import type { ShapesInText } from './shapes-in-text'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
-export { shannonEntropy } from './nuphos-rule'
+export { shannonEntropy } from './entropy'
 
 export type { SecretFinding } from './scan-merge'
 
@@ -24,6 +27,8 @@ export type RedactionResult = {
   matches: RedactionMatch[]
   redactedCount: number
 }
+
+secretLintProfiler.setEnabled(false)
 
 const PRESET_RULE_PREFIX = '@secretlint/secretlint-rule-'
 
@@ -51,6 +56,7 @@ const PRESET_CONFIG: SecretLintCoreConfig = {
 
 const PROFILES = {
   tokenShapes: {},
+  unjoinedShapes: { unjoined: true },
   storedContent: { pemHeaders: true },
   everything: { contextual: true, pemHeaders: true },
 } satisfies Record<string, NuphosRuleOptions>
@@ -121,6 +127,13 @@ export async function findSecrets(
   profile: ScanProfile = 'everything',
 ): Promise<SecretFinding[]> {
   if (text.length === 0) return []
+  const codeless = codelessView(text)
+  const found = await findInText(text, profile)
+
+  return codeless ? codeless.join(found, await findInText(codeless.text, profile)) : found
+}
+
+async function findInText(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
   const view = scanView(text)
   const findings = await scanFindings(text, profile)
   const sealed = sealedSpans(text)
@@ -169,7 +182,8 @@ function placeholder(kind: string): string {
   return `[REDACTED:${kind}]`
 }
 
-function replaceFindings(text: string, findings: SecretFinding[]): string {
+/** `text` with each of `findings` replaced by a marker that names its kind. */
+export function replaceFindings(text: string, findings: SecretFinding[]): string {
   let out = ''
   let copiedUntil = 0
 
@@ -204,22 +218,48 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
  * already covers the key shapes, assignments, auth headers and entropy sweep.
  */
 export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, findSecretsSync(text, 'everything'))
+  return replaceFindings(text, findWithoutCodesSync(text, 'everything'))
 }
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, findSecretsSync(text, 'tokenShapes'))
+  return replaceFindings(text, findWithoutCodesSync(text, 'tokenShapes'))
+}
+
+/**
+ * The known key shapes in `text` as it is, for text that is read without its codes elsewhere;
+ * `joined`: also those joined to a name in front of them. `shapesIn` saves what both ways of
+ * reading a text have in common.
+ */
+export function findTokenShapesSync(
+  text: string,
+  joined: boolean,
+  shapesIn?: ShapesInText,
+): SecretFinding[] {
+  return findSecretsSync(text, joined ? 'tokenShapes' : 'unjoinedShapes', shapesIn)
+}
+
+/** Reads `text` as it is and also without its terminal codes, like findSecrets. */
+function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
+  const codeless = codelessView(text)
+  const found = findSecretsSync(text, profile)
+
+  return codeless ? codeless.join(found, findSecretsSync(codeless.text, profile)) : found
 }
 
 // The synchronous scan reads the original and the invisible-character-free view, like findSecrets.
-function findSecretsSync(text: string, profile: ScanProfile): SecretFinding[] {
+function findSecretsSync(
+  text: string,
+  profile: ScanProfile,
+  shapesIn?: ShapesInText,
+): SecretFinding[] {
+  const options = { ...PROFILES[profile], shapesIn }
   const view = scanView(text)
-  const findings = findNuphosSecrets(text, PROFILES[profile])
+  const findings = findNuphosSecrets(text, options)
   const sealed = sealedSpans(text)
 
   if (view) {
-    for (const { kind, range } of findNuphosSecrets(view.text, PROFILES[profile])) {
+    for (const { kind, range } of findNuphosSecrets(view.text, options)) {
       findings.push({ kind, range: view.toOriginal(range) })
     }
     for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
@@ -238,6 +278,7 @@ const EMBEDDED_SECRET_LABELS: Record<string, string> = {
   'api-key': 'a secret API key',
   openai: 'a secret API key',
   anthropic: 'a secret API key',
+  openrouter: 'a secret API key',
   'pem-private-key': 'a private key',
 }
 

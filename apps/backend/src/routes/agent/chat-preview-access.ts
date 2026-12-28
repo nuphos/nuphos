@@ -28,7 +28,7 @@ export async function previewTurnAccess(
       userId,
       sessionId,
       prepared.carried,
-      args.queued,
+      args.queued && { ...args.queued, offlineSince: undefined },
       undefined,
       !args.direct,
     )

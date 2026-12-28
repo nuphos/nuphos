@@ -26,7 +26,7 @@ description: "在你自己的筆電上執行 Claude Code、Codex 或 Antigravity
 
 當卡片上的執行環境顯示**線上**，而且你可以在新任務的訊息輸入框中選到它，就代表成功了。
 
-Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。在你自己的電腦上，Grok Build、DeepSeek Harness、Hermes Agent、Cursor、CodeBuddy 與 MiniMax Code 在終端機工具已登入時，會直接以已登入狀態開始：它們只會連結該工具的登入檔案。接著 DeepSeek Harness 會使用該登入的供應商，無論是 DeepSeek API 金鑰、DeepSeek 帳號還是 OpenCode Go。在 Nuphos 中登出會移除這個連結，而且完全不會動到你終端機的登入；之後在移除該執行環境之前，不會再次連結你終端機的登入。其他工具即使在你的終端機中已經登入，Nuphos 仍可能要求你登入；Cursor 與 MiniMax Code 把登入資訊存放在作業系統金鑰圈而不是檔案時，也是如此。Pi 與 Claude Code 則會沿用部分終端機設定，請見 [Pi](/zh-Hant/runtimes/pi) 與 [Claude Code](/zh-Hant/runtimes/claude-code)。
+Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。在你自己的電腦上，Grok Build、DeepSeek Harness、Hermes Agent、Cursor、CodeBuddy 與 MiniMax Code 在終端機工具已登入時，會直接以已登入狀態開始：它們只會連結該工具的登入檔案。接著 DeepSeek Harness 會使用該登入的供應商，無論是 DeepSeek API 金鑰、DeepSeek 帳號還是 OpenCode Go。在 Nuphos 中登出會移除這個連結，而且完全不會動到你終端機的登入；之後在移除該執行環境之前，不會再次連結你終端機的登入。其他工具即使在你的終端機中已經登入，Nuphos 仍可能要求你登入；Cursor 與 MiniMax Code 把登入資訊存放在作業系統金鑰圈而不是檔案時，也是如此。Pi、Claude Code 與 Codex 則會沿用部分終端機設定，請見 [Pi](/zh-Hant/runtimes/pi)、[Claude Code](/zh-Hant/runtimes/claude-code) 與 [Codex](/zh-Hant/runtimes/codex)。
 
 筆電上的執行環境只有你自己能使用。想讓隊友使用，請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
 

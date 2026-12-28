@@ -16,6 +16,7 @@ type AppAlertDialogProps = {
   title: ReactNode
   description: ReactNode
   confirmLabel?: string
+  confirmDisabled?: boolean
   cancelLabel?: string
   destructive?: boolean
   /** Defaults to a warning triangle; a routine confirm can pass a calmer icon. */
@@ -29,6 +30,7 @@ export function AppAlertDialog({
   title,
   description,
   confirmLabel = t('Confirm'),
+  confirmDisabled,
   cancelLabel = t('Cancel'),
   destructive,
   icon = <AlertTriangle className="h-4 w-4" strokeWidth={2} />,
@@ -113,7 +115,7 @@ export function AppAlertDialog({
             <Button
               type="button"
               onClick={() => void runConfirmedAction()}
-              disabled={pending}
+              disabled={pending || confirmDisabled}
               variant={destructive ? 'destructive' : 'primary'}
               size="sm"
             >

@@ -47,10 +47,10 @@ url="${base}/teams/${team_id}/zeabur-providers/${zeabur_id}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-http_code="$(curl --http1.1 -sS -o "$tmp" -w '%{http_code}' \
+http_code="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl --http1.1 -sS -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+  -H @- \
   -H 'Accept: application/json' \
   "$url")"
 

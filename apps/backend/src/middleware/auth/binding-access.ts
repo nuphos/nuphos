@@ -11,6 +11,7 @@ type PrincipalVariables = {
   teamRole?: string
   agent?: AgentRef
   conversationAgent?: AgentRef
+  conversationMayUseShared?: boolean
 }
 
 /**
@@ -30,7 +31,9 @@ export function bindingAccessPrincipals(c: Context): string[] {
 /**
  * Whether this request may use a binding. A member acting in the app follows
  * `canUseBinding`; with a conversation token, every principal it acts for
- * must be allowed to use it.
+ * must be allowed to use it. A shared binding also needs each of them to be an
+ * Admin or Editor, as cloud credentials do; `requireTeamMember` reads their
+ * roles, and without that answer the binding is refused.
  */
 export function canRequestUseBinding(c: Context, access: BindingAccess | undefined): boolean {
   const vars = c.var as unknown as PrincipalVariables
@@ -41,7 +44,13 @@ export function canRequestUseBinding(c: Context, access: BindingAccess | undefin
     return canUseBinding(access, vars.userId, vars.teamRole)
   }
 
-  return canPrincipalsUseAccess(access, bindingAccessPrincipals(c))
+  const principals = bindingAccessPrincipals(c)
+
+  if (principals.length > 1 && !isPrivateAccess(access) && !vars.conversationMayUseShared) {
+    return false
+  }
+
+  return canPrincipalsUseAccess(access, principals)
 }
 
 /** Refuses the request unless `canRequestUseBinding` allows it. */
@@ -58,6 +67,11 @@ export function requireBindingMemberAccess<E extends Env>(
   }
 }
 
+/** Whether a binding is private to a member this request does not act for. */
+export function isPrivateToAnother(c: Context, access: BindingAccess | undefined): boolean {
+  return isPrivateAccess(access) && !canRequestUseBinding(c, access)
+}
+
 /**
  * Refuses binding a cloud identity again when it is already bound to a
  * binding this request may not use. GCP and Azure bindings are scoped to a
@@ -69,7 +83,7 @@ export function assertMayBindIdentity(
   bindings: readonly { access?: BindingAccess }[],
   identity: string,
 ): void {
-  if (bindings.some((binding) => !canRequestUseBinding(c, binding.access))) {
+  if (bindings.some((binding) => isPrivateToAnother(c, binding.access))) {
     throw new AppError(
       403,
       'identity_bound_privately',

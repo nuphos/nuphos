@@ -36,6 +36,7 @@ import { publicView as notionIntegrationView } from '@/routes/notion-integration
 import { publicView as onpremClusterView } from '@/routes/onprem-clusters/shared'
 import { publicView as plaudAccountView } from '@/routes/plaud-accounts'
 import { posthogPublicView } from '@/routes/posthog-integrations'
+import { createRouter } from '@/routes/registry/router'
 import { publicView as resendIntegrationView } from '@/routes/resend-integrations'
 import { publicView as secureframeIntegrationView } from '@/routes/secureframe-integrations'
 import { publicView as sentryAccountView } from '@/routes/sentry-accounts'
@@ -53,7 +54,10 @@ import { publicView as zeaburProviderView } from '@/routes/zeabur-providers'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-export const teamConnectorsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/connectors',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // One malformed binding (e.g. a document written before its connector's schema
 // changed) must not fail the whole connectors listing.
@@ -81,7 +85,7 @@ const ZEABUR_IDENTITY_SYNC_INTERVAL_MS = 5 * 60 * 1000
 // round trip. Each field carries exactly the same shape (and member-visibility
 // rules) as the corresponding per-provider list endpoint — the mapping is the
 // same shared code, so the two can't drift.
-teamConnectorsRoutes.get('/', async (c) => {
+router.handle('teams.connectors.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const userId = c.get('userId')
   const teamRole = c.get('teamRole')
@@ -260,3 +264,5 @@ teamConnectorsRoutes.get('/', async (c) => {
     managedConnectors,
   })
 })
+
+export const teamConnectorsRoutes = router.mount()

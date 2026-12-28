@@ -8,15 +8,16 @@ import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { ownCardRef, previewToolCall, registerPreviewWait } from '../decision-waiter'
-import { nuphosAsksForHostTools } from '../host-tool-approval'
 import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-bridge'
 import { listOwnCard } from '../own-card-waits'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
+import { needsApproval } from '../tool-approval'
 import { unattendedDeniedText } from '../unattended-permission'
 
 import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
+import { mayTakeForeground } from './delivery-mode'
 
 import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
@@ -158,16 +159,25 @@ export async function approveAppForComputerUse(
 }
 
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */
+const FOREGROUND_UNATTENDED =
+  'Not run: this local_cua call may take over the user’s screen, which needs their approval even under Full Access, and nobody is watching this automatic turn. Do the work with background calls, or ask the user in chat.'
+
 async function refusal(
   ctx: PreviewToolContext,
   name: string,
   args: Record<string, unknown>,
   deps: AppApprovalDeps,
 ): Promise<string | undefined> {
-  if (await fullAccess(ctx, deps)) return undefined
+  // Taking over the person's screen is asked about even under Full Access.
+  const foreground = name === 'local_cua' && mayTakeForeground(args)
+
+  if (!foreground && (await fullAccess(ctx, deps))) return undefined
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
-    return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
+    // Full Access would not help a foreground call, so the usual advice to turn it on is wrong.
+    return foreground
+      ? FOREGROUND_UNATTENDED
+      : unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
   const card = approvalCard(ctx, deps, { title: name, input: args })
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })
@@ -176,13 +186,12 @@ async function refusal(
 }
 
 /**
- * `module` with the tools in `names` approved before they run, on a runtime that does not
- * ask about them itself: Full Access runs them, an automatic turn is refused, and anyone
- * else is asked on a card.
+ * `module` with each tool approved before it runs unless `TOOL_APPROVAL` says otherwise, on
+ * every runtime: Full Access runs it, an automatic turn is refused, anyone else is asked on a card.
+ * A `local_cua` call that may take the foreground is not covered by Full Access.
  */
 export function approvedFirst(
   module: PreviewToolModule,
-  names: readonly string[],
   deps: AppApprovalDeps = defaultDeps,
 ): PreviewToolModule {
   return {
@@ -190,13 +199,11 @@ export function approvedFirst(
     handlers: (ctx) => {
       const handlers = module.handlers(ctx)
 
-      if (!nuphosAsksForHostTools(ctx.agentRuntime)) return handlers
-
       return {
         ...handlers,
         ...Object.fromEntries(
           Object.entries(handlers)
-            .filter(([name]) => names.includes(name))
+            .filter(([name]) => needsApproval(name))
             .map(([name, handler]) => [
               name,
               async (args: Record<string, unknown>) => {

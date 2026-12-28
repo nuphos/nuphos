@@ -15,6 +15,7 @@ import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { claimRun, getRedis, redisEnabled } from '@/lib/redis'
 import { personalCredentials } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { deliverToTrigger, deliveryResponse, refuse } from '@/routes/webhook-delivery'
 
 import type { AgentTrigger } from '@/lib/agent/trigger-db'
@@ -25,7 +26,7 @@ import type { DeliveryOutcome } from '@/routes/webhook-delivery'
 // on the Trigger that asked for it. Mail and calendars are their owner's
 // private data: nothing of an event's content is logged or handed on, only the
 // ids a Bot reads it by, with its owner's own credential.
-export const composioWebhookRoutes = new Hono()
+export const composioWebhookRoutes = createRouter('/webhooks/composio', new Hono())
 
 const MAX_BODY_BYTES = 1024 * 1024
 // Longer than the signature tolerance, so a replay is refused for as long as
@@ -68,7 +69,7 @@ type Envelope = {
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '')
 
-composioWebhookRoutes.post('/', async (c) => {
+composioWebhookRoutes.handle('webhooks.composio.create', async (c) => {
   const secret = config.byos.composio.webhookSecret
 
   if (!secret) {
