@@ -15,6 +15,7 @@ useAuthMiddleware({
 })
 
 const { traceAgentChatError, traceAgentChatEvent } = await import('./trace')
+const spans = await import('@/lib/agent/tracing/spans')
 
 await import('./routes-chat')
 const { agent } = await import('./router')
@@ -67,4 +68,26 @@ test('a client breadcrumb sends nothing to PostHog', async () => {
 
   expect(response.status).toBeLessThan(300)
   expect(sent).toEqual([])
+})
+
+test('a client breadcrumb phase that is not a plain word does not name a span', async () => {
+  const app = new Hono().route('/agent', agent)
+  const started = spyOn(spans, 'startTraceSpan')
+
+  try {
+    for (const phase of ['first_byte_timeout', 'ada@example.com']) {
+      await app.request('/agent/chat/st1/report-failure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: 's1', phase, level: 'info' }),
+      })
+    }
+
+    expect(started.mock.calls.map(([span]) => span.name)).toEqual([
+      'agent.chat.client.first_byte_timeout',
+      'agent.chat.client.client_failure',
+    ])
+  } finally {
+    started.mockRestore()
+  }
 })
