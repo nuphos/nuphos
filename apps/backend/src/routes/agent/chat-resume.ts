@@ -227,6 +227,7 @@ export async function resumeFromRedisOrThrow(params: ResumeParams): Promise<Resp
     streamId,
     body.resumeFrom,
     resumeTrace,
+    body.clientCapabilities?.serverQueue === true,
   )
 
   if (remote) return remote

@@ -300,6 +300,26 @@ describe('previewHistoryPreamble', () => {
     expect(kept.endsWith(envelopes[4] ?? '')).toBe(true)
   })
 
+  test('never cuts the chat a sealed post names off the post', () => {
+    const posts = ['a', 'b'].map((fill) => `sealed-for:chat-1:e2e1.1.${fill.repeat(15_900)}`)
+    const history = (pad: number) =>
+      previewHistoryPreamble([
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: posts.join(' ') + ' '.repeat(pad) }],
+        },
+        { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'next' }] },
+      ] as unknown as UIMessage[]) ?? ''
+
+    // The cut falls at each place across the first post's name and into its envelope.
+    for (let pad = 0; pad < 300; pad++) {
+      const kept = history(pad)
+
+      expect(kept.match(/e2e1\./g)?.length).toBe(kept.match(/sealed-for:chat-1:e2e1\./g)?.length)
+    }
+  })
+
   test('previewCompactionSummary reads the stored summary text', async () => {
     expect(await previewCompactionSummary('s', 'u')).toBe('Earlier: set up the cluster.')
   })

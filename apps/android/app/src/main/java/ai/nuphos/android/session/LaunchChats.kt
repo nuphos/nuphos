@@ -18,8 +18,10 @@ class LaunchChats(private val dir: File) {
     fun detail(token: String, sessionId: String): AgentConversationDetail? =
         read(token, sessionId)?.let { runCatching { Http.json.decodeFromString(AgentConversationDetail.serializer(), it) }.getOrNull() }
 
+    /** The chat's agents without what they were doing then: a turn may have ended since. */
     fun agents(token: String, channelId: String): List<ChannelAgent>? =
         read(token, agentsName(channelId))?.let { runCatching { Http.json.decodeFromString(AGENTS, it) }.getOrNull() }
+            ?.map { it.copy(runtimeState = null) }
 
     fun keep(token: String, sessionId: String, detail: AgentConversationDetail) =
         write(token, sessionId, Http.json.encodeToString(AgentConversationDetail.serializer(), detail))

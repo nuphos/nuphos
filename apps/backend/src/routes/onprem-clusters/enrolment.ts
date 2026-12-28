@@ -27,9 +27,8 @@ import {
   requireRelay,
 } from '@/routes/onprem-clusters/shared'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
 import type { OnpremClusterBinding } from '@/models'
-import type { Hono } from 'hono'
+import type { OnpremClustersRouter } from '@/routes/onprem-clusters/router'
 
 const enrolSchema = z
   .object({
@@ -62,10 +61,8 @@ const kubeconfigSchema = z
   })
   .strict()
 
-export function registerOnpremEnrolmentRoutes(
-  onpremClustersRoutes: Hono<{ Variables: TeamAuthVariables }>,
-) {
-  onpremClustersRoutes.get('/', async (c) => {
+export function registerOnpremEnrolmentRoutes(router: OnpremClustersRouter): void {
+  router.handle('teams.onpremClusters.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne(
       { _id: teamId },
@@ -78,8 +75,8 @@ export function registerOnpremEnrolmentRoutes(
     })
   })
 
-  onpremClustersRoutes.post(
-    '/',
+  router.handle(
+    'teams.onpremClusters.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', enrolSchema),
     async (c) => {
@@ -123,8 +120,8 @@ export function registerOnpremEnrolmentRoutes(
     },
   )
 
-  onpremClustersRoutes.put(
-    '/:clusterId/kubeconfig',
+  router.handle(
+    'teams.onpremClusters.kubeconfig.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', kubeconfigSchema),
     async (c) => {
@@ -174,8 +171,8 @@ export function registerOnpremEnrolmentRoutes(
    * right now". Relay-side revocation would need state the relay deliberately does
    * not have today.
    */
-  onpremClustersRoutes.post(
-    '/:clusterId/rotate-token',
+  router.handle(
+    'teams.onpremClusters.rotateToken.create',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       requireRelay()
@@ -208,7 +205,7 @@ export function registerOnpremEnrolmentRoutes(
     },
   )
 
-  onpremClustersRoutes.delete('/:clusterId', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  router.handle('teams.onpremClusters.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const clusterId = c.req.param('clusterId')
     const binding = await loadBinding(teamId, clusterId, c.get('userId'))

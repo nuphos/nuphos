@@ -9,14 +9,15 @@ import { createWhatsAppClient, WhatsAppError } from '@/lib/whatsapp/api'
 import { whatsappAgents } from '@/lib/whatsapp/store'
 import { requireAuth } from '@/middleware/auth'
 import { resolveVerifiedTeamId } from '@/routes/agent'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AuthVariables } from '@/middleware/auth'
 
 // Each member connects their own WhatsApp agent: the API key is bound to the
 // WhatsApp account that created it, and only that account can message the agent.
-export const whatsappRoutes = new Hono<{ Variables: AuthVariables }>()
+const router = createRouter('/whatsapp', new Hono<{ Variables: AuthVariables }>())
 
-whatsappRoutes.use('*', requireAuth)
+router.use(requireAuth)
 
 async function teamIdOf(c: Parameters<typeof resolveVerifiedTeamId>[0], candidate?: string) {
   const teamId = await resolveVerifiedTeamId(c, candidate)
@@ -27,14 +28,14 @@ async function teamIdOf(c: Parameters<typeof resolveVerifiedTeamId>[0], candidat
 }
 
 // Never returns the key, only whether it still works.
-whatsappRoutes.get('/', async (c) => {
+router.handle('whatsapp.list', async (c) => {
   const teamId = await teamIdOf(c, c.req.query('teamId'))
   const agent = await whatsappAgents().findOne({ teamId, userId: c.get('userId') })
 
   return c.json({ connected: Boolean(agent), invalid: Boolean(agent?.invalid) })
 })
 
-whatsappRoutes.put('/', async (c) => {
+router.handle('whatsapp.put', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const teamId = await teamIdOf(c, typeof body.teamId === 'string' ? body.teamId : undefined)
   const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
@@ -84,10 +85,12 @@ whatsappRoutes.put('/', async (c) => {
   return c.json({ connected: true })
 })
 
-whatsappRoutes.delete('/', async (c) => {
+router.handle('whatsapp.delete', async (c) => {
   const teamId = await teamIdOf(c, c.req.query('teamId'))
 
   await whatsappAgents().deleteOne({ teamId, userId: c.get('userId') })
 
   return c.json({ connected: false })
 })
+
+export const whatsappRoutes = router.mount()

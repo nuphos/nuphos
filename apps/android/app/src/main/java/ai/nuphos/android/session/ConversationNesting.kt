@@ -1,8 +1,6 @@
 package ai.nuphos.android.session
 
-import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.Words
 import java.time.Instant
 
 /** A bounded, iterative forest over the authorized, loaded page only. No detail fetches. */
@@ -156,21 +154,15 @@ object ConversationNesting {
     fun projectName(path: String): String = path.split('/', '\\').lastOrNull { it.isNotEmpty() } ?: path
 
     /** Only visible folded roots retain hidden rows, so total retained descendants stays O(n). */
-    fun status(row: Row, label: (AgentConversation) -> String?): String? {
-        // Labels are in the app's language, so they rank by the same words, not English.
-        val waiting = Words(R.string.agent_needs_your_input)
-        val running = Words(R.string.convtext_status_running)
-        val paused = Words(R.string.convtext_status_paused)
-        val background = Words(R.string.convtext_status_background_tools)
-        return (sequenceOf(row.conversation) + row.hidden.asSequence())
+    fun status(row: Row, label: (AgentConversation) -> HistoryStatus.Indicator?): HistoryStatus.Indicator? =
+        (sequenceOf(row.conversation) + row.hidden.asSequence())
             .mapNotNull {
                 when {
-                    it.isWaiting -> waiting
-                    else -> label(it) ?: if (HistoryStatus.unread(it)) "Unread" else null
+                    it.isWaiting -> HistoryStatus.Indicator.Waiting
+                    else -> label(it) ?: if (HistoryStatus.unread(it)) HistoryStatus.Indicator.Unread else null
                 }
             }
-            .maxByOrNull { when (it) { waiting -> 5; running -> 4; paused -> 3; background -> 2; else -> 1 } }
-    }
+            .maxByOrNull { it.urgency }
 
     /**
      * The Bot each loaded thread works for, matching iOS `ConversationNesting.botOwners`:

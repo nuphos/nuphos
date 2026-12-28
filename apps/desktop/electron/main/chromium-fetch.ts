@@ -1,3 +1,5 @@
+import { requestThrough } from './request-once.ts'
+
 import type { Net } from 'electron'
 
 let ownFetch: typeof fetch | undefined
@@ -14,5 +16,6 @@ export const nodeFetch: typeof fetch = (input, init) => (ownFetch ?? globalThis.
  */
 export function routeFetchThroughChromium(net: Net): void {
   ownFetch = globalThis.fetch
+  requestThrough(net)
   globalThis.fetch = (input, init) => net.fetch(input instanceof URL ? input.href : input, init)
 }

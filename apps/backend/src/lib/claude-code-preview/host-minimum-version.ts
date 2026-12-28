@@ -1,5 +1,6 @@
 import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
 
+import { runningHosts } from './host-release'
 import { newerRuntimeVersion, runtimeVersionAtLeast, stableRuntimeVersion } from './runtime-release'
 
 import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
@@ -16,23 +17,14 @@ export const MINIMUM_HOST_VERSION = { desktop: '0.133.2', cli: '0.20.0' } as con
 
 export type OutdatedHost = keyof typeof MINIMUM_HOST_VERSION
 
-const APP: Record<string, OutdatedHost> = { 'nuphos-desktop': 'desktop', 'nuphos-cli': 'cli' }
-
 /**
- * Which Nuphos on a computer is older than the floor: what its host reports about itself, else
- * the app it connected as (`nuphos-desktop/0.119.2`). A dev build or a host that names no
+ * Which Nuphos on a computer is older than the floor. A dev build or a host that names no
  * version is unknown, and an unknown host is never called out of date.
  */
 export function hostOutdated(
   presence: Pick<LocalRuntimePresence, 'client' | 'status'> | null,
 ): OutdatedHost | undefined {
-  const [app = '', version] = presence?.client?.split('/') ?? []
-  const desktop = desktopApp(presence?.status)?.version
-  const running: Partial<Record<OutdatedHost, string>> = {
-    ...(app in APP ? { [APP[app] ?? 'cli']: version } : {}),
-    ...(presence?.status?.cliVersion ? { cli: presence.status.cliVersion } : {}),
-    ...(desktop ? { desktop } : {}),
-  }
+  const running = runningHosts(presence)
 
   return (Object.keys(MINIMUM_HOST_VERSION) as OutdatedHost[]).find((host) => {
     const reported = running[host]

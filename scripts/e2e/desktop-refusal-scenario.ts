@@ -1,5 +1,5 @@
 // A computer's screen the backend refuses to stream says why at once and dials no more, while a
-// dropped one still reconnects (#7003). The host is a stand-in for the Mac's (fake-mac-screen-host.mjs).
+// dropped one still reconnects (#7003), also through the 404 while its computer comes back. The host is a stand-in for the Mac's (fake-mac-screen-host.mjs).
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -73,6 +73,21 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
     await shown(page, 'the screen to paint again after a drop')
     assert.deepEqual(streamStatuses(from), ['200'])
 
+    // The computer drops: until it is back the backend does not find the desktop (404), and
+    // the view keeps reconnecting instead of saying it is not available.
+    from = backendLines()
+    await computer.stop()
+    await until('a reconnect to be answered 404', async () => streamStatuses(from).includes('404'))
+    assert.ok(!(await page.getByRole('status').filter({ hasText: NOT_AVAILABLE }).isVisible()))
+    await page.screenshot({
+      path: join(artifacts, 'desktop-screen-computer-back-reconnecting.png'),
+    })
+    await computer.start()
+    await shown(page, 'the screen to paint again once its computer is back')
+    await page.screenshot({ path: join(artifacts, 'desktop-screen-computer-back.png') })
+    assert.equal(streamStatuses(from).at(-1), '200')
+    assert.ok(!(await page.getByRole('status').filter({ hasText: NOT_AVAILABLE }).isVisible()))
+
     // Back after its record lapsed (mac-screen.ts IDLE_MS), the host can no longer start: 409.
     from = backendLines()
     writeFileSync(refuse, '')
@@ -96,7 +111,7 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
 }
 
 export const desktopRefusalScenario: Scenario = {
-  name: 'a screen the backend refuses says why at once instead of reconnecting; a dropped one reconnects',
+  name: 'a screen the backend refuses says why at once instead of reconnecting; a dropped one reconnects, also while its computer comes back',
   expected: /\/runtime-desktop\/runtime\/[^"]+","status":(?:404|409)/u,
   run: refusedOnReconnect,
 }

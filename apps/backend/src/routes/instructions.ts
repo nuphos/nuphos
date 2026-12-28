@@ -4,14 +4,21 @@ import { getConversationBySessionId } from '@/lib/agent/db'
 import { conversationTurnInFlight } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { AppError } from '@/lib/errors'
-import { createInstructionSchema, updateInstructionSchema } from '@/lib/instructions/schema'
+import {
+  createInstructionSchema,
+  instructionScopeSchema,
+  scopeSwitchSchema,
+  updateInstructionSchema,
+} from '@/lib/instructions/schema'
 import {
   createInstruction,
   deleteInstruction,
   listInstructions,
+  setScopeEnabled,
   updateInstruction,
 } from '@/lib/instructions/service'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import type { InstructionActor } from '@/lib/instructions/schema'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -21,7 +28,10 @@ import type { Context, MiddlewareHandler } from 'hono'
 type InstructionsVariables = TeamAuthVariables &
   Pick<ConversationTeamAuthVariables, 'conversationAgent'>
 
-export const instructionsRoutes = new Hono<{ Variables: InstructionsVariables }>()
+const router = createRouter(
+  '/teams/:teamId/instructions',
+  new Hono<{ Variables: InstructionsVariables }>(),
+)
 
 function actorOf(c: Context<{ Variables: InstructionsVariables }>): InstructionActor {
   return { teamId: c.get('teamId'), userId: c.get('userId'), role: c.get('teamRole') }
@@ -56,25 +66,39 @@ const refuseIdleConversationWrites: MiddlewareHandler<{
   await next()
 }
 
-instructionsRoutes.get('/', async (c) => c.json(await listInstructions(actorOf(c))))
+router.handle('teams.instructions.list', async (c) => c.json(await listInstructions(actorOf(c))))
 
-instructionsRoutes.post(
-  '/',
+router.handle(
+  'teams.instructions.create',
   refuseIdleConversationWrites,
   zv('json', createInstructionSchema),
   async (c) => c.json(await createInstruction(actorOf(c), c.req.valid('json')), 201),
 )
 
-instructionsRoutes.patch(
-  '/:instructionId',
+router.handle(
+  'teams.instructions.update',
   refuseIdleConversationWrites,
   zv('json', updateInstructionSchema),
   async (c) =>
     c.json(await updateInstruction(actorOf(c), c.req.param('instructionId'), c.req.valid('json'))),
 )
 
-instructionsRoutes.delete('/:instructionId', refuseIdleConversationWrites, async (c) => {
+router.handle('teams.instructions.delete', refuseIdleConversationWrites, async (c) => {
   await deleteInstruction(actorOf(c), c.req.param('instructionId'))
 
   return c.body(null, 204)
 })
+
+// Turning a scope off is a person's choice, never an agent's.
+router.handle('teams.instructions.scopes.put', zv('json', scopeSwitchSchema), async (c) => {
+  if (c.get('conversationAgent')) {
+    throw new AppError(403, 'forbidden', 'Agents cannot turn instructions on or off')
+  }
+  const scope = instructionScopeSchema.parse(c.req.param('scope'))
+
+  await setScopeEnabled(actorOf(c), scope, c.req.valid('json').enabled)
+
+  return c.json(await listInstructions(actorOf(c)))
+})
+
+export const instructionsRoutes = router.mount()

@@ -1,10 +1,11 @@
-import { getSessionBypass, setSessionBypass } from '@/lib/agent/auto-mode/store'
+import { getSessionBypass, setFullAccess } from '@/lib/agent/auto-mode/store'
 import {
   getConversationBySessionId,
   getReadableConversation,
   recordAgentEvent,
 } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
+import { requirePerson } from '@/lib/identity/principal'
 
 import { agent } from './router'
 import { resolveVerifiedTeamId } from './team-scope'
@@ -24,7 +25,7 @@ agent.get('/auto-mode/policy/rules', (c) => c.json({ enabled: true, rules: [] })
 async function assertCanSetMode(sessionId: string, userId: string) {
   const conversation = await getConversationBySessionId(sessionId)
 
-  if (!conversation || conversation.userId !== userId) {
+  if (!conversation || conversation.external || conversation.userId !== userId) {
     throw new AppError(404, 'not_found', 'Conversation not found')
   }
 }
@@ -38,7 +39,7 @@ async function modeOwner(c: Context<{ Variables: AuthVariables }>, sessionId: st
   const conversation = await getConversationBySessionId(sessionId)
   const notFound = new AppError(404, 'not_found', 'Conversation not found')
 
-  if (!conversation) throw notFound
+  if (!conversation || conversation.external) throw notFound
   if (conversation.userId === userId) return userId
   const teamId = conversation.teamId && (await resolveVerifiedTeamId(c, conversation.teamId))
 
@@ -64,7 +65,11 @@ agent.put('/auto-mode/bypass', async (c) => {
     throw new AppError(400, 'invalid_request', 'sessionId and bypass are required')
   }
   await assertCanSetMode(body.sessionId, userId)
-  await setSessionBypass(body.sessionId, userId, body.bypass)
+  await setFullAccess(
+    { sessionId: body.sessionId, ownerUserId: userId },
+    requirePerson(c.get('principal')),
+    body.bypass,
+  )
   recordAgentEvent({
     conversationId: body.sessionId,
     userId,

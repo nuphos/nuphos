@@ -98,6 +98,27 @@ test('the card reads and sets the same switch as Settings > Updates', async () =
   assert.equal(await instances({ method: 'desktop' }), 'handled')
 })
 
+test('a Mac running from a read-only disk leaves the switch off its card', () => {
+  const { status } = appUpdateTunnel(
+    () => ({ agents: {} }),
+    async () => 'handled',
+    {
+      version: () => '0.126.0',
+      state: () => ({ kind: 'read-only', movable: true }),
+      ready: () => null,
+      install: () => {
+        // Nothing is staged on a read-only disk.
+      },
+      changed: () => {
+        // Not under test here.
+      },
+      autoInstall: { read: () => ({ enabled: true }), write: () => ({ enabled: true }) },
+    },
+  )
+
+  assert.deepEqual(status(), { agents: {}, app: { version: '0.126.0' } })
+})
+
 test('announces an update status that changed, not each progress tick', () => {
   let status = appUpdateStatus('0.120.0', { kind: 'up-to-date' })
   let sent = 0

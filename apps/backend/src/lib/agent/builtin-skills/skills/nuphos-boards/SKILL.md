@@ -25,6 +25,7 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID"
 - Create items with `{"data":{"status":"open"}}`. The server supplies the item ID and starts its version at 1.
 - Update replaces the item's JSON data, using `{"version":1,"data":{"status":"done"}}`. Delete an item using `{"version":1}`. On HTTP 409 with code `board_item_conflict`, fetch the latest item, reconcile other edits with your intended change, then retry with its latest version. If it was deleted, preserve your draft and check before recreating it.
 - Keep credentials and private session data out of Board HTML and items. Anyone with read access to the team can read them. Write self-contained HTML that can run without network access.
+- A row of in-page anchor links (`<a href="#sec-…">` chips) must stay visible while the page scrolls. Make it a direct child of the scrolling page, not inside a header that scrolls away, with `position:sticky;top:0`, an opaque background from the page's background variable, a `z-index` above the content, and `flex-wrap:nowrap;overflow-x:auto` (links `flex:none`) so it scrolls sideways on narrow screens instead of wrapping. Give each target a `scroll-margin-top` slightly taller than the row, for example `[id^="sec-"]{scroll-margin-top:56px}`, so its heading is not hidden under it.
 
 ## Board page API
 
@@ -47,7 +48,8 @@ board.onTheme((theme) => {})               // 'light' or 'dark'; each returns an
 - A rejected call is an `Error` with a `code`: `invalid_request` for a bad argument, `rate_limited` after 60 writes in a minute, `not_found`, `board_item_conflict` when `version` is stale (re-read, merge, retry), or the server's own error code, such as `board_item_limit`.
 - The server enforces these limits: an item's data fits in 16 KiB and a Board holds up to 200 items. Board HTML is at most 500,000 characters.
 - Timing: calls made at load wait until the host connects. On Desktop `board.id` and `board.theme` start as `null` and `'light'` and take their real values only after the page's `load` event, so render from `await board.items.list()` and read `id` and `theme` after it resolves. iOS sets them up front. `onChange` and `onTheme` report only later changes, never the initial state. The theme is mirrored in `document.documentElement.dataset.theme`. A call can also reject with `bridge_unavailable` on iOS.
-- The page's CSP allows inline scripts and styles and `data:` or `blob:` images and fonts only. Forms, popups, frames and navigation are blocked.
+- The page's CSP allows inline scripts and styles and `data:` or `blob:` images and fonts only. Forms, frames and navigation are blocked.
+- The page cannot open a window itself. On Desktop, an `http(s)` link the viewer clicks, `target="_blank"` included, or `window.open(url)` called from that click opens in their browser. `window.open` always returns `null`, so do not treat `null` as a failure or add a copy-the-link fallback.
 
 ## Runners
 

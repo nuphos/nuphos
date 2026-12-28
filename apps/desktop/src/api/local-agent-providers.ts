@@ -14,6 +14,8 @@ export const LOCAL_AGENT_PROVIDERS = [
   'cursor',
   'codebuddy',
   'minimax',
+  'copilot',
+  'omp',
   'custom',
 ] as const
 
@@ -27,6 +29,7 @@ export const WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS: readonly LocalAgentProvi
   'cursor',
   'codebuddy',
   'minimax',
+  'copilot',
   'custom',
 ]
 

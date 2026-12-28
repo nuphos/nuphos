@@ -38,13 +38,18 @@ export function mirrorAgentRunFrame(userId: string, streamId: string, frame: str
   })
 }
 
+/** Frame-count placeholder for live `tool-output-delta` so Redis never holds terminal output while client `resumeFrom` indices stay aligned. */
+export const OMITTED_TOOL_OUTPUT_DELTA_FRAME =
+  'data: {"type":"tool-output-delta","omitted":true}\n\n'
+
 /**
- * The frame as a reconnecting client replays it. An oversized frame of any type
- * keeps its place (clients resume by frame count) and its small fields (type,
- * ids, names), but each large field becomes `{ omitted, bytes }`; the live
- * stream still carried the full frame.
+ * The frame as a reconnecting client replays it. `tool-output-delta` never keeps
+ * its output in Redis. Any other oversized frame keeps its place (clients resume
+ * by frame count) and its small fields (type, ids, names), while each large field
+ * becomes `{ omitted, bytes }`; the live stream still carried the full frame.
  */
 export function replayFrame(frame: string): string {
+  if (frameType(frame) === 'tool-output-delta') return OMITTED_TOOL_OUTPUT_DELTA_FRAME
   if (frame.length <= RUN_STREAM_FRAME_MAX_BYTES) return frame
   let payload: Record<string, unknown>
 

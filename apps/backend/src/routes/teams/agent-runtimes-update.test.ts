@@ -4,7 +4,7 @@ import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { useComputerUpdate } from '@/lib/test/doubles/computer-update'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // Run with: cd apps/backend && bun test src/routes/teams/agent-runtimes-update.test.ts
 
@@ -43,7 +43,7 @@ async function post(role: string, body?: string) {
 
   app.use('*', async (c, next) => {
     c.set('teamRole', role as TeamAuthVariables['teamRole'])
-    c.set('teamId', 'team-1')
+    c.set('teamId', 'team-1' as VerifiedTeamId)
     c.set('userId', 'member-1')
     await next()
   })

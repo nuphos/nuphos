@@ -28,8 +28,11 @@ class IntegrationCardFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun anIntegrationQuestionOffersItsActionsInTheChat() {
-        val agents = AgentStore("synthetic-no-credentials", InstrumentationRegistry.getInstrumentation().targetContext)
-        val session = agents.session("integration-card", "Preview push-a")
+        // The store is confined to the main thread: without consent it disposes itself there.
+        val (agents, session) = compose.runOnUiThread {
+            val store = AgentStore("synthetic-no-credentials", InstrumentationRegistry.getInstrumentation().targetContext)
+            store to store.session("integration-card", "Preview push-a")
+        }
         val ask = ChatPart.Tool(toolCallId = "ask", toolName = "request_user_decision", isDynamic = true, state = ChatPart.Tool.State.OutputAvailable,
             input = JsonValue.Obj(mapOf("category" to JsonValue.Str("integration"), "question" to JsonValue.Str("Connect Trello for this conversation?"),
                 "providers" to JsonValue.Arr(listOf(JsonValue.Str("trello"))))))

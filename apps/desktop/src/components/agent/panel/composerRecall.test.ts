@@ -48,6 +48,12 @@ test('Esc takes back the newest queued message first', () => {
   assert.deepEqual(retractTarget(started), { kind: 'queued', item: tab.queued[0] })
 })
 
+test('Esc leaves a message that could not be opened in the queue', () => {
+  const tab = { ...idle, queued: [queued('q1'), { ...queued('q2'), unreadable: true }] }
+
+  assert.deepEqual(retractTarget(tab), { kind: 'queued', item: tab.queued[0] })
+})
+
 test('a steer already on its way is not taken back', () => {
   assert.equal(retractTarget({ ...idle, queued: [queued('s', { steering: true })] }), null)
 })

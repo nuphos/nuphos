@@ -116,7 +116,6 @@ function setup(
     executeDiscordTurn: async (args: Record<string, unknown>) => {
       calls.turns.push(args)
     },
-    signNuphosToken: () => 'actor-token',
     turnRunner: {
       admitChannelTurn: async () => ({ mode: 'run', carried: [], release: () => {} }),
     },

@@ -17,6 +17,8 @@ description: "跨 AWS、GCP 等平台的虚拟机、无服务器服务和直接�
 
 直接在 Nuphos 内打开连到虚拟机（EC2、Lightsail、GCE 或 Zeabur 服务器）的 shell，无需自己管理密钥。
 
+这个 shell 由你自己在 App 中打开。[Agent 令牌](/zh-Hans/developers/cli)无法打开它；代理要在实例上工作时，会使用已连接云本身的工具，例如 AWS Systems Manager 或 `gcloud compute ssh`。
+
 ## 端口转发
 
 把本地端口转发到远程服务（例如私有网络中的数据库），就能从你的电脑访问它。活动中的转发会显示在底部栏，让你随时知道开着哪些连接。

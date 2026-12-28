@@ -24,8 +24,7 @@ import {
   parseNameParam,
 } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const r2CredentialsSchema = z
   .object({
@@ -52,10 +51,8 @@ const r2CustomDomainSchema = z
   })
   .strict()
 
-export function registerCloudflareR2Routes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/r2/s3-credentials', (c) => {
+export function registerCloudflareR2Routes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.r2.s3Credentials.list', (c) => {
     const creds = c.get('cloudflareR2S3')
 
     return c.json({
@@ -65,8 +62,8 @@ export function registerCloudflareR2Routes(
     })
   })
 
-  accountScoped.put(
-    '/r2/s3-credentials',
+  router.handle(
+    'teams.cloudflareAccounts.r2.s3Credentials.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', r2CredentialsSchema),
     async (c) => {
@@ -104,30 +101,34 @@ export function registerCloudflareR2Routes(
     },
   )
 
-  accountScoped.delete('/r2/s3-credentials', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const accountId = c.get('cloudflareAccountId')
+  router.handle(
+    'teams.cloudflareAccounts.r2.s3Credentials.delete',
+    requireTeamRole('ADMINISTRATOR'),
+    async (c) => {
+      const teamId = parseObjectId(c.get('teamId'), 'teamId')
+      const accountId = c.get('cloudflareAccountId')
 
-    await teamByosBindings().updateOne(
-      { _id: teamId },
-      {
-        $unset: { 'cloudflareAccounts.$[acct].r2S3': '' },
-        $set: { updatedAt: new Date() },
-      },
-      { arrayFilters: [{ 'acct.accountId': accountId }] },
-    )
+      await teamByosBindings().updateOne(
+        { _id: teamId },
+        {
+          $unset: { 'cloudflareAccounts.$[acct].r2S3': '' },
+          $set: { updatedAt: new Date() },
+        },
+        { arrayFilters: [{ 'acct.accountId': accountId }] },
+      )
 
-    return c.body(null, 204)
-  })
+      return c.body(null, 204)
+    },
+  )
 
-  accountScoped.get('/r2/buckets', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.list', async (c) => {
     const buckets = await listR2Buckets(await accountHandleFor(c))
 
     return c.json({ buckets })
   })
 
-  accountScoped.post(
-    '/r2/buckets',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', r2BucketSchema),
     async (c) => {
@@ -137,30 +138,34 @@ export function registerCloudflareR2Routes(
     },
   )
 
-  accountScoped.delete('/r2/buckets/:bucketName', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.delete',
+    requireTeamRole('ADMINISTRATOR'),
+    async (c) => {
+      const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
 
-    await deleteR2Bucket(await accountHandleFor(c), bucketName)
+      await deleteR2Bucket(await accountHandleFor(c), bucketName)
 
-    return c.body(null, 204)
-  })
+      return c.body(null, 204)
+    },
+  )
 
-  accountScoped.get('/r2/buckets/:bucketName/usage', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.usage.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const usage = await getR2BucketUsage(await accountHandleFor(c), bucketName)
 
     return c.json(usage)
   })
 
-  accountScoped.get('/r2/buckets/:bucketName/managed-domain', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.managedDomain.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const managed = await getR2ManagedDomain(await accountHandleFor(c), bucketName)
 
     return c.json(managed)
   })
 
-  accountScoped.put(
-    '/r2/buckets/:bucketName/managed-domain',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.managedDomain.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', r2ManagedDomainSchema),
     async (c) => {
@@ -175,15 +180,15 @@ export function registerCloudflareR2Routes(
     },
   )
 
-  accountScoped.get('/r2/buckets/:bucketName/custom-domains', async (c) => {
+  router.handle('teams.cloudflareAccounts.r2.buckets.customDomains.list', async (c) => {
     const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')
     const domains = await listR2CustomDomains(await accountHandleFor(c), bucketName)
 
     return c.json({ domains })
   })
 
-  accountScoped.post(
-    '/r2/buckets/:bucketName/custom-domains',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.customDomains.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', r2CustomDomainSchema),
     async (c) => {
@@ -195,8 +200,8 @@ export function registerCloudflareR2Routes(
     },
   )
 
-  accountScoped.delete(
-    '/r2/buckets/:bucketName/custom-domains/:domain',
+  router.handle(
+    'teams.cloudflareAccounts.r2.buckets.customDomains.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const bucketName = parseNameParam(c.req.param('bucketName'), 'bucketName')

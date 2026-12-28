@@ -16,5 +16,6 @@ test('the code block copy button stays inside the header', () => {
 
   assert.ok(rule, 'the actions wrapper rule exists')
   assert.doesNotMatch(rule, /-m[a-z]?-\d|margin-top:\s*-/)
-  assert.match(rule, /top-0/)
+  // The header starts below the block's 8px top padding (pt-2).
+  assert.match(rule, /top-2/)
 })

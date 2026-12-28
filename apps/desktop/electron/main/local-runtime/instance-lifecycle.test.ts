@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { readInstances, writeInstances } from './agent-instances.ts'
+import { REMOVE_REPLY_MS } from './answer-in-time.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { readCustomProviders } from './custom-provider.ts'
 import { InstanceControllers, PENDING_TTL_MS } from './instance-controllers.ts'
@@ -134,6 +135,31 @@ test('create answers before the agent starts, and a pending agent is reported as
   fakeOf(agent.instanceId).release!()
 })
 
+test('remove answers while the agent is still starting, and deletes it afterwards', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { instances, fakeOf, dirOf, inventory } = setup(t, { slowStart: true })
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  mkdirSync(dirOf(agent.instanceId), { recursive: true })
+  let reply: unknown
+
+  void instances
+    .request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+    .then((value) => {
+      reply = value
+    })
+  t.mock.timers.tick(REMOVE_REPLY_MS)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(reply, {})
+  assert.deepEqual(inventory(), [])
+
+  fakeOf(agent.instanceId).release!()
+  while (existsSync(dirOf(agent.instanceId))) await new Promise((resolve) => setImmediate(resolve))
+})
+
 test('commit keeps a signed-in agent and refuses one that is not signed in', async (t) => {
   const { instances, fakeOf, inventory } = setup(t)
 
@@ -146,6 +172,26 @@ test('commit keeps a signed-in agent and refuses one that is not signed in', asy
     /not signed in/u,
   )
   fakeOf(agent.instanceId).loggedIn = true
+  await instances.request({ method: 'commit', instanceId: agent.instanceId }, 'alice')
+  assert.deepEqual(inventory(), [{ ...agent, state: 'ready' }])
+  assert.equal(instances.status()[0]?.state, 'ready')
+})
+
+test('commit keeps an agent whose check could not tell after the sign-in succeeded', async (t) => {
+  const { instances, fakeOf, inventory } = setup(t)
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  // A check that timed out, as `agy models` does while Google's backend is slow, is unknown.
+  fakeOf(agent.instanceId).loggedIn = null
+  // A restart is not a sign-in: unknown does not make the agent ready.
+  await assert.rejects(
+    instances.request({ method: 'restart', instanceId: agent.instanceId }, 'alice'),
+    /not signed in/u,
+  )
+  assert.equal(inventory()[0]?.state, 'pending')
   await instances.request({ method: 'commit', instanceId: agent.instanceId }, 'alice')
   assert.deepEqual(inventory(), [{ ...agent, state: 'ready' }])
   assert.equal(instances.status()[0]?.state, 'ready')

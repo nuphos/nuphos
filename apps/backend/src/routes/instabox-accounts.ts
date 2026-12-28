@@ -11,13 +11,17 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { InstaboxAccountBinding } from '@/models'
 
 // A team's own instabox account: Boxes created on it are billed by instabox to
 // the team. The API key never leaves the backend; only admins bind or unbind.
-export const instaboxAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/instabox-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z
   .object({
@@ -49,7 +53,7 @@ function readSizes(apiKey: string) {
   })
 }
 
-instaboxAccountsRoutes.get('/', async (c) => {
+router.handle('teams.instaboxAccounts.list', async (c) => {
   const doc = await teamByosBindings().findOne(
     { _id: parseObjectId(c.get('teamId'), 'teamId') },
     { projection: { instaboxAccounts: 1 } },
@@ -58,8 +62,8 @@ instaboxAccountsRoutes.get('/', async (c) => {
   return c.json({ accounts: (doc?.instaboxAccounts ?? []).map(publicView) })
 })
 
-instaboxAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.instaboxAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -106,7 +110,7 @@ async function requireAccount(teamId: string, accountId: string) {
 }
 
 // The sizes a new Box on this account can have, smallest first.
-instaboxAccountsRoutes.get('/:accountId', zv('param', accountParam), async (c) => {
+router.handle('teams.instaboxAccounts.get', zv('param', accountParam), async (c) => {
   const account = await requireAccount(c.get('teamId'), c.req.valid('param').accountId)
 
   return c.json({
@@ -116,8 +120,8 @@ instaboxAccountsRoutes.get('/:accountId', zv('param', accountParam), async (c) =
 })
 
 // A new key for the same binding, checked as a new account's is, so its computers stay on it.
-instaboxAccountsRoutes.put(
-  '/:accountId/key',
+router.handle(
+  'teams.instaboxAccounts.key.put',
   requireTeamRole('ADMINISTRATOR'),
   zv('param', accountParam),
   zv('json', keySchema),
@@ -145,8 +149,8 @@ instaboxAccountsRoutes.put(
 
 // Machines on the account are never deleted implicitly: unbinding waits until its
 // Boxes are gone, since without the key nothing could manage or delete them.
-instaboxAccountsRoutes.delete(
-  '/:accountId',
+router.handle(
+  'teams.instaboxAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   zv('param', accountParam),
   async (c) => {
@@ -173,3 +177,5 @@ instaboxAccountsRoutes.delete(
     return c.body(null, 204)
   },
 )
+
+export const instaboxAccountsRoutes = router.mount()

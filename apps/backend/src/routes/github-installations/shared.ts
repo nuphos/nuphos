@@ -16,6 +16,8 @@ export function publicView(b: GithubInstallationBinding) {
 }
 
 export function handleGithubError(e: unknown, fallbackMsg: string): never {
+  // Already an answer for the client (e.g. a Personal Credential that needs reconnecting).
+  if (e instanceof AppError) throw e
   if (e instanceof GithubAppNotConfigured) {
     throw new AppError(503, 'github_app_not_configured', e.message)
   }

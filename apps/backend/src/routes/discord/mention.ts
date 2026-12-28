@@ -1,3 +1,4 @@
+import { shownText } from '@/lib/secrets/shown-text'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { logError } from '@/lib/observability'
 
@@ -33,7 +34,6 @@ export async function handleDiscordMention(
     markDiscordEvent,
     refreshDiscordEventClaim,
     getTeamMembership,
-    signNuphosToken,
     createDiscordThread,
     getDiscordChannel,
     sendDiscordMessage,
@@ -140,7 +140,8 @@ export async function handleDiscordMention(
             await createDiscordThread({
               channelId: event.channel_id,
               messageId: event.id,
-              name: text.replace(/\s+/g, ' ').slice(0, 80) || 'Nuphos conversation',
+              name:
+                (await shownText(text)).replace(/\s+/g, ' ').slice(0, 80) || 'Nuphos conversation',
             })
           ).id
     const thread = await getOrCreateDiscordThread({
@@ -223,7 +224,6 @@ export async function handleDiscordMention(
         ownerUserId: thread.agentUserId,
         actorUserId: userMapping.nuphosUserId,
         sessionId: thread.sessionId,
-        nuphosToken: signNuphosToken(userMapping.nuphosUserId, 60 * 60 * 8),
         messages,
         firstMessage: text,
         turnContext,

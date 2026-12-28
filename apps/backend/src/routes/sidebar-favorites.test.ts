@@ -6,7 +6,7 @@ import { errorHandler } from '@/lib/errors'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth'
+import type { AuthVariables, TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { UserTeamSidebarFavorites } from '@/models'
 
 const TEAM_ID = new ObjectId()
@@ -66,7 +66,7 @@ const { requireTeamMember } = await import('@/middleware/auth')
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', currentUserId)
   await next()
 })

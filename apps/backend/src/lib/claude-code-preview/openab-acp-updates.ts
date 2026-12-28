@@ -1,6 +1,7 @@
 import { chunkUpdate } from './openab-text-updates'
 import { autonomousResultOrigin, runtimeThreadStatus } from './openab-update-meta'
 import { parseToolUpdate, parseTurnUsageUpdate } from './preview-agent-update'
+import { logRedactionFailure } from './redaction-failure'
 import { parseSessionExecutionState } from './runtime-execution-snapshot'
 import { parseSessionConfigOptions } from './session-config-options'
 import { parseTurnTiming } from './turn-timing'
@@ -89,7 +90,9 @@ function normalizeUpdate(payload: Record<string, unknown>): OpenAbSessionUpdate 
           snapshot: parseSessionExecutionState(payload.snapshot as Record<string, unknown>),
         },
       }
-    } catch {
+    } catch (error) {
+      logRedactionFailure(error)
+
       return null
     }
   }

@@ -45,7 +45,7 @@ export function AtlasMentionInline({
   return <span ref={hostRef} />
 }
 
-const THUMB_SIZE = { sm: 'h-12 w-12', md: MEDIA_BOX } as const
+const THUMB_SIZE = { sm: 'h-16 w-16', md: MEDIA_BOX } as const
 
 // Shared thumbnail for image attachments — used both in the composer (with a
 // remove button) and in sent messages. Clicking calls `onOpen`; the caller owns
@@ -74,7 +74,7 @@ export function ImageAttachmentThumb({
   return (
     // Outer wrapper is not clipped so the remove badge can straddle the corner.
     <div className={clsx('relative flex-shrink-0', THUMB_SIZE[size])} title={fileName}>
-      <div className="h-full w-full overflow-hidden rounded-lg border border-line-control bg-surface-sheet">
+      <div className="attachment-tile h-full w-full overflow-hidden bg-surface-sunken">
         {url ? (
           <button
             type="button"
@@ -97,16 +97,12 @@ export function ImageAttachmentThumb({
           </div>
         )}
       </div>
-      {badge && (
-        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-surface-raised px-1 text-[10px] font-medium leading-4 text-main tabular-nums">
-          {badge}
-        </span>
-      )}
+      {badge && <span className="attachment-badge">{badge}</span>}
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
-          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-main bg-elevated text-secondary shadow-sm hover:text-main"
+          className="attachment-remove"
           title={t('Remove image')}
           aria-label={t('Remove image {name}', { name: fileName })}
         >

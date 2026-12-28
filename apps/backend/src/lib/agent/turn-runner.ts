@@ -18,7 +18,11 @@ export type TriggerRunParams = {
   // Durable conversation owner when a shared external thread is continued by
   // another teammate. Defaults to `userId`.
   conversationOwnerUserId?: string
-  nuphosToken: string
+  /**
+   * The turn carries a person's own words, such as their answer to a question, so it
+   * acts as `userId` the way their own message does, whatever its `source`.
+   */
+  humanTurn?: boolean
   teamId: string | undefined
   sessionId: string
   messages: UIMessage[]
@@ -26,6 +30,8 @@ export type TriggerRunParams = {
   /** Background shown to the model beside this turn's message, never stored in it. */
   turnContext?: string
   credentialAccess?: AgentCredentialAccess
+  /** An agent, not a person, opens this conversation: it starts with less than a person's does. */
+  byAgent?: true
   source?: string
   /** Trigger-created conversations list under their Trigger; channel bridges remain chats. */
   trigger?: ConversationTriggerRun

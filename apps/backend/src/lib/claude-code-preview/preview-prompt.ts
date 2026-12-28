@@ -252,10 +252,10 @@ export async function withPageContext(
 
 /** The text appended to Claude Code's system prompt for one conversation. */
 export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise<string> {
-  // An end-to-end encrypted team's agents have no memory tools and no rename_conversation (#7147).
+  // No memory tools or rename_conversation in an encrypted team (#7147); none for memory if off (#7802).
   const team = teamCapabilities(args.teamId)
   const [base, cloudAccess, instructions, where, taskName, channels] = await Promise.all([
-    team.then(({ cloudSearch }) => getSystemPrompt(args.locale, { memory: cloudSearch })),
+    team.then(({ memory }) => getSystemPrompt(args.locale, { memory })),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
       cloudGuidance: '',

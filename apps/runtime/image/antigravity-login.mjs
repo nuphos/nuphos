@@ -55,7 +55,7 @@ function failureDetail(output) {
 }
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com'
-/** Google Cloud's rules for a project ID, and a location such as `global` or `us-central1`. */
+/** Google Cloud's rules for a project ID, and a location such as `global` or `eu`. */
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u
 const LOCATION = /^[a-z][a-z0-9-]{1,62}$/u
 
@@ -81,11 +81,15 @@ async function checkKey(baseUrl, apiKey) {
   try {
     response = await fetch(`${baseUrl}/v1beta/models?pageSize=1`, {
       headers: { 'x-goog-api-key': apiKey },
+      // A redirect would carry the key to an address the user never entered.
+      redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     })
   } catch {
     return // Unreachable from here: the key is saved unchecked, and the status says if it works.
   }
+  if (response.status >= 300 && response.status < 400)
+    throw new LoginError('The address redirects. Enter the final address.')
   if (response.status === 401 || response.status === 403 || response.status === 400)
     throw new LoginError('Key rejected')
 }
@@ -112,7 +116,7 @@ async function providerLogin(kind, { home, env, choose, input }) {
   const project = await input({ message: 'Google Cloud project ID', placeholder: 'my-project' })
   const location = await input({
     message: 'Location',
-    placeholder: 'global, or a region such as us-central1',
+    placeholder: 'global, us, or eu',
   })
   if (!PROJECT.test(project) || !LOCATION.test(location)) throw new LoginError('Not a project')
   const adc = gcloudCredentials(env)
@@ -216,12 +220,19 @@ async function googleLogin({ executable, env, home, emit, signal, hooks }) {
     env: {
       ...networkEnv(env),
       ...Object.fromEntries(
-        ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
-          env[key] ? [[key, env[key]]] : [],
-        ),
+        [
+          'PATH',
+          'SystemRoot',
+          'AGY_CLI_FORCE_FILE_TOKEN_STORAGE',
+          'APPDATA',
+          'LOCALAPPDATA',
+        ].flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
       ),
       HOME: home,
       USERPROFILE: home,
+      // Nuphos presents the authorize URL from its own UI; a browser launched by `agy`
+      // would inherit this isolated HOME/USERPROFILE and stay running after `agy` exits.
+      SSH_CLIENT: 'nuphos',
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   })

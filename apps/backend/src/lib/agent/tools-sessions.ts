@@ -24,7 +24,7 @@ const LIST_DESCRIPTION =
   'List the most recent conversations in this workspace (newest first), optionally filtered by a substring of their title or first message. ' +
   'Pages with cursor — pass the returned next_cursor to continue. ' +
   'Use it when the user refers to an earlier conversation — "what did we decide last time", "the chat from this morning about billing", "that cluster we set up" — to find it by title, topic or recency before asking them to repeat themselves, then read_conversation to read it. ' +
-  'Set bots to list only Bots, however long ago they were active: the way to find another Bot to message with send_message_to_thread.'
+  'Set bots to list only Bots, however long ago they were active: the way to find another Bot to message with channel_create and channel_post.'
 
 const READ_DESCRIPTION =
   "Read one conversation's transcript in compact form: one line per message (`#index role: text`), tool calls summarized as `[tool: name]`. " +
@@ -259,17 +259,19 @@ export function createSessionTools(
       execute: async ({ name, avatar, instructions, public: visible = false }) => {
         if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
         // Never more access than the caller has, as create_thread does.
-        const [bypass, maker] = await Promise.all([
-          getSessionBypass(conversationId, userId),
-          credentialSourceOf(conversationId),
-        ])
-        const bot = await createBot(userId, teamId, bypass, {
-          source: { via: 'create_bot', sessionId: conversationId },
-          credentialAccess: maker?.credentialAccess ?? null,
-          title: name,
-          avatar,
-          public: visible,
-        })
+        const maker = await credentialSourceOf(conversationId)
+        const bot = await createBot(
+          userId,
+          teamId,
+          { sameAs: conversationId },
+          {
+            source: { via: 'create_bot', sessionId: conversationId },
+            credentialAccess: maker?.credentialAccess ?? null,
+            title: name,
+            avatar,
+            public: visible,
+          },
+        )
         const saved =
           !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
 
@@ -278,7 +280,7 @@ export function createSessionTools(
           name: bot.title,
           avatar: bot.avatar,
           public: bot.public,
-          full_access: bypass,
+          full_access: await getSessionBypass(bot.sessionId, userId),
           ...(saved ? {} : { error: 'The Bot was created, but its instructions were not saved.' }),
           _links: { web: `/teams/${teamId}/agent/${bot.sessionId}` },
         }

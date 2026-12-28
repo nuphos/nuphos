@@ -17,16 +17,18 @@ before(async () => {
   ;({ openExternal } = await import('./open-external.ts'))
 })
 
-test('opens web, mail and Slack links', async () => {
+test('opens web, mail, Slack and phone links', async () => {
   await openExternal('https://nuphos.ai/teams')
   await openExternal(' HTTP://Example.com')
   await openExternal('mailto:dev@example.com')
   await openExternal('slack://user?team=T1&id=U1')
+  await openExternal('tel:+1-555-0100')
   assert.deepEqual(opened, [
     'https://nuphos.ai/teams',
     'http://example.com/',
     'mailto:dev@example.com',
     'slack://user?team=T1&id=U1',
+    'tel:+1-555-0100',
   ])
 })
 

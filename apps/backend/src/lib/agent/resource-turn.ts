@@ -59,7 +59,7 @@ export async function executeResourceBatch(batch: ResourceTurn[], notify = notif
       conversation,
       summary,
       'agent.resource',
-      systemSender('github', 'GitHub', single ? resource.url : undefined),
+      systemSender({ kind: 'github' }, 'GitHub', single ? resource.url : undefined),
     )
   } catch (error) {
     if (!(error instanceof AppError && error.code === 'runtime_not_found')) throw error

@@ -76,6 +76,7 @@ export type WindowMonitoringApi = {
     maxBytes: number
   }): Promise<Uint8Array<ArrayBuffer> | null>
   fileTransferRevealInFolder(path: string): Promise<void>
+  readVideoAttachment(path: string): Promise<{ url?: string; duration?: number }>
   readImageAttachment(
     path: string,
   ): Promise<{ mediaType: string; url: string; fileName: string } | null>

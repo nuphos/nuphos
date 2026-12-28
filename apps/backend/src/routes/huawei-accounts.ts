@@ -11,19 +11,23 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { huaweiAccountScoped } from '@/routes/huawei-accounts-scoped'
+import { huaweiAccountRouter } from '@/routes/huawei-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { HuaweiAccountBinding } from '@/models'
 
-export const huaweiAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/huawei-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as an IAM
 // identity provider: issuer URL, audience (client id), and this team's
 // subject claim to condition the assigned trust agency's trust policy on.
 // Team-scoped; safe to expose (all values are meant to be shared with the
 // customer).
-huaweiAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.huaweiAccounts.oidcInfo.list', (c) => {
   return c.json(huaweiOidcInfo(c.get('teamId')))
 })
 
@@ -48,7 +52,7 @@ export function huaweiAccountsView(
   }))
 }
 
-huaweiAccountsRoutes.get('/', async (c) => {
+router.handle('teams.huaweiAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -60,8 +64,8 @@ huaweiAccountsRoutes.get('/', async (c) => {
   })
 })
 
-huaweiAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.huaweiAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', huaweiConnectorSchema),
   async (c) => {
@@ -138,4 +142,6 @@ huaweiAccountsRoutes.post(
   },
 )
 
-huaweiAccountsRoutes.route('/:accountId', huaweiAccountScoped)
+router.include(huaweiAccountRouter)
+
+export const huaweiAccountsRoutes = router.mount()

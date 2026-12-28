@@ -68,6 +68,18 @@ function startFakeRelay(opts: { status?: number; expectCredential?: string } = {
   })
 }
 
+/** A local port nothing is using, so a test can ask for a specific one. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as net.AddressInfo
+      server.close(() => resolve(port))
+    })
+  })
+}
+
 /** Stands in for `kubectl config view -o jsonpath=…`. */
 function writeKubectlShim(proxyUrl: string): void {
   writeFileSync(
@@ -169,7 +181,7 @@ describe('onprem-tunnel.py', () => {
     const relay = await startFakeRelay()
     writeKubectlShim(`http://nr1_session-token:x@127.0.0.1:${relay.port}`)
 
-    const chosen = 34567
+    const chosen = await freePort()
     const opened = await run(['open', 'onprem/acme-dc1/cluster', '10.0.0.5:5432', String(chosen)])
     expect(opened.exitCode).toBe(0)
     expect(localPortOf(opened.stdout)).toBe(chosen)

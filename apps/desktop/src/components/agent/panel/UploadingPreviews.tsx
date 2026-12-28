@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { RefTile } from './AttachmentRefViews'
 import { ImageLightbox } from './ImageLightbox'
 import { ImageAttachmentThumb } from './messageInline'
 
@@ -17,7 +18,9 @@ export function UploadingPreviews({ files }: { files: TransferUploadPart['files'
   return (
     <div className="flex max-w-[480px] flex-wrap justify-end gap-2 self-end" aria-busy="true">
       {images.map((file, index) => (
-        <ImageAttachmentThumb key={index} size="md" {...file} onOpen={() => setPreview(index)} />
+        <RefTile key={index} source="" {...file} onOpen={() => setPreview(index)}>
+          <ImageAttachmentThumb size="md" {...file} onOpen={() => setPreview(index)} />
+        </RefTile>
       ))}
       <ImageLightbox images={images} index={preview} onIndexChange={setPreview} />
     </div>

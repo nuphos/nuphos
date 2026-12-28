@@ -8,7 +8,7 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { awsAccountsRoutes } from './aws-accounts'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { AwsRoleBinding } from '@/models'
 
 const roleArn = 'arn:aws:iam::123456789012:role/emptied'
@@ -42,7 +42,7 @@ function request(path: string, init?: RequestInit) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'admin')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

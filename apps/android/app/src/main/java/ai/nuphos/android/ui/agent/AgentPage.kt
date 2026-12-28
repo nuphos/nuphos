@@ -7,6 +7,7 @@ import ai.nuphos.android.ui.components.PageEmptyState
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.isLargeText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -363,7 +364,6 @@ fun AgentPage(
                     }
                 }
                 else -> {
-                    val needsInput = stringResource(R.string.agent_needs_your_input)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("tasks-list"),
                         state = listState,
@@ -393,7 +393,7 @@ fun AgentPage(
                             } else {
                                 val clock = maxOf(statusClock, RuntimeObservation.now())
                                 val shownStatus = ConversationNesting.status(row) { store.historyObservation(it)?.label(clock) }
-                                val ownStatus = if (row.conversation.isWaiting) needsInput else store.historyObservation(row.conversation)?.label(clock)
+                                val ownStatus = if (row.conversation.isWaiting) HistoryStatus.Indicator.Waiting else store.historyObservation(row.conversation)?.label(clock)
                                 ConversationTreeRow(
                                     row = row,
                                     status = shownStatus,
@@ -450,7 +450,7 @@ private fun RefreshableHistoryState(content: @Composable () -> Unit) {
 @Composable
 internal fun ConversationTreeRow(
     row: ConversationNesting.Row,
-    status: String?,
+    status: HistoryStatus.Indicator?,
     onToggle: () -> Unit,
     onClick: () -> Unit,
     onUnlink: (() -> Unit)? = null,
@@ -463,7 +463,7 @@ internal fun ConversationTreeRow(
     actionBusy: Boolean = false,
     onRename: (() -> Unit)? = null,
     onSetBot: (() -> Unit)? = null,
-    ownStatus: String? = status,
+    ownStatus: HistoryStatus.Indicator? = status,
 ) {
     val depth = row.depth.coerceAtMost(4)
     val levelDescription = stringResource(R.string.agent_sub_agent_level, row.depth)
@@ -610,7 +610,7 @@ internal fun Modifier.treeLines(
 @Composable
 internal fun ConversationRow(
     conversation: AgentConversation,
-    status: String?,
+    status: HistoryStatus.Indicator?,
     threads: Int = 0,
     folded: Boolean = false,
     onToggle: () -> Unit = {},
@@ -626,7 +626,7 @@ internal fun ConversationRow(
     onRename: (() -> Unit)? = null,
     onSetBot: (() -> Unit)? = null,
     depth: Int = 0,
-    ownStatus: String? = status,
+    ownStatus: HistoryStatus.Indicator? = status,
     treeRow: ConversationNesting.Row? = null,
 ) {
     val rename = stringResource(R.string.agent_rename)
@@ -653,11 +653,11 @@ internal fun ConversationRow(
     val needsInput = stringResource(R.string.agent_needs_your_input)
     val runningLabel = stringResource(R.string.convtext_status_running)
     val pausedLabel = stringResource(R.string.convtext_status_paused)
-    val backgroundLabel = stringResource(R.string.convtext_status_background_tools)
     val backgroundDesc = stringResource(R.string.agent_background_task_running)
     val unreadDesc = stringResource(R.string.agent_unread_reply)
-    val shownStatus = status ?: if (conversation.isWaiting) needsInput else null
-    val detailStatus = ownStatus?.takeUnless { it == "Unread" } ?: if (conversation.isWaiting) needsInput else null
+    val shownStatus = status ?: if (conversation.isWaiting) HistoryStatus.Indicator.Waiting else null
+    val detailStatus = (ownStatus?.takeUnless { it == HistoryStatus.Indicator.Unread } ?: if (conversation.isWaiting) HistoryStatus.Indicator.Waiting else null)
+        ?.words?.let { stringResource(it) }
     ConversationRowActions(conversation.sessionId, actions, interactions, onClick) { surface, _ ->
         Row(
             Modifier
@@ -675,7 +675,7 @@ internal fun ConversationRow(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    shownStatus == needsInput -> {
+                    shownStatus == HistoryStatus.Indicator.Waiting -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -685,14 +685,14 @@ internal fun ConversationRow(
                                 .testTag("task-dot:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == runningLabel -> {
+                    shownStatus == HistoryStatus.Indicator.Running -> {
                         CircularProgressIndicator(
                             Modifier.size(12.dp).semantics { stateDescription = runningLabel },
                             strokeWidth = 1.5.dp,
                             color = muted,
                         )
                     }
-                    shownStatus == pausedLabel -> {
+                    shownStatus == HistoryStatus.Indicator.Paused -> {
                         Icon(
                             painterResource(R.drawable.task_circle_alert),
                             contentDescription = null,
@@ -703,7 +703,7 @@ internal fun ConversationRow(
                                 .testTag("task-paused:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == backgroundLabel -> {
+                    shownStatus == HistoryStatus.Indicator.Background -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -713,7 +713,7 @@ internal fun ConversationRow(
                                 .testTag("task-dot:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == "Unread" || HistoryStatus.unread(conversation) -> {
+                    shownStatus == HistoryStatus.Indicator.Unread || HistoryStatus.unread(conversation) -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -776,7 +776,7 @@ internal fun ConversationRow(
                         Modifier.weight(1f).testTag("task-meta:${conversation.sessionId}"),
                         style = IosText.subheadline,
                         color = heading.copy(alpha = 0.52f),
-                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Int.MAX_VALUE else 1,
+                        maxLines = if (isLargeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (threads > 0) {

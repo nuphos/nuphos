@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">Actualiser l’état de la demande</string>
     <string name="profile_close">Fermer</string>
     <string name="profile_devices_title">Appareils connectés</string>
-    <string name="profile_devices_intro">Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe.</string>
+    <string name="profile_devices_intro">Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas. Activez ensuite la double authentification si elle est désactivée, et sécurisez l’adresse e-mail ou le compte social que vous utilisez pour vous connecter.</string>
     <string name="profile_devices_sign_in_again_title">Reconnectez-vous pour gérer vos appareils.</string>
     <string name="profile_devices_sign_in_again_body">Cet appareil s’est connecté avant l’existence de la gestion des appareils.</string>
     <string name="profile_sign_out_and_sign_in_again">Se déconnecter et se reconnecter</string>

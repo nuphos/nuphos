@@ -53,19 +53,28 @@ describe('Personal Credential identity across a session’s turns', () => {
   test('owner turn -> automated turn -> owner turn act as the owner, in the owner’s HOME', async () => {
     const human = await turn('owner', true)
     const trigger = await turn('owner', false)
-    // An agent-thread message is sent by another session's principal.
-    const thread = await turn('someone-else', false)
 
     login(human.githubLogin)
     login(human.linearLogin)
 
-    for (const automated of [trigger, thread]) {
-      expect(automated.subject).toBe('owner')
-      expect(automated.githubLogin).toBe(human.githubLogin)
-      expect(automated.linearLogin).toBe(human.linearLogin)
-    }
+    expect(trigger.subject).toBe('owner')
+    expect(trigger.githubLogin).toBe(human.githubLogin)
+    expect(trigger.linearLogin).toBe(human.linearLogin)
     expect(changed(human, trigger)).toBe(false)
     expect((await turn('owner', true)).subject).toBe('owner')
+  })
+
+  test('a turn acting for a teammate, even one not sent as their message, never sees the owner’s logins', async () => {
+    const owner = await turn('owner', true)
+    const answer = await turn('teammate', false)
+
+    login(owner.githubLogin)
+    login(owner.linearLogin)
+
+    expect(answer.subject).toBeNull()
+    expect(existsSync(answer.githubLogin)).toBe(false)
+    expect(existsSync(answer.linearLogin)).toBe(false)
+    expect(changed(owner, answer)).toBe(true)
   })
 
   test('a teammate’s turn acts as the teammate and never sees the owner’s logins', async () => {

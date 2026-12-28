@@ -17,6 +17,7 @@ const { signInWithVerifiedEmail } = await import('@/lib/identity')
 const mfa = await import('@/lib/identity/mfa')
 const { base32Decode, totpCode } = await import('@/lib/identity/mfa-codes')
 const { setPasswordWithEmailCode } = await import('@/lib/identity/password')
+const { createUserSession, userSessions } = await import('@/lib/identity/sessions')
 const { users } = await import('@/lib/identity/shared')
 const store = await import('@/lib/oauth/store')
 const { mcp } = await import('@/routes/mcp')
@@ -33,29 +34,49 @@ useEmailOtp({
   verifyEmailOtp: async (email: string, code: string) => {
     if (email !== EMAIL || code !== OTP) throw new AppError(400, 'invalid_code', 'Incorrect code')
 
-    return signInWithVerifiedEmail(email)
+    const user = await signInWithVerifiedEmail(email)
+
+    await whileVerifying?.()
+
+    return user
   },
 })
 
 let clientId = ''
 let userId = ''
+/** Runs while an approval is still checking who is approving. */
+let whileVerifying: (() => Promise<unknown>) | undefined
 let recoveryCodes: string[] = []
 let totpSecret = ''
 
-const authorize = (fields: Record<string, string>) =>
-  oauthRoutes.request('/authorize', {
-    method: 'POST',
-    body: new URLSearchParams({
-      response_type: 'code',
-      client_id: clientId,
-      redirect_uri: REDIRECT,
-      state: 'state-1',
-      scope: 'mcp',
-      code_challenge: codeChallenge,
-      code_challenge_method: 'S256',
-      ...fields,
-    }),
+const authorizeParams = (fields: Record<string, string> = {}) =>
+  new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: REDIRECT,
+    state: 'state-1',
+    scope: 'mcp',
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+    ...fields,
   })
+
+const authorize = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  oauthRoutes.request('/authorize', { method: 'POST', headers, body: authorizeParams(fields) })
+
+/** What the browser of someone signed in `minutesAgo` gets on pressing Authorize. */
+async function consentAfter(minutesAgo: number) {
+  const headers = { Cookie: `nuphos_token=${await createUserSession(userId)}` }
+
+  await userSessions().updateMany(
+    { userId },
+    { $set: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } },
+  )
+  const page = await oauthRoutes.request(`/authorize?${authorizeParams()}`, { headers })
+  const consentToken = /name="consent_token" value="([^"]+)"/.exec(await page.text())![1]!
+
+  return authorize({ consent_token: consentToken }, headers)
+}
 
 const tokenRequest = (fields: Record<string, string>) =>
   oauthRoutes.request('/token', { method: 'POST', body: new URLSearchParams(fields) })
@@ -145,6 +166,13 @@ async function connect() {
 /** `sessionsInvalidBefore` has one-second precision, like a token's `iat`. */
 const nextSecond = () => Bun.sleep(1100)
 
+const signOutEverywhereAt = (second: number) =>
+  users().updateOne({ _id: new ObjectId(userId) }, { $set: { sessionsInvalidBefore: second } })
+
+const thisSecond = () => Math.floor(Date.now() / 1000)
+
+type Tokens = { access_token: string; refresh_token: string }
+
 async function expectRefused(grant: Awaited<ReturnType<typeof connect>>) {
   const mcpResponse = await ping(grant.accessToken)
 
@@ -223,6 +251,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
     codeFrom(await authorize({ mfa_token: mfaToken, mfa_code: recoveryCodes.pop()! }))
   })
 
+  test('one-click consent from a recent sign-in authorizes at once', async () => {
+    await enableMfa()
+
+    expect((await exchange(codeFrom(await consentAfter(1)))).status).toBe(200)
+  })
+
+  test('one-click consent without two-factor authentication never asks', async () => {
+    expect((await exchange(codeFrom(await consentAfter(60)))).status).toBe(200)
+  })
+
+  test('one-click consent from an older sign-in asks for a code, then authorizes', async () => {
+    await enableMfa()
+    const mfaToken = await mfaTokenFrom(await consentAfter(11))
+
+    expect(await grantsHeld()).toBe(0)
+    const wrong = await authorize({ mfa_token: mfaToken, mfa_code: '000000' })
+
+    expect(wrong.status).toBe(400)
+    expect(await mfaTokenFrom(wrong)).toBe(mfaToken)
+    expect(await grantsHeld()).toBe(0)
+
+    const code = codeFrom(await authorize({ mfa_token: mfaToken, mfa_code: nextTotp() }))
+    const { access_token: accessToken } = (await (await exchange(code)).json()) as {
+      access_token: string
+    }
+
+    expect((await ping(accessToken)).status).toBe(200)
+  })
+
   test('a made-up challenge earns nothing', async () => {
     await enableMfa()
     const response = await authorize({ mfa_token: 'not-a-challenge', mfa_code: nextTotp() })
@@ -240,6 +297,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
 
     expect(await grantsHeld()).toBe(0)
     await expectRefused(grant)
+    await nextSecond()
     expect((await ping((await connect()).accessToken)).status).toBe(200)
   })
 
@@ -275,5 +333,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('MCP OAuth and the account behind
 
     expect(await grantsHeld()).toBe(2)
     await expectRefused(grant)
+  })
+
+  test('new tokens keep the time their grant was approved', async () => {
+    const grant = await connect()
+    const approved = thisSecond()
+
+    await nextSecond()
+    const issuedLater = [
+      (await (await refresh(grant.refreshToken)).json()) as Tokens,
+      (await (await exchange(grant.pendingCode)).json()) as Tokens,
+    ]
+
+    await signOutEverywhereAt(approved)
+
+    for (const tokens of issuedLater) {
+      expect((await ping(tokens.access_token)).status).toBe(401)
+      expect((await refresh(tokens.refresh_token)).status).toBe(400)
+    }
+  })
+
+  test('a grant is dated from before its approval was checked', async () => {
+    whileVerifying = () => signOutEverywhereAt(thisSecond())
+    const code = codeFrom(await authorize({ email: EMAIL, code: OTP }))
+
+    whileVerifying = undefined
+    const response = await exchange(code)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: 'invalid_grant' })
+  })
+
+  test('a grant stored without an approval time is dated by its issue', async () => {
+    const grant = await connect()
+
+    await store.mcpRefreshTokens().updateMany({ userId }, { $unset: { approvedAt: '' } })
+    const response = await refresh(grant.refreshToken)
+
+    expect(response.status).toBe(200)
+    expect((await ping(((await response.json()) as Tokens).access_token)).status).toBe(200)
   })
 })

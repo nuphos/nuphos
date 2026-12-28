@@ -286,6 +286,34 @@ test('a Bot question stays out of the preview, which keeps the newest post, and 
   }
 })
 
+test('a group chat given a parent Bot keeps its own row and unread dot (#8187)', () => {
+  const mk = (sessionId: string, fields: Partial<AgentConversation>) =>
+    chatSidebarItem({
+      conversation: row(sessionId, fields),
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: sessionId === 'group-1',
+    })
+  const [bots] = withChatSections([
+    {
+      title: 'Agents',
+      items: [
+        mk('bot-a', { avatar: '05-rembrandt' }),
+        mk('group-1', { kind: 'channel', group: true, parentSessionId: 'bot-a' }),
+      ],
+    },
+  ])
+
+  assert.deepEqual(
+    nestItems(bots?.items ?? [], () => true).map(({ item: entry }) => [entry.key, entry.dot]),
+    [
+      ['agent-session:bot-a', null],
+      ['agent-session:group-1', 'unread'],
+    ],
+  )
+})
+
 const dotOf = (snoozedUntil: string) =>
   chatSidebarItem({
     conversation: {

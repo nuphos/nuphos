@@ -82,6 +82,14 @@ export type WindowChannelsApi = {
   agentRemoveChannelAgent(channelId: string, teamId: string, agentSessionId: string): Promise<void>
   agentNotifyMention(args: {
     messageId: string
+    byBot?: boolean
+    title: string
+    body: string
+    sessionId: string
+    teamId?: string
+  }): Promise<void>
+  agentNotifyBotPost(args: {
+    activitySeq: number
     title: string
     body: string
     sessionId: string

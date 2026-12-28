@@ -7,6 +7,7 @@ import { createDockTerminalStream } from '../../agent/dock-terminal.ts'
 import { logLocalTool } from '../../agent/local-exec.ts'
 import { apiUrl, deviceRegistrationAllowed } from '../../api-endpoint.ts'
 import { authSession } from '../../auth-session.ts'
+import { backendProxyEnv, keepBackendProxyIn } from '../../backend-socket.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
 import { keysFor } from '../../vault/conversation.ts'
@@ -76,7 +77,7 @@ const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
 const providers = localProviders(dataDir, providerKeys, () => controller)
 
 export async function userEnv(fresh?: boolean): Promise<NodeJS.ProcessEnv> {
-  return { ...process.env, ...((await resolveShellEnv(fresh)) ?? {}) }
+  return { ...process.env, ...((await resolveShellEnv(fresh)) ?? {}), ...backendProxyEnv() }
 }
 
 function broadcastState(): void {
@@ -192,6 +193,7 @@ export const locateAgent = (provider: LocalAgentProvider, file: string) =>
 
 /** The runtime follows the signed-in account: any change of session stops it first. */
 export function initLocalRuntime(): void {
+  keepBackendProxyIn(path.join(dataDir(), 'backend-proxy'))
   loadLocatedClis(dataDir())
   sleep.initSleepPrevention(broadcastState)
   // One pass on its own, well after launch: the size of the workspace is worth

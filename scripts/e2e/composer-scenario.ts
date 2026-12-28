@@ -57,21 +57,21 @@ export const composerScenario: Scenario = {
         new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
       )
     }, readFileSync(image).toString('base64'))
-    await editor.locator('[data-image-ref]').waitFor()
+    await editor.locator('[data-media-ref="image"]').waitFor()
     await editor.press('Enter')
     await page.getByText('ACK E2E_DELIVERY:trailing', { exact: true }).waitFor()
     const bubble = page.locator('.user-message-bubble').filter({ hasText: caption })
 
-    assert.equal(await bubble.innerText(), caption + ' [Image #1]')
-    await until('one loaded image next to the sent caption', async () =>
+    // The sent `[Image #1]` reads as a chip, with its own thumbnail of the image.
+    assert.equal((await bubble.innerText()).replace(/\s+/g, ' ').trim(), caption + ' Image 1')
+    await until('the image tile and its chip thumbnail to load', async () =>
       bubble
         .locator('..')
         .locator('img')
         .evaluateAll(
           (images) =>
-            images.length === 1 &&
-            images[0] instanceof HTMLImageElement &&
-            images[0].naturalWidth > 0,
+            images.length === 2 &&
+            images.every((image) => image instanceof HTMLImageElement && image.naturalWidth > 0),
         ),
     )
     assert.equal(await editor.innerText(), '')

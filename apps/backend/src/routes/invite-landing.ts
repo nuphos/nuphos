@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
 
+import { createRouter } from '@/routes/registry/router'
+
 /*
  * Public landing page behind the "Accept invitation" button in team
  * invitation emails. Invitation emails used to link straight to the website,
@@ -66,11 +68,13 @@ export function inviteLandingPage(teamName: string | null): string {
 </body></html>`
 }
 
-export const inviteLandingRoutes = new Hono()
+const router = createRouter('/invite', new Hono())
 
-inviteLandingRoutes.get('/', (c) => {
+router.handle('invite.list', (c) => {
   // Display-only; cap the length so a crafted link can't render a novel.
   const team = (c.req.query('team') ?? '').slice(0, 80)
 
   return c.html(inviteLandingPage(team || null))
 })
+
+export const inviteLandingRoutes = router.mount()

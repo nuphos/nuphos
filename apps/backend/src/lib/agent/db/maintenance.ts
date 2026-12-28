@@ -1,6 +1,7 @@
 import { AppError } from '@/lib/errors'
 import { pruneAvatars } from '@/lib/identity/avatar-upload'
 import { isEnvelope } from '@/lib/identity/encryption'
+import { shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { carryBotPersona } from '../bot-persona'
@@ -38,7 +39,7 @@ export async function updateConversationTitle(
   if (!next || (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)) return false
   const result = await agentConversations().updateOne(
     { sessionId, userId, titleManuallySet: { $ne: true } },
-    { $set: { title: next } },
+    { $set: { title: await shownTitle(next) } },
   )
 
   return result.matchedCount > 0
@@ -64,8 +65,8 @@ export async function renameConversation(
   // A Bot's chat is called by its Bot, so renaming the chat renames the Bot.
   const target = (chat && isBotChat(chat) && chat.agentSessionIds?.[0]) || sessionId
   const result = await agentConversations().updateOne(
-    withTeamScope({ sessionId: target, userId }, teamId),
-    { $set: { title: next, titleManuallySet: true } },
+    { ...withTeamScope({ sessionId: target, userId }, teamId), external: { $exists: false } },
+    { $set: { title: (await shownTitle(next)).slice(0, 120), titleManuallySet: true } },
   )
 
   return result.matchedCount > 0
@@ -162,7 +163,9 @@ export async function updateBotSelf(
     {
       $set: {
         ...update,
-        ...(update.title === undefined ? {} : { titleManuallySet: true }),
+        ...(update.title === undefined
+          ? {}
+          : { title: await shownTitle(update.title), titleManuallySet: true }),
       },
       ...(update.avatar === undefined
         ? {}
@@ -185,7 +188,10 @@ export async function setConversationParent(
   teamId: string | undefined,
   parentSessionId: string | null,
 ): Promise<'ok' | 'not_found' | 'invalid_parent'> {
-  const filter = withTeamScope({ sessionId, userId }, teamId)
+  const filter = {
+    ...withTeamScope({ sessionId, userId }, teamId),
+    external: { $exists: false },
+  }
 
   if (parentSessionId === null) {
     const result = await agentConversations().updateOne(filter, {

@@ -22,13 +22,14 @@ import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 
 const USER = '64b5f1c2e4b0a1d2c3e4f5a6'
 const state = {
-  agentRun: false,
   token: undefined as CliTokenPrincipal | undefined,
   queued: false,
   staleTail: false,
 }
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let started = 0
+let answered: unknown[] = []
+let sentByAgent: (boolean | undefined)[] = []
 
 usePosthog({
   capture: (event, options) => {
@@ -38,7 +39,6 @@ usePosthog({
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)
-    if (state.agentRun) c.set('agentRun', true)
     if (state.token) c.set('cliToken', state.token)
     await next()
   },
@@ -69,8 +69,9 @@ useChatSlackBound({
   buildSlackBoundTurnPlan: () => Promise.resolve(null),
 })
 useChatPreviewTurn({
-  runClaudeCodePreviewChatTurn: () => {
+  runClaudeCodePreviewChatTurn: (args) => {
     started++
+    answered.push(args.decisionReplyTo)
 
     return Promise.resolve()
   },
@@ -114,15 +115,21 @@ async function runsStarted(count: number) {
 beforeEach(() => {
   events = []
   started = 0
-  Object.assign(state, { agentRun: false, token: undefined, queued: false })
+  answered = []
+  sentByAgent = []
+  Object.assign(state, { token: undefined, queued: false })
   state.staleTail = false
   installQueueTurn({
-    admitQueueableChat: () =>
-      Promise.resolve(
+    admitQueueableChat: ({ context, byAgent }) => {
+      answered.push(context.decisionReplyTo)
+      sentByAgent.push(byAgent)
+
+      return Promise.resolve(
         state.queued
           ? { mode: 'queued' as const }
           : { mode: 'run' as const, release: () => {}, item: undefined },
-      ),
+      )
+    },
   })
 })
 
@@ -160,10 +167,9 @@ test('a personal CLI token is a person on the CLI platform', async () => {
   expect(events[0]?.properties).toMatchObject({ surface: 'chat', platform: 'cli' })
 })
 
-test('an agent run and an agent token start turns for agents, not people', async () => {
-  state.agentRun = true
+test('an agent token starts turns for agents, not people', async () => {
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
   await post()
-  state.agentRun = false
   state.token = { id: 't', kind: 'agent', name: 'Bot', teamId: 'team-1', botSessionId: 'bot-a' }
   await post()
   await runsStarted(2)
@@ -186,4 +192,26 @@ test('a turn that fails before it is accepted is not captured', async () => {
 
   expect((await post()).status).toBe(409)
   expect(events).toEqual([])
+})
+
+test('only a person’s message answers the card it names, sent or queued', async () => {
+  await post({ decisionReplyTo: 'card-1' })
+  await runsStarted(1)
+  expect(answered).toEqual(['card-1', 'card-1'])
+
+  answered = []
+  started = 0
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
+  await post({ decisionReplyTo: 'card-1' })
+  await runsStarted(1)
+  expect(answered).toEqual([undefined, undefined])
+})
+
+test('a send is queued as its caller’s, a person’s or an agent’s', async () => {
+  await post()
+  state.token = { id: 'r', kind: 'agent', name: 'Run', teamId: 'team-1' }
+  await post()
+  await runsStarted(2)
+
+  expect(sentByAgent).toEqual([false, true])
 })

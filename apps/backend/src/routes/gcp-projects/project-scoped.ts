@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { parseObjectId } from '@/lib/objectid'
 import {
   disconnectBinding,
@@ -10,23 +10,32 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import { registerGcpCloudRunRoutes } from './cloud-run'
 import { registerGcpComputeRoutes } from './compute'
-import { firebaseRoutes } from './firebase'
+import { handleFirebaseRoutes } from './firebase'
 import { registerGcpCredentialRoutes, registerGkeKubeconfigRoute } from './credentials'
 import { registerGcpMonitoringRoutes } from './monitoring'
 
 import type { GcpProjectVariables } from '@/middleware/auth'
 
-export const gcpProjectScoped = new Hono<{ Variables: GcpProjectVariables }>()
+export const gcpProjectRouter = createRouter(
+  '/teams/:teamId/gcp-projects/:projectId',
+  new Hono<{ Variables: GcpProjectVariables }>(),
+)
 
-gcpProjectScoped.use('*', requireGcpProject())
+gcpProjectRouter.use(requireGcpProject())
 
-registerBindingAccessRoutes(gcpProjectScoped, 'gcpServiceAccounts', (c) => c.get('gcpBinding'))
+handleBindingAccess(
+  gcpProjectRouter,
+  { get: 'teams.gcpProjects.access.list', put: 'teams.gcpProjects.access.put' },
+  'gcpServiceAccounts',
+  (c) => c.get('gcpBinding'),
+)
 
-gcpProjectScoped.delete(
-  '/',
+gcpProjectRouter.handle(
+  'teams.gcpProjects.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('gcpBinding'),
   async (c) => {
@@ -39,9 +48,9 @@ gcpProjectScoped.delete(
   },
 )
 
-gcpProjectScoped.use('*', requireGcpMemberAccess())
+gcpProjectRouter.use(requireGcpMemberAccess())
 
-gcpProjectScoped.get('/', (c) => {
+gcpProjectRouter.handle('teams.gcpProjects.get', (c) => {
   return c.json({
     serviceAccountId: c.get('gcpBinding').id.toHexString(),
     projectId: c.get('projectId'),
@@ -49,9 +58,19 @@ gcpProjectScoped.get('/', (c) => {
   })
 })
 
-registerGcpComputeRoutes(gcpProjectScoped)
-registerGcpMonitoringRoutes(gcpProjectScoped)
-registerGcpCredentialRoutes(gcpProjectScoped)
-registerGkeKubeconfigRoute(gcpProjectScoped)
-registerGcpCloudRunRoutes(gcpProjectScoped)
-gcpProjectScoped.route('/firebase', firebaseRoutes)
+registerGcpComputeRoutes(gcpProjectRouter)
+registerGcpMonitoringRoutes(gcpProjectRouter)
+registerGcpCredentialRoutes(gcpProjectRouter)
+registerGkeKubeconfigRoute(gcpProjectRouter)
+registerGcpCloudRunRoutes(gcpProjectRouter)
+
+const firebase = createRouter(
+  '/teams/:teamId/gcp-projects/:projectId/firebase',
+  new Hono<{ Variables: GcpProjectVariables }>(),
+)
+
+handleFirebaseRoutes(firebase, {
+  project: 'teams.gcpFirebase.project',
+  apps: 'teams.gcpFirebase.apps',
+})
+gcpProjectRouter.include(firebase)
