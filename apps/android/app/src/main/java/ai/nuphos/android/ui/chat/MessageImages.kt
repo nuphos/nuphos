@@ -1,6 +1,6 @@
 package ai.nuphos.android.ui.chat
 
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.LocalIndication
 import ai.nuphos.android.ui.components.AttachmentBadge
 import ai.nuphos.android.ui.components.AttachmentRefState
 import android.graphics.Bitmap
@@ -159,7 +159,7 @@ internal fun MessageImages(images: List<String>, messageId: String, loader: Mess
     // A chip opens its image even where the image has no thumbnail of its own (past the fourth).
     if (refs != null) SideEffect {
         refs.refs.take(images.size).forEachIndexed { index, ref ->
-            if (ref != null && ref !in refs.openers) refs.openers[ref] = { selected = index }
+            if (ref != null) refs.offer(ref) { selected = index }
         }
     }
     // A row while they fit, then the next line: more than fit must never push the message off screen.
@@ -179,7 +179,7 @@ internal fun MessageImages(images: List<String>, messageId: String, loader: Mess
                 .onGloballyPositioned { openers.place(index, Rect(it.positionOnScreen(), it.size.toSize())) }
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable(ref?.let(refs::presses), ripple(), onClickLabel = stringResource(R.string.chat_image_open_position, index + 1, images.size)) { selected = index },
+                .clickable(ref?.let(refs::presses), LocalIndication.current, onClickLabel = stringResource(R.string.chat_image_open_position, index + 1, images.size)) { selected = index },
                 contentAlignment = Alignment.Center) {
                 when (val result = load) {
                     is ImageLoad.Ready -> Image(result.bitmap, stringResource(R.string.chat_image_position, index + 1, images.size),

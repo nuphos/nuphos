@@ -1,8 +1,8 @@
 package ai.nuphos.android.ui.components
 
+import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -57,7 +57,7 @@ internal fun NuphosMarkdownTable(model: MarkdownComponentModel, fill: Color) {
     val heading = body.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
     val scroll = rememberScrollState()
     // A translucent fill is flattened on the page, or the fade over it would not show.
-    val surface = fill.compositeOver(MaterialTheme.colorScheme.background)
+    val surface = fill.compositeOver(LocalChatCanvas.current)
 
     Box(
         Modifier

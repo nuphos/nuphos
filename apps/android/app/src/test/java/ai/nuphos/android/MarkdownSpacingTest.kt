@@ -4,6 +4,7 @@ import ai.nuphos.android.ui.components.MarkdownSpacing
 import ai.nuphos.android.ui.components.markdownGapBefore
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
@@ -55,5 +56,11 @@ class MarkdownSpacingTest {
 
     @Test fun whatFollowsAHeadingSitsCloseUnderIt() {
         assertEquals(listOf(8), gaps("## Plan\n\nText", MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
+    }
+
+    @Test fun aDividerKeepsTheSameGapAboveAndBelow() {
+        val text = "Before\n\n---\n\nAfter"
+        assertEquals(listOf(11), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat).drop(1))
+        assertEquals(listOf(11), gaps(text, MarkdownTokenTypes.HORIZONTAL_RULE, MarkdownSpacing.Chat))
     }
 }

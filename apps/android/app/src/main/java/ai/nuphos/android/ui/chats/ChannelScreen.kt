@@ -1291,7 +1291,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     }
                 }
                 val markdown: @Composable (String) -> Unit = {
-                    MarkdownText(it, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips)
+                    MarkdownText(it, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips, ownBubble = mine && !flashed)
                 }
                 // An agent's table leaves the bubble and takes the full reading width; the words around it stay in bubbles.
                 val segments = remember(linked, post.isAgent) {

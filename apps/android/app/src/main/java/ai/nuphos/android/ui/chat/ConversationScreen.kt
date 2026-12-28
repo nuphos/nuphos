@@ -1016,7 +1016,10 @@ private fun userRefs(row: ChatRow.User): AttachmentRefState {
 @Composable
 private fun UserAttachments(row: ChatRow.User, session: ChatSession, refs: AttachmentRefState) {
     MessageImages(row.images, row.messageId, alignEnd = true, names = row.imageNames, refs = refs)
-    if (row.uploads.isNotEmpty() && session.canReadAttachments) key(session) {
+    if (row.uploads.isEmpty()) return
+    if (!session.canReadAttachments) {
+        Text(stringResource(R.string.composer_attachments_unavailable), style = MaterialTheme.typography.bodySmall)
+    } else key(session) {
         ChannelFiles(row.uploads, mine = true, session::transferGroup, { session.canReadAttachments }, remember { TransferDownloads() },
             refs = refs, refOffset = row.images.size)
     }

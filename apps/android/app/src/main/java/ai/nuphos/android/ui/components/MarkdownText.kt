@@ -21,7 +21,6 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,8 +38,6 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,11 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -88,7 +81,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -102,16 +94,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -136,7 +125,6 @@ import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.extendedspans.ExtendedSpanPainter
 import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
 import com.mikepenz.markdown.compose.extendedspans.SpanDrawInstructions
-import com.mikepenz.markdown.compose.LocalMarkdownDimens
 import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
 import com.mikepenz.markdown.compose.components.MarkdownComponent
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
@@ -145,9 +133,6 @@ import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownListItems
-import com.mikepenz.markdown.compose.elements.MarkdownTable
-import com.mikepenz.markdown.compose.elements.MarkdownTableHeader
-import com.mikepenz.markdown.compose.elements.MarkdownTableRow
 import com.mikepenz.markdown.compose.elements.listDepth
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
@@ -178,9 +163,7 @@ import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.parser.MarkdownParser
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
-import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
-import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
 
 /** Tracks whether we are already inside a [SelectionContainer] so nested blocks never double-wrap. */
 private val LocalInSelectionContainer = compositionLocalOf { false }
@@ -201,6 +184,8 @@ fun MarkdownText(
     linkLead: LinkLead? = null,
     /** What a link shows in place of its words, by destination: a Nuphos object's chip (#6602). */
     chips: Map<String, InlineTextContent> = emptyMap(),
+    /** The viewer's own tinted bubble, where links take the text colour to stay readable, as on iOS. */
+    ownBubble: Boolean = false,
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -227,9 +212,9 @@ fun MarkdownText(
             if (segments.size == 1 && segments[0] is MarkdownSegment.Markdown) {
                 val single = (segments[0] as MarkdownSegment.Markdown).text
                 if (streamLatch.value) {
-                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead, chips)
+                    StreamingMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead, chips, ownBubble)
                 } else {
-                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead, chips)
+                    StaticMarkdownDocument(single, documentModifier, compact, bodyStyle, linkLead, chips, ownBubble)
                 }
             } else {
                 Column(documentModifier, verticalArrangement = Arrangement.spacedBy(spacing.paragraph.dp)) {
@@ -238,9 +223,9 @@ fun MarkdownText(
                             is MarkdownSegment.Markdown -> {
                                 val useStreaming = streamLatch.value && index == segments.lastIndex
                                 if (useStreaming) {
-                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead, chips)
+                                    StreamingMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead, chips, ownBubble)
                                 } else {
-                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead, chips)
+                                    StaticMarkdownDocument(segment.text, Modifier.fillMaxWidth(), compact, bodyStyle, linkLead, chips, ownBubble)
                                 }
                             }
                             is MarkdownSegment.Image -> NuphosMarkdownImage(
@@ -266,7 +251,7 @@ fun MarkdownText(
 }
 
 @Composable
-private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>) {
+private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>, ownBubble: Boolean) {
     var generation by remember { mutableIntStateOf(0) }
     val latestText by rememberUpdatedState(text)
     key(generation) {
@@ -284,7 +269,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 }
             }
         }
-        NuphosMarkdown(compact, bodyStyle, linkLead, text, chips) {
+        NuphosMarkdown(compact, bodyStyle, linkLead, text, chips, ownBubble) {
             Markdown(
                 streamingMarkdownState = state,
                 modifier = modifier,
@@ -303,9 +288,9 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
 }
 
 @Composable
-private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>) {
+private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>, ownBubble: Boolean) {
     val markdownState = rememberMarkdownState(text, retainState = true)
-    NuphosMarkdown(compact, bodyStyle, linkLead, text, chips) {
+    NuphosMarkdown(compact, bodyStyle, linkLead, text, chips, ownBubble) {
         Markdown(
             markdownState = markdownState,
             modifier = modifier,
@@ -335,7 +320,7 @@ private class MarkdownChrome(
 )
 
 @Composable
-private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, text: String, chips: Map<String, InlineTextContent>, content: @Composable (MarkdownChrome) -> Unit) {
+private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, text: String, chips: Map<String, InlineTextContent>, ownBubble: Boolean, content: @Composable (MarkdownChrome) -> Unit) {
     // Chat messages are Body 17/22 in the Android type scale, every heading below h1 in semibold.
     // The whole line height counts on the first and last line too, so an item or paragraph is as tall
     // as its lines.
@@ -349,8 +334,8 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
         if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
     } else NuphosTheme.colors.sunken
     val colors = markdownColor(text = textColor, codeBackground = codeShade, inlineCodeBackground = codeShade)
-    // Links are link blue and underlined in running text.
-    val linkStyles = TextLinkStyles(style = SpanStyle(color = NuphosTheme.colors.textLink,
+    // Links are link blue and underlined in running text; in your own bubble they take the words' colour.
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = if (ownBubble) textColor else NuphosTheme.colors.textLink,
         fontWeight = if (linkLead != null) FontWeight.Medium else null, textDecoration = TextDecoration.Underline))
     val density = LocalDensity.current
     // An @mention of a Bot or Task reads in the link colour, as on iOS (#7492); every other link keeps its own.
@@ -427,7 +412,7 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
         orderedList = gapped { model -> NuphosList(model, ordered = true, spacing, capCenter, NuphosTheme.colors.textTertiary) },
         unorderedList = gapped { model -> NuphosList(model, ordered = false, spacing, capCenter, NuphosTheme.colors.textTertiary) },
         // No rule: a thematic break is space alone.
-        horizontalRule = gapped { Spacer(Modifier.height(if (compact) 8.dp else 2.dp)) },
+        horizontalRule = gapped { Spacer(Modifier.height(spacing.ruleHeight.dp)) },
         checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
         table = gapped { NuphosMarkdownTable(it, codeShade) },
     )
@@ -446,12 +431,25 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
                     return@markdownAnnotator true
                 }
             }
-            // Non-breaking padding, so a wrapped code chip moves whole and leaves no sliver of fill behind.
+            // The painter pads the fill; no padding characters, so a copied command is the command.
             if (child.type == MarkdownElementTypes.CODE_SPAN) {
                 val ticks = child.children.first().getTextInNode(content).length
                 val code = child.getTextInNode(content).toString().drop(ticks).dropLast(ticks).replace('\n', ' ')
                 val trimmed = if (code.startsWith(' ') && code.endsWith(' ') && code.isNotBlank()) code.substring(1, code.length - 1) else code
-                withStyle(codeSpan) { append("\u00A0$trimmed\u00A0") }
+                withStyle(codeSpan) {
+                    // A web address typed as code still opens.
+                    var written = 0
+                    for (link in child.children.filter { it.type == GFMTokenTypes.GFM_AUTOLINK }) {
+                        val literal = link.getTextInNode(content).toString()
+                        val url = literal.take(bareUrlEnd(literal))
+                        val at = trimmed.indexOf(url, written)
+                        if (at < 0) continue
+                        append(trimmed.substring(written, at))
+                        withLink(LinkAnnotation.Url(url, linkStyles)) { append(url) }
+                        written = at + url.length
+                    }
+                    append(trimmed.substring(written))
+                }
                 return@markdownAnnotator true
             }
             leadTarget(child, content, linkLead)?.let { appendInlineContent(LINK_LEAD + it, WORD_JOINER) }
@@ -522,8 +520,6 @@ internal class MentionLinks(private val color: Color) : ExtendedSpanPainter() {
     override fun drawInstructionsFor(layoutResult: TextLayoutResult, color: Color?) = SpanDrawInstructions {}
 }
 
-/** iOS `Theme.Text` gives Markdown lines 4 pt of spacing on top of the text style's own line height. */
-
 /** iOS sets inline code in monospaced `.subheadline` (15) beside `.body` (17) text. */
 private const val INLINE_CODE_SCALE = 15f / 17f
 
@@ -531,12 +527,14 @@ private const val INLINE_CODE_SCALE = 15f / 17f
  * The gaps iOS AssistantMarkdown sets between blocks, in dp: [paragraph] after a block, at least
  * [headingBefore] above a heading, and [list] between the items of a list.
  */
-internal data class MarkdownSpacing(val paragraph: Int, val headingBefore: Int, val list: Int) {
+internal data class MarkdownSpacing(val paragraph: Int, val headingBefore: Int, val list: Int,
+    /** The gap on each side of a thematic break, around its [ruleHeight]: 24 in all, as on iOS. */
+    val rule: Int, val ruleHeight: Int) {
     companion object {
         /** `AssistantMarkdown.theme`, an answer in a transcript. */
-        val Chat = MarkdownSpacing(paragraph = 16, headingBefore = 20, list = 6)
+        val Chat = MarkdownSpacing(paragraph = 16, headingBefore = 20, list = 6, rule = 11, ruleHeight = 2)
         /** `AssistantMarkdown.bubbleTheme`, a message in a bubble. */
-        val Bubble = MarkdownSpacing(paragraph = 8, headingBefore = 12, list = 4)
+        val Bubble = MarkdownSpacing(paragraph = 8, headingBefore = 12, list = 4, rule = 8, ruleHeight = 8)
     }
 }
 
@@ -566,13 +564,24 @@ internal fun markdownGapBefore(node: ASTNode, content: String, spacing: Markdown
     } else if (content.take(node.startOffset).isBlank()) {
         return 0
     }
+    val above = content.take(node.startOffset).trimEnd()
+    if (node.type == MarkdownTokenTypes.HORIZONTAL_RULE || followsRule(above)) return spacing.rule
     if (node.type in HEADINGS) return maxOf(spacing.paragraph, spacing.headingBefore)
     // A streamed block has no siblings to ask, so the line before it says whether it follows a heading.
-    val before = content.take(node.startOffset).trimEnd().substringAfterLast('\n').trimStart()
+    val before = above.substringAfterLast('\n').trimStart()
     return if (parent?.type !in setOf(MarkdownElementTypes.LIST_ITEM) && before.startsWith("#")) HEADING_AFTER else spacing.paragraph
 }
 
 private const val HEADING_AFTER = 8
+
+private val RULE_LINE = Regex(""" {0,3}([-*_])[ \t]*(\1[ \t]*){2,}""")
+
+/** Whether [above] ends in a thematic break; `---` right under words is a setext heading's underline instead. */
+private fun followsRule(above: String): Boolean {
+    val line = above.substringAfterLast('\n')
+    if (!RULE_LINE.matches(line)) return false
+    return !line.trimStart().startsWith("-") || above.dropLast(line.length).trimEnd(' ', '\t').let { it.isEmpty() || it.endsWith("\n\n") }
+}
 
 /**
  * Each level indents 20 and items are [MarkdownSpacing.list] apart, with no gap after the last.
@@ -667,7 +676,7 @@ private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle, c
 }
 
 /**
- * Code block aligned with iOS MarkdownView `CodeView`: 8dp continuous corners (`NuphosShapes.extraSmall`),
+ * Code block aligned with iOS MarkdownView `CodeView`: 10dp corners,
  * translucent shaded body (`5%` black light / `10%` white dark) with the same layer stacked on the header
  * bar (no outer border or divider), monospace 13sp/18sp code with horizontal scroll, and Copy button with
  * 1.5s checkmark confirmation.
@@ -749,8 +758,7 @@ private const val CODE_COPY_FEEDBACK_MS = 1_500L
 
 /**
  * Inline or standalone HTTPS Markdown / `<img>` image matching iOS `MarkdownImage`
- * (`AssistantMarkdown.swift:144-180`): 12dp rounded corners, 1dp bubble border, max height 260dp
- * scaled to fit, 195x130dp bubble loading placeholder, tappable URL link on error, and full-screen
+ * (`AssistantMarkdown.swift:144-180`): 10dp rounded corners, max height 320dp scaled to fit, 195x130dp bubble loading placeholder, tappable URL link on error, and full-screen
  * zoomable preview on tap.
  */
 @Composable
@@ -819,7 +827,7 @@ private fun NuphosMarkdownImage(url: String, alt: String, onLink: (String) -> Un
     }
 }
 
-/** Matches iOS `MarkdownImage`: `side = 260`, `cornerRadius = 12`, placeholder `side * 0.75` x `side / 2`. */
+/** The reply image: at most 320 tall with 10dp corners; 195 by 130 while it loads. */
 private val MARKDOWN_IMAGE_MAX_HEIGHT = 320.dp
 private val MARKDOWN_IMAGE_PLACEHOLDER_WIDTH = 195.dp
 private val MARKDOWN_IMAGE_PLACEHOLDER_HEIGHT = 130.dp

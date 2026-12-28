@@ -6,6 +6,7 @@ import ai.nuphos.android.model.TextSegment
 import ai.nuphos.android.model.linkAttachmentRefs
 import ai.nuphos.android.model.numberAttachments
 import ai.nuphos.android.model.splitAtTables
+import ai.nuphos.android.ui.components.AttachmentRefState
 import ai.nuphos.android.ui.components.tableAlignments
 import androidx.compose.ui.text.style.TextAlign
 import org.junit.Assert.assertEquals
@@ -61,6 +62,27 @@ class RichTextTest {
         val table = "| a | b |\n| - | - |"
         assertEquals("```x``` then [Image 1](#attachment:image:1)", linkAttachmentRefs(line, listOf(image)))
         assertEquals(listOf(TextSegment(false, "```x```"), TextSegment(true, table)), splitAtTables("```x```\n$table"))
+    }
+
+    @Test
+    fun aChipPressedBeforeItsFileArrivesOpensWhenItDoes() {
+        val state = AttachmentRefState(listOf("a.png", "b.png"), "[Image #1] [Image #2]")
+        val (first, second) = state.referenced
+        val opened = mutableListOf<Int>()
+        state.open(first)
+        state.open(second)
+        assertEquals(emptyList<Int>(), opened)
+        state.offer(first) { opened += 1 }
+        state.offer(second) { opened += 2 }
+        // Only the latest press is kept, and it opens once.
+        state.offer(second) { opened += 2 }
+        assertEquals(listOf(2), opened)
+        state.open(first)
+        assertEquals(listOf(2, 1), opened)
+        // A tile that registers again, as after a retry, replaces the old way to open it.
+        state.offer(first) { opened += 3 }
+        state.open(first)
+        assertEquals(listOf(2, 1, 3), opened)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.LocalIndication
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AttachmentRef
 import ai.nuphos.android.model.RefKind
@@ -27,7 +29,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
@@ -62,9 +63,26 @@ internal class AttachmentRefState(val names: List<String?>, text: String) {
     val referenced: List<AttachmentRef> = splitAttachmentRefs(text, refs.filterNotNull())
         .filterIsInstance<RefPiece.Token>().map { it.ref }.distinct()
     val thumbnails = mutableStateMapOf<AttachmentRef, ImageBitmap>()
-    val openers = mutableStateMapOf<AttachmentRef, () -> Unit>()
+    private val openers = mutableMapOf<AttachmentRef, () -> Unit>()
+    /** A chip pressed before its file arrived: it opens as soon as its tile can. */
+    private var waiting: AttachmentRef? = null
     private val presses = mutableMapOf<AttachmentRef, MutableInteractionSource>()
     fun presses(ref: AttachmentRef) = presses.getOrPut(ref) { MutableInteractionSource() }
+
+    /** Opens [ref]'s file, or remembers the press until [offer] says how; the latest press wins. */
+    fun open(ref: AttachmentRef) {
+        val opener = openers[ref]
+        waiting = if (opener == null) ref else null
+        opener?.invoke()
+    }
+
+    fun offer(ref: AttachmentRef, open: () -> Unit) {
+        openers[ref] = open
+        if (waiting == ref) {
+            waiting = null
+            open()
+        }
+    }
 }
 
 @Composable
@@ -81,6 +99,8 @@ internal fun AttachmentRefState.annotate(text: String): AnnotatedString = buildA
     }
 }
 
+private val ChipText = IosText.footnote.copy(fontWeight = FontWeight.Medium)
+
 /** A chip for each referenced attachment, keyed by [AttachmentRef.href]. */
 @Composable
 internal fun attachmentChips(state: AttachmentRefState, fill: Color): Map<String, InlineTextContent> {
@@ -90,9 +110,10 @@ internal fun attachmentChips(state: AttachmentRefState, fill: Color): Map<String
     return state.referenced.associate { ref ->
         val label = stringResource(if (ref.kind == RefKind.Image) R.string.attachment_ref_image else R.string.attachment_ref_video, ref.number)
         // 4 before the 14 thumbnail, 4 after it, 6 after the words.
-        val width = with(density) { measurer.measure(label, IosText.footnote, maxLines = 1).size.width.toDp() } + 29.dp
+        val width = with(density) { measurer.measure(label, ChipText, maxLines = 1).size.width.toDp() } + 29.dp
         ref.href to InlineTextContent(
-            with(density) { Placeholder(width.toSp(), 20.dp.toSp(), PlaceholderVerticalAlign.Center) },
+            // 22 high at the default font size, and taller with it so the label is never cut.
+            with(density) { Placeholder(width.toSp(), (ChipText.lineHeight.toDp() + 4.dp).toSp(), PlaceholderVerticalAlign.Center) },
         ) { AttachmentChip(state, ref, label, fill) }
     }
 }
@@ -101,7 +122,7 @@ internal fun attachmentChips(state: AttachmentRefState, fill: Color): Map<String
 private fun AttachmentChip(state: AttachmentRefState, ref: AttachmentRef, label: String, fill: Color) {
     Row(
         Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(fill)
-            .clickable(state.presses(ref), ripple(), onClickLabel = label) { state.openers[ref]?.invoke() }
+            .clickable(state.presses(ref), LocalIndication.current, onClickLabel = label) { state.open(ref) }
             .padding(start = 4.dp, end = 6.dp).testTag("attachment-chip"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -113,14 +134,16 @@ private fun AttachmentChip(state: AttachmentRefState, ref: AttachmentRef, label:
             if (ref.kind == RefKind.Video) Icon(Icons.Outlined.PlayArrow, null, Modifier.size(10.dp),
                 tint = if (thumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface)
         }
-        Text(label, style = IosText.footnote, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Clip)
+        Text(label, style = ChipText, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
 /** The referenced tile carries its chip's number, top left. */
 @Composable
 internal fun AttachmentBadge(number: Int, modifier: Modifier = Modifier) {
-    Box(modifier.padding(5.dp).size(18.dp).background(Color.White, CircleShape).testTag("attachment-badge"), contentAlignment = Alignment.Center) {
+    // 18 across at the default font size, growing with the number.
+    val size = with(LocalDensity.current) { 13.sp.toDp() + 5.dp }
+    Box(modifier.padding(5.dp).size(size).background(Color.White, CircleShape).testTag("attachment-badge"), contentAlignment = Alignment.Center) {
         Text("$number", color = Color.Black, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
     }
 }

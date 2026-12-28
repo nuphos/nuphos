@@ -1,11 +1,11 @@
 package ai.nuphos.android.ui.chats
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
-import androidx.compose.material3.ripple
 import ai.nuphos.android.ui.components.AttachmentBadge
 import ai.nuphos.android.ui.components.AttachmentRefState
 import ai.nuphos.android.model.AttachmentRef
@@ -304,7 +304,7 @@ private fun LoneImage(file: PostFile, loader: MessageImageLoader, mine: Boolean,
     // The frame takes the image's shape, with its longer side at LONE, so there's no empty band around a wide one.
     Box(Modifier.widthIn(max = LONE), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         val open = Modifier.clip(shape).tileEdge(shape)
-            .clickable(refs?.let { state -> ref?.let(state::presses) }, ripple(), onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
+            .clickable(refs?.let { state -> ref?.let(state::presses) }, LocalIndication.current, onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
         when (val result = load) {
             is ImageLoad.Ready -> {
                 val ratio = result.bitmap.width.toFloat() / result.bitmap.height.coerceAtLeast(1)
@@ -325,7 +325,7 @@ private fun Tile(file: PostFile, loader: MessageImageLoader, frames: MessageImag
     val shape = RoundedCornerShape(10.dp)
     Box(Modifier.size(TILE).clip(shape).background(if (file.file.isVideo) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh)
         .tileEdge(shape)
-        .clickable(refs?.let { state -> ref?.let(state::presses) }, ripple(), onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
+        .clickable(refs?.let { state -> ref?.let(state::presses) }, LocalIndication.current, onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
         .semantics { contentDescription = file.file.fileName }, contentAlignment = Alignment.Center) {
         val load by imageLoad(if (file.file.isImage) file.key else file.key + FRAME, 256, if (file.file.isImage) loader else frames)
         Referenced(refs, ref, load, onOpen)
@@ -350,7 +350,7 @@ private fun Referenced(refs: AttachmentRefState?, ref: AttachmentRef?, load: Ima
     val open by rememberUpdatedState(onOpen)
     SideEffect {
         (load as? ImageLoad.Ready)?.let { refs.thumbnails[ref] = it.bitmap }
-        if (ref !in refs.openers) refs.openers[ref] = { open() }
+        refs.offer(ref) { open() }
     }
 }
 
