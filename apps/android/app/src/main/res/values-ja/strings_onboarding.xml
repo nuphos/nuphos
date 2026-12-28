@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">いつもより時間がかかっています</string>
     <string name="onboarding_claim_ready">準備完了</string>
     <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、電話がロックされても作業を続けます。</string>
-    <string name="onboarding_claim_instabox_visit">instabox.sh を開く</string>
     <string name="onboarding_claim_failed">無料のコンピュータは起動しませんでした。代わりに自分のコンピュータを使えます。</string>
     <string name="onboarding_claim_nubie_failed">Nubie を設定できませんでした。もう一度お試しください。</string>
     <string name="onboarding_connector_connect">%1$s を接続</string>

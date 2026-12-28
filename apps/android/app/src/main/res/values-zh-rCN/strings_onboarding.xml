@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">比平常久一些</string>
     <string name="onboarding_claim_ready">就绪</string>
     <string name="onboarding_claim_instabox_body">InstaBox 负责运行这些电脑。你的 Nuphos 电脑就是其中一台，所以 Bot 把文件和工具放在同一个地方，手机锁屏后也会继续工作。</string>
-    <string name="onboarding_claim_instabox_visit">访问 instabox.sh</string>
     <string name="onboarding_claim_failed">你的免费电脑没有启动。你可以改用自己的电脑。</string>
     <string name="onboarding_claim_nubie_failed">无法设置 Nubie，请重试。</string>
     <string name="onboarding_connector_connect">连接 %1$s</string>

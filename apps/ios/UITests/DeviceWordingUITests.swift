@@ -52,7 +52,9 @@ final class DeviceWordingUITests: XCTestCase {
         let link = app.links["InstaBox"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 15), "The claim page has no InstaBox link")
         link.tap()
-        XCTAssertTrue(app.buttons["Visit instabox.sh"].waitForExistence(timeout: 5), "The InstaBox panel did not open")
+        let panel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'InstaBox runs computers'")).firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "The InstaBox panel did not open")
+        XCTAssertFalse(app.buttons["Visit instabox.sh"].exists, "The panel links to a website")
         expectLockedWording()
         snap("instabox-panel")
     }

@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">Está tardando más de lo habitual</string>
     <string name="onboarding_claim_ready">Listo</string>
     <string name="onboarding_claim_instabox_body">InstaBox pone en marcha ordenadores. Tu ordenador de Nuphos es uno de ellos, así que tus Bots guardan archivos y herramientas en un solo lugar y siguen trabajando cuando el teléfono está bloqueado.</string>
-    <string name="onboarding_claim_instabox_visit">Visitar instabox.sh</string>
     <string name="onboarding_claim_failed">Tu ordenador gratis no arrancó. Puedes usar el tuyo.</string>
     <string name="onboarding_claim_nubie_failed">No se pudo configurar Nubie. Inténtalo de nuevo.</string>
     <string name="onboarding_connector_connect">Conectar %1$s</string>
