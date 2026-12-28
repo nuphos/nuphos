@@ -26,7 +26,7 @@ import {
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
 import { OWNER_LOGIN_OFF } from './owner-login.ts'
-import { prepareShimHome } from './providers.ts'
+import { homeLogin, prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -431,6 +431,63 @@ test('the computer’s own DSH takes the route of the terminal’s login, as a s
     readlinkSync(path.join(dir, 'dsh-home', '.dsh/.credentials.yaml')),
     path.join(f.owner, '.dsh/.credentials.yaml'),
   )
+})
+
+test('the computer’s own DSH takes the terminal’s custom provider, and is signed in with it', async (t) => {
+  const f = ownerLogins(t, [])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'dsh-home')
+  const patch = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(f.owner, '.dsh', file)), { recursive: true })
+    writeFileSync(path.join(f.owner, '.dsh', file), text)
+  }
+  const route = () => readFileSync(path.join(home, DSH_PROFILE), 'utf8')
+
+  dshTerminalLogin(f.owner, 'version: 1\nrefs:\n  OLLAMA_API_KEY: ollama\n')
+  // As DSH's Models page saves it.
+  patch(
+    'profiles/web/cordis.patch.yml',
+    `- id: llm-pi-ai
+  config:
+    providers:
+      ollama:
+        apiKeyEnv: OLLAMA_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:11434/v1
+        models:
+          - id: tiny
+      other:
+        apiKeyEnv: OTHER_API_KEY
+- id: agent-default-model
+  config:
+    provider: ollama
+    model: tiny
+`,
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(await homeLogin('dsh', home), true)
+  assert.match(route(), /"provider": "ollama",\s+"model": "tiny"/)
+  assert.match(route(), /"baseURL": "http:\/\/127\.0\.0\.1:11434\/v1"/)
+  assert.doesNotMatch(route(), /OTHER_API_KEY/)
+
+  // The home patch outranks the web profile's.
+  patch(
+    'cordis.patch.yml',
+    '- id: agent-default-model\n  config:\n    provider: ollama\n    model: big\n',
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.match(route(), /"model": "big"/)
+
+  // A key that is gone signs it out.
+  dshTerminalLogin(f.owner, 'version: 1\nrefs: {}\n')
+  assert.equal(await homeLogin('dsh', home), false)
+
+  // Back on a DeepSeek key, with no custom default, the shipped route returns.
+  patch('cordis.patch.yml', '[]\n')
+  patch('profiles/web/cordis.patch.yml', '[]\n')
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['api-key'])
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), '[]\n')
 })
 
 test('DSH keeps the route of its own sign-in, of a profile Nuphos did not write, and of a sign-out', (t) => {
