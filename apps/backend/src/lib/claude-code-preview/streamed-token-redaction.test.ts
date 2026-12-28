@@ -837,7 +837,7 @@ test('a short reply stays after interruptions and the end of a turn cut a token 
   for (const reply of ['OK', 'No']) {
     const { live, emitted } = collect()
 
-    for (const piece of [`see ${skills.slice(0, 25)}`, ...skills.slice(25, 29)]) {
+    for (const piece of [`see ${skills.slice(0, 25)}`, ...Array.from(skills.slice(25, 29))]) {
       live.deliver(say.text(piece))
       live.deliver(between['a tool call']!)
     }
