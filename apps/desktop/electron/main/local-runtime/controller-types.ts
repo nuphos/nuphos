@@ -19,6 +19,8 @@ export type LocalAgentState = {
   available: boolean
   /** This computer lists it; one that is not is only read, for its own sign-in. */
   adopted: boolean
+  /** Not listed, and the computer's own CLI has a sign-in it can be listed with. */
+  adoptable?: true
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */

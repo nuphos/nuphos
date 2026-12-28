@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { OWNER_LOGIN_PROVIDERS } from '../../../electron/main/local-runtime/owner-login.ts'
-
 import {
   agentDisplayName,
   agentName,
@@ -18,7 +16,7 @@ import {
 } from './agentPresentation.ts'
 import { boxAgents } from './boxPresentation.ts'
 
-import type { LocalAgentState, LocalRuntimeState } from '../../api/device-types.ts'
+import type { LocalRuntimeState } from '../../api/device-types.ts'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime.ts'
 
 function local(id: string, deviceId: string, signedIn: boolean | null): RuntimeInstance {
@@ -325,41 +323,14 @@ test('each Claude Code, Codex or OpenCode on this computer, an added one too, ha
   assert.equal(ownCliProvider(teamAgent('external'), here), undefined)
 })
 
-test("New runtime offers this computer's own sign-in for every linked CLI that no agent uses (#6501)", () => {
+test("New runtime offers this computer's own sign-in when its host can list the agent (#6501)", () => {
   const cli = { installed: true, path: '/bin/x', loggedIn: true } as const
-  const agent = (state: Partial<LocalAgentState>): LocalAgentState => ({
-    available: true,
-    adopted: false,
-    online: false,
-    cli,
-    ...state,
-  })
-  const linked = OWNER_LOGIN_PROVIDERS.filter((provider) => provider !== 'cursor')
+  const agent = { available: true, adopted: false, online: false, cli } as const
   const state = {
-    agents: {
-      'claude-code': agent({}),
-      codex: agent({ adopted: true }),
-      antigravity: agent({}),
-      cursor: agent({ cli: { ...cli, loggedIn: false } }),
-      ...Object.fromEntries(linked.map((provider) => [provider, agent({})])),
-    },
+    agents: { codebuddy: { ...agent, adoptable: true }, opencode: agent },
   } as unknown as LocalRuntimeState
 
-  assert.equal(ownSignIn(state, 'claude-code'), true)
-  // The host links these terminals' logins too, so an agent added again can take them.
-  for (const provider of linked) assert.equal(ownSignIn(state, provider), true, provider)
-  // Already listed, signed out in the terminal, or a login the host does not link.
-  assert.equal(ownSignIn(state, 'codex'), false)
-  assert.equal(ownSignIn(state, 'cursor'), false)
-  assert.equal(ownSignIn(state, 'antigravity'), false)
-  assert.equal(
-    ownSignIn(
-      {
-        agents: { codex: agent({ cli: { ...cli, loggedIn: false } }) },
-      } as unknown as LocalRuntimeState,
-      'codex',
-    ),
-    false,
-  )
-  assert.equal(ownSignIn(null, 'claude-code'), false)
+  assert.equal(ownSignIn(state, 'codebuddy'), true)
+  assert.equal(ownSignIn(state, 'opencode'), false)
+  assert.equal(ownSignIn(null, 'codebuddy'), false)
 })

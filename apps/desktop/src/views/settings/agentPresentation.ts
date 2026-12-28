@@ -182,27 +182,9 @@ export function newAgentAction(
 /** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */
 export const LINKED_LOGIN: ReadonlySet<string> = new Set(['claude-code', 'codex'])
 
-/** The CLIs whose sign-in a new agent may take: those, and the host's OWNER_LOGIN_PROVIDERS. */
-const OWN_SIGN_IN: ReadonlySet<string> = new Set([
-  ...LINKED_LOGIN,
-  'grok',
-  'dsh',
-  'hermes',
-  'cursor',
-  'codebuddy',
-  'minimax',
-])
-
-/** Whether a new agent on this computer may take the sign-in its own CLI has: signed in, unused. */
+/** Whether a new agent on this computer may take the sign-in its own CLI has: the host knows. */
 export function ownSignIn(state: LocalRuntimeState | null, provider: LocalAgentProvider): boolean {
-  const agent = state?.agents[provider]
-
-  return (
-    OWN_SIGN_IN.has(provider) &&
-    agent?.adopted === false &&
-    agent.cli?.installed === true &&
-    agent.cli.loggedIn === true
-  )
+  return state?.agents[provider]?.adoptable === true
 }
 
 /** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */

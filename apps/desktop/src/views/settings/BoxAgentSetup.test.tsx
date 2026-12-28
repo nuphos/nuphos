@@ -348,7 +348,9 @@ test("a new Codex here may take this computer's own sign-in, which lists that ag
     const done: (string | null)[] = []
 
     dom.document.body.append(container as never)
-    local = { agents: { codex: { adopted, cli } } } as unknown as LocalRuntimeState
+    local = {
+      agents: { codex: { adopted, adoptable: !adopted, cli } },
+    } as unknown as LocalRuntimeState
     await act(() =>
       root.render(
         createElement(BoxAgentSetup, {
@@ -431,7 +433,7 @@ test("a new CodeBuddy here may take this computer's own sign-in, though it has n
 
     dom.document.body.append(container as never)
     local = {
-      agents: { codebuddy: { adopted, cli: { installed: true, loggedIn: true } } },
+      agents: { codebuddy: { adopted, adoptable: !adopted } },
     } as unknown as LocalRuntimeState
     await act(() =>
       root.render(
