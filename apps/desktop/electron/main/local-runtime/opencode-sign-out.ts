@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
 
 import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
-import { OPENCODE_AUTH_LIST, openCodeConnected, storedCredentials } from './agent-cli-opencode.ts'
+import { OPENCODE_AUTH_LIST, openCodeConnected } from './agent-cli-opencode.ts'
 import { locateAgentCli, run } from './agent-cli.ts'
 import { agentCliEnv } from './config.ts'
 import { terminateTree } from './process-tree.ts'
@@ -66,6 +68,39 @@ async function withOpenCodeServer<T>(
 }
 
 /**
+ * The logins OpenCode 2.x's database holds in this home. Read from the database itself: the
+ * server's provider list loads in parts, so a login missing from it may still be stored. Throws
+ * when no database here has a credential table, which confirms nothing.
+ */
+async function storedCredentials(agentHome: string): Promise<string[]> {
+  // Loaded here, not at the top: `nuphos agent` runs on any Node 22, and before 22.13 an import
+  // of node:sqlite would stop the whole computer runtime from starting.
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = path.join(agentHome, '.local', 'share', 'opencode')
+  let ids: string[] | undefined
+
+  for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.db'))) {
+    const db = new DatabaseSync(path.join(dir, name), { readOnly: true })
+
+    try {
+      if (db.prepare("select 1 from sqlite_master where name = 'credential'").get())
+        ids = [
+          ...(ids ?? []),
+          ...db
+            .prepare('select id from credential')
+            .all()
+            .map((row) => String(row.id)),
+        ]
+    } finally {
+      db.close()
+    }
+  }
+  if (!ids) throw new Error('OpenCode keeps no readable logins here')
+
+  return ids
+}
+
+/**
  * Logs OpenCode 2.x out of every login its database holds in this home, one at a time; its
  * sessions stay. The CLI cannot: `auth logout` takes one provider, and its `--standalone` server
  * is asked before it knows any. A removal that fails is left to the read after it. Whether a
@@ -90,7 +125,8 @@ export async function logoutOpenCode(
 
   if (found.length > 0 && !listOnly)
     await withOpenCodeServer(file, runtimeEnv, agentHome, async (api) => {
-      for (const { id } of found) await api('DELETE', `/api/credential/${encodeURIComponent(id)}`)
+      for (const credential of found)
+        await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
     })
 
   return (await storedCredentials(agentHome)).length > 0 || (await list())
