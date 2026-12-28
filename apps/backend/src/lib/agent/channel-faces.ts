@@ -23,14 +23,17 @@ const FACES = 3
 // Enough recent posts to find who spoke last.
 const RECENT_POSTS = 20
 
-const recentPosts = perTranscript((chat) =>
-  agentMessages()
+/** Who wrote the newest posts, latest first. */
+const recentSpeakers = perTranscript(async (chat) => {
+  const posts = await agentMessages()
     .find({ sessionId: chat.sessionId, userId: chat.userId })
     .sort({ index: -1 })
     .limit(RECENT_POSTS)
     .project<{ metadata?: unknown }>({ _id: 0, metadata: 1 })
-    .toArray(),
-)
+    .toArray()
+
+  return posts.flatMap((post) => parseMessageMetadata(post.metadata)?.sender.id ?? [])
+})
 
 /**
  * A chat's members other than the viewer, as iMessage orders them: whoever
@@ -53,7 +56,7 @@ export async function channelMembers(
   viewerId: string,
   people: Map<string, Person>,
 ): Promise<ChannelFace[]> {
-  const [agents, posts] = await Promise.all([listChannelAgents(channel), recentPosts(channel)])
+  const [agents, spoke] = await Promise.all([listChannelAgents(channel), recentSpeakers(channel)])
   const members = new Map<string, ChannelFace>()
 
   for (const agent of agents)
@@ -77,7 +80,6 @@ export async function channelMembers(
       })
   }
   members.delete(viewerId)
-  const spoke = posts.flatMap((post) => parseMessageMetadata(post.metadata)?.sender.id ?? [])
   const order = new Set([...spoke.filter((id) => members.has(id)), ...members.keys()])
 
   return [...order].flatMap((id) => members.get(id) ?? [])
