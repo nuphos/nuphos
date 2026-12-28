@@ -153,11 +153,11 @@ RUN arch=$(uname -m) \
       *) echo "unsupported architecture $arch" >&2; exit 1 ;; \
     esac \
  && cd /tmp \
- && curl -fsSLo uv.tar.gz \
+ && curl -fsSL --retry 8 -o uv.tar.gz \
       "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${arch}-unknown-linux-gnu.tar.gz" \
  && echo "${uv_sha256}  uv.tar.gz" | sha256sum -c - \
  && tar -xzf uv.tar.gz --strip-components=1 "uv-${arch}-unknown-linux-gnu/uv" \
- && curl -fsSLo hermes.tar.gz \
+ && curl -fsSL --retry 8 -o hermes.tar.gz \
       "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v${HERMES_VERSION}.tar.gz" \
  && echo "${HERMES_SHA256}  hermes.tar.gz" | sha256sum -c - \
  && install -d -m 755 /opt/hermes \
