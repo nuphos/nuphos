@@ -39,6 +39,9 @@ export const queryKeys = {
   /** The computers in a team the viewer manages: they sign those computers' agents in. */
   managedComputers: (teamId: string) => [...queryKeys.team(teamId), 'managed-computers'] as const,
   runtimeInstances: (teamId: string) => [...queryKeys.team(teamId), 'runtime-instances'] as const,
+  /** Under `runtimeInstances`, so a computer added or removed reads its team's list again too. */
+  teamComputers: (teamId: string) =>
+    [...queryKeys.runtimeInstances(teamId), 'team-computers'] as const,
   runtimeQuotas: (teamId: string) => [...queryKeys.team(teamId), 'runtime-quotas'] as const,
   voiceUsage: (teamId: string) => [...queryKeys.team(teamId), 'voice-usage'] as const,
   runtimeQuotaHistory: (teamId: string, range: string) =>
