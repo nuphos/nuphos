@@ -15,12 +15,14 @@ import {
 const USER = 'user-1'
 const SESSION = 'session-1'
 
-async function enqueue(text: string): Promise<boolean | 'conflict'> {
-  return await enqueuePendingUserMessage(
+async function enqueue(text: string): Promise<boolean> {
+  const queued = await enqueuePendingUserMessage(
     USER,
     SESSION,
     buildPendingUserMessage({ renderedText: text, source: 'slack' }),
   )
+
+  return queued === true
 }
 
 beforeEach(async () => {
