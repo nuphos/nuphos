@@ -10,6 +10,7 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 import { readAccountKey } from './agent-account.ts'
 import { appManagedCli, homeOf } from './agent-cli-apps.ts'
 import { locateAgentCli } from './agent-cli-find.ts'
+import { ompLogin } from './agent-cli-omp.ts'
 import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
 import { claudeKeychainService } from './claude-keychain.ts'
@@ -114,6 +115,7 @@ async function loginOf(
     return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(parseOpenCodeAuthList, () => ({
       loggedIn: true,
     }))
+  if (provider === 'omp') return ompLogin(run, file, runtimeEnv, agentHome)
   const fromHome = await homeLogin(provider, agentHome)
 
   if (fromHome !== undefined) return { loggedIn: fromHome }

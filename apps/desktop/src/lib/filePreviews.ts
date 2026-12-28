@@ -23,7 +23,7 @@ export type SpreadsheetSource = {
   channelId?: string
   size: number | null
 }
-type BinaryPreview = { kind: 'xlsx' | 'docx'; title: string; source: SpreadsheetSource }
+type BinaryPreview = { kind: 'xlsx' | 'docx' | 'pdf'; title: string; source: SpreadsheetSource }
 const binaryPreviews = new Map<string, BinaryPreview>()
 const listeners = new Set<() => void>()
 
@@ -115,7 +115,7 @@ function readBinaryPreview(kind: BinaryPreview['kind'], id: string) {
   return entry?.kind === kind ? entry : undefined
 }
 
-/** Hold only the scoped source for XLSX/DOCX; bytes are read on demand. */
+/** Hold only the scoped source for XLSX/DOCX/PDF; bytes are read on demand. */
 export const putSpreadsheetPreview = (id: string, title: string, source: SpreadsheetSource) =>
   putBinaryPreview('xlsx', id, title, source)
 
@@ -125,3 +125,8 @@ export const putDocxPreview = (id: string, title: string, source: SpreadsheetSou
   putBinaryPreview('docx', id, title, source)
 
 export const readDocxPreview = (id: string) => readBinaryPreview('docx', id)
+
+export const putPdfPreview = (id: string, title: string, source: SpreadsheetSource) =>
+  putBinaryPreview('pdf', id, title, source)
+
+export const readPdfPreview = (id: string) => readBinaryPreview('pdf', id)

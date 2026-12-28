@@ -170,6 +170,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       ensurePreviewChannelCredentialsSafe({
         selectAllCredentials: channelDefaults,
         appDefaults: mcpFirstTurn,
+        byAgent: params.byAgent,
         channelOriginated:
           channelDefaults || mcpFirstTurn || Boolean(params.slackReply ?? params.larkReply),
         sessionId,

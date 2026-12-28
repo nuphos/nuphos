@@ -19,9 +19,8 @@ import { queryKeys } from '../../lib/query/keys'
 import { saveBotIdentity } from '../../lib/saveBotIdentity'
 import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
 import { SubHeader } from '../../views/settings/shared'
-import { listedConversation } from '../channels/channelShared'
 import { Modal } from '../Modal'
-import { setChatInstructions } from '../sidebar/agentSessions'
+import { setChatInstructions, useAgentSessions } from '../sidebar/agentSessions'
 import { Button } from '../ui/button'
 import { toast } from '../ui/toast'
 
@@ -124,10 +123,11 @@ export function EditBotDialog({
   const [background, setBackground] = useState(savedBackground)
   const faces = usePickableBotFaces(teamId, [currentAvatar])
   const [draft, setDraft] = useState(title)
-  const [savedInstructions] = useState(
-    () => listedConversation(teamId, sessionId)?.instructions ?? '',
-  )
-  const [instructions, setInstructions] = useState(savedInstructions)
+  // Listed, not copied on open: a row read before the last write catches up with the next listing.
+  const savedInstructions =
+    useAgentSessions(teamId).data?.find((row) => row.sessionId === sessionId)?.instructions ?? ''
+  const [editedInstructions, setInstructions] = useState<string | null>(null)
+  const instructions = editedInstructions ?? savedInstructions
   const personality = useBotPersona(teamId, page === 'general', instructions, setInstructions)
   // Whether teammates may add this Bot to their chats, as the team directory has it for its owner.
   const viewerId = useCurrentUser()?.id

@@ -1,9 +1,9 @@
 import type { Part, ToolPart } from './parts'
 
-const MAX_LIVE_TOOL_OUTPUT_CHARS = 100_000
+export const MAX_LIVE_TOOL_OUTPUT_CHARS = 100_000
 
-function appendLiveToolOutput(current: string, delta: string): string {
-  const combined = current + delta
+export function nextLiveToolOutput(current: string, delta: string, replace = false): string {
+  const combined = replace ? delta : current + delta
 
   return combined.length <= MAX_LIVE_TOOL_OUTPUT_CHARS
     ? combined
@@ -15,6 +15,7 @@ export function applyToolOutputDelta(parts: Part[], event: Record<string, unknow
   const toolName = typeof event.toolName === 'string' ? event.toolName : 'bash'
   const stream = event.stream === 'stderr' ? 'stderr' : event.stream === 'stdout' ? 'stdout' : null
   const delta = typeof event.delta === 'string' ? event.delta : ''
+  const replace = event.replace === true
 
   if (!toolCallId || !stream || !delta) return parts
   const update = (part: ToolPart): ToolPart => ({
@@ -22,11 +23,11 @@ export function applyToolOutputDelta(parts: Part[], event: Record<string, unknow
     liveOutput: {
       stdout:
         stream === 'stdout'
-          ? appendLiveToolOutput(part.liveOutput?.stdout ?? '', delta)
+          ? nextLiveToolOutput(part.liveOutput?.stdout ?? '', delta, replace)
           : (part.liveOutput?.stdout ?? ''),
       stderr:
         stream === 'stderr'
-          ? appendLiveToolOutput(part.liveOutput?.stderr ?? '', delta)
+          ? nextLiveToolOutput(part.liveOutput?.stderr ?? '', delta, replace)
           : (part.liveOutput?.stderr ?? ''),
     },
   })

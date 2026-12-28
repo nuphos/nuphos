@@ -9,7 +9,8 @@ import type { TeamMember } from '../../types'
 
 /** A teammate, or an agent counted as one; the id of an agent is its session's. */
 export type Pickable = Pick<TeamMember, 'id' | 'name' | 'email' | 'avatarURL'> & {
-  agent?: AgentFace
+  /** `teammate`: a teammate's Bot, not the viewer's own. It stays so once the Bot is in the chat. */
+  agent?: AgentFace & { teammate?: boolean }
 }
 
 /** The face of a person, a person's photo or an agent's avatar on a disc of the same size. */

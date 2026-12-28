@@ -1,10 +1,12 @@
 // Turning on an end-to-end encrypted team (nuphos/nuphos#7147).
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
+import { knownSealedParts } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
@@ -19,7 +21,14 @@ import type { NuphosTeam } from '@/lib/identity/types'
  * Turns end-to-end encryption on, once losing every device would still leave a way back in.
  * Under the team key's lock, so no device removal slips between the check and the switch.
  */
-export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
+export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
+  if (!config.teamEncryptionEnabled)
+    throw new AppError(
+      403,
+      'team_encryption_unavailable',
+      'End-to-end encryption is not available on this server',
+    )
+
   return exclusive(lockOf(teamId), async () => {
     if (!(await backupStatus(teamId)).satisfied)
       throw new AppError(
@@ -50,10 +59,10 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   if (!teamId || !ObjectId.isValid(teamId)) return capabilities()
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
-    { projection: { encryption: 1 } },
+    { projection: { encryption: 1, memoryOff: 1 } },
   )
 
-  return capabilities(team?.encryption?.state)
+  return capabilities(team?.encryption?.state, team?.memoryOff)
 }
 
 export type EncryptedTurn = { teamId: string; conversationId: string }
@@ -93,32 +102,43 @@ const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool(-.+)?)$/
  * an attachment among them, cannot be sealed yet and counts whole.
  */
 const unsealedContent = (part: unknown) => {
-  const { type, text, data } = (part ?? {}) as {
+  const { type, text, data, message, path } = (part ?? {}) as {
     type?: unknown
     text?: unknown
+    message?: unknown
+    path?: unknown
     data?: { text?: unknown; upload?: unknown }
   }
 
-  if (type === 'text' || type === 'reasoning') return text ?? part
+  if (type === 'text' || type === 'reasoning' || type === 'memory-ingest') return text ?? part
+
+  if (type === 'turn-interrupted') return message ?? part
+
+  if (type === 'local-file') return path ?? part
 
   if (type === 'data-steering') return data?.upload ? part : (data?.text ?? part)
 
   return typeof type === 'string' && WORDLESS.test(type) ? undefined : part
 }
 
-/** An end-to-end encrypted team takes an uploaded transcript only with its content sealed. */
+/**
+ * An end-to-end encrypted team takes an uploaded transcript only with its content sealed, and
+ * stores only the fields of it that are known: `messages` is left holding just those.
+ */
 export async function assertTranscriptSealed(
   teamId: string | undefined,
   messages: { parts: unknown[] }[],
 ): Promise<void> {
+  if ((await teamCapabilities(teamId ?? '')).plaintextTurns) return
   const content = messages.flatMap(({ parts }) => parts.map(unsealedContent))
 
   if (await plaintextRefused(teamId ?? '', ...content))
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes message text only when sealed, and no attachments, local files, memory notes or interrupted-turn notices yet.',
+      'This team is end-to-end encrypted, so it takes message text, local file paths and notices only when sealed, and no attachments yet.',
     )
+  for (const message of messages) message.parts = knownSealedParts(message.parts)
 }
 
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */

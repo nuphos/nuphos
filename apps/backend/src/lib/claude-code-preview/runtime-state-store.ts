@@ -2,6 +2,7 @@ import { logEvent } from '@/lib/observability'
 import { notifyLiveActivities } from '@/lib/push/live-activities'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
+import { logRedactionFailure } from './redaction-failure'
 import { parseShownExecutionState } from './runtime-execution-snapshot'
 
 import type { SessionExecutionState } from './runtime-execution-snapshot'
@@ -162,7 +163,7 @@ export function rememberPushedRuntimeState(connection: object, params: unknown) 
   if (typeof sessionId !== 'string' || update?.sessionUpdate !== 'runtime_state') return
   const holder = held.get(connection)?.get(sessionId)
 
-  if (!holder) return
+  if (!holder || !update.snapshot) return
   try {
     rememberRuntimeState(
       holder.teamId,
@@ -170,8 +171,9 @@ export function rememberPushedRuntimeState(connection: object, params: unknown) 
       parseShownExecutionState(update.snapshot as Record<string, unknown>),
       holder.conversationId,
     )
-  } catch {
-    // Not a snapshot this backend can read; the list keeps the previous one.
+  } catch (error) {
+    // Not a snapshot this backend can read or check; the list keeps the previous one.
+    logRedactionFailure(error)
   }
 }
 
