@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -134,6 +136,8 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
         action()
         if (members.failure == null && members.sharing.needsComputer == null) page = MembersPage.Members
     }
+    val joined = agents.map { it.sessionId }.toSet()
+    val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 640.dp)) {
@@ -147,7 +151,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         SearchField(search) { search = it }
                     }
                 }
-                LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet"),
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("members-sheet"),
                     contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     when (page) {
                         MembersPage.Members -> membersPage(members, agents, viewerId, canSend, pending, swipes,
@@ -157,9 +161,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                             onRemovePerson = { person -> run(person.id) { members.removePerson(person) } },
                             onLeave = { leaving = true })
                         MembersPage.AddBot -> {
-                            val joined = agents.map { it.sessionId }.toSet()
                             val joinable = yourBots.filter { it.sessionId !in joined }
-                            val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
                             val enabled = pending == null && !members.busy
                             fun addBot(id: String) = add(id) { members.addBot(id) }
                             if (joinable.isNotEmpty() || teammateBots.isEmpty()) item(key = "your-bots") {
@@ -186,6 +188,8 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         }
                     }
                 }
+                // One tap adds a Bot here, so the note is up before the tap.
+                BotOwnerNote(page == MembersPage.AddBot && teammateBots.isNotEmpty())
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
@@ -390,6 +394,18 @@ internal fun Group(header: String?, footer: String? = null, card: Boolean = true
         }
     }
 }
+
+/**
+ * Under a list of Bots while a teammate's is picked or offered: its owner reads the chat without being a member (#8208).
+ * TalkBack announces text put into a live region it already knew, and Compose leaves a node with no height out of its
+ * tree, so the empty region stays, 1dp high.
+ */
+@Composable
+internal fun BotOwnerNote(shown: Boolean) =
+    Text(if (shown) stringResource(R.string.chats_bot_owner_note) else "",
+        Modifier.testTag("bot-owner-note").semantics { liveRegion = LiveRegionMode.Polite }.fillMaxWidth()
+            .then(if (shown) Modifier.padding(horizontal = Grouped.margin + Grouped.inset, vertical = 8.dp) else Modifier.height(1.dp)),
+        style = IosText.footnote, color = LocalMuted.current)
 
 /** A row of a card: [gap] between its leading face and the rest, the trailing detail at the end. */
 @Composable
