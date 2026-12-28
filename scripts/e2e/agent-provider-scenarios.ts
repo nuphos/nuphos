@@ -7,17 +7,16 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   renameSync,
   rmSync,
   symlinkSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
 import type { Scenario } from './ui.ts'
@@ -79,8 +78,7 @@ async function details(page: Page, label: string, name: string) {
   await card.getByText('•••• saved').waitFor()
   await shot(page, name)
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+  await escapeRuntimeSettings(page)
 }
 
 const turns = (seen: Request[], path: RegExp) =>
@@ -199,12 +197,12 @@ export const agentProviderScenarios: Scenario[] = [
           (await page.evaluate(() => window.api.localRuntimeGetState())).workspace ?? ''
         const instanceDir = (id: string) =>
           join(dirname(dirname(dirname(workspace))), 'instances', id)
-        const config = (
-          readdirSync(instanceDir(codex), { recursive: true, encoding: 'utf8' }) as string[]
+        // Read that one file: Codex adds and removes scratch directories in its home as it runs,
+        // so walking the whole instance can find one already gone.
+        const config = readFileSync(
+          join(instanceDir(codex), 'users', basename(dirname(workspace)), 'codex-home/config.toml'),
+          'utf8',
         )
-          .filter((file) => file.endsWith('config.toml'))
-          .map((file) => readFileSync(join(instanceDir(codex), file), 'utf8'))
-          .join('')
 
         if (!config.includes('name = "Azure"') || config.includes('e2e-fictional-key'))
           throw new Error(`Codex's config.toml: ${config}`)

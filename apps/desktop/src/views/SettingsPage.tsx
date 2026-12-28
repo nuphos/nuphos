@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { HeaderEdge } from '../components/ui/header-edge'
 
@@ -60,6 +60,7 @@ export function SettingsPage({
 }: Props) {
   const [section, setSection] = useState<string>(initialSection ?? TEAM_SETTINGS_DEFAULT_SECTION)
   const [pointAndAsk, setPointAndAsk] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.api.pointState().then(
@@ -72,7 +73,13 @@ export function SettingsPage({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      // A side panel open in a section closes on this Escape; Settings stays.
+      const panel = root.current?.querySelector(
+        '.t-detail-sidebar-frame, .t-agent-panel:not([inert])',
+      )
+
+      if (!panel) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
 
@@ -113,7 +120,7 @@ export function SettingsPage({
   const navGroups = settingsNavGroups(scope, pointAndAsk)
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
+    <div ref={root} className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
       {/* Match the titlebar row the operation pages sit under, so the settings
           content starts at the same vertical offset. */}
       <div className="titlebar-drag desk-titlebar-row flex-shrink-0" />

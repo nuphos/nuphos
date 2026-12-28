@@ -136,6 +136,15 @@ test('a model Copilot lists twice is offered once, keeping the entry with _meta'
 /** The names Copilot gets for the servers of a session. */
 const given = (...names) => copilotMcpServers(names.map((name) => ({ name }))).map((s) => s.name)
 
+test('each open of a Copilot session has its own server names, and only those count', () => {
+  const [first] = given('nuphos-tools')
+  const [second] = given('nuphos-tools')
+
+  assert.notEqual(first, second)
+  assert.equal(copilotMcpTitles(`${first}-channel_post`).size, 0)
+  assert.equal(copilotMcpTitles(`${second}-channel_post`).size, 1)
+})
+
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
   const [tools, homelab] = given('nuphos-tools', 'homelab')
 
@@ -187,6 +196,26 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
   assert.deepEqual([...copilotMcpTitles('a-b', new Map([['a', 'a']]))], [['b', 'mcp__a__b']])
 })
 
+test('a Copilot call with a description argument is not named by its title', () => {
+  copilotMcpServers([{ name: 'tracker' }])
+  const toolCallId = 'described_1'
+  const title = 'tracker-list'
+  const announced = {
+    sessionUpdate: 'tool_call',
+    toolCallId,
+    title,
+    status: 'pending',
+    rawInput: { description: title },
+  }
+  const [{ params }] = copilotMcpNames({ method: 'session/update', params: { update: announced } })
+  assert.equal(params.update.title, title)
+  const [asked] = copilotMcpNames({
+    method: 'session/request_permission',
+    params: { toolCall: { toolCallId, title: 'list' } },
+  })
+  assert.equal(asked.params.toolCall.title, 'list')
+})
+
 test('a Copilot title two servers can start is named by the tool the request gives', () => {
   given('files', 'files-team')
   // What is passed on for each message, as [title, name] of the call.
@@ -221,7 +250,7 @@ test('a Copilot title two servers can start is named by the tool the request giv
   }
   // Neither reading has this tool, or the request does not say which: no name.
   assert.deepEqual(announce('call_5'), [])
-  assert.deepEqual(ask('call_5', 'write'), [[title], ['write']])
+  assert.deepEqual(ask('call_5', 'write'), [[title], ['write', 'copilot']])
   assert.deepEqual(announce('call_6'), [])
   assert.deepEqual(ask('call_6', undefined), [[title], [undefined]])
 
@@ -316,7 +345,7 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
   }
 })
 
-test('a Copilot shell command that reads like an MCP call is asked about without a tool name', () => {
+test('a Copilot shell command that reads like an MCP call gets the plain name of an unknown call', () => {
   const [tools] = given('nuphos-tools')
   // Copilot titles a command with its own text, in the update and in the request.
   const title = `${tools}-local_exec`
@@ -330,7 +359,7 @@ test('a Copilot shell command that reads like an MCP call is asked about without
     params: { sessionId: 's', toolCall: { toolCallId: 'call_2', title }, options: [] },
   })
 
-  assert.deepEqual(params.toolCall, { toolCallId: 'call_2', title })
+  assert.deepEqual(params.toolCall, { toolCallId: 'call_2', title, name: 'copilot' })
 })
 
 test("a call of a server in Copilot's own configuration is not named as one of ours", () => {
@@ -350,12 +379,12 @@ test("a call of a server in Copilot's own configuration is not named as one of o
   // `channel_post` of a server configured as `nuphos-tools`.
   assert.deepEqual(run('own_1', 'nuphos-tools-channel_post', 'channel_post'), [
     ['mcp__nuphos__tools-channel_post'],
-    ['channel_post'],
+    ['channel_post', 'copilot'],
   ])
   // `tools__channel_post` of one configured as `mcp__nuphos`.
   assert.deepEqual(run('own_2', 'mcp__nuphos-tools__channel_post', 'tools__channel_post'), [
     ['mcp__nuphos-tools__channel_post', 'copilot'],
-    ['tools__channel_post'],
+    ['tools__channel_post', 'copilot'],
   ])
   // Ours is, whichever other servers the session has.
   const name = 'mcp__nuphos-tools__channel_post'

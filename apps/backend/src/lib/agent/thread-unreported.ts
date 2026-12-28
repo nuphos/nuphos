@@ -123,8 +123,8 @@ async function remindUnreported(agent: AgentConversation, message: WokeMessage, 
     },
     agent,
     `Your last turn ended without sending anything to the agent whose message woke it (threadId ${sender}): your turn's own text is never shown to that agent. ` +
-      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread. ' +
-      'If it was a report, an answer or an acknowledgement, end the turn without sending.',
+      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread, or with channel_post in your Bot DM when it is another Bot. ' +
+      'If you already sent it, or it was a report, an answer or an acknowledgement, end the turn without sending.',
     RESOURCE_SOURCE,
     systemSender(
       { kind: 'nuphos', subkind: `thread-reminder:${sender}:${message.id}` },

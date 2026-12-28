@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { escapeRuntimeSettings, openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -166,8 +166,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await card.getByLabel('API key', { exact: true }).waitFor()
         await shot(page, 'runtime-settings-11-replace')
         await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         provider.close()
         if (saved) rmSync(saved, { force: true })

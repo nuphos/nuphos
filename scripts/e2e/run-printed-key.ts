@@ -114,14 +114,28 @@ try {
   // Its signature, which a cut-off token would leave behind.
   const signature = STREAMED_SKILLS_TOKEN.slice(-20)
 
+  // Every 16 characters in a row of the token, with the word before it.
+  const sent = `skills ${STREAMED_SKILLS_TOKEN}`
+  const runs = Array.from({ length: sent.length - 15 }, (_, at) => sent.slice(at, at + 16))
+
   for (const [name, text] of Object.entries({
     'live stream': streamedText(live.text),
     'stored transcript': transcript,
-  }))
-    check(
-      `the ${name} redacts a skills token sent in small pieces`,
-      text.split('skills [redacted], end').length === 3 && !text.includes(signature),
-    )
+  })) {
+    // An update between two pieces may give the token more than one marker.
+    const redacted =
+      text.match(/skills (?:\[redacted\])+, end/g)?.length === 2 &&
+      !text.includes(signature) &&
+      !runs.some((run) => text.includes(run))
+
+    check(`the ${name} redacts a skills token sent in small pieces`, redacted)
+    if (!redacted) {
+      const from = text.lastIndexOf(' glued')
+
+      // Only the made-up lines, up to the one after them.
+      console.log(`received: ${JSON.stringify(text.slice(from, text.indexOf('said ', from)))}`)
+    }
+  }
   for (const [name, text] of Object.entries({
     reply: streamedText(live.text),
     thoughts: streamedText(live.text, 'reasoning-delta'),
@@ -130,9 +144,17 @@ try {
       `a key the agent sends in small pieces is redacted in its live ${name}`,
       text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
     )
+  const printed = streamedText(live.text, 'tool-output-delta')
+
+  check(
+    'live command output sent in small pieces is redacted in each form a runtime appends it',
+    printed.split('live [redacted] and [REDACTED:github-token], end').length === 4 &&
+      !printed.includes(signature) &&
+      !printed.includes(STREAMED_KEY.slice(-8)),
+  )
   check('the stored transcript never carries that key', !transcript.includes(STREAMED_KEY))
 
-  // While a shell runs, the list and the open chat show its command and output.
+  // While a shell runs, the list and the open chat show its command.
   const shellId = randomUUID()
   const running = as('POST', '/agent/chat', {
     id: shellId,
@@ -169,14 +191,20 @@ try {
   }))
     check(
       `the ${name} shows a running shell with its key redacted`,
-      text.includes('watch-deploy --token [REDACTED:github-token]') &&
-        text.includes('signed in with') &&
-        !text.includes(SHELL_KEY),
+      text.includes('watch-deploy --token [REDACTED:github-token]') && !text.includes(SHELL_KEY),
     )
   await as('POST', `/agent/conversations/${shellId}/cancel-runtime?teamId=${stack.teamId}`, {
     teamId: stack.teamId,
   })
-  check('its live stream never carries the key', !(await running).text.includes(SHELL_KEY))
+  const shellLive = (await running).text
+
+  check(
+    'its live stream shows the running shell output with its key redacted',
+    streamedText(shellLive, 'tool-output-delta').includes(
+      'signed in with\n[REDACTED:github-token]\nwatching',
+    ),
+  )
+  check('its live stream never carries the key', !shellLive.includes(SHELL_KEY))
   await mongo.close()
 } catch (error) {
   console.error(error)

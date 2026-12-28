@@ -1,4 +1,4 @@
-import { bool, boundedInt, optional } from './env'
+import { bool, boundedInt, optional, optionalList } from './env'
 
 /**
  * Boxes: cloud machines Nuphos creates on instabox for a user, registered as that
@@ -18,6 +18,8 @@ export type BoxConfig = {
   defaultMonthlyHours?: number
   /** Days (at most 30, the usage samples' retention) a free Box may go unstarted before Nuphos deletes it; unset deletes none. */
   freeDeleteAfterDays?: number
+  /** Lowercase emails whose teams get no free Box: a team on the free plan whose owner is listed cannot create or start one. */
+  freeBlockedEmails: string[]
   /** The billing service clients open to buy or change a plan; unset shows no Upgrade. */
   billingUrl?: string
   /** Whether the backend updates idle Boxes whose CLI does not update itself between turns (#2104). */
@@ -40,6 +42,7 @@ export function boxConfig(): BoxConfig {
   const given = (key: string, former: string) => optional(key) ?? optional(former)
 
   return {
+    freeBlockedEmails: optionalList('COMPUTER_FREE_BLOCKED_EMAILS').map((e) => e.toLowerCase()),
     autoUpdate: bool('COMPUTER_AUTO_UPDATE', bool('BOX_AUTO_UPDATE', true)),
     ...(downloadUrl ? { downloadUrl } : {}),
     ...(given('COMPUTER_DEFAULT_VCPU_LIMIT', 'BOX_DEFAULT_VCPU_LIMIT')
