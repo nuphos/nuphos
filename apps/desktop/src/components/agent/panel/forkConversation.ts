@@ -10,6 +10,7 @@ import {
   defaultCredentialAccess,
   normalizeCredentialAccess,
 } from './credentialAccess.ts'
+import { callersRuntime } from './forkRuntime.ts'
 import { fromPersistedMessages } from './persistence.ts'
 import { canStopTurn } from './queuedAutoSend.ts'
 import { INTERRUPTED_TOOL_MESSAGE, uid } from './stall.ts'
@@ -17,6 +18,7 @@ import { announceTimelineChange } from './timelineEvents.ts'
 import { toPersistedMessages } from './toUiMessages.ts'
 
 import type { PanelCtx } from './ctx'
+import type { NewTaskRuntime } from './forkRuntime'
 import type { Tab } from './model'
 import type { AgentConversationDetail } from '../../../api'
 import type { PermissionMode } from '../../../lib/permissionMode'
@@ -37,6 +39,7 @@ export type ForkConversationCtx = Pick<
   | 'teamId'
 > & {
   editResendRef: { current: EditResend | null }
+  newTaskRuntime: () => NewTaskRuntime
 }
 
 /** Keep the source folder only when the caller owns it and keeps that runtime. */
@@ -82,10 +85,36 @@ function inheritedPermissionMode(
   return sourceBypass ? 'bypass' : 'auto'
 }
 
+type ForkRuntime = Pick<Tab, 'agentRuntime' | 'runtimeId' | 'runtimeLabel'>
+
+/** The source's runtime when it is the caller's own; otherwise the one their new task starts on. */
+async function forkRuntime(
+  detail: AgentConversationDetail,
+  newTaskRuntime: () => NewTaskRuntime,
+): Promise<ForkRuntime | { refusal: string }> {
+  if (detail.isOwner !== false) {
+    return {
+      agentRuntime: detail.agentRuntime,
+      runtimeId: detail.runtimeId,
+      runtimeLabel: detail.runtimeLabel,
+    }
+  }
+  const own = await callersRuntime(newTaskRuntime)
+
+  if ('refusal' in own) return own
+
+  return {
+    agentRuntime: own.runtime.provider,
+    runtimeId: own.runtime.id,
+    runtimeLabel: own.runtime.label,
+  }
+}
+
 function buildForkTab(
   detail: AgentConversationDetail,
   messages: Tab['messages'],
   credentialOptions: PanelCtx['credentialOptions'],
+  runtime: ForkRuntime,
 ): Tab {
   return {
     id: uid(),
@@ -106,14 +135,7 @@ function buildForkTab(
         : EMPTY_CREDENTIAL_ACCESS,
     ),
     readOnly: false,
-    // Keep the source runtime only when it belongs to the caller.
-    ...(detail.isOwner === false
-      ? {}
-      : {
-          agentRuntime: detail.agentRuntime,
-          runtimeId: detail.runtimeId,
-          runtimeLabel: detail.runtimeLabel,
-        }),
+    ...runtime,
     slackThread: null,
     unsaved: false,
   }
@@ -122,17 +144,25 @@ function buildForkTab(
 /**
  * An edit replaces the source's running turn, so stop that turn the way Stop
  * does before the fork runs. A failed stop leaves the edit unsent, not two runs.
+ * A teammate's turn is not stopped for an edit that has no runtime to run on.
  */
 export async function stoppedForEdit(
-  tabs: Tab[],
-  sourceSessionId: string,
+  source: Tab | undefined,
   teamId: string | undefined,
+  newTaskRuntime: () => NewTaskRuntime,
 ): Promise<boolean> {
-  const source = tabs.find((tab) => tab.sessionId === sourceSessionId)
-
   if (!source || !canStopTurn(source)) return true
+  if (source.foreign) {
+    const own = await callersRuntime(newTaskRuntime)
+
+    if ('refusal' in own) {
+      toast.error(t('Could not fork'), own.refusal)
+
+      return false
+    }
+  }
   try {
-    await api.agentCancelRuntime(sourceSessionId, teamId)
+    await api.agentCancelRuntime(source.sessionId, teamId)
 
     return true
   } catch (err) {
@@ -155,6 +185,7 @@ export async function runForkConversation(
     credentialOptions,
     editResendRef,
     lastCredentialSyncedRef,
+    newTaskRuntime,
     openGenerationRef,
     setActiveId,
     setBypassBySession,
@@ -168,9 +199,16 @@ export async function runForkConversation(
   setOpeningConversation({ sessionId: sourceSessionId, title: t('Forking…') })
   try {
     const { detail, sourceBypass } = await readForkSource(sourceSessionId, teamId, bypassBySession)
+    const runtime = await forkRuntime(detail, newTaskRuntime)
 
     if (openGenerationRef.current !== generation) {
       setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
+
+      return
+    }
+    if ('refusal' in runtime) {
+      setOpeningConversation(null)
+      toast.error(t('Could not fork'), runtime.refusal)
 
       return
     }
@@ -189,7 +227,7 @@ export async function runForkConversation(
     const messages = edit ? transcript.slice(0, cut) : transcript
     const workspace = inheritedWorkspace(detail)
     const permissionMode = inheritedPermissionMode(detail, sourceBypass)
-    const tab = buildForkTab(detail, messages, credentialOptions)
+    const tab = buildForkTab(detail, messages, credentialOptions, runtime)
 
     await api.agentSyncConversationTranscript({
       sessionId: tab.sessionId,

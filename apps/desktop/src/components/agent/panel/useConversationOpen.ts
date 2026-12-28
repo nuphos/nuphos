@@ -21,9 +21,12 @@ type Acc = Pick<
   | 'kubeContextRef'
   | 'lastCredentialSyncedRef'
   | 'lastSyncedRef'
+  | 'newConversationRuntime'
   | 'onForkConsumed'
   | 'pendingForkSessionId'
   | 'pendingOpenRef'
+  | 'runtimeInstancesError'
+  | 'runtimeInstancesLoading'
   | 'setActiveId'
   | 'setBypassBySession'
   | 'setOpeningConversation'
@@ -45,9 +48,12 @@ export function useConversationOpen(acc: Acc) {
     kubeContextRef,
     lastCredentialSyncedRef,
     lastSyncedRef,
+    newConversationRuntime,
     onForkConsumed,
     pendingForkSessionId,
     pendingOpenRef,
+    runtimeInstancesError,
+    runtimeInstancesLoading,
     setActiveId,
     setBypassBySession,
     setOpeningConversation,
@@ -161,9 +167,19 @@ export function useConversationOpen(acc: Acc) {
       })
   }, [tabs, dispatchTurn, teamId])
 
+  // Read when the fork needs it: the team's runtimes may load after it was asked for.
+  const newTaskRuntime = { newConversationRuntime, runtimeInstancesError, runtimeInstancesLoading }
+  const newTaskRuntimeRef = useRef(newTaskRuntime)
+
+  useEffect(() => {
+    newTaskRuntimeRef.current = newTaskRuntime
+  })
+
   const forkConversation = useCallback(
     async (sourceSessionId: string, edit?: { messageId: string; text: string }) => {
-      if (edit && !(await stoppedForEdit(tabsRef.current, sourceSessionId, teamId))) return
+      const source = tabsRef.current.find((tab) => tab.sessionId === sourceSessionId)
+
+      if (edit && !(await stoppedForEdit(source, teamId, () => newTaskRuntimeRef.current))) return
       await runForkConversation(
         {
           bypassBySession,
@@ -171,6 +187,7 @@ export function useConversationOpen(acc: Acc) {
           credentialOptions,
           editResendRef,
           lastCredentialSyncedRef,
+          newTaskRuntime: () => newTaskRuntimeRef.current,
           openGenerationRef,
           setActiveId,
           setBypassBySession,
