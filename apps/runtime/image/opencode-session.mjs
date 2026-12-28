@@ -167,11 +167,12 @@ const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () =>
 
 /**
  * OpenCode's merged config for `cwd`, without the content Nuphos adds; undefined if it cannot
- * be read. It can hold secrets, so neither it nor the command's errors are logged.
+ * be read. It can hold secrets, so neither it nor the command's errors are logged. `--pure`
+ * loads no plugin: a project's plugin does not run for this, and can leave the command hanging.
  */
 export async function openCodeConfig(executable, env, cwd) {
   const read = async (...args) => {
-    const launch = cmdShell(executable, ['debug', ...args])
+    const launch = cmdShell(executable, ['debug', ...args, '--pure'])
     const { stdout } = await promisify(execFile)(launch.file, launch.args, {
       cwd,
       env,

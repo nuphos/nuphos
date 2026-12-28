@@ -323,6 +323,7 @@ test('the explore agent keeps denying MCP tools unless the person allows them', 
 // Stands in for OpenCode: `debug config` hides these values, `debug agent` shows them.
 const FAKE_OPENCODE = `#!${process.execPath}
 const [command] = process.argv.slice(3)
+if (process.argv.at(-1) !== '--pure') process.exit(1)
 if (command === 'config')
   console.log(JSON.stringify({
     permission: { team_get_token: '***', read: { '~/secrets/**': '***', '*key*': '***' } },
