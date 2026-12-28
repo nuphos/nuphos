@@ -103,14 +103,49 @@ export async function openCodeEndpoint() {
   return { port, password: randomBytes(24).toString('hex') }
 }
 
+const openCodeUrl = (endpoint, path, directory) =>
+  `http://127.0.0.1:${endpoint.port}${path}${directory ? `?directory=${encodeURIComponent(directory)}` : ''}`
+const openCodeAuthorization = (endpoint) =>
+  `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`
+
+/** The session a subagent's session was started from; undefined for any other, or if unread. */
+export async function openCodeParent(endpoint, sessionId, directory) {
+  try {
+    const response = await fetch(
+      openCodeUrl(endpoint, `/session/${encodeURIComponent(sessionId)}`, directory),
+      {
+        headers: { Authorization: openCodeAuthorization(endpoint) },
+        signal: AbortSignal.timeout(5000),
+      },
+    )
+    return response.ok ? (await response.json()).parentID : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Answers a permission request OpenCode is waiting on: `once`, `always` or `reject`. */
+export async function openCodePermissionReply(endpoint, permissionId, reply, directory) {
+  const response = await fetch(
+    openCodeUrl(endpoint, `/permission/${encodeURIComponent(permissionId)}/reply`, directory),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: openCodeAuthorization(endpoint),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reply }),
+      signal: AbortSignal.timeout(5000),
+    },
+  )
+  if (!response.ok) throw new Error(`OpenCode answered ${response.status}`)
+}
+
 /** An unavailable or malformed endpoint is not a reason to end a turn. */
 export async function openCodeRefusal(endpoint, sessionId, directory) {
   try {
-    const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
-    const response = await fetch(`http://127.0.0.1:${endpoint.port}/session/status${query}`, {
-      headers: {
-        Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
-      },
+    const response = await fetch(openCodeUrl(endpoint, '/session/status', directory), {
+      headers: { Authorization: openCodeAuthorization(endpoint) },
       signal: AbortSignal.timeout(1500),
     })
     if (!response.ok) return undefined
@@ -160,12 +195,8 @@ export function openCodeTurnEvent(event, sessionId) {
 export function openCodeEvents(endpoint, directory, onEvent, onEnd = () => {}) {
   const controller = new AbortController()
   void (async () => {
-    const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
-    const response = await fetch(`http://127.0.0.1:${endpoint.port}/event${query}`, {
-      headers: {
-        Accept: 'text/event-stream',
-        Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
-      },
+    const response = await fetch(openCodeUrl(endpoint, '/event', directory), {
+      headers: { Accept: 'text/event-stream', Authorization: openCodeAuthorization(endpoint) },
       signal: controller.signal,
     })
     if (!response.ok || !response.body) return
