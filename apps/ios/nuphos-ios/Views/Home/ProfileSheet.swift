@@ -49,6 +49,8 @@ struct ProfileSheet: View {
                 }
                 .listRowBackground(Theme.surface)
 
+                if WhatsNew.isOffered(token: session.token) { whatsNewSection }
+
                 if let store { teamSection(store) }
 
                 Section("Preferences") {
@@ -159,6 +161,23 @@ struct ProfileSheet: View {
         }
         .imageScale(.small)
         .tint(Theme.heading)
+    }
+
+    private var whatsNewSection: some View {
+        Section {
+            NavigationLink { WhatsNewView() } label: {
+                HStack {
+                    Label { Text("What's New") } icon: { LucideIcon("sparkles") }
+                    Spacer(minLength: 0)
+                    if WhatsNew.shared.unread { ListRowMetrics.dot() }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(WhatsNew.shared.unread ? "What's New, new posts" : "What's New")
+            }
+            .accessibilityIdentifier("account.whats-new")
+        }
+        .listRowBackground(Theme.surface)
+        .task { await WhatsNew.shared.refresh() }
     }
 
     /// The team the Home screen shows, as one row that opens its detail page, and beneath it either
