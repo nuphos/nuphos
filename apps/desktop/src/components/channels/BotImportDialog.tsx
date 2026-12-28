@@ -237,7 +237,9 @@ export function BotImportDialog({
             </div>
             {bots.some((bot) => bot.skills.length > 0 || bot.files.length > 0) && (
               <p className="text-xs text-tertiary">
-                {t('Skills go to the imported Bot and files to a new folder. Nothing is replaced.')}
+                {t(
+                  'Skills are added to the imported Bot, and files go to a new folder. Nothing is replaced.',
+                )}
               </p>
             )}
             {[...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
