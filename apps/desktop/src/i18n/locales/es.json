@@ -6405,6 +6405,7 @@
   "{percent}% left": "Queda un {percent} %",
   "{percent}% · {done} of {total} · {speed}/s": "{percent}% · {done} de {total} · {speed}/s",
   "{picked} of {total} selected": "{picked} de {total} seleccionadas",
+  "{picked} of {total} selected|credentials": "{picked} / {total} seleccionadas",
   "{provider} integration not found.": "No se encontró la integración de {provider}.",
   "{provider} test": "Prueba de {provider}",
   "{provider} · {integration}: unreachable": "{provider} · {integration}: inaccesible",

@@ -6405,6 +6405,7 @@
   "{percent}% left": "剩余 {percent}%",
   "{percent}% · {done} of {total} · {speed}/s": "{percent}% · {done} / {total} · {speed}/秒",
   "{picked} of {total} selected": "已选 {picked} / {total} 台",
+  "{picked} of {total} selected|credentials": "已选 {picked} / {total} 项",
   "{provider} integration not found.": "找不到 {provider} 集成。",
   "{provider} test": "{provider} 测试",
   "{provider} · {integration}: unreachable": "{provider} · {integration}：无法访问",
