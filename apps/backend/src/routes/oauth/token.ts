@@ -1,3 +1,4 @@
+import { openConnection, renewConnection } from '@/lib/oauth/connections'
 import {
   authCodeApprovedAt,
   consumeAuthCode,
@@ -5,6 +6,7 @@ import {
   getGrantUser,
   issueRefreshToken,
   refreshTokenApprovedAt,
+  refreshTokenIssuedAt,
 } from '@/lib/oauth/store'
 import {
   exchangeConversationToken,
@@ -97,10 +99,21 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
       }
+      const grantId = await openConnection({
+        userId: record.userId,
+        clientId: record.clientId,
+        redirectUri: record.redirectUri,
+        approvedAt,
+      })
+
+      if (!grantId) {
+        return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
+      }
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
+        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
@@ -110,6 +123,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       const refreshToken = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
+        grantId,
         scope: record.scope,
         resource: record.resource,
         approvedAt,
@@ -140,10 +154,20 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       if (!(await getGrantUser(record.userId, approvedAt))) {
         return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
       }
+      const grantId = await renewConnection({
+        userId: record.userId,
+        clientId: record.clientId,
+        grantId: record.grantId,
+        issuedAt: refreshTokenIssuedAt(record),
+      })
+
+      // Disconnected, even if only after this request spent the token.
+      if (!grantId) return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
 
       const accessToken = signAccessToken({
         userId: record.userId,
         clientId: record.clientId,
+        grantId,
         resource: record.resource,
         issuer: baseUrl(),
         scope: record.scope,
@@ -154,6 +178,7 @@ export function registerOauthTokenRoute(router: Router<'/oauth', BlankEnv>) {
       const rotated = await issueRefreshToken({
         clientId: record.clientId,
         userId: record.userId,
+        grantId,
         scope: record.scope,
         resource: record.resource,
         approvedAt,

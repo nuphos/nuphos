@@ -20,6 +20,10 @@ export const channelsApi = {
     window.api.agentResolveEntityRefs(...args),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     window.api.agentSetBotPublic(sessionId, teamId, isPublic),
+  agentListBotPinnedBoards: (botId: string, teamId: string) =>
+    window.api.agentListBotPinnedBoards(botId, teamId),
+  agentSetBotPinnedBoard: (botId: string, teamId: string, boardId: string, pinned: boolean) =>
+    window.api.agentSetBotPinnedBoard(botId, teamId, boardId, pinned),
   agentListBotGuestChats: (botId: string, teamId: string) =>
     window.api.agentListBotGuestChats(botId, teamId),
   agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>

@@ -388,4 +388,59 @@ describe('custom MCP OAuth 2.1 end-to-end (real local HTTP OAuth + MCP server)',
 
     expect(call3.status).toBe(401)
   })
+
+  test('a refused callback tells the app which server it was for, and the OAuth error', async () => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.use('/teams/:teamId/mcp-servers/*', async (c, next) => {
+      c.set('teamId' as never, 'team-1')
+      c.set('userId' as never, ADMIN)
+      c.set('teamRole' as never, 'ADMINISTRATOR')
+      await next()
+    })
+    app.route('/teams/:teamId/mcp-servers', teamMcpServersRoutes)
+    app.route('/personal-credentials', personalCredentialRoutes)
+
+    const createdRes = await app.request('/teams/team-1/mcp-servers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'RefusingMcp',
+        url: `${upstreamOrigin}/mcp`,
+        authType: 'oauth',
+      }),
+    })
+    const { mcpServer } = (await createdRes.json()) as { mcpServer: { id: string } }
+    const startRes = await app.request(`/teams/team-1/mcp-servers/${mcpServer.id}/oauth/start`, {
+      method: 'POST',
+    })
+    const { state } = (await startRes.json()) as { state: string }
+    // The server never issued this code, so it answers invalid_grant.
+    const cbRes = await app.request(
+      `/personal-credentials/custom-mcp/callback?state=${encodeURIComponent(state)}&code=unknown-code`,
+    )
+    const cbHtml = await cbRes.text()
+    const deepLink = /nuphos:\/\/personal-credential\?[^"'\s<]+/u.exec(cbHtml)?.[0]
+    const params = new URL(deepLink!.replaceAll('&amp;', '&')).searchParams
+
+    expect(params.get('error')).toBe('invalid_grant')
+    expect(params.get('state')).toBe(state)
+    expect(params.get('serverId')).toBe(mcpServer.id)
+    expect(cbHtml).toContain('The error was invalid_grant.')
+
+    // The sign-in page itself can refuse too, and that answer names the server as well.
+    const again = await app.request(`/teams/team-1/mcp-servers/${mcpServer.id}/oauth/start`, {
+      method: 'POST',
+    })
+    const next = (await again.json()) as { state: string }
+    const denied = await app.request(
+      `/personal-credentials/custom-mcp/callback?state=${encodeURIComponent(next.state)}&error=access_denied`,
+    )
+    const deniedLink = /nuphos:\/\/personal-credential\?[^"'\s<]+/u.exec(await denied.text())?.[0]
+    const deniedParams = new URL(deniedLink!.replaceAll('&amp;', '&')).searchParams
+
+    expect(deniedParams.get('error')).toBe('access_denied')
+    expect(deniedParams.get('serverId')).toBe(mcpServer.id)
+  })
 })

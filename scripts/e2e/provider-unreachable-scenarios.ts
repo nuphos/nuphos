@@ -54,6 +54,59 @@ export const providerUnreachableScenarios: Scenario[] = [
     },
   },
   {
+    // #8643: Codex gave up on ChatGPT, and the chat said the agent had not answered in time.
+    name: 'Codex timing out on ChatGPT says to check the network, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /workspace routing discovery timed out/,
+    run: async (page) => {
+      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
+      const checkNoRaw = async (when: string) => {
+        const raw = await page
+          .getByText(/workspace routing discovery|did not respond in time/)
+          .count()
+
+        if (raw > 0) throw new Error(`The chat shows the raw or timeout error ${raw} times ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Time out E2E_CODEX_ROUTING_TIMEOUT E2E_DELIVERY:codex-routing-timeout')
+      await sentence.waitFor()
+      await checkNoRaw('live')
+      await page.screenshot({ path: `${artifacts}/codex-routing-timeout.png` })
+      await page.reload()
+      await sentence.waitFor()
+      await checkNoRaw('after a reload')
+      await page.screenshot({ path: `${artifacts}/codex-routing-timeout-reloaded.png` })
+    },
+  },
+  {
+    name: 'a turn that says nothing ends without an error, live and after a reload',
+    run: async (page) => {
+      const stop = page.locator('button[title="Stop"]').filter({ visible: true })
+      const checkQuiet = async (when: string) => {
+        const said = await page
+          .getByText(/did not respond in time|Turn timed out|Something went wrong|^ACK /)
+          .filter({ visible: true })
+          .count()
+
+        if (said > 0) throw new Error(`The silent turn shows a reply or an error ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Stay quiet E2E_SAY_NOTHING E2E_DELIVERY:say-nothing')
+      await stop.first().waitFor()
+      await until('the silent turn to end', async () => (await stop.count()) === 0)
+      await checkQuiet('live')
+      await page.screenshot({ path: `${artifacts}/silent-turn.png` })
+      await page.reload()
+      await page.getByText('Stay quiet').filter({ visible: true }).first().waitFor()
+      await checkQuiet('after a reload')
+      await page.screenshot({ path: `${artifacts}/silent-turn-reloaded.png` })
+    },
+  },
+  {
     name: 'a Codex install missing its binary says to reinstall, without the raw spawn error',
     // The fixture fails these turns on purpose; the backend still logs the agent's error.
     expected: /Codex process has exited with code 1:.*spawn \/Users\/e2e\/[^"]*ENOENT/,

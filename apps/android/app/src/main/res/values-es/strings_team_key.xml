@@ -30,4 +30,11 @@
     <string name="team_key_unknown_member">Miembro desconocido</string>
     <string name="team_key_request_changed">Esa solicitud cambió después de que la abriste. No se aprobó nada.</string>
     <string name="team_key_limit">La clave del equipo alcanzó su límite de dispositivos. Quita uno primero.</string>
+    <string name="team_text_elsewhere">No se puede descifrar este mensaje en este teléfono. No se cifró para esta conversación.</string>
+    <string name="team_text_no_key">No se puede descifrar este mensaje en este teléfono. El teléfono no tiene la clave del equipo.</string>
+    <string name="team_text_locked">Bloqueado. Desbloquea tu bóveda para leer este mensaje.</string>
+    <string name="team_text_failed">No se puede descifrar este mensaje en este teléfono. No se pudo cargar la clave del equipo.</string>
+    <string name="team_text_send_no_key">No enviado. Este teléfono necesita antes la clave del equipo. Solicítala en Cuenta, bajo el nombre del equipo.</string>
+    <string name="team_text_send_locked">No enviado. Desbloquea tu bóveda para enviar en este equipo con cifrado de extremo a extremo.</string>
+    <string name="team_text_send_failed">No enviado. No se pudo cargar la clave del equipo. Inténtalo de nuevo.</string>
 </resources>

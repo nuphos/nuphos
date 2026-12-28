@@ -53,6 +53,32 @@ test('a chat post leaves an encrypted team’s device sealed for that chat', asy
   assert.deepEqual(rest, { id: 'm1', mentions: ['user-2'] })
 })
 
+test('a new chat’s and a new Bot’s names leave an encrypted team’s device sealed', async () => {
+  const named = async (teamId: string) => {
+    await channels.createChannel(teamId, false, 'Launch room')
+    await channels.createBot(teamId, { title: 'Olive', avatar: '07-ada' })
+
+    return bodies.splice(0)
+  }
+  const [room, bot] = await named('sealed-team')
+  const words = (title: unknown) => {
+    assert.match(String(title), /^sealed-for:name:/)
+
+    return openField(() => KEY, place('name'), String(title).slice('sealed-for:name:'.length))
+  }
+
+  assert.equal(words(room?.title), 'Launch room')
+  assert.equal(words(bot?.title), 'Olive')
+  assert.equal(bot?.avatar, '07-ada')
+  assert.deepEqual(await named('team'), [
+    { title: 'Launch room' },
+    { title: 'Olive', avatar: '07-ada' },
+  ])
+  await channels.createChannel('sealed-team')
+  await channels.createBot('sealed-team')
+  assert.deepEqual(bodies, [{}, {}])
+})
+
 test('a plaintext team’s post, and a post of a file alone, go as they are', async () => {
   await channels.postChannelMessage('chat-1', 'team', 'hello', 'm1')
   await channels.postChannelMessage('chat-1', 'sealed-team', '', 'm2', 'upload-1')

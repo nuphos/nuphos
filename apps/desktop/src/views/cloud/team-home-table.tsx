@@ -32,7 +32,7 @@ function summarizeConnection(
   item: CatalogItem,
   installed: IntegrationPlatformRow[],
   githubInstallations: GithubInstallation[],
-): { text: string; attention: boolean } | null {
+): { text: string; attention: boolean; limitReached?: boolean } | null {
   if (installed.length === 0) return null
   const needing = installed.filter((row) => row.attention)
 
@@ -45,7 +45,7 @@ function summarizeConnection(
             total: installed.length,
           })
 
-    return { text, attention: true }
+    return { text, attention: true, limitReached: needing.every((row) => row.limitReached) }
   }
   if (item.key === 'github') {
     const github = visibleGithubInstallations(

@@ -6,7 +6,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { runClaudeCodePreviewPrompt } from './agent-chat-runtime'
-import { agentHostAway } from './openab-acp-connect'
+import { agentHostAway, OpenAbConnectError } from './openab-acp-connect'
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import { classifyPreviewInterruption } from './preview-transcript'
 import { RETRACTED_NOTICE } from './retracted-notice'
@@ -210,6 +210,26 @@ test.each(refusals)(
     expect(prompted).toContain(RETRACTED_NOTICE)
   },
 )
+
+const unsent = new OpenAbConnectError('connection closed')
+
+test('the resend of a turn whose prompt was never sent still carries a lost history', async () => {
+  alive = false
+  promptError = unsent
+  await expect(runFresh()).rejects.toBe(unsent)
+  promptError = undefined
+  expect(await runFresh()).toEqual({ stopReason: 'end_turn' })
+  expect(prompted).toContain('your background work is gone')
+})
+
+test('the resend of a turn whose prompt was never sent still drops a taken-back message', async () => {
+  retracted = true
+  promptError = unsent
+  await expect(run()).rejects.toBe(unsent)
+  promptError = undefined
+  expect(await run()).toEqual({ stopReason: 'end_turn' })
+  expect(prompted).toContain(RETRACTED_NOTICE)
+})
 
 test.each(refusals)(
   'a refused turn is still sent again when its give-back write fails: %s',

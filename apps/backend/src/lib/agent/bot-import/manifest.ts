@@ -9,12 +9,15 @@ export const BUNDLE_LIMITS = {
   ratio: 100,
 } as const
 
+/** What one Bot may carry. Its instructions and prompts are counted with file paths filled in. */
+export const BOT_LIMITS = { instructionChars: 8000 } as const
+
 const key = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(64)
 const name = z.string().trim().min(1).max(120)
-const instruction = z.string().max(8000)
+const instruction = z.string().max(BOT_LIMITS.instructionChars)
 const memory = z.string().trim().min(1).max(500)
 
 export function bundlePath(path: string): boolean {

@@ -45,4 +45,6 @@
     <string name="article_error_title">無法載入這個頁面</string>
     <string name="article_open_browser">在瀏覽器中開啟</string>
     <string name="home_toolbar_account_new">有新內容</string>
+    <string name="attachment_ref_image">圖片 %1$d</string>
+    <string name="attachment_ref_video">影片 %1$d</string>
 </resources>

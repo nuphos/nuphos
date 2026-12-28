@@ -26,8 +26,16 @@ class RuntimeQuotaTest {
     private fun exhausted(used: Double) = RuntimeQuota.Window(label = "5-hour", usedPercent = used).isExhausted
 
     @Test fun usedUpOnlyAtHundredLikeDesktop() {
-        assertFalse("99.5% used still has a little left", exhausted(99.5))
+        assertFalse("95% used is red, not spent", exhausted(95.0))
+        assertFalse("99.9% used still has a little left", exhausted(99.9))
         assertTrue("100% used is the limit", exhausted(100.0))
+    }
+
+    @Test fun warnsFromEightyAndDangerFromNinetyFive() {
+        assertEquals(
+            listOf(UsageLevel.Ok, UsageLevel.Warning, UsageLevel.Warning, UsageLevel.Danger, UsageLevel.Danger, UsageLevel.Danger),
+            listOf(79.9, 80.0, 94.9, 95.0, 99.9, 100.0).map(UsageLevel::of),
+        )
     }
 
     private fun window(label: String, used: Double) = buildJsonObject { put("label", label); put("usedPercent", used) }

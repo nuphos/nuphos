@@ -46,6 +46,12 @@ const MODEL_PRICES: [key: string, price: ModelPrice][] = [
   ['gpt-6.1-terra', { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25 }],
   ['gpt-6-astra', { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }],
   ['gpt-6-luna', { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 }],
+  // Gemini API Standard tier, read 2026-12-28 from https://ai.google.dev/gemini-api/docs/pricing
+  // No separate cache-write rate is listed (implicit caching only), so writes pay the input rate.
+  // The page announces cache writes at 1.25x input from 2027-01-12.
+  ['gemini-4-carbon', { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 4 }],
+  ['gemini-4-neon', { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 3 }],
+  ['gemini-4-hydrogen', { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 1.5 }],
 ]
 
 function priceForModel(modelId: string): ModelPrice | undefined {

@@ -175,7 +175,9 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
   })
   assert.equal(failEvent.defaultPrevented, true)
   assert.ok(
-    container.textContent?.includes("Sign-in didn't finish. Try again."),
+    container.textContent?.includes(
+      "Sign-in didn't finish: Access was denied on the sign-in page.",
+    ),
     container.textContent,
   )
 
