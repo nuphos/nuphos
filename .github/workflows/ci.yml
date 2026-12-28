@@ -784,15 +784,15 @@ jobs:
   # the same command a contributor runs. It runs on pull requests and on main after
   # a merge; the merge queue skips it (see `if`).
   e2e:
-    # The five chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
+    # The chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
     # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
     # steps (scripts/e2e/affected.ts).
-    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
+    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part == 'bots2' && ' (Bot chats 2)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        part: ['1', '1b', bots, '2', '2b', standalone]
+        part: ['1', '1b', bots, bots2, '2', '2b', standalone]
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
     # condition says otherwise. In the merge queue the shards a group reaches are required
@@ -801,15 +801,14 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share three lanes per part, at most 18 machines (#4152).
+    # Trusted pull request runs share three lanes per part, at most 21 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
       group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
-    # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
-    # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
-    # openab source misses that cache until it lands on main, and compiling openab adds about 6 minutes.
+    # With openab from the cache, a shard takes about 12 to 22 minutes. A change to prepare.mjs or
+    # the openab source misses that cache until it lands on main, and compiling openab adds about 6.
     timeout-minutes: 50
     permissions:
       contents: read
