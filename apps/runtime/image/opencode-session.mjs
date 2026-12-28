@@ -12,8 +12,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -104,8 +105,17 @@ const asking = (rule) => {
   return Object.fromEntries(Object.entries(rule).map(([key, action]) => [key, asking(action)]))
 }
 
-// A `*` rule that lets a tool run or ask.
-const opensEverything = ([key, rule]) => key === '*' && rule !== 'deny' && rule?.['*'] !== 'deny'
+// `*`, or a run of them: every tool.
+const EVERYTHING = /^\*+$/
+
+// A rule for every tool that lets it run or ask.
+const opensEverything = ([key, rule]) =>
+  EVERYTHING.test(key) && rule !== 'deny' && rule?.['*'] !== 'deny'
+
+// Whether a key can name a tool of the server, by its start or by a wildcard that fits it.
+const reaches = (key, prefix) =>
+  !EVERYTHING.test(key) &&
+  (key.startsWith(prefix) || (/[*?]/.test(key) && prefix.startsWith(key.split(/[*?]/)[0])))
 
 // The same pattern to OpenCode, as a key of its own, so it is read where this layer puts it.
 const again = ([key, rule]) => [`${key} *`, rule]
@@ -118,10 +128,8 @@ const again = ([key, rule]) => [`${key} *`, rule]
  * rule read before the person's, so it is told again to deny the servers' tools.
  */
 function afterServerAsks(config, permission, prefixes, theirs) {
-  const named = ([key, rule]) => [
-    key,
-    prefixes.some((prefix) => key.startsWith(prefix)) ? asking(rule) : rule,
-  ]
+  const serves = (key) => prefixes.some((prefix) => reaches(key, prefix))
+  const named = ([key, rule]) => [key, serves(key) ? asking(rule) : rule]
   // What OpenCode merges from their config and `permission`: a key keeps its first place.
   const merged = { ...theirs.permission }
   for (const [key, rule] of Object.entries(permission))
@@ -135,10 +143,10 @@ function afterServerAsks(config, permission, prefixes, theirs) {
     ...config,
     permission: { ...permission, ...Object.fromEntries(rest.map(again)) },
   }
-  if ('*' in merged) return content
   const own = Object.entries(theirs.agent?.explore?.permission ?? {}).map(named)
-  const denied = prefixes.map((prefix) => [`${prefix}*`, 'deny'])
-  const global = rest.filter(([key]) => prefixes.some((prefix) => key.startsWith(prefix)))
+  // A `*` of theirs already decides for `explore`, as it does without any server.
+  const denied = '*' in merged ? [] : prefixes.map((prefix) => [`${prefix}*`, 'deny'])
+  const global = rest.filter(([key]) => serves(key))
   // Theirs for `explore` come last: a later rule of the same pattern takes its place.
   const told = {}
   for (const [key, rule] of [...denied, ...global, ...own]) {
@@ -171,18 +179,25 @@ const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () =>
  * loads no plugin: a project's plugin does not run for this, and can leave the command hanging.
  */
 export async function openCodeConfig(executable, env, cwd) {
+  // The command can exit while OpenCode is still installing plugin packages and leave the locks
+  // in its state folder, which the session would then wait for. Each read gets its own folder.
   const read = async (...args) => {
-    const launch = cmdShell(executable, ['debug', ...args, '--pure'])
-    const { stdout } = await promisify(execFile)(launch.file, launch.args, {
-      cwd,
-      env,
-      shell: launch.shell,
-      timeout: 20_000,
-      killSignal: 'SIGKILL',
-      maxBuffer: 16 * 1024 * 1024,
-      windowsHide: true,
-    })
-    return JSON.parse(stdout)
+    const state = await mkdtemp(join(tmpdir(), 'nuphos-opencode-state-'))
+    try {
+      const launch = cmdShell(executable, ['debug', ...args, '--pure'])
+      const { stdout } = await promisify(execFile)(launch.file, launch.args, {
+        cwd,
+        env: { ...env, XDG_STATE_HOME: state },
+        shell: launch.shell,
+        timeout: 20_000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 16 * 1024 * 1024,
+        windowsHide: true,
+      })
+      return JSON.parse(stdout)
+    } finally {
+      await rm(state, { recursive: true, force: true }).catch(() => {})
+    }
   }
   try {
     const config = await read('config')
