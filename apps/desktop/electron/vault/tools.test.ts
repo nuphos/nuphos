@@ -125,23 +125,6 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.deepEqual(read, { channelId: 'channel-1' })
 })
 
-test('a provider key is redacted from messaging text before it is sealed', async () => {
-  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-2', parentId: 'parent-1' })
-  const { url } = meta!['dev.openab/mcpServers'][1]
-  const key = `ghp_${'x9Y2'.repeat(9)}` // Made up.
-
-  reached.length = 0
-  await call(url, 'send_message_to_thread', { threadId: 'other', prompt: `use ${key}` })
-  await call(url, 'channel_post', { channelId: 'channel-1', text: `use ${key}` })
-  await call(url, 'report_task', { report_id: 'r', status: 'ready', summary: `use ${key}` })
-  const [thread, post, report] = reached.map(({ body }) => body.params.arguments)
-
-  assert.deepEqual(
-    [open(thread.prompt, 'other'), open(post.text, 'channel-1'), open(report.summary, 'parent-1')],
-    Array(3).fill('use [REDACTED:github-token]'),
-  )
-})
-
 test('a chat read by an encrypted turn’s agent answers with that chat’s posts opened', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url

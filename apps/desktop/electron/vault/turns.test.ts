@@ -64,11 +64,6 @@ const chunk = (text: string, sessionUpdate = 'agent_message_chunk', sessionId = 
   method: 'session/update',
   params: { sessionId, update: { sessionUpdate, content: { type: 'text', text } } },
 })
-const named = (text: string, messageId: string) => {
-  const { params, ...frame } = chunk(text)
-
-  return { ...frame, params: { ...params, update: { ...params.update, messageId } } }
-}
 const update = (frame: unknown) =>
   (frame as { params: { update: { content: { text: string }; title?: string } } }).params.update
 /** The text of the reply frame at `index`, opened. */
@@ -174,10 +169,7 @@ test('what a tool answered leaves sealed for the conversation, in the shape it c
       ...answer,
       rawOutput: {
         ...rawOutput,
-        structuredContent: {
-          ...page,
-          messages: [{ ...message, text: 'on Friday [REDACTED:jwt]' }],
-        },
+        structuredContent: { ...page, messages: [{ ...message, text: 'on Friday [redacted]' }] },
       },
       _meta: { claudeCode },
     }),
@@ -276,7 +268,7 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 0), 'token ', 'an unfinished token is held back')
   reply(chunk(`${JWT.slice(30)} and nuphos-runtime-skills-v1.abc`))
   socket.close()
-  assert.equal(opened(out, 1) + opened(out, 2), '[REDACTED:jwt] and [REDACTED:nuphos-token]')
+  assert.equal(opened(out, 1), '[redacted] and [redacted]')
 })
 
 test('chunks of another shape or session are not merged', async () => {
@@ -316,6 +308,46 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
   assert.equal(texts[0], steer)
   assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
   assert.equal(open(texts[1] ?? ''), 'never steered')
+})
+
+test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {
+  const { out, reply, ask } = setup()
+  const codex = { server: 'nuphos-tools', tool: 'channel_post', arguments: {} }
+  const antigravity = { ServerName: 'nuphos-tools', ToolName: 'channel_post', Arguments: {} }
+  const calls = [
+    { title: 'mcp.nuphos-tools.channel_post', rawInput: codex },
+    { title: 'MCP Tool channel_post', rawInput: antigravity },
+    { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
+    { title: 'MCP Tool for the launch plan', rawInput: antigravity },
+    { title: 'mcp.launch.plan' },
+    // A name that is not text is no name, and does not stop the computer.
+    { title: 'mcp.undefined.undefined' },
+    { title: 'MCP Tool undefined', rawInput: {} },
+    { title: 'MCP Tool a', rawInput: { ToolName: ['a'] } },
+    { title: 'mcp.a.b', rawInput: { server: { toString: 1, valueOf: 1 }, tool: 'b' } },
+  ]
+  const titles = [
+    'mcp.nuphos-tools.channel_post',
+    'MCP Tool channel_post',
+    ...Array(7).fill('other'),
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply({
+      method: 'session/update',
+      params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } },
+    })
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  const named = out as { params: { update?: { title: string }; toolCall?: { title: string } } }[]
+
+  assert.deepEqual(
+    named.map(({ params }) => (params.update ?? params.toolCall)?.title),
+    titles.flatMap((title) => [title, title]),
+  )
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -391,132 +423,4 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
   assert.deepEqual(asked?.result, scrubbed)
   assert.deepEqual(unbound?.result, state, 'another session’s state passes through')
   assert.deepEqual(raw?.result, { tools: { t: scrubbed.tools[0] } })
-})
-
-// Made up, in the shapes providers issue keys in.
-const AWS_ID = `AKIA${'Q7'.repeat(8)}`
-const OPENAI = `sk-proj-${'aB3d'.repeat(10)}`
-const GITHUB = `ghp_${'x9Y2'.repeat(9)}`
-const AWS_SECRET = 'wJ4l'.repeat(10)
-
-test('provider keys are redacted from a reply before it is sealed', async () => {
-  const { out, reply, ask } = setup()
-
-  await ask(prompt(seal('go')))
-  reply(chunk(`keys ${AWS_ID}, ${OPENAI} and ${GITHUB} end`))
-  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
-  assert.equal(
-    opened(out, 0),
-    'keys [REDACTED:aws-access-key-id], [REDACTED:openai] and [REDACTED:github-token] end',
-  )
-})
-
-test('a provider key split by a flush or by another frame is still redacted', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  const { out, reply, ask } = setup()
-  const state = (value: string) => ({
-    jsonrpc: '2.0',
-    method: 'session/update',
-    params: {
-      sessionId: 's1',
-      update: { sessionUpdate: 'runtime_state', snapshot: { state: value } },
-    },
-  })
-
-  await ask(prompt(seal('go')))
-  reply(chunk(`one ${GITHUB.slice(0, 12)}`))
-  t.mock.timers.tick(100)
-  reply(chunk(`${GITHUB.slice(12)} two ${OPENAI.slice(0, 20)}`))
-  reply(state('active'))
-  reply(chunk(`${OPENAI.slice(20)} three aws_secret_access_key=`))
-  t.mock.timers.tick(100)
-  reply(chunk(`${AWS_SECRET} four ghp_unfinished`))
-  reply(state('idle'))
-  const text = out
-    .filter((frame) => update(frame).content)
-    .map((frame) => open(update(frame).content.text))
-    .join('')
-
-  assert.equal(
-    text,
-    'one [REDACTED:github-token] two [REDACTED:openai] three ' +
-      'aws_secret_access_key=[REDACTED:aws-secret] four ghp_unfinished',
-  )
-  assert.equal(
-    (update(out.at(-1)) as { snapshot?: { state: string } }).snapshot?.state,
-    'idle',
-    'the end of a turn comes after the last of its text',
-  )
-})
-
-test('a provider key split by a thought, a message or a session is still redacted', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  const { out, reply, ask } = setup()
-  const read = (kind: string, sessionId = 's1') =>
-    out
-      .map((frame) => (frame as ReturnType<typeof chunk>).params)
-      .filter((params) => params?.sessionId === sessionId && params.update.sessionUpdate === kind)
-      .map((params) => open(params.update.content.text))
-      .join('')
-
-  await ask(prompt(seal('go')))
-  await ask(prompt(seal('go'), E2E, 2, 's2'))
-  reply(named(`one ${GITHUB.slice(0, 20)}`, 'm1'))
-  reply(chunk(`hm ${OPENAI.slice(0, 20)}`, 'agent_thought_chunk'))
-  reply(named(`${GITHUB.slice(20)} two ${GITHUB.slice(0, 20)}`, 'm1'))
-  t.mock.timers.tick(100)
-  reply(named(`${GITHUB.slice(20)} three`, 'm2'))
-  reply(chunk(`${OPENAI.slice(20)} so`, 'agent_thought_chunk'))
-  reply(named(` ${GITHUB.slice(0, 20)}`, 'm2'))
-  reply(chunk('other', 'agent_message_chunk', 's2'))
-  reply({ jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } })
-  reply(named(GITHUB.slice(20), 'm2'))
-  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
-  assert.equal(
-    read('agent_message_chunk'),
-    'one [REDACTED:github-token] two [REDACTED:github-token] three [REDACTED:github-token]',
-  )
-  assert.equal(read('agent_thought_chunk'), 'hm [REDACTED:openai] so')
-  assert.equal(read('agent_message_chunk', 's2'), 'other')
-})
-
-test('text of each message leaves in its own frame', async () => {
-  const { out, reply, ask } = setup()
-
-  await ask(prompt(seal('go')))
-  reply(named('first ', 'm1'))
-  reply(named('part', 'm1'))
-  reply(named('second', 'm2'))
-  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
-  assert.deepEqual(
-    out.slice(0, -1).map((frame) => {
-      const { messageId, content } = update(frame) as ReturnType<typeof update> & {
-        messageId?: string
-      }
-
-      return [messageId, open(content.text)]
-    }),
-    [
-      ['m1', 'first part'],
-      ['m2', 'second'],
-    ],
-  )
-})
-
-test('provider keys are redacted from what a tool answered before it is sealed', async () => {
-  const { out, reply, ask } = setup()
-
-  await ask(prompt(seal('go')))
-  reply({
-    jsonrpc: '2.0',
-    method: 'session/update',
-    params: {
-      sessionId: 's1',
-      update: { sessionUpdate: 'tool_call_update', toolCallId: 't', rawOutput: `id=${AWS_ID}` },
-    },
-  })
-  assert.equal(
-    open((update(out[0]) as unknown as { rawOutput: string }).rawOutput),
-    'id=[REDACTED:aws-access-key-id]',
-  )
 })

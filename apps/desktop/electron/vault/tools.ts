@@ -1,16 +1,13 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries has its keys redacted and is sealed for the conversation that stores it, and the
-// posts of a chat the agent reads, or what the desktop app answered a call with, are opened. A
-// messaging call it cannot seal is answered here and never sent, so its text does not leave
-// unsealed whatever the backend checks.
+// tool carries is sealed for the conversation that stores it, and the posts of a chat the agent
+// reads, or what the desktop app answered a call with, are opened. A messaging call it cannot seal
+// is answered here and never sent, so its text does not leave unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
-
-import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { openPost, openRuns, sealField } from './envelope.ts'
 import { parse, record } from './turn-frames.ts'
@@ -81,7 +78,7 @@ function sealed(
   if (typeof text !== 'string' || typeof recordId !== 'string')
     return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
   const place = { teamId: turn.teamId, kind: 'message' as const, recordId, field: 'text' }
-  const value = sealField(turn.key, turn.version, place, redactTokenShapesSync(text))
+  const value = sealField(turn.key, turn.version, place, text)
 
   const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
