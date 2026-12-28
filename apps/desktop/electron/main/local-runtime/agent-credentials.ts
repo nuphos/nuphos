@@ -1,4 +1,12 @@
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 
 import { locateAgentCli, run } from './agent-cli.ts'
@@ -53,6 +61,17 @@ const homesIn = (dir: string): string[] => {
   }
 }
 
+/**
+ * Whether a folder between `home` and `file` is a link. What it leads to is not this home's to
+ * change: the terminal's own logins, say.
+ */
+function inLinkedFolder(home: string, file: string): boolean {
+  for (let folder = path.dirname(file); folder !== '.'; folder = path.dirname(folder))
+    if (lstatSync(path.join(home, folder), { throwIfNoEntry: false })?.isSymbolicLink()) return true
+
+  return false
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -79,6 +98,23 @@ function dropJsonKeys(file: string, at: readonly string[], keys: readonly string
   renameSync(next, file)
 }
 
+/** What OpenCode's sign-in left outside its credential files: in its config and the gateway's home. */
+function dropOpenCodeSecrets(home: string): void {
+  const config = path.join('.config', 'opencode', 'opencode.json')
+  // OpenCode data in the gateway's home beside this one: no agent reads it.
+  const gatewayData = path.join('openab-home-opencode', '.local', 'share', 'opencode')
+
+  if (!inLinkedFolder(path.dirname(home), gatewayData))
+    rmSync(path.join(path.dirname(home), gatewayData), { recursive: true, force: true })
+  if (inLinkedFolder(home, config)) return
+  const file = path.join(home, config)
+
+  dropJsonKeys(file, ['provider', 'amazon-bedrock', 'options'], BEDROCK_SECRETS)
+  // The OpenRouter key a new account's free Box comes with (box-openrouter.ts in the backend),
+  // with its entry: OpenCode keeps a configured provider's model even with no key for it.
+  dropJsonKeys(file, ['provider'], ['openrouter'])
+}
+
 /**
  * Deletes every credential an agent's home holds, so it runs signed out; its settings,
  * sessions and workspace stay. Missing files are fine. Claude's Keychain entry is not a
@@ -90,7 +126,9 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
   const sessions = path.join(home, '.nuphos', 'session-homes')
   const homes = [home, ...homesIn(sessions)]
 
-  for (const at of homes) for (const file of files) rmSync(path.join(at, file), { force: true })
+  for (const at of homes)
+    for (const file of files)
+      if (!inLinkedFolder(at, file)) rmSync(path.join(at, file), { force: true })
   // The terminal's own login stays; this home just stops linking it (or, for Pi, copying its
   // API keys, and for Claude Code and Codex, taking its gateway or model provider), or the next
   // start would.
@@ -105,18 +143,7 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
   if (provider === 'codex') for (const at of homes) dropOwnerCodexProvider(at)
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
-  if (provider === 'opencode') {
-    const config = path.join(home, '.config', 'opencode', 'opencode.json')
-    // OpenCode data in the gateway's home beside this one: no agent reads it.
-    const gatewayData = path.join(home, '..', 'openab-home-opencode', '.local', 'share', 'opencode')
-
-    rmSync(gatewayData, { recursive: true, force: true })
-
-    dropJsonKeys(config, ['provider', 'amazon-bedrock', 'options'], BEDROCK_SECRETS)
-    // The OpenRouter key a new account's free Box comes with (box-openrouter.ts in the backend),
-    // with its entry: OpenCode keeps a configured provider's model even with no key for it.
-    dropJsonKeys(config, ['provider'], ['openrouter'])
-  }
+  if (provider === 'opencode') dropOpenCodeSecrets(home)
 }
 
 const OPENCODE_SIGNED_IN =
