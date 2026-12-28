@@ -180,6 +180,12 @@ deployment. See the [IAM trust model](/security/iam-trust).
   it set, OpenAI transcribes the recordings with `gpt-transcribe`, and every
   team on your server can use voice input. If you point `OPENAI_BASE_URL` at
   another server, it must accept the `gpt-transcribe` model.
+- Claude Code compacts a long conversation at about 167,000 tokens. To compact
+  less often, set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` on the backend, not on the
+  runtime. It is `200000` by default, and compaction starts about 33,000 tokens
+  below it. A higher value sends more tokens with every request, so each request
+  costs more. A value under `200000`, or one that is not a whole number, is
+  ignored, and one above the model's own context limit has no further effect.
 
 ### Connectors limited to chosen members
 
