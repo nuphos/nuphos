@@ -4677,7 +4677,7 @@
   "Skill updates": "스킬 업데이트",
   "Skills": "스킬",
   "Skills are reusable instructions that teach Nuphos how your team works. Ask Nuphos to create one, or upload skill directories under {path} to your team bucket.": "스킬은 팀의 업무 방식을 Nuphos에게 알려 주는 재사용 가능한 지침입니다. Nuphos에게 스킬 생성을 요청하거나, {path} 아래의 스킬 디렉터리를 팀 버킷에 업로드하세요.",
-  "Skills go to your personal library and files to a new folder. Nothing is replaced.": "스킬은 개인 라이브러리에, 파일은 새 폴더에 저장됩니다. 아무것도 덮어쓰지 않습니다.",
+  "Skills go to the imported Bot and files to a new folder. Nothing is replaced.": "스킬은 가져온 Bot에, 파일은 새 폴더에 저장됩니다. 아무것도 덮어쓰지 않습니다.",
   "Skills on this computer": "이 컴퓨터의 스킬",
   "Skills shared with everyone in this team": "이 팀의 모든 사람과 공유된 스킬",
   "Skip": "건너뛰기",

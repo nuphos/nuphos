@@ -4677,7 +4677,7 @@
   "Skill updates": "Actualizaciones de habilidades",
   "Skills": "Habilidades",
   "Skills are reusable instructions that teach Nuphos how your team works. Ask Nuphos to create one, or upload skill directories under {path} to your team bucket.": "Las habilidades son instrucciones reutilizables que enseñan a Nuphos cómo trabaja tu equipo. Pide a Nuphos que cree una o sube directorios de habilidades en {path} a tu bucket del equipo.",
-  "Skills go to your personal library and files to a new folder. Nothing is replaced.": "Las habilidades van a tu biblioteca personal y los archivos a una carpeta nueva. No se reemplaza nada.",
+  "Skills go to the imported Bot and files to a new folder. Nothing is replaced.": "Las habilidades van al Bot importado y los archivos a una carpeta nueva. No se reemplaza nada.",
   "Skills on this computer": "Habilidades en esta computadora",
   "Skills shared with everyone in this team": "Habilidades compartidas con todos en este equipo",
   "Skip": "Omitir",
