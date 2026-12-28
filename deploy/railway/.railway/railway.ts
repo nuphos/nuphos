@@ -88,6 +88,10 @@ export default defineRailway(() => {
       }),
       // Optional: without a key, voice input in the mobile apps is off.
       ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
+      // Optional: when Claude Code compacts, in tokens; 200000 when unset.
+      ...(optional('CLAUDE_CODE_AUTO_COMPACT_WINDOW') && {
+        CLAUDE_CODE_AUTO_COMPACT_WINDOW: required('CLAUDE_CODE_AUTO_COMPACT_WINDOW'),
+      }),
       // Optional: without any of these, remote desktops use the WebSocket stream only.
       ...(optional('WEBRTC_STUN_URLS') && { WEBRTC_STUN_URLS: required('WEBRTC_STUN_URLS') }),
       ...(optional('WEBRTC_TURN_URLS') && { WEBRTC_TURN_URLS: required('WEBRTC_TURN_URLS') }),

@@ -6,11 +6,13 @@ import { resolveDevelopmentRuntimeEndpoint } from '@/lib/claude-code-preview/gat
 
 const DEFAULT_AUTO_COMPACT_WINDOW = 200_000
 
-/** Claude Code accepts no window under 100k tokens; an unusable value keeps the default. */
+/** A server may raise the window only: a 100k one left a compacted Bot no room to work (#4116). */
 function autoCompactWindow(): number {
   const tokens = Number(optional('CLAUDE_CODE_AUTO_COMPACT_WINDOW'))
 
-  return Number.isSafeInteger(tokens) && tokens >= 100_000 ? tokens : DEFAULT_AUTO_COMPACT_WINDOW
+  return Number.isSafeInteger(tokens) && tokens > DEFAULT_AUTO_COMPACT_WINDOW
+    ? tokens
+    : DEFAULT_AUTO_COMPACT_WINDOW
 }
 
 export function claudeCodePreviewConfig(): ClaudeCodePreviewConfig {
