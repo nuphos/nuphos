@@ -18,7 +18,8 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 // conversation's approval rules (Full Access answers it without a card). So the shell
 // (`bash` in OpenCode 1.x, `shell` in 2.x), file edits, web fetches and the `nuphos-tools` and
 // `nuphos-credentials` calls always ask; a path outside the working directory already does.
-// OpenCode names an MCP tool `<server>_<tool>`. The `nuphos-tools` ones the Claude Code session
+// OpenCode names an MCP tool `<server>_<tool>`, with any other character in the server's name
+// replaced by `_`, so every server the session opens with asks too. The `nuphos-tools` ones the Claude Code session
 // runs without asking (its settings.json allowlist) run here too, and so do the computer and
 // Vault tools, which the backend asks about itself for a runtime like this one, so that each
 // call gets one card. The provider skills the backend names as unselected for this
@@ -49,7 +50,7 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
-export function openCodePermissions(env, hiddenSkills = '') {
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = []) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -59,7 +60,8 @@ export function openCodePermissions(env, hiddenSkills = '') {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  for (const [key, action] of Object.entries(RULES)) {
+  const servers = mcpServers.map((name) => [`${name.replace(/[^\w-]/g, '_')}_*`, 'ask'])
+  for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = action
   }

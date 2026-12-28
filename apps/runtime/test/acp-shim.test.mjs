@@ -287,6 +287,34 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
   })
 })
 
+test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
+  await withShim('opencode', async ({ call }) => {
+    const load = (names) =>
+      call('session/load', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        mcpServers: names.map((name) => ({
+          type: 'http',
+          name,
+          url: 'http://127.0.0.1:1',
+          headers: [],
+        })),
+      })
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load(['team crm', 'notes'])).result.seen
+    const reordered = (await load(['notes', 'team crm'])).result.seen
+    const other = (await load(['notes', 'billing'])).result.seen
+    const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
+
+    assert.equal(permission(first)['team_crm_*'], 'ask')
+    assert.equal(permission(first)['notes_*'], 'ask')
+    assert.equal(permission(other)['billing_*'], 'ask')
+    assert.equal(permission(other)['team_crm_*'], undefined)
+    assert.equal(reordered.pid, first.pid)
+    assert.notEqual(other.pid, first.pid)
+  })
+})
+
 test('opencode shares only its own data directory with the runtime home', async () => {
   await withShim('opencode', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -760,7 +788,7 @@ test('dsh keeps the Nuphos MCP servers, and passes on the error when one of them
 
 test('another agent gets no second open when an MCP server fails', async () => {
   await withShim(
-    'opencode',
+    'grok',
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       const reply = await call('session/new', {
