@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 
 import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
@@ -73,7 +72,10 @@ async function withOpenCodeServer<T>(
  * server's provider list loads in parts, so a login missing from it may still be stored. Throws
  * when no database here has a credential table, which confirms nothing.
  */
-function storedCredentials(agentHome: string): string[] {
+async function storedCredentials(agentHome: string): Promise<string[]> {
+  // Loaded here, not at the top: `nuphos agent` runs on any Node 22, and before 22.13 an import
+  // of node:sqlite would stop the whole computer runtime from starting.
+  const { DatabaseSync } = await import('node:sqlite')
   const dir = path.join(agentHome, '.local', 'share', 'opencode')
   let ids: string[] | undefined
 
@@ -119,7 +121,7 @@ export async function logoutOpenCode(
     openCodeConnected(await run(file, OPENCODE_AUTH_LIST, runtimeEnv).catch(() => ''))
 
   if ((await list()) === undefined) return undefined
-  const found = storedCredentials(agentHome)
+  const found = await storedCredentials(agentHome)
 
   if (found.length > 0 && !listOnly)
     await withOpenCodeServer(file, runtimeEnv, agentHome, async (api) => {
@@ -127,5 +129,5 @@ export async function logoutOpenCode(
         await api('DELETE', `/api/credential/${encodeURIComponent(credential)}`)
     })
 
-  return storedCredentials(agentHome).length > 0 || (await list())
+  return (await storedCredentials(agentHome)).length > 0 || (await list())
 }

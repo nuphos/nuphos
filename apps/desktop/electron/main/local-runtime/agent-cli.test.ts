@@ -551,6 +551,19 @@ test(
   },
 )
 
+// `nuphos agent` runs on any Node 22, some of which have no node:sqlite.
+test('the computer runtime loads on a Node without node:sqlite', () => {
+  assert.doesNotThrow(() =>
+    execFileSync(process.execPath, [
+      '--no-experimental-sqlite',
+      '--experimental-strip-types',
+      '--input-type=module',
+      '-e',
+      `await import('${new URL('agent-credentials.ts', import.meta.url).href}')`,
+    ]),
+  )
+})
+
 // A .cmd only runs through a shell, which splits an unquoted path at its spaces: DeepSeek
 // Harness ships dsh.cmd under "C:\Program Files", and probing it failed there (#5250).
 test('a .cmd in a directory with spaces still answers its probe', async (t) => {
