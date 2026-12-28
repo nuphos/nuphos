@@ -31,7 +31,6 @@ import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
-import { createRouter } from '@/routes/registry/router'
 
 import { assertSealedPost } from './channel-post-sealed'
 import { buildConversationOwnerMap } from './conversation-view'
@@ -49,7 +48,7 @@ import type { Context } from 'hono'
 // A channel is a conversation that runs no agent: a channel where people and
 // agents talk. Its people are the conversation's participants, managed by the
 // participants routes; this router adds the agents and the messages.
-export const channelRoutes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
+export const channelRoutes = new Hono<{ Variables: AuthVariables }>()
 
 const MAX_TITLE_LENGTH = 200
 // A chat message, not a document.
@@ -95,7 +94,7 @@ async function agentsResponse(
   return { agents: await withPresence(found, await listChannelAgents(found), viewer) }
 }
 
-channelRoutes.handle('agent.channels.create', async (c) => {
+channelRoutes.post('/channels', async (c) => {
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
   // A chat may go unnamed: each member then sees it called by the others in it.
@@ -125,14 +124,14 @@ channelRoutes.handle('agent.channels.create', async (c) => {
 })
 
 // Teammates and the Bots a chat can bring in: their public ones and all of the viewer's (#5683).
-channelRoutes.handle('agent.teamDirectory.list', async (c) => {
+channelRoutes.get('/team-directory', async (c) => {
   const teamId = await requireTeam(c)
 
   return c.json({ members: await teamDirectory(teamId, c.get('userId'), c.req.query('q') ?? '') })
 })
 
 // The Inbox's channel entries: posts that @mention the viewer, until they reply there.
-channelRoutes.handle('agent.channels.mentions.list', async (c) => {
+channelRoutes.get('/channels/mentions', async (c) => {
   const teamId = await requireTeam(c)
   const viewerId = c.get('userId')
   const mentions = await listChannelMentions(teamId, viewerId)
@@ -160,7 +159,7 @@ channelRoutes.handle('agent.channels.mentions.list', async (c) => {
   })
 })
 
-channelRoutes.handle('agent.conversations.agents.list', async (c) => {
+channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   const teamId = await requireTeam(c)
   const channel = await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId)
 
@@ -169,7 +168,7 @@ channelRoutes.handle('agent.conversations.agents.list', async (c) => {
 
 // Adding an agent is its owner's word that everyone here may talk to it, so only its
 // owner can, or anyone when its owner made it public. Approvals stay with the owner.
-channelRoutes.handle('agent.conversations.agents.create', async (c) => {
+channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
@@ -198,7 +197,7 @@ channelRoutes.handle('agent.conversations.agents.create', async (c) => {
 
 // Either side may end it: the channel's owner, or the agent's owner, even when
 // they cannot read the channel it was brought into.
-channelRoutes.handle('agent.conversations.agents.delete', async (c) => {
+channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (c) => {
   const userId = c.get('userId')
   const teamId = await requireTeam(c)
   const channelId = c.req.param('sessionId')
@@ -223,7 +222,7 @@ channelRoutes.handle('agent.conversations.agents.delete', async (c) => {
 })
 
 // A file posted here, for anyone who can read the chat.
-channelRoutes.handle('agent.conversations.attachments.get', async (c) => {
+channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) => {
   const teamId = await requireTeam(c)
   const channel = channelOrNotFound(
     await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId),
@@ -233,7 +232,7 @@ channelRoutes.handle('agent.conversations.attachments.get', async (c) => {
 })
 
 // A Bot token's read of a channel its Bot is in (`routes-channels-bot`).
-channelRoutes.handle('agent.conversations.channelMessages.list', async (c) => {
+channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
   const botSessionId = c.get('cliToken')?.botSessionId
 
   if (!botSessionId) throw new AppError(403, 'forbidden', 'Only a Bot token reads a channel here')
@@ -242,7 +241,7 @@ channelRoutes.handle('agent.conversations.channelMessages.list', async (c) => {
 })
 
 // Records the message and wakes the channel's agents; each decides whether to answer.
-channelRoutes.handle('agent.conversations.channelMessages.create', async (c) => {
+channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const token = c.get('cliToken')
