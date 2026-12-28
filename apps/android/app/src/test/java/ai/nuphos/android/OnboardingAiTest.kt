@@ -16,13 +16,13 @@ class OnboardingAiTest {
         AgentRuntime(id, provider, provider, "active", "local", signedIn = signedIn, local = RuntimeHost(device, "Box", true, provider))
 
     @Test fun listsOnlyTheProvidersThatSignInFromAPhone() {
-        assertEquals(listOf("claude-code", "codex", "grok", "codebuddy"), OnboardingAi.providers)
-        assertEquals(setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot"), OnboardingAi.hiddenOnMobile)
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "codebuddy"), OnboardingAi.providers)
+        assertEquals(setOf("hermes", "pi", "cursor", "dsh", "minimax", "copilot"), OnboardingAi.hiddenOnMobile)
         assertFalse("opencode" in OnboardingAi.providers)
     }
 
     @Test fun aHiddenProviderIsNeverAConnection() {
-        assertNull(OnboardingAi.connected(listOf(runtime("a", "hermes"), runtime("b", "antigravity")), "box"))
+        assertNull(OnboardingAi.connected(listOf(runtime("a", "hermes"), runtime("b", "cursor")), "box"))
     }
 
     @Test fun theListMarksEveryProviderSignedInOnThisBox() {
