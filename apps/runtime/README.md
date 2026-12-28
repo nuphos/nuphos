@@ -740,8 +740,8 @@ read boundary.
 (`copilot.tencent.com`) or Google / GitHub (`codebuddy.ai`). These are the `internal` and
 `external` sign-ins of CodeBuddy Code's ACP server; its iOA and enterprise domain sign-ins are not
 offered. When the CLI gives no sign-in page within 60 seconds, or refuses before it has one,
-the sign-in fails with the reason `codebuddy_no_page`, and the app says to check that the
-computer can reach the site.
+the sign-in fails with the reason `codebuddy_no_page_internal` or `codebuddy_no_page_external`,
+and the app says to check that the computer can reach that site.
 
 ### Terminal sign-in on a person's computer
 

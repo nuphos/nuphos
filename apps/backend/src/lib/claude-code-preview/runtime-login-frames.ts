@@ -20,8 +20,12 @@ const LOGIN_ERRORS = new Map<unknown, string>([
     'Hermes could not prepare its environment on this computer. Check that the computer is online, then start again.',
   ],
   [
-    'codebuddy_no_page',
-    "CodeBuddy did not give a sign-in link. Check that this runtime's computer can reach copilot.tencent.com (WeChat) or codebuddy.ai (Google / GitHub), then start again.",
+    'codebuddy_no_page_internal',
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach copilot.tencent.com, then try again.",
+  ],
+  [
+    'codebuddy_no_page_external',
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach codebuddy.ai, then try again.",
   ],
 ])
 

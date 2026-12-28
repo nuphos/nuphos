@@ -184,16 +184,18 @@ test('a sign-in that ran out of time says so, and a plain failure keeps the gene
   )
 })
 
-test('a CodeBuddy sign-in that never got a page points at the network, not at an approval', () => {
+test('a CodeBuddy sign-in that never got a page names the site of the chosen sign-in', () => {
   const messages: string[] = []
   const read = loginFrameReader(
     (frame) => frame.type === 'error' && messages.push(frame.message),
     'CodeBuddy advice.',
   )
 
-  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page' })}\n`)
+  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page_internal' })}\n`)
+  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page_external' })}\n`)
   expect(messages).toEqual([
-    "CodeBuddy did not give a sign-in link. Check that this runtime's computer can reach copilot.tencent.com (WeChat) or codebuddy.ai (Google / GitHub), then start again.",
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach copilot.tencent.com, then try again.",
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach codebuddy.ai, then try again.",
   ])
 })
 

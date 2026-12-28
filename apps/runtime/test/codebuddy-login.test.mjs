@@ -148,20 +148,24 @@ setInterval(() => {}, 1000)
   }
 })
 
-for (const page of ['silent', 'refused'])
-  test(`a CLI that is ${page} before there is a page says so, not that approval is missing`, async () => {
+for (const [page, method] of [
+  ['silent', 'external'],
+  ['refused', 'external'],
+  ['refused', 'internal'],
+])
+  test(`${method}: a CLI that is ${page} before there is a page says so, not that approval is missing`, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nuphos-codebuddy-login-'))
     try {
       const frames = []
       await assert.rejects(
         runCodeBuddyLogin({
-          lines: answers('external'),
+          lines: answers(method),
           executable: await fakeCli(dir, { page }),
           home: dir,
           emit: (f) => frames.push(f),
           pageTimeout: page === 'silent' ? 2_000 : undefined,
         }),
-        { reason: 'codebuddy_no_page' },
+        { reason: `codebuddy_no_page_${method}` },
       )
       assert.deepEqual(frames, [CHOOSE])
     } finally {
@@ -189,7 +193,7 @@ test('run as the login command, it takes the answer on stdin and ends with stdin
   try {
     for (const [page, last, code] of [
       ['sent', { type: 'authenticated' }, 0],
-      ['refused', { type: 'error', reason: 'codebuddy_no_page' }, 1],
+      ['refused', { type: 'error', reason: 'codebuddy_no_page_external' }, 1],
     ]) {
       const child = spawn(process.execPath, [SCRIPT], {
         env: {

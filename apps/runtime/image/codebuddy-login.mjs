@@ -128,8 +128,9 @@ export async function runCodeBuddyLogin({
   clearTimeout(waiting)
   stop()
   // Refused or silent before there was a page: the CLI could not reach the site it asks.
+  // The reason names the choice, so the app can name the site to check.
   if (!ok && asked && !announced && !signal?.aborted)
-    throw new LoginError('CodeBuddy sent no sign-in page', 'codebuddy_no_page')
+    throw new LoginError('CodeBuddy sent no sign-in page', `codebuddy_no_page_${methodId}`)
   const credential = await stat(codebuddyAuthFile(home)).catch(() => null)
 
   if (!ok || !credential?.isFile() || credential.size === 0)
