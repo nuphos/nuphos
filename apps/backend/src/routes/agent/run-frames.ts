@@ -12,16 +12,13 @@ import {
   AGENT_TURN_PAUSED_EVENT,
 } from './constants'
 import { agentStreamErrorFrame } from './errors'
-<<<<<<< HEAD
+import { releaseLiveToolOutputFrames, trackLiveToolOutputFrame } from './run-frame-terminal-output'
 import {
   agentRunFrameType,
   classifyRunOutcome,
   recordAgentRunFinished,
   recordAgentRunPhase,
 } from './run-metrics'
-=======
-import { releaseLiveToolOutputFrames, trackLiveToolOutputFrame } from './run-frame-terminal-output'
->>>>>>> upstream/main
 import { listInFlightAgentRuns, scheduleAgentRunCleanup } from './run-registry'
 import { traceAgentChatEvent, traceAgentChatRefusal } from './trace'
 
