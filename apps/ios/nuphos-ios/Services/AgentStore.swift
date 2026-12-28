@@ -1043,8 +1043,7 @@ final class AgentStore {
             phase = .loaded
             settleChats()
             if search.isEmpty {
-                // Rows opened with a team key are not written to disk.
-                let keeps = !TeamKeys.shared.encrypts(team.id)
+                let keeps = LaunchCache.keeps(team.id, token: token)
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: keeps ? rows : [], accountKey: LaunchCache.accountKey(token),
                     channels: keeps && channelsLoaded ? channels : nil, bots: keeps && channelsLoaded ? bots : nil,

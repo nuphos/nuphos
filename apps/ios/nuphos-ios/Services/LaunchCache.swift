@@ -57,7 +57,16 @@ enum LaunchCache {
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 
-    static func storeChat(_ data: Data, as name: String, token: String) {
+    static func storeChat(_ data: Data, as name: String, team: String, token: String) {
+        if keeps(team, token: token) { store(data, as: name, token: token) }
+    }
+
+    /// A model picked in a chat but not used yet.
+    static func storePick(_ data: Data, for sessionId: String, token: String) {
+        store(data, as: "\(sessionId).model", token: token)
+    }
+
+    private static func store(_ data: Data, as name: String, token: String) {
         guard let url = chatURL(name, token: token) else { return }
         save(data, to: url)
         let keys: Set<URLResourceKey> = [.contentModificationDateKey]
@@ -72,13 +81,22 @@ enum LaunchCache {
     /// A chat keeps its read and, for a group chat, its agents: about twenty chats.
     static let chatLimit = 40
 
-    /// Keeps this account's chats only while every team they may be from is still in `teams`, the ones whose
-    /// chats may be kept. A file does not name its team, so otherwise all of them go, and the home lists too.
+    /// Whether this team is one `settle` was last given.
+    static func keeps(_ team: String, token: String) -> Bool {
+        !TeamKeys.shared.encrypts(team) && settled(token)?.contains(team) == true
+    }
+
+    private static func settled(_ token: String) -> Set<String>? {
+        guard let url = teamsURL(token), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Set<String>.self, from: data)
+    }
+
+    /// Chats are kept for these teams from now on. When one kept until now is not among them, this account's
+    /// chats and home lists are deleted and read again: a file does not name its team.
     static func settle(_ teams: Set<String>, token: String) {
-        guard let directory else { return }
+        guard let directory, let known = teamsURL(token) else { return }
         let account = accountKey(token).prefix(16)
-        let known = directory.appending(path: "\(account).teams")
-        let before = (try? Data(contentsOf: known)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) }
+        let before = settled(token)
         guard before != teams else { return }
         if before?.isSubset(of: teams) != true {
             let chats = directory.appending(path: "chats")
@@ -99,6 +117,10 @@ enum LaunchCache {
     private static func save(_ data: Data, to url: URL) {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private static func teamsURL(_ token: String) -> URL? {
+        directory?.appending(path: "\(accountKey(token).prefix(16)).teams")
     }
 
     private static func chatURL(_ name: String, token: String) -> URL? {

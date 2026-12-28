@@ -65,7 +65,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
 
 private let teamA = #"{"id":"team-a","name":"Team A"}"#
 private let teamB = #"{"id":"team-b","name":"Team B"}"#
-private let teamAEncrypted = #"{"id":"team-a","name":"Team A","encryption":{"state":"enabling"}}"#
+private let teamAChanged = #"{"id":"team-a","name":"Team A","encryption":{"state":"enabling"}}"#
 private let keptChat = Data(#"{"messages":[]}"#.utf8)
 
 /// A fresh account key per store, so no launch cache or remembered team picks for it:
@@ -76,7 +76,7 @@ private func makeStore() async -> AgentStore {
     let store = AgentStore(token: "token-\(UUID().uuidString)", loadsHistory: true)
     await store.loadTeams()
     check(store.selectedTeam?.id == "team-a", "The store did not open on team A")
-    LaunchCache.storeChat(keptChat, as: "chat-1", token: store.token)
+    LaunchCache.storeChat(keptChat, as: "chat-1", team: "team-a", token: store.token)
     store.startPolling()
     return store
 }
@@ -117,9 +117,18 @@ enum RemovedTeamTests {
                   "A refusal from a listed team read the teams \(Backend.snapshot().teamReads - start.teamReads) times in 8 s")
             check(LaunchCache.hasChat("chat-1", token: store.token), "The kept chats went while every team was still listed")
 
-            Backend.set(teams: [teamAEncrypted, teamB], refused: false)
+            Backend.set(teams: [teamAChanged, teamB], refused: false)
             await store.loadTeams()
             check(!LaunchCache.hasChat("chat-1", token: store.token), "The kept chats stayed after the team list changed")
+
+            // A new launch reads a chat before the teams, and knows only what is on the device.
+            TeamKeys.shared.identityReset()
+            let next = AgentStore(token: store.token, loadsHistory: false)
+            LaunchCache.storeChat(keptChat, as: "chat-1", team: "team-a", token: store.token)
+            LaunchCache.storeChat(keptChat, as: "chat-2", team: "team-b", token: store.token)
+            await next.loadTeams()
+            check(!LaunchCache.hasChat("chat-1", token: store.token), "A chat read before the team list stayed after it")
+            check(LaunchCache.hasChat("chat-2", token: store.token), "The same team list dropped a kept chat")
         }
         print("Removed team passed")
     }
