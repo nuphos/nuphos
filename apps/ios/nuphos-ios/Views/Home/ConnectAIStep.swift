@@ -128,7 +128,7 @@ struct ConnectAIStep: View {
             // As Desktop's connect rows: a clear state, and the action only for what is not connected yet.
             if connectedProviders.contains(provider) {
                 Label { Text("Connected").font(.footnote.weight(.medium)) } icon: { LucideIcon("circle-check") }
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.success)
                     .accessibilityIdentifier("connect-ai.\(provider.rawValue).connected")
             } else {
                 Text("Connect").font(.footnote.weight(.semibold))
