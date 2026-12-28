@@ -426,7 +426,8 @@ class HomeChromeParityFixtureDeviceTest {
             fun towardsAvatar(distance: Float) = (distance * compose.density.density * diagonal).let {
                 pixels[(dot.center.x - account.left - it).toInt(), (dot.center.y - account.top + it).toInt()].toArgb()
             }
-            val button = pixels[pixels.width / 2, (compose.density.density * 5).toInt()].toArgb()
+            // Between the 1dp rim and the avatar, whatever its size.
+            val button = pixels[pixels.width / 2, (compose.density.density * 2.5f).toInt()].toArgb()
             assertTrue("The dot differs from the button", towardsAvatar(0f) != button)
             assertEquals("The button does not clip the dot", towardsAvatar(0f), towardsAvatar(-4.8f))
             assertEquals("The button shows through the gap", button, towardsAvatar(6.35f))
