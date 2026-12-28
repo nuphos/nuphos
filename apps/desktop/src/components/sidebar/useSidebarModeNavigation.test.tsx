@@ -455,11 +455,11 @@ test('an unlisted chat waits for its kind, and a page chosen by hand then holds'
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
   const getConversation = api.agentGetConversation
-  const answers = new Map<string, (kind?: string) => void>()
+  const answers = new Map<string, (detail: object) => void>()
 
   api.agentGetConversation = ((sessionId: string) =>
     new Promise((resolve) => {
-      answers.set(sessionId, (kind) => resolve({ sessionId, kind } as never))
+      answers.set(sessionId, (detail) => resolve({ sessionId, ...detail } as never))
     })) as typeof getConversation
   const pages: SidebarPage[] = []
   const onPage = (page: SidebarPage) => pages.push(page)
@@ -479,27 +479,32 @@ test('an unlisted chat waits for its kind, and a page chosen by hand then holds'
   }
   const render = (id: string, listed?: object[]) =>
     act(() => root.render(createElement(Probe, { id, listed })))
-  const answer = (id: string, kind?: string) => act(async () => answers.get(id)!(kind))
+  const answer = (id: string, detail: object = {}) => act(async () => answers.get(id)!(detail))
 
   try {
     await render('unlisted-bot-chat')
     assert.deepEqual(pages, [])
-    await answer('unlisted-bot-chat', 'channel')
+    await answer('unlisted-bot-chat', { kind: 'channel' })
     assert.deepEqual(pages, [0])
 
     // A page chosen by hand while the kind is unknown holds once it resolves.
     await render('chosen-bot-chat')
     await act(() => change!(2))
-    await answer('chosen-bot-chat', 'channel')
+    await answer('chosen-bot-chat', { kind: 'channel' })
     assert.deepEqual(pages, [0, 2])
 
     await render('unlisted-task')
     await answer('unlisted-task')
     assert.deepEqual(pages, [0, 2, 1])
 
+    // A Bot's own session is known by its face.
+    await render('archived-bot-session')
+    await answer('archived-bot-session', { avatar: 'bot' })
+    assert.deepEqual(pages, [0, 2, 1, 0])
+
     // A chat the listing has needs no lookup.
     await render('listed-channel', [{ sessionId: 'listed-channel', kind: 'channel' }])
-    assert.deepEqual(pages, [0, 2, 1, 0])
+    assert.deepEqual(pages, [0, 2, 1, 0, 0])
     assert.equal(answers.has('listed-channel'), false)
   } finally {
     api.agentGetConversation = getConversation
