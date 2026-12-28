@@ -6,8 +6,26 @@ import * as inject from '@/lib/agent/skill-store/inject'
 import * as skillsS3 from '@/lib/agent/skill-store/skills-s3'
 import { mintRuntimeSkillsToken } from '@/lib/claude-code-preview/runtime-skills-token'
 import { errorHandler } from '@/lib/errors'
+import { useDb } from '@/lib/test/doubles/db'
 
 import { claudeCodeRuntimeSkills } from './claude-code-runtime-skills'
+
+import type * as dbActual from '@/lib/db'
+
+const alice = '64f1a2b3c4d5e6f7a8b9c0d2'
+const bob = '64f1a2b3c4d5e6f7a8b9c0d3'
+let conversations: Record<string, unknown>[] = []
+
+useDb({
+  db: (() => ({
+    collection: () => ({
+      findOne: async ({ sessionId, userId, teamId }: Record<string, unknown>) =>
+        conversations.find(
+          (doc) => doc.sessionId === sessionId && doc.userId === userId && doc.teamId === teamId,
+        ) ?? null,
+    }),
+  })) as unknown as typeof dbActual.db,
+})
 
 const app = new Hono()
 
@@ -119,9 +137,15 @@ describe('Claude runtime skills route', () => {
     }
   })
 
-  test("a Bot's own skills load where the lookup says, and win over a personal one", async () => {
+  test("a Bot's own skills load in its conversation and its own Tasks, and win over a personal one", async () => {
     const teamId = `team-bot-${String(Date.now())}`
-    const [alice, bob] = ['64f1a2b3c4d5e6f7a8b9c0d2', '64f1a2b3c4d5e6f7a8b9c0d3'] as const
+
+    conversations = [
+      { sessionId: 'bot-1', userId: alice, teamId, avatar: '' },
+      { sessionId: 'task-1', userId: alice, teamId, parentSessionId: 'bot-1' },
+      { sessionId: 'subtask-1', userId: alice, teamId, parentSessionId: 'task-1' },
+      { sessionId: 'plain', userId: alice, teamId },
+    ]
     const home = (user: string) => `teams/${teamId}/users/${user}/`
     const keys = [
       `${home(alice)}skills/own/SKILL.md`,
@@ -138,9 +162,8 @@ describe('Claude runtime skills route', () => {
         ),
       getObjectBody: (key: string) => Promise.resolve(Buffer.from(key)),
     } as unknown as skillsS3.SkillsS3Client
-    const lookup = spyOn(db, 'botWithSkillsFor').mockImplementation((id, user) =>
-      Promise.resolve(user === alice && ['bot-1', 'task-1'].includes(id) ? 'bot-1' : null),
-    )
+    // Watched, not replaced: the route asks the real lookup.
+    const lookup = spyOn(db, 'botWithSkillsFor')
     const spies = [
       spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
       spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
@@ -163,6 +186,7 @@ describe('Claude runtime skills route', () => {
     try {
       expect(await filesFor(alice, 'bot-1')).toEqual(withBot)
       expect(await filesFor(alice, 'task-1')).toEqual(withBot)
+      expect(await filesFor(alice, 'subtask-1')).toEqual(personal)
       expect(await filesFor(alice, 'plain')).toEqual(personal)
       expect(await filesFor(bob, 'bot-1')).toEqual([])
       // A Bot or conversation named in the request changes nothing.

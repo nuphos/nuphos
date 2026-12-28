@@ -126,10 +126,10 @@ export async function personalSkillBundle(
   const personal = await scopeBundle(personalSkillsScope(teamId, userId))
 
   if (!botSessionId) return personal
-  const own = await scopeBundle(botSkillsScope(teamId, userId, botSessionId))
+  const own = await botSkillBundle(teamId, userId, botSessionId)
 
   // Most Bots have no skills of their own, and then hold the personal bundle as it is.
-  if (own.revision === revisionOf([])) return personal
+  if (!own) return personal
   const read = async () => {
     const [mine, its] = [await personal.read(), await own.read()]
     const skillOf = (file: NativeSkillFile) => file.path.split('/', 1)[0]
@@ -143,6 +143,17 @@ export async function personalSkillBundle(
   }
 
   return { revision: both(personal.revision, own.revision), read }
+}
+
+/** The skills that belong to `botSessionId`, or null when it has none. */
+export async function botSkillBundle(
+  teamId: string,
+  userId: string,
+  botSessionId: string,
+): Promise<SkillBundle | null> {
+  const own = await scopeBundle(botSkillsScope(teamId, userId, botSessionId))
+
+  return own.revision === revisionOf([]) ? null : own
 }
 
 const both = (personal: string, own: string) =>
