@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/errors'
 import { pruneAvatars } from '@/lib/identity/avatar-upload'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { cutTitle, isSealedTitle } from '@/lib/identity/encryption'
 import { shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
@@ -36,13 +36,23 @@ export async function updateConversationTitle(
 ): Promise<boolean> {
   const next = title.trim()
 
-  if (!next || (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)) return false
+  if (!next || (!isSealedTitle(next) && !(await teamCapabilities(teamId)).serverTitles))
+    return false
   const result = await agentConversations().updateOne(
     { sessionId, userId, titleManuallySet: { $ne: true } },
     { $set: { title: await shownTitle(next) } },
   )
 
   return result.matchedCount > 0
+}
+
+async function assertTitleSealed(teamId: string | undefined, title: string) {
+  if (!isSealedTitle(title) && !(await teamCapabilities(teamId)).serverTitles)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      "Titles in an end-to-end encrypted team are encrypted on members' devices",
+    )
 }
 
 // A manual title wins over an already-running background title generator.
@@ -54,19 +64,14 @@ export async function renameConversation(
 ): Promise<boolean> {
   const next = title.trim()
 
-  if (!next || next.length > 120) return false
-  if (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)
-    throw new AppError(
-      409,
-      'team_end_to_end_encrypted',
-      "Titles in an end-to-end encrypted team are encrypted on members' devices",
-    )
+  if (!next || cutTitle(next, 120) !== next) return false
+  await assertTitleSealed(teamId, next)
   const chat = await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId))
   // A Bot's chat is called by its Bot, so renaming the chat renames the Bot.
   const target = (chat && isBotChat(chat) && chat.agentSessionIds?.[0]) || sessionId
   const result = await agentConversations().updateOne(
     { ...withTeamScope({ sessionId: target, userId }, teamId), external: { $exists: false } },
-    { $set: { title: (await shownTitle(next)).slice(0, 120), titleManuallySet: true } },
+    { $set: { title: cutTitle(await shownTitle(next), 120), titleManuallySet: true } },
   )
 
   return result.matchedCount > 0
@@ -133,6 +138,7 @@ export async function updateBotSelf(
   let update = requested
 
   if (update.botOnboarding && !update.instructions?.trim()) return false
+  if (update.title !== undefined) await assertTitleSealed(teamId, update.title)
   if (update.instructions) {
     // The Bot's own rewrite must not drop the personality its owner picked (#7038).
     const current = await agentConversations().findOne(

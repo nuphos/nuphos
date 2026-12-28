@@ -62,7 +62,7 @@ import { vaultRoutes } from '@/routes/vault'
 import { webhooksRoutes } from '@/routes/webhooks'
 import { internalWellKnownRoutes, wellKnownRoutes } from '@/routes/well-known'
 
-export { websocket } from 'hono/bun'
+export { websocket } from '@/lib/websocket'
 
 configureTurnRunner(agentRoutes)
 

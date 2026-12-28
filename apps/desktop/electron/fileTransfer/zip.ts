@@ -1,5 +1,4 @@
-import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 
@@ -51,9 +50,15 @@ export async function zipEntries(entries: LocalEntry[], maxBytes: number): Promi
   // Files are opened one at a time, by us: `archive.abort()` would leave the one
   // being read open, so a refused (then deleted) file would still hold disk space.
   for (const e of entries) {
-    const stats = await stat(e.path)
+    // A file deleted since it was listed is left out, not a failed upload.
+    const file = await open(e.path).catch((err: unknown) => {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+    })
 
-    reading = createReadStream(e.path)
+    if (!file) continue
+    const stats = await file.stat()
+
+    reading = file.createReadStream()
     archive.append(reading, { name: e.relPath, stats })
     await finished(reading)
     if (size > maxBytes) throw tooLarge()

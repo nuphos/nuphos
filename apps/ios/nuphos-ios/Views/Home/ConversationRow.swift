@@ -182,11 +182,12 @@ enum ListRowMetrics {
     static let avatar: CGFloat = 45
     /// The state's column, before the avatar.
     static let gutter: CGFloat = 26
+    static let dotSize: CGFloat = 10.7
 
     /// A state in the gutter: unread, waiting, or a background task. Always plain
     /// ink; a Bot list carries no red, and the label names the state.
     static func dot() -> some View {
-        Circle().fill(Theme.unread).frame(width: 10.7, height: 10.7)
+        Circle().fill(Theme.unread).frame(width: dotSize, height: dotSize)
     }
 }
 

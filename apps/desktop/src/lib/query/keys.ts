@@ -6,6 +6,9 @@ export const queryKeys = {
   team: (teamId: string) => ['team', teamId] as const,
   /** The people and Bots a chat can bring in. Under the team, so a Bot made public refreshes it. */
   teamDirectory: (teamId: string) => [...queryKeys.team(teamId), 'directory'] as const,
+  /** The Boards pinned to a Bot's details. */
+  botPinnedBoards: (teamId: string, botId: string) =>
+    [...queryKeys.team(teamId), 'bot-pinned-boards', botId] as const,
   /** The chats teammates brought one of the viewer's Bots into without them. */
   botGuestChats: (teamId: string, botId: string) =>
     [...queryKeys.team(teamId), 'bot-guest-chats', botId] as const,

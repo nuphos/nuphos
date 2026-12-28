@@ -71,15 +71,17 @@ export function refuse(text, outOfUsage, turn) {
     ? 'The total text input size exceeds 8 MB'
     : text.includes('E2E_API_UNREACHABLE')
       ? 'API Error: Unable to connect to API (EPROTO)'
-      : text.includes('E2E_OPENCODE_UNREACHABLE')
-        ? 'Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()'
-        : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'
-          ? 'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-e2e-retired"}}'
-          : text.includes('E2E_KEY_LIMIT')
-            ? 'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00'
-            : text.includes('E2E_KEY_DISABLED')
-              ? 'The model provider refused the request: 403 Forbidden, Authorization failed'
-              : outOfUsage && 'You’ve hit your usage limit'
+      : text.includes('E2E_CODEX_ROUTING_TIMEOUT')
+        ? 'workspace routing discovery timed out'
+        : text.includes('E2E_OPENCODE_UNREACHABLE')
+          ? 'Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()'
+          : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'
+            ? 'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-e2e-retired"}}'
+            : text.includes('E2E_KEY_LIMIT')
+              ? 'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00'
+              : text.includes('E2E_KEY_DISABLED')
+                ? 'The model provider refused the request: 403 Forbidden, Authorization failed'
+                : outOfUsage && 'You’ve hit your usage limit'
 
   if (reason) throw Object.assign(new Error(`Internal error: ${reason}`), { code: -32603 })
 }

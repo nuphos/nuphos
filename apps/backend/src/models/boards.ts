@@ -30,6 +30,12 @@ export type BoardRunner = {
   updatedAt: Date
 }
 
+/** The chat artifact a Board was saved from. Saving that artifact again updates this Board. */
+export type BoardSource = {
+  sessionId: string
+  artifactId: string
+}
+
 export type Board = {
   _id: ObjectId
   teamId: string
@@ -41,6 +47,8 @@ export type Board = {
   position?: number
   /** When the board was pinned for the whole team. Absent when it is not pinned. */
   pinnedAt?: Date
+  /** Absent on Boards that were not saved from an artifact. */
+  source?: BoardSource
   items: BoardItem[]
   runners?: BoardRunner[]
   createdAt: Date
@@ -54,6 +62,10 @@ export async function ensureBoardIndexes() {
   await boards().createIndex({ teamId: 1, updatedAt: -1 })
   await boards().createIndex({ teamId: 1, folderId: 1 })
   await boards().createIndex({ 'runners.nextRunAt': 1 }, { sparse: true })
+  await boards().createIndex(
+    { teamId: 1, 'source.sessionId': 1, 'source.artifactId': 1 },
+    { partialFilterExpression: { source: { $exists: true } } },
+  )
   // Keep the owning team available to change streams when notifying readers of deletion.
   await boards().createIndex({ deletedAt: 1 }, { expireAfterSeconds: 3600 })
 }

@@ -173,3 +173,13 @@ export async function createMemoryRecord(input: {
 
   return { ok: true, memoryId: doc._id.toHexString(), existing: false }
 }
+
+/** Deletes records outright. A tombstone would refuse the same text when an import is retried. */
+export async function eraseMemoryRecords(ownerUserId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return
+  await agentMemories().deleteMany({
+    _id: { $in: ids.map((id) => new ObjectId(id)) },
+    scope: 'personal',
+    ownerUserId,
+  })
+}

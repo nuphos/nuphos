@@ -15,6 +15,7 @@ import {
   updateBotSelf,
 } from './db'
 import { getLiveTurn } from './live-turn'
+import { titleOf } from './title-schema'
 import { createCoordinationTools } from './tools-coordination'
 import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
@@ -24,7 +25,7 @@ const LIST_DESCRIPTION =
   'List the most recent conversations in this workspace (newest first), optionally filtered by a substring of their title or first message. ' +
   'Pages with cursor — pass the returned next_cursor to continue. ' +
   'Use it when the user refers to an earlier conversation — "what did we decide last time", "the chat from this morning about billing", "that cluster we set up" — to find it by title, topic or recency before asking them to repeat themselves, then read_conversation to read it. ' +
-  'Set bots to list only Bots, however long ago they were active: the way to find another Bot to message with send_message_to_thread.'
+  'Set bots to list only Bots, however long ago they were active: the way to find another Bot to message with channel_create and channel_post.'
 
 const READ_DESCRIPTION =
   "Read one conversation's transcript in compact form: one line per message (`#index role: text`), tool calls summarized as `[tool: name]`. " +
@@ -47,6 +48,7 @@ const CREATE_BOT_DESCRIPTION =
   'The Bot belongs to that person and is their 1:1 chat with it; it starts idle on their default agent, in your own permission mode. ' +
   'Pass instructions in the second person, drafted from what they asked for. Returns its session_id.'
 
+const face = z.string().regex(FACE_NAME).optional()
 const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
 const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
   error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
@@ -189,12 +191,8 @@ export function createSessionTools(
       .describe(
         'Finish initial setup only after the person confirms your ongoing responsibilities. Include complete standing instructions. Answer or withdraw remaining setup questions first.',
       ),
-    name: z.string().trim().min(1).max(120).optional().describe('Your new name, 1–120 characters.'),
-    avatar: z
-      .string()
-      .regex(FACE_NAME)
-      .optional()
-      .describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
+    name: titleOf(120).optional().describe('Your new name, 1–120 characters.'),
+    avatar: face.describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
       .describe('Your complete standing instructions, replacing the old ones. Empty clears them.'),
@@ -236,12 +234,10 @@ export function createSessionTools(
   )
 
   const createBotShape = {
-    name: z.string().trim().min(1).max(120).describe('Its name, 1–120 characters.'),
-    avatar: z
-      .string()
-      .regex(FACE_NAME)
-      .optional()
-      .describe(`Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`),
+    name: titleOf(120).describe('Its name, 1–120 characters.'),
+    avatar: face.describe(
+      `Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`,
+    ),
     instructions: botInstructions
       .optional()
       .describe('Its standing instructions, in the second person.'),

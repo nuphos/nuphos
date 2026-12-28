@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import ai.nuphos.android.model.CredentialDraft
+import ai.nuphos.android.vault.TeamKeys
 
 class AgentStore(
     private val token: String,
@@ -115,7 +116,9 @@ class AgentStore(
 
     private val refreshRequests = HistoryRefresh()
     val isRefreshing get() = refreshRequests.running
-    private var isReloading = false
+    /** A newer [reload] drops what [loadMore] has in flight, so the list has to be able to see both. */
+    var isReloading by mutableStateOf(false)
+        private set
 
     /** Work belongs to the store, rather than to the current composition. */
     fun refresh() {
@@ -325,6 +328,8 @@ class AgentStore(
     /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+            // The widget's file outlives the app and shows on the home screen.
+            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(lastMessage = null) else it }
 
     private val botPins = BotPins(
         scope = {
@@ -1111,7 +1116,8 @@ class AgentStore(
 
     /** For work that has to finish even when the page that started it is gone. */
     val workScope: CoroutineScope get() = storeScope
-    private var loadGeneration = 0
+    var loadGeneration by mutableStateOf(0)
+        private set
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
     private val sessions = mutableMapOf<SessionKey, ChatSession>()
@@ -1371,7 +1377,8 @@ class AgentStore(
         }
     }
 
-    suspend fun loadMore() = loadMore(allowDuringRefresh = false)
+    /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
+    suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam
@@ -1498,7 +1505,10 @@ class AgentStore(
         if (disposed || !hasAiAccess()) return
         val kept = savedLists?.takeIf { it.team.id == team.id }
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
-            bots ?: kept?.bots, pins ?: kept?.pins).bounded()
+            bots ?: kept?.bots, pins ?: kept?.pins).bounded().let {
+            // The rows carry opened titles and last messages, which stay in memory.
+            if (TeamKeys.encrypts(team.id)) LaunchLists.Lists(team, pins = it.pins) else it
+        }
         if (next == kept?.copy(savedAt = 0)) return
         savedLists = next
         launchLists.remember(token, next)
