@@ -967,7 +967,8 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
             encoding = false
             if data == nil { wanted = true; keyframe = true }
             lock.unlock()
-            pump()
+            // Not on VideoToolbox's callback: encoding there waits for the encode that waits for this callback to return.
+            queue.async { self.pump() }
         }
     }
 

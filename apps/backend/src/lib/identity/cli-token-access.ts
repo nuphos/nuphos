@@ -44,7 +44,14 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/teams\/?$/],
   [/^POST$/, /^\/teams\/discoverable\//],
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
+  [
+    /^(PUT|PATCH|DELETE)$/,
+    /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,
+  ],
+  // Agents reach memory through save_memory and memory_get, which a team can switch off.
+  [/./, /^\/agent\/memories(\/|$)/],
+  // Turning Instructions off is a person's choice, not an agent's.
+  [/^PUT$/, /^\/teams\/[^/]+\/instructions\/scopes(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
   // runtime's files and sign-in requests. A new write route is denied
   // until it is listed in the exception.
@@ -101,6 +108,10 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // conversation still manages its team's Slack channels through its own scoped routes.
   [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
   [/^(PUT|DELETE)$/, /^\/lark\/mappings(\/[^/]+)?\/?$/],
+  // So is connecting the team's Lark app, or removing its Slack, Lark or Discord app, which
+  // drops every channel connected through it, and turning a Discord channel on or off.
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/(slack|lark|discord)-installations\/?$/],
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/discord-installations\/channels\/[^/]+\/?$/],
   // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
   [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]

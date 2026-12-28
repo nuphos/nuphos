@@ -9,7 +9,6 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
-import { withBotDm } from './bot-dm-record'
 import {
   getConversationBySessionId,
   recordAgentEvent,
@@ -19,6 +18,7 @@ import {
 import { isChannel } from './db/channels'
 import { relatedQuestionsNote } from './db/pending-decision'
 import { entityLink } from './entity-link'
+import { refuseOtherBot } from './refuse-other-bot'
 import { prepareThread } from './thread-delegation'
 
 import type { AgentConversation } from './db'
@@ -99,9 +99,11 @@ export async function createAgentThread(
 
 export async function sendAgentThreadMessage(actor: ThreadActor, threadId: string, prompt: string) {
   const data = { ...actor, targetSessionId: threadId, messageId: randomUUID(), prompt }
-  const sent = receipt(actor, data.messageId, await startThreadTurn(data))
+  const { source, target } = await authorizeThreadDelivery(data)
 
-  return withBotDm(actor, threadId, prompt, sent)
+  await refuseOtherBot(source, target)
+
+  return receipt(actor, data.messageId, await startThreadTurn(data))
 }
 
 /** The agents the owner can run a thread on, each with its readiness and usage. */
@@ -283,7 +285,7 @@ export async function setAgentThreadArchived(
   await authorizeThreadActor(actor)
   const target = await getConversationBySessionId(threadId)
 
-  if (!target || target.userId !== actor.userId || target.teamId !== actor.teamId) {
+  if (target?.userId !== actor.userId || target.teamId !== actor.teamId || target.external) {
     throw new Error('Target must be a conversation you own in this team.')
   }
   await setConversationArchived(threadId, archived, {

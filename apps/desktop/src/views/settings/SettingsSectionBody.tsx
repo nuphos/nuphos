@@ -1,3 +1,4 @@
+import { EncryptionSection } from './EncryptionSection'
 import { GeneralSection } from './GeneralSection'
 import { InstructionsSection } from './InstructionsSection'
 import { LocalExecSection } from './LocalExecSection'
@@ -34,6 +35,7 @@ const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
       onTeamRemoved={onTeamRemoved}
     />
   ),
+  'workspace.encryption': ({ team, user }) => <EncryptionSection team={team} userId={user.id} />,
   'workspace.instructions': ({ team }) => <InstructionsSection team={team} scope="team" />,
   'workspace.webhooks': ({ team }) => <WebhooksSection team={team} />,
   'preferences.instructions': ({ team }) => <InstructionsSection team={team} scope="personal" />,

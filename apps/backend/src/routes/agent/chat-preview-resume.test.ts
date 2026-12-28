@@ -7,8 +7,12 @@ import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store
 
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 
-const { awaitPreviewDecision, registerPreviewWait, resetLocalPreviewWaits } =
-  await import('@/lib/claude-code-preview/decision-waiter')
+const {
+  awaitPreviewDecision,
+  listPendingPreviewWaits,
+  registerPreviewWait,
+  resetLocalPreviewWaits,
+} = await import('@/lib/claude-code-preview/decision-waiter')
 const { resolvePreviewWaitFromChat } = await import('./chat-preview-resume')
 
 function body(messages: AgentChatBody['messages'], extra: Partial<AgentChatBody> = {}) {
@@ -194,46 +198,49 @@ describe('resolvePreviewWaitFromChat', () => {
     })
   })
 
-  test('an approval a task or agent token sends approves nothing', async () => {
-    const wait = await registerPreviewWait({
+  test('a task or agent token answers no wait, as an approval, a tool result or a reply', async () => {
+    const approval = await registerPreviewWait({
       userId: 'u1',
       sessionId: 'conv-1',
       kind: 'agent-permission',
       ref: 'tool-dangerous',
     })
-
-    await resolvePreviewWaitFromChat({
+    const clientTool = await registerPreviewWait({
       userId: 'u1',
       sessionId: 'conv-1',
-      streamId: 'st-agent',
-      fromAgent: true,
-      body: body(
-        [
-          {
-            id: 'm2',
-            role: 'assistant',
-            parts: [
-              {
-                type: 'tool',
-                toolCallId: 'tool-dangerous',
-                toolName: 'Bash',
-                state: 'approval-responded',
-                approval: { id: `openab:${wait.waitId}`, approved: true, source: 'openab' },
-              } as never,
-            ],
-          },
-        ],
-        { resumeReason: 'approval-decision' },
-      ),
+      kind: 'client-tool',
     })
+    const sent = (parts: unknown[]) =>
+      resolvePreviewWaitFromChat({
+        userId: 'u1',
+        sessionId: 'conv-1',
+        streamId: 'st-agent',
+        fromAgent: true,
+        body: body([{ id: 'm2', role: 'assistant', parts: parts as never }]),
+      })
 
-    const { decision } = (await awaitPreviewDecision({
-      userId: 'u1',
-      sessionId: 'conv-1',
-      waitId: wait.waitId,
-    })) as { decision: { payload: Record<string, unknown> } }
-
-    expect(decision.payload.decision).toBeUndefined()
+    expect(
+      await sent([
+        {
+          type: 'tool',
+          toolCallId: 'tool-dangerous',
+          state: 'approval-responded',
+          approval: { id: `openab:${approval.waitId}`, approved: true },
+        },
+      ]),
+    ).toBeNull()
+    expect(
+      await sent([
+        {
+          type: 'tool',
+          toolCallId: clientTool.waitId,
+          state: 'output-available',
+          output: { ok: true },
+        },
+      ]),
+    ).toBeNull()
+    expect(await sent([{ type: 'text', text: 'go on' }])).toBeNull()
+    expect(await listPendingPreviewWaits('u1', 'conv-1')).toHaveLength(2)
   })
 
   test('a plain user reply resolves the newest wait with its text', async () => {

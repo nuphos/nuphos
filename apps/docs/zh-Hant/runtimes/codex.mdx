@@ -96,6 +96,8 @@ OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/insta
   </Accordion>
 </AccordionGroup>
 
+Nuphos 會以 `nuphos-tools` 與 `nuphos-credentials` 這兩個名稱把自己的 MCP 伺服器加入每個工作階段。如果 Codex 的 `config.toml`（包含專案的 `.codex/config.toml`）定義了同名伺服器，該處的工作階段無法開啟。請將該項目改名或移除；錯誤訊息會指出是哪個檔案。
+
 ## 下一步
 
 <CardGroup cols={3}>

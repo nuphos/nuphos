@@ -30,6 +30,8 @@ export type TriggerRunParams = {
   /** Background shown to the model beside this turn's message, never stored in it. */
   turnContext?: string
   credentialAccess?: AgentCredentialAccess
+  /** An agent, not a person, opens this conversation: it starts with less than a person's does. */
+  byAgent?: true
   source?: string
   /** Trigger-created conversations list under their Trigger; channel bridges remain chats. */
   trigger?: ConversationTriggerRun

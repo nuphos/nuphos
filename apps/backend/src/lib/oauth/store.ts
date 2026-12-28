@@ -4,6 +4,7 @@
 // usable credential and single-use consumption is an indexed deleteOne.
 
 import { db } from '@/lib/db'
+import { getNuphosUserForCredential } from '@/lib/identity'
 
 import { generateOpaqueToken, hashToken } from './tokens'
 
@@ -54,6 +55,7 @@ export type McpAuthCode = {
   codeChallenge: string
   scope: string
   resource: string
+  approvedAt?: Date
   expiresAt: Date
 }
 
@@ -71,6 +73,7 @@ export async function issueAuthCode(params: {
   codeChallenge: string
   scope: string
   resource: string
+  approvedAt: Date
 }): Promise<string> {
   const code = generateOpaqueToken()
 
@@ -82,6 +85,7 @@ export async function issueAuthCode(params: {
     codeChallenge: params.codeChallenge,
     scope: params.scope,
     resource: params.resource,
+    approvedAt: params.approvedAt,
     expiresAt: new Date(Date.now() + AUTH_CODE_TTL_MS),
   })
 
@@ -99,10 +103,19 @@ export async function consumeAuthCode(code: string): Promise<McpAuthCode | null>
   return record
 }
 
-// A grant was issued its TTL before it expires, so its issue time needs no
-// field of its own and is known for grants stored before this was read.
-export function authCodeIssuedAt(record: McpAuthCode): Date {
-  return new Date(record.expiresAt.getTime() - AUTH_CODE_TTL_MS)
+// When the person approved the grant. Codes and tokens issued from it keep this
+// time. Rows stored without it were issued their TTL before they expire.
+export function authCodeApprovedAt(record: McpAuthCode): Date {
+  return record.approvedAt ?? new Date(record.expiresAt.getTime() - AUTH_CODE_TTL_MS)
+}
+
+/**
+ * The user behind a grant, unless signed out everywhere since it was approved.
+ * That time is in whole seconds, so an approval within the same second is
+ * refused too.
+ */
+export function getGrantUser(userId: string, approvedAt: Date) {
+  return getNuphosUserForCredential(userId, new Date(approvedAt.getTime() - 1000))
 }
 
 // ─── Refresh tokens (rotated on use) ────────────────────────────────────────
@@ -113,6 +126,7 @@ export type McpRefreshToken = {
   userId: string
   scope: string
   resource: string
+  approvedAt?: Date
   expiresAt: Date
 }
 
@@ -126,6 +140,7 @@ export async function issueRefreshToken(params: {
   userId: string
   scope: string
   resource: string
+  approvedAt: Date
 }): Promise<string> {
   const token = generateOpaqueToken()
 
@@ -135,6 +150,7 @@ export async function issueRefreshToken(params: {
     userId: params.userId,
     scope: params.scope,
     resource: params.resource,
+    approvedAt: params.approvedAt,
     expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
   })
 
@@ -151,13 +167,13 @@ export async function consumeRefreshToken(token: string): Promise<McpRefreshToke
   return record
 }
 
-export function refreshTokenIssuedAt(record: McpRefreshToken): Date {
-  return new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
+export function refreshTokenApprovedAt(record: McpRefreshToken): Date {
+  return record.approvedAt ?? new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
 }
 
 /**
  * Drops every code and refresh token the user holds, for "sign out
- * everywhere". Access tokens are refused by their `iat` (routes/mcp.ts).
+ * everywhere". Access tokens are refused by their `auth_time` (routes/mcp.ts).
  */
 export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
   await Promise.all([

@@ -59,10 +59,13 @@ export function nuphosBridgeMcpServers(servers, env = process.env, execPath = pr
   )
   // Node reads no ALL_PROXY. As in curl, an http(s) one stands in for a scheme with no proxy
   // of its own; a SOCKS one, which Node cannot use, is left out.
-  const all = [env.ALL_PROXY, env.all_proxy, desktopProxy(env)].find(isHttpUrl)
+  const system = desktopProxy(env)
+  const all = [env.ALL_PROXY, env.all_proxy, system].find(isHttpUrl)
   const fallback = ['HTTPS_PROXY', 'HTTP_PROXY']
     .filter((key) => all && !passed.some(({ name }) => name.toUpperCase() === key))
     .map((name) => ({ name, value: all }))
+  // Nobody chose this proxy for the runtime, so the bridge may go around it when it fails.
+  if (isHttpUrl(system)) fallback.push({ name: 'NUPHOS_PROXY_OPTIONAL', value: '1' })
   return servers.map((server) => {
     if (isBackendMcpProxyUrl(server?.url)) return server
     const headers = server?.type === 'http' && Array.isArray(server.headers) ? server.headers : []

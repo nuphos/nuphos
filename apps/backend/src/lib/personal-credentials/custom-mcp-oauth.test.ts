@@ -218,6 +218,8 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
 
     expect(claimed.status).toBe('connected')
     expect(claimed.serverId).toBe(serverId.toHexString())
+    // The server does not say who signed in, so this sign-in gets an id of its own.
+    expect(table('personal_credentials')[0]?.signInId).toBeString()
 
     // Alice gets her decrypted token; Bob has no access to Alice's grant.
     expect(
