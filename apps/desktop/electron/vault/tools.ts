@@ -1,19 +1,23 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it, and a name a tool gives as names are.
-// The posts of a chat the agent reads, what the desktop app answered a call with, and names are
-// opened. A call it cannot seal is answered here and never sent, so its text does not leave
+// tool carries has its keys redacted and is sealed for the conversation that stores it, and a name
+// a tool gives as names are. The posts of a chat the agent reads, what the desktop app answered a
+// call with, and names are opened. A call it cannot seal is answered here and never sent, so its
+// text does not leave
 // unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
-import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
-import { parse, record } from './turn-frames.ts'
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import type { Fields } from './turn-frames.ts'
+import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
+import { parse } from './turn-frames.ts'
+import { record } from './turn-seal.ts'
+
+import type { Fields } from './turn-seal.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -84,10 +88,11 @@ function sealed(
   if (typeof text !== 'string' || typeof recordId !== 'string')
     return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
   const { teamId, version, key } = turn
+  const said = redactTokenShapesSync(text)
   const value =
     recordId === NAME
-      ? sealName(key, version, teamId, text.trim())
-      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, text)
+      ? sealName(key, version, teamId, said.trim())
+      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said)
   const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
   return { body: JSON.stringify(sent) }
