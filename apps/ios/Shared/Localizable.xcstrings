@@ -5321,58 +5321,6 @@
         }
       }
     },
-    "A team administrator creates it. You can then request access." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La crea un administrador del equipo. Después podrás solicitar acceso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un administrateur de l’équipe la crée. Vous pourrez ensuite demander l’accès."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administrator tim yang membuatnya. Setelah itu Anda dapat meminta akses."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームの管理者が作成します。その後、アクセスをリクエストできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 관리자가 만듭니다. 그 후 접근을 요청할 수 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ผู้ดูแลทีมเป็นผู้สร้างคีย์ จากนั้นคุณจึงขอสิทธิ์เข้าถึงได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由团队管理员创建。之后你可以申请访问。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由團隊管理員建立。之後你可以要求存取權。"
-          }
-        }
-      }
-    },
     "A team needs at least one administrator." : {
       "localizations" : {
         "es" : {
@@ -5681,58 +5629,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "存取權限"
-          }
-        }
-      }
-    },
-    "Access requests" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solicitudes de acceso"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandes d’accès"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permintaan akses"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセスリクエスト"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "접근 요청 목록"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คำขอเข้าถึง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "访问申请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存取要求"
           }
         }
       }
@@ -8300,58 +8196,6 @@
         }
       }
     },
-    "Approve device?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Aprobar dispositivo?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Approuver l’appareil ?"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setujui perangkat?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスを承認しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기기를 승인할까요?"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อนุมัติอุปกรณ์หรือไม่?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批准设备？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "核准裝置？"
-          }
-        }
-      }
-    },
     "Approve once" : {
       "localizations" : {
         "es" : {
@@ -8921,58 +8765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "問 Nuphos 任何問題…"
-          }
-        }
-      }
-    },
-    "Ask a team administrator to approve it and to check that they see this same fingerprint:" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide a un administrador del equipo que la apruebe y que compruebe que ve esta misma huella:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez à un administrateur de l’équipe de l’approuver et de vérifier qu’il voit cette même empreinte :"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta administrator tim untuk menyetujuinya dan memastikan mereka melihat sidik jari yang sama ini:"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームの管理者に承認を依頼し、次と同じフィンガープリントが表示されていることを確認してもらってください:"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 관리자에게 승인을 요청하고, 다음과 동일한 지문이 보이는지 확인해 달라고 하세요:"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอให้ผู้ดูแลทีมอนุมัติเครื่องนี้ และตรวจสอบว่าเห็นลายนิ้วมือเดียวกันนี้:"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请让团队管理员批准它，并确认对方看到的指纹与此相同："
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請團隊管理員核准它，並確認對方看到的指紋與此相同："
           }
         }
       }
@@ -11563,58 +11355,6 @@
         }
       }
     },
-    "Cancel request" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelar solicitud"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annuler la demande"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Batalkan permintaan"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リクエストをキャンセル"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "요청 취소"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ยกเลิกคำขอ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消申请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消要求"
-          }
-        }
-      }
-    },
     "Cancel this invitation?" : {
       "localizations" : {
         "es" : {
@@ -12183,58 +11923,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查連線"
-          }
-        }
-      }
-    },
-    "Check that it shows this same fingerprint. Approving gives it the team key, so it can read all end-to-end encrypted content in this team." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprueba que muestre esta misma huella. Al aprobarlo, recibe la clave del equipo, así que puede leer todo el contenido cifrado de extremo a extremo de este equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifiez qu’il affiche cette même empreinte. L’approuver lui donne la clé d’équipe : il peut alors lire tout le contenu chiffré de bout en bout de cette équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pastikan perangkat itu menampilkan sidik jari yang sama ini. Menyetujuinya memberinya kunci tim, sehingga perangkat itu dapat membaca semua konten terenkripsi ujung ke ujung di tim ini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "そのデバイスに同じフィンガープリントが表示されていることを確認してください。承認するとチームキーが渡され、このチームのエンドツーエンド暗号化されたコンテンツをすべて読めるようになります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "해당 기기에 이와 동일한 지문이 표시되는지 확인하세요. 승인하면 팀 키가 전달되어 이 팀의 종단 간 암호화된 콘텐츠를 모두 읽을 수 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ตรวจสอบว่าเครื่องนั้นแสดงลายนิ้วมือเดียวกันนี้ การอนุมัติจะมอบคีย์ของทีมให้เครื่องนั้น จึงอ่านเนื้อหาทั้งหมดที่เข้ารหัสต้นทางถึงปลายทางในทีมนี้ได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请确认它显示的指纹与此相同。批准后它会获得团队密钥，因此可以读取此团队中所有端到端加密的内容。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請確認它顯示的指紋與此相同。核准後它會取得團隊金鑰，因此可以讀取這個團隊中所有端對端加密的內容。"
           }
         }
       }
@@ -15267,58 +14955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訊息設定"
-          }
-        }
-      }
-    },
-    "Computer" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computadora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordinateur"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Komputer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピューター"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컴퓨터"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คอมพิวเตอร์"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电脑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電腦"
           }
         }
       }
@@ -21640,58 +21276,6 @@
         }
       }
     },
-    "Couldn’t load the team key. %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo cargar la clave del equipo. %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de charger la clé d’équipe. %@"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidak dapat memuat kunci tim. %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキーを読み込めませんでした。%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키를 불러올 수 없습니다. %@"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไม่สามารถโหลดคีย์ของทีมได้ %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法加载团队密钥。%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法載入團隊金鑰。%@"
-          }
-        }
-      }
-    },
     "Couldn’t load two-factor authentication. %@" : {
       "localizations" : {
         "es" : {
@@ -22520,58 +22104,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立電腦"
-          }
-        }
-      }
-    },
-    "Create it in Nuphos on a computer in your Vault." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créala en Nuphos en una computadora que esté en tu bóveda."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créez-la dans Nuphos sur un ordinateur présent dans votre coffre-fort."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buat di Nuphos pada komputer yang ada di Vault Anda."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault に登録済みのコンピューターの Nuphos で作成してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault에 등록된 컴퓨터의 Nuphos에서 만드세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สร้างใน Nuphos บนคอมพิวเตอร์ที่อยู่ใน Vault ของคุณ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在已加入你的保险库的电脑上，用 Nuphos 创建。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在已加入你的保險庫的電腦上，用 Nuphos 建立。"
           }
         }
       }
@@ -23409,58 +22941,6 @@
         }
       }
     },
-    "Decline" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechazar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refuser"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tolak"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拒否"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "거절"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ปฏิเสธ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拒绝"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拒絕"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "es" : {
@@ -24046,58 +23526,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置"
-          }
-        }
-      }
-    },
-    "Devices with the team key" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos con la clave del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appareils avec la clé d’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat dengan kunci tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキーを持つデバイス"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키가 있는 기기"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อุปกรณ์ที่มีคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "持有团队密钥的设备"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "持有團隊金鑰的裝置"
           }
         }
       }
@@ -29077,58 +28505,6 @@
         }
       }
     },
-    "I compared it on %@ and it matches." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La comparé en %@ y coincide."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je l’ai comparée sur %@ et elle correspond."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saya sudah membandingkannya di %@ dan cocok."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ で見比べ、一致することを確認しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에서 비교했으며 일치합니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ฉันเปรียบเทียบบน %@ แล้วและตรงกัน"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我已在 %@ 上比对过，指纹一致。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我已在 %@ 上比對過，指紋相符。"
-          }
-        }
-      }
-    },
     "I drafted replies to 3 emails. Want to review them before I send?" : {
       "localizations" : {
         "es" : {
@@ -30750,58 +30126,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它會在 %@ 後恢復回覆。"
-          }
-        }
-      }
-    },
-    "It must be in your Vault first. Set it up there and approve it from a device you already use." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero debe estar en tu bóveda. Configúralo allí y apruébalo desde un dispositivo que ya uses."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il doit d’abord être dans votre coffre-fort. Configurez-le là, puis approuvez-le depuis un appareil que vous utilisez déjà."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat ini harus ada di Vault Anda terlebih dahulu. Siapkan di sana, lalu setujui dari perangkat yang sudah Anda gunakan."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先に Vault への登録が必要です。Vault で設定し、すでに使っているデバイスから承認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "먼저 Vault에 등록해야 합니다. Vault에서 설정한 뒤 이미 사용 중인 기기에서 승인하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ต้องเพิ่มเครื่องนี้ใน Vault ของคุณก่อน ตั้งค่าที่นั่น แล้วอนุมัติจากอุปกรณ์ที่คุณใช้อยู่แล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备必须先加入你的保险库。请在保险库中设置它，再从你已在使用的设备批准。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置必須先加入你的保險庫。請在保險庫中設定它，再從你已在使用的裝置核准。"
           }
         }
       }
@@ -39210,58 +38534,6 @@
         }
       }
     },
-    "Only a team administrator can approve, on a device that holds the team key. Nuphos never receives the key in readable form." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo un administrador del equipo puede aprobar, desde un dispositivo que tenga la clave del equipo. Nuphos nunca recibe la clave en formato legible."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seul un administrateur de l’équipe peut approuver, sur un appareil qui détient la clé d’équipe. Nuphos ne reçoit jamais la clé sous une forme lisible."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hanya administrator tim yang dapat menyetujui, di perangkat yang memegang kunci tim. Nuphos tidak pernah menerima kunci dalam bentuk yang dapat dibaca."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "承認できるのはチームの管理者のみで、チームキーを持つデバイスで行う必要があります。Nuphos が読み取れる形でキーを受け取ることはありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 관리자만 팀 키를 보유한 기기에서 승인할 수 있습니다. Nuphos는 읽을 수 있는 형태의 키를 절대 받지 않습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เฉพาะผู้ดูแลทีมเท่านั้นที่อนุมัติได้ โดยต้องทำบนอุปกรณ์ที่มีคีย์ของทีม Nuphos ไม่เคยได้รับคีย์ในรูปแบบที่อ่านได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有团队管理员可以批准，且必须在持有团队密钥的设备上操作。Nuphos 绝不会收到可读形式的密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有團隊管理員可以核准，且必須在持有團隊金鑰的裝置上操作。Nuphos 絕不會收到可讀形式的金鑰。"
-          }
-        }
-      }
-    },
     "Only admins of %@ can change the plan." : {
       "localizations" : {
         "es" : {
@@ -40211,58 +39483,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟任務"
-          }
-        }
-      }
-    },
-    "Open Vault" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir bóveda"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir le coffre-fort"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka Vault"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault を開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault 열기"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เปิด Vault"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开保险库"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟保險庫"
           }
         }
       }
@@ -46655,110 +45875,6 @@
         }
       }
     },
-    "Request access" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solicitar acceso"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demander l’accès"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta akses"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセスをリクエスト"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "접근 요청"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอสิทธิ์เข้าถึง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "申请访问"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要求存取權"
-          }
-        }
-      }
-    },
-    "Request access, then ask a team administrator to approve this device." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solicita acceso y luego pide a un administrador del equipo que apruebe este dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez l’accès, puis demandez à un administrateur de l’équipe d’approuver cet appareil."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta akses, lalu minta administrator tim menyetujui perangkat ini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセスをリクエストしてから、チームの管理者にこのデバイスの承認を依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "접근을 요청한 뒤 팀 관리자에게 이 기기의 승인을 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอสิทธิ์เข้าถึง แล้วขอให้ผู้ดูแลทีมอนุมัติอุปกรณ์นี้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "申请访问，再请团队管理员批准此设备。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要求存取權，再請團隊管理員核准這台裝置。"
-          }
-        }
-      }
-    },
     "Request changes" : {
       "localizations" : {
         "es" : {
@@ -48471,58 +47587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "角色"
-          }
-        }
-      }
-    },
-    "Rotate it in Nuphos on a computer that holds the team key." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rótala en Nuphos en una computadora que tenga la clave del equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renouvelez-la dans Nuphos sur un ordinateur qui détient la clé d’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotasi di Nuphos pada komputer yang memegang kunci tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキーを持つコンピューターの Nuphos でローテーションしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키가 있는 컴퓨터의 Nuphos에서 교체하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เปลี่ยนคีย์ใน Nuphos บนคอมพิวเตอร์ที่มีคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在持有团队密钥的电脑上，用 Nuphos 轮换。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在持有團隊金鑰的電腦上，用 Nuphos 輪替。"
           }
         }
       }
@@ -51969,58 +51033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定你的電腦"
-          }
-        }
-      }
-    },
-    "Setting up the team key does not turn on end-to-end encryption." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar la clave del equipo no activa el cifrado de extremo a extremo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurer la clé d’équipe n’active pas le chiffrement de bout en bout."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menyiapkan kunci tim tidak mengaktifkan enkripsi ujung ke ujung."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキーを設定しても、エンドツーエンド暗号化は有効になりません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키를 설정해도 종단 간 암호화가 켜지지 않습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การตั้งค่าคีย์ของทีมไม่ได้เปิดการเข้ารหัสต้นทางถึงปลายทาง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置团队密钥并不会开启端到端加密。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定團隊金鑰並不會開啟端對端加密。"
           }
         }
       }
@@ -58130,58 +57142,6 @@
         }
       }
     },
-    "Team key" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clave del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé d’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kunci tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "团队密钥"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "團隊金鑰"
-          }
-        }
-      }
-    },
     "Team members" : {
       "localizations" : {
         "es" : {
@@ -58854,58 +57814,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "該成員已不在團隊中。"
-          }
-        }
-      }
-    },
-    "That request changed after you opened it. Nothing was approved." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esa solicitud cambió después de que la abriste. No se aprobó nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette demande a changé après son ouverture. Rien n’a été approuvé."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permintaan itu berubah setelah Anda membukanya. Tidak ada yang disetujui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開いた後にそのリクエストが変わりました。何も承認されていません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "요청을 연 뒤에 내용이 변경되었습니다. 아무것도 승인되지 않았습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คำขอนั้นเปลี่ยนไปหลังจากที่คุณเปิด จึงยังไม่มีการอนุมัติใด ๆ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该申请在你打开之后变更了。没有批准任何设备。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那項要求在你開啟之後變更了。沒有核准任何裝置。"
           }
         }
       }
@@ -60435,58 +59343,6 @@
         }
       }
     },
-    "The team key needs a new version." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La clave del equipo necesita una versión nueva."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La clé d’équipe a besoin d’une nouvelle version."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kunci tim memerlukan versi baru."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームキーの新しいバージョンが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀 키의 새 버전이 필요합니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คีย์ของทีมต้องมีเวอร์ชันใหม่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "团队密钥需要新版本。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "團隊金鑰需要新版本。"
-          }
-        }
-      }
-    },
     "The terminal sent something it couldn't read." : {
       "localizations" : {
         "es" : {
@@ -61797,162 +60653,6 @@
         }
       }
     },
-    "This device doesn’t have the team key." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo no tiene la clave del equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil n’a pas la clé d’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat ini tidak memiliki kunci tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスにはチームキーがありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기에는 팀 키가 없습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อุปกรณ์นี้ไม่มีคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备没有团队密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置沒有團隊金鑰。"
-          }
-        }
-      }
-    },
-    "This device holds the team key." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo tiene la clave del equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil détient la clé d’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat ini memegang kunci tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスはチームキーを持っています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기에 팀 키가 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อุปกรณ์นี้มีคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备持有团队密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置持有團隊金鑰。"
-          }
-        }
-      }
-    },
-    "This device is waiting for the team key." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo espera la clave del equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil attend la clé d’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat ini menunggu kunci tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスはチームキーを待っています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기는 팀 키를 기다리고 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อุปกรณ์นี้กำลังรอคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备正在等待团队密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置正在等待團隊金鑰。"
-          }
-        }
-      }
-    },
     "This device signed in before device management existed." : {
       "localizations" : {
         "es" : {
@@ -62001,58 +60701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此裝置是在推出裝置管理功能之前登入的。"
-          }
-        }
-      }
-    },
-    "This device was approved but can’t open the team key. Remove it, then request access again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo se aprobó, pero no puede abrir la clave del equipo. Quítalo y vuelve a solicitar acceso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil a été approuvé mais ne peut pas ouvrir la clé d’équipe. Retirez-le, puis demandez à nouveau l’accès."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perangkat ini sudah disetujui tetapi tidak dapat membuka kunci tim. Hapus, lalu minta akses lagi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスは承認されましたが、チームキーを開けません。削除してから、もう一度アクセスをリクエストしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기는 승인되었지만 팀 키를 열 수 없습니다. 제거한 뒤 다시 접근을 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อุปกรณ์นี้ได้รับการอนุมัติแล้วแต่เปิดคีย์ของทีมไม่ได้ ให้นำออก แล้วขอสิทธิ์เข้าถึงอีกครั้ง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备已获批准，但无法打开团队密钥。请移除它，然后重新申请访问。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置已獲核准，但無法開啟團隊金鑰。請移除它，然後重新要求存取權。"
           }
         }
       }
@@ -63650,58 +62298,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個任務的執行環境已停用。請切換到其他執行環境以繼續。"
-          }
-        }
-      }
-    },
-    "This team has no team key yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este equipo aún no tiene clave de equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette équipe n’a pas encore de clé d’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tim ini belum memiliki kunci tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このチームにはまだチームキーがありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 팀에는 아직 팀 키가 없습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ทีมนี้ยังไม่มีคีย์ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此团队还没有团队密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個團隊還沒有團隊金鑰。"
           }
         }
       }
@@ -65694,58 +64290,6 @@
         }
       }
     },
-    "Unknown member" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miembro desconocido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Membre inconnu"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anggota tidak dikenal"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不明なメンバー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알 수 없는 멤버"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สมาชิกที่ไม่รู้จัก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未知成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未知成員"
-          }
-        }
-      }
-    },
     "Unknown runtime" : {
       "localizations" : {
         "es" : {
@@ -65846,58 +64390,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消連結"
-          }
-        }
-      }
-    },
-    "Unlock your Vault to approve this device." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquea tu bóveda para aprobar este dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déverrouillez votre coffre-fort pour approuver cet appareil."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka kunci Vault Anda untuk menyetujui perangkat ini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスを承認するには Vault のロックを解除してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기를 승인하려면 Vault 잠금을 해제하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ปลดล็อก Vault ของคุณเพื่ออนุมัติอุปกรณ์นี้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解锁你的保险库以批准此设备。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解鎖你的保險庫以核准這台裝置。"
           }
         }
       }
@@ -72639,58 +71131,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你不能移除自己,請改為退出團隊。"
-          }
-        }
-      }
-    },
-    "You can’t undo what a device has already read. Removing it later stops future access only." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No puedes deshacer lo que un dispositivo ya ha leído. Quitarlo más adelante solo impide el acceso futuro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous ne pouvez pas annuler ce qu’un appareil a déjà lu. Le retirer plus tard empêche uniquement les accès futurs."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anda tidak dapat membatalkan apa yang sudah dibaca perangkat. Menghapusnya nanti hanya menghentikan akses selanjutnya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスがすでに読み取った内容は取り消せません。後で削除しても、止められるのは以後のアクセスだけです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기기가 이미 읽은 내용은 되돌릴 수 없습니다. 나중에 제거해도 이후의 접근만 차단됩니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คุณย้อนกลับสิ่งที่อุปกรณ์อ่านไปแล้วไม่ได้ การนำออกภายหลังจะหยุดเฉพาะการเข้าถึงในอนาคตเท่านั้น"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设备已经读取的内容无法撤回。之后移除它，只能阻止今后的访问。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "裝置已經讀取的內容無法收回。之後移除它，只能阻止往後的存取。"
           }
         }
       }
