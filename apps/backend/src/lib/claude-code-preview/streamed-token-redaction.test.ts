@@ -326,6 +326,26 @@ test.each([4, 20])(
   },
 )
 
+test.each(['text', 'thought'] as const)(
+  'the state of a running turn between two pieces of %s does not split a key',
+  (kind) => {
+    const pieces = `said ghp_${'e2eFakeSaid0'.repeat(3)}, end`.match(/.{1,5}/gu) ?? []
+
+    for (let at = 1; at < pieces.length; at++) {
+      const { live, emitted } = collect()
+
+      for (const piece of pieces.slice(0, at)) live.deliver(say[kind](piece))
+      live.deliver({
+        kind: 'agent',
+        update: { kind: 'runtime-state', snapshot: { state: 'active' } },
+      })
+      for (const piece of pieces.slice(at)) live.deliver(say[kind](piece))
+      live.flush()
+      expect(emitted().replaceAll(/[<>]|\|\w+\|/gu, '')).toBe('said [REDACTED:github-token], end')
+    }
+  },
+)
+
 test('a token that goes on in another message gets its marker there too', () => {
   const { live, emitted } = collect()
 

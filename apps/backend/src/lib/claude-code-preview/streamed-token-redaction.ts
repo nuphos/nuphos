@@ -283,9 +283,14 @@ export function redactStreamedUpdates(
               : redactedTool,
         })
       } else {
-        if (turnEnds(update)) flush()
-        text.boundary()
-        thought.boundary()
+        const ends = turnEnds(update)
+
+        if (ends) flush()
+        // The state of a turn that goes on is not shown between two pieces of its text.
+        if (ends || update.kind !== 'agent' || update.update.kind !== 'runtime-state') {
+          text.boundary()
+          thought.boundary()
+        }
         // Every other update arrives whole.
         handler(redactTokenShapesIn(update, sealed()))
       }
