@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import SwiftUI
 import Testing
 import UIKit
@@ -24,6 +25,48 @@ import UIKit
         // The first open succeeded, the second got a 404, so the second connection is the third open.
         try await until("the second connection is live again", within: 12) { relay.connections >= 2 && session.phase == .live }
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
+    }
+
+    /// A computer that keeps refusing after its picture was live says why, not that it may be offline (#8528).
+    @Test func saysWhyTheComputerRefusesAfterALivePicture() async throws {
+        let relay = try Relay()
+        defer { relay.stop() }
+        NuphosAPI.rememberOrigin("http://127.0.0.1:\(relay.port)", token: "refused-later")
+        OpenStub.statuses = [200, 409, 409, 409]
+        URLProtocol.registerClass(OpenStub.self)
+        defer { URLProtocol.unregisterClass(OpenStub.self) }
+        let session = DesktopSession(teamId: "t", sessionId: "s", token: "refused-later")
+        session.start()
+        defer { session.stop() }
+
+        try await until("the desktop shows") { session.phase == .live }
+        relay.drop(0)
+        try await until("the desktop gives up", within: 25) { if case .failed = session.phase { true } else { false } }
+        #expect(session.phase == .failed(OpenStub.refusal))
+    }
+
+    /// A `computer` card connects without opening first, so the reason comes with the refused handshake.
+    @Test func saysWhyTheHandshakeWasRefused() async throws {
+        let listener = try NWListener(using: .tcp, on: .any)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
+                let answer = "HTTP/1.1 409 Conflict\r\nX-Nuphos-Refusal: It%E2%80%99s%20off.\r\nContent-Length: 0\r\n\r\n"
+                connection.send(content: Data(answer.utf8), completion: .idempotent)
+            }
+        }
+        listener.start(queue: .global())
+        ready.wait()
+        defer { listener.cancel() }
+        NuphosAPI.rememberOrigin("http://127.0.0.1:\(listener.port!.rawValue)", token: "refused-card")
+        let session = DesktopSession(teamId: "t", sessionId: "s", token: "refused-card", display: 0, device: "d")
+        session.start()
+        defer { session.stop() }
+
+        try await until("the desktop fails") { if case .failed = session.phase { true } else { false } }
+        #expect(session.phase == .failed("It’s off."))
     }
 
     /// The first connection says hello before its picture: that is still connecting, not coming back.
@@ -140,6 +183,7 @@ import UIKit
 private final class OpenStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var statuses: [Int] = []
     private static let lock = NSLock()
+    static let refusal = "Sharing was stopped on this computer."
 
     override class func canInit(with request: URLRequest) -> Bool {
         request.httpMethod == "POST" && request.url?.host == "127.0.0.1" && request.url?.path.hasSuffix("/runtime-desktop/s") == true
@@ -149,7 +193,8 @@ private final class OpenStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let status = Self.lock.withLock { Self.statuses.isEmpty ? 200 : Self.statuses.removeFirst() }
-        let body = Data((status == 200 ? #"{"display":0}"# : #"{}"#).utf8)
+        let refused = #"{"error":{"message":"\#(Self.refusal)"}}"#
+        let body = Data((status == 200 ? #"{"display":0}"# : status == 409 ? refused : #"{}"#).utf8)
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)

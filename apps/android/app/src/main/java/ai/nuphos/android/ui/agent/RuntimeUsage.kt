@@ -30,9 +30,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.data.AgentRuntimeApi
 import ai.nuphos.android.data.ComputerPresence
 import ai.nuphos.android.data.RuntimeQuota
+import ai.nuphos.android.data.UsageLevel
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.ui.components.WORD_JOINER
+import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -196,6 +198,14 @@ internal fun QuotaText(quota: RuntimeQuota, style: TextStyle, color: Color, maxL
     )
 }
 
+/** The colour of a bar and its figure at this much use; null while there is plenty left. */
+@Composable
+internal fun usageTint(usedPercent: Double): Color? = when (UsageLevel.of(usedPercent)) {
+    UsageLevel.Ok -> null
+    UsageLevel.Warning -> NuphosTheme.colors.warning
+    UsageLevel.Danger -> NuphosTheme.colors.danger
+}
+
 @Composable
 fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -211,8 +221,9 @@ fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
             windows.forEach { window ->
                 val reset = resetsInText(ResetsIn.of(window.resetsAt))
                 val left = window.leftPercent
+                val tint = usageTint(window.usedPercent)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ContinuousUsageBar(progress = left / 100f, modifier = Modifier.weight(1f))
+                    ContinuousUsageBar(progress = left / 100f, modifier = Modifier.weight(1f), color = tint ?: MaterialTheme.colorScheme.primary)
                     if (column) Box(contentAlignment = Alignment.CenterEnd) {
                         widest.forEach { Text(it, style = resetStyle, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) }
                         Text(reset.orEmpty(), style = resetStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -226,7 +237,7 @@ fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
                     else -> stringResource(R.string.agent_window_percent_left, window.label, percent)
                 }
                 Text(listOfNotNull(if (compact) quota.tightestFamily else null, status).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 
 use crate::agent;
+use crate::config::write_private;
 
 pub const UNIT: &str = "nuphos-agent.service";
 
@@ -20,6 +21,24 @@ const LABEL: &str = "ai.nuphos.agent";
 /// where that shell keeps it: launchd and systemd would start the service in the
 /// account's own home. PATH finds node, claude and codex.
 const FORWARD: [&str; 5] = ["HOME", "PATH", "NUPHOS_API_URL", "NUPHOS_DOWNLOAD_URL", "NUPHOS_AGENT_HOME"];
+
+/// How the shell reaches the network from behind a proxy or a TLS-inspecting gateway. The CLI's
+/// downloads and the host read these, and the host passes the names network-env.mjs in the runtime
+/// lists on to the agents. NODE_USE_ENV_PROXY is for the host's own Node only. A proxy URL may hold
+/// a password, which the service's 0600 files keep from other users.
+const NETWORK: [&str; 11] = [
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "NODE_USE_ENV_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+];
 
 /// The agents' own model provider, set where `nuphos agent` is run: the variables Claude Code,
 /// Codex and Antigravity read, which the host passes on to them. The same list as
@@ -57,9 +76,9 @@ const PROVIDER: [&str; 30] = [
     "GOOGLE_GEMINI_BASE_URL",
 ];
 
-/// The service's environment: the installing shell's values of FORWARD and PROVIDER.
+/// The service's environment: the installing shell's values of FORWARD, NETWORK and PROVIDER.
 fn service_env(var: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, String)> {
-    FORWARD.iter().chain(&PROVIDER).filter_map(|key| var(key).map(|value| (*key, value))).collect()
+    FORWARD.iter().chain(&NETWORK).chain(&PROVIDER).filter_map(|key| var(key).map(|value| (*key, value))).collect()
 }
 
 /// How long a join may take before the install reports it as not joined.
@@ -243,15 +262,9 @@ fn config_home() -> Result<PathBuf> {
     }
 }
 
+/// Mode 0600: the environment may hold the join token.
 fn write(path: &Path, contents: &str) -> Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::create_dir_all(path.parent().context("no parent directory")?)?;
-    // 0600 from the start: the environment may hold the join token.
-    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
-    // Also when it existed with a wider mode.
-    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    file.write_all(contents.as_bytes()).with_context(|| format!("could not write {}", path.display()))
+    write_private(path, contents.as_bytes()).with_context(|| format!("could not write {}", path.display()))
 }
 
 /// Joined once the credential is there; not when the service stopped for good
@@ -397,9 +410,47 @@ mod tests {
     }
 
     #[test]
+    fn the_service_keeps_the_proxy_and_ca_settings() {
+        // Each is read in either case by some program the service runs, so each goes on as it was set.
+        let shell = [
+            ("HTTPS_PROXY", "http://user:pass@proxy.test:3128"),
+            ("https_proxy", "http://lower.test:3128"),
+            ("no_proxy", "localhost"),
+            ("NODE_USE_ENV_PROXY", "1"),
+            ("NODE_EXTRA_CA_CERTS", "/etc/ca.pem"),
+            ("SSL_CERT_FILE", "/etc/ca-all.pem"),
+        ];
+        let env = service_env(|key| shell.iter().find(|(name, _)| *name == key).map(|(_, value)| value.to_string()));
+        assert_eq!(env.len(), shell.len());
+        for (key, value) in shell {
+            assert!(env.contains(&(key, value.to_owned())), "{key} is missing: {env:?}");
+        }
+    }
+
+    #[test]
     fn env_file_holds_the_token_only_when_given() {
         let vars = [("PATH", "/usr/bin:/bin".to_owned()), ("NUPHOS_API_URL", "https://api.dev".to_owned())];
         assert_eq!(env_file(&vars, None), "PATH=/usr/bin:/bin\nNUPHOS_API_URL=https://api.dev\n");
         assert!(env_file(&vars, Some("nbj_1")).ends_with("NUPHOS_JOIN_TOKEN=nbj_1\n"));
+    }
+
+    #[test]
+    fn a_save_replaces_the_file_instead_of_rewriting_it() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agent.env");
+        std::fs::write(&path, "PATH=/old\n").unwrap();
+        std::fs::set_permissions(&path, PermissionsExt::from_mode(0o644)).unwrap();
+        let mut reader = std::fs::File::open(&path).unwrap();
+        write(&path, "PATH=/new\n").unwrap();
+
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "PATH=/old\n");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "PATH=/new\n");
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }

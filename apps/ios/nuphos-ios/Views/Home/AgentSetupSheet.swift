@@ -27,6 +27,8 @@ struct AgentSetupView: View {
     private let selectOnCompletion: Bool
     private let canRemove: Bool
     private let runtime: RuntimeInstance
+    /// Called once the sign-in has finished and its Done was tapped, with the runtime as the store now lists it.
+    private let onConnected: ((RuntimeInstance) -> Void)?
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
     @State private var search = ""
@@ -36,7 +38,9 @@ struct AgentSetupView: View {
     /// The wait and sign-in start, which must not outlive the view: Cancel removes a just-added runtime.
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
-    @State private var error: String?
+    @State private var error: String? { didSet { if error != nil { errorsShown += 1 } } }
+    /// Counted, as the same error twice in a row is no change to `error`.
+    @State private var errorsShown = 0
     /// The sign-in page, shown inside the app when this iPhone runs the agent.
     @State private var signInPage: SignInPage?
     /// The one sign-in recheck running; a new one replaces it.
@@ -46,8 +50,10 @@ struct AgentSetupView: View {
 
     init(
         team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
-        selectOnCompletion: Bool = true, canRemove: Bool = false
+        selectOnCompletion: Bool = true, canRemove: Bool = false,
+        onConnected: ((RuntimeInstance) -> Void)? = nil
     ) {
+        self.onConnected = onConnected
         self.team = team
         self.selectOnCompletion = selectOnCompletion
         self.canRemove = canRemove
@@ -129,7 +135,7 @@ struct AgentSetupView: View {
                 Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
-        .navigationTitle(runtime.label)
+        .navigationTitle(runtime.providerName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -143,9 +149,7 @@ struct AgentSetupView: View {
             }
         }
         // The error is the last row, so the keyboard or large text can leave it out of view.
-        .onChange(of: error) { _, error in
-            if error != nil { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
-        }
+        .onChange(of: errorsShown) { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
         .interactiveDismissDisabled(busy || login?.pending == true)
         .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
@@ -186,8 +190,9 @@ struct AgentSetupView: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.providerName)")
+                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.label)")
                     .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
                 Text(headline(runtime))
                     .font(.subheadline)
                     .foregroundStyle(Theme.body)
@@ -208,24 +213,7 @@ struct AgentSetupView: View {
                 stepSections(step, login: login)
             } else {
                 // Device sign-in: the code comes first, since the page asks for it.
-                if let userCode = login.userCode {
-                    Section {
-                        HStack {
-                            Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
-                            Spacer()
-                            DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
-                                UIPasteboard.general.string = userCode
-                                copied = true
-                            }
-                            .labelStyle(.iconOnly)
-                            .contentTransition(.symbolEffect(.replace))
-                        }
-                    } header: {
-                        Text("Verification Code")
-                    } footer: {
-                        Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
-                    }
-                }
+                if let userCode = login.userCode { verificationCode(userCode) }
                 if let url = login.url {
                     Section {
                         Button { openSignInPage(url) } label: {
@@ -284,6 +272,27 @@ struct AgentSetupView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
+        }
+    }
+
+    /// The device code, large, with Copy: shown the same for every provider that signs in with one.
+    @ViewBuilder
+    private func verificationCode(_ userCode: String) -> some View {
+        Section {
+            HStack {
+                Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
+                Spacer()
+                DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
+                    UIPasteboard.general.string = userCode
+                    copied = true
+                }
+                .labelStyle(.iconOnly)
+                .contentTransition(.symbolEffect(.replace))
+            }
+        } header: {
+            Text("Verification Code")
+        } footer: {
+            Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
         }
     }
 
@@ -463,6 +472,7 @@ struct AgentSetupView: View {
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
+            onConnected?(currentRuntime)
             dismiss()
         }
     }
@@ -503,3 +513,4 @@ private struct SafariView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
+

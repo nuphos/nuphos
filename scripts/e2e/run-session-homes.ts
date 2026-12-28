@@ -69,6 +69,9 @@ const MOVED_QUEUE = `const row = await db.collection('agent_conversations').find
   process.argv[2] })
 console.log(row?.archiveHomePendingEpochs?.length ?? 0)`
 
+// The sweep's wait after a restart, shortened: longer than the 10 s a computer takes at most to
+// redial. Not at the first start, where it could run before the checks that precede a restart.
+const AFTER_RESTART = { E2E_SWEEP_MS: '20000' }
 let failed = false
 
 try {
@@ -168,7 +171,7 @@ try {
   await archive(target)
   await archive(offline)
 
-  // Archiving removes the Task's Triggers at once; the sweep, a minute after the backend
+  // Archiving removes the Task's Triggers at once; the sweep, which runs after the backend
   // starts, removes its home while its computer is online (#4629).
   must((await triggersOf(target)).length === 0, "the archived Task's Triggers to be deleted")
   must((await triggersOf(child)).length === 0, 'the Triggers of a sub-Task archived with it to go')
@@ -178,7 +181,7 @@ try {
   )
   must(existsSync(target.home), "the archived Task's home to be left to the sweep")
   must(!reclaimedAt(stack, target), 'the archived Task not to be marked reclaimed before the sweep')
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   await until(
     "the archived Task's home and its sub-Task's to be removed from the computer",
     async () =>
@@ -210,11 +213,11 @@ try {
   must(restored !== target.home, 'the restored Task to get a new home')
   for (const home of [restored, restoredAway]) mkdirSync(home, { recursive: true })
 
-  // The computer that was off comes back; the sweep, a minute after the backend starts,
+  // The computer that was off comes back; the sweep, which runs after the backend starts,
   // reclaims the home archived while it was off.
   await away.start()
   await online('E2E homes away', 2)
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   // Restored since, the Task is not marked reclaimed by that older generation: watch the home.
   await until(
     'the home archived while its computer was off to be removed',
@@ -239,7 +242,7 @@ try {
 
   mkdirSync(target.home, { recursive: true })
   await archive(target)
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   await until(
     "the archived Task's home of each generation to be removed",
     async () =>

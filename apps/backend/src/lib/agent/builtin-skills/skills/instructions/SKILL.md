@@ -20,7 +20,9 @@ bash "$SCRIPT" "$TEAM" DELETE "$INSTRUCTION_ID"
 
 All routes start with `/teams/{teamId}/instructions`:
 
-- `GET /` returns `{ team, personal, canManageTeam, limits }`.
+- `GET /` returns `{ team, personal, canManageTeam, off, limits }`.
+  `off.team` or `off.personal` is true when that whole scope is turned off:
+  its snippets stay saved but reach no agent.
 - `POST /` creates `{ "scope": "team"|"personal", "title": string, "content": string, "enabled"?: boolean }`.
 - `PATCH /{id}` updates any of `title`, `content`, `enabled`.
 - `DELETE /{id}` removes the snippet.
@@ -34,7 +36,9 @@ Always list first, then confirm the exact wording and scope with the user
 before writing: these snippets steer every future conversation. A rule the
 user has just stated for you to follow from now on ("always…", "from now
 on…") already gives both for a personal snippet: save it in their words, then
-show what you saved. A team snippet still needs their confirmation. Prefer
+show what you saved. A team snippet still needs their confirmation. If the
+scope is off, say the snippet is saved but will not apply until the scope is
+turned back on in Settings; you cannot turn it on yourself. Prefer
 disabling over deleting when the user only wants to pause one. Never store
 secrets, tokens, or credentials in an instruction. Changes apply from the next
 conversation. A turn a Trigger or webhook started can change instructions too:

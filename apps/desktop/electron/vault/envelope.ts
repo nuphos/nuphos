@@ -10,6 +10,8 @@ export type Kind = (typeof KINDS)[number]
 /** Where a value lives, bound as associated data so it opens nowhere else. */
 export type Place = { teamId: string; kind: Kind; recordId: string; field: string }
 
+export const UNREADABLE = 'Can’t decrypt this message on this device.'
+
 const PREFIX = /^e2e(\d+)\./
 const SALT = 16
 const NONCE = 12
@@ -38,12 +40,43 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
 /**
  * A run of envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`),
  * anywhere in a string: a steer with files comes back as its envelope and then their names.
- * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long.
+ * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long. A chat's
+ * post in an agent's page follows the chat it is sealed for (the backend's `sealedFor`).
  */
-export const SEALED = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+export const SEALED =
+  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
 
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
+
+/**
+ * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
+ * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either.
+ */
+export const openRuns = (text: string, open: (run: string, chatId?: string) => string) =>
+  text.replace(SEALED, (_, chatId: string | undefined, run: string) =>
+    chatId ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1) : open(run),
+  )
+
+/** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */
+export function openPost(keys: Map<number, Buffer>, teamId: string, chatId: string, run: string) {
+  const key = (version: number) => {
+    const held = keys.get(version)
+
+    if (!held) throw new Error('no key of that version')
+
+    return held
+  }
+  const at: Place = { teamId, kind: 'message', recordId: chatId, field: 'text' }
+
+  try {
+    return envelopes(run)
+      .map((one) => openField(key, at, one))
+      .join('')
+  } catch {
+    return UNREADABLE
+  }
+}
 
 export function sealField(teamKey: Buffer, version: number, at: Place, plain: string): string {
   if (!Number.isInteger(version) || version < 1 || version > MAX_VERSION)

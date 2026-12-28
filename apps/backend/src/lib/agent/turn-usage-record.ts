@@ -5,7 +5,7 @@ import { logError } from '@/lib/observability'
 
 import { getConversationPreviewAttachment } from './db'
 import { agentTokenUsage, cleanRecord } from './token-usage-db'
-import { refreshConversationTokenUsageSummary } from './token-usage-summary'
+import { addToConversationTokenUsageSummary } from './token-usage-summary'
 
 import type { ConversationTriggerRun } from './conversation-trigger-run'
 import type { SessionConfigOption } from '@/lib/claude-code-preview/session-config-options'
@@ -72,7 +72,12 @@ export async function writeRuntimeTurnUsage(turn: RuntimeTurnUsage): Promise<voi
   // Runtimes that report nothing record nothing; nothing is estimated.
   if (rows.length === 0) return
   await agentTokenUsage().insertMany(rows)
-  await refreshConversationTokenUsageSummary(turn.sessionId, turn.userId, turn.teamId)
+  await addToConversationTokenUsageSummary(
+    turn.sessionId,
+    turn.userId,
+    turn.teamId,
+    rows.map((row) => row.recordId),
+  )
 }
 
 async function turnModelId(sessionId: string, teamId: string): Promise<string> {
