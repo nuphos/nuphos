@@ -235,6 +235,11 @@ test('a reset of OpenCode passes only on a list it read empty, or a 1.x CLI with
     new Error('probe failed'),
   ])
     assert.match(await left(undefined, cli), /could not read which providers/)
+  // The published 2.x builds are versioned 0.0.0-beta-…: only a CLI that says 1 is a 1.x.
+  assert.match(
+    await left(undefined, { installed: true, version: '0.0.0-beta-19271', loggedIn: true }),
+    /could not read which providers/,
+  )
   // 1.x keeps no list: its login is the auth.json deleted above.
   assert.equal(
     await left(undefined, { installed: true, version: '1.19.5', loggedIn: true }),

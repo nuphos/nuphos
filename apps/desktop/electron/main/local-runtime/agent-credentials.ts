@@ -190,7 +190,7 @@ function openCodeKeptLogin(home: string): string {
 
 /**
  * Whether the agent is still signed in once its credentials were deleted, so a reset fails
- * rather than reports a sign-out it could not make: a key in the computer's environment, say.
+ * rather than reports a sign-out it could not make: a key the CLI is still given, say.
  * OpenCode is always signed in, to its free models, so its CLI status cannot tell: logs each
  * stored login out, then reads its database for any that is left. Only a database it read and
  * found empty will do; a 1.x CLI keeps none, its login being the file deleted before this. The
@@ -206,7 +206,7 @@ export async function credentialsLeft(
   const env = await deps.userEnv()
 
   if (provider !== 'opencode') {
-    const cli = await deps.probeCli(provider, env, home).catch(() => undefined)
+    const cli = await deps.probeCli(provider, env, home).catch(() => {})
 
     return cli?.installed && cli.loggedIn ? new Error(STILL_SIGNED_IN) : undefined
   }
@@ -216,7 +216,7 @@ export async function credentialsLeft(
   // OpenCode's logout would follow a linked data folder, so only its list is read there.
   const linked = inLinkedFolder(home, OPENCODE_AUTH)
   const logout = deps.logout ?? logoutOpenCode
-  const connected = await logout(env, home, linked).catch(() => undefined)
+  const connected = await logout(env, home, linked).catch(() => {})
 
   const stillIn = linked ? OPENCODE_LINKED : OPENCODE_SIGNED_IN
 
@@ -225,7 +225,7 @@ export async function credentialsLeft(
 
   if (!cli) return new Error(OPENCODE_UNREAD)
   if (!cli.installed) return undefined
-  const major = Number(cli.version?.split('.')[0])
 
-  return Number.isNaN(major) || major >= 2 ? new Error(OPENCODE_UNREAD) : undefined
+  // The published 2.x builds are versioned 0.0.0-beta-…, so only a CLI that says 1 is a 1.x.
+  return cli.version?.startsWith('1.') ? undefined : new Error(OPENCODE_UNREAD)
 }
