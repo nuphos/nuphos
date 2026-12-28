@@ -93,7 +93,12 @@ export class SkillsS3Client {
     return out
   }
 
-  async listUnderPrefix(prefix: string, abortSignal?: AbortSignal): Promise<SkillS3Object[]> {
+  /** `onPage` runs after each page, since a long list takes several requests. */
+  async listUnderPrefix(
+    prefix: string,
+    abortSignal?: AbortSignal,
+    onPage?: () => void,
+  ): Promise<SkillS3Object[]> {
     const out: SkillS3Object[] = []
     let continuationToken: string | undefined
 
@@ -107,6 +112,7 @@ export class SkillsS3Client {
         { abortSignal },
       )
 
+      onPage?.()
       for (const obj of page.Contents ?? []) {
         const mapped = toSkillObject(obj)
 
