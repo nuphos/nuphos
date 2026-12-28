@@ -2786,8 +2786,9 @@ html:not(.light) .attachment-tile {
 /* `html` outweighs the dark outline above. */
 html .attachment-active .attachment-tile,
 .attachment-chip.attachment-active {
-  outline: 2px solid rgb(var(--color-data-1));
-  outline-offset: 0;
+  outline: 1px solid rgb(var(--color-data-1));
+  /* Inside the edge: the composer scrolls, so it clips anything drawn outside a chip. */
+  outline-offset: -1px;
 }
 .attachment-badge {
   position: absolute;
