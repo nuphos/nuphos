@@ -47,8 +47,9 @@ agent.post('/chat', async (c) => {
   const conversationForResume = await resolveChatConversation(body, userId, teamId)
   const runOwnerUserId = conversationForResume?.userId ?? userId
   const fromAgent = isAgentCredential(c.get('cliToken'))
-  const counted = () => captureHumanChatTurn(c, body, teamId)
+  const counted = () => captureHumanChatTurn(c, body, teamId, conversationForResume)
 
+  if (fromAgent) delete body.decisionReplyTo // Only its person's message closes a card.
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {
     await startMode(id, userId, requestedStartMode(body, c.get('principal')))
   }
@@ -80,8 +81,7 @@ agent.post('/chat', async (c) => {
   })
   const accessRequested = Object.values(requested).some(Boolean)
   const streamId = body.streamId?.trim() || randomUUID()
-  const runKey = agentRunKey(runOwnerUserId, streamId)
-  const existingRun = agentRuns.get(runKey)
+  const existingRun = agentRuns.get(agentRunKey(runOwnerUserId, streamId))
   const resumeParams = {
     requestId,
     userId,
@@ -94,6 +94,7 @@ agent.post('/chat', async (c) => {
     conversation: conversationForResume,
     clientView,
     credentialAccess: requested.credentialAccess,
+    byAgent: fromAgent,
     context: queuedChatContext(c, locale, body, kubeContext),
   }
 
@@ -183,15 +184,7 @@ agent.post('/chat', async (c) => {
     const messages = slackPlan?.messages ?? clientView
     const firstMessage = getFirstUserMessage(messages)
     const isPotentialNewConversation = messages.length === 1 && messages[0]?.role === 'user'
-    const turn = {
-      body,
-      teamId,
-      messages,
-      firstMessage,
-      locale,
-      ...requested,
-      chatRuntime,
-    }
+    const turn = { body, teamId, messages, firstMessage, locale, ...requested, chatRuntime }
 
     // A conversation the server does not have yet is stored before the run is
     // accepted: the app takes the run's first frame to mean the chat exists, and

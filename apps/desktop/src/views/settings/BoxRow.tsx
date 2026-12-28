@@ -11,17 +11,14 @@ import { useThisComputerConnection } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 
 import { useAddToVault } from './AddToVault'
-import { newAgentAction } from './agentPresentation'
 import { BoxAccessDialog } from './BoxAccessDialog'
-import { useComputerSettings } from './useComputerSettings'
-import { BoxAgentSetup } from './BoxAgentSetup'
+import { copyUid } from './boxCopyUid'
+import { deleteBox } from './boxDelete'
 import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
 import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
-import { copyUid } from './boxCopyUid'
-import { deleteBox } from './boxDelete'
 import { openBoxPaywall } from './boxPaywallStore'
 import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
@@ -30,14 +27,15 @@ import { openDesktop } from './computerDesktop'
 import { ComputerNotices } from './ComputerNotices'
 import { LocalAgentShareDialog } from './LocalAgentShareDialog'
 import { removal } from './removalPresentation'
-import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { computerBadge } from './thisComputerPresentation'
+import { useAgentSetup } from './useAgentSetup'
+import { useComputerDetail } from './useComputerDetail'
 import { useComputerOwner } from './useComputerOwner'
+import { useComputerSettings } from './useComputerSettings'
 import { useComputerSoftware } from './useComputerSoftware'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
-import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
 /** One machine in the Boxes list: its state, its agents and what can be done to it. */
@@ -57,10 +55,6 @@ export function BoxRow({
   onChanged: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // An older host's existing agent, signing in.
-  const [signingIn, setSigningIn] = useState<string | null>(null)
-  const [adding, setAdding] = useState<LocalAgentProvider | null>(null)
-  const signingInAgent = agents.find((agent) => agent.id === signingIn)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -87,6 +81,7 @@ export function BoxRow({
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
   }
   const computerSettings = useComputerSettings(device, teamId, changed)
+  const setup = useAgentSetup(teamId, device, agents, changed, onSelect)
   const addToVault = useAddToVault(device, teamId)
   const run = async (title: string, action: () => Promise<unknown>, fallback?: string) => {
     setBusy(true)
@@ -109,13 +104,6 @@ export function BoxRow({
       boxRestarts.start(deviceId, team, 'resume')
     })
 
-  const addAgent = (provider: LocalAgentProvider) => {
-    const action = newAgentAction(agents, provider)
-
-    if ('signIn' in action) return setSigningIn(action.signIn)
-    setAdding(provider)
-  }
-
   const dim = state === 'paused' || state === 'stopped'
   const settingUp = state === 'creating' || state === 'connecting'
   const metricsStatus = settingUp ? state : device.metricsStatus
@@ -135,6 +123,34 @@ export function BoxRow({
       await hostUpdate.request(deviceId, team)
       boxRestarts.start(deviceId, team, 'update', device.lastSeenAt)
     })
+  const stateLine = (
+    <>
+      {restart ? (
+        <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
+      ) : (
+        badge.tone === 'online' && <LiveDot />
+      )}
+      {restart ? boxRestartLabel(restart.kind) : badge.label}
+    </>
+  )
+  const detail = useComputerDetail({
+    teamId,
+    device,
+    agents,
+    on: !away && !dim,
+    metricsStatus: restart ? 'connecting' : metricsStatus,
+    ...((hostUpdate.version !== undefined || software.outdated) && {
+      update: { version: hostUpdate.version, updating: software.updating, open: software.open },
+    }),
+    status: (
+      <span className="mr-4 flex items-center gap-1.5 text-[12px] text-secondary">{stateLine}</span>
+    ),
+    busy,
+    here: thisComputer,
+    onAdd: setup.add,
+    onSelect,
+    ...(own && { onSignIn: setup.signIn }),
+  })
 
   return (
     <li className="flex w-[300px] shrink-0 flex-col">
@@ -149,7 +165,7 @@ export function BoxRow({
           busy={busy}
           here={thisComputer}
           onSelect={onSelect}
-          onAdd={addAgent}
+          onAdd={setup.add}
           canAdd={state === 'running'}
         />
       </DeskArt>
@@ -178,6 +194,7 @@ export function BoxRow({
           </span>
         )}
         <span className="flex-1" />
+        {detail.button}
         {own && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
         <Menu>
           <MenuTrigger
@@ -230,12 +247,7 @@ export function BoxRow({
       </div>
       <div className="mt-0.5 flex min-w-0 shrink-0 items-center gap-1.5 text-[11.5px] leading-4 text-tertiary">
         <span role="status" className="flex items-center gap-1.5">
-          {restart ? (
-            <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
-          ) : (
-            badge.tone === 'online' && <LiveDot />
-          )}
-          {restart ? boxRestartLabel(restart.kind) : badge.label}
+          {stateLine}
         </span>
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />
@@ -250,29 +262,8 @@ export function BoxRow({
       <OwnerLine device={device} owner={owner} />
       <ComputerNotices teamId={teamId} device={device} here={thisComputer} running={running} />
       {away && <ResumeButton busy={busy} onClick={() => void resume()} />}
-      {adding && (
-        <BoxAgentSetup
-          teamId={teamId}
-          device={device}
-          provider={adding}
-          agents={agents}
-          onDone={(runtimeId) => {
-            setAdding(null)
-            changed()
-            if (runtimeId) onSelect(runtimeId)
-          }}
-        />
-      )}
-      {signingInAgent && (
-        <RuntimeLoginDialog
-          teamId={teamId}
-          instance={signingInAgent}
-          onClose={() => {
-            setSigningIn(null)
-            changed()
-          }}
-        />
-      )}
+      {setup.dialog}
+      {detail.dialog}
       {software.dialog}
       {computerSettings.dialog}
       {addToVault.dialog}

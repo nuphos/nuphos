@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { ObjectId } from 'mongodb'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { Collection, ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
@@ -37,6 +37,17 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot faces as data', () => {
     await upsertFace('05-rembrandt', { svg: '<svg id="changed"/>' })
     await seedBotFaces()
     expect(await faceSvg('05-rembrandt')).toBe('<svg id="changed"/>')
+  })
+
+  test('seeding writes every face in one batch', async () => {
+    const bulk = spyOn(Collection.prototype, 'bulkWrite')
+    const single = spyOn(Collection.prototype, 'updateOne')
+
+    await seedBotFaces()
+    expect(bulk).toHaveBeenCalledTimes(1)
+    expect(single).not.toHaveBeenCalled()
+    bulk.mockRestore()
+    single.mockRestore()
   })
 
   test('a face closed to teams is picked only by a team whose list has it', async () => {

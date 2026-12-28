@@ -127,15 +127,14 @@ export async function renameAgentDevice(
 export async function insertJoinedAgentDevice(
   userId: string,
   device: AgentDeviceRegistration,
-  credentialHash: string,
+  credential: { credentialHash: string; credentialIssuedAt: Date },
 ): Promise<void> {
   const now = new Date()
 
   await agentDevices().insertOne({
     ...device,
     userId,
-    credentialHash,
-    credentialIssuedAt: now,
+    ...credential,
     createdAt: now,
     updatedAt: now,
   })

@@ -88,6 +88,7 @@ const STEP_UP_ROUTES = [
   'auth.cliTokens.create',
   'auth.device.approve.create',
   // Letting someone else, or another device, in.
+  'teams.allowedEmailDomains.put',
   'teams.invitations.create',
   'teams.vault.teamKey.recipients.approve.create',
   'teams.vault.teamKey.recovery.put',

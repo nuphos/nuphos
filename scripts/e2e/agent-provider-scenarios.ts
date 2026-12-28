@@ -16,7 +16,7 @@ import { basename, dirname, join } from 'node:path'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
 import type { Scenario } from './ui.ts'
@@ -78,8 +78,7 @@ async function details(page: Page, label: string, name: string) {
   await card.getByText('•••• saved').waitFor()
   await shot(page, name)
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+  await escapeRuntimeSettings(page)
 }
 
 const turns = (seen: Request[], path: RegExp) =>
