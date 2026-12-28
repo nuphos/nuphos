@@ -49,4 +49,6 @@ export const CODES: Record<string, string> = {
   'written as \\e': String.raw`\e[0;32m`,
   'written as ^[': '^[[32m',
   'percent-encoded': '%1B%5B32m',
+  'link written as \\u001b, then a color': String.raw`\u001b]8;;\u001b\\\u001b[0m`,
+  'link, then a color written as \\033': `${ESC}]8;;${ESC}\\${String.raw`\033[0m`}`,
 }
