@@ -39,12 +39,12 @@ export async function pinnedBoards(teamId: string, ids: readonly string[]): Prom
 
 /**
  * The team's live Bot with this chat id, whoever owns it; null for a Task, a chat, an archived
- * Bot or another team's.
+ * Bot or another team's. The caller checks who may see it: a private Bot is its owner's alone.
  */
 export function teamBot(sessionId: string, teamId: string) {
   return agentConversations().findOne(
     { sessionId, teamId, ...LIVE_BOT },
-    { projection: { sessionId: 1, userId: 1, teamId: 1, pinnedBoardIds: 1 } },
+    { projection: { sessionId: 1, userId: 1, teamId: 1, public: 1, pinnedBoardIds: 1 } },
   )
 }
 

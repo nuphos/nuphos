@@ -18,6 +18,7 @@ const titles: Record<string, string> = { [plan]: 'Plan', [notes]: 'Notes' }
 
 let owner = caller
 let avatar: string | undefined = '07-ada'
+let isPublic = true
 let pinned: string[] = []
 let full = false
 const writes: [string, boolean][] = []
@@ -28,13 +29,19 @@ useIdentity({
   getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
 })
 useAgentDb({
-  // Like the real query: a Bot of the team, whoever owns it or can read its chat.
+  // The conversation routes first ask whether the record is an external one.
+  getConversationBySessionId: () => Promise.resolve(null),
+  // Like the real query: a Bot of the team, whoever owns it; the route decides who sees it.
   teamBot: (sessionId, team) =>
     Promise.resolve(
       team === teamId && avatar
-        ? ({ sessionId, userId: owner, teamId, pinnedBoardIds: pinned } as Awaited<
-            ReturnType<typeof teamBot>
-          >)
+        ? ({
+            sessionId,
+            userId: owner,
+            teamId,
+            pinnedBoardIds: pinned,
+            ...(isPublic ? { public: true } : {}),
+          } as Awaited<ReturnType<typeof teamBot>>)
         : null,
     ),
   pinnedBoards: (_team, ids) =>
@@ -68,12 +75,13 @@ const call = (method: string, path = '') =>
 beforeEach(() => {
   owner = caller
   avatar = '07-ada'
+  isPublic = true
   pinned = [plan]
   full = false
   writes.length = 0
 })
 
-test("every member sees a Bot's pinned Boards, even without its chat; a Task has none", async () => {
+test("every member sees a public Bot's pinned Boards; a Task has none", async () => {
   owner = 'someone-else'
   const response = await call('GET')
 
@@ -82,6 +90,21 @@ test("every member sees a Bot's pinned Boards, even without its chat; a Task has
 
   avatar = undefined
   expect((await call('GET')).status).toBe(404)
+})
+
+test("only its owner reads a private Bot's pinned Boards", async () => {
+  isPublic = false
+  const own = await call('GET')
+
+  expect(own.status).toBe(200)
+  expect(await own.json()).toEqual({ boards: [{ id: plan, title: 'Plan' }] })
+
+  // To a teammate the private Bot is not there, the same answer as for a chat id that is no Bot.
+  owner = 'someone-else'
+  const other = await call('GET')
+
+  expect(other.status).toBe(404)
+  expect(await other.json()).toEqual({ error: 'Bot not found' })
 })
 
 test('the owner pins and unpins a Board, and gets the new list back', async () => {

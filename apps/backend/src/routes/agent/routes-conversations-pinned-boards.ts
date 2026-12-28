@@ -9,6 +9,7 @@ import {
   teamBot,
 } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
+import { createRouter } from '@/routes/registry/router'
 
 import { agent } from './router'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
@@ -18,11 +19,13 @@ import type { Context } from 'hono'
 
 type AgentContext = Context<{ Variables: AuthVariables }>
 
+const router = createRouter('/agent', agent)
+
 const pinBody = z.object({ teamId: z.string().optional() }).strict()
 
 /**
- * The team's Bot behind this chat; 404 for a Task. Its pins are Boards every member can list,
- * so every member sees them, even one who cannot read the Bot's own chat.
+ * The team's Bot behind this chat, for someone who may see it; 404 for a Task. A public Bot is
+ * the whole team's to see. A private one is its owner's alone, so to anyone else it is not there.
  */
 async function teamBotOf(c: AgentContext, bodyTeamId?: string) {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, bodyTeamId))
@@ -30,13 +33,14 @@ async function teamBotOf(c: AgentContext, bodyTeamId?: string) {
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
   const bot = await teamBot(c.req.param('sessionId') ?? '', teamId)
 
-  if (!bot) throw new AppError(404, 'not_found', 'Bot not found')
+  if (!bot || (!bot.public && bot.userId !== c.get('userId')))
+    throw new AppError(404, 'not_found', 'Bot not found')
 
   return { bot, teamId }
 }
 
 // The Boards pinned to a Bot's details, for everyone who can open the Bot.
-agent.get('/conversations/:sessionId/pinned-boards', async (c) => {
+router.handle('agent.conversations.pinnedBoards.list', async (c) => {
   const { bot, teamId } = await teamBotOf(c)
 
   return c.json({ boards: await pinnedBoards(teamId, bot.pinnedBoardIds ?? []) })
@@ -71,5 +75,5 @@ async function changePin(c: AgentContext, pinned: boolean) {
   return c.json({ boards: await pinnedBoards(teamId, next) })
 }
 
-agent.put('/conversations/:sessionId/pinned-boards/:boardId', (c) => changePin(c, true))
-agent.delete('/conversations/:sessionId/pinned-boards/:boardId', (c) => changePin(c, false))
+router.handle('agent.conversations.pinnedBoards.put', (c) => changePin(c, true))
+router.handle('agent.conversations.pinnedBoards.delete', (c) => changePin(c, false))
