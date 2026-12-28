@@ -175,19 +175,6 @@ test('streamed envelopes open as one text, and a title opens as a title', async 
   })
 })
 
-test('a message near the longest the queue takes opens, and so do the others in its list', async () => {
-  // 8.9 million characters seal to 11.9 million; the queue takes 12 million.
-  const long = 'word '.repeat(1_780_000)
-  const list = [{ text: sealed(long) }, { text: sealed('short') }]
-  const opened = await openConversation(TEAM, SESSION, list)
-
-  assert.deepEqual(
-    opened.map(({ text }) => text.length),
-    [long.length, 5],
-  )
-  assert.ok(opened[0].text === long && opened[1].text === 'short')
-})
-
 test('a steer with files opens its envelope and keeps their names', async () => {
   const receipt = { text: `${sealed('check the build')}\n\nAttached: build.log` }
 
@@ -220,6 +207,19 @@ test('a newer key version is fetched once; one this device lacks reads as why', 
   assert.deepEqual(await openConversation(TEAM, SESSION, { text: three }), {
     text: `${UNREADABLE} This device does not hold that version of the team key.`,
   })
+})
+
+test('a message near the longest the queue takes opens, and so do the others in its list', async () => {
+  // 8.9 million characters seal to 11.9 million; the queue takes 12 million.
+  const long = 'word '.repeat(1_780_000)
+  const list = [{ text: sealed(long) }, { text: sealed('short') }]
+  const opened = await openConversation(TEAM, SESSION, list)
+
+  assert.deepEqual(
+    opened.map(({ text }) => text.length),
+    [long.length, 5],
+  )
+  assert.ok(opened[0].text === long && opened[1].text === 'short')
 })
 
 test('a sign-out drops the keys', async () => {
