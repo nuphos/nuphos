@@ -1374,7 +1374,8 @@ class AgentStore(
         }
     }
 
-    suspend fun loadMore() = loadMore(allowDuringRefresh = false)
+    /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
+    suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam
