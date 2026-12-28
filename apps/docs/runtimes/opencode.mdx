@@ -65,10 +65,15 @@ You'll know it worked when **Custom provider** displays your endpoint and model 
 
 ## Project settings
 
-OpenCode in Nuphos does not apply the MCP servers, agents, commands, tools, models or permission
-rules in a project's `opencode.json` or `.opencode/` folder. The project's `AGENTS.md` or
-`CLAUDE.md` still applies. Put settings you want every Task to use in your global OpenCode config,
-and add MCP servers in Nuphos.
+A folder can carry its own OpenCode settings in `opencode.json` or `.opencode/`, and those settings
+can run programs on the computer. Before the first message in such a folder, Nuphos asks whether to
+use them:
+
+- **Allow:** OpenCode loads the folder's settings. Nuphos does not ask again in this conversation,
+  also if the settings change later.
+- **Deny**, or no answer: OpenCode does not run in that folder, and your next message asks again.
+
+In a conversation with **Full Access**, the question is allowed automatically.
 
 ## Models, usage, and limits
 

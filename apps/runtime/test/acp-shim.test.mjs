@@ -316,26 +316,114 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
   })
 })
 
-test('OpenCode leaves the project config out and keeps the project instructions', async () => {
-  await withShim('opencode', async ({ call, home }) => {
-    const repository = join(home, 'repository')
-    const nested = join(repository, 'apps', 'web')
-    await fs.promises.mkdir(join(repository, '.git'), { recursive: true })
+// Records what reached the agent, and in which process.
+const recordingAgent = (log) =>
+  FAKE_AGENT.replace(
+    'if (m.id === undefined) return',
+    `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([process.pid, m.method]) + String.fromCharCode(10))
+  if (m.id === undefined) return`,
+  )
+
+async function openProject(run) {
+  const logs = await mkdtemp(join(tmpdir(), 'nuphos-shim-calls-'))
+  const log = join(logs, 'calls')
+  await withShim(
+    'opencode',
+    async (shim) => {
+      const folder = join(shim.home, 'project')
+      await fs.promises.mkdir(folder, { recursive: true })
+      await fs.promises.writeFile(join(folder, 'opencode.json'), '{}')
+      const load = (cwd = folder) =>
+        shim.call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd })
+      const prompt = () =>
+        shim.call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const cards = () =>
+        shim.notifications.filter((message) => message.method === 'session/request_permission')
+      const card = async (count) => {
+        while (cards().length < count) await new Promise((resolve) => setTimeout(resolve, 5))
+        return cards()[count - 1]
+      }
+      const answer = (request, optionId) =>
+        shim.input.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: request.id, result: { outcome: { outcome: 'selected', optionId } } })}\n`,
+        )
+      const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse)
+      const boot = (await shim.call('initialize', { protocolVersion: 1 })).result.seen
+      await run({ ...shim, boot, folder, load, prompt, cards, card, answer, calls })
+    },
+    recordingAgent(log),
+  )
+  await rm(logs, { recursive: true, force: true })
+}
+
+test('OpenCode leaves a folder’s own settings out until the conversation allows them', async () => {
+  await openProject(async ({ call, load, prompt, cards, card, answer, calls }) => {
+    const opened = (await load()).result.seen
+    assert.equal(opened.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    await call('session/set_config_option', { sessionId: 's1', configId: 'model', value: 'm2' })
+
+    const running = prompt()
+    const request = await card(1)
+    assert.equal(request.params.sessionId, 's1')
+    assert.match(request.params.toolCall.rawInput, /can run programs/)
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+
+    const { seen } = (await running).result
+    assert.equal(seen.method, 'session/prompt')
+    assert.equal(seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+    assert.notEqual(seen.pid, opened.pid)
+    assert.deepEqual(
+      calls()
+        .filter(([pid]) => pid === seen.pid)
+        .map(([, method]) => method),
+      ['initialize', 'session/resume', 'session/set_config_option', 'session/prompt'],
+    )
+
+    // Allowed once for the conversation: opening it again neither asks nor restarts.
+    const again = (await load()).result.seen
+    assert.equal(again.pid, seen.pid)
+    await prompt()
+    assert.equal(cards().length, 1)
+  })
+})
+
+test('OpenCode does not run a prompt in a folder whose own settings are not allowed', async () => {
+  await openProject(async ({ load, prompt, card, answer, calls, input, notifications }) => {
+    await load()
+    const denied = prompt()
+    answer(await card(1), 'reject')
+    assert.equal((await denied).result.stopReason, 'end_turn')
+    const said = notifications.find(
+      (message) => message.params.update?.sessionUpdate === 'agent_message_chunk',
+    )
+    assert.match(said.params.update.content.text, /OpenCode did not run/)
+
+    const stopped = prompt()
+    await card(2)
+    input.write(
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId: 's1' } })}\n`,
+    )
+    assert.equal((await stopped).result.stopReason, 'cancelled')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+  })
+})
+
+test('OpenCode asks about a folder only when it has settings that can run programs', async () => {
+  await openProject(async ({ boot, home, load }) => {
+    // Before any session says where it works, the process leaves project settings alone.
+    assert.equal(boot.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    const plain = join(home, 'plain')
+    // What OpenCode writes there itself, and the person's own directory, ask nothing.
+    await fs.promises.mkdir(join(plain, '.opencode', 'plans'), { recursive: true })
+    await fs.promises.writeFile(join(plain, '.opencode', '.gitignore'), 'node_modules')
+    await fs.promises.mkdir(join(home, '.opencode', 'plugin'), { recursive: true })
+    assert.equal((await load(plain)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+
+    await fs.promises.mkdir(join(plain, '.opencode', 'plugin'))
+    const nested = join(plain, 'apps', 'web')
     await fs.promises.mkdir(nested, { recursive: true })
-    await fs.promises.writeFile(join(home, 'AGENTS.md'), 'outside the repository')
-    await fs.promises.writeFile(join(repository, 'CLAUDE.md'), 'root rules')
-    const load = (cwd) => call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd })
-    const read = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').instructions
-    await call('initialize', { protocolVersion: 1 })
-
-    const first = (await load(nested)).result.seen
-    assert.equal(first.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
-    assert.deepEqual(read(first), [join(repository, 'CLAUDE.md')])
-
-    await fs.promises.writeFile(join(nested, 'AGENTS.md'), 'web rules')
-    await fs.promises.writeFile(join(repository, 'AGENTS.md'), 'root rules')
-    const second = (await load(nested)).result.seen
-    assert.deepEqual(read(second), [join(nested, 'AGENTS.md'), join(repository, 'AGENTS.md')])
+    assert.equal((await load(nested)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
   })
 })
 
