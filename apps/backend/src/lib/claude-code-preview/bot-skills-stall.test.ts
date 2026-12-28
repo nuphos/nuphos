@@ -37,7 +37,10 @@ const list = (prefix: string) =>
   `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${prefix}${skill}/SKILL.md</Key><ETag>"${skill}"</ETag><Size>9</Size></Contents></ListBucketResult>`
 const server = createServer((req, res) => {
   requests += 1
-  if (mode === 'stalls') held.push(() => { answer(req.url ?? '/', res) })
+  if (mode === 'stalls')
+    held.push(() => {
+      answer(req.url ?? '/', res)
+    })
   else answer(req.url ?? '/', res)
 })
 

@@ -4,15 +4,17 @@ on:
     branches: [tmp/bot-skill-stall-e2e]
 permissions:
   contents: read
-  attestations: read
 jobs:
-  evidence:
+  together:
     strategy:
       fail-fast: false
       matrix:
-        part: [with-bound]
+        part: [related, shard]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,40 +22,26 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: 10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-      - if: matrix.part == 'without-bound'
-        run: |
-          git fetch --depth=1 origin ea8541d42e168ece1f3146509c7322abe4b8d1d0
-          git checkout FETCH_HEAD -- apps/backend/src/lib/claude-code-preview/native-skills.ts apps/backend/src/lib/claude-code-preview/bot-skills-note.ts
-      - run: git status --short
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - uses: ./.github/actions/openab-binaries
-      - working-directory: apps/desktop
-        run: node local-runtime/prepare.mjs --targets linux-x64 --require
       - run: |
+          (cd ../.. && bun install --frozen-lockfile)
           bun install --frozen-lockfile
-          (cd apps/backend && bun install --frozen-lockfile)
-          (cd apps/desktop && pnpm install --frozen-lockfile)
-          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 library/redis:7.4-alpine; do
-            for i in 1 2 3; do docker pull "mirror.gcr.io/$image" && break; sleep 10; done
-            docker tag "mirror.gcr.io/$image" "${image#library/}"
-          done
       - env:
-          E2E_ARTIFACTS: ${{ runner.temp }}/shots
+          PART: ${{ matrix.part }}
         run: |
-          mkdir -p "$E2E_ARTIFACTS" && npm install -g @anthropic-ai/claude-code && claude --version
-          REAL_CLAUDE="$(readlink -f "$(command -v claude)")" timeout 900 bun scripts/e2e/run-stalled-skills.ts
-      - if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: stall-${{ matrix.part }}
-          path: |
-            ${{ runner.temp }}/shots/*.log
-            ${{ runner.temp }}/shots/*.jsonl
-            ${{ runner.temp }}/shots/*.txt
-          retention-days: 3
+          set +e
+          T=src/lib/claude-code-preview/bot-skills-stall.test.ts
+          PATH="$PWD/node_modules/.bin:$PWD/../../node_modules/.bin:$PATH"
+          prettier --check $T; echo "PRETTIER $?"
+          eslint $T; echo "LINT $?"
+          # The same split as the backend job in ci.yml.
+          CONTENDED=$(sed -n "s/^ *CONTENDED='\(.*\)'$/\1/p" ../../.github/workflows/ci.yml); echo "CONTENDED $CONTENDED"
+          isolated=$(grep -rlE "mock\.module\('($CONTENDED)'|import\('@/index-app'\)" src --include='*.test.ts' --exclude='*.mongo.test.ts' | sort)
+          shared=$(find src -name '*.test.ts' ! -name '*.mongo.test.ts' | sort | comm -23 - <(echo "$isolated"))
+          if [ "$PART" = related ]; then
+            files=$(grep -lE 'skill-store|native-skills|bot-skills-note' $shared)
+          else
+            for i in 0 1 2 3; do g=$(awk -v i="$i" 'NR % 4 == i' <<< "$shared"); grep -qx "$T" <<< "$g" && files=$g && echo "SHARD $i"; done
+          fi
+          echo "FILES $(wc -w <<< "$files")"
+          bun test $files > out.txt 2>&1; echo "TOGETHER $?"
+          grep -E '^\(fail\)|^ +[0-9]+ (pass|fail)|storage that never answers|cached list|not an unhandled' out.txt
