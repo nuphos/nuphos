@@ -17,6 +17,7 @@ import {
   dshProfileMethod,
   setDefaultProvider,
 } from '../../../../runtime/image/dsh-auth.mjs'
+import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
 
 import { LOGIN_FILE } from './providers.ts'
 
@@ -35,13 +36,12 @@ export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
   'minimax',
 ]
 
-/** The login files an agent's CLI writes: its LOGIN_FILE, and MiniMax's token file beside its state. */
-export function ownerLoginFiles(provider: LocalAgentProvider): string[] {
+/** The login files an agent's CLI writes: its LOGIN_FILE, or MiniMax's files for each region. */
+export function ownerLoginFiles(provider: LocalAgentProvider): readonly string[] {
+  if (provider === 'minimax') return MINIMAX_LOGIN_FILES
   const file = LOGIN_FILE[provider]
 
-  if (!file) return []
-
-  return provider === 'minimax' ? [file, path.join(path.dirname(file), 'auth.json')] : [file]
+  return file ? [file] : []
 }
 
 /**

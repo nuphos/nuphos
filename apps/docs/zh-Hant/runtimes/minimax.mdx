@@ -41,7 +41,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ## 登入
 
-在 Nuphos 中，MiniMax Code 內建的登入流程使用 **MiniMax 國際站帳號**（`account.minimax.io`）在瀏覽器中登入（不需貼回代碼）。
+在 Nuphos 中，MiniMax Code 內建的登入流程會開啟瀏覽器登入（不需貼回代碼）。和在終端機中一樣，區域由 `mcode` CLI 決定：中國大陸時區使用**中國區帳號**（`account.minimax.cn`），其他時區使用**國際站帳號**（`account.minimax.io`）。來自 Nuphos 的電腦通常開啟國際站頁面。如果在你自己的電腦上開啟的區域不對，請在終端機執行 `mcode login --region cn` 或 `mcode login --region global`，Nuphos 會沿用該登入。
 
 <Steps>
   <Step title="開啟電腦">
@@ -59,7 +59,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ### 沿用終端機登入
 
-在你自己的電腦上，如果終端機中的 `mcode` 已以檔案儲存方式登入（`~/.minimax/auth/prod/en/mcode-public/auth-state.json`），Nuphos 會自動連結登入檔案，同時保持設定隔離。若你的終端機 CLI 是將登入存放在作業系統鑰匙圈而非檔案中，請在 Nuphos 內登入一次。在 Nuphos 登出只會移除連結，不會影響你的終端機登入。
+在你自己的電腦上，如果終端機中的 `mcode` 已以檔案儲存方式登入（`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`），Nuphos 會自動連結登入檔案，同時保持設定隔離。若你的終端機 CLI 是將登入存放在作業系統鑰匙圈而非檔案中，請在 Nuphos 內登入一次。在 Nuphos 登出只會移除連結，不會影響你的終端機登入。
 
 ## 模型、用量與限制
 
@@ -78,7 +78,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
     Nuphos 目前僅在 macOS 與 Linux 支援將 MiniMax Code 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 MiniMax Code。
   </Accordion>
   <Accordion title="Nuphos 沒有偵測到我終端機裡的 mcode 登入">
-    Nuphos 只會連結以檔案儲存的終端機憑證（`~/.minimax/auth/prod/en/mcode-public/auth-state.json`）。若終端機登入存放在作業系統鑰匙圈中，請直接在 Nuphos 登入一次。
+    Nuphos 只會連結以檔案儲存的終端機憑證（`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`）。若終端機登入存放在作業系統鑰匙圈中，請直接在 Nuphos 登入一次。
   </Accordion>
   <Accordion title="出現「The Nuphos tools could not start」">
     請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。

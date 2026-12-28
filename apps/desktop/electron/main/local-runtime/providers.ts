@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { copilotSignedIn } from '../../../../runtime/image/copilot-auth.mjs'
 import { DSH_PROFILE_PATCH, dshSignedIn } from '../../../../runtime/image/dsh-auth.mjs'
-import { minimaxSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
+import { minimaxHomeSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
@@ -85,8 +85,6 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   cursor: process.platform === 'darwin' ? '.cursor/auth.json' : '.config/cursor/auth.json',
   // codebuddy-login.mjs: its data directory under the OS home.
   codebuddy: `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`,
-  // minimax-login.mjs: the file `mcode login` finishes; it writes one earlier too, while authorizing, which homeLogin tells apart.
-  minimax: '.minimax/auth/prod/en/mcode-public/auth-state.json',
   // copilot-login.mjs: the accounts signed in, and with its file store the token beside them.
   copilot: '.copilot/config.json',
 }
@@ -96,13 +94,13 @@ export async function homeLogin(
   provider: LocalAgentProvider,
   agentHome: string,
 ): Promise<boolean | undefined> {
+  // mcode has a login per region, and writes its state file while it waits for approval too.
+  if (provider === 'minimax') return minimaxHomeSignedIn(agentHome)
   const file = LOGIN_FILE[provider]
 
   if (!file) return undefined
   const full = path.join(agentHome, file)
 
-  // mcode writes its file while it waits for approval too: only its own state says it is a login.
-  if (provider === 'minimax') return minimaxSignedIn(await readFile(full, 'utf8').catch(() => ''))
   // Copilot's config.json also holds trusted folders and plugins: only an account is a login.
   if (provider === 'copilot') return copilotSignedIn(await readFile(full, 'utf8').catch(() => ''))
   // DSH's login only counts for the route its profile takes, which may be another one's.

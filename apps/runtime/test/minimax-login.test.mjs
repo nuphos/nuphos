@@ -4,14 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { minimaxAuthFile, minimaxSignedIn } from '../image/minimax-auth.mjs'
+import { minimaxSignedIn } from '../image/minimax-auth.mjs'
 import { loginPage, runMinimaxLogin } from '../image/minimax-login.mjs'
 
 const PAGE = 'https://account.minimax.io/oauth-authorize?user_code=ABCD-1234&client_surface=tui'
+const CN_PAGE = PAGE.replace('minimax.io', 'minimax.cn')
 
 // `mcode login --no-browser` as it prints and stores its login: the page, an `authorizing` state
 // file while it waits, then another state once approved.
-async function fakeCli(dir, { approve = true } = {}) {
+async function fakeCli(dir, { approve = true, region = 'en', page = PAGE } = {}) {
   const cli = join(dir, 'mcode')
 
   await writeFile(
@@ -21,10 +22,10 @@ const { mkdirSync, writeFileSync } = require('node:fs')
 const { dirname, join } = require('node:path')
 writeFileSync(join(${JSON.stringify(dir)}, 'seen.json'), JSON.stringify({ argv: process.argv.slice(2),
   home: process.env.HOME, token: process.env.NUPHOS_TOKEN }))
-const file = join(process.env.HOME, '.minimax', 'auth', 'prod', 'en', 'mcode-public', 'auth-state.json')
+const file = join(process.env.HOME, '.minimax', 'auth', 'prod', '${region}', 'mcode-public', 'auth-state.json')
 mkdirSync(dirname(file), { recursive: true })
 writeFileSync(file, '{"status":"authorizing"}')
-process.stdout.write('Open: ${PAGE}\\nCode: ABCD-1234\\nWaiting for authorization…\\n')
+process.stdout.write('Open: ${page}\\nCode: ABCD-1234\\nWaiting for authorization…\\n')
 setTimeout(() => {
   if (!${approve}) process.exit(1)
   writeFileSync(file, '{"status":"authenticated","secret":"secret"}')
@@ -35,10 +36,6 @@ setTimeout(() => {
 
   return cli
 }
-
-test('the login file sits under .minimax in the home', () => {
-  assert.equal(minimaxAuthFile('/h'), '/h/.minimax/auth/prod/en/mcode-public/auth-state.json')
-})
 
 test('the sign-in page is read from the CLI output', () => {
   assert.deepEqual(loginPage(`Open: ${PAGE}\nCode: ABCD-1234\n`), { type: 'browser', url: PAGE })
@@ -61,13 +58,30 @@ test('a sign-in shows the page, then reports signed in once the login is stored'
     assert.deepEqual(frames, [{ type: 'browser', url: PAGE }, { type: 'authenticated' }])
     const seen = JSON.parse(await readFile(join(dir, 'seen.json'), 'utf8'))
 
-    assert.deepEqual(seen.argv, ['login', '--no-browser', '--region', 'global'])
+    assert.deepEqual(seen.argv, ['login', '--no-browser'])
     assert.equal(seen.home, dir)
     assert.equal(seen.token, undefined)
     assert.ok(!JSON.stringify(frames).includes('secret'))
   } finally {
     if (prior === undefined) delete process.env.NUPHOS_TOKEN
     else process.env.NUPHOS_TOKEN = prior
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a China-region sign-in shows the minimax.cn page and reports signed in', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-minimax-login-'))
+
+  try {
+    const frames = []
+
+    await runMinimaxLogin({
+      executable: await fakeCli(dir, { region: 'cn', page: CN_PAGE }),
+      home: dir,
+      emit: (f) => frames.push(f),
+    })
+    assert.deepEqual(frames, [{ type: 'browser', url: CN_PAGE }, { type: 'authenticated' }])
+  } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })

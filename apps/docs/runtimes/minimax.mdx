@@ -41,7 +41,7 @@ If `mcode` is installed outside your `PATH` and standard local bin folders, choo
 
 ## Sign in
 
-In Nuphos, MiniMax Code's built-in sign-in uses your **MiniMax global account** (`account.minimax.io`) in your browser (no code paste required).
+In Nuphos, MiniMax Code's built-in sign-in opens your browser (no code paste required). As in your terminal, the `mcode` CLI picks the region: a **China** account (`account.minimax.cn`) in mainland China time zones, a **global** account (`account.minimax.io`) elsewhere. A computer from Nuphos normally gets the global page. If the page is for the wrong region on your own computer, run `mcode login --region cn` or `mcode login --region global` in your terminal, and Nuphos reuses that sign-in.
 
 <Steps>
   <Step title="Open Computers">
@@ -59,7 +59,7 @@ You'll know it worked when MiniMax Code shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-On your own computer, if `mcode` is already signed in in your terminal using file storage (`~/.minimax/auth/prod/en/mcode-public/auth-state.json`), Nuphos links those login files automatically while keeping its configuration separate. If your terminal CLI stores its login in the OS keychain instead of a file, Nuphos asks you to sign in once inside Nuphos. Signing out in Nuphos removes only the link and never touches your terminal login.
+On your own computer, if `mcode` is already signed in in your terminal using file storage (`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`), Nuphos links those login files automatically while keeping its configuration separate. If your terminal CLI stores its login in the OS keychain instead of a file, Nuphos asks you to sign in once inside Nuphos. Signing out in Nuphos removes only the link and never touches your terminal login.
 
 ## Models, usage, and limits
 
@@ -78,7 +78,7 @@ On your own computer, if `mcode` is already signed in in your terminal using fil
     Nuphos supports MiniMax Code as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run MiniMax Code.
   </Accordion>
   <Accordion title="Nuphos did not detect my terminal mcode login">
-    Nuphos links file-stored terminal credentials (`~/.minimax/auth/prod/en/mcode-public/auth-state.json`). When your terminal login is stored in the OS keychain instead, sign in once directly through Nuphos.
+    Nuphos links file-stored terminal credentials (`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`). When your terminal login is stored in the OS keychain instead, sign in once directly through Nuphos.
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

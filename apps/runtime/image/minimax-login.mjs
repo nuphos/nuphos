@@ -1,14 +1,12 @@
 // Run through OpenAB's operator-gated `_openab/runtime/login`, with the frames of
-// cursor-login.mjs. `mcode login --no-browser` prints a minimax.io page and its code, then
-// polls until the user approves it there, so its page becomes a `browser` step with nothing
-// to paste back. The CLI writes the credential to its auth directory in the agent's home;
-// no frame carries it.
-import { readFile } from 'node:fs/promises'
+// cursor-login.mjs. `mcode login --no-browser` prints a sign-in page and its code, then polls
+// until the user approves it: a `browser` step with nothing to paste back. No region is
+// passed, so the CLI picks minimax.io or minimax.cn as it does in the user's terminal.
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
 import { runBrowserLogin } from './browser-login.mjs'
-import { minimaxAuthFile, minimaxSignedIn } from './minimax-auth.mjs'
+import { minimaxHomeSignedIn } from './minimax-auth.mjs'
 import { networkEnv } from './network-env.mjs'
 
 // A computer running MiniMax Code as a local agent names its own CLI and home.
@@ -17,7 +15,7 @@ const MCODE = process.env.NUPHOS_AGENT_EXECUTABLE || 'mcode'
 
 /** The sign-in page in the CLI's output. */
 export function loginPage(output) {
-  const url = /https:\/\/account\.minimax\.io\/oauth-authorize\?\S+/u.exec(
+  const url = /https:\/\/account\.minimax\.(?:io|cn)\/oauth-authorize\?\S+/u.exec(
     stripVTControlCharacters(output),
   )?.[0]
 
@@ -32,7 +30,7 @@ export async function runMinimaxLogin({
 } = {}) {
   await runBrowserLogin({
     executable,
-    args: ['login', '--no-browser', '--region', 'global'],
+    args: ['login', '--no-browser'],
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
       ...networkEnv(),
@@ -42,8 +40,7 @@ export async function runMinimaxLogin({
       TERM: 'dumb',
     },
     page: loginPage,
-    finished: async () =>
-      minimaxSignedIn(await readFile(minimaxAuthFile(home), 'utf8').catch(() => '')),
+    finished: () => minimaxHomeSignedIn(home),
     failure: 'MiniMax Code login did not complete',
     emit,
     signal,
