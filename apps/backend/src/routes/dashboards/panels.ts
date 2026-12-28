@@ -209,9 +209,7 @@ export function registerDashboardPanelRoutes(router: DashboardsRouter, area: Das
 
     // Another save came first: apply this one to the panel as it is now.
     for (let tries = 1; !saved && tries < MAX_SAVE_TRIES; tries++) saved = await save()
-    if (!saved) {
-      throw new AppError(409, 'panel_conflict', 'The panel kept changing. Save it again.')
-    }
+    if (!saved) throw new AppError(409, 'panel_conflict', 'The panel kept changing. Save again.')
     const { teamId, dashboard, updated } = saved
     const scheduled = await setDashboardCadence(dashboard, input.cadence)
     const [snapshots, successfulSnapshots] = await Promise.all([

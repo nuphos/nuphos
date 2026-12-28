@@ -133,11 +133,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('saving a dashboard panel on Mong
     const panel = await stored()
 
     expect(panel.versions.map((v) => v.version)).toEqual([1, 2, 3])
-    expect(panel.versions.map((v) => `${v.authoredBy}: ${v.code}`).sort()).toEqual([
-      'ann: from ann',
-      'ann: one',
-      'ben: from ben',
-    ])
+    expect(new Set(panel.versions.map((v) => `${v.authoredBy}: ${v.code}`))).toEqual(
+      new Set(['ann: one', 'ann: from ann', 'ben: from ben']),
+    )
     expect(panel.scriptVersion).toBe(3)
   })
 
