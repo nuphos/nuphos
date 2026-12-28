@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test'
 
 import {
   parseSseDataPayload,
@@ -69,7 +69,8 @@ describe('stallPhaseForFrame', () => {
   })
 })
 
-// Timing replay of the prod incident, scaled 5ms : 1s so the suite stays fast.
+// Timing replay of the prod incident, scaled 5ms : 1s, on fake timers: the chunk
+// and the watchdog window race on one clock, so a stalled runner cannot reorder them.
 // Prod trace (Braintrust, agent.chat.pump.model_stream_
 // silence_paused): thinking enabled → summarized reasoning flushes in bursts →
 // a 10s+ wire gap mid-reasoning → watchdog aborts with stall_phase=generating,
@@ -78,6 +79,13 @@ describe('stallPhaseForFrame', () => {
 // SAME SseStallWatchdog the pump uses, so they prove the timing, not just the
 // frame classification.
 describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
   const SCALED_PROD_WINDOWS: StallWindows = {
     generating: 50, // 10s
     reasoning: 900, // 180s
@@ -107,9 +115,10 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
     // Summarized display goes quiet while raw thinking burns off-wire; the
     // next burst WOULD arrive, but the watchdog kills the read first — this
     // is the prod abort (no_frame_ms pinned at exactly the 10s window).
-    await expect(watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
-      'silence-timeout phase=reasoning window=50',
-    )
+    const read = watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)
+
+    jest.advanceTimersByTime(THINKING_GAP_MS)
+    await expect(read).rejects.toThrow('silence-timeout phase=reasoning window=50')
   })
 
   test('FIX: the same thinking gap survives the dedicated reasoning window', async () => {
@@ -117,7 +126,10 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
 
     watchdog.observePayload({ type: 'reasoning-start' })
     watchdog.observePayload({ type: 'reasoning-delta', delta: 'summary burst' })
-    await expect(watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)).resolves.toBe('chunk')
+    const read = watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)
+
+    jest.advanceTimersByTime(THINKING_GAP_MS)
+    await expect(read).resolves.toBe('chunk')
   })
 
   test('FIX does not loosen text generation: the same gap after a text-delta still aborts', async () => {
@@ -125,18 +137,20 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
 
     watchdog.observePayload({ type: 'reasoning-delta', delta: 'summary burst' })
     watchdog.observePayload({ type: 'text-delta', delta: 'answer' })
-    await expect(watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
-      'silence-timeout phase=generating window=50',
-    )
+    const read = watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)
+
+    jest.advanceTimersByTime(THINKING_GAP_MS)
+    await expect(read).rejects.toThrow('silence-timeout phase=generating window=50')
   })
 
   test('FIX keeps a backstop: a genuinely dead stream mid-reasoning still times out', async () => {
     const watchdog = new SseStallWatchdog(SCALED_PROD_WINDOWS)
 
     watchdog.observePayload({ type: 'reasoning-delta', delta: 'summary burst' })
-    await expect(watchdog.read(neverResolves, timeoutError)).rejects.toThrow(
-      'silence-timeout phase=reasoning window=900',
-    )
+    const read = watchdog.read(neverResolves, timeoutError)
+
+    jest.advanceTimersByTime(SCALED_PROD_WINDOWS.reasoning)
+    await expect(read).rejects.toThrow('silence-timeout phase=reasoning window=900')
   })
 })
 
