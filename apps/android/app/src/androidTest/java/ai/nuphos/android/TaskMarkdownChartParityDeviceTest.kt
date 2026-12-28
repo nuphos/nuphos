@@ -1,5 +1,8 @@
 package ai.nuphos.android
 
+import androidx.compose.ui.text.style.TextDecoration
+import ai.nuphos.android.ui.theme.BrandTextLight
+import ai.nuphos.android.ui.theme.BrandTextDark
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
@@ -45,8 +48,6 @@ import ai.nuphos.android.ui.chat.ConversationScreen
 import ai.nuphos.android.ui.chat.ToolCardView
 import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.components.MarkdownText
-import ai.nuphos.android.ui.theme.BrandDark
-import ai.nuphos.android.ui.theme.BrandLight
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.NuphosTheme
 import coil3.ImageLoader
@@ -285,15 +286,15 @@ class TaskMarkdownChartParityDeviceTest {
                 compose.onAllNodesWithTag("markdown-image-error", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Verify link uses MaterialTheme.colorScheme.primary without underline, matching iOS AssistantMarkdown (.tint / Theme.brand).
+        // A link in running text is link blue and underlined.
         val linkNode = compose.onNodeWithText("Nuphos docs", substring = true, useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
         linkNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val linkAnnotations = layouts.single().layoutInput.text.getLinkAnnotations(0, layouts.single().layoutInput.text.length)
         val docsLink = linkAnnotations.first { (it.item as? LinkAnnotation.Url)?.url == "https://example.com/docs" }
         val style = (docsLink.item as LinkAnnotation.Url).styles?.style
-        assertEquals(if (dark) BrandDark else BrandLight, style?.color)
-        assertEquals(null, style?.textDecoration)
+        assertEquals(if (dark) BrandTextDark else BrandTextLight, style?.color)
+        assertEquals(TextDecoration.Underline, style?.textDecoration)
 
         // Verify code block header & copy feedback.
         compose.onNodeWithTag("markdown-code-block", useUnmergedTree = true).assertIsDisplayed()
@@ -404,10 +405,10 @@ class TaskMarkdownChartParityDeviceTest {
         openChannel("chat-portrait")
         awaitInChat(hasTestTag("markdown-image"))
         compose.onNodeWithTag("markdown-image", useUnmergedTree = true)
-            .assertWidthIsEqualTo(130.dp).assertHeightIsEqualTo(260.dp)
+            .assertWidthIsEqualTo(160.dp).assertHeightIsEqualTo(320.dp)
         val bubble = compose.onNode(hasTestTag("channel-bubble") and hasAnyDescendant(hasTestTag("markdown-image")),
             useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("The portrait bubble should wrap the image and its padding", bubble.width <= 160.dp)
+        assertTrue("The portrait bubble should wrap the image and its padding", bubble.width <= 190.dp)
     }
 
     @Test fun channelIndentedListImageUsesTheMarkdownTransformer() {
