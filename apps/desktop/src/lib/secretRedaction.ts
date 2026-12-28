@@ -160,6 +160,8 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
 //     not only ASCII. A path in quotes is taken whole, and a name under a
 //     home directory may hold spaces (up to three words), as `Jane Doe` does.
 //     A Windows separator may be several backslashes, as in JSON encoded again.
+//     There a path at the start of a line or after a tab follows the letter of
+//     `\n`, `\r` or `\t`, which therefore also counts as the start of a path.
 //   - `file://` URL: a local path, which a packaged app's stack and errors use.
 //     Web URLs are left alone.
 const ARN = /\barn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g
@@ -168,11 +170,12 @@ const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g
 const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
 const QUOTED_PATH = /(["'])(?:\/|[a-z]:\\)[^"'\n]{1,512}\1/giu
 const HOME_PATH =
-  /(?<![\p{L}\p{N}_.:/-])(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}[/\\][^\s"']{0,512}/giu
-const UNIX_PATH = /(?<![\p{L}\p{N}_.:/-])(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
+  /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}[/\\][^\s"']{0,512}/giu
+const UNIX_PATH = /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
 const FILE_URL =
-  /\bfile:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}(?=\/))?[^\s"'<>]{0,1024}/giu
-const WINDOWS_PATH = /\b[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu
+  /(?:\b|(?<=\\[nrt]))file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}(?=\/))?[^\s"'<>]{0,1024}/giu
+const WINDOWS_PATH =
+  /(?:\b|(?<=\\[nrt]))[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu
 
 /** Text with cloud ids and local paths replaced by placeholders. */
 export function redactIdentifiers(value: string): string {
