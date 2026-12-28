@@ -143,7 +143,7 @@ test.each([
   [
     'its first letters, right after how a code begins',
     [`${'q'.repeat(58)}^[[${TOKEN.slice(0, 4)}`, TOKEN.slice(4)],
-    `${'q'.repeat(58)}^[[ghp_[REDACTED:github-token]`,
+    `${'q'.repeat(58)}^[[[REDACTED:github-token]`,
   ],
   [
     'nothing, after a title that does not end',
