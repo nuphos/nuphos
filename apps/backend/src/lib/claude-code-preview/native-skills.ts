@@ -166,7 +166,10 @@ const both = (personal: string, own: string) =>
 async function scopeBundle(scope: string, maxWaitMs?: number): Promise<SkillBundle> {
   if (isSkillsStoreConfigured()) {
     try {
-      await syncScope(scope, maxWaitMs)
+      const synced = syncScope(scope)
+
+      // The sync goes on after the wait. The race also takes its later failure.
+      await (maxWaitMs === undefined ? synced : Promise.race([synced, Bun.sleep(maxWaitMs)]))
     } catch {
       // Serve the last cached revision when the store is transiently unavailable.
     }

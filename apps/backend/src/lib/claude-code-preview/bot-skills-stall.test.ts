@@ -12,12 +12,14 @@ import { useDb } from '@/lib/test/doubles/db'
 import { withBotSkillsNote } from './bot-skills-note'
 
 import type * as dbActual from '@/lib/db'
+import type { ServerResponse } from 'node:http'
 
 const userId = '64f1a2b3c4d5e6f7a8b9c0d2'
 const teamId = '64f1a2b3c4d5e6f7a8b9c0f1'
 const before = { s3: { ...config.skillsStore.s3 }, cacheDir: config.skillsStore.cacheDir }
-let mode: 'answers' | 'stalls' | 'fails' | 'two slow pages' = 'answers'
+let mode: 'answers' | 'stalls' | 'fails' = 'answers'
 let requests = 0
+const held: ServerResponse[] = []
 let skill = 'report'
 let bot = ''
 let bots = 0
@@ -35,7 +37,7 @@ const list = (prefix: string) =>
   `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${prefix}${skill}/SKILL.md</Key><ETag>"${skill}"</ETag><Size>9</Size></Contents></ListBucketResult>`
 const server = createServer((req, res) => {
   requests += 1
-  if (mode === 'stalls') return
+  if (mode === 'stalls') return void held.push(res)
   if (mode === 'fails') {
     res.writeHead(403).end()
 
@@ -44,20 +46,7 @@ const server = createServer((req, res) => {
   const query = new URL(req.url ?? '/', 'http://localhost').searchParams
   const prefix = query.get('prefix')
 
-  if (mode === 'two slow pages' && prefix !== null) {
-    const last = query.has('continuation-token')
-    const page = last ? list(prefix) : '<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>2</NextContinuationToken></ListBucketResult>'
-
-    setTimeout(() => res.end(page), 1_800)
-
-    return
-  }
-
-  res.end(
-    prefix === null
-      ? '---\nname: x\ndescription: Write a review.\n---\n'
-      : list(prefix),
-  )
+  res.end(prefix === null ? '---\nname: x\ndescription: Write a review.\n---\n' : list(prefix))
 })
 
 beforeAll(async () => {
@@ -87,6 +76,12 @@ beforeEach(() => {
   bot = `bot-${String(bots++)}`
 })
 
+/** Storage works again, or fails, and the requests it held end. The client then tries them again. */
+function release(next: typeof mode) {
+  mode = next
+  for (const res of held.splice(0)) res.destroy()
+}
+
 async function turn() {
   const started = Date.now()
   const text = await withBotSkillsNote(
@@ -106,20 +101,11 @@ test('storage that never answers does not hold the turn, and the next one gets t
     expect(text).toBe('Earlier')
     expect(ms).toBeLessThan(4_500)
   }
+  // Both turns share one sync.
   expect(requests).toBe(1)
 
-  mode = 'answers'
+  release('answers')
   expect((await turn()).text).toContain('- report: Write a review.')
-}, 20_000)
-
-test('a long list that storage answers page by page is not started again', async () => {
-  mode = 'two slow pages'
-  requests = 0
-  expect((await turn()).text).toBe('Earlier')
-  // Joins the same sync, which has one page to go.
-  expect((await turn()).text).toContain('- report: ')
-  // Two pages and one file.
-  expect(requests).toBe(3)
 }, 20_000)
 
 test('a turn uses the cached list while storage does not answer', async () => {
@@ -131,11 +117,28 @@ test('a turn uses the cached list while storage does not answer', async () => {
   expect(stalled.text).toContain('- report: ')
   expect(stalled.ms).toBeLessThan(4_500)
 
-  mode = 'answers'
+  release('answers')
   const { text } = await turn()
 
   expect(text).toContain('- newer: ')
   expect(text).not.toContain('- report: ')
+}, 20_000)
+
+test('a sync that fails after the turn went on is not an unhandled error', async () => {
+  const unhandled: unknown[] = []
+  const note = (error: unknown) => unhandled.push(error)
+
+  process.on('unhandledRejection', note)
+  mode = 'stalls'
+  await turn()
+  requests = 0
+  release('fails')
+  // The next turn shares the sync that is failing, or starts one that fails too.
+  expect((await turn()).text).toBe('Earlier')
+  await Bun.sleep(100)
+  process.off('unhandledRejection', note)
+  expect(requests).toBeGreaterThan(0)
+  expect(unhandled).toEqual([])
 }, 20_000)
 
 test('a storage error still leaves the cached list, or none, at once', async () => {

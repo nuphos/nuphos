@@ -67,6 +67,7 @@ async function main() {
   if (!first.open) await say('stalled_again')
   stall.on = false
   if (!first.open) await say('recovered')
+  if (!first.open) await say('recovered_again')
   await computer.stop()
   await stopAll()
   process.exit(0)

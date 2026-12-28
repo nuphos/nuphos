@@ -1,8 +1,12 @@
+import { createServer } from 'node:net'
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
 
 import { SkillsS3Client, isSkillsS3Configured } from './skills-s3'
+
+import type { AddressInfo, Socket } from 'node:net'
 
 const saved = { ...config.skillsStore.s3 }
 
@@ -132,3 +136,29 @@ describe('skills store credentials', () => {
     }
   })
 })
+
+test('a storage server that never answers fails the request', async () => {
+  const sockets: Socket[] = []
+  const silent = createServer((socket) => sockets.push(socket))
+
+  await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done))
+  // One attempt, so the test waits for one time limit and not three.
+  const attempts = process.env.AWS_MAX_ATTEMPTS
+
+  process.env.AWS_MAX_ATTEMPTS = '1'
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String((silent.address() as AddressInfo).port)}`,
+    })
+    const listed = SkillsS3Client.fromConfig().listUnderPrefix('teams/t/skills/')
+
+    expect(await listed.catch((error: unknown) => (error as Error).name)).toBe('TimeoutError')
+  } finally {
+    if (attempts === undefined) delete process.env.AWS_MAX_ATTEMPTS
+    else process.env.AWS_MAX_ATTEMPTS = attempts
+    for (const socket of sockets) socket.destroy()
+    silent.close()
+  }
+}, 10_000)

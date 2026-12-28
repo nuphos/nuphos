@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [before, after]
+        part: [without-bound, with-bound]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -26,10 +26,10 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-      - if: matrix.part == 'before'
+      - if: matrix.part == 'without-bound'
         run: |
           git fetch --depth=1 origin ea8541d42e168ece1f3146509c7322abe4b8d1d0
-          rm -rf apps/backend/src && git checkout FETCH_HEAD -- apps/backend/src
+          git checkout FETCH_HEAD -- apps/backend/src/lib/claude-code-preview/native-skills.ts apps/backend/src/lib/claude-code-preview/bot-skills-note.ts
       - run: git status --short
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - uses: ./.github/actions/openab-binaries
