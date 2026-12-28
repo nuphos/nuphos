@@ -3,7 +3,7 @@
 
 // Matched against the parameter's name: webhook ?secret=, OAuth client_secret and code, signed URLs.
 const SECRET_PARAM =
-  /secret|token|key|passw|pwd|credential|signature|auth|^(sig|code|state|ticket|user_?code)$/i
+  /secret|token|key|passw|pwd|credential|signature|auth|^(sig|code|state|ticket|handle|user_?code)$/i
 
 // Paths where what follows the first group is the credential itself.
 const SECRET_PATHS = [
