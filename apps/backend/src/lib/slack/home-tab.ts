@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { canUseAllowList } from '@/lib/byos/access'
+import { canUseAccess } from '@/lib/byos/access'
 import { getTeamMembers, getTeamsByIds } from '@/lib/identity'
 import { listSlackChannelMappings } from '@/lib/slack/agent-bot'
 import {
@@ -33,7 +33,7 @@ export async function listAccessibleTeamCredentials(
 
   if (!doc) return []
 
-  const can = (access?: BindingAccess) => canUseAllowList(access?.memberAllowList, nuphosUserId)
+  const can = (access?: BindingAccess) => canUseAccess(access, nuphosUserId)
   const groups: SlackHomeCredentialGroup[] = []
   const add = (provider: string, entries: string[]) => {
     if (entries.length) groups.push({ provider, entries })

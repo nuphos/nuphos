@@ -1,8 +1,12 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosSwitch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
@@ -15,14 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +53,12 @@ import ai.nuphos.android.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit, onMembers: (() -> Unit)?) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onMembersClosed: () -> Unit = {}, onDismiss: () -> Unit) {
+/**
+ * [team] is the team Home shows. [teamSwitcher] is the Switch team page's list; [onTeamSetup] is Create or join team, the
+ * Team row a team-less account has; with [hasTeams] (memberships but none selected) Switch team follows it. Without
+ * either callback the sheet has no Team section (the consent screen's Account).
+ */
+fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, teamSwitcher: (@Composable (onBack: () -> Unit) -> Unit)? = null, onTeamSetup: (() -> Unit)? = null, hasTeams: Boolean = false, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onMembersClosed: () -> Unit = {}, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val injectedVoice = ai.nuphos.android.voice.LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: ai.nuphos.android.voice.deviceVoiceServices(context) }
@@ -61,8 +69,15 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         ai.nuphos.android.data.BackendOrigin.supportsCloudPush()
     var showingConnectors by remember(auth.generation) { mutableStateOf(false) }
     var choosingWorkspace by remember(auth.generation) { mutableStateOf(false) }
+    var showingTeam by remember(auth.generation, teamId) { mutableStateOf(false) }
     var showingMembers by remember(auth.generation, teamId) { mutableStateOf(false) }
     var appIcon by remember(user.id) { mutableStateOf(false) }
+    var showingWhatsNew by remember(auth.generation) { mutableStateOf(false) }
+    var article by remember(auth.generation) { mutableStateOf<String?>(null) }
+    val whatsNew = (context.applicationContext as NuphosApplication).whatsNew
+    // News about Nuphos Cloud and its apps; a self-hosted server never asks nuphos.ai for it.
+    val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
+    if (offersWhatsNew) LaunchedEffect(whatsNew) { whatsNew.refresh() }
     var edit by remember(user.id) { mutableStateOf(false) }
     var deletion by remember(user.id) { mutableStateOf(false) }
     var devices by remember(user.id) { mutableStateOf(false) }
@@ -75,6 +90,11 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     AccountSheet({ closeMembers(); onDismiss() }) { close ->
         PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
             ProfileContent(
+                whatsNew = if (offersWhatsNew) ({
+                    ai.nuphos.android.ui.components.DisclosureCard(stringResource(R.string.whats_new_title), R.drawable.composer_lucide_sparkles,
+                        onClick = { showingWhatsNew = true }, modifier = Modifier.testTag("account-whats-new"),
+                        unreadLabel = if (whatsNew.unread) stringResource(R.string.whats_new_unread) else null)
+                }) else null,
                 canWithdraw = auth.aiAllowed,
                 consentBusy = auth.consentBusy,
                 consentError = auth.consentError,
@@ -98,7 +118,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
                     Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(usageLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Switch(checked = app.sendUsageData, onCheckedChange = app::updateSendUsageData,
+                        NuphosSwitch(checked = app.sendUsageData, onCheckedChange = app::updateSendUsageData,
                             modifier = Modifier.testTag("account-usage-data").semantics { contentDescription = usageLabel })
                     }
                 },
@@ -108,23 +128,39 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
                     Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(avatarsLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Switch(checked = app.botAvatarsEnabled, onCheckedChange = app::updateBotAvatars,
+                        NuphosSwitch(checked = app.botAvatarsEnabled, onCheckedChange = app::updateBotAvatars,
                             modifier = Modifier.testTag("account-bot-avatars").semantics {
                                 contentDescription = avatarsLabel
                             })
                     }
                 },
-                workspaceSettings = if (onWorkspace != null || workspacePicker != null || membersPage != null) ({
-                    if (onWorkspace != null || workspacePicker != null) {
-                        ProfileAction(stringResource(R.string.profile_workspace), subtitle = workspaceName, disclosure = true,
-                            onClick = { if (workspacePicker != null) choosingWorkspace = true else onWorkspace?.invoke() })
-                    }
-                    if (membersPage != null) {
-                        if (onWorkspace != null || workspacePicker != null) ProfileDivider(Modifier.testTag("profile-account-line-members"))
-                        ProfileAction(stringResource(R.string.members_entry), disclosure = true, onClick = { showingMembers = true })
+                // As iOS #7238 (ProfileSheet.swift `teamSection`): the current team, which opens its own page, and Switch team;
+                // a team-less account sees only Create or join team.
+                teamSection = if (teamSwitcher != null || onTeamSetup != null) ({
+                    if (team != null) {
+                        ProfileAction(team.name, disclosure = true, onClick = { showingTeam = true },
+                            leading = { TeamAvatar(team, 24.dp) }, modifier = Modifier.testTag("account-team-current"))
+                        if (teamSwitcher != null) {
+                            ProfileDivider()
+                            ProfileAction(stringResource(R.string.home_toolbar_switch_team), icon = R.drawable.team_lucide_arrow_left_right,
+                                onClick = { choosingWorkspace = true }, modifier = Modifier.testTag("account-team-switch"))
+                        }
+                    } else {
+                        if (onTeamSetup != null) ProfileAction(stringResource(R.string.account_team_create_or_join), icon = R.drawable.team_lucide_plus,
+                            onClick = onTeamSetup, modifier = Modifier.testTag("team-setup"))
+                        // Memberships but none selected yet: the list to pick one from stays reachable.
+                        if (hasTeams && teamSwitcher != null) {
+                            if (onTeamSetup != null) ProfileDivider()
+                            ProfileAction(stringResource(R.string.home_toolbar_switch_team), icon = R.drawable.team_lucide_arrow_left_right,
+                                onClick = { choosingWorkspace = true }, modifier = Modifier.testTag("account-team-switch"))
+                        }
                     }
                 }) else null,
             )
+        }
+        if (showingWhatsNew && offersWhatsNew) {
+            ai.nuphos.android.ui.whatsnew.WhatsNewPage(whatsNew, onBack = { showingWhatsNew = false }, onOpen = { article = it.url })
+            article?.let { ai.nuphos.android.ui.whatsnew.ChangelogArticlePage(it, onBack = { article = null }) }
         }
         if (showingConnectors && showIntegrations && auth.aiAllowed) {
             val connectors = ai.nuphos.android.ui.connectors.rememberConnectorsNavigation()
@@ -135,10 +171,15 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
                     actions = { ai.nuphos.android.ui.connectors.ConnectedEntry(connectors) }) { catalog() }
             }
         }
-        if (choosingWorkspace && workspacePicker != null) {
-            PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
-                // Team members pushes over the switcher, and back returns to it.
-                workspacePicker({ choosingWorkspace = false }, if (membersPage != null) ({ showingMembers = true }) else null)
+        if (showingTeam && team != null) {
+            // As iOS's `TeamDetailView`: the team, then Team members, which pushes over this page.
+            PushedPage(team.name, { showingTeam = false }, titleTag = "team-detail-title") {
+                TeamDetailContent(team, onMembers = if (membersPage != null) ({ showingMembers = true }) else null)
+            }
+        }
+        if (choosingWorkspace && teamSwitcher != null) {
+            PushedPage(stringResource(R.string.home_toolbar_switch_team), { choosingWorkspace = false }, titleTag = "team-switcher-title") {
+                teamSwitcher { choosingWorkspace = false }
             }
         }
         if (showingMembers && membersPage != null) {
@@ -157,12 +198,12 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         if (deletion) AccountDeletionSheet(onDismiss = { deletion = false })
         if (appIcon) AppIconSheet(onDismiss = { appIcon = false })
         if (withdraw) {
-            AlertDialog(
+            NuphosAlertDialog(
                 onDismissRequest = { withdraw = false },
                 title = { Text(stringResource(R.string.profile_withdraw_title)) },
                 text = { Text(stringResource(R.string.profile_withdraw_body)) },
-                confirmButton = { TextButton(enabled = !auth.consentBusy, onClick = { withdraw = false; auth.setAIConsent(false) }) { Text(stringResource(R.string.profile_withdraw_confirm)) } },
-                dismissButton = { TextButton(onClick = { withdraw = false }) { Text(stringResource(R.string.cancel)) } },
+                confirmButton = { NuphosDialogButton(enabled = !auth.consentBusy, onClick = { withdraw = false; auth.setAIConsent(false) }) { Text(stringResource(R.string.profile_withdraw_confirm)) } },
+                dismissButton = { NuphosDialogButton(onClick = { withdraw = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
     }
@@ -186,11 +227,12 @@ internal fun ProfileContent(
     onAppIcon: () -> Unit = {},
     privacySettings: (@Composable () -> Unit)? = null,
     voiceSettings: @Composable () -> Unit,
-    workspaceSettings: (@Composable () -> Unit)? = null,
+    teamSection: (@Composable () -> Unit)? = null,
     onComputerNotifications: (() -> Unit)? = null,
     accounts: (@Composable () -> Unit)? = null,
     appearanceSettings: (@Composable () -> Unit)? = null,
     integrations: (@Composable () -> Unit)? = null,
+    whatsNew: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier
@@ -199,11 +241,13 @@ internal fun ProfileContent(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Same order as iOS ProfileSheet: accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
+        // Same order as iOS ProfileSheet: what's new, team, accounts, integrations, account, voice, notifications, appearance, privacy, danger zone.
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
+            whatsNew?.invoke()
+            if (teamSection != null) ProfileGroup(stringResource(R.string.profile_workspace)) { teamSection() }
             if (accounts != null) ProfileGroup(stringResource(R.string.account_signed_in_accounts)) { accounts() }
             if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }
             ProfileGroup(stringResource(R.string.account)) {
@@ -214,10 +258,6 @@ internal fun ProfileContent(
                     ProfileDivider(Modifier.testTag("profile-account-line-vault"))
                 }
                 ProfileAction(stringResource(R.string.profile_two_factor), disclosure = true, onClick = onTwoFactor)
-                if (workspaceSettings != null) {
-                    ProfileDivider(Modifier.testTag("profile-account-line-workspace"))
-                    workspaceSettings()
-                }
             }
             ProfileGroup(
                 stringResource(R.string.shell_voice_input),
@@ -308,19 +348,23 @@ private fun ProfileAction(
     disclosure: Boolean = false,
     subtitle: String? = null,
     icon: Int? = null,
+    modifier: Modifier = Modifier,
+    /** In place of [icon]: a 24dp mark, such as a team's avatar, whose label lines up with the icon rows'. */
+    leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = RowMinHeight),
+        modifier = modifier.fillMaxWidth().heightIn(min = RowMinHeight),
         shape = RoundedCornerShape(0.dp),
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
             contentColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(
+            if (leading != null) Box(Modifier.padding(end = 16.dp).size(24.dp), contentAlignment = Alignment.Center) { leading() }
+            else if (icon != null) Icon(
                 painterResource(icon),
                 contentDescription = null,
                 modifier = Modifier.padding(start = 4.dp, end = 20.dp).size(16.dp),
@@ -349,4 +393,27 @@ private fun ProfileAction(
 private fun ProfileDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(modifier),
         thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+}
+
+/** iOS's `TeamDetailView`: the team's avatar and name, then Team members. */
+@Composable
+private fun TeamDetailContent(team: ai.nuphos.android.model.Team, onMembers: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
+            .testTag("team-detail"),
+        verticalArrangement = Arrangement.spacedBy(17.dp),
+    ) {
+        Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag("team-detail-header"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TeamAvatar(team, 36.dp)
+                Text(team.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        if (onMembers != null) Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+            ProfileAction(stringResource(R.string.members_title), icon = R.drawable.home_lucide_users, onClick = onMembers,
+                modifier = Modifier.testTag("team-members"))
+        }
+    }
 }

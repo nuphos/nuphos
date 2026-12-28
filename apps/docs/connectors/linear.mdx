@@ -70,3 +70,17 @@ Destructive or high-risk cloud changes wait for your approval; tickets, reposito
   before publishing; inviting someone into a session does not share your personal
   Linear account.
 </Info>
+
+## Troubleshooting
+
+- **A Bot says your personal account must be reconnected.** Your Linear login can
+  no longer be refreshed. Reconnect it under **Connectors** → **Personal** →
+  Linear, or ask the Bot to use the team identity. While your personal account is
+  connected, a Bot acts as you and does not switch to the team connection on its
+  own.
+- **A Bot says it could not refresh your account right now.** Linear did not
+  answer the refresh. Try again in a few minutes, or ask the Bot to use the team
+  identity.
+- **A Bot says refreshing your account is not configured.** This Nuphos server
+  has no Linear OAuth client to refresh personal tokens with. Ask whoever runs the
+  server to configure one, or ask the Bot to use the team identity.

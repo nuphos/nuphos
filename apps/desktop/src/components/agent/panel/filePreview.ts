@@ -5,6 +5,7 @@ import {
   filePreviewId,
   putDocxPreview,
   putFilePreview,
+  putPdfPreview,
   putSpreadsheetPreview,
 } from '../../../lib/filePreviews'
 import { artifactPagePath } from '../../../lib/sessionArtifacts'
@@ -99,5 +100,14 @@ export function openDocxPreview(args: PreviewSource & { fileName: string; size: 
   const id = filePreviewId(source.groupId, source.fileId)
 
   putDocxPreview(id, fileName, source)
+  openInApp(artifactPagePath(source.teamId, id))
+}
+
+/** PDF opens in the existing artifact dock; bytes are read only on demand. */
+export function openPdfPreview(args: PreviewSource & { fileName: string; size: number | null }) {
+  const { fileName, ...source } = args
+  const id = filePreviewId(source.groupId, source.fileId)
+
+  putPdfPreview(id, fileName, source)
   openInApp(artifactPagePath(source.teamId, id))
 }

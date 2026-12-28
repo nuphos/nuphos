@@ -13,9 +13,9 @@ import type { OpenAbSessionUpdate } from './openab-acp-client'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { TeamSession } from './team-openab-runtime'
-
 import { takeAdoptedTriggerTurn } from './runtime-handoff-store'
-import { redactStreamedUpdates } from './streamed-token-redaction'
+import { watchTurnEncryption } from './e2e-turn'
+import { redactStreamedUpdates, sessionTerminalRedactor } from './streamed-token-redaction'
 import { closeAutonomousTranscript } from './team-openab-runtime'
 export type ClaudeCodeAutonomousContext = {
   teamId: string
@@ -28,7 +28,7 @@ export type ClaudeCodeAutonomousContext = {
 }
 
 export type ClaudeCodeAutonomousUpdate = ClaudeCodeAutonomousContext & {
-  update: OpenAbSessionUpdate
+  update: OpenAbSessionUpdate | { kind: 'adopted' }
 }
 
 export type ClaudeCodeAutonomousPermission = ClaudeCodeAutonomousContext & {
@@ -72,7 +72,7 @@ function autonomousContext(session: TeamSession): ClaudeCodeAutonomousContext {
   }
 }
 
-function autonomousUpdate(session: TeamSession, update: OpenAbSessionUpdate) {
+function autonomousUpdate(session: TeamSession, update: ClaudeCodeAutonomousUpdate['update']) {
   return { ...autonomousContext(session), update }
 }
 
@@ -157,7 +157,7 @@ function logHandlerError(error: unknown, session: TeamSession): void {
 
 export async function invokeUpdateHandler(
   session: TeamSession,
-  update: OpenAbSessionUpdate,
+  update: ClaudeCodeAutonomousUpdate['update'],
 ): Promise<void> {
   if (!(await attachmentIsCurrent(session))) {
     evictStaleSession(session)
@@ -280,15 +280,14 @@ export function observeAutonomousUpdates(session: TeamSession): void {
     const delivery = updateChain.then(() => invokeUpdateHandler(session, observedUpdate))
     const settled = delivery.catch((error: unknown) => {
       logHandlerError(error, session)
-      if (updateChain === settled) {
-        session.autonomousTranscriptOpen = false
-      }
+      if (updateChain === settled) session.autonomousTranscriptOpen = false
     })
 
     updateChain = settled
   }
-  // Background output streams too; it is redacted the same way as a prompt's.
-  const live = redactStreamedUpdates(deliver)
+  const { sealed, allowPlaintextTerminal } = watchTurnEncryption(session.teamId)
+  const terminals = sessionTerminalRedactor(session)
+  const live = redactStreamedUpdates(deliver, sealed, allowPlaintextTerminal, terminals)
   const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, live.deliver)
 
   session.stopObserving = () => {

@@ -106,7 +106,7 @@ function execute(
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/canva-integrations/:integrationId', canvaScoped)
+  app.route('/canva-integrations/:integrationId', canvaScoped.mount())
 
   return app.request(`/canva-integrations/${BINDING.toHexString()}/execute`, {
     method: 'POST',
@@ -137,9 +137,9 @@ describe('session-scoped Canva execution', () => {
       expect(calls).toHaveLength(0)
     },
   )
-  test('denies member access removed after selection', async () => {
-    allowList = ['another-member', 'someone-else']
-    expect((await execute()).status).toBe(403)
+  test('hides a binding its owner made private after selection', async () => {
+    allowList = ['someone-else']
+    expect((await execute()).status).toBe(404)
     expect(calls).toHaveLength(0)
   })
   test('a missing allow-list fails closed', async () => {

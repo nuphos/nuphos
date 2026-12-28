@@ -244,7 +244,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         throw new AppError(404, 'device_not_found', 'Device is not available')
       const memberIds = members.map((member) => member.id)
 
-      await deps.revokeStreams([device], losingUse(memberIds, device, access))
+      await deps.revokeStreams([device], losingUse(memberIds, device, access), boxTeam)
 
       return c.json({ access })
     },

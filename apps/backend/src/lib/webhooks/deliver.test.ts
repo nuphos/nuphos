@@ -76,16 +76,20 @@ let role: string | null = 'ADMINISTRATOR'
 useIdentity({ getTeamMembership: async () => (role ? { role } : null) })
 let status = 'completed'
 let message = 1
+let readable = true
 
 useMcpNotifications({
-  sessionNotification: async (sessionId: string) => ({
-    id: `hash-${status}-${String(message)}`,
-    notification: {
-      jsonrpc: '2.0',
-      method: 'notifications/nuphos/session',
-      params: { session_id: sessionId, status, message_count: message, answer: 'Done.' },
-    },
-  }),
+  sessionNotification: async (sessionId: string) =>
+    readable
+      ? {
+          id: `hash-${status}-${String(message)}`,
+          notification: {
+            jsonrpc: '2.0',
+            method: 'notifications/nuphos/session',
+            params: { session_id: sessionId, status, message_count: message, answer: 'Done.' },
+          },
+        }
+      : null,
 })
 
 let reply = 200
@@ -155,6 +159,7 @@ beforeEach(() => {
   role = 'ADMINISTRATOR'
   status = 'completed'
   message = 1
+  readable = true
 })
 
 describe('deliverDueWebhooks', () => {
@@ -190,6 +195,24 @@ describe('deliverDueWebhooks', () => {
 
     await deliverDueWebhooks(now)
     expect(received[0]?.body.type).toBe('task.reported')
+  })
+
+  // #7733: a start is sent while the session is still running, and only to an endpoint that asked.
+  test('session.started goes out for a running session to a subscriber alone', async () => {
+    status = 'running'
+    table('team_webhooks').push(hook(['session.started']))
+    queue('evt_1', { hint: 'session.started' })
+    table('team_webhooks').splice(0, 1, hook(['session.turn.completed']))
+    const unsubscribed = queue('evt_2', { hint: 'session.started', nextAttemptAt: now })
+
+    await deliverDueWebhooks(now)
+    expect(received).toHaveLength(0)
+    expect(unsubscribed.state).toBe('skipped')
+    table('team_webhooks').splice(0, 1, hook(['session.started']))
+    queue('evt_3', { hint: 'session.started', nextAttemptAt: now })
+    await deliverDueWebhooks(now)
+    expect(received.map((r) => r.body.type)).toEqual(['session.started'])
+    expect(received[0]?.body.data).toMatchObject({ session_id: 'session-1', status: 'running' })
   })
 
   test('skips events the endpoint did not subscribe to, and running sessions', async () => {
@@ -239,6 +262,41 @@ describe('deliverDueWebhooks', () => {
     await deliverDueWebhooks(row.nextAttemptAt)
     expect(row.state).toBe('delivered')
     expect(received.map((r) => r.body.id)).toEqual(['evt_1', 'evt_1'])
+    expect(received[1]?.body).toEqual(received[0]!.body)
+  })
+
+  // The payload is frozen for a day of retries, but who may receive it is not.
+  test.each([
+    ['is no longer an administrator', { role: 'MEMBER' }, 'no longer a team administrator'],
+    ['left the team', { role: null }, 'no longer a team administrator'],
+    ['can no longer read the session', { readable: false }, 'cannot read this session'],
+  ])('stops retrying once the creator %s', async (_change, creator, reason) => {
+    table('team_webhooks').push(hook())
+    reply = 503
+    const row = queue('evt_1')
+
+    await deliverDueWebhooks(now)
+    expect(row).toMatchObject({ state: 'pending', attempts: 1 })
+
+    ;({ role, readable } = { role, readable, ...creator })
+    reply = 200
+    await deliverDueWebhooks(row.nextAttemptAt)
+    expect(received).toHaveLength(1)
+    expect(row.state).toBe('skipped')
+    expect(row.lastError).toContain(reason)
+  })
+
+  test('a retry goes out while the session runs again or the subscription changed', async () => {
+    table('team_webhooks').push(hook())
+    reply = 503
+    const row = queue('evt_1')
+
+    await deliverDueWebhooks(now)
+    status = 'running'
+    table('team_webhooks').splice(0, 1, hook(['session.turn.failed']))
+    reply = 200
+    await deliverDueWebhooks(row.nextAttemptAt)
+    expect(row.state).toBe('delivered')
     expect(received[1]?.body).toEqual(received[0]!.body)
   })
 

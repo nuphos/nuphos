@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { config } from '@/config'
-import { BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
+import { FACE_NAME, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { agentConversations } from '@/lib/agent/db/shared'
@@ -10,6 +10,7 @@ import { stripTrailingSlashes } from '@/lib/agent/text-scan'
 import { authorizeThreadActor, createAgentThread } from '@/lib/agent/thread-bridge'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { logJoinOutcome } from './join-outcomes'
 import {
@@ -114,9 +115,13 @@ export async function assertCanJoin(teamId: string, url: URL, limit: number, now
 
 /** The face the apps show for `agent`, as the JPEG in ./faces (rendered from their SVGs). */
 export async function faceJpeg(agent: Pick<AgentConversation, 'sessionId' | 'avatar'>) {
-  const face = BOT_AVATARS.find((name) => name === agent.avatar) ?? derivedAvatar(agent.sessionId)
+  const read = (name: string) => readFile(new URL(`./faces/${name}.jpg`, import.meta.url))
+  // A face added as data has no picture here; the Bot appears in the call as its derived face.
+  const derived = derivedAvatar(agent.sessionId)
+  const face = agent.avatar && FACE_NAME.test(agent.avatar) ? agent.avatar : derived
+  const jpeg = await read(face).catch(() => read(derived))
 
-  return (await readFile(new URL(`./faces/${face}.jpg`, import.meta.url))).toString('base64')
+  return jpeg.toString('base64')
 }
 
 /**
@@ -258,8 +263,8 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
 
   if (!task?.meeting || !task.teamId) return
   if (event.event === 'bot.call_ended') await logJoinOutcome(task, event.data.data)
-  // An archived Task stays archived, and nobody is left to hear the call.
-  if (task.archivedAt) return ended ? undefined : leaveMeeting(task.meeting.botId)
+  if (task.archivedAt || !(await teamCapabilities(task.teamId)).plaintextTurns)
+    return ended ? undefined : leaveMeeting(task.meeting.botId)
   const text = eventText(event, task.meeting.botName)
 
   // A Task runs as its owner, so it goes quiet once its owner leaves the team.
@@ -286,7 +291,7 @@ export async function handleRecallEvent(deliveryId: string, event: RecallEvent):
     speaker ? `${speaker.name || 'Participant'} (in the call, not your owner): ${text}` : text,
     'agent.resource',
     // One sender for the whole call, so what was said during a turn is the next turn.
-    systemSender(`meeting:${task.meeting.botId}`, 'Meeting'),
+    systemSender({ kind: 'meeting', botId: task.meeting.botId }, 'Meeting'),
   )
 
   run.catch((error: unknown) => {

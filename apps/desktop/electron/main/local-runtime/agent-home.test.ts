@@ -557,13 +557,16 @@ test('the computer’s own Pi starts with the terminal’s model, providers and 
   }
 })
 
-test('Pi’s own settings in its Nuphos home are kept over the terminal’s', (t) => {
+test('Pi’s own entries in its Nuphos home are kept, and the terminal’s missing ones are added', (t) => {
   const f = ownerPi(t)
   const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
   const nuphos = {
-    'auth.json': { deepseek: { type: 'api_key', key: 'sk-nuphos' } },
-    'models.json': { providers: {} },
-    'settings.json': { defaultProvider: 'deepseek', defaultModel: 'deepseek-chat' },
+    'auth.json': {
+      deepseek: { type: 'api_key', key: 'sk-nuphos' },
+      openai: { type: 'api_key', key: 'sk-own' },
+    },
+    'models.json': { providers: { local: { baseUrl: 'http://own:1/v1' }, other: {} } },
+    'settings.json': { defaultProvider: 'deepseek', defaultModel: 'deepseek-chat', theme: 'dark' },
   }
 
   mkdirSync(agent, { recursive: true })
@@ -571,7 +574,59 @@ test('Pi’s own settings in its Nuphos home are kept over the terminal’s', (t
     writeFileSync(path.join(agent, name), JSON.stringify(value))
   const home = prepareAgentHome('pi', f.own, f.dir, f.env)
 
-  for (const [name, value] of Object.entries(nuphos)) assert.deepEqual(piFile(home, name), value)
+  assert.deepEqual(piFile(home, 'auth.json'), nuphos['auth.json'])
+  assert.deepEqual(piFile(home, 'models.json'), nuphos['models.json'])
+  assert.deepEqual(piFile(home, 'settings.json'), nuphos['settings.json'])
+})
+
+test('the terminal’s default provider and model are taken together, never one beside the home’s other', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(path.join(agent, 'settings.json'), JSON.stringify({ defaultProvider: 'deepseek' }))
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.deepEqual(piFile(home, 'settings.json'), { defaultProvider: 'deepseek' })
+})
+
+test('a Pi file in the Nuphos home that is not a JSON object is left as it is', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(path.join(agent, 'auth.json'), '{ broken')
+  writeFileSync(path.join(agent, 'settings.json'), '[]')
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.equal(readFileSync(path.join(home ?? '', '.pi', 'agent', 'auth.json'), 'utf8'), '{ broken')
+  assert.equal(readFileSync(path.join(home ?? '', '.pi', 'agent', 'settings.json'), 'utf8'), '[]')
+  assert.deepEqual(piFile(home, 'models.json'), {
+    providers: { local: { baseUrl: 'http://localhost:11434/v1' } },
+  })
+})
+
+test('a Nuphos Pi home that already has a hand-typed key still gets the terminal’s model and keys', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(
+    path.join(agent, 'auth.json'),
+    JSON.stringify({ deepseek: { type: 'api_key', key: 'sk-nuphos' } }),
+  )
+  writeFileSync(path.join(agent, 'settings.json'), JSON.stringify({ theme: 'dark' }))
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.deepEqual(piFile(home, 'auth.json'), {
+    deepseek: { type: 'api_key', key: 'sk-nuphos' },
+    openai: { type: 'api_key', key: 'sk-terminal' },
+  })
+  assert.deepEqual(piFile(home, 'settings.json'), {
+    theme: 'dark',
+    defaultProvider: 'local',
+    defaultModel: 'qwen3',
+  })
 })
 
 test('a Pi signed out from Nuphos does not take the terminal’s API keys back', (t) => {

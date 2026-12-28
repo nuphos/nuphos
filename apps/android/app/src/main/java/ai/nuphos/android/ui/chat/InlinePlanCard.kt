@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -111,8 +113,8 @@ internal fun InlinePlanCard(planId: String, session: ChatSession) {
             if (error != null) Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
-    if (revise) AlertDialog(onDismissRequest = { revise = false }, title = { Text(stringResource(R.string.chat_plan_request_changes)) },
+    if (revise) NuphosAlertDialog(onDismissRequest = { revise = false }, title = { Text(stringResource(R.string.chat_plan_request_changes)) },
         text = { OutlinedTextField(reason, { reason = it }, label = { Text(stringResource(R.string.chat_plan_change_prompt)) }) },
-        confirmButton = { TextButton(enabled = reason.isNotBlank(), onClick = { session.requestPlanChanges(reason); reason = ""; revise = false }) { Text(stringResource(R.string.send)) } },
-        dismissButton = { TextButton(onClick = { revise = false }) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(enabled = reason.isNotBlank(), onClick = { session.requestPlanChanges(reason); reason = ""; revise = false }) { Text(stringResource(R.string.send)) } },
+        dismissButton = { NuphosDialogButton(onClick = { revise = false }) { Text(stringResource(R.string.cancel)) } })
 }

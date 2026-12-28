@@ -166,6 +166,29 @@ describe('OpenAB session model configuration', () => {
     expect(() => parseSessionConfigOptions(undefined)).toThrow('did not return')
   })
 
+  test('an agent that turns down a listed model answers a conflict, not a server fault', async () => {
+    const refusal = new OpenAbRpcError('Agent could not confirm the configuration change', -32603)
+    const client = {
+      getSessionConfigOptions: async () => ({ configOptions: [model()] }),
+      setSessionConfigOption: async () => {
+        throw refusal
+      },
+    }
+    const error = await controlSessionConfig(client, 'session-one', {
+      configId: 'model',
+      value: 'b',
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'runtime_config_rejected',
+      message:
+        'The runtime did not accept this model setting. Check its model provider or start a new chat.',
+      cause: refusal,
+    })
+  })
+
   test('distinguishes busy, dormant and unsupported runtimes and refuses writes', async () => {
     for (const [code, status] of [
       [-32004, 'dormant'],

@@ -76,7 +76,7 @@ const queueAnswer = () =>
       renderedText: `Your question (requestId ${REQUEST_ID}) was answered from the Inbox.`,
       source: 'agent.resource',
       actorUserId: OWNER,
-      metadata: systemSender('nuphos:decision', 'Nuphos'),
+      metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
     }),
     answers: question(),
   })

@@ -317,14 +317,8 @@ class WorkspaceSetupFixtureDeviceTest {
         compose.runOnIdle { setup.close(); assertNull(selected) }
         assertEquals(1, posts())
     }
-    /** The workspace list is in the profile sheet. */
-    private fun openWorkspaces() {
-        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
-        waitText("Team")
-        compose.onNodeWithText("Team").performScrollTo().performClick()
-    }
     private fun chooseWorkspace(team: Team) {
-        openWorkspaces()
+        openTeamSwitcherFromAccount()
         waitText(team.name)
         compose.onAllNodesWithText(team.name).onLast().performClick()
         compose.waitUntil(5_000) { agent.selectedTeam == team }
@@ -352,23 +346,29 @@ class WorkspaceSetupFixtureDeviceTest {
     private fun waitTag(tag: String, present: Boolean = true) {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == present }
     }
-    /** With a team selected, the switcher's Create team opens the create-only sheet: a name, no join list. */
-    private fun openCreateTeam() {
-        compose.onNodeWithTag("home-workspace-picker").performClick()
-        waitTag("team-switcher")
-        compose.onNodeWithTag("team-create").assertExists().assertHasClickAction().performClick()
+    /** With a team selected, the switcher's Create or join team (in Account) closes Account and opens the setup sheet, as iOS #7238. */
+    private fun openCreateOrJoin() {
+        openTeamSwitcherFromAccount()
+        compose.onNode(hasTestTag("team-create") and hasText("Create or join team")).assertHasClickAction().performClick()
         waitTag("team-switcher", present = false)
-        waitTag("create-team-sheet")
-        compose.onAllNodesWithText("Join Fixture Beta").assertCountEquals(0)
-        compose.onAllNodesWithText("Refresh teams").assertCountEquals(0)
+        waitTag("account-sheet", present = false)
+        waitText("Team name")
+    }
+    /** As iOS #7238: Home has no team switcher; it is the Account sheet's Switch team row. Opens Account first unless it is up. */
+    private fun openTeamSwitcherFromAccount() {
+        if (compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("home-account").performClick()
+        }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("account-team-switch").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("account-team-switch").performScrollTo().performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-switcher").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun createFromSheet(name: String = " Fixture Alpha ") {
-        compose.onNodeWithTag("create-team-name").performTextInput(name)
-        // Create appears once the sheet's membership read settles, and only for a valid name.
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("create-team-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Team name").performScrollTo().performTextInput(name)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Create team") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         // The semantic click, as RuntimeSetupFixtureDeviceTest: the keyboard's inset can move the button under a
         // coordinate tap.
-        compose.onNodeWithTag("create-team-create").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Create team").performSemanticsAction(SemanticsActions.OnClick)
     }
     private fun capture(name: String) {
         val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
@@ -377,62 +377,61 @@ class WorkspaceSetupFixtureDeviceTest {
             InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
     }
-    @Test fun switcherCreateTeamCreatesOnceSelectsAndCloses() {
+    @Test fun switcherCreateOrJoinCreatesOnceSelectsAndCloses() {
         renderHome(listOf(b))
         compose.waitUntil(5_000) { agent.selectedTeam == b }
-        openCreateTeam()
-        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
+        openCreateOrJoin()
+        // The setup sheet: Create off until a name is typed, and the teams to join.
+        waitText("Join Fixture Beta")
+        compose.onNodeWithText("Create team").assertIsNotEnabled()
         createFromSheet()
         compose.waitUntil(5_000) { agent.selectedTeam == a }
-        waitTag("create-team-sheet", present = false)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Team name").fetchSemanticsNodes().isEmpty() }
         assertEquals(1, posts())
         assertEquals("/teams", requests.single { it.method == "POST" }.url.encodedPath)
     }
-    @Test fun switcherCreateTeamWithUnknownResultShowsReviewAndConfirmReenablesCreate() = unknownCreateReview(false)
-    @Test fun switcherCreateTeamWithUnknownResultShowsReviewInDark() = unknownCreateReview(true)
+    @Test fun switcherCreateOrJoinWithUnknownResultShowsReviewAndConfirmReenablesCreate() = unknownCreateReview(false)
+    @Test fun switcherCreateOrJoinWithUnknownResultShowsReviewInDark() = unknownCreateReview(true)
 
     private fun unknownCreateReview(dark: Boolean) {
         unknownWrite = true
         renderHome(listOf(b), dark)
         compose.waitUntil(5_000) { agent.selectedTeam == b }
-        openCreateTeam(); createFromSheet()
+        openCreateOrJoin(); createFromSheet()
         // The uncertain write reconciles, then the sheet shows the saved teams instead of a dead Create.
-        waitTag("create-team-review")
         waitText("We could not identify the saved result", true)
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("I reviewed saved teams") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
-        compose.onNodeWithTag("create-team-name").assertIsNotEnabled()
+        compose.onNodeWithText("Create team").assertIsNotEnabled()
+        compose.onNodeWithText("Team name").assertIsNotEnabled()
         compose.onNodeWithText("Use Fixture Alpha").assertIsEnabled()
         compose.onNodeWithText("Use Fixture Beta").assertIsEnabled()
-        capture("create-team-review-${if (dark) "dark" else "light"}")
+        capture("create-or-join-review-${if (dark) "dark" else "light"}")
         compose.onNodeWithText("I reviewed saved teams").performScrollTo().performClick()
-        waitTag("create-team-review", present = false)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("I reviewed saved teams").fetchSemanticsNodes().isEmpty() }
         // Reviewed: the name field and Create work again, and nothing was posted twice.
-        compose.onNodeWithTag("create-team-name").assertIsEnabled()
-        compose.onNodeWithTag("create-team-create").assertIsEnabled()
+        compose.onNodeWithText("Team name").assertIsEnabled()
+        compose.onNodeWithText("Create team").assertIsEnabled()
         assertEquals(1, posts())
         compose.runOnIdle { assertEquals(b, agent.selectedTeam) }
     }
-    @Test fun switcherCreateTeamReviewUsesSavedTeamAndReopensToReview() {
+    @Test fun switcherCreateOrJoinReviewUsesSavedTeamAndReopensToReview() {
         unknownWrite = true
         renderHome(listOf(b))
         compose.waitUntil(5_000) { agent.selectedTeam == b }
-        openCreateTeam(); createFromSheet()
-        waitTag("create-team-review")
+        openCreateOrJoin(); createFromSheet()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Use Fixture Alpha") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Use Fixture Alpha").performScrollTo().performClick()
         // Choosing a saved team selects it and closes the sheet.
         compose.waitUntil(5_000) { agent.selectedTeam == a }
-        waitTag("create-team-sheet", present = false)
-        // The account still owes a review: the next Create team opens on it, and confirming frees Create.
-        openCreateTeam()
-        waitTag("create-team-review")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Team name").fetchSemanticsNodes().isEmpty() }
+        // The account still owes a review: the next Create or join team opens on it, and confirming frees Create.
+        openCreateOrJoin()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("I reviewed saved teams") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
+        compose.onNodeWithText("Create team").assertIsNotEnabled()
         compose.onNodeWithText("I reviewed saved teams").performScrollTo().performClick()
-        waitTag("create-team-review", present = false)
-        compose.onNodeWithTag("create-team-name").performTextInput("Fixture Delta")
-        compose.onNodeWithTag("create-team-create").assertIsEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("I reviewed saved teams").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Team name").performScrollTo().performTextInput("Fixture Delta")
+        compose.onNodeWithText("Create team").assertIsEnabled()
         assertEquals(1, posts())
     }
     @Test fun actualHomeEmptyEntryOpensNativeSetup() {
@@ -463,13 +462,21 @@ class WorkspaceSetupFixtureDeviceTest {
         membershipStatus = 500
         compose.activityRule.scenario.recreate()
         release!!.countDown()
-        // The Account page's team list ends in Create team, which opens the create-only sheet on the same review.
-        openWorkspaces()
-        waitTag("team-create")
-        compose.onNodeWithTag("team-create").performClick()
-        waitTag("create-team-review")
+        // Create or join team opens the setup sheet on the same review: from the team list's end, or, while the
+        // failed read leaves the account without a team, from the Account page's own row (iOS #7238).
+        if (compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty()) compose.onNodeWithTag("home-account").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithTag("account-team-switch").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("team-setup").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithTag("team-setup").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("team-setup").performScrollTo().performClick()
+        } else {
+            openTeamSwitcherFromAccount()
+            compose.onNodeWithTag("team-create").performClick()
+        }
         waitText("The request may have completed. Closing this sheet does not undo a saved team.")
-        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
+        compose.onNodeWithText("Create team").assertIsNotEnabled()
         compose.onNodeWithText("I reviewed saved teams").assertIsNotEnabled()
         assertEquals(1, posts())
     }
@@ -510,9 +517,8 @@ class WorkspaceSetupFixtureDeviceTest {
             assertEquals(" Alpha draft ", auth.composerDrafts.bind(NuphosUser.preview.id, a.id, ComposerDrafts.Destination.NewChat)!!.text)
             assertEquals("Beta draft", auth.composerDrafts.bind(NuphosUser.preview.id, b.id, ComposerDrafts.Destination.NewChat)!!.text)
         }
-        openWorkspaces()
-        waitTag("team-create")
+        openTeamSwitcherFromAccount()
         compose.onNodeWithTag("team-create").performClick()
-        waitTag("create-team-name")
+        waitText("Team name")
     }
 }

@@ -4,11 +4,17 @@ import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 
 export type OAuth21Fetch = typeof pinnedFetch
 
+/** Why a request to an OAuth endpoint failed: no response at all, a non-2xx
+ * response (a 3xx included, since redirects are not followed), or a body that
+ * is not JSON. */
+export type OAuth21FailureKind = 'network' | 'http' | 'invalid_json'
+
 export class OAuth21UpstreamError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     public readonly oauthError?: string,
+    public readonly failure?: { kind: OAuth21FailureKind; location?: string },
   ) {
     super(message)
     this.name = 'OAuth21UpstreamError'
@@ -80,7 +86,9 @@ export async function fetchOAuthJson<T>(
     if (error instanceof OutboundBlockedError) {
       throw new AppError(error.status, 'outbound_blocked', error.message)
     }
-    throw new OAuth21UpstreamError(502, `OAuth request to ${parsed.pathname} failed`)
+    throw new OAuth21UpstreamError(502, `OAuth request to ${parsed.pathname} failed`, undefined, {
+      kind: 'network',
+    })
   }
   const text = await readBoundedText(response).catch(() => '')
 
@@ -98,11 +106,17 @@ export async function fetchOAuthJson<T>(
       response.status,
       `OAuth ${parsed.pathname} failed (HTTP ${String(response.status)})`,
       oauthError,
+      { kind: 'http', location: response.headers.get('location') ?? undefined },
     )
   }
   try {
     return JSON.parse(text) as T
   } catch {
-    throw new OAuth21UpstreamError(502, `OAuth ${parsed.pathname} returned invalid JSON`)
+    throw new OAuth21UpstreamError(
+      502,
+      `OAuth ${parsed.pathname} returned invalid JSON`,
+      undefined,
+      { kind: 'invalid_json' },
+    )
   }
 }

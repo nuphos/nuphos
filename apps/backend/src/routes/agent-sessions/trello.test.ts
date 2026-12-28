@@ -101,8 +101,8 @@ function buildApp() {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/teams/:teamId/trello-integrations/:integrationId', trelloScoped)
-  app.route('/trello-integrations/:integrationId', trelloScoped)
+  app.route('/teams/:teamId/trello-integrations/:integrationId', trelloScoped.mount())
+  app.route('/trello-integrations/:integrationId', trelloScoped.mount())
 
   return app
 }
@@ -137,9 +137,9 @@ describe('session-scoped Trello execution', () => {
       expect(calls).toHaveLength(0)
     },
   )
-  test('denies member access removed after selection', async () => {
-    allowList = ['another-member', 'someone-else']
-    expect((await execute()).status).toBe(403)
+  test('hides a binding its owner made private after selection', async () => {
+    allowList = ['someone-else']
+    expect((await execute()).status).toBe(404)
     expect(calls).toHaveLength(0)
   })
   test('a missing allow-list fails closed', async () => {

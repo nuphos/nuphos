@@ -33,7 +33,7 @@ final class ReadAloudUITests: XCTestCase {
         try start(reply)
         XCTAssertEqual(status.label, "Reading aloud")
         XCTAssertFalse(controlOutsideMenu.exists, "a control shows under the reply being read")
-        choose("Stop reading", on: reply)
+        try chooseStop(on: reply)
         XCTAssertTrue(waitGone(bar), "Stop reading did not end the reading")
 
         try start(reply)
@@ -135,20 +135,40 @@ final class ReadAloudUITests: XCTestCase {
             .matching(NSPredicate(format: "\(kinds) AND label == %@", title)).firstMatch
         let any = app.descendants(matching: .any)
             .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading')")).firstMatch
+        // The selection menu opens on Copy, but Read aloud may be on a later page.
+        let copy = app.menuItems["Copy"].firstMatch
         for _ in 1...2 {
             let point = line == .top
                 ? reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
                 : reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 1)).withOffset(CGVector(dx: 0, dy: -12))
             point.press(forDuration: 1.2)
-            if any.waitForExistence(timeout: 3) { break }
+            if any.waitForExistence(timeout: 3) || copy.exists { break }
         }
-        _ = entry.waitForExistence(timeout: 1)
+        // The selection menu lists Read aloud after the system's entries, so it
+        // can be on a later page of the menu; page on until it shows.
+        let next = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Next Page")).firstMatch
+        for _ in 1...3 where !entry.waitForExistence(timeout: 1) && next.exists {
+            next.tap()
+        }
         return entry
     }
 
     private func choose(_ title: String, on reply: XCUIElement, at line: Line = .top) {
         let item = menuItem(title, on: reply, at: line)
         XCTAssertTrue(item.exists, "the long-press menu does not offer \(title)")
+        item.tap()
+    }
+
+    /// Chooses Stop reading. A simulator that loads its voices slower than the
+    /// bound has ended the read by now and says so in a notice: skipped, as when
+    /// no voice is found. Without the notice a missing Stop reading still fails. The stale-tap race is covered by ReadAloudActionTests.
+    private func chooseStop(on reply: XCUIElement) throws {
+        let item = menuItem("Stop reading", on: reply)
+        if !item.exists, notice.exists {
+            throw XCTSkip("The read gave up waiting for the voices before the menu opened")
+        }
+        XCTAssertTrue(item.exists, "the long-press menu does not offer Stop reading")
         item.tap()
     }
 

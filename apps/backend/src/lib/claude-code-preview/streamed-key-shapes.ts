@@ -1,0 +1,172 @@
+import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
+import { findTokenShapesSync, replaceFindings } from '@/lib/secrets/scan'
+import { withoutHidden } from '@/lib/secrets/scan-view'
+
+import { commonPrefix } from './text-owners'
+
+import type { ShapesInText } from '@/lib/secrets/shapes-in-text'
+import type { SecretFinding } from '@/lib/secrets/scan-merge'
+
+// Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.
+const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
+const FIRST_LETTERS = /^A[KS]?I?A?$/
+const NEW_WORD = /^[A-Z][a-z]+(?:[A-Z][a-z]{2,})*$/
+const NOT_IN_KEY = /[^\w+/=-]/
+const RUN = /^[\w+/=-]*/
+// A key's random part has a digit well before this.
+const UNDECIDED_CHARS = 64
+// The most text that waits for it, with the invisible characters among them, as for any key.
+const UNDECIDED_RAW_CHARS = 8192
+
+/** Whether `held`, the end of `text`, reads as words and not as the random part of a key. */
+function readsAsWords(text: string, held: string): boolean {
+  const run = withoutHidden(text).split(NOT_IN_KEY).at(-1) ?? ''
+  const end = withoutHidden(held)
+
+  return end !== '' && end.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
+}
+
+export type ReaderState = {
+  /** The last characters already sent: a key's name, or its first letter, may be in them. */
+  sent: string
+  held: string
+  /** Something else came after the last text, so the next piece starts afresh. */
+  interrupted: boolean
+  /** Whether `sent` ends in words that were sent early, so only a key's random part joins them. */
+  early: boolean
+  /** How much text there was. */
+  total: number
+}
+
+/** `late`: all of it was sent before the text came that tells it is a key. */
+export type FoundKey = SecretFinding & { late: boolean }
+
+const START: ReaderState = { sent: '', held: '', interrupted: false, early: false, total: 0 }
+
+/**
+ * Finds the known key shapes in text that arrives in pieces, and how far it can be shown;
+ * `joined`: also the keys joined to a name in front of them.
+ */
+export function keyShapeReader(
+  joined: boolean,
+  shapesIn?: ShapesInText,
+  from: ReaderState = START,
+) {
+  let { sent, held, interrupted, early, total } = from
+  let found: FoundKey[] = []
+  const redacted = (text: string) =>
+    replaceFindings(text, findTokenShapesSync(text, joined, shapesIn))
+
+  const forget = () => {
+    sent = ''
+    early = false
+  }
+  /** Keeps what was found in `raw`, the end of the text, for whoever shows it. */
+  const keep = (raw: string, keys: SecretFinding[]) => {
+    const start = total - raw.length
+
+    for (const { kind, range } of keys)
+      found.push({
+        kind,
+        range: [start + range[0], start + range[1]],
+        late: range[1] <= sent.length,
+      })
+  }
+  // A key without a digit is told from words by being complete.
+  const endsKey = (next: string) => !redacted(sent + next).startsWith(sent)
+  const flush = () => {
+    if (early && !endsKey(held)) forget()
+    const raw = sent + held
+
+    if (held) keep(raw, findTokenShapesSync(raw, joined, shapesIn))
+    held = ''
+    forget()
+  }
+
+  /** Sends what is held as it is. What follows may still go on with it. */
+  const showHeld = () => {
+    sent = shownContext(sent + held)
+    held = ''
+  }
+
+  // Words do not wait for what comes after a tool call or in another message. A whole key does.
+  const boundary = () => {
+    if (interrupted) return
+    interrupted = true
+    const text = sent + held
+
+    if (readsAsWords(text, held) && redacted(text) === text) {
+      showHeld()
+      early = true
+    } else if (early && NEW_WORD.test(held) && !endsKey(held)) flush()
+  }
+  /** Whether `next`, after words that were sent early, is too short to tell a key from a word. */
+  const undecided = (next: string): boolean => {
+    const seen = withoutHidden(next)
+    const run = RUN.exec(seen)?.[0] ?? ''
+
+    if (/\d/.test(run)) early = false
+    else if (run.length < seen.length || run.length > UNDECIDED_CHARS) {
+      if (endsKey(next)) early = false
+      else forget()
+    } else if (next.length > UNDECIDED_RAW_CHARS && endsKey(next)) early = false
+
+    return early
+  }
+
+  return {
+    flush,
+    boundary,
+    release: showHeld,
+    /** What comes before `text` ends here, unless `text` goes on with it. */
+    begin(text: string) {
+      // The end of one message says nothing about where a word in the next one begins.
+      // Invisible characters alone do not begin it.
+      if (!interrupted || !withoutHidden(text)) return
+      if (!shapeGoesOn(sent + held, text, joined, shapesIn)) flush()
+      interrupted = false
+    },
+    push(text: string) {
+      total += text.length
+      if (early && undecided(held + text)) {
+        held += text
+        if (held.length > UNDECIDED_RAW_CHARS) showHeld()
+
+        return
+      }
+
+      const raw = sent + held + text
+      const { text: all, pending, keys } = redactArrivingShapes(raw, joined, shapesIn)
+      // Shorter than `sent` when a key that began in it was just replaced.
+      const context = commonPrefix(sent, all)
+      const fresh = all.slice(context.length)
+      const cut = Math.max(0, pending - context.length)
+
+      keep(raw, keys)
+      held = fresh.slice(cut)
+      if (cut > 0)
+        sent = shownContext(context + fresh.slice(0, cut), raw.slice(0, raw.length - held.length))
+    },
+    /** The keys found since the last call, where they stand in the whole text. */
+    take(): FoundKey[] {
+      const keys = found
+
+      found = []
+
+      return keys
+    },
+    total: () => total,
+    /** How much of the text can be shown, with its keys replaced. */
+    decided: () => total - held.length,
+    state: (): ReaderState => ({ sent, held, interrupted, early, total }),
+  }
+}
+
+/** Whether readers in these states decide the same about all text that follows. */
+export const readsOnAlike = (one: ReaderState, other: ReaderState) =>
+  one.sent === other.sent &&
+  one.held === other.held &&
+  one.interrupted === other.interrupted &&
+  one.early === other.early
+
+export type KeyShapeReader = ReturnType<typeof keyShapeReader>

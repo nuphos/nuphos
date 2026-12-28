@@ -230,7 +230,7 @@ export function AgentStatusBanner({
         // Leaving, it keeps its words for the exit animation but takes no focus or clicks.
         inert={!active}
         className={clsx(
-          't-toast',
+          't-toast composer-banner',
           active ? 'relative' : 'absolute bottom-0',
           active ? (hero ? 'mx-6' : 'mx-4') : hero ? 'inset-x-6' : 'inset-x-4',
           active ? 'is-open' : 'pointer-events-none',
@@ -239,7 +239,7 @@ export function AgentStatusBanner({
         {variant && Icon && (
           <div
             className={clsx(
-              'relative overflow-hidden rounded-t-[10px] border border-b-0 bg-composer',
+              'relative overflow-hidden rounded-[inherit] border border-b-0 bg-composer',
               variant.border,
             )}
           >

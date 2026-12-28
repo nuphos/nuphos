@@ -243,7 +243,7 @@ export async function readAgentUsage(
   if (provider === 'antigravity')
     return readCliJson(
       env.NUPHOS_AGENT_EXECUTABLE || 'agy',
-      ['-p', '/usage', '--output-format', 'json'],
+      ['usage', '--json'],
       env,
       ANTIGRAVITY_TIMEOUT_MS,
     )

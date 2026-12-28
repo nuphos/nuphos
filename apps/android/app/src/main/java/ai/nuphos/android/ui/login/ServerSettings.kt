@@ -1,8 +1,9 @@
 package ai.nuphos.android.ui.login
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +25,7 @@ internal fun ServerSettings(origin: String, onSave: (String) -> Unit, onDismiss:
         catch (failure: IllegalArgumentException) { error = failure.message }
         catch (_: IllegalStateException) { error = saveFailed }
     }
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.shell_server_settings)) },
         text = {
@@ -41,7 +42,7 @@ internal fun ServerSettings(origin: String, onSave: (String) -> Unit, onDismiss:
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { save(address) }, enabled = address.isNotBlank()) { Text(stringResource(R.string.shell_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = { save(address) }, enabled = address.isNotBlank()) { Text(stringResource(R.string.shell_save)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

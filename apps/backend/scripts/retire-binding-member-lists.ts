@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 // One-off for #7212: sharing a connection is reduced to private and team (`['*']`).
 // Run it after the backend that stops PUT /access from saving member lists ships;
-// running it again later only touches lists saved since. A list naming anyone
-// besides its owner, or several members without an owner, becomes team, which the
+// running it again later only touches lists saved since. Until it runs, the backend
+// lets only the owner use a list naming anyone besides them, and no one a list of
+// several members without an owner. This script makes both team, which the
 // maintainers chose over a notice period. A one-member list with no owner records
 // that member as `ownerUserId`, since the simplified checks read only the owner.
 // A change to team also stamps `updatedAt` and `updatedBy` (MIGRATION_EDITOR), so
@@ -15,6 +16,7 @@
 
 import { ObjectId } from 'mongodb'
 
+import { namesOthers } from '../src/lib/byos/access'
 import { closeDb, connectDb } from '../src/lib/db'
 import { teamByosBindings } from '../src/models'
 
@@ -36,16 +38,7 @@ export type MigratedAccess = BindingAccess & { retiredMemberList?: RetiredMember
 
 export type MemberListPlan = { change: 'owner' | 'team'; access: MigratedAccess }
 
-/** Whether a stored list names anyone besides its owner, or several members without one. */
-export function namesOthers(access: BindingAccess | undefined): boolean {
-  const list = access?.memberAllowList
-
-  if (!Array.isArray(list) || list.includes('*')) return false
-  const members = new Set(list)
-  const owner = access?.ownerUserId
-
-  return owner ? [...members].some((id) => id !== owner) : members.size > 1
-}
+export { namesOthers }
 
 /** What a binding's stored access becomes, or null when it is already private or team. */
 export function planMemberList(

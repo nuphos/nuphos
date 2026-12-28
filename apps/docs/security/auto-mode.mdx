@@ -26,19 +26,17 @@ asks, Nuphos does not decide for you: there is no model judging the action and
 no list of standing rules. The question is shown to you as an approval card on
 that step, and the turn waits for your answer.
 
-- The card offers the choices the runtime gives for that action, for example
-  allowing it once or rejecting it.
+- The card has two choices: **Approve once** and **Deny**. When it is
+  posted in Slack or Discord, the buttons are **Allow once** and **Reject**.
 - If nobody answers within **2 minutes**, the request is denied.
 - Sending a new message while a request is waiting cancels that request, so your
   message is never stuck behind an approval.
 - When the agent wants to control an app on a computer through Computer Use, it
   asks the same way before it takes control of that app.
-- Some runtimes run Nuphos's own tools without asking. For those, Nuphos asks
-  you itself before the agent runs a command or opens a terminal on a computer,
-  moves a file to or from one, drives its browser, uses Computer Use on it, or
-  reads a Vault item. A
-  runtime that already asks, such as Claude Code or Codex, shows only its own
-  card. Like the Computer Use card, this card is not cancelled by a new message;
+- On every runtime, Nuphos asks you itself before the agent runs a command or
+  opens a terminal on a computer, moves a file to or from one, drives its
+  browser, uses Computer Use on it, or reads a Vault item. The runtime does not
+  ask about these again, so you see one card. Like the Computer Use card, this card is not cancelled by a new message;
   it waits up to 2 minutes for an answer.
 
 ## Full Access
@@ -82,6 +80,14 @@ approve once or deny.
 
 A thread the agent opens starts in its parent conversation's mode. The agent
 can give a thread Full Access only from a conversation that already has it.
+
+One exception: with Nuphos's own Computer Use driver, a call that can take over
+your screen still waits for your approval. That covers foreground input, bringing
+a window to the front, desktop scope, and running a script or replaying a
+recording, because what those do cannot be read in advance. In a turn that an
+event started, such a call is not run unless the event is a message in your own
+Bot chat, where you are asked. A step that succeeded shows whether its input went
+to the background or the foreground, when that is known.
 
 <Warning>
 Full Access means the agent can run destructive work — deleting resources,

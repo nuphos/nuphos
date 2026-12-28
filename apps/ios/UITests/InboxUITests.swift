@@ -984,6 +984,23 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "I'm done did not answer the question")
     }
 
+    /// A computer that never answers is said to be offline in the card, with Try again, instead of spinning (#7710).
+    /// With `NUPHOS_DESKTOP_URL` set to a host that accepts the socket and stays silent, that host is the offline computer.
+    func testAnOfflineComputerSaysSoInItsCard() throws {
+        try listQuestions([InboxUITests.row("agent-avery", "Avery", signIn)])
+        let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"]
+        app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"] + (server.map { ["-apiBaseURL", $0] } ?? []))
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Sign in to analytics.northwind.example")
+
+        XCTAssertTrue(app.descendants(matching: .any)["computer.title"].waitForExistence(timeout: 10), "The question did not open")
+        let message = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'offline'")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 20), "The card kept spinning with no word about the computer being offline")
+        XCTAssertTrue(app.buttons["Try again"].exists, "No Try again")
+        XCTAssertFalse(app.buttons["computer.takeOver"].isEnabled, "Take over is on with no desktop to show")
+        shot("computer-card-offline")
+    }
+
     /// Take over in a Bot's chat opens the desktop full screen on an iPad too: beside the card,
     /// it was laid out inside it, off the top of the screen (#5557). Needs `NUPHOS_DESKTOP_URL`, as above.
     func testTakeOverInABotChatTakesTheScreen() throws {

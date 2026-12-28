@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.RenderProcessGoneDetail
@@ -64,7 +66,7 @@ import kotlin.math.roundToLong
  * raised surface, outline border, title in body medium, description/kind in footnote, as iOS (`ToolCard.swift:5-59`).
  */
 @Composable
-fun ToolCardView(card: ToolCard) {
+fun ToolCardView(card: ToolCard, onLink: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Surface(
@@ -129,7 +131,7 @@ fun ToolCardView(card: ToolCard) {
             }
         }
     }
-    if (open) ToolCardPanel(card) { open = false }
+    if (open) ToolCardPanel(card, onLink) { open = false }
 }
 
 @Composable
@@ -162,34 +164,35 @@ private fun kindLabel(kind: String) = when (kind) {
 /** The card opened over the chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
+private fun ToolCardPanel(card: ToolCard, onLink: (String) -> Unit, onClose: () -> Unit) {
     val canvas = LocalChatCanvas.current
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("tool-card-panel"), color = canvas) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
-                            style = IosText.headline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                // The Column already sits below the status bar.
+                ai.nuphos.android.ui.components.NuphosTopBar(
+                    background = canvas,
+                    windowInsets = WindowInsets(0),
+                    navigation = {
+                        ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close),
+                            modifier = Modifier.testTag("tool-card-close"))
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("tool-card-close")) {
-                            Icon(Icons.Outlined.Close, stringResource(R.string.shell_close))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
-                )
+                ) {
+                    Text(
+                        if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
+                        style = IosText.headline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (card) {
                         is ToolCard.Artifact -> when (card.kind) {
                             "html" -> ArtifactPage(card.content, onError = onClose)
                             "svg" -> ArtifactPage("<body style=\"margin:0\">${card.content}</body>", onError = onClose)
                             "markdown" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                                MarkdownText(card.content, selectable = true)
+                                MarkdownText(card.content, selectable = true, onLink = onLink)
                             }
                             else -> SelectionContainer {
                                 Text(

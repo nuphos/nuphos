@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="members_title">Anggota tim</string>
-    <string name="members_entry">Anggota</string>
     <string name="members_section_members">Anggota</string>
     <string name="members_section_invitations">Undangan tertunda</string>
     <string name="members_invite_title">Undang lewat email</string>

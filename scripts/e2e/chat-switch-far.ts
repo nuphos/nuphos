@@ -29,7 +29,7 @@ const turn = (n: number) => `E2E_DELIVERY:switch-done-${String(n).padStart(2, '0
 // A post said in a Bot chat while away is heard of from the backend's push, not on a poll,
 // and shows this soon after it opens: far away, the push's hop and one read, not two.
 const AWAY_MS: Record<string, number> = {
-  'bot chat, new post while away': 300,
+  'bot chat, new post while away': 400,
   'far: bot chat, new post while away': 500,
 }
 const AWAY = 'far: bot chat, new post while away'

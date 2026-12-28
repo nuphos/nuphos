@@ -1,4 +1,4 @@
-// Real backend for Android's VoiceTranscriptionLiveDeviceTest (#1049), with a stand-in Whisper that answers with the
+// Real backend for Android's VoiceTranscriptionLiveDeviceTest (#1049), with a stand-in OpenAI transcription server that answers with the
 // size and SHA-256 of the audio it got, never OpenAI. Writes `$E2E_ARTIFACTS/voice.json` (the test's arguments; reach
 // the port with `adb reverse`) and stays up until `$E2E_ARTIFACTS/done` exists.
 import { createHash } from 'node:crypto'
@@ -8,10 +8,10 @@ import { join, resolve } from 'node:path'
 import { artifacts, freePorts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
-const [whisperPort] = await freePorts(1)
-const whisper = Bun.serve({
+const [sttPort] = await freePorts(1)
+const stt = Bun.serve({
   hostname: '127.0.0.1',
-  port: whisperPort,
+  port: sttPort,
   async fetch(request) {
     const form = await request.formData()
     const file = form.get('file')
@@ -23,7 +23,7 @@ const whisper = Bun.serve({
 
     return Response.json({
       text: `Heard ${String(audio.length)} bytes ${sha.slice(0, 16)} as ${String(form.get('model'))}`,
-      language: 'english',
+      languages: [{ code: 'en' }],
     })
   },
 })
@@ -31,7 +31,7 @@ const whisper = Bun.serve({
 const stack = await startStack({
   backendStub: {
     preload: resolve(import.meta.dirname, 'cli-release-stub.ts'),
-    env: { OPENAI_BASE_URL: `http://127.0.0.1:${String(whisperPort)}/v1` },
+    env: { OPENAI_BASE_URL: `http://127.0.0.1:${String(sttPort)}/v1` },
   },
 })
 
@@ -67,6 +67,6 @@ writeFileSync(
 )
 console.log(`ready: ${join(artifacts, 'voice.json')}`)
 await until('the device test to finish', async () => existsSync(join(artifacts, 'done')), 3_600_000)
-await whisper.stop()
+await stt.stop()
 stopAll()
 process.exit(0)

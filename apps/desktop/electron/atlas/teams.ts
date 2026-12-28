@@ -187,6 +187,10 @@ export async function setTeamEmailDomainDiscovery(teamId: string, enabled: boole
   return call<Team>('PUT', `/teams/${teamId}/allowed-email-domains`, { enabled }, { retry: false })
 }
 
+export async function setTeamAgentMemory(teamId: string, enabled: boolean): Promise<Team> {
+  return call<Team>('PUT', `/teams/${teamId}/agent-memory`, { enabled }, { retry: false })
+}
+
 export async function listDiscoverableTeams(): Promise<DiscoverableTeam[]> {
   const data = await call<{ teams: DiscoverableTeam[] }>('GET', '/teams/discoverable')
 

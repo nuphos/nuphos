@@ -55,11 +55,18 @@ describe('newBindingAccess', () => {
     expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
   })
 
-  test('connects the members choice of an older client as private', async () => {
-    const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u2'] } })
+  test('connects the members choice of an older client naming only me as private', async () => {
+    const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u1'] } })
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
+  })
+
+  test('refuses a members choice naming anyone else', async () => {
+    const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u1', 'u2'] } })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'binding_members_retired' } })
   })
 
   test('stays private without a choice', async () => {

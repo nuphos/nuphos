@@ -12,7 +12,6 @@ import { sessionReleased } from '@/lib/agent/session-released'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 
 import { launchAcceptedChatTurn } from './chat-post-run'
@@ -30,8 +29,6 @@ import type { SessionExecutionState } from '@/lib/claude-code-preview/runtime-ex
 import type { UIMessage } from 'ai'
 import type { Context } from 'hono'
 
-const QUEUED_TOKEN_TTL_SECONDS = 8 * 60 * 60
-
 export type QueueableChat = {
   body: AgentChatBody
   conversation: AgentConversation | null
@@ -43,6 +40,8 @@ export type QueueableChat = {
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
+  /** An agent's request sends it. */
+  byAgent?: boolean
   /** Its Box is offline and resuming: the message waits in the queue for it. */
   runtimeOffline?: boolean
 }
@@ -135,6 +134,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
       streamId: args.streamId,
@@ -243,7 +243,6 @@ export async function launchQueuedChatTurn(
     requestId,
     streamId: chat.streamId,
     userId: actorUserId,
-    nuphosToken: signNuphosToken(actorUserId, QUEUED_TOKEN_TTL_SECONDS),
     locale: chat.locale,
     currentUrl: chat.currentUrl ?? null,
     localToolsEnabled: chat.localTools,

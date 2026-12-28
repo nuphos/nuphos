@@ -1,0 +1,48 @@
+name: Android auto release
+
+# Starts the Android release once a release PR has bumped apps/android/package.json.
+#
+# main only takes signed commits through a pull request, so a release starts as
+# a `chore(release): ... android X.Y.Z` PR. Once it lands, this tags the commit
+# android-vX.Y.Z and dispatches android-release.yml from main, exactly what the
+# manual steps in apps/android/RELEASE.md do. That workflow keeps its own
+# provenance check and the android-release Environment gate before signing.
+# Every push to main runs this, so a bump whose own commit did not pass the merge
+# queue is retried on the next push. A push that leaves the version on an
+# existing tag does nothing. Dispatching this workflow by hand dry-runs it.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would be tagged and dispatched, change nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-auto-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.repository == 'nuphos/nuphos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the tag
+      actions: write # dispatch android-release.yml, and read the merge queue runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag and dispatch the Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'push' && 'false' || inputs.dry_run }}
+        run: bash scripts/android-auto-release.sh

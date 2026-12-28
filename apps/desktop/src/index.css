@@ -358,6 +358,21 @@
     background-color: rgb(244, 244, 246);
   }
 
+  .composer-banner {
+    --banner-radius: 10px;
+    border-radius: var(--banner-radius) var(--banner-radius) 0 0;
+  }
+
+  /* Extend the reply behind the status corners without moving either row's content. */
+  .composer-reply {
+    padding-block: 0.375rem;
+  }
+
+  .composer-reply:has(+ .composer-banner.is-open) {
+    padding-bottom: calc(0.375rem + var(--banner-radius));
+    margin-bottom: calc(-1 * var(--banner-radius));
+  }
+
   .composer-surface {
     box-shadow:
       inset 0 1px 0 var(--surface-inner-highlight),
@@ -846,33 +861,34 @@
   /* Streamdown's fenced code block (card > header, copy action, highlighted body),
      restyled to match the message surface. */
   .message-response [data-streamdown='code-block'] {
-    @apply my-2 gap-0 rounded-md border-0 bg-surface-sunken/50 p-0 ring-1 ring-line-control/50;
+    @apply my-3 gap-1.5 rounded-[10px] border-0 px-3.5 pb-3 pt-2;
+    background: var(--md-fill, var(--color-state-selected));
   }
 
   .message-response [data-streamdown='code-block-header'] {
-    @apply h-7 border-b border-line-control/40 px-2.5 font-mono text-[11px] uppercase tracking-wider text-tertiary;
+    @apply h-5 text-[12px] leading-5 text-tertiary;
   }
 
   .message-response [data-streamdown='code-block-header'] > span {
-    @apply ml-0 uppercase;
+    @apply ml-0 font-sans;
   }
 
   .message-response [data-streamdown='code-block-actions'] {
-    @apply mr-1.5 border-0 bg-transparent p-0 text-tertiary backdrop-blur-none;
+    @apply border-0 bg-transparent p-0 text-[12px] font-medium leading-5 text-secondary backdrop-blur-none;
   }
 
-  .message-response [data-streamdown='code-block-actions'] svg {
-    @apply h-3.5 w-3.5;
+  .message-response [data-streamdown='code-block-actions'] button {
+    @apply p-0;
   }
 
   .message-response
     [data-streamdown='code-block']
     > div:has(> [data-streamdown='code-block-actions']) {
-    @apply top-0 h-7;
+    @apply right-3.5 top-2 h-5;
   }
 
   .message-response [data-streamdown='code-block-body'] {
-    @apply rounded-none border-0 bg-transparent px-3 py-2.5 font-mono text-[13.5px] leading-[1.55];
+    @apply rounded-none border-0 bg-transparent p-0 font-mono text-[13px] leading-5;
   }
 
   .message-response [data-streamdown='code-block-body'] pre {
@@ -888,6 +904,124 @@
      with `html.light`, so apply the dark colors here. */
   html:not(.light) .message-response [data-streamdown='code-block-body'] code > span > span {
     color: var(--shiki-dark, var(--sdm-c, inherit));
+  }
+
+  /* Rich text is drawn with fills and space, never rules. The fill is a tint, so it
+     shows on any surface and stacks for code in a quote or table; `--md-fill`
+     overrides it on the dark bubbles. */
+  .message-response :not(pre) > code {
+    @apply rounded-md px-[5px] py-px font-mono text-[13px];
+    background: var(--md-fill, var(--color-state-selected));
+  }
+
+  .message-response :not(pre):not(a) > code {
+    @apply text-main;
+  }
+
+  /* Between blocks: 12px, 20px above a heading and 8px below one. The doubled
+     :not() outweighs the `space-y-0` that replaces Streamdown's own gap. */
+  .message-response > .md-flow > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 12px;
+  }
+
+  .message-response > .md-flow > :is(h1, h2, h3, h4, h5, h6) + :not([hidden]):not([hidden]) {
+    margin-top: 8px;
+  }
+
+  .message-response > .md-flow > :not([hidden]) ~ :is(h1, h2, h3, h4, h5, h6):not([hidden]) {
+    margin-top: 20px;
+  }
+
+  /* A divider is its own 24px; its neighbours add nothing. */
+  .message-response > .md-flow > :not([hidden]) ~ hr:not([hidden]),
+  .message-response > .md-flow > hr + :not([hidden]):not([hidden]) {
+    margin-top: 0;
+  }
+
+  .message-response .md-quote {
+    @apply my-3 rounded-[10px] px-3.5 py-2.5 text-secondary;
+    background: var(--md-fill, var(--color-state-selected));
+  }
+
+  .md-quote > *:first-child {
+    margin-top: 0;
+  }
+
+  .md-quote > *:last-child {
+    margin-bottom: 0;
+  }
+
+  .md-table {
+    @apply relative my-3 w-fit min-w-[120px] max-w-full rounded-[10px];
+    background: var(--md-fill, var(--color-state-selected));
+  }
+
+  .md-table-scroll {
+    @apply overflow-x-auto px-2 pb-1.5 pt-1;
+  }
+
+  /* Fades the cut-off edge itself, whatever the table sits on. */
+  .md-table-scroll[data-more] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+
+  .md-table table {
+    @apply w-max border-collapse text-[14px] leading-5 tabular-nums;
+  }
+
+  .md-table :is(th, td) {
+    @apply px-1.5 py-2 text-left align-top;
+  }
+
+  .md-table th {
+    @apply text-[13px] font-medium text-secondary;
+  }
+
+  /* 280px a column with its padding; longer text wraps. */
+  .md-table :is(th, td) > div {
+    max-width: 268px;
+  }
+
+  /* Straddles the top edge, in the margin above the block, so it never covers a header. */
+  .md-table-actions {
+    @apply absolute -top-2.5 right-2 z-10 flex shadow-sm ring-1 ring-white/10 gap-3 rounded-lg bg-surface-sheet px-2.5 py-0.5 text-[12px] font-medium leading-4 text-secondary opacity-0;
+  }
+
+  html.light .md-table-actions {
+    @apply ring-black/5;
+  }
+
+  /* A table that opens a message or a Bot's bubble gets no margin from its
+     wrapper, and a clipping box would cut the actions in half: keep their room.
+     Important, because the utilities that zero the margin outrank this layer. */
+  .md-table:first-child:has(> .md-table-actions) {
+    margin-top: 0.625rem !important;
+  }
+
+  .md-table:hover > .md-table-actions,
+  .md-table-actions:focus-within {
+    opacity: 1;
+  }
+
+  .user-message-bubble {
+    --md-fill: rgb(255 255 255 / 0.1);
+  }
+
+  html .user-message-bubble.chat-bubble-mine {
+    --md-fill: rgba(var(--color-text-primary), 0.1);
+  }
+
+  /* Secondary text on your own post's fill falls under 4.5:1. */
+  html .user-message-bubble.chat-bubble-mine :is(.md-table th, .md-quote) {
+    @apply text-main;
+  }
+
+  .user-message-bubble .md-table-actions {
+    background: #2e2e2e;
+  }
+
+  html .user-message-bubble.chat-bubble-mine .md-table-actions {
+    background: rgb(var(--color-surface-sheet));
   }
 
   .agent-streaming-response:has(pre:last-child)::after,
@@ -2639,4 +2773,117 @@ html.light .workspace-desk {
 
 .point-countdown {
   animation: point-countdown 6s linear forwards;
+}
+
+/* Attachment tiles, the chips that point at them, and their shared ring. */
+.attachment-tile {
+  border-radius: 10px;
+}
+html:not(.light) .attachment-tile {
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+/* `html` outweighs the dark outline above. */
+html .attachment-active .attachment-tile,
+.attachment-chip.attachment-active {
+  outline: 2px solid rgb(var(--color-data-1));
+  outline-offset: 0;
+}
+.attachment-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  min-width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgb(var(--color-surface-sheet, 255, 255, 255));
+  color: rgb(var(--color-text-primary));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.attachment-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0 4px;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  pointer-events: none;
+}
+.attachment-chip {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  background: rgba(var(--color-text-base), 0.07);
+  padding: 0 6px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+/* The Task bubble is a strong fill in either theme: a gray wash stays visible on it. */
+html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip {
+  background: rgba(128, 128, 128, 0.32);
+}
+html .user-message-bubble.chat-bubble-mine .attachment-chip {
+  background: rgb(var(--color-surface-sheet, 255, 255, 255));
+}
+.attachment-chip-thumb {
+  position: relative;
+  display: flex;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background-position: center;
+  background-size: cover;
+}
+.attachment-chip-thumb[data-video] {
+  background-color: #2b3340;
+  color: #fff;
+}
+.attachment-chip-thumb > img,
+.attachment-chip-thumb > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.attachment-chip-thumb > svg {
+  position: relative;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgb(var(--color-text-primary));
+  color: rgb(var(--color-surface-sheet));
+}
+.attachment-chip-thumb[data-video] > svg {
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
 }

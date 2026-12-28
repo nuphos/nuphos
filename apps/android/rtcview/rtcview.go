@@ -1,7 +1,7 @@
 // Package rtcview is the phone's half of a desktop over WebRTC (#7476). It answers the computer's
 // offer, puts the H.264 track's RTP back together into access units (RFC 6184) for the phone's own
 // hardware decoder, and sends input on the computer's data channels. gomobile binds it for the
-// Android app; signals go over the desktop's WebSocket as they do for Nuphos Desktop.
+// Android and iOS apps; signals go over the desktop's WebSocket as they do for Nuphos Desktop.
 //
 // A missing packet is asked for again (NACK) while the units after it wait; one that does not come
 // in time, or a picture the decoder lost, asks the computer for a keyframe (PLI).

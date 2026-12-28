@@ -54,6 +54,8 @@ export const agentChannels = {
       e.sender.send('agent:event', { streamId: args.streamId, event: { type: 'end' } })
     })
   },
+  'agent:setVisibleSessions': (e: IpcMainInvokeEvent, sessionIds: string[]) =>
+    agent.setVisibleSessions(e.sender, sessionIds),
   'agent:notifyStopped': (
     e: IpcMainInvokeEvent,
     args: { title: string; body: string; sessionId: string; teamId?: string },

@@ -18,9 +18,11 @@ import {
 import { monidUpstreamPath, rawRequestPath } from '@/lib/monid/proxy-path'
 import { logEvent } from '@/lib/observability'
 import { verifyStandardWebhook } from '@/lib/standard-webhooks'
+import { createRouter } from '@/routes/registry/router'
 
 import type { MonidHold } from '@/lib/monid/ledger'
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { Context } from 'hono'
 
 const MAX_BODY_BYTES = 1024 * 1024
 // A synchronous run returns when it finishes; anything else answers at once.
@@ -46,71 +48,73 @@ const RunRequest = z
  * tenant and spends from its monthly budget. Only finding endpoints and one-off
  * runs of read-only ones are passed on; the key never leaves this backend.
  */
-export const monidRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter('/teams/:teamId/monid', new Hono<{ Variables: TeamAuthVariables }>())
 
-monidRoutes.use('*', async (_c, next) => {
+router.use(async (_c, next) => {
   if (!config.monid.apiKey) {
     throw new AppError(503, 'monid_not_configured', 'Monid is not available on this server.')
   }
   await next()
 })
 
-monidRoutes.get('/usage', async (c) => c.json(await monidUsage(c.get('teamId'))))
+router.handle('teams.monid.usage.list', async (c) => c.json(await monidUsage(c.get('teamId'))))
 
-monidRoutes.on(
-  ['GET', 'POST'],
-  '/proxy/*',
-  bodyLimit({
-    maxSize: MAX_BODY_BYTES,
-    onError: () => {
-      throw new AppError(413, 'monid_request_too_large', 'The Monid request body is too large.')
-    },
-  }),
-  async (c) => {
-    const teamId = c.get('teamId')
-    const raw = rawRequestPath(c.req.raw.url)
-    const marker = '/monid/proxy/'
-    const at = raw.indexOf(marker)
-    const path = at < 0 ? null : monidUpstreamPath(c.req.method, raw.slice(at + marker.length - 1))
-
-    if (!path) {
-      throw new AppError(
-        403,
-        'monid_route_not_allowed',
-        'Only Monid discovery, inspection and runs are available with the included budget.',
-      )
-    }
-    const headers = new Headers()
-
-    for (const name of FORWARD_REQUEST) {
-      const value = c.req.header(name)
-
-      if (value) headers.set(name, value)
-    }
-    headers.set('authorization', `Bearer ${config.monid.apiKey ?? ''}`)
-    headers.set('x-monid-tenant', teamId)
-    const url = `${config.monid.upstreamUrl}${path}${new URL(c.req.url).search}`
-
-    if (path === '/v1/run') return run(url, headers, teamId, await c.req.json().catch(() => null))
-    const res = await upstream(url, {
-      method: c.req.method,
-      headers,
-      body: c.req.method === 'POST' ? await c.req.arrayBuffer() : undefined,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-
-    if (c.req.method === 'GET' && path.startsWith('/v1/runs/')) {
-      const text = await res.text()
-      const finished = finishedMonidRun(parseJson(text))
-
-      if (finished) await settleMonidRun(teamId, finished.runId, finished.costMicroUsd)
-
-      return reply(res, text)
-    }
-
-    return reply(res, res.body)
+const limitBody = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: () => {
+    throw new AppError(413, 'monid_request_too_large', 'The Monid request body is too large.')
   },
-)
+})
+
+async function proxy(c: Context<{ Variables: TeamAuthVariables }>): Promise<Response> {
+  const teamId = c.get('teamId')
+  const raw = rawRequestPath(c.req.raw.url)
+  const marker = '/monid/proxy/'
+  const at = raw.indexOf(marker)
+  const path = at < 0 ? null : monidUpstreamPath(c.req.method, raw.slice(at + marker.length - 1))
+
+  if (!path) {
+    throw new AppError(
+      403,
+      'monid_route_not_allowed',
+      'Only Monid discovery, inspection and runs are available with the included budget.',
+    )
+  }
+  const headers = new Headers()
+
+  for (const name of FORWARD_REQUEST) {
+    const value = c.req.header(name)
+
+    if (value) headers.set(name, value)
+  }
+  headers.set('authorization', `Bearer ${config.monid.apiKey ?? ''}`)
+  headers.set('x-monid-tenant', teamId)
+  const url = `${config.monid.upstreamUrl}${path}${new URL(c.req.url).search}`
+
+  if (path === '/v1/run') return run(url, headers, teamId, await c.req.json().catch(() => null))
+  const res = await upstream(url, {
+    method: c.req.method,
+    headers,
+    body: c.req.method === 'POST' ? await c.req.arrayBuffer() : undefined,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+
+  if (c.req.method === 'GET' && path.startsWith('/v1/runs/')) {
+    const text = await res.text()
+    const finished = finishedMonidRun(parseJson(text))
+
+    if (finished) await settleMonidRun(teamId, finished.runId, finished.costMicroUsd)
+
+    return reply(res, text)
+  }
+
+  return reply(res, res.body)
+}
+
+router.handle('teams.monid.proxy.any.list', limitBody, (c) => proxy(c))
+router.handle('teams.monid.proxy.any.create', limitBody, (c) => proxy(c))
+
+export const monidRoutes = router.mount()
 
 async function run(url: string, headers: Headers, teamId: string, body: unknown) {
   const parsed = RunRequest.safeParse(body)
@@ -200,9 +204,9 @@ const TEAM_ID = /^[a-f\d]{24}$/u
  * for (its tenant), so a run the proxy stopped waiting for is still counted.
  * Any failure answers 5xx and Monid delivers the event again.
  */
-export const monidWebhookRoutes = new Hono()
+const webhookRouter = createRouter('/monid', new Hono())
 
-monidWebhookRoutes.post('/webhook', async (c) => {
+webhookRouter.handle('monid.webhook.create', async (c) => {
   const secret = config.monid.webhookSecret
 
   if (!secret) {
@@ -249,3 +253,5 @@ function reply(res: Response, body: string | ReadableStream | null) {
     headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
   })
 }
+
+export const monidWebhookRoutes = webhookRouter.mount()

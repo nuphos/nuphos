@@ -34,8 +34,8 @@ type EventsViewParams = {
   userId: string
   filterUserId: string | undefined
   sessionId: string | undefined
-  from: string | undefined
-  to: string | undefined
+  from: string | null
+  to: string | null
   types: string[] | undefined
 }
 

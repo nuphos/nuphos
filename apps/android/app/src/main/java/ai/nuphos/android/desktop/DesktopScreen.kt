@@ -138,10 +138,11 @@ private fun DesktopScreen(
     val valid by rememberUpdatedState(auth.aiAllowed && eligible() && auth.user?.id==account && auth.token==token &&
         auth.generation==authRevision && store.selectedTeam?.id==teamId && store.workspaceRevision==workspaceRevision &&
         ai.nuphos.android.session.AiAccess.revision==consentRevision && foreground)
-    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,device,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision) {
+    val unreachable = stringResource(R.string.shell_desktop_unreachable)
+    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,device,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision,unreachable) {
         DesktopSession(token,teamId,targetId,scope,{ valid && auth.token==token && auth.user?.id==account &&
             auth.generation==authRevision && store.workspaceRevision==workspaceRevision && store.selectedTeam?.id==teamId &&
-            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab, device = device)
+            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab, device = device, unreachable = unreachable)
     }
     val decoder=remember(desktop) { DesktopVideo() }
     val recovery=remember(decoder) { DesktopDecodeRecovery(decoder::drain,decoder::close) }
@@ -181,7 +182,7 @@ private fun DesktopScreen(
             }
         }
         if (phase == DesktopSession.Phase.Failed) {
-            OutlinedButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.shell_retry)) }
+            OutlinedButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.try_again)) }
         }
         Button(onClick = {
             desktop.stop()
@@ -240,7 +241,7 @@ private fun DesktopScreen(
                     DesktopSession.Phase.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(desktop.error ?: stringResource(R.string.shell_desktop_failed), color = Color.White)
                         TextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
-                            Text(stringResource(R.string.shell_retry))
+                            Text(stringResource(R.string.try_again))
                         }
                     }
                     DesktopSession.Phase.Closed -> Text(stringResource(R.string.shell_desktop_closed), color = Color.White)

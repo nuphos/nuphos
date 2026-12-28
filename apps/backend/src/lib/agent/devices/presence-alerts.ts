@@ -3,7 +3,7 @@ import { notifyComputerChanged } from '@/lib/push/computer-alerts'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
 import { deviceOwner } from './box-access'
-import { isDevicePresent } from './presence'
+import { runtimePresenceStore } from './local-runtime/presence'
 import { getAgentDevice } from './store'
 
 import type { AgentDevice } from './store'
@@ -13,6 +13,7 @@ export const OFFLINE_GRACE_MS = 2 * 60_000
 const MARK_TTL_SEC = 30 * 24 * 60 * 60
 
 export type PresenceAlertDeps = {
+  /** Throws when presence cannot be read. */
   online: (userId: string, deviceId: string) => Promise<boolean>
   getDevice: (userId: string, deviceId: string) => Promise<AgentDevice | null>
   memberIds: (teamId: string) => Promise<string[]>
@@ -100,14 +101,23 @@ export async function presenceChanged(
 
     return
   }
-  deps.schedule(() => {
+  const check = () => {
     void (async () => {
-      if (await deps.online(userId, deviceId)) return
+      // A presence that cannot be read says nothing about the computer: look again later.
+      const here = await deps.online(userId, deviceId).catch(() => {
+        deps.schedule(check, OFFLINE_GRACE_MS)
+
+        return true
+      })
+
+      if (here) return
       const device = await deps.getDevice(userId, deviceId)
 
       if (device && (await deps.markOffline(userId, deviceId))) await announce(device, false, deps)
     })().catch(() => {})
-  }, OFFLINE_GRACE_MS)
+  }
+
+  deps.schedule(check, OFFLINE_GRACE_MS)
 }
 
 const markKey = (userId: string, deviceId: string) =>
@@ -115,7 +125,8 @@ const markKey = (userId: string, deviceId: string) =>
 const marks = new Set<string>() // Without Redis: one process, so its memory is enough.
 
 export const presenceAlertDeps: PresenceAlertDeps = {
-  online: isDevicePresent,
+  online: async (userId, deviceId) =>
+    (await runtimePresenceStore().get(userId, deviceId, { orThrow: true })) != null,
   getDevice: getAgentDevice,
   memberIds: async (teamId) => (await getTeamMembers(teamId)).map((member) => member.id),
   markOffline: async (userId, deviceId) => {

@@ -35,6 +35,7 @@ export async function nuphosWebhooks(
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
     c.set('userId', ctx.userId)
+    c.set('principal', ctx.principal)
     await next()
   })
   app.use('/teams/:teamId/*', requireTeamMember())

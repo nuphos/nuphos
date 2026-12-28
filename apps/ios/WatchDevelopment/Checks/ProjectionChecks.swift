@@ -12,7 +12,7 @@ enum ProjectionChecks {
         precondition(posts[0].time != nil && posts[1].text == "你好")
         let wire = String(decoding: try encoder.encode(posts), as: UTF8.self)
         precondition(!wire.contains("HIDDEN"))
-        precondition(LiveTarget.bundled.count == 29 && selection.target.avatar == "29-amelia-earhart")
+        precondition(LiveTarget.bundled.count == 30 && selection.target.avatar == "29-amelia-earhart")
         // Older companions and newer servers may still include tints. Never relay them.
         let tinted = payload.replacingOccurrences(of: #""avatar":"29-amelia-earhart""#,
             with: #""avatar":"29-amelia-earhart","avatarBackground":"peach""#)

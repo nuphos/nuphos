@@ -125,37 +125,66 @@ object ReadAloud {
         val tts = engine ?: return finish()
         val locale = Locale.forLanguageTag(speech.language)
         val listed = runCatching { tts.voices.orEmpty() }.getOrDefault(emptySet())
-        val usable = when (val choice = choose(listed, locale, ::about)) {
-            is VoiceChoice.Listed -> tts.setVoice(choice.voice) == TextToSpeech.SUCCESS
+        if (listed.isEmpty()) {
             // An engine that lists no voices still answers for its languages, as long as the voice it settles on,
             // when it says which one, is on the device.
-            VoiceChoice.EngineDefault -> tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE &&
+            val usable = tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE &&
                 settledOnDevice(runCatching { tts.voice }.getOrNull()?.let(::about))
-            // Only network or not-yet-downloaded voices: setLanguage would let the engine pick one of them.
-            VoiceChoice.None -> false
-        }
-        if (!usable) {
-            val missing = runCatching { tts.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-            finish()
-            notice = Notice.NoVoice(speech.language, canInstall = missing == TextToSpeech.LANG_MISSING_DATA || installIntentResolves(context))
+            if (usable) play(context, speech, current, tts, locale, emptyList(), 0) else noVoice(context, speech, tts, locale)
             return
         }
-        if (!takeAudio(context)) {
-            finish()
-            notice = Notice.Failed
-            return
+        // Only network or not-yet-downloaded voices leave the list empty: setLanguage would let the engine pick one of them.
+        attempt(context, speech, current, tts, locale, rank(listed, locale, ::about), 0)
+    }
+
+    /** Reads with the first voice of [ranked] from [from] on that the engine accepts; none left shows the notice. */
+    private fun attempt(context: Context, speech: ReadAloudText.Speech, current: Int, tts: TextToSpeech, locale: Locale, ranked: List<Voice>, from: Int) {
+        var index = from
+        while (index < ranked.size && tts.setVoice(ranked[index]) != TextToSpeech.SUCCESS) index++
+        if (index >= ranked.size) return noVoice(context, speech, tts, locale)
+        play(context, speech, current, tts, locale, ranked, index)
+    }
+
+    private fun noVoice(context: Context, speech: ReadAloudText.Speech, tts: TextToSpeech, locale: Locale) {
+        val missing = runCatching { tts.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        finish()
+        notice = Notice.NoVoice(speech.language, canInstall = missing == TextToSpeech.LANG_MISSING_DATA || installIntentResolves(context))
+    }
+
+    /**
+     * Speaks the reply with the voice at [attempt] in [ranked] (or the engine's own, when [ranked] is empty). An engine
+     * can accept a voice whose data is not on the device, finish without an error and produce no audio (Samsung's
+     * Taiwan and Hong Kong voices, #7778), so a read that ends having delivered no audio moves on to the next voice.
+     */
+    private fun play(context: Context, speech: ReadAloudText.Speech, current: Int, tts: TextToSpeech, locale: Locale, ranked: List<Voice>, attempt: Int) {
+        if (focus == null) {
+            if (!takeAudio(context)) {
+                finish()
+                notice = Notice.Failed
+                return
+            }
+            tts.setAudioAttributes(attributes)
         }
-        tts.setAudioAttributes(attributes)
-        val last = "read-aloud:$current:end"
+        val id = "read-aloud:$current:$attempt:"
+        val last = "${id}end"
+        var heard = false // Main thread only.
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
+            // Audio chunks, not onBeginSynthesis: an engine that has no data still begins, then produces nothing.
+            override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
+                if (utteranceId?.startsWith(id) == true && audio != null && audio.isNotEmpty()) main.post { heard = true }
+            }
             override fun onDone(utteranceId: String?) {
-                if (utteranceId == last) main.post { if (current == generation) finish() }
+                if (utteranceId != last) return
+                main.post {
+                    if (current != generation) return@post
+                    if (heard) finish() else attempt(context, speech, current, tts, locale, ranked, attempt + 1)
+                }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) = onError(utteranceId, TextToSpeech.ERROR)
             override fun onError(utteranceId: String?, errorCode: Int) {
-                if (utteranceId?.startsWith("read-aloud:$current:") == true) main.post {
+                if (utteranceId?.startsWith(id) == true) main.post {
                     if (current == generation) { finish(); notice = Notice.Failed }
                 }
             }
@@ -163,9 +192,9 @@ object ReadAloud {
         var queued = true
         speech.chunks.forEachIndexed { index, chunk ->
             val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            queued = queued && tts.speak(chunk, mode, Bundle(), "read-aloud:$current:$index") == TextToSpeech.SUCCESS
+            queued = queued && tts.speak(chunk, mode, Bundle(), "$id$index") == TextToSpeech.SUCCESS
             // A short breath between pieces, as iOS's postUtteranceDelay of 0.15 s.
-            val pause = if (index == speech.chunks.lastIndex) last else "read-aloud:$current:$index:pause"
+            val pause = if (index == speech.chunks.lastIndex) last else "$id$index:pause"
             queued = queued && tts.playSilentUtterance(150, TextToSpeech.QUEUE_ADD, pause) == TextToSpeech.SUCCESS
         }
         if (!queued) {
@@ -227,8 +256,8 @@ object ReadAloud {
 
     // Voices
 
-    /** What [choose] needs to know about a voice, so the choice can be tested without an engine. */
-    internal data class VoiceInfo(val locale: Locale, val onDevice: Boolean, val quality: Int, val latency: Int)
+    /** What [rank] needs to know about a voice, so the choice can be tested without an engine. */
+    internal data class VoiceInfo(val locale: Locale, val onDevice: Boolean, val quality: Int, val latency: Int, val name: String = "")
 
     /** The voice a read uses: a listed on-device one, the engine's own pick when it lists none, or none at all. */
     internal sealed interface VoiceChoice<out T> {
@@ -242,22 +271,36 @@ object ReadAloud {
         onDevice = !voice.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features.orEmpty(),
         quality = voice.quality,
         latency = voice.latency,
+        name = voice.name,
     )
 
     /**
-     * The best installed voice for the language, else one for the same language in another region (a zh-CN voice
-     * reads Traditional text too). Voices that need the network or are not downloaded yet are left out, and when the
-     * engine lists voices but none of them qualifies, nothing is read, since the engine's default could be one of them.
+     * The voice a read tries first: [rank]'s first, or the engine's own pick when it lists no voices. When the engine
+     * lists voices but none qualifies, nothing is read, since the engine's default could be one of the others.
      */
     internal fun <T> choose(voices: Collection<T>, locale: Locale, about: (T) -> VoiceInfo): VoiceChoice<T> {
         if (voices.isEmpty()) return VoiceChoice.EngineDefault
+        return rank(voices, locale, about).firstOrNull()?.let { VoiceChoice.Listed(it) } ?: VoiceChoice.None
+    }
+
+    /**
+     * The installed voices for the language, best first: those of the reply's region, then the same language in
+     * another region (a zh-CN voice reads Traditional text too), each by quality, then latency, then name, so the
+     * order never depends on the order the engine lists them in. Voices that need the network or are not downloaded
+     * yet are left out.
+     */
+    internal fun <T> rank(voices: Collection<T>, locale: Locale, about: (T) -> VoiceInfo): List<T> {
         val language = sameLanguage(locale.language)
-        val sameBase = voices.map { it to about(it) }
+        val region = sameRegion(locale.country)
+        return voices.map { it to about(it) }
             .filter { (_, info) -> info.onDevice && sameLanguage(info.locale.language) == language }
-        val exact = sameBase.filter { (_, info) -> info.locale.country.equals(locale.country, ignoreCase = true) }
-        val best = exact.ifEmpty { sameBase }
-            .maxWithOrNull(compareBy<Pair<T, VoiceInfo>> { it.second.quality }.thenByDescending { it.second.latency })
-        return best?.let { VoiceChoice.Listed(it.first) } ?: VoiceChoice.None
+            .sortedWith(
+                compareByDescending<Pair<T, VoiceInfo>> { sameRegion(it.second.locale.country) == region }
+                    .thenByDescending { it.second.quality }
+                    .thenBy { it.second.latency }
+                    .thenBy { it.second.name },
+            )
+            .map { it.first }
     }
 
     /** Whether the engine's own pick may read: not when it says the voice needs the network or is not downloaded. */
@@ -275,6 +318,13 @@ object ReadAloud {
         "en", "eng" -> "en"
         else -> code.lowercase(Locale.ROOT)
     }
+
+    private val regionOfIso3 by lazy {
+        Locale.getISOCountries().associateBy { Locale.Builder().setRegion(it).build().isO3Country }
+    }
+
+    /** Engines write a region as two letters (`TW`) or three (`TWN`, Samsung's). */
+    private fun sameRegion(code: String): String = code.uppercase(Locale.ROOT).let { regionOfIso3[it] ?: it }
 
     // Audio
 

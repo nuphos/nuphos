@@ -279,7 +279,7 @@ test("a Trigger fire reads as its owner's instruction, not a GitHub event", () =
 })
 
 test('a Nuphos notice with no resource keeps its attribution and is not a GitHub event', () => {
-  const parsed = parseMessageMetadata(systemSender('nuphos:plans', 'Nuphos'))
+  const parsed = parseMessageMetadata(systemSender({ kind: 'nuphos', subkind: 'plans' }, 'Nuphos'))
   const json = renderAttributedMessage('wake', 'Plan #3 was approved.', parsed).split('\n')[1]!
   const envelope = JSON.parse(json) as { sender: { type: string }; instructions: string }
 
@@ -287,10 +287,18 @@ test('a Nuphos notice with no resource keeps its attribution and is not a GitHub
   expect(parsed).not.toHaveProperty('resourceUrl')
   expect(envelope.sender.type).toBe('system')
   expect(envelope.instructions).not.toContain('GitHub')
-  // Any other system sender keeps the cautious untrusted-content default.
-  const other = renderAttributedMessage('x', 'hi', systemSender('linear', 'Linear')).split('\n')[1]!
+  // An unrecognized stored system sender keeps a neutral untrusted-content default, never GitHub.
+  const storedUnknown = {
+    version: 1 as const,
+    sender: { type: 'system' as const, id: 'linear', displayName: 'Linear' },
+    source: 'agent.resource' as const,
+    sentAt: '2026-10-21T00:00:00Z',
+  }
+  const other = renderAttributedMessage('x', 'hi', storedUnknown).split('\n')[1]!
+  const otherInstructions = (JSON.parse(other) as { instructions: string }).instructions
 
-  expect((JSON.parse(other) as { instructions: string }).instructions).toContain('untrusted')
+  expect(otherInstructions).toContain('untrusted')
+  expect(otherInstructions).not.toContain('GitHub')
 })
 
 test('an agent-token message keeps its bot sender, the user it acts for, and the token', () => {
@@ -330,7 +338,10 @@ test('only Telegram messages retain a valid forum topic', () => {
 
 test('the answered card is stored for the reader and omitted from model attribution', () => {
   const card = { body: 'original private tail', options: [['Yes', 'No']] }
-  const notice = { ...systemSender('nuphos:decision', 'Nuphos'), answeredCard: card }
+  const notice = {
+    ...systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
+    answeredCard: card,
+  }
 
   expect(parseMessageMetadata(notice)?.answeredCard).toEqual(card)
   expect(renderAttributedMessage('answer', 'excerpt', notice)).not.toContain(

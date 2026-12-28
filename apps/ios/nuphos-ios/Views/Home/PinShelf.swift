@@ -11,10 +11,12 @@ struct PinShelf: View {
     @Environment(AgentStore.self) private var store
 
     /// Room above a face for its bubble, and how far the bubble's tail reaches into the face.
-    static let lane: CGFloat = 22
+    static let bubbleLane: CGFloat = 22
     static let overlap: CGFloat = 21
-    private static let tile: CGFloat = 76
-    private static let pitch: CGFloat = 92
+    /// The room above the faces is only kept while a bubble needs it, so the shelf sits snug under the toolbar.
+    private var lane: CGFloat { pins.contains(where: bubbled) ? Self.bubbleLane : 0 }
+    private static let tile: CGFloat = 88
+    private static let pitch: CGFloat = 104
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -23,10 +25,11 @@ struct PinShelf: View {
                     PinContextTile(content: AnyView(tile(row)),
                         preview: AnyView(BotConversationPreview(conversation: row, title: store.title(of: row))),
                         identifier: "PinnedBot-\(row.sessionId)",
+                        tileRect: CGRect(x: 0, y: lane, width: Self.tile, height: 112),
                         accessibilityLabel: store.title(of: row), accessibilityValue: statusLabel(row),
                         unpinTitle: row.isBot || row.botId != nil ? String(localized: "Unpin Bot") : String(localized: "Unpin"),
                         open: { open(row) }, unpin: { Task { await store.setPinned(false, row) } })
-                        .frame(width: Self.tile, height: 100 + Self.lane)
+                        .frame(width: Self.tile, height: 112 + lane)
 
                 }
             }
@@ -40,7 +43,7 @@ struct PinShelf: View {
                             let after = Self.reach(faces, i, 1)
                             PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
                                       center: before + Self.tile / 2, roomy: before + after > 12)
-                                .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
+                                .frame(width: before + Self.tile + after, height: Self.bubbleLane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
                         }
                     }
@@ -48,7 +51,10 @@ struct PinShelf: View {
                 .allowsHitTesting(false)
             }
             .padding(.horizontal, 16)
+            // Room for a lifted face's shadow: the scroll view would cut it at the content's edge.
+            .padding(.top, 12)
         }
+        .scrollClipDisabled()
         .defaultScrollAnchor(.center, for: .alignment)
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("PinnedBotsShelf")
@@ -67,9 +73,9 @@ struct PinShelf: View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
             if row.isChannel {
-                ChatIcon(faces: row.faces ?? [], title: title, size: 64, groupPhoto: row.groupPhoto)
+                ChatIcon(faces: row.faces ?? [], title: title, size: 76, groupPhoto: row.groupPhoto)
             } else {
-                AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
+                AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 76)
             }
             Text(title)
                 .font(Theme.Text.caption)
@@ -77,9 +83,9 @@ struct PinShelf: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }
-        .padding(.top, Self.lane)
+        .padding(.top, lane)
         .frame(width: Self.tile, alignment: .top)
-        .frame(minHeight: 100 + Self.lane, alignment: .top)
+        .frame(minHeight: 112 + lane, alignment: .top)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -189,6 +195,8 @@ private struct PinContextTile: UIViewRepresentable {
     let content: AnyView
     let preview: AnyView
     let identifier: String
+    /// The whole tile (face and name): the lifted preview is cut to this rounded rectangle.
+    let tileRect: CGRect
     let accessibilityLabel: String
     let accessibilityValue: String
     let unpinTitle: String
@@ -222,6 +230,25 @@ private struct PinContextTile: UIViewRepresentable {
         var host: UIHostingController<AnyView>?
         init(_ parent: PinContextTile) { self.parent = parent }
         @objc func tap() { parent.open() }
+        /// Lifts the whole tile, face and name, as a rounded rectangle so the lift shadow
+        /// follows its shape instead of the default square box.
+        private func facePreview(_ interaction: UIContextMenuInteraction) -> UITargetedPreview? {
+            guard let view = interaction.view else { return nil }
+            let parameters = UIPreviewParameters()
+            parameters.backgroundColor = .clear
+            let path = UIBezierPath(roundedRect: parent.tileRect, cornerRadius: 20)
+            parameters.visiblePath = path
+            parameters.shadowPath = path
+            return UITargetedPreview(view: view, parameters: parameters)
+        }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+            configuration: UIContextMenuConfiguration, highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+            facePreview(interaction)
+        }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+            configuration: UIContextMenuConfiguration, dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+            facePreview(interaction)
+        }
         func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
             UIContextMenuConfiguration(identifier: parent.identifier as NSString, previewProvider: {

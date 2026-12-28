@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb'
 
 import { revokeTeamMemberAccess } from '@/lib/agent/devices/local-share-revoke'
-import { bindingOwner, isPrivateAccess } from '@/lib/byos/access'
+import { bindingOwner, isPrivateAccess, namesOthers } from '@/lib/byos/access'
 import { logEvent } from '@/lib/observability'
 import { teamByosBindings } from '@/models'
 
@@ -36,6 +36,9 @@ export async function disconnectDepartedMemberBindings(
     for (const binding of value as { id?: unknown; access?: BindingAccess }[]) {
       if (!(binding.id instanceof ObjectId) || !binding.access) continue
       if (bindingOwner(binding.access) !== userId || !isPrivateAccess(binding.access)) continue
+      // An older list naming others is private only until retire-binding-member-lists
+      // shares it with the team, so it is left for that script, not disconnected.
+      if (namesOthers(binding.access)) continue
       const match = { id: binding.id, 'access.updatedAt': binding.access.updatedAt }
       const result = await teamByosBindings().updateOne(
         { _id: teamId, [collection]: { $elemMatch: match } },

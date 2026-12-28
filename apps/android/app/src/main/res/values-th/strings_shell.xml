@@ -153,6 +153,7 @@
     <string name="shell_desktop">เดสก์ท็อป</string>
     <string name="shell_desktop_decode_failed">ถอดรหัสเดสก์ท็อปนี้ไม่ได้ ลองอีกครั้งเพื่อเริ่มการเชื่อมต่อใหม่</string>
     <string name="shell_desktop_failed">การเชื่อมต่อเดสก์ท็อปล้มเหลว</string>
+    <string name="shell_desktop_unreachable">คอมพิวเตอร์เครื่องนี้ไม่ตอบสนอง อาจออฟไลน์อยู่ โปรดเปิดเครื่องหรือเชื่อมต่อใหม่ แล้วลองอีกครั้ง</string>
     <string name="shell_desktop_closed">ปิดเดสก์ท็อปแล้ว</string>
     <string name="shell_desktop_hand_back">ส่งคืน</string>
     <string name="shell_desktop_take_over">เข้าควบคุม</string>

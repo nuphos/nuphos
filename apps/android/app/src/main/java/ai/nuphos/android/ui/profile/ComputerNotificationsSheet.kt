@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosSwitch
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentRuntimeApi
 import ai.nuphos.android.data.ComputerSubscriptionsApi
@@ -67,7 +68,7 @@ internal fun ComputerNotificationsSheet(token: String, teamId: String, onDismiss
                         Text(stringResource(if (computer.online) R.string.computer_notifications_online
                             else R.string.computer_notifications_offline))
                     }
-                    Switch(
+                    NuphosSwitch(
                         checked = computer.id in selected,
                         enabled = loaded && !loading && computer.id !in saving,
                         modifier = Modifier.testTag("computer-notifications.${computer.id}"),

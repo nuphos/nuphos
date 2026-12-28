@@ -13,23 +13,87 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesktopRecoveryTest {
+    private val unreachable="This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again."
     private val timing=DesktopTiming(handshakeMillis=100,frameMillis=100,progressMillis=100,refreshMillis=1000,maxFailures=1)
     @Test fun acceptedSocketWithoutBannerAndPartialBannerReachRetryableFailure()=runBlocking {
         for(partial in listOf(false,true)) SilentRelay(partial).use { relay ->
             val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
-            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing,unreachable=unreachable)
             try {
                 session.start();withTimeout(3000){while(session.phase!=DesktopSession.Phase.Failed)delay(10)}
-                assertTrue(session.error!!.contains("stopped responding"));assertFalse(session.controlling)
+                assertEquals(unreachable,session.error);assertFalse(session.controlling)
                 assertTrue(withContext(Dispatchers.IO){relay.closed.await(1,TimeUnit.SECONDS)})
                 session.retry();assertFalse(session.controlling);assertEquals(DesktopSession.Phase.Connecting,session.phase)
             } finally {session.stop();scope.cancel()}
         }
     }
+    private suspend fun failedWithin(session: DesktopSession,millis: Long) { session.start();withTimeout(millis){while(session.phase!=DesktopSession.Phase.Failed)delay(10)} }
+    @Test fun aComputerThatNeverShowedAPictureFailsOnItsFirstFailureEvenWithRetriesLeft()=runBlocking {
+        SilentRelay(false).use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing.copy(maxFailures=6),unreachable=unreachable)
+            try { failedWithin(session,1500);assertEquals(unreachable,session.error) } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aRefusedConnectionFailsOnItsFirstFailureWithTheOfflineMessage()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:1",unreachable=unreachable)
+        try { failedWithin(session,1500);assertEquals(unreachable,session.error) } finally {session.stop();scope.cancel()}
+    }
+    @Test fun aSilentComputerIsReportedWithinEightSeconds()=runBlocking {
+        SilentRelay(false).use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,unreachable=unreachable)
+            try {
+                val started=System.nanoTime();failedWithin(session,9500)
+                assertEquals(unreachable,session.error);assertTrue((System.nanoTime()-started)/1_000_000>=7000)
+            } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aComputerThatWasLiveKeepsItsRetries()=runBlocking {
+        InputRelay(dropsAfterPicture=true).use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,unreachable="offline")
+            try {
+                // It dropped after its picture, so it was live: it makes another attempt after the backoff instead of being reported as offline.
+                // (The phase is Live only until the connection ends, which is at once, so a second attempt is what shows it.)
+                session.start();withTimeout(5000){while(relay.upgrades.get()<2)delay(10)}
+                assertNotEquals(DesktopSession.Phase.Failed,session.phase);assertNull(session.error)
+            } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aComputerThatWasLiveSaysTheSameOnceItsRetriesRunOut()=runBlocking {
+        InputRelay(dropsAfterPicture=true).use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing.copy(maxFailures=2),unreachable=unreachable)
+            try { failedWithin(session,8000);assertEquals(unreachable,session.error);assertTrue(relay.upgrades.get()>=2) } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aComputerThatWasLiveComesBackAfterAFailedOpen()=runBlocking {
+        InputRelay().use { relay ->
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,unreachable=unreachable)
+            try {
+                session.start();withTimeout(3000){while(session.phase!=DesktopSession.Phase.Live)delay(10)}
+                // The computer drops, and while it comes back the backend does not find its desktop yet.
+                relay.notFound.set(1);relay.drop()
+                withTimeout(15_000){while(session.phase!=DesktopSession.Phase.Failed && (relay.upgrades.get()<2 || session.phase!=DesktopSession.Phase.Live))delay(10)}
+                assertEquals("error: ${session.error}",DesktopSession.Phase.Live,session.phase);assertEquals(0,relay.notFound.get())
+            } finally {session.stop();scope.cancel()}
+        }
+    }
+    @Test fun aDesktopThatNeverShowedEndsOnARefusedOpenWithTheBackendsReason()=runBlocking {
+        InputRelay().use { relay ->
+            relay.notFound.set(1)
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,timing.copy(maxFailures=6),unreachable=unreachable)
+            try { failedWithin(session,1500);assertEquals("Conversation desktop not found",session.error);assertEquals(0,relay.upgrades.get()) } finally {session.stop();scope.cancel()}
+        }
+    }
     @Test fun scopedCancellationDuringHandshakeDoesNotBecomeATimeoutFailure()=runBlocking {
         SilentRelay(false).use {relay ->
             val allowed=AtomicBoolean(true);val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
-            val session=DesktopSession("synthetic","team","chat",scope,{allowed.get()},OkHttpClient(),relay.url,timing.copy(handshakeMillis=2000))
+            val session=DesktopSession("synthetic","team","chat",scope,{allowed.get()},OkHttpClient(),relay.url,timing.copy(handshakeMillis=2000),unreachable="offline")
             try {
                 session.start();assertTrue(withContext(Dispatchers.IO){relay.accepted.await(1,TimeUnit.SECONDS)})
                 allowed.set(false);session.stop()
@@ -42,7 +106,7 @@ class DesktopRecoveryTest {
         var drains=0;var closes=0;var fail=true
         val recovery=DesktopDecodeRecovery({drains++;if(fail)throw IllegalStateException("synthetic codec")},{closes++})
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
-        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:1",timing)
+        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),"http://127.0.0.1:1",timing,unreachable="offline")
         try {
             @Suppress("UNCHECKED_CAST")
             (DesktopSession::class.java.getDeclaredField("controlling\$delegate").apply { isAccessible=true }.get(session) as androidx.compose.runtime.MutableState<Boolean>).value=true

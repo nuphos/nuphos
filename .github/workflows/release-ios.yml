@@ -145,6 +145,11 @@ jobs:
         with:
           ref: ${{ needs.provenance.outputs.sha }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
 
       - name: Restore App Store Connect API key
         id: restore_key

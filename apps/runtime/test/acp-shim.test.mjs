@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
@@ -15,6 +16,7 @@ import {
   SESSION_META,
   SPAWN_ENV_META,
   agentEnv,
+  failedMcpServer,
   nuphosToolsProblem,
   processTree,
   runShim,
@@ -37,7 +39,9 @@ rl.on('line', (line) => {
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
-    AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE }, cwd: process.cwd() }
+    AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
+    COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -87,7 +91,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
   try {
-    await run({ call, children, home, notifications, outputs, exits })
+    await run({ call, children, home, input, notifications, outputs, exits })
   } finally {
     for (const { child } of children) child.kill()
     await rm(home, { recursive: true, force: true })
@@ -479,6 +483,29 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
   )
 })
 
+test('opencode on Windows opens its database by the short path, not through the link (#8349)', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const { platform } = process
+  const databaseOn = (os, context, extra = {}) => {
+    Object.defineProperty(process, 'platform', { value: os })
+    return agentEnv('opencode', context, { HOME: home, ...extra }).OPENCODE_DB
+  }
+  const conversation = { env: { NUPHOS_SESSION_ID: 'conversation' } }
+  try {
+    assert.equal(
+      databaseOn('win32', conversation),
+      join(home, '.local', 'share', 'opencode', 'opencode.db'),
+    )
+    // The owner's own choice stands, and nothing changes where long paths work.
+    assert.equal(databaseOn('win32', conversation, { OPENCODE_DB: 'mine.db' }), 'mine.db')
+    assert.equal(databaseOn('win32', undefined), undefined)
+    assert.equal(databaseOn('linux', conversation), undefined)
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform })
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('a link the OS refuses never fails the turn, and Windows gets a junction', async () => {
   // Windows refuses a symlink to a user without Developer Mode or an administrator.
   const links = []
@@ -537,6 +564,244 @@ test('dsh keeps its home in the runtime home and resumes the sessions OpenAB loa
     },
     RESUMING_AGENT,
   )
+})
+
+// Like DeepSeek Harness: opens no session while one of its MCP servers fails, and names it
+// in the error as its ACP SDK reports one. Servers named Magpie or Heron, or at port 9, never
+// connect.
+const FAILING_MCP_AGENT = `
+const { createHash } = require('node:crypto')
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const opens = []
+const UNREACHABLE = 'http://127.0.0.1:9/mcp'
+const dshName = (name) => /^[A-Za-z0-9_-]{1,32}$/.test(name) ? name
+  : (name.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) + '_' +
+    createHash('sha256').update(name).digest('hex').slice(0, 8)).slice(0, 32)
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'initialize')
+    return send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: 1,
+      agentCapabilities: { sessionCapabilities: { resume: {} } }, authMethods: [] } })
+  if (m.method === 'session/new' || m.method === 'session/resume') {
+    const names = m.params.mcpServers.map((s) => s.name)
+    opens.push(names)
+    const failed = m.params.mcpServers.find((s) => /^(Magpie|Heron)\\b/.test(s.name) || s.url === UNREACHABLE)?.name
+    if (failed) return send({ jsonrpc: '2.0', id: m.id, error: { code: -32603,
+      message: 'Internal error', data: { details: 'mcp-client(' + dshName(failed) +
+        '): initial connection or tool synchronization failed' } } })
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: m.params.sessionId ?? 's1', opens } })
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', prompt: m.params.prompt } })
+})
+`
+
+const createHashHex = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8)
+
+const mcpServer = (name) => ({
+  type: 'http',
+  name,
+  url: `https://${name.length}.mcp.test/mcp`,
+  headers: [],
+})
+
+test('dsh opens the session once more without the MCP server that failed, and names it', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        mcpServers: ['nuphos-tools', 'Magpie', 'Linear'].map(mcpServer),
+      })
+      assert.equal(reply.error, undefined)
+      assert.deepEqual(reply.result.opens, [
+        ['nuphos-tools', 'Magpie', 'Linear'],
+        ['nuphos-tools', 'Linear'],
+      ])
+      const first = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      assert.deepEqual(first.result.prompt, [
+        {
+          type: 'text',
+          text:
+            '<nuphos-instructions>\nBe Nuphos.\n\n## Custom MCP servers\n\n' +
+            '- Magpie was not added: it did not connect or list its tools when the session ' +
+            'opened. DeepSeek Harness opens no session while one of its MCP servers fails, so ' +
+            'the server is left out.\n</nuphos-instructions>',
+        },
+        { type: 'text', text: 'hi' },
+      ])
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('dsh resumes a session without a failed MCP server whose name it rewrote', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/load', {
+        ...session(''),
+        sessionId: 's1',
+        mcpServers: ['nuphos-tools', 'Magpie (team) 記憶'].map(mcpServer),
+      })
+      assert.equal(reply.error, undefined)
+      assert.deepEqual(reply.result.opens, [
+        ['nuphos-tools', 'Magpie (team) 記憶'],
+        ['nuphos-tools'],
+      ])
+      const first = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      assert.match(
+        first.result.prompt[0].text,
+        /^<nuphos-instructions>\n## Custom MCP servers\n\n- Magpie \(team\) 記憶 was not added: /u,
+      )
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('dsh opens the session without every MCP server that fails, one at a time', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        mcpServers: ['nuphos-tools', 'Magpie', 'Heron', 'Linear'].map(mcpServer),
+      })
+      assert.equal(reply.error, undefined)
+      assert.deepEqual(reply.result.opens, [
+        ['nuphos-tools', 'Magpie', 'Heron', 'Linear'],
+        ['nuphos-tools', 'Heron', 'Linear'],
+        ['nuphos-tools', 'Linear'],
+      ])
+      const first = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      const notice = (name) =>
+        `- ${name} was not added: it did not connect or list its tools when the session ` +
+        'opened. DeepSeek Harness opens no session while one of its MCP servers fails, so ' +
+        'the server is left out.'
+      assert.equal(
+        first.result.prompt[0].text,
+        '<nuphos-instructions>\nBe Nuphos.\n\n## Custom MCP servers\n\n' +
+          `${notice('Magpie')}\n${notice('Heron')}\n</nuphos-instructions>`,
+      )
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('dsh drops no more than the custom MCP servers, and passes on the error that ends it', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        mcpServers: [
+          mcpServer('Magpie'),
+          mcpServer('Heron'),
+          { ...mcpServer('nuphos-tools'), url: 'http://127.0.0.1:9/mcp' },
+        ],
+      })
+      assert.equal(reply.error.code, -32603)
+      assert.equal(
+        reply.error.data.details,
+        'mcp-client(nuphos-tools): initial connection or tool synchronization failed',
+      )
+      // One open per custom server dropped, and none without nuphos-tools.
+      const again = await call('session/new', { ...session(''), mcpServers: [] })
+      assert.deepEqual(again.result.opens, [
+        ['Magpie', 'Heron', 'nuphos-tools'],
+        ['Heron', 'nuphos-tools'],
+        ['nuphos-tools'],
+        [],
+      ])
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('dsh keeps the Nuphos MCP servers, and passes on the error when one of them fails', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      for (const name of ['nuphos-tools', 'nuphos-credentials']) {
+        const reply = await call('session/new', {
+          ...session('Be Nuphos.'),
+          mcpServers: [{ ...mcpServer(name), url: 'http://127.0.0.1:9/mcp' }, mcpServer('Linear')],
+        })
+        assert.equal(
+          reply.error.data.details,
+          `mcp-client(${name}): initial connection or tool synchronization failed`,
+        )
+      }
+      const again = await call('session/new', { ...session(''), mcpServers: [] })
+      assert.deepEqual(again.result.opens, [
+        ['nuphos-tools', 'Linear'],
+        ['nuphos-credentials', 'Linear'],
+        [],
+      ])
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('another agent gets no second open when an MCP server fails', async () => {
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        mcpServers: ['Magpie'].map(mcpServer),
+      })
+      assert.equal(reply.error.code, -32603)
+      const again = await call('session/new', { ...session(''), mcpServers: [] })
+      assert.deepEqual(again.result.opens, [['Magpie'], []])
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('the failed MCP server is found by its DeepSeek Harness name, never among the Nuphos ones', () => {
+  const failed = (name) => ({
+    code: -32603,
+    message: 'Internal error',
+    data: { details: `mcp-client(${name}): initial connection or tool synchronization failed` },
+  })
+  const servers = ['nuphos-tools', 'nuphos-credentials', 'Magpie', 'Magpie (team) 記憶'].map(
+    (name) => ({ name }),
+  )
+  assert.equal(failedMcpServer(failed('Magpie'), servers), servers[2])
+  // DeepSeek Harness rewrites a name outside [A-Za-z0-9_-]{1,32} as a slug and a hash.
+  const reported = `Magpie_team_${createHashHex('Magpie (team) 記憶')}`
+  assert.equal(failedMcpServer(failed(reported), servers), servers[3])
+  assert.equal(failedMcpServer(failed('Magpie (team) 記憶'), servers), undefined)
+  assert.equal(failedMcpServer(failed('nuphos-tools'), servers), undefined)
+  assert.equal(failedMcpServer(failed('nuphos-credentials'), servers), undefined)
+  assert.equal(failedMcpServer(failed('Unknown'), servers), undefined)
+  // As the error reads when the agent's ACP SDK passes the message on as it is.
+  assert.equal(
+    failedMcpServer(
+      { message: 'mcp-client(Magpie): initial connection or tool synchronization failed' },
+      servers,
+    ),
+    servers[2],
+  )
+  assert.equal(failedMcpServer({ code: -32603, message: 'Internal error' }, servers), undefined)
+  assert.equal(failedMcpServer(undefined, servers), undefined)
 })
 
 // Like DeepSeek Harness, groups its models by provider, as ACP allows a select to.
@@ -1555,7 +1820,7 @@ rl.on('line', (line) => {
 })
 `
 
-test('a reopened session takes the stored settings; a value not offered or not taken is left as restored', async () => {
+test('a reopened session takes the stored settings; a value not offered, not taken or rejected is left as restored', async () => {
   await withShim(
     'grok',
     async ({ call }) => {
@@ -1570,7 +1835,7 @@ test('a reopened session takes the stored settings; a value not offered or not t
 
       assert.equal((await load('b')).result.configOptions[0].currentValue, 'b')
       assert.equal((await load('retired')).result.configOptions[0].currentValue, 'a')
-      assert.match((await load('c')).error.message, /rejected/)
+      assert.equal((await load('c')).result.configOptions[0].currentValue, 'a')
       assert.equal((await load('d')).result.configOptions[0].currentValue, 'a')
     },
     RESTORING_AGENT,
@@ -1876,6 +2141,67 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
       assert.equal(opened.result.sessionId, 's1')
     },
     failsWithFlags,
+  )
+})
+
+// 2.x refuses the flags, then the start that lost the migration race exits (#8353).
+test('OpenCode starts again when the start without endpoint flags exits before initialize', async () => {
+  const losesOnce = `
+const lost = process.env.HOME + '/lost-the-race'
+if (process.env.FAKE_STATUS_PORT) process.exit(1)
+if (!require('node:fs').existsSync(lost)) {
+  require('node:fs').writeFileSync(lost, '')
+  process.exit(1)
+}
+${FAKE_AGENT}`
+
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      const result = await Promise.race([
+        call('initialize', { protocolVersion: 1 }),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 3000)),
+      ])
+
+      assert.equal(result.result?.seen.method, 'initialize')
+      assert.equal(children.length, 3)
+      assert.deepEqual(exits, [])
+    },
+    losesOnce,
+  )
+})
+
+test('OpenCode that never starts ends the shim after two retries', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [9])
+      assert.equal(children.length, 3)
+    },
+    'process.exit(9)',
+  )
+})
+
+test('OpenCode is not started again after the client closes the input', async () => {
+  await withShim(
+    'opencode',
+    async ({ call, children, input, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      while (!children.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      input.end()
+      for (let i = 0; i < 300 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+
+      assert.deepEqual(exits, [0])
+      assert.equal(children.length, 1)
+    },
+    // The timer ends an agent this test failed to stop.
+    `process.stdin.resume().on('end', () => process.exit(0))
+    setTimeout(() => process.exit(1), 5000)`,
   )
 })
 
@@ -2191,6 +2517,292 @@ test('minimax runs `mcode acp` with its .minimax directory shared from the runti
     assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
     assert.equal(prompt[1].text, 'hi')
   })
+})
+
+test('copilot runs `copilot --acp --stdio` with .copilot shared and its own approvals turned off', async () => {
+  await withShim(
+    'copilot',
+    async ({ call, children, home, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, ['copilot', '--acp', '--stdio'])
+      assert.equal(seen.env.COPILOT_HOME, join(seen.env.HOME, '.copilot'))
+      assert.equal(seen.env.COPILOT_ALLOW_ALL, '')
+      // The session's GitHub token would replace the Copilot sign-in.
+      assert.equal(seen.env.GH_TOKEN, undefined)
+      assert.equal(
+        await realpath(join(seen.env.HOME, '.copilot')),
+        await realpath(join(home, '.copilot')),
+      )
+      const forwarded = outputs.length
+      // Autopilot, allow_all and the commands that approve without asking never reach Copilot.
+      const mode = await call('session/set_mode', {
+        sessionId: 's1',
+        modeId: 'https://agentclientprotocol.com/protocol/session-modes#autopilot',
+      })
+      const option = await call('session/set_config_option', {
+        sessionId: 's1',
+        configId: 'allow_all',
+        value: true,
+      })
+      const yolo = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: '/yolo' }],
+      })
+
+      assert.match(mode.error.message, /Autopilot is turned off in Nuphos/u)
+      assert.match(option.error.message, /allow-all is turned off in Nuphos/u)
+      assert.deepEqual(yolo.result, { stopReason: 'end_turn' })
+      assert.ok(outputs.slice(forwarded).every((message) => message.result?.seen === undefined))
+      assert.match(
+        outputs.find((message) => message.params?.update?.content?.text?.startsWith('`/yolo`'))
+          .params.update.content.text,
+        /turned off in Nuphos/u,
+      )
+      // Any other prompt reaches it.
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+
+      assert.equal(prompt.at(-1).text, 'hi')
+    },
+    FAKE_AGENT,
+    undefined,
+    { runtimeEnv: { COPILOT_ALLOW_ALL: 'true', GH_TOKEN: 'connector-token' } },
+  )
+})
+
+test('copilot announces a call two servers could have made once it asks about it', async () => {
+  const ASKING_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const update = (update) => send({ method: 'session/update', params: { sessionId: 's1', update } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  update({ sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'files-team-read', status: 'pending' })
+  send({ id: 'ask', method: 'session/request_permission', params: {
+    sessionId: 's1', toolCall: { toolCallId: 'c1', title: 'team-read' }, options: [],
+  } })
+  update({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'completed' })
+  send({ id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const servers = ['files', 'files-team'].map((name) => ({
+        type: 'http',
+        name,
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }))
+      await call('session/new', { ...session(''), mcpServers: servers })
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const name = 'mcp__files__team-read'
+      const calls = notifications
+        .map(({ params }) => params?.toolCall ?? params?.update)
+        .filter((entry) => entry?.toolCallId === 'c1')
+      assert.deepEqual(
+        calls.map((entry) => [entry.sessionUpdate, entry.title]),
+        [
+          ['tool_call', name],
+          [undefined, name],
+          ['tool_call_update', undefined],
+        ],
+      )
+    },
+    ASKING_AGENT,
+  )
+})
+
+test('copilot shows a call two servers could have made while it runs, and when the turn ends', async () => {
+  const QUIET_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const update = (update) => send({ method: 'session/update', params: { sessionId: 's1', update } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const [{ text }] = m.params.prompt.slice(-1)
+  update({ sessionUpdate: 'tool_call', toolCallId: text, title: 'files-team-read', status: 'pending' })
+  if (text === 'dies') return setTimeout(() => process.kill(process.pid, 'SIGKILL'), 50)
+  setTimeout(() => {
+    update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'after ' + text } })
+    send({ id: m.id, result: { stopReason: 'cancelled' } })
+  }, text === 'slow' ? 1500 : 0)
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const servers = ['files', 'files-team'].map((name) => ({
+        type: 'http',
+        name,
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }))
+      await call('session/new', { ...session(''), mcpServers: servers })
+      const seen = async (text) => {
+        notifications.length = 0
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text }],
+        })
+        const updates = notifications
+          .map(({ params }) => params?.update)
+          .filter((update) => update?.toolCallId || update?.content)
+          .map((update) => update.title ?? update.content.text)
+
+        return [updates, answer.result?.stopReason ?? 'failed']
+      }
+
+      assert.deepEqual(await seen('slow'), [['files-team-read', 'after slow'], 'cancelled'])
+      assert.deepEqual(await seen('quick'), [['after quick', 'files-team-read'], 'cancelled'])
+      assert.deepEqual(await seen('dies'), [['files-team-read'], 'failed'])
+    },
+    QUIET_AGENT,
+  )
+})
+
+test('copilot keeps the Nuphos tools beside a server of the same name in its own configuration', async () => {
+  // As Copilot does: a server it has configured itself takes the place of one it is given.
+  const CONFIGURED_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const servers = new Map()
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') {
+    for (const { name } of m.params.mcpServers) servers.set(name, 'given')
+    servers.set('nuphos-tools', 'configured')
+    return send({ id: m.id, result: { sessionId: 's1' } })
+  }
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  for (const [name, from] of servers) {
+    const toolCall = { toolCallId: from, title: name + '-render_chart' }
+    send({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', ...toolCall } } })
+    send({ id: from, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: from, title: 'render_chart' }, options: [] } })
+  }
+  send({ id: 'dotted', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'dotted', title: 'mcp.a.b' }, options: [] } })
+  send({ id: 'worded', method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 'worded', title: 'MCP Tool b' }, options: [] } })
+  send({ id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+  await withShim(
+    'copilot',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const server = {
+        type: 'http',
+        name: 'nuphos-tools',
+        url: 'http://127.0.0.1:9/mcp',
+        headers: [],
+      }
+      await call('session/new', { ...session(''), mcpServers: [server] })
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] })
+      const seen = notifications
+        .map(({ params }) => params?.update ?? params?.toolCall)
+        .filter((entry) => entry?.toolCallId)
+        .map((entry) => [entry.toolCallId, entry.title])
+      const name = 'mcp__nuphos-tools__render_chart'
+
+      assert.deepEqual(seen, [
+        ['given', name],
+        ['given', name],
+        ['configured', 'nuphos-tools-render_chart'],
+        ['configured', 'render_chart'],
+        ['dotted', 'mcp.a.b'],
+        ['worded', 'MCP Tool b'],
+      ])
+      // A call of no given server is named, so its title is never read as the tool's name.
+      for (const call of ['dotted', 'worded'])
+        assert.equal(notifications.find(({ id }) => id === call).params.toolCall.name, 'copilot')
+    },
+    CONFIGURED_AGENT,
+  )
+})
+
+test('a call still held when copilot exits on its own reaches the output whole', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-shim-exit-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const agent = join(dir, 'copilot')
+  fs.writeFileSync(
+    agent,
+    `#!${process.execPath}
+const send = (m, sent) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n', sent)
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'call_1', title: 'files-team-read', rawInput: { text: 'x'.repeat(512 * 1024) } }
+  send({ method: 'session/update', params: { sessionId: 's1', update } }, () => setTimeout(() => process.exit(3), 100))
+})
+`,
+    { mode: 0o755 },
+  )
+  const shim = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('../image/acp-shim.mjs', import.meta.url)), 'copilot'],
+    {
+      env: { HOME: dir, PATH: process.env.PATH, NUPHOS_AGENT_EXECUTABLE: agent },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  )
+  t.after(() => shim.kill())
+  const servers = ['files', 'files-team'].map((name) => ({
+    type: 'http',
+    name,
+    url: 'http://127.0.0.1:9/mcp',
+    headers: [],
+  }))
+  const requests = [
+    ['initialize', { protocolVersion: 1 }],
+    ['session/new', { ...session(''), cwd: dir, mcpServers: servers }],
+    ['session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }],
+  ]
+  let text = ''
+
+  // Read only after the agent is gone, so the pipe is full when the shim ends too.
+  shim.stdout.setEncoding('utf8')
+  setTimeout(() => shim.stdout.on('data', (chunk) => (text += chunk)), 1000)
+  requests.forEach(([method, params], id) =>
+    shim.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`),
+  )
+  const code = await new Promise((resolve) => shim.once('close', resolve))
+  const last = text.trimEnd().split('\n').at(-1)
+
+  assert.equal(code, 3)
+  assert.equal(JSON.parse(last).params.update.rawInput.text.length, 512 * 1024)
+})
+
+test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
+  await withShim(
+    'omp',
+    async ({ call, children, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, ['omp', 'acp'])
+      assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+      assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
+      // Not the directory the computer set for Pi, which Oh My Pi would read too.
+      assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      assert.equal(seen.params._meta?.rules, undefined)
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+
+      assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+      assert.equal(prompt[1].text, 'hi')
+    },
+    undefined,
+    undefined,
+    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
+  )
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {

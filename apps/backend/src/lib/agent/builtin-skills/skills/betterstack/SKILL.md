@@ -70,8 +70,8 @@ If the requested destination is Slack, call `slack_list_destinations` before cre
 2. **Create an outgoing webhook integration** pointing at the trigger. Keep the secret out of the URL and use Better Stack's custom header support:
 
    ```bash
-   curl -sS -X POST 'https://uptime.betterstack.com/api/v2/outgoing-webhooks' \
-     -H @<(printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN") \
+   printf 'Authorization: Bearer %s\n' "$BETTERSTACK_UPTIME_API_TOKEN" | curl -sS -X POST 'https://uptime.betterstack.com/api/v2/outgoing-webhooks' \
+     -H @- \
      -H 'content-type: application/json' \
      -d '{
        "name": "nuphos-<trigger name>",
@@ -101,5 +101,5 @@ To tear down, confirm with the user, delete the outgoing webhook you created (re
 ## Safety
 
 - Do not print, echo, or paste Better Stack API tokens into chat.
-- If the setup script returns 403, ask the user to enable the Better Stack integration in this session's credential selector.
+- If the setup script returns 403, the integration is not selected for this session, it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the user to enable it in this session's credential selector, or the member who connected it to choose **Switch to shared connector** in Connectors. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 - Use Uptime token only for Uptime APIs and Telemetry token only for Telemetry APIs.

@@ -1,5 +1,7 @@
 package ai.nuphos.android.widget
 
+import ai.nuphos.android.ui.components.NuphosCheckbox
+import ai.nuphos.android.ui.components.NuphosScaffold
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Bitmap
@@ -15,10 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -84,7 +84,7 @@ class BotWidgetConfigActivity : ComponentActivity() {
 @Composable
 internal fun BotWidgetPicker(snapshot: BotWidgetSnapshot?, initial: List<String>, limit: Int, onDone: (List<String>) -> Unit) {
     var picked by remember { mutableStateOf(initial.take(limit)) }
-    Scaffold(topBar = {
+    NuphosScaffold(topBar = {
         TopAppBar(title = { Text(stringResource(if (limit > 1) R.string.widget_bots_name else R.string.widget_bot_name)) },
             actions = { TextButton({ onDone(picked) }, Modifier.testTag("widget-pick-done")) { Text(stringResource(R.string.done)) } })
     }) { padding ->
@@ -112,7 +112,7 @@ internal fun BotWidgetPicker(snapshot: BotWidgetSnapshot?, initial: List<String>
                     Face(bot)
                     Text(bot.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyLarge)
-                    Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                    NuphosCheckbox(checked, onCheckedChange = null, enabled = enabled)
                 }
             }
         }

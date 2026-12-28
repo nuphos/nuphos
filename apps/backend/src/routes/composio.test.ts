@@ -55,17 +55,29 @@ function collection(rows: Doc[]) {
 
       return Promise.resolve(index < 0 ? null : rows.splice(index, 1)[0])
     },
-    findOneAndUpdate: (filter: Doc, update: { $set: Doc; $unset: Doc; $setOnInsert: Doc }) => {
+    findOneAndUpdate: (
+      filter: Doc,
+      update: { $set: Doc; $unset?: Doc; $setOnInsert?: Doc },
+      options?: { upsert?: boolean; returnDocument?: 'before' | 'after' },
+    ) => {
       const doc = rows.find((row) => matches(row, filter))
       const before = doc ? { ...doc } : null
 
       if (doc) Object.assign(doc, update.$set)
-      else rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
+      else if (options?.upsert) rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
+      else return Promise.resolve(null)
       const row = doc ?? rows.at(-1)!
 
-      for (const key of Object.keys(update.$unset)) delete row[key]
+      for (const key of Object.keys(update.$unset ?? {})) delete row[key]
 
-      return Promise.resolve(before)
+      return Promise.resolve(options?.returnDocument === 'after' ? (doc ?? null) : before)
+    },
+    deleteOne: (filter: Doc) => {
+      const index = rows.findIndex((doc) => matches(doc, filter))
+
+      if (index >= 0) rows.splice(index, 1)
+
+      return Promise.resolve({ deletedCount: index < 0 ? 0 : 1 })
     },
   }
 }
@@ -92,6 +104,8 @@ useIdentity({
 const fakeSeal = (plaintext: string) => ({ plaintext }) as unknown as EncryptedSecret
 
 useByosSecrets({
+  decryptGoogleOAuthClientSecret: (e: EncryptedSecret) =>
+    (e as unknown as { plaintext: string }).plaintext,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: (e: EncryptedSecret) => (e as unknown as { plaintext: string }).plaintext,
 })
@@ -573,6 +587,25 @@ describe('agents running tools through Composio', () => {
     expect(res.status).toBe(200)
   })
 
+  test('a send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+    const send = await execute(token, {
+      tool: 'GMAIL_SEND_EMAIL',
+      arguments: { to: 'a@b.test', attachment },
+    })
+    const reply = await execute(token, {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test', attachment },
+    })
+
+    expect(send.status).toBe(200)
+    expect(reply.status).toBe(200)
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      ['/tools/execute/GMAIL_SEND_EMAIL', '/tools/execute/GMAIL_REPLY_TO_THREAD'],
+    )
+  })
+
   test('a direct OAuth account of the same member never takes part in execute', async () => {
     const { composioAccountId: _, ...direct } = connection('owner', 'gmail', 'direct')
 
@@ -658,6 +691,14 @@ describe('agents running tools through Composio', () => {
     ).toBe(404)
     // A signed-in session is not a conversation token.
     expect((await execute('not-a-token', { tool: 'GMAIL_FETCH_EMAILS' })).status).toBe(403)
+    expect(requests).toHaveLength(0)
+  })
+
+  test('a turn acting for a teammate gets nothing, even one not sent as their message', async () => {
+    const res = await execute(await turn('teammate', false), { tool: 'GMAIL_FETCH_EMAILS' })
+
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ code: 'personal_credential_owner_only' })
     expect(requests).toHaveLength(0)
   })
 })
@@ -822,6 +863,24 @@ describe('agents running Microsoft tools through Composio', () => {
       expect(await res.json()).toEqual({ code: 'empty_mail_body' })
     }
     expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
+  test('an Outlook send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+
+    for (const tool of ['OUTLOOK_SEND_EMAIL', 'OUTLOOK_REPLY_EMAIL', 'OUTLOOK_REPLY_ALL']) {
+      const res = await execute(token, { tool, arguments: { message_id: 'm1', attachment } })
+
+      expect(res.status).toBe(200)
+    }
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      [
+        '/tools/execute/OUTLOOK_SEND_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_ALL',
+      ],
+    )
   })
 
   test('a tool of a Microsoft provider the member has not connected is a 404', async () => {

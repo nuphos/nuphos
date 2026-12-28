@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { canSeeBinding } from '@/lib/byos/access'
+import { canSeeBinding, closedWithoutList } from '@/lib/byos/access'
 import { findFigmaIntegration } from '@/lib/byos/figma'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -54,10 +54,9 @@ export function requireFigmaMemberAccess(): MiddlewareHandler<{
 }> {
   return async (c, next) => {
     const access = c.get('figmaAccess')
-    // Like Trello, a Figma binding without a list is closed, not team-wide.
-    const closed = { updatedAt: new Date(0), updatedBy: '', ...access }
 
-    if (!canRequestUseBinding(c, { ...closed, memberAllowList: access?.memberAllowList ?? [] })) {
+    // Like Trello, a Figma binding without a list is closed, not team-wide.
+    if (!canRequestUseBinding(c, closedWithoutList(access))) {
       throw new AppError(
         403,
         'figma_integration_access_denied',

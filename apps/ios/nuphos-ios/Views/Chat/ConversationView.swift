@@ -23,7 +23,6 @@ struct ConversationView: View {
     @State private var archiveError: String?
     @State private var confirmBotArchive = false
     @State private var updating = false
-    @State private var showTriggers = false
     @State private var showRename = false
     @State private var renamedTitle = ""
     @State private var showRuntimes = false
@@ -33,7 +32,6 @@ struct ConversationView: View {
     /// The dock panel: this conversation's dock, mirrored from the Mac.
     @State private var dockOpen = false
     @State private var summaryOpen = false
-    @State private var summaryOpening = false
     @State private var summaryTarget: AgentConversation?
     /// A dock page open in the phone's own browser.
     @State private var web: DockWeb?
@@ -118,6 +116,15 @@ struct ConversationView: View {
         .accessibilityLabel("Task options")
     }
 
+    private func moveRuntime(_ runtime: RuntimeInstance) {
+        Task {
+            updating = true
+            defer { updating = false }
+            do { try await session.move(to: runtime); await store.reload() }
+            catch { archiveError = error.localizedDescription }
+        }
+    }
+
     private func archiveTask() {
         summaryOpen = false
         if let onArchived { onArchived() } else { dismiss() }
@@ -125,16 +132,10 @@ struct ConversationView: View {
     }
 
     private func toggleSummary() {
-        guard !summaryOpening else { return }
         if summaryOpen { summaryOpen = false; return }
-        summaryOpening = true
+        // Opens at once: the sheet paints its own loading state while the summary is read.
         dismissComposerKeyboard()
-        Task { @MainActor in
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { summaryOpening = false; return }
-            dismissComposerKeyboard()
-            summaryOpen = true
-            summaryOpening = false
-        }
+        summaryOpen = true
     }
 
     private func dismissComposerKeyboard() {
@@ -154,7 +155,17 @@ struct ConversationView: View {
         if !session.loaded || session.awaitingReplay {
             ProgressView().tint(Theme.muted)
         } else if let loadError = session.loadError {
-            ContentUnavailableView("Couldn't load this task", image: "lucide-message-circle-warning", description: Text(loadError))
+            // Not ContentUnavailableView: with an asset image it draws the glyph tiny and leaves a
+            // wide gap above the title. The icon, title and reason sit together, centred.
+            VStack(spacing: 8) {
+                LucideIcon("message-circle-warning", size: 36).foregroundStyle(Theme.muted)
+                    .padding(.bottom, 4)
+                Text("Couldn't load this task").font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
+                Text(loadError).font(.subheadline).foregroundStyle(Theme.muted)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -172,13 +183,15 @@ struct ConversationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $summaryOpen) {
-            AgentSummaryPanel(session: session, close: { summaryOpen = false }, archive: archiveTask) { row in
+            AgentSummaryPanel(session: session, close: { summaryOpen = false }, archive: archiveTask, editTrigger: { message in
+                draft = message
+                summaryOpen = false
+            }) { row in
                 summaryOpen = false
                 summaryTarget = row
             }
             .environment(store)
             .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: Binding(get: { dockOpen }, set: { dockOpen = $0 && hasDock })) {
             DockPanel(session: session) {
@@ -254,13 +267,6 @@ struct ConversationView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) { titleBar }
-            if session.loaded && (initialPrompt == nil || !session.isNew) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: toggleSummary) { LucideIcon("panel-right") }
-                        .accessibilityLabel("Task summary")
-                        .accessibilityIdentifier("agent-summary-button")
-                }
-            }
             if !session.isNew {
                 ToolbarItem(placement: .topBarTrailing) {
                     taskOptions
@@ -321,20 +327,11 @@ struct ConversationView: View {
             }
         }
         .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
-        .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
-                                 onEdit: { draft = $0 }).presentationDetents([.large]) }
         .sheet(isPresented: $showShare) {
             if session.shareable { ShareSessionSheet(session: session).presentationDetents([.medium, .large]) }
         }
         .sheet(isPresented: $showRuntimes) {
-            RuntimePickerSheet(session: session) { runtime in
-                Task {
-                    updating = true
-                    defer { updating = false }
-                    do { try await session.move(to: runtime); await store.reload() }
-                    catch { archiveError = error.localizedDescription }
-                }
-            }
+            RuntimePickerSheet(session: session, onMove: moveRuntime)
         }
         .sheet(item: $planLink) { target in
             PlanLinkSheet(target: target, approve: { plan in try await session.approvePlan(plan.id) }) { planLink = nil }
@@ -376,38 +373,36 @@ struct ConversationView: View {
         }
     }
 
-    /// The conversation's title, with the agent that answers in it on a
-    /// second, quieter line — where the composer's runtime chip used to be.
-    private var titleBar: some View {
-        Button { showTriggers = true } label: {
-            HStack(spacing: 8) {
-                AgentAvatar(agentId: session.sessionId, runtime: session.agentRuntime)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(session.title)
-                        .font(Theme.Text.label.weight(.semibold))
-                        .foregroundStyle(Theme.heading)
-                        .lineLimit(1)
-                    if session.loaded || session.runtimeDisplayName != nil {
-                        let name = session.runtimeDisplayName
-                        HStack(spacing: 4) {
-                            Text(RuntimeInstance.Provider.detail(session.agentRuntime, instance: name))
-                                .font(Theme.Text.micro)
-                                .foregroundStyle(Theme.muted)
-                                .lineLimit(1)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Runtime: \(RuntimeInstance.Provider.detail(session.agentRuntime, instance: name))")
-                    } else if !session.loaded {
-                        Text(" ").font(Theme.Text.micro).accessibilityHidden(true)
-                    }
-                }
+    /// Whether the task summary can open: the same condition the summary button had.
+    private var summaryAvailable: Bool { session.loaded && (initialPrompt == nil || !session.isNew) }
+
+    /// The conversation's avatar and title. It opens the task summary, with a faint chevron
+    /// saying so, as a contact's name does in Messages; without a summary it is plain.
+    @ViewBuilder private var titleBar: some View {
+        let content = HStack(spacing: 8) {
+            AgentAvatar(agentId: session.sessionId, runtime: session.agentRuntime)
+            Text(session.title)
+                .font(Theme.Text.label.weight(.semibold))
+                .foregroundStyle(Theme.heading)
+                .lineLimit(1)
+                .layoutPriority(0)
+            if summaryAvailable {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.muted.opacity(0.7))
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
             }
         }
-        .buttonStyle(.plain)
-        .disabled(session.isNew)
-        .contentShape(Rectangle())
-        .accessibilityHint("Show task triggers")
-        .accessibilityIdentifier("conversation-trigger-entry")
+        if summaryAvailable {
+            Button(action: toggleSummary) { content.contentShape(Rectangle()) }
+                .buttonStyle(TitlePressStyle())
+                .accessibilityLabel("Task summary")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("agent-summary-button")
+        } else {
+            content
+        }
     }
 
     /// Plan links open the plan here, approved through this chat; other app
@@ -499,7 +494,7 @@ struct ConversationView: View {
                     ),
                     mode: Binding(get: { session.permissionMode }, set: { session.setPermissionMode($0) }),
                     session: session,
-                    switchRuntime: { showRuntimes = true }
+                    onMove: moveRuntime
                 ) }
             }
         }
@@ -587,8 +582,8 @@ struct ConversationView: View {
     private func readAloud(_ messageId: String) -> ReadAloudAction {
         let reader = ReadAloud.shared
         let sessionId = session.sessionId
-        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] in
-            if reader.isReading(messageId) { return reader.stop() }
+        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] stopping in
+            if stopping { return reader.stop() }
             guard let message = session.messages.last(where: { $0.id == messageId }) else { return }
             let text = message.parts.compactMap { part -> String? in
                 if case .text(let p) = part { return p.text }
@@ -715,8 +710,66 @@ struct UserBubble: View {
 
     @State private var expanded = false
     @Environment(\.transcriptReadingInteraction) private var readingInteraction
+    @State private var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// The tapped chip's uploaded file, until its card opens it.
+    @State private var openingRef: AttachmentRefs.Ref?
+    /// The inline photo the pager is showing, and all of them.
+    @State private var photo: URL?
+    @State private var photos: [URL] = []
+
+    private var attachments: AttachmentRefs {
+        AttachmentRefs(inlineImages: images.count, groups: transfers.map { $0.files.map(\.fileName) })
+    }
+
+    #if canImport(UIKit)
+    private static let thumbnailCache = NSCache<NSString, UIImage>()
+    #endif
+
+    /// Photos sent in the message itself are on hand: their chips need no loading.
+    private func inlineThumbnails(_ referenced: Set<AttachmentRefs.Ref>) -> [AttachmentRefs.Ref: AttachmentImage] {
+        var found: [AttachmentRefs.Ref: AttachmentImage] = [:]
+        #if canImport(UIKit)
+        for ref in referenced where ref.kind == .image && ref.number <= images.count {
+            let url = images[ref.number - 1]
+            // Decoding on every body evaluation would repeat while scrolling.
+            if let cached = Self.thumbnailCache.object(forKey: url as NSString) {
+                found[ref] = cached
+            } else if let thumbnail = Self.data(url).flatMap(UIImage.init(data:))?
+                .preparingThumbnail(of: CGSize(width: 42, height: 42)) {
+                Self.thumbnailCache.setObject(thumbnail, forKey: url as NSString)
+                found[ref] = thumbnail
+            }
+        }
+        #endif
+        return found
+    }
+
+    private static func data(_ url: String) -> Data? {
+        url.firstIndex(of: ",").flatMap { Data(base64Encoded: String(url[url.index(after: $0)...])) }
+    }
+
+    /// Shows the inline photos in the pager, starting at `index`.
+    private func openPhoto(_ index: Int) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sent-photos", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let urls: [URL?] = images.enumerated().map { offset, url in
+            guard let data = Self.data(url) else { return nil }
+            let file = folder.appending(path: "\(data.hashValue)-\(offset).jpg")
+            return (try? data.write(to: file)) != nil ? file : nil
+        }
+        guard urls.indices.contains(index), let start = urls[index] else { return }
+        photos = urls.compactMap(\.self)
+        photo = start
+    }
+
+    private func openReference(_ url: URL) {
+        guard let ref = AttachmentRefs.Ref(url: url) else { return }
+        if ref.kind == .image, ref.number <= images.count { openPhoto(ref.number - 1) } else { openingRef = ref }
+    }
 
     var body: some View {
+        let attachments = attachments
+        let referenced = attachments.referenced(in: text)
         VStack(alignment: .trailing, spacing: 6) {
             if let sender {
                 HStack(spacing: 6) {
@@ -731,10 +784,13 @@ struct UserBubble: View {
                 // Four or more are wider than a phone's column, so the row scrolls.
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(Array(images.enumerated()), id: \.offset) { _, url in
-                            DataURLImage(url: url)
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        ForEach(Array(images.enumerated()), id: \.offset) { index, url in
+                            Button { openPhoto(index) } label: {
+                                DataURLImage(url: url)
+                                    .frame(width: 84, height: 84)
+                                    .modifier(AttachmentTileShape(badge: referenced.contains(.init(.image, index + 1)) ? index + 1 : nil))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -742,8 +798,11 @@ struct UserBubble: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             if let session {
-                ForEach(transfers, id: \.groupId) { transfer in
+                ForEach(Array(transfers.enumerated()), id: \.element.groupId) { index, transfer in
                     TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.files.map(\.fileName))
+                        .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
+                                                          opening: $openingRef) { thumbnails[$0] = $1 },
+                                     sizes: transfer.sizes)
                 }
             }
             if !text.isEmpty {
@@ -751,7 +810,10 @@ struct UserBubble: View {
                 let folded = preview != nil && !expanded
                 VStack(alignment: .leading, spacing: 8) {
                     // Folded, a selection would copy the preview instead of the message.
-                    PlainMessageText(text: folded ? preview ?? text : text, selectable: !folded)
+                    PlainMessageText(text: folded ? preview ?? text : text, selectable: !folded, sent: true,
+                                     attachments: attachments,
+                                     thumbnails: thumbnails.merging(inlineThumbnails(referenced)) { $1 },
+                                     onLink: openReference)
                     if preview != nil {
                         Button(expanded ? "Show less" : "Show more") {
                             // Like a step disclosure: a reading interaction,
@@ -759,16 +821,21 @@ struct UserBubble: View {
                             disclose(readingInteraction) { expanded.toggle() }
                         }
                         .font(Theme.Text.label.weight(.medium))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(Theme.onSentBubble.opacity(0.8))
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Theme.sentBubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
+        #if os(iOS)
+        .fullScreenCover(isPresented: Binding(get: { photo != nil }, set: { if !$0 { photo = nil } })) {
+            if let photo { MediaPager(urls: photos, current: photo) }
+        }
+        #endif
     }
 }
 
@@ -786,8 +853,8 @@ struct SendingBubble: View {
                     HStack(spacing: 6) {
                         ForEach(submission.attachments) { attachment in
                             AttachmentPreview(attachment: attachment)
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .frame(width: 84, height: 84)
+                                .modifier(AttachmentTileShape())
                         }
                     }
                 }
@@ -795,10 +862,10 @@ struct SendingBubble: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             if !submission.text.isEmpty {
-                PlainMessageText(text: MessagePreview.head(of: submission.text) ?? submission.text, selectable: false)
+                PlainMessageText(text: MessagePreview.head(of: submission.text) ?? submission.text, selectable: false, sent: true)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(Theme.sentBubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 10) {
                 UploadProgressBar(progress: progress)
@@ -905,10 +972,10 @@ struct FailedBubble: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             if !submission.text.isEmpty {
-                PlainMessageText(text: MessagePreview.head(of: submission.text) ?? submission.text, selectable: false)
+                PlainMessageText(text: MessagePreview.head(of: submission.text) ?? submission.text, selectable: false, sent: true)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(Theme.sentBubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 14) {
                 Label("Not sent", image: "lucide-circle-alert")
@@ -1159,7 +1226,7 @@ struct EventLine: View {
                         } else {
                             Text(event.name.prefix(1).uppercased())
                                 .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.surface)
                                 .frame(width: 14, height: 14)
                                 .background(Theme.muted, in: Circle())
                         }
@@ -1445,4 +1512,12 @@ extension View {
 /// The message a reaction is being picked for.
 private struct ReactionTarget: Identifiable {
     let id: String
+}
+
+/// A light press: the title fades while held, with no block of colour behind it.
+private struct TitlePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
 }

@@ -18,28 +18,29 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { optionalRegionQuerySchema } from '@/routes/aws-accounts/schemas'
 
-import type { AwsAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { AwsAccountRouter } from '@/routes/aws-accounts/router'
 
 const lightsailInstanceActionSchema = z.object({
   region: cloudRegionSchema,
 })
 
-export function registerAwsResourceRoutes(
-  accountScoped: Hono<{ Variables: AwsAccountVariables }>,
-): void {
-  accountScoped.get('/lightsail-instances', zv('query', optionalRegionQuerySchema), async (c) => {
-    const { region } = c.req.valid('query')
-    const result = await listLightsailInstances(
-      c.get('awsRoleArn'),
-      region ? { region } : undefined,
-    )
+export function registerAwsResourceRoutes(router: AwsAccountRouter): void {
+  router.handle(
+    'teams.awsAccounts.lightsailInstances.list',
+    zv('query', optionalRegionQuerySchema),
+    async (c) => {
+      const { region } = c.req.valid('query')
+      const result = await listLightsailInstances(
+        c.get('awsRoleArn'),
+        region ? { region } : undefined,
+      )
 
-    return c.json(result)
-  })
+      return c.json(result)
+    },
+  )
 
-  accountScoped.post(
-    '/lightsail-instances/:name/reboot',
+  router.handle(
+    'teams.awsAccounts.lightsailInstances.reboot.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', lightsailInstanceActionSchema),
     async (c) => {
@@ -52,8 +53,8 @@ export function registerAwsResourceRoutes(
     },
   )
 
-  accountScoped.post(
-    '/lightsail-instances/:name/ssh-access',
+  router.handle(
+    'teams.awsAccounts.lightsailInstances.sshAccess.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', lightsailInstanceActionSchema),
     async (c) => {
@@ -65,19 +66,19 @@ export function registerAwsResourceRoutes(
     },
   )
 
-  accountScoped.get('/clusters', async (c) => {
+  router.handle('teams.awsAccounts.clusters.list', async (c) => {
     const result = await listEksClusters(c.get('awsRoleArn'))
 
     return c.json(result)
   })
 
-  accountScoped.get('/s3-buckets', async (c) => {
+  router.handle('teams.awsAccounts.s3Buckets.list', async (c) => {
     const buckets = await listS3Buckets(c.get('awsRoleArn'))
 
     return c.json({ buckets })
   })
 
-  accountScoped.get('/s3-buckets/:bucket/objects', async (c) => {
+  router.handle('teams.awsAccounts.s3Buckets.objects.list', async (c) => {
     const bucket = c.req.param('bucket')
     const region = c.req.query('region') ?? ''
     const prefix = c.req.query('prefix') ?? ''
@@ -93,7 +94,7 @@ export function registerAwsResourceRoutes(
     return c.json(listing)
   })
 
-  accountScoped.get('/s3-buckets/:bucket/object-url', async (c) => {
+  router.handle('teams.awsAccounts.s3Buckets.objectUrl.list', async (c) => {
     const bucket = c.req.param('bucket')
     const region = c.req.query('region') ?? ''
     const key = c.req.query('key') ?? ''
@@ -104,7 +105,7 @@ export function registerAwsResourceRoutes(
     return c.json({ url })
   })
 
-  accountScoped.get('/s3-buckets/:bucket/object-preview', async (c) => {
+  router.handle('teams.awsAccounts.s3Buckets.objectPreview.list', async (c) => {
     const bucket = c.req.param('bucket')
     const region = c.req.query('region') ?? ''
     const key = c.req.query('key') ?? ''
@@ -115,8 +116,8 @@ export function registerAwsResourceRoutes(
     return c.json(preview)
   })
 
-  accountScoped.use('/clusters/:name/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  accountScoped.get('/clusters/:name/kubeconfig', async (c) => {
+  router.use('/clusters/:name/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.awsAccounts.clusters.kubeconfig.list', async (c) => {
     const name = c.req.param('name')
     const roleArn = c.get('awsRoleArn')
     let region = c.req.query('region') || undefined

@@ -63,7 +63,7 @@ object OnboardingLanguage {
 /**
  * Sets up the first Bot from the bundled Nubie template, on the free computer's OpenCode, as iOS
  * `NubieOnboardingImport`: one Bot bundle (a ZIP with one manifest), previewed then applied, then the
- * Bot renamed and given the picked face.
+ * Bot renamed and given the picked face. With no [run] avatar, or one refused, it keeps the face it was given.
  */
 object NubieOnboardingImport {
     private const val KEY = "nuphos-guide"
@@ -76,7 +76,7 @@ object NubieOnboardingImport {
         teamId: String,
         runtime: AgentRuntime,
         title: String,
-        avatar: String,
+        avatar: String?,
         language: String,
         template: String,
         picks: List<String>,
@@ -102,8 +102,14 @@ object NubieOnboardingImport {
             throw NuphosApi.Failure.Http(422, item.error ?: Words(R.string.onboarding_claim_nubie_failed))
         }
         ConversationActions.rename(token, teamId, item.sessionId, title)
-        AgentChatApi.send("PATCH", "agent/conversations/${ConversationActions.segment(item.sessionId)}/avatar", token,
-            listOf("teamId" to teamId), JsonValue.obj("avatar" to JsonValue.Str(avatar)), encodedPath = true)
+        // The Bot is made by now, so a refused face (one the workspace can't pick) still opens its chat; a retry would make another Bot.
+        if (avatar != null) try {
+            AgentChatApi.send("PATCH", "agent/conversations/${ConversationActions.segment(item.sessionId)}/avatar", token,
+                listOf("teamId" to teamId), JsonValue.obj("avatar" to JsonValue.Str(avatar)), encodedPath = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
         return OnboardingBotChat(teamId, channelId, title, item.sessionId, picked.map { it.key })
     }
 

@@ -3,12 +3,13 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { verifyUptimeKumaCredentials } from '@/lib/byos/uptime-kuma'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole, requireUptimeKumaInstance } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { registerUptimeKumaInstanceRoutes } from '@/routes/uptime-kuma-instances/instance-scoped'
 import { registerUptimeKumaMonitorRoutes } from '@/routes/uptime-kuma-instances/monitors'
 import {
@@ -24,7 +25,10 @@ import type { UptimeKumaInstanceBinding } from '@/models'
 
 export { uptimeKumaInstancesView } from '@/routes/uptime-kuma-instances/shared'
 
-export const uptimeKumaInstancesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/uptime-kuma-instances',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z
   .object({
@@ -40,7 +44,7 @@ const bindSchema = z
     message: 'Provide either an Uptime Kuma auth token or username/password',
   })
 
-uptimeKumaInstancesRoutes.get('/', async (c) => {
+router.handle('teams.uptimeKumaInstances.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -52,8 +56,8 @@ uptimeKumaInstancesRoutes.get('/', async (c) => {
   })
 })
 
-uptimeKumaInstancesRoutes.post(
-  '/',
+router.handle(
+  'teams.uptimeKumaInstances.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -107,14 +111,22 @@ uptimeKumaInstancesRoutes.post(
   },
 )
 
-const instanceScoped = new Hono<{ Variables: UptimeKumaInstanceVariables }>()
-
-instanceScoped.use('*', requireUptimeKumaInstance())
-registerBindingAccessRoutes(instanceScoped, 'uptimeKumaInstances', (c) =>
-  c.get('uptimeKumaBinding'),
+const instanceRouter = createRouter(
+  '/teams/:teamId/uptime-kuma-instances/:instanceId',
+  new Hono<{ Variables: UptimeKumaInstanceVariables }>(),
 )
 
-registerUptimeKumaInstanceRoutes(instanceScoped)
-registerUptimeKumaMonitorRoutes(instanceScoped)
+instanceRouter.use(requireUptimeKumaInstance())
+handleBindingAccess(
+  instanceRouter,
+  { get: 'teams.uptimeKumaInstances.access.list', put: 'teams.uptimeKumaInstances.access.put' },
+  'uptimeKumaInstances',
+  (c) => c.get('uptimeKumaBinding'),
+)
 
-uptimeKumaInstancesRoutes.route('/:instanceId', instanceScoped)
+registerUptimeKumaInstanceRoutes(instanceRouter)
+registerUptimeKumaMonitorRoutes(instanceRouter)
+
+router.include(instanceRouter)
+
+export const uptimeKumaInstancesRoutes = router.mount()

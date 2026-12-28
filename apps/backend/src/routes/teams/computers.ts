@@ -1,14 +1,15 @@
 import { z } from 'zod'
 
-import { revokeBoxStreams } from '@/lib/agent/devices/box-access'
 import { dropDeviceShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { removeTeamGrant } from '@/lib/agent/devices/owner-grants'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import { listDevicesGrantedInTeam } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
 import { notifyComputerChanged } from '@/lib/push/computer-alerts'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono } from 'hono'
@@ -24,7 +25,9 @@ const computerParam = z.object({
  * shell on it or sign its agents in, and the computer and its credential stay with its owner.
  */
 export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/computers', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  const router = createRouter('/teams/:teamId', teamScoped)
+
+  router.handle('teams.computers.list', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const memberIds = new Set((await getTeamMembers(c.get('teamId'))).map((member) => member.id))
     const devices = await listDevicesGrantedInTeam(c.get('teamId'))
 
@@ -41,8 +44,8 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
     })
   })
 
-  teamScoped.delete(
-    '/computers/:ownerUserId/:deviceId',
+  router.handle(
+    'teams.computers.delete',
     requireTeamRole('ADMINISTRATOR'),
     zv('param', computerParam),
     async (c) => {
@@ -56,8 +59,9 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
       const memberIds = (await getTeamMembers(teamId)).map((member) => member.id)
       const by = { actorUserId: c.get('userId'), via: 'admin_remove' as const }
 
-      await revokeBoxStreams([device], memberIds, teamId)
+      // Access goes first, so no turn can start after the ones to stop are looked up.
       await removeTeamGrant(teamId, ownerUserId, deviceId, by)
+      await revokeComputerUse([device], memberIds, teamId)
       await dropDeviceShareTrusts(ownerUserId, deviceId, teamId)
       // A person who left has no one to tell; one still here hears their computer was removed.
       if (memberIds.includes(ownerUserId) && ownerUserId !== c.get('userId'))

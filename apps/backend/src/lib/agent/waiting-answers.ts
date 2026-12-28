@@ -5,12 +5,14 @@
 import {
   claudeNotice,
   sanitizeUpstreamErrorText,
+  subscriptionRenewUrl,
   turnFailureCause,
 } from '@/lib/claude-code-preview/openab-acp-errors'
 import { plainTurnFailure } from '@/lib/claude-code-preview/plain-failure'
 import { logError } from '@/lib/observability'
 
 import { agentConversations } from './db/shared'
+import { usageResetsAtOf } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -22,6 +24,8 @@ export type WaitingAnswer = {
   cause: Exclude<TurnFailureCause, 'other'>
   /** When an agent out of usage gets it back, when its reading says. */
   resetsAt?: string
+  /** Where to renew, when a signed-in agent can no longer use its subscription. */
+  renewUrl?: string
   at: Date
   /** Set while a trigger is delivering it; the entry leaves the list only once the turn took it. */
   deliveringAt?: Date
@@ -32,15 +36,21 @@ export async function keepWaitingAnswer(
   sessionId: string,
   message: WaitingAnswer['message'],
   cause: WaitingAnswer['cause'],
-  resetsAt?: string,
-  /** The claim to release; without it, whichever claim holds the entry. */
-  claim?: Date,
+  {
+    resetsAt,
+    renewUrl,
+    claim,
+  }: Pick<WaitingAnswer, 'resetsAt' | 'renewUrl'> & {
+    /** The claim to release; without it, whichever claim holds the entry. */
+    claim?: Date
+  } = {},
 ): Promise<void> {
   const requestId = message.answers.id
   const entry: WaitingAnswer = {
     requestId,
     cause,
     ...(resetsAt ? { resetsAt } : {}),
+    ...(renewUrl ? { renewUrl } : {}),
     at: new Date(),
     message,
   }
@@ -58,8 +68,12 @@ export async function keepWaitingAnswer(
         'waitingAnswers.$.cause': cause,
         'waitingAnswers.$.at': entry.at,
         ...(resetsAt ? { 'waitingAnswers.$.resetsAt': resetsAt } : {}),
+        ...(renewUrl ? { 'waitingAnswers.$.renewUrl': renewUrl } : {}),
       },
-      $unset: { 'waitingAnswers.$.deliveringAt': '' },
+      $unset: {
+        'waitingAnswers.$.deliveringAt': '',
+        ...(renewUrl ? {} : { 'waitingAnswers.$.renewUrl': '' }),
+      },
     },
   )
 
@@ -91,20 +105,15 @@ export async function keepAnswersThatWait(
   const answers = cause === 'other' ? [] : messages.filter((message) => message.answers)
 
   if (cause === 'other' || !answers.length) return messages
-  const { teamId, userId, runtimeId } = target
-  const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
   const resetsAt =
-    cause === 'usage_limit' && teamId && runtimeId
-      ? await usageResetsAt(teamId, userId, runtimeId).catch(() => undefined)
-      : undefined
+    cause === 'usage_limit' ? await usageResetsAtOf(target).catch(() => undefined) : undefined
+  const renewUrl = cause === 'auth' ? subscriptionRenewUrl(error) : undefined
 
   for (const message of answers)
-    await keepWaitingAnswer(
-      target.sessionId,
-      { ...message, answers: message.answers! },
-      cause,
+    await keepWaitingAnswer(target.sessionId, { ...message, answers: message.answers! }, cause, {
       resetsAt,
-    )
+      renewUrl,
+    })
 
   return messages.filter((message) => !answers.includes(message))
 }
@@ -117,8 +126,15 @@ export const failureLine = (error: unknown) =>
       (error instanceof Error ? error.message : String(error)),
   ).replace(/\s+/g, ' ')
 
+/** A signed-in agent that can no longer use its subscription says where to renew it. */
+const signedOutWhy = (renewUrl?: string) =>
+  renewUrl ? `can't use its subscription; renew at ${renewUrl}` : 'signed out'
+
 /** The line a client shows under the question: answered, and what it waits for. */
-export function waitingNote(waiting: Pick<WaitingAnswer, 'cause' | 'resetsAt'>, agent: string) {
+export function waitingNote(
+  waiting: Pick<WaitingAnswer, 'cause' | 'resetsAt' | 'renewUrl'>,
+  agent: string,
+) {
   const until = waiting.resetsAt
     ? ` until ${new Date(waiting.resetsAt).toISOString().slice(11, 16)} UTC`
     : ''
@@ -126,7 +142,7 @@ export function waitingNote(waiting: Pick<WaitingAnswer, 'cause' | 'resetsAt'>, 
     waiting.cause === 'usage_limit'
       ? `out of usage${until}`
       : waiting.cause === 'auth'
-        ? 'signed out'
+        ? signedOutWhy(waiting.renewUrl)
         : 'offline'
 
   return `Answered · waiting for ${agent} (${why})`

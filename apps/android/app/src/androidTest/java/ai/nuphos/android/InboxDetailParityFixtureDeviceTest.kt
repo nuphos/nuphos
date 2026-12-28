@@ -10,9 +10,11 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.inbox.InboxPage
 import ai.nuphos.android.ui.theme.NuphosTheme
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
@@ -85,13 +88,15 @@ class InboxDetailParityFixtureDeviceTest {
                 )))),
     )
 
-    private fun show(questions: List<AgentConversation> = asked) {
+    private fun show(questions: List<AgentConversation> = asked, chrome: PaddingValues = PaddingValues(0.dp)) {
         val inbox = OpenQuestions(Source(questions))
         runBlocking { inbox.refresh() }
         val store = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", inst.targetContext)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
-                CompositionLocalProvider(LocalAgentStore provides store) { InboxPage(inbox, rememberNavController(), allowed = { true }) }
+                CompositionLocalProvider(LocalAgentStore provides store, LocalNuphosChromeInsets provides chrome) {
+                    InboxPage(inbox, rememberNavController(), allowed = { true })
+                }
             }
         }
         compose.waitForIdle()
@@ -149,6 +154,28 @@ class InboxDetailParityFixtureDeviceTest {
         assertTrue("A 44 circle", kotlin.math.abs(field.width - px(44.dp)) <= 1f)
         assertTrue("The reason is a field", reason.height > 0)
         capture("detail-dismiss")
+    }
+
+    @Test fun theQuestionRestsBetweenTheStatusBarAndHomesTabBar() {
+        // Home as it shows a question: no top bar, so the status bar's height on top, and its floating tab bar below.
+        val bars = PaddingValues(top = 24.dp, bottom = 84.dp)
+        show(chrome = bars)
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val top = px(bars.calculateTopPadding())
+        val bottom = root.bottom - px(bars.calculateBottomPadding())
+
+        compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
+        assertTrue("Back starts at ${tag("inbox-back").bounds().top}px, under the status bar that ends at ${top}px",
+            tag("inbox-back").bounds().top >= top - 0.5f)
+        assertTrue("Open starts under the status bar", tag("inbox-open").bounds().top >= top - 0.5f)
+        all("bot-question-option").forEach { assertTrue("An answer ends at ${it.bottom}px, under the tab bar at ${bottom}px", it.bottom <= bottom + 0.5f) }
+        assertEquals("16 above the tab bar", px(16.dp), bottom - tag("bot-question-dismiss").bounds().bottom, 2f)
+        capture("detail-instant-bars")
+
+        tag("inbox-back").performClick()
+        compose.onNode(hasTestTag("inbox-question-text") and hasText("Plan the quarterly offsite", substring = true), useUnmergedTree = true).performClick()
+        assertEquals("The form's footer 16 above the tab bar", px(16.dp), bottom - compose.onNodeWithTag("bot-question-send").bounds().bottom, 2f)
+        capture("detail-form-bars")
     }
 
     @Test fun aLongTitleWrapsInFull() {

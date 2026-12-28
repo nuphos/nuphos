@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { afterAll, beforeEach, mock, test } from 'bun:test'
+import { afterAll, beforeEach, mock, spyOn, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
@@ -9,13 +9,17 @@ import type { AgentMessageReaction } from '../../api'
 const saved: unknown[] = []
 const failed: string[] = []
 let refuse = false
+const requests: ReturnType<typeof Promise.withResolvers<void>>[] = []
 
 mock.module('../../api', () => ({
   api: {
     agentSetMessageReaction: (input: unknown) => {
       saved.push(input)
 
-      return refuse ? Promise.reject(new Error('too_many_reactions')) : Promise.resolve({})
+      return (
+        requests.shift()?.promise ??
+        (refuse ? Promise.reject(new Error('too_many_reactions')) : Promise.resolve({}))
+      )
     },
   },
 }))
@@ -24,6 +28,7 @@ mock.module('../ui/toast', () => ({
 }))
 
 // Loaded before the DOM is in place, so the app's language settles on English.
+const emojiData = await import('./emojiData')
 const { ReactionChips } = await import('./MessageReactions')
 const { recentReactions, rememberReaction, shownReactions, withReaction } =
   await import('./reactionStore')
@@ -58,6 +63,7 @@ const scribe = { type: 'agent' as const, id: 's-scribe', name: 'Scribe' }
 const target = { teamId: 'team', sessionId: 'channel', viewer }
 
 beforeEach(() => {
+  requests.length = 0
   saved.length = 0
   failed.length = 0
   refuse = false
@@ -91,7 +97,9 @@ test('recent reactions start from defaults and keep the newest first, eight at m
   assert.equal(recentReactions()[0], '👍')
 })
 
+let nextId = 0
 const mount = async (reactions: AgentMessageReaction[] | undefined, canReact = true) => {
+  const id = String(++nextId)
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -101,7 +109,7 @@ const mount = async (reactions: AgentMessageReaction[] | undefined, canReact = t
       root.render(
         createElement(ReactionChips, {
           target: canReact ? target : undefined,
-          message: { id: 'm1', reactions: next },
+          message: { id, reactions: next },
         }),
       ),
     )
@@ -109,7 +117,9 @@ const mount = async (reactions: AgentMessageReaction[] | undefined, canReact = t
   await render(reactions)
 
   return {
+    id,
     container,
+    render,
     chips: () =>
       [...container.querySelectorAll('[data-reactions] button[aria-pressed]')].map(
         (chip) => (chip as unknown as HTMLElement).textContent,
@@ -140,7 +150,7 @@ test('chips show each emoji, how many and who; clicking one adds the viewer at o
     assert.deepEqual(saved, [
       {
         sessionId: 'channel',
-        messageId: 'm1',
+        messageId: view.id,
         emoji: '👍',
         add: true,
         teamId: 'team',
@@ -187,6 +197,103 @@ test('no reactions, no row', async () => {
   try {
     assert.equal(view.container.querySelector('[data-reactions]'), null)
     assert.deepEqual(shownReactions('channel', 'none', undefined), [])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('an older failure leaves newer picks and other people’s updates intact', async () => {
+  const first = Promise.withResolvers<void>()
+  const second = Promise.withResolvers<void>()
+  const view = await mount([
+    { emoji: '👍', by: [mei] },
+    { emoji: '🎉', by: [scribe] },
+  ])
+
+  requests.push(first, second)
+  try {
+    await act(async () => view.chip('👍').click())
+    await act(async () => view.chip('🎉').click())
+    assert.deepEqual(view.chips(), ['👍2', '🎉2'])
+    await view.render([
+      { emoji: '👍', by: [mei, scribe] },
+      { emoji: '🎉', by: [scribe, viewer] },
+    ])
+    assert.deepEqual(view.chips(), ['👍3', '🎉2'])
+    await act(async () => second.resolve())
+    await act(async () => first.reject(new Error('offline')))
+    assert.deepEqual(view.chips(), ['👍2', '🎉2'])
+    assert.equal(view.chip('👍').getAttribute('aria-pressed'), 'false')
+    assert.equal(view.chip('🎉').getAttribute('aria-pressed'), 'true')
+    assert.equal(failed.length, 1)
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('rapid toggles paint immediately but save in click order for the same emoji', async () => {
+  const first = Promise.withResolvers<void>()
+  const second = Promise.withResolvers<void>()
+  const view = await mount([{ emoji: '👌', by: [mei] }])
+
+  requests.push(first, second)
+  try {
+    await act(async () => view.chip('👌').click())
+    assert.deepEqual(view.chips(), ['👌2'])
+    await act(async () => view.chip('👌').click())
+    assert.deepEqual(view.chips(), ['👌1'])
+    assert.equal(saved.length, 1)
+    await act(async () => first.resolve())
+    assert.equal(saved.length, 2)
+    await view.render([{ emoji: '👌', by: [mei, viewer] }])
+    assert.deepEqual(view.chips(), ['👌1'])
+    await act(async () => second.reject(new Error('offline')))
+    assert.deepEqual(view.chips(), ['👌2'])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('the add button warms bundled emoji data on pointer entry and keyboard focus', async () => {
+  const load = spyOn(emojiData, 'loadEmojiData')
+  const view = await mount([{ emoji: '👌', by: [viewer] }])
+
+  try {
+    const button = view.container.querySelector('button[aria-label="Add reaction"]')!
+
+    assert.equal(load.mock.calls.length, 0)
+    await act(async () => {
+      button.dispatchEvent(new dom.PointerEvent('pointerover', { bubbles: true }))
+      button.focus()
+    })
+    assert.equal(load.mock.calls.length, 2)
+    assert.equal(load.mock.results[0]?.value, load.mock.results[1]?.value)
+    await load.mock.results[0]?.value
+    assert.equal(view.container.querySelector('[data-reaction-picker]'), null)
+  } finally {
+    load.mockRestore()
+    await view.unmount()
+  }
+})
+
+test('selected and neutral chips share dimensions across a two-digit count', async () => {
+  const by = Array.from({ length: 9 }, (_, i) => ({ ...mei, id: String(i) }))
+  const view = await mount([{ emoji: '👌', by }])
+
+  try {
+    const chip = view.chip('👌')
+
+    assert.match(chip.className, /border-line-control/)
+    await act(async () => chip.click())
+    assert.equal(view.chip('👌'), chip)
+    assert.equal(chip.textContent, '👌10')
+    assert.ok(chip.lastElementChild?.classList.contains('min-w-[2ch]'))
+    assert.match(chip.className, /border-transparent/)
+    assert.match(chip.className, /h-7/)
+    assert.ok(chip.classList.contains('px-2.5'))
+    assert.ok(chip.classList.contains('bg-data-1/10'))
+    assert.match(chip.className, /focus-visible:ring-2/)
+    assert.equal(chip.getAttribute('aria-pressed'), 'true')
   } finally {
     await view.unmount()
   }

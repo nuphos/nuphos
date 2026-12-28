@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.connectors
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosListRow
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
@@ -165,8 +170,13 @@ fun ConnectorsPage(
                 onPill = { connectPersonal(row.provider) })
         }
     }
-    frame { PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && inventory != null,
-        onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
+    // As iOS's `.refreshable`: the spinner shows only for a pull, never for the quiet load as the page opens.
+    var pulled by remember(store) { mutableStateOf(false) }
+    frame { PullToRefreshBox(isRefreshing = pulled,
+        onRefresh = { if (store.team != null && !store.busy && !pulled) scope.launch {
+            pulled = true
+            try { kotlinx.coroutines.coroutineScope { launch { store.refreshPersonal() }; store.refresh() } } finally { pulled = false }
+        } },
         modifier = Modifier.fillMaxSize()) {
         val shown = ConnectorDirectory.filter(rows, category, query)
         LazyColumn(modifier = Modifier.fillMaxSize().testTag("connector-catalog-list"),
@@ -285,7 +295,7 @@ fun ConnectorsPage(
                         items(detail.accounts, key = { it.id }) { account ->
                             Column {
                                 HorizontalDivider()
-                                ListItem(headlineContent = { Text(account.login, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                NuphosListRow(headlineContent = { Text(account.login, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = if (account.workspaceName != null || account.reconnectRequired) ({
                                         Column {
                                             account.workspaceName?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -294,11 +304,11 @@ fun ConnectorsPage(
                                     }) else null,
                                     leadingContent = { Icon(Icons.Outlined.AccountCircle, null) },
                                     modifier = Modifier.testTag("personal-account-${account.id}"))
-                                if (account.reconnectRequired) ListItem(
+                                if (account.reconnectRequired) NuphosListRow(
                                     headlineContent = { Text(stringResource(R.string.connectors_personal_reconnect), color = MaterialTheme.colorScheme.primary) },
                                     leadingContent = { Icon(Icons.Outlined.Refresh, null, tint = MaterialTheme.colorScheme.primary) },
                                     modifier = Modifier.clickableItem(personalIdle) { connectPersonal(detail.provider) }.testTag("personal-reconnect-${account.id}"))
-                                ListItem(
+                                NuphosListRow(
                                     headlineContent = { Text(stringResource(R.string.connectors_personal_disconnect), color = MaterialTheme.colorScheme.error) },
                                     leadingContent = { Icon(Icons.Outlined.LinkOff, null, tint = MaterialTheme.colorScheme.error) },
                                     modifier = Modifier.clickableItem(personalIdle) { disconnecting = account }.testTag("personal-disconnect-${account.id}"))
@@ -307,7 +317,7 @@ fun ConnectorsPage(
                         if (detail.provider in PersonalConnectors.multiAccount) item(key = "another") {
                             HorizontalDivider()
                             if (store.connectingPersonal == detail.provider) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            ListItem(headlineContent = { Text(stringResource(R.string.connectors_personal_connect_another), color = MaterialTheme.colorScheme.primary) },
+                            NuphosListRow(headlineContent = { Text(stringResource(R.string.connectors_personal_connect_another), color = MaterialTheme.colorScheme.primary) },
                                 leadingContent = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickableItem(personalIdle) { connectPersonal(detail.provider) }.testTag("personal-connect-another-${detail.provider}"))
                         }
@@ -317,7 +327,7 @@ fun ConnectorsPage(
                             val copyId = stringResource(R.string.connectors_copy_id)
                             Column {
                                 HorizontalDivider()
-                                ListItem(headlineContent = { Text(binding.label) },
+                                NuphosListRow(headlineContent = { Text(binding.label) },
                                     supportingContent = binding.detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) } },
                                     modifier = Modifier.pointerInput(binding.key) { detectTapGestures(onLongPress = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(binding.bindingId)) }) }
                                         .semantics { customActions = listOf(CustomAccessibilityAction(copyId) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(binding.bindingId)); true }) })
@@ -327,7 +337,7 @@ fun ConnectorsPage(
                         // An administrator has nothing to add to a provider the app cannot connect.
                         if (!administrator || detail.connector.canAdd) item(key = "add") {
                             HorizontalDivider()
-                            if (administrator) ListItem(
+                            if (administrator) NuphosListRow(
                                 headlineContent = { Text(stringResource(R.string.connectors_add), color = MaterialTheme.colorScheme.primary) },
                                 leadingContent = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickableItem(store.canAdd) { add(detail.connector) }.testTag("connector-add-${detail.provider}"))
@@ -342,15 +352,15 @@ fun ConnectorsPage(
     }
     disconnecting?.let { account ->
         val name = PersonalConnectors.named(account.provider)?.title ?: account.provider
-        AlertDialog(onDismissRequest = { disconnecting = null },
+        NuphosAlertDialog(onDismissRequest = { disconnecting = null },
             title = { Text(stringResource(R.string.connectors_personal_disconnect_title, name)) },
             text = { Text(stringResource(PersonalConnectors.disconnectDescription(account.provider), account.login)) },
             confirmButton = {
-                TextButton(onClick = { disconnecting = null; personalError = null; scope.launch { store.disconnectPersonal(account) } },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                NuphosDialogButton(onClick = { disconnecting = null; personalError = null; scope.launch { store.disconnectPersonal(account) } },
+                    destructive = true,
                     modifier = Modifier.testTag("personal-disconnect-confirm")) { Text(stringResource(R.string.connectors_personal_disconnect)) }
             },
-            dismissButton = { TextButton(onClick = { disconnecting = null }) { Text(stringResource(R.string.cancel)) } })
+            dismissButton = { NuphosDialogButton(onClick = { disconnecting = null }) { Text(stringResource(R.string.cancel)) } })
     }
     form?.let { provider -> ConnectorFormSheet(provider, store,
         onDismiss = { if (!store.busy) { store.closeForm(); form = null } }) }
@@ -559,10 +569,10 @@ private fun ConnectorFormSheet(provider: ConnectorProvider, store: ConnectorsSto
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight().testTag("connector-form-panel")) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(provider.title, Modifier.align(Alignment.Center).padding(horizontal = 88.dp), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onDismiss, enabled = !store.busy, modifier = Modifier.align(Alignment.CenterEnd)) { Text(stringResource(R.string.cancel)) }
-            }
+            NuphosSheetHeader(
+                title = provider.title,
+                leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, enabled = !store.busy) },
+            )
             HorizontalDivider()
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().testTag("connector-form-list"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

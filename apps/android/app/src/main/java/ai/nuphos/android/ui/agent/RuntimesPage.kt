@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -178,14 +180,14 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
     var deletingBox by remember { mutableStateOf(false) }
     var deleteFailure by remember { mutableStateOf<String?>(null) }
     confirmingBox?.let { device ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { confirmingBox = null },
             title = { Text(stringResource(R.string.box_delete_named, device.label)) },
             text = { Text(stringResource(R.string.box_delete_body)) },
             confirmButton = {
-                TextButton(
+                NuphosDialogButton(
                     enabled = !deletingBox && !store.loading,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    destructive = true,
                     onClick = {
                         confirmingBox = null
                         if (deleteBox != null && store.devices.any { it.id == device.id && it.box != null && it.access == "owner" }) {
@@ -206,15 +208,15 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     },
                 ) { Text(stringResource(R.string.box_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmingBox = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { confirmingBox = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     deleteFailure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { deleteFailure = null },
             title = { Text(stringResource(R.string.box_delete_failed)) },
             text = if (message.isNotBlank()) ({ Text(message) }) else null,
-            confirmButton = { TextButton(onClick = { deleteFailure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { deleteFailure = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
     var userRefreshing by remember(store) { mutableStateOf(false) }
@@ -379,9 +381,7 @@ private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
         val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant) }
-            Text(listOfNotNull(if (tightest.isExhausted) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
-                resetsInText(ResetsIn.of(tightest.resetsAt))).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
+            QuotaText(quota, style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else if (quota?.needsSignIn == true) RuntimeSignInRequired()
 }

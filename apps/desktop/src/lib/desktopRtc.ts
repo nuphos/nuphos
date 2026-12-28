@@ -1,6 +1,16 @@
+import {
+  formatDesktopRtcIcePath,
+  sameDesktopRtcIcePath,
+  selectedIcePathFromStats,
+} from './desktopRtcIcePath.ts'
 import { keysym, remotePoint, rfbButtons } from './desktopRtcInput.ts'
 
+import type { DesktopRtcIcePath } from './desktopRtcIcePath.ts'
 import type { IpcVncChannel } from './ipcVncChannel'
+
+export type DesktopRtcOptions = {
+  streamId?: string
+}
 
 type Signal = {
   kind?: string
@@ -28,12 +38,22 @@ export class DesktopRtc {
   private readonly video: HTMLVideoElement
   private readonly live: () => void
   private readonly lost: () => void
+  private readonly streamId: string | undefined
+  private sentInput = false
+  private icePath: DesktopRtcIcePath | undefined
 
-  constructor(channel: IpcVncChannel, video: HTMLVideoElement, live: () => void, lost: () => void) {
+  constructor(
+    channel: IpcVncChannel,
+    video: HTMLVideoElement,
+    live: () => void,
+    lost: () => void,
+    options?: DesktopRtcOptions,
+  ) {
     this.channel = channel
     this.video = video
     this.live = live
     this.lost = lost
+    this.streamId = options?.streamId
     channel.onsignal = (rtc) => {
       this.queue = this.queue
         .then(() => this.handle((rtc ?? {}) as Signal))
@@ -56,13 +76,43 @@ export class DesktopRtc {
 
     if (channel?.readyState !== 'open') return false
     channel.send(JSON.stringify(event))
+    // RTT can still be missing at first playback. Sample once more on the first input.
+    if (!this.sentInput) {
+      this.sentInput = true
+      void this.readIcePath()
+    }
 
     return true
+  }
+
+  /** Reads the selected ICE candidate pair and RTT from the active peer connection. */
+  async readIcePath(): Promise<DesktopRtcIcePath | null> {
+    const pc = this.pc
+
+    if (!pc || typeof pc.getStats !== 'function') return null
+
+    let report: RTCStatsReport
+
+    try {
+      report = await pc.getStats()
+    } catch {
+      return null
+    }
+
+    if (this.done || this.pc !== pc) return null
+    const info = selectedIcePathFromStats(report)
+
+    if (!info) return null
+    this.writeIcePathDiagnostics(info)
+
+    return info
   }
 
   stop(): void {
     if (this.done) return
     this.done = true
+    this.icePath = undefined
+    this.clearIcePathDataset()
     this.channel.onsignal = null
     if (this.pc) this.channel.signal({ kind: 'bye' })
     this.pc?.close()
@@ -84,7 +134,7 @@ export class DesktopRtc {
       }
       pc.ontrack = (event) => {
         this.video.srcObject = event.streams[0] ?? new MediaStream([event.track])
-        void this.video.play().catch(() => {})
+        void this.video.play().catch(() => null)
       }
       pc.ondatachannel = (event) => {
         if (event.channel.label === 'hover') {
@@ -95,7 +145,13 @@ export class DesktopRtc {
         event.channel.onopen = () => this.check()
         this.input = event.channel
       }
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          void this.readIcePath()
+        }
+      }
       pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') void this.readIcePath()
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.fail()
       }
     } else if (rtc.kind === 'offer' && this.pc) {
@@ -112,7 +168,39 @@ export class DesktopRtc {
   private check(): void {
     if (this.done || this.liveSent || !this.playing || this.input?.readyState !== 'open') return
     this.liveSent = true
+    void this.readIcePath()
     this.live()
+  }
+
+  private writeIcePathDiagnostics(info: DesktopRtcIcePath): void {
+    const dataset = (this.video as Partial<Pick<HTMLVideoElement, 'dataset'>>).dataset
+
+    if (dataset) {
+      dataset.rtcIcePath = info.path
+      dataset.rtcLocalCandidateType = info.localType
+      dataset.rtcRemoteCandidateType = info.remoteType
+      if (info.relayProtocol) dataset.rtcRelayProtocol = info.relayProtocol
+      else delete dataset.rtcRelayProtocol
+      if (info.rttMs === null) delete dataset.rtcRttMs
+      else dataset.rtcRttMs = String(info.rttMs)
+    }
+
+    if (sameDesktopRtcIcePath(this.icePath, info)) return
+    this.icePath = info
+    const prefix = this.streamId ? `[desktop-rtc] stream=${this.streamId}` : '[desktop-rtc]'
+
+    console.info(`${prefix} ice=${formatDesktopRtcIcePath(info)}`)
+  }
+
+  private clearIcePathDataset(): void {
+    const dataset = (this.video as Partial<Pick<HTMLVideoElement, 'dataset'>>).dataset
+
+    if (!dataset) return
+    delete dataset.rtcIcePath
+    delete dataset.rtcLocalCandidateType
+    delete dataset.rtcRemoteCandidateType
+    delete dataset.rtcRelayProtocol
+    delete dataset.rtcRttMs
   }
 
   private fail(): void {

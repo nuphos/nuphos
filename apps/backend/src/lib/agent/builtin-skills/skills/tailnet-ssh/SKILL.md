@@ -86,7 +86,7 @@ prevent.
 | Symptom | Cause |
 |---|---|
 | `tailscale_sandbox_access_disabled` | No administrator has enabled private network access on this binding. |
-| `tailscale_client_agent_access_denied` | The binding is not selected in this session's credential selector. |
+| `tailscale_client_agent_access_denied` | The binding is not selected in this session's credential selector, it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the user to select it, or the member who connected it to choose **Switch to shared connector** in Connectors; a Viewer needs a team admin to make them an Editor. |
 | `tailscale_auth_key_denied` | The customer's OAuth client lacks the `auth_keys` scope, or does not own the configured tag. |
 | Joins, but no peers listed | The ACL grants this tag nothing. The customer needs a `grants` entry with this tag as `src`. |
 | Peer listed, SSH times out | The ACL allows discovery but not port 22, or the host is not running tailscaled. |

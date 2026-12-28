@@ -1,0 +1,61 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
+
+import { closeDb, connectDb, db } from '@/lib/db'
+import { teams } from '@/lib/identity/shared'
+
+import {
+  faceSvg,
+  faceUnavailable,
+  pickableFaces,
+  seedBotFaces,
+  setTeamFaces,
+  upsertFace,
+} from './bot-faces'
+
+const teamId = new ObjectId()
+const other = new ObjectId()
+
+describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot faces as data', () => {
+  beforeAll(async () => {
+    await connectDb()
+    await db().collection('botFaces').deleteMany({})
+    await teams().insertMany([
+      { _id: teamId, name: 'a' },
+      { _id: other, name: 'b' },
+    ] as never)
+    await seedBotFaces()
+  })
+  afterAll(async () => {
+    await teams().deleteMany({ _id: { $in: [teamId, other] } })
+    await closeDb()
+  })
+
+  test('the built-in faces are stored, and seeding again keeps an admin change', async () => {
+    expect(await pickableFaces(teamId.toHexString())).toHaveLength(29)
+    expect(await faceSvg('05-rembrandt')).toContain('<svg')
+    await upsertFace('05-rembrandt', { svg: '<svg id="changed"/>' })
+    await seedBotFaces()
+    expect(await faceSvg('05-rembrandt')).toBe('<svg id="changed"/>')
+  })
+
+  test('a face closed to teams is picked only by a team whose list has it', async () => {
+    expect(
+      await upsertFace('31-closed', { svg: '<svg/>', defaultAvailableToAllTeams: false }),
+    ).toBe(true)
+    expect(await faceUnavailable(teamId.toHexString(), '31-closed')).toBe(true)
+    expect(await setTeamFaces(teamId.toHexString(), ['31-closed'])).toBe(true)
+    expect(await faceUnavailable(teamId.toHexString(), '31-closed')).toBe(false)
+    expect(await faceUnavailable(other.toHexString(), '31-closed')).toBe(true)
+    expect(await pickableFaces(teamId.toHexString())).toContain('31-closed')
+    expect(await pickableFaces(other.toHexString())).not.toContain('31-closed')
+    expect(await setTeamFaces(new ObjectId().toHexString(), [])).toBe(false)
+  })
+
+  test('the seasonal face ships closed, a new face needs a picture, and an unknown face is unavailable', async () => {
+    expect(await faceUnavailable(other.toHexString(), '30-christmas-napoleon')).toBe(true)
+    expect(await upsertFace('32-new', {})).toBe(false)
+    expect(await faceUnavailable(other.toHexString(), '99-missing')).toBe(true)
+    expect(await faceUnavailable(other.toHexString(), undefined)).toBe(false)
+  })
+})

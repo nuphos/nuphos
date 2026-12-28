@@ -73,18 +73,21 @@ export const bubbled = (bot?: Item) =>
  * The span an unread pin's bubble may use: how far it reaches before its own
  * cell, and how wide it is. A same-row neighbour with nothing on its face, or an
  * empty cell, lends its column; when a bubble sits beyond it too, the two share
- * it half and half.
+ * it half and half. A grid narrower than the shelf is centred in it, and the bubble may
+ * also use the `margin` left free on either side of it.
  */
 export function bubbleSpan(
   faces: PinFace[],
   index: number,
   columns: number,
   cell: number,
+  margin = 0,
 ): { before: number; width: number } {
   const lend = (dir: 1 | -1) => {
     const col = (index % columns) + dir
 
-    if (col < 0 || col >= columns || faces[index + dir]) return 0
+    if (col < 0 || col >= columns) return margin
+    if (faces[index + dir]) return 0
     const beyond = col + dir >= 0 && col + dir < columns && faces[index + 2 * dir] === 'bubble'
 
     return beyond ? cell / 2 : cell + GAP

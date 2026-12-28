@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
@@ -22,8 +24,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 
 import android.Manifest
 import androidx.lifecycle.Lifecycle
@@ -94,7 +94,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +114,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -132,6 +132,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -239,6 +240,10 @@ fun ChatComposer(
      * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
      */
     sendRequest: SendRequest? = null,
+    /** Starts a live voice call in this 1:1 Bot chat; with nothing typed, the send button becomes the call button (iOS `onStartCall`). */
+    onStartCall: (() -> Unit)? = null,
+    /** Why the call button is off (the Bot is offline), read as its hint; null when a call can start. */
+    callDisabledReason: String? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -440,16 +445,16 @@ fun ChatComposer(
     LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) voice.cancel() }
     BackHandler(enabled = voice.active) { voice.cancel() }
     voice.error?.let { message ->
-        AlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
+        NuphosAlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
             text = { Column {
                 Text(message)
                 voice.pendingText?.let { words -> androidx.compose.foundation.text.selection.SelectionContainer { Text(words) } }
             } },
             confirmButton = {
-                if (voice.pendingText != null) TextButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
-                else TextButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
+                if (voice.pendingText != null) NuphosDialogButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
+                else NuphosDialogButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
             },
-            dismissButton = { if (voice.pendingText != null) TextButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } })
+            dismissButton = if (voice.pendingText != null) ({ NuphosDialogButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } }) else null)
     }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
@@ -698,7 +703,6 @@ fun ChatComposer(
         canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
     val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
     val muted = LocalMuted.current
-    val dark = LocalDarkTheme.current
     val showExpandedChrome = expanded && (!taskComposer || !voice.active)
     Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 8.dp)) {
@@ -739,25 +743,25 @@ fun ChatComposer(
             }
         }
     }
-    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-162, Theme.swift:16, 42): 24pt continuous card on raised surface with hairline ring.
+    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-168): one 24pt glass card floating over the transcript, in every
+    // composer. Drawn as the bar's title capsule is: the raised surface, a 1dp ring of the label colour at 8% and a soft
+    // drop shadow, with no tonal tint, so it reads as a single capsule rather than a grey band around a field.
+    val composerShape = RoundedCornerShape(24.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
+            .shadow(8.dp, composerShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.12f))
             // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
             .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
-        shape = RoundedCornerShape(24.dp),
-        color = when {
-            !taskComposer -> colors.surfaceContainerHigh
-            dark -> colors.surfaceContainer
-            else -> colors.surfaceContainerLowest
-        },
-        border = if (taskComposer) BorderStroke(Dp.Hairline, IosColor.separator) else null,
-        tonalElevation = if (taskComposer) 0.dp else 3.dp,
-        shadowElevation = 2.dp,
+        shape = composerShape,
+        color = IosColor.raised,
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.08f)),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = if (taskComposer && showExpandedChrome) 12.dp else 0.dp),
+                // iOS `.padding(.top, expanded ? 12 : 0)` in every composer (ChatComposerBar.swift:161): with the field's
+                // 4dp that puts the text 16dp below the card's top, as far as it sits from the leading edge.
+                .padding(top = if (showExpandedChrome) 12.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (showExpandedChrome || !taskComposer) 8.dp else 0.dp),
         ) {
             if (showControls) {
@@ -922,7 +926,8 @@ fun ChatComposer(
                     top = if (showExpandedChrome) 0.dp else 4.dp,
                     bottom = if (showExpandedChrome) 0.dp else 4.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 8.dp else 0.dp),
+                // iOS `HStack(spacing: 8)` between the field, the microphone and send (ChatComposerBar.swift:118).
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (voice.active) VoiceRecordingBar(voice, taskComposer = taskComposer, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(
@@ -1000,7 +1005,8 @@ fun ChatComposer(
                 if (!expanded && !voice.active) {
                     VoiceMic(taskComposer = taskComposer, enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     TrailingButton(taskComposer = taskComposer, isStreaming = isStreaming || (stopsRuntimeTurn && onStop != null), hasPayload = hasPayload && canSubmit && !picking && !voice.active,
-                        onStop = onStop, onSend = ::send, action = sendAction)
+                        onStop = onStop, onSend = ::send, action = sendAction,
+                        onStartCall = onStartCall, callDisabledReason = callDisabledReason)
                 }
             }
 
@@ -1078,6 +1084,9 @@ fun ChatComposer(
                             onStop = if (hasPayload) null else onStop,
                             onSend = ::send,
                             action = sendAction,
+                            // Typed text that cannot be sent keeps the (disabled) send button, as iOS `primaryButton` (`!hasPayload`).
+                            onStartCall = if (hasPayload) null else onStartCall,
+                            callDisabledReason = callDisabledReason,
                         )
                     }
                 }
@@ -1085,10 +1094,10 @@ fun ChatComposer(
         }
     }
     if (showAgentUsage) {
-        AlertDialog(onDismissRequest = { showAgentUsage = false },
+        NuphosAlertDialog(onDismissRequest = { showAgentUsage = false },
             title = { Text(agentLabel ?: stringResource(R.string.composer_runtime_usage)) },
             text = { ai.nuphos.android.ui.agent.RuntimeUsage(agentQuota) },
-            confirmButton = { TextButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
+            confirmButton = { NuphosDialogButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
     }
     if (showModel && modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showModel = false })
     if (showComputers && store != null) {
@@ -1266,11 +1275,32 @@ private fun TrailingButton(
     onSend: () -> Unit,
     action: ComposerAction = ComposerAction.Send,
     secondary: Boolean = false,
+    onStartCall: (() -> Unit)? = null,
+    callDisabledReason: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = if (taskComposer) LocalMuted.current else colors.onSurfaceVariant
     val chatCanvas = if (taskComposer) LocalChatCanvas.current else colors.surface
     val stop = isStreaming && onStop != null
+    // With nothing typed and no turn to stop, the primary button starts a call (iOS `primaryButton`).
+    if (!stop && !hasPayload && !secondary && onStartCall != null) {
+        val off = callDisabledReason != null
+        val container = if (off) muted.copy(alpha = 0.45f) else colors.onSurface
+        FilledIconButton(
+            onClick = onStartCall,
+            enabled = !off,
+            modifier = Modifier.size(34.dp).testTag("live-voice-call"),
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = container, contentColor = chatCanvas,
+                disabledContainerColor = container, disabledContentColor = chatCanvas,
+            ),
+        ) {
+            Icon(painterResource(R.drawable.live_voice_lucide_audio_lines), contentDescription = stringResource(R.string.live_voice_start),
+                modifier = Modifier.size(16.dp).semantics { callDisabledReason?.let { stateDescription = it } })
+        }
+        return
+    }
     val filled = stop || hasPayload
     val container = when {
         secondary -> muted.copy(alpha = 0.18f)
@@ -1316,7 +1346,7 @@ private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean
                 .size(RemoveBadgeHitSize)
                 .clickable(
                     interactionSource = null,
-                    indication = ripple(bounded = false, radius = RemoveBadgeHitSize / 2),
+                    indication = null,
                     role = Role.Button,
                     onClick = onRemove,
                 ),

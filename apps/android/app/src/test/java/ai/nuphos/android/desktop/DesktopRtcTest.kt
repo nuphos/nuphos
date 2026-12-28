@@ -30,11 +30,11 @@ class DesktopRtcTest {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val viewers = LinkedBlockingQueue<FakeRtc>()
             val session = DesktopSession("synthetic", "team", "chat", scope, { true }, OkHttpClient(), relay.url,
-                rtcViewer = { servers, events -> FakeRtc(servers, events).also(viewers::put) })
+                rtcViewer = { servers, events -> FakeRtc(servers, events).also(viewers::put) }, unreachable = "offline")
             val video = LinkedBlockingQueue<Pair<ByteArray, Int>>()
             var failDecoding = false
             session.onVideo = { _, _, bytes, flags -> if (failDecoding) { failDecoding = false; error("decoder") }; video.put(bytes to flags) }
-            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) }
+            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) { "Nothing arrived within 5 s" } }
             suspend fun message(predicate: (String) -> Boolean): String {
                 while (true) take(relay.messages).let { if (predicate(it)) return it }
             }
@@ -87,12 +87,19 @@ class DesktopRtcTest {
                 rtc.events.frame(key, true)
                 assertEquals(1, take(video).second)
 
+                val lostAt = System.nanoTime()
                 rtc.events.lost()
                 withTimeout(10_000) { while (relay.connections.get() < 2 || session.phase != DesktopSession.Phase.Live) delay(10) }
+                // The app's own reconnection is not a failure to back off from: the picture is frozen until it is back (#7829).
+                val backMillis = (System.nanoTime() - lostAt) / 1_000_000
+                assertTrue("The WebSocket showed the desktop again $backMillis ms after the loss", backMillis < 1000)
                 assertTrue(rtc.closed)
                 assertNotNull("The WebSocket shows the desktop again", session.picture)
                 assertTrue(viewers.isEmpty())
                 assertFalse("No WebRTC after it was lost", relay.messages.any { it.startsWith("{\"rtc\"") && it.contains("hello") })
+                // The app reconnected on its own, so the person keeps the control they had (#7829).
+                assertEquals("{\"t\":\"control\",\"owner\":\"human\"}", message { it.contains("\"t\":\"control\"") })
+                withTimeout(5000) { while (!session.controlling) delay(10) }
             } finally { session.stop(); scope.cancel() }
         }
     }

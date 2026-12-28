@@ -132,6 +132,7 @@
     <string name="onboarding_ai_plan_cursor">Compte Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Compte CodeBuddy</string>
     <string name="onboarding_ai_plan_minimax">Compte MiniMax global</string>
+    <string name="onboarding_ai_plan_copilot">Abonnement GitHub Copilot</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Préparation de votre ordinateur…</string>
     <string name="onboarding_ai_retry">Réessayer</string>

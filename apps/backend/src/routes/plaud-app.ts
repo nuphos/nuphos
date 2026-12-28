@@ -12,18 +12,19 @@ import { finishConnectorOAuth, reboundAccess } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { emptyTeamByosBindings, plaudPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BindingAccess, PlaudAccountBinding } from '@/models'
 import type { Context } from 'hono'
 
-export const plaudAppRoutes = new Hono()
+const router = createRouter('/plaud-app', new Hono())
 
 const DESKTOP_CALLBACK = 'nuphos://plaud-callback'
 
 const desktopCallback = (c: Context, params: Record<string, string>) =>
   desktopCallbackResponse(c, DESKTOP_CALLBACK, params)
 
-plaudAppRoutes.get('/callback', async (c) => {
+router.handle('plaudApp.callback.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   const errorParam = c.req.query('error')
@@ -143,3 +144,5 @@ export async function persistPlaudBinding(
     account_name: binding.label,
   }
 }
+
+export const plaudAppRoutes = router.mount()

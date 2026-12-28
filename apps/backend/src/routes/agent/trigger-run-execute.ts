@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { keepFirstSessionPick } from '@/lib/agent/db/conversations-runtime'
 import { startTraceSpan } from '@/lib/agent/tracing'
@@ -42,6 +42,10 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   const { userId, teamId, sessionId, messages, firstMessage } = params
   const conversationOwnerUserId = params.conversationOwnerUserId ?? userId
   const source = params.source ?? 'agent.trigger'
+  // Only bridges whose actor is the verified human sender, or a turn carrying a
+  // person's own answer, act as that person; triggers, agent threads and
+  // resource events act as the session owner.
+  const humanTurn = HUMAN_SENDER_SOURCES.has(source) || params.humanTurn === true
   const channelDefaults = source === 'discord.agent' || source === 'slack.agent'
   const fullAccessDefault =
     source !== 'agent.resource' && (channelDefaults || (params.origin ?? 'user') !== 'user')
@@ -126,7 +130,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   attachFrameSink(run)
 
   try {
-    if (fullAccessDefault) await initializeSessionBypass(sessionId, userId, true)
+    if (fullAccessDefault) await startMode(sessionId, userId, 'source-default')
     appendAgentRunPhase(run, 'saving-turn')
     const isNewConversationPromise = persistAcceptedConversationTurn({
       sessionId,
@@ -166,6 +170,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       ensurePreviewChannelCredentialsSafe({
         selectAllCredentials: channelDefaults,
         appDefaults: mcpFirstTurn,
+        byAgent: params.byAgent,
         channelOriginated:
           channelDefaults || mcpFirstTurn || Boolean(params.slackReply ?? params.larkReply),
         sessionId,
@@ -193,9 +198,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       userId: conversationOwnerUserId,
       actorUserId: userId,
       origin: params.origin ?? 'user',
-      // Only bridges whose actor is the verified human sender act as that sender;
-      // triggers, agent threads and resource events act as the session owner.
-      humanTurn: HUMAN_SENDER_SOURCES.has(source),
+      humanTurn,
       messages,
       firstMessage,
       locale,
@@ -208,7 +211,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
           teamId,
           provider: chatRuntime.endpoint.provider ?? 'claude-code',
           ...report,
-          actorUserId: HUMAN_SENDER_SOURCES.has(source) ? userId : conversationOwnerUserId,
+          actorUserId: humanTurn ? userId : conversationOwnerUserId,
           turnSource: source,
           runtimeId: chatRuntime.endpoint.runtimeId,
           deviceId: chatRuntime.endpoint.local?.deviceId,
@@ -238,7 +241,10 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       err,
       runTrace,
       source,
-      teamId ? registry.connectionInfo(teamId, [chatRuntime.endpoint.url]) : {},
+      {
+        ...(teamId ? registry.connectionInfo(teamId, [chatRuntime.endpoint.url]) : {}),
+        host: chatRuntime.endpoint.host,
+      },
       { clientResendsRefusal: params.clientResendsRefusal, waitsOutUsage: params.waitsOutUsage },
     )
 

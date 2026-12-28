@@ -11,15 +11,19 @@ struct AgentSummaryPanel: View {
     var lead: AnyView?
     /// Under the Bot's questions: what it may use, as Desktop's Bot details has it.
     var access: AnyView?
+    var editTrigger: ((String) -> Void)? = nil
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var questions: OpenQuestions?
     @State private var triggers: [ConversationTrigger] = []
     @State private var triggersFailed = false
     @State private var loading = true
     @State private var showTriggers = false
     @State private var selectedQuestion: BotQuestion?
+    @State private var guestChats: [BotGuestChat] = []
+    @State private var guestChat: BotGuestChat?
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
@@ -104,6 +108,10 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
+                // A Bot's details only, and only its owner's: the server answers no one else.
+                if isBotDetails && session.ownsChat && !guestChats.isEmpty {
+                    BotGuestChatsCard(chats: guestChats) { guestChat = $0 }
+                }
                 if !session.downloads.isEmpty {
                     SummaryCard("Files") {
                         ForEach(session.downloads, id: \.groupId) { group in
@@ -121,7 +129,8 @@ struct AgentSummaryPanel: View {
                         ForEach(triggers) { trigger in
                             Button { showTriggers = true } label: {
                                 summaryRow(trigger.name, subtitle: trigger.enabled ? trigger.schedule : "Paused", icon: "clock")
-                            }.buttonStyle(.plain).disabled(!session.canManage)
+                            }.buttonStyle(.plain)
+                            .accessibilityIdentifier("summary-trigger-\(trigger.id)")
                         }
                     }
                 }
@@ -169,12 +178,9 @@ struct AgentSummaryPanel: View {
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 if sizeClass != .regular {
-                    if isBotDetails {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-                    } else {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(action: close) { LucideIcon("x") }.accessibilityLabel("Close summary")
-                        }
+                    // Closing is at the top left with an X, as the Account sheet does.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: close) { LucideIcon("x") }.accessibilityLabel(isBotDetails ? "Close details" : "Close summary")
                     }
                 }
             }
@@ -197,7 +203,8 @@ struct AgentSummaryPanel: View {
                             onOpen: { selectedQuestion = nil; openQuestion(question) },
                             teamId: session.teamId, questions: questions,
                             onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } })
+                            onDismiss: { Task { await questions.dismiss(question) } },
+                            onLink: open(link:))
                             .padding()
                         }
                     }
@@ -205,15 +212,20 @@ struct AgentSummaryPanel: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar(.visible, for: .navigationBar)
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(placement: .cancellationAction) {
                             Button { selectedQuestion = nil } label: { LucideIcon("x") }
                                 .accessibilityLabel("Close question")
                         }
                     }
                 }
             }
+            .sheet(item: $guestChat) { chat in
+                BotGuestChatView(chat: chat, botId: session.sessionId, teamId: session.teamId, token: store.token,
+                                 close: { guestChat = nil }, openLink: open(link:))
+            }
             .sheet(isPresented: $showTriggers) {
-                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token)
+                ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                     readOnly: !session.canManage, onEdit: editTrigger)
             }
         }
     }
@@ -241,6 +253,15 @@ struct AgentSummaryPanel: View {
         else { close() }
     }
 
+    /// Nuphos pages open in the app, as a conversation's links do, with the question and the summary
+    /// closed over them; anything else leaves.
+    private func open(link url: URL) {
+        guard PushNotifications.shared.open(url) else { openURL(url); return }
+        selectedQuestion = nil
+        guestChat = nil
+        close()
+    }
+
     private func refresh(reloadSession: Bool = false) async {
         if reloadSession {
             await Task { await session.revalidate() }.value
@@ -250,6 +271,14 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        if isBotDetails && session.ownsChat {
+            let listed: BotGuestChats? = try? await WorkspaceAPI.request(
+                "agent/conversations/\(session.sessionId)/guest-chats",
+                query: [URLQueryItem(name: "teamId", value: session.teamId)], token: store.token)
+            guard !Task.isCancelled else { return }
+            // A failed read keeps what was listed; the next poll tries again.
+            if let listed { guestChats = listed.chats }
+        }
         guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [

@@ -42,6 +42,22 @@ export const threadScenarios: Scenario[] = [
           (await cardLine(page, 'Started')).includes('E2E') &&
           (await cardLine(page, 'Messaged')).includes('E2E'),
       )
+
+      // The thread reports neither of its two messages, so after each reminder the parent is told
+      // (#7411). Both turns end before this scenario does, or the second lands on the next
+      // scenario's restarted agent (#7737).
+      const parent = agentLog(stack).find((entry) => entry.marker === 'E2E_DELIVERY:hop')?.sessionId
+
+      await until(
+        'the parent to hear about both unreported messages',
+        async () =>
+          agentLog(stack).filter(
+            (entry) =>
+              entry.sessionId === parent &&
+              entry.marker === 'E2E_DELIVERY:missing' &&
+              entry.event === 'finish',
+          ).length === 2,
+      )
       const started = await cardLine(page, 'Started')
       const messaged = await cardLine(page, 'Messaged')
 

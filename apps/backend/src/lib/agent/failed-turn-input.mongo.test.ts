@@ -13,6 +13,7 @@ import { errorHandler } from '@/lib/errors'
 import { registerAdminAgentRoutes } from '@/routes/admin/agent'
 import { turnInputMessages } from '@/routes/agent/turn-start-frame'
 import { buildMessagesForLarkTurn } from '@/routes/lark/transcript'
+import { createRouter } from '@/routes/registry/router'
 import { buildMessagesForRenderedTurn } from '@/routes/slack/messages'
 
 import { setupAgentIndexes } from './db/events'
@@ -55,7 +56,7 @@ const wake = () =>
     renderedText: 'something was posted',
     source: 'agent.resource',
     actorUserId: OWNER,
-    metadata: systemSender('nuphos', 'Nuphos'),
+    metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
   })
 
 // A turn whose reply kept nothing: its input, then that reply.
@@ -155,7 +156,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         userId: OWNER,
         teamId: TEAM,
         renderedText: 'next',
-        metadata: systemSender('nuphos', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
         carried: [],
       })
 
@@ -167,7 +168,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
       const admin = new Hono<{ Variables: AdminVars }>()
 
       admin.onError(errorHandler)
-      registerAdminAgentRoutes(admin)
+      registerAdminAgentRoutes(createRouter('/admin', admin))
       // A run already holds the session, so rewake stops right after deciding
       // there is a pending turn, without starting one.
       const release = await claimAgentRunForSession(OWNER, SESSION)

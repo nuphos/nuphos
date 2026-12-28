@@ -74,7 +74,11 @@ describe('buildPreviewSystemPrompt', () => {
     })
 
     expect(prompt).toContain('## Tool memory budgets')
-    expect(prompt).toContain('the kernel kills one process rather than the whole container')
+    expect(prompt).toContain('share the memory of one machine')
+    // Managed runtime pods are gone (#7675), so no pod limit or env budget is promised.
+    expect(prompt).not.toContain('Managed runtimes')
+    expect(prompt).not.toContain('8 GiB')
+    expect(prompt).not.toContain('GOMEMLIMIT')
     expect(prompt).toContain('## Credential handling')
     expect(prompt).toContain('`~/.aws/credentials`')
     // A throwaway checkout goes with the conversation's home when it is archived (#3939, #4988).

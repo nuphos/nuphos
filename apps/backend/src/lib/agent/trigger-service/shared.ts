@@ -62,6 +62,7 @@ export async function assertBindableSession(
   if (
     !teamId ||
     !target ||
+    target.external ||
     target.archivedAt ||
     target.teamId !== teamId ||
     target.userId !== ownerUserId

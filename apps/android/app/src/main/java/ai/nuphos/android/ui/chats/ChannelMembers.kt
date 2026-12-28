@@ -1,5 +1,12 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,7 +95,7 @@ internal object Grouped {
  * A group chat's Members (#5313), as iOS's ChannelMembersSheet: its Bots, each with whether it can reply now (#3308),
  * its people, adding either, and leaving, in grouped cards under a centred title and Done. A swipe on a row removes
  * it, as iOS's swipe action; one of your own Bots opens its details through [onOpenBot] once this has closed.
- * [yourBots] are the viewer's Bots that could join it.
+ * [yourBots] are the viewer's Bots that could join it; teammates' public ones come from [members].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +111,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
     var pending by remember { mutableStateOf<String?>(null) }
     val swipes = remember { ConversationRowInteractions() }
     LaunchedEffect(members) { members.load() }
+    LaunchedEffect(members) { members.loadTeammateBots() }
     LaunchedEffect(members.left) { if (members.left) onLeft() }
     // Each failure once, with Retry; the retry outlives the snackbar it came from.
     members.failure?.let { failure ->
@@ -148,19 +156,27 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                             onRemoveBot = { agent -> run(agent.sessionId) { members.removeBot(agent.sessionId) } },
                             onRemovePerson = { person -> run(person.id) { members.removePerson(person) } },
                             onLeave = { leaving = true })
-                        MembersPage.AddBot -> item(key = "your-bots") {
-                            val joinable = yourBots.filter { bot -> agents.none { it.sessionId == bot.sessionId } }
-                            Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
-                                card = joinable.isNotEmpty()) {
-                                joinable.forEachIndexed { i, bot ->
-                                    if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
-                                    val add = stringResource(R.string.chats_members_add, bot.displayTitle)
-                                    Line(Modifier.testTag("add-bot-row"), enabled = pending == null && !members.busy,
-                                        onClick = { add(bot.sessionId) { members.addBot(bot.sessionId) } }) {
-                                        AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                        Name(bot.displayTitle)
-                                        bot.presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
-                                        if (pending == bot.sessionId) Spinner() else AddMark(add)
+                        MembersPage.AddBot -> {
+                            val joined = agents.map { it.sessionId }.toSet()
+                            val joinable = yourBots.filter { it.sessionId !in joined }
+                            val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
+                            val enabled = pending == null && !members.busy
+                            fun addBot(id: String) = add(id) { members.addBot(id) }
+                            if (joinable.isNotEmpty() || teammateBots.isEmpty()) item(key = "your-bots") {
+                                Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
+                                    card = joinable.isNotEmpty()) {
+                                    joinable.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, bot.agentRuntime, bot.displayTitle, bot.presence, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
+                                    }
+                                }
+                            }
+                            // Each says whose it is, so the card needs no header; the note above is about your own.
+                            if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                                Group(null, top = if (joinable.isEmpty()) Grouped.firstGap else Grouped.sectionGap) {
+                                    teammateBots.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, null, bot.name, null, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
                                     }
                                 }
                             }
@@ -248,6 +264,18 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     }
 }
 
+/** A Bot that could join, with why it cannot reply now when it can't. */
+@Composable
+private fun AddBotLine(id: String, runtime: String?, name: String, presence: BotPresence?, enabled: Boolean, adding: Boolean, onAdd: () -> Unit) {
+    val add = stringResource(R.string.chats_members_add, name)
+    Line(Modifier.testTag("add-bot-row"), enabled = enabled, onClick = onAdd) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Name(name)
+        presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
+        if (adding) Spinner() else AddMark(add)
+    }
+}
+
 /** The Share sheet's invite list, for the people of this chat's team (ShareSessionSheet.swift:200-234). */
 @Composable
 private fun addPeople(members: ChannelMembers, teamName: String?, search: String, pending: String?, onAdd: (TeamMember) -> Unit) {
@@ -278,14 +306,14 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
 @Composable
 private fun LeaveDialog(members: ChannelMembers, title: String, onDismiss: () -> Unit, onLeave: () -> Unit) {
     val heir = members.heir
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
+    NuphosAlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
         text = { Text(when {
             members.last -> stringResource(R.string.chats_members_leave_last)
             heir != null -> stringResource(R.string.chats_members_leave_owner, heir.displayName)
             else -> stringResource(R.string.chats_members_leave_member)
         }) },
-        confirmButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** iOS's sheet behind the grouped cards, and the cards: white and the light grouped grey. */
@@ -299,16 +327,17 @@ internal val LocalGroupedColors = androidx.compose.runtime.compositionLocalOf<Gr
 /** The sheet's navigation bar: a centred title, Done on the members, a back button on the pages under them. */
 @Composable
 internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
-        if (back != null) GlassButton(Modifier.align(Alignment.CenterStart).size(Grouped.control).testTag("members-back"), CircleShape, onBack) {
-            Icon(painterResource(R.drawable.members_chevron_left), back, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        }
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        if (onDone != null) GlassButton(Modifier.align(Alignment.CenterEnd).height(Grouped.control).testTag("members-done"), CircleShape, onDone) {
-            Text(stringResource(R.string.done), Modifier.padding(horizontal = 16.dp), style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+    NuphosSheetHeader(
+        title = title,
+        leading = if (back == null) null else ({
+            NuphosIconButton(onClick = onBack, contentDescription = back, modifier = Modifier.testTag("members-back")) { tint ->
+                Image(painterResource(R.drawable.login_chevron_left), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+            }
+        }),
+        actions = {
+            if (onDone != null) NuphosSheetTextAction(stringResource(R.string.done), onDone, Modifier.testTag("members-done"), emphasized = true)
+        },
+    )
 }
 
 /** iOS 26's glass toolbar button, as a raised capsule. */

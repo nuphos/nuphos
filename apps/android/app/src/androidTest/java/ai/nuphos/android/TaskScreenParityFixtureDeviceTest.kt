@@ -218,7 +218,11 @@ class TaskScreenParityFixtureDeviceTest {
         assertEquals(FontWeight.Normal, divider.style().fontWeight ?: FontWeight.Normal)
         assertEquals(muted, divider.style().color)
         val list = compose.onNodeWithTag("transcript-list").bounds()
-        assertEquals("The first divider sits 16 under the bar", px(16.dp), divider.bounds().top - list.top, 1f)
+        // The list runs on under the translucent bar, so the divider is measured from the bar's bottom: the back
+        // button sits in the middle of the bar's 56 under the status bar.
+        val barBottom = compose.onNodeWithContentDescription("Back").bounds().center.y +
+            px(ai.nuphos.android.ui.components.NuphosTopBarDefaults.Height) / 2
+        assertEquals("The first divider sits 16 under the bar", px(16.dp), divider.bounds().top - barBottom, 1f)
         val first = compose.onAllNodesWithTag("user-bubble").onFirst()
         assertEquals("14 between the divider and the message", px(14.dp), first.bounds().top - divider.bounds().bottom, 1f)
         assertEquals("The bubble ends 16 from the edge", px(16.dp), list.right - first.bounds().right, 1f)

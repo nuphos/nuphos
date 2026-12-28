@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosRadioButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.session.ModelSettingsStore
@@ -28,7 +33,7 @@ fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
     LaunchedEffect(store) { store.refresh() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.composer_model), style = MaterialTheme.typography.headlineSmall)
+            NuphosSheetHeader(stringResource(R.string.composer_model), modifier = Modifier.outsetHorizontally(24.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             if (store.loading || store.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (store.pending.isNotEmpty()) {
                 Text(pendingModelSettingsNotice(store).orEmpty(), style = MaterialTheme.typography.bodySmall)
@@ -49,7 +54,7 @@ fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
                     val selected = (store.pending[option.id] ?: option.currentValue) == choice.value
                     Surface(onClick = { scope.launch { store.select(option.id, choice.value) } }, enabled = store.canEdit, color = MaterialTheme.colorScheme.surface) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            RadioButton(selected = selected, onClick = null, enabled = store.canEdit)
+                            NuphosRadioButton(selected = selected, onClick = null, enabled = store.canEdit)
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(choice.name)
                                 choice.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -58,7 +63,6 @@ fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
                     }
                 }
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         }
     }
 }

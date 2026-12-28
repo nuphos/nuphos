@@ -32,6 +32,7 @@ import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 
+import { assertSealedPost } from './channel-post-sealed'
 import { buildConversationOwnerMap } from './conversation-view'
 import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
@@ -90,7 +91,7 @@ async function agentsResponse(
   const found = channelOrNotFound(channel)
   const viewer = { id: c.get('userId'), acceptLanguage: c.req.header('accept-language') }
 
-  return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
+  return { agents: await withPresence(found, await listChannelAgents(found), viewer) }
 }
 
 channelRoutes.post('/channels', async (c) => {
@@ -252,7 +253,7 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
 
     return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
   }
-  const teamId = await requireTeam(c, body)
+  const teamId = await assertSealedPost(await requireTeam(c, body), body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),
   )

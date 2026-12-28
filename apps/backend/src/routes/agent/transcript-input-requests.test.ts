@@ -135,3 +135,11 @@ test('an answer its turn is delivering shows no waiting note', () => {
 
   expect(delivering).not.toHaveProperty('waitingAnswers')
 })
+
+test('the shadow-mode reset suggestion is never sent', () => {
+  const resetSuggestion = { runtimeId: 'other-agent', at: askedAt(1), until: askedAt(2) }
+
+  expect(serializeConversationDoc({ sessionId: 's1', resetSuggestion })).not.toHaveProperty(
+    'resetSuggestion',
+  )
+})

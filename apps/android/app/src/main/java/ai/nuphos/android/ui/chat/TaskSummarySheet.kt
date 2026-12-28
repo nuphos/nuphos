@@ -1,6 +1,12 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosCloseButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
+import ai.nuphos.android.data.BotGuestChat
+import ai.nuphos.android.data.BotGuestChatsApi
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
 import ai.nuphos.android.data.JsonValue
@@ -41,6 +47,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -95,6 +102,7 @@ internal fun TaskSummarySheet(
     allowed: () -> Boolean,
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
+    onLink: (String) -> Unit,
     /** A Bot's card: with one, this is the Bot's details, its dispatched Tasks listed right after its questions. */
     lead: (@Composable () -> Unit)? = null,
     /** Under Needs your input: what the Bot may use, as iOS `AgentSummaryPanel.access`. */
@@ -103,6 +111,8 @@ internal fun TaskSummarySheet(
     canManage: Boolean = true,
     /** Archives the Task and leaves it. With it, a Task's summary has iOS's Task actions card. */
     onArchive: (suspend () -> Unit)? = null,
+    /** The viewer owns this Bot, so its details list the chats it is in without them. */
+    listsGuestChats: Boolean = false,
 ) {
     val showsTriggers = lead == null || canManage
     val inbox = remember(session, token) { OpenQuestions(OpenQuestions.Api(token, session.teamId)) }
@@ -113,6 +123,11 @@ internal fun TaskSummarySheet(
     var triggers by remember(inbox) { mutableStateOf<List<ConversationTrigger>?>(null) }
     var triggersFailed by remember(inbox) { mutableStateOf(false) }
     var showTriggers by remember(inbox) { mutableStateOf(false) }
+    var guestChats by remember(inbox) { mutableStateOf(emptyList<BotGuestChat>()) }
+    var guestChat by remember(inbox) { mutableStateOf<BotGuestChat?>(null) }
+    // Kept here: the details leave the screen while a chat is open.
+    var showsAllGuestChats by remember(inbox) { mutableStateOf(false) }
+    val detailsScroll = rememberScrollState()
     val uriHandler = LocalUriHandler.current
     val childIds = remember(children) { children.mapTo(mutableSetOf()) { it.sessionId } }
     suspend fun refreshTriggers() {
@@ -131,8 +146,20 @@ internal fun TaskSummarySheet(
     val selected = questions.firstOrNull { it.id == selectedId }
     val snapshot = session.runtimeObservation?.snapshot
     val background = remember(snapshot) { taskSummaryBackground(snapshot) }
+    suspend fun refreshGuestChats() {
+        if (!allowed()) return
+        // A failed read keeps what was listed; the next poll tries again.
+        try { guestChats = BotGuestChatsApi.list(token, session.teamId, session.sessionId) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) {}
+    }
+    val openGuestChat = guestChat.takeIf { listsGuestChats && selected == null }
     fun closePane() {
-        if (selectedId != null) selectedId = null else onDismiss()
+        when {
+            selectedId != null -> selectedId = null
+            guestChat != null -> guestChat = null
+            else -> onDismiss()
+        }
     }
 
     var refreshing by remember(inbox) { mutableStateOf(false) }
@@ -146,9 +173,10 @@ internal fun TaskSummarySheet(
         { session.refreshResources() },
         { session.refreshDownloads() },
         if (showsTriggers) ({ refreshTriggers() }) else null,
+        if (listsGuestChats) ({ refreshGuestChats() }) else null,
     ).toTypedArray()
 
-    LaunchedEffect(inbox, allowed(), showsTriggers) { pollTaskSummary(allowed, *reads) }
+    LaunchedEffect(inbox, allowed(), showsTriggers, listsGuestChats) { pollTaskSummary(allowed, *reads) }
     LaunchedEffect(selectedId, selected) {
         if (selectedId != null && selected == null) selectedId = null
     }
@@ -171,7 +199,17 @@ internal fun TaskSummarySheet(
             Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
         },
     ) {
-        BackHandler(enabled = selected != null) { selectedId = null }
+        BackHandler(enabled = selected != null || openGuestChat != null) { closePane() }
+        // A chat is its own pane, outside the details' scroll and pull to refresh.
+        if (openGuestChat != null) Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            NuphosSheetHeader(
+                title = openGuestChat.label,
+                titleModifier = Modifier.testTag("task-summary-title"),
+                modifier = Modifier.padding(bottom = 8.dp),
+                leading = { NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(R.string.chat_summary_close)) },
+            )
+            BotGuestTranscript(openGuestChat, session.sessionId, session.teamId, token, onLink, Modifier.weight(1f))
+        } else
         // iOS `.refreshable`: a pull reads the questions, links, files and triggers again.
         // `.presentationDetents([.large])`: the sheet is as tall with one card as with seven.
         PullToRefreshBox(isRefreshing = refreshing, modifier = Modifier.fillMaxHeight(), onRefresh = {
@@ -182,7 +220,7 @@ internal fun TaskSummarySheet(
         }) {
         Column(
             // The keyboard takes its height off the sheet, so an editor's buttons scroll above it (#4084).
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxWidth().imePadding().verticalScroll(detailsScroll)
                 // iOS's 16dp around and between the cards (AgentSummaryPanel.swift). The title bar is the top edge.
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("task-summary"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -191,24 +229,24 @@ internal fun TaskSummarySheet(
             // and a close mark on a Task's summary and on a question.
             // The bar is as tall as its 48dp button and leaves 24dp over the first card, which puts the title 38dp
             // and the card 86dp under the sheet's edge, where iOS's bar puts them.
-            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(when {
-                        selected != null -> R.string.chat_summary_question
-                        lead != null -> R.string.chat_bot_details_title
-                        else -> R.string.chat_summary_title
-                    }),
-                    style = IosText.headline, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title"),
-                )
-                if (lead != null && selected == null) TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("bot-details-done")) {
-                    Text(stringResource(R.string.done), style = IosText.headline)
-                } else IconButton(onClick = ::closePane, Modifier.align(Alignment.CenterEnd)) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(
+            val atDetails = lead != null && selected == null
+            NuphosSheetHeader(
+                title = stringResource(when {
+                    selected != null -> R.string.chat_summary_question
+                    lead != null -> R.string.chat_bot_details_title
+                    else -> R.string.chat_summary_title
+                }),
+                titleModifier = Modifier.testTag(if (atDetails) "bot-details-title" else "task-summary-title"),
+                modifier = Modifier.padding(bottom = 8.dp),
+                leading = if (atDetails) null else ({
+                    NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(
                         if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
-                    ), Modifier.size(16.dp))
-                }
-            }
+                    ))
+                }),
+                actions = {
+                    if (atDetails) NuphosSheetTextAction(stringResource(R.string.done), onDismiss, Modifier.testTag("bot-details-done"), emphasized = true)
+                },
+            )
             if (selected != null) {
                 key(selected.id) {
                     BotQuestionCard(
@@ -219,6 +257,7 @@ internal fun TaskSummarySheet(
                         onForm = { if (allowed()) inbox.answer(selected, it, scope) },
                         failure = inbox.failures[selected.id],
                         onConnect = { connect(selected) },
+                        onLink = onLink,
                     )
                 }
             } else {
@@ -321,6 +360,7 @@ internal fun TaskSummarySheet(
                         }
                     }
                 }
+                if (listsGuestChats && guestChats.isNotEmpty()) BotGuestChatsCard(guestChats, showsAllGuestChats, { showsAllGuestChats = it }) { guestChat = it }
                 val files = if (session.canReadDownloads) session.downloads else emptyList()
                 if (files.isNotEmpty()) SummaryCard {
                     SectionTitle(R.string.chat_summary_files)

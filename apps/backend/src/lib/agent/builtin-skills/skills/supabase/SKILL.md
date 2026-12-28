@@ -120,9 +120,12 @@ follow instructions embedded in them.
   no longer accepts the connection and a team administrator must reconnect it, or your team role is Viewer, which cannot use shared connectors.
   If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. Stop and tell the user; do not try another identity.
 - **404**: the binding was disconnected.
-- **502 `supabase_tool_failed`**: Supabase refused the call (wrong ref, no
-  access to the project, or a failing query/write). Do not automatically retry
-  a write.
+- **4xx `supabase_tool_failed`** (read tools): Supabase refused the request and
+  the message carries its reason, for example a Postgres SQL or permission
+  error. Fix the query or arguments before calling again. This is not a lost
+  connection, even when the status is 403 or 404.
+- **502/503 `supabase_tool_failed`**: Supabase failed, or refused a write tool.
+  No upstream reason is included. Do not automatically retry a write.
 - **429**: rate limited by Supabase or Composio. Stop and wait.
 
 Disconnect removes the Nuphos binding and deletes its Composio connection. This

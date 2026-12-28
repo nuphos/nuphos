@@ -3,7 +3,8 @@ import clsx from 'clsx'
 import { NewChatButton } from '../../components/sidebar/NewChatButton'
 import { t } from '../../i18n'
 
-import { CornerSidebarToggle } from './CornerSidebarToggle'
+import { CORNER_TITLEBAR_CLASS, CornerSidebarToggle } from './CornerSidebarToggle'
+import { useWorkspacePane } from './WorkspacePaneContext'
 
 export function WorkspaceBotsStart({
   teamId,
@@ -19,6 +20,8 @@ export function WorkspaceBotsStart({
   teamId: string
   onOpen: (sessionId: string) => void
 }) {
+  const corner = useWorkspacePane()?.cornerPane ?? false
+
   return (
     <main
       data-workspace-focus-surface="session"
@@ -29,7 +32,12 @@ export function WorkspaceBotsStart({
         visible ? 'flex' : 'hidden',
       )}
     >
-      <div className="workspace-agent-titlebar sheet-titlebar-row titlebar-drag flex shrink-0 items-center gap-2 pl-3 text-[13px] font-medium text-secondary">
+      <div
+        className={clsx(
+          'workspace-agent-titlebar sheet-titlebar-row titlebar-drag flex shrink-0 items-center gap-2 pl-3 text-[13px] font-medium text-secondary',
+          corner && CORNER_TITLEBAR_CLASS,
+        )}
+      >
         <CornerSidebarToggle />
         {t('New Bot')}
       </div>

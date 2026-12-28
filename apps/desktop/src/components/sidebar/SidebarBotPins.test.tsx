@@ -143,6 +143,14 @@ test('a pinned Bot right-click shows all the normal Bot menu actions', async () 
   })
 })
 
+// The bubble is portaled to the body, anchored to its face.
+type Container = Parameters<Parameters<typeof withDom>[1]>[0]
+const bubbleOf = (container: Container) =>
+  container.ownerDocument.querySelector<HTMLElement>('[data-pin-bubble]')
+const bubblesOf = (container: Container) => [
+  ...container.ownerDocument.querySelectorAll<HTMLElement>('[data-pin-bubble]'),
+]
+
 function pins(item: Item) {
   return createElement(SidebarBotPins, {
     bots: [item],
@@ -186,7 +194,7 @@ test('an unread pinned Bot says its newest message in a bubble instead of the do
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(face)
-      assert.ok(face.textContent?.includes('Deploy finished'))
+      assert.ok(bubbleOf(container)?.textContent?.includes('Deploy finished'))
       assert.equal(face.querySelector('[role=img]'), null)
     },
   )
@@ -196,8 +204,8 @@ test("a bubble never grows wider than the room its own column has, so it can't s
   await withDom(
     pins({ ...bot, dot: 'unread', unread: true, preview: 'A long message '.repeat(8) }),
     (container) => {
-      const body = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute > span')
-      const room = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute')
+      const room = bubbleOf(container)
+      const body = room?.querySelector<HTMLElement>(':scope > span')
 
       assert.ok(body && room)
       assert.equal(body.style.maxWidth, room.style.width)
@@ -221,7 +229,7 @@ test('a bubble with both neighbours free still spans at most two columns', async
   // A 248px sidebar: three columns of 77.33px.
   Object.defineProperty(DomElement.prototype, 'clientWidth', { configurable: true, get: () => 248 })
   await withDom(element, (container) => {
-    const body = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute > span')
+    const body = bubbleOf(container)?.querySelector<HTMLElement>(':scope > span')
 
     assert.ok(body)
     // cell 77.33px: two columns and a gap, not the three-column span.
@@ -252,7 +260,7 @@ test('adjacent bubbles each stay inside their own column, so one never covers th
   // A 248px sidebar: three columns of 77.33px.
   Object.defineProperty(DomElement.prototype, 'clientWidth', { configurable: true, get: () => 248 })
   await withDom(element, (container) => {
-    const rooms = [...container.querySelectorAll<HTMLElement>('[data-bot-pin-key] span.absolute')]
+    const rooms = bubblesOf(container)
 
     assert.equal(rooms.length, 2)
     // The left bubble's right neighbour is the other bubble: one column only.
@@ -276,9 +284,10 @@ test('a pinned Bot whose chat types shows the typing dots in its bubble, as its 
     }),
     (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
+      const bubble = bubbleOf(container)
 
-      assert.ok(face?.querySelector('[role=status][aria-label="Thinking…"]'))
-      assert.ok(!face?.textContent?.includes('Deploy finished'))
+      assert.ok(bubble?.querySelector('[role=status][aria-label="Thinking…"]'))
+      assert.ok(!bubble.textContent?.includes('Deploy finished'))
       assert.equal(face?.querySelector('[role=img]'), null)
     },
   )
@@ -289,7 +298,7 @@ test('a waiting pinned Bot leaves its question to the Inbox: no bubble, no dot',
     const face = container.querySelector('[data-bot-pin-key]')
 
     assert.ok(face)
-    assert.ok(!face.textContent?.includes('Which region?'))
+    assert.equal(bubbleOf(container), null)
     assert.equal(face.querySelector('[role=img]'), null)
     assert.equal(face.getAttribute('aria-description'), 'Needs your input')
   })
@@ -301,7 +310,7 @@ test('a waiting pinned Bot still says an unread message in a bubble', async () =
     (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
 
-      assert.ok(face?.textContent?.includes('Deploy finished'))
+      assert.ok(bubbleOf(container)?.textContent?.includes('Deploy finished'))
       assert.equal(face?.querySelector('[role=img]'), null)
       assert.equal(face?.getAttribute('aria-description'), 'Needs your input')
     },
@@ -314,7 +323,7 @@ test("a waiting pinned Bot never says the viewer's own newest post", async () =>
     (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
 
-      assert.ok(!container.textContent?.includes('My own words'))
+      assert.equal(bubbleOf(container), null)
       assert.equal(face?.querySelector('[role=img]'), null)
     },
   )
@@ -327,7 +336,7 @@ test('a pinned Bot with an error mark shows no bubble', async () => {
     pins({ ...bot, dot: 'unread', unread: true, preview: 'Deploy finished', trailing: error }),
     (container) => {
       assert.ok(container.querySelector('[data-bot-pin-key] [data-error-mark]'))
-      assert.ok(!container.textContent?.includes('Deploy finished'))
+      assert.equal(bubbleOf(container), null)
     },
   )
 })
@@ -336,8 +345,10 @@ test('an attachment-only message shows a paperclip in its own column', async () 
   await withDom(
     pins({ ...bot, dot: 'unread', unread: true, preview: 'Attachment' }),
     (container) => {
-      assert.ok(container.querySelector('[data-bot-pin-key] [aria-label=Attachment]'))
-      assert.ok(!container.querySelector('[data-bot-pin-key]')?.textContent?.includes('Attachment'))
+      const bubble = bubbleOf(container)
+
+      assert.ok(bubble?.querySelector('[aria-label=Attachment]'))
+      assert.ok(!bubble.textContent?.includes('Attachment'))
     },
   )
 })

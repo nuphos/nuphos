@@ -9,17 +9,19 @@ import { t } from '../../i18n'
 import { linkClickMode } from '../../lib/linkClickMode'
 import { isSynthesizedAutolink } from '../../lib/markdownAutolink'
 import { markdownOnlyRehypePlugins, messageRehypePlugins } from '../../lib/messageRehypePlugins'
+import { messageRemarkPlugins } from '../../lib/messageRemarkPlugins'
 import { isMac } from '../../lib/platform'
 import { ContextMenu } from '../ContextMenu'
 import { INLINE_LINK } from '../ui/inline-link'
 
 import { ChatLinkMenuContext, isChatMenuLink } from './chatLinkMenuContext'
 import { standaloneLocalLink } from './localPreviewLink'
-import { basePlugins, messageRemarkPlugins, visualizePlugins } from './messagePlugins'
+import { MarkdownTable } from './MarkdownTable'
+import { basePlugins, visualizePlugins } from './messagePlugins'
 import { MarkdownImage, ReplyImage } from './ReplyImage'
 
-import type { LinkRenderOptions } from './localPreviewLink'
 import type { ContextMenuItem } from '../ContextMenu'
+import type { LinkRenderOptions } from './localPreviewLink'
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 
 type StreamdownComponents = ComponentProps<typeof Streamdown>['components']
@@ -124,6 +126,8 @@ export function ChatLink({
   )
 }
 
+const HEADING = 'mt-5 mb-2 font-semibold leading-6 text-main'
+
 function createComponents(
   teamId?: string,
   onLinkClick?: (href: string, beside: boolean) => boolean,
@@ -149,26 +153,28 @@ function createComponents(
       const preview = standaloneLocalLink(children)
       const card = preview && renderLink?.(preview.href, preview.children, { standalone: true })
 
-      return <p className="my-3 leading-[1.75] first:mt-0 last:mb-0">{card ?? children}</p>
+      return <p className="my-3 leading-6">{card ?? children}</p>
     },
     ul: ({ children }) => (
-      <ul className="my-3 list-outside list-disc space-y-1.5 pl-5">{children}</ul>
+      <ul className="my-3 list-outside list-disc space-y-1.5 pl-5 marker:text-tertiary [&_ul]:list-[circle] [li>&]:mb-0 [li>&]:mt-1.5">
+        {children}
+      </ul>
     ),
     ol: ({ children, start }) => (
-      <ol start={start} className="my-3 list-outside list-decimal space-y-1.5 pl-5">
+      <ol
+        start={start}
+        className="my-3 list-outside list-decimal space-y-1.5 pl-5 marker:text-tertiary [li>&]:mb-0 [li>&]:mt-1.5"
+      >
         {children}
       </ol>
     ),
-    li: ({ children }) => <li className="leading-[1.75]">{children}</li>,
-    h1: ({ children }) => (
-      <h1 className="mt-3 mb-1.5 text-[16px] font-semibold text-main">{children}</h1>
-    ),
-    h2: ({ children }) => (
-      <h2 className="mt-3 mb-1.5 text-[15.5px] font-semibold text-main">{children}</h2>
-    ),
-    h3: ({ children }) => (
-      <h3 className="mt-2.5 mb-1 text-[15px] font-semibold text-main">{children}</h3>
-    ),
+    li: ({ children }) => <li className="leading-6">{children}</li>,
+    h1: ({ children }) => <h1 className={clsx(HEADING, 'text-[17px]')}>{children}</h1>,
+    h2: ({ children }) => <h2 className={clsx(HEADING, 'text-[16px]')}>{children}</h2>,
+    h3: ({ children }) => <h3 className={clsx(HEADING, 'text-[14px]')}>{children}</h3>,
+    h4: ({ children }) => <h4 className={clsx(HEADING, 'text-[14px]')}>{children}</h4>,
+    h5: ({ children }) => <h5 className={clsx(HEADING, 'text-[14px]')}>{children}</h5>,
+    h6: ({ children }) => <h6 className={clsx(HEADING, 'text-[14px]')}>{children}</h6>,
     a: ({ children, href }) => {
       const link = href
 
@@ -192,33 +198,31 @@ function createComponents(
         </ChatLink>
       )
     },
-    blockquote: ({ children }) => (
-      <blockquote className="my-2 border-l-2 border-line-control pl-3 text-tertiary">
-        {children}
-      </blockquote>
-    ),
-    hr: () => <hr className="my-3 border-line-control" />,
-    table: ({ children }) => (
-      <div className="my-2 overflow-x-auto scrollbar-thin">
-        <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-line-control text-[13.5px]">
-          {children}
-        </table>
-      </div>
-    ),
-    thead: ({ children }) => <thead className="bg-surface-sheet">{children}</thead>,
+    blockquote: ({ children }) => <blockquote className="md-quote">{children}</blockquote>,
+    // No rule, only 24px of space.
+    hr: () => <hr className="h-6 border-0" />,
+    table: ({ children }) => <MarkdownTable>{children}</MarkdownTable>,
+    // Plain rows: Streamdown's defaults draw a rule between them.
+    thead: ({ children }) => <thead>{children}</thead>,
     tbody: ({ children }) => <tbody>{children}</tbody>,
     tr: ({ children }) => <tr>{children}</tr>,
-    th: ({ children }) => (
-      <th className="border-b border-line-control px-2.5 py-1.5 text-left font-medium text-main">
-        {children}
+    th: ({ children, style }) => (
+      <th style={style}>
+        <div>{children}</div>
       </th>
     ),
-    td: ({ children }) => (
-      <td className="border-b border-line-control px-2.5 py-1.5 text-main last:[tr:last-child_&]:border-b-0">
-        {children}
+    td: ({ children, style }) => (
+      <td style={style}>
+        <div>{children}</div>
       </td>
     ),
   }
+}
+
+// The code block's copy control is a word, not an icon.
+const CODE_ICONS = {
+  CopyIcon: () => <span>{t('Copy')}</span>,
+  CheckIcon: () => <span>{t('Copied')}</span>,
 }
 
 type Props = {
@@ -257,9 +261,6 @@ export const MessageResponse = memo(
           // break-words: a long unbroken token (an OAuth URL) wraps instead of
           // overflowing the column.
           'message-response min-w-0 break-words text-[14px] text-main [&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
-          // Inline code: subtle pill (the `:not(pre)>code` selector dodges fenced code);
-          // a path link's code keeps the link color.
-          '[&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-state-selected [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[13.5px] [&_:not(pre):not(a)>code]:text-main',
           streaming && 'agent-streaming-response',
           className,
         )}
@@ -267,6 +268,9 @@ export const MessageResponse = memo(
         <Streamdown
           mode={streaming ? 'streaming' : 'static'}
           isAnimating={streaming}
+          // Swaps Streamdown's one gap for the spacing rules in index.css.
+          className="md-flow space-y-0"
+          icons={CODE_ICONS}
           controls={{ code: { copy: true, download: false }, table: false }}
           lineNumbers={false}
           // cjk: ends an autolink at CJK punctuation. Without it `https://…/ec2，然後`

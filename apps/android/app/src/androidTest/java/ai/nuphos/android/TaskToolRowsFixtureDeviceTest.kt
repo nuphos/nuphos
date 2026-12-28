@@ -164,7 +164,7 @@ class TaskToolRowsFixtureDeviceTest {
         compose.onAllNodesWithText("· 1 call", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("· 2 calls", substring = true).assertCountEquals(2)
         // The run sits below the fold on a short screen: bring it into view before opening it.
-        compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().performScrollTo().performClick()
+        compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-line:log").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("4s").fetchSemanticsNodes().isNotEmpty())
         // The thinking and the run's header share an x; the run's call hangs 18 dp further in. Each is a

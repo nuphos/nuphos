@@ -155,9 +155,9 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
   if (status < 500) return
   const userId = c.get('userId')
 
-  // A feature this deployment never set up is not a server fault, so it stays
-  // out of error-level alerting and Error Tracking.
-  if (code.endsWith('_not_configured')) {
+  // A feature this deployment never set up, or GitHub being down, is not a
+  // server fault, so it stays out of error-level alerting and Error Tracking.
+  if (code.endsWith('_not_configured') || code === 'github_unavailable') {
     logError('http.request.error', err, { context: c, status, error_code: code }, 'warn')
 
     return

@@ -9,6 +9,11 @@ export class OpenAbRpcError extends Error {
     message: string,
     readonly code?: number,
     readonly adapter?: AcpAdapterError,
+    /**
+     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes up to
+     * v0.1.123 send none: delete the text matches that back it up once they are unsupported.
+     */
+    readonly kind?: string,
   ) {
     super(message)
     this.name = 'OpenAbRpcError'
@@ -43,7 +48,7 @@ export const RUNTIME_AUTH_REQUIRED_MESSAGE =
 const ACP_WRAPPED = /^\*\*[^*\n]+\*\* \(code: (-?\d+)\)\n([\s\S]*)/u
 
 /** The adapter's own error behind the gateway's -32603, from runtime v0.1.50 on its `data`. */
-function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
+export function adapterError(error: OpenAbRpcError): AcpAdapterError | undefined {
   if (error.code !== -32603) return undefined
   if (error.adapter) return error.adapter
   const wrapped = ACP_WRAPPED.exec(error.message)
@@ -56,10 +61,12 @@ export function acpErrorCode(error: OpenAbRpcError): number | undefined {
 }
 
 /**
- * The provider answered HTTP 402: no usage left (Grok Build: `usage balance exhausted`). Only
- * credits or a reset fix it, so it is a product state, not a transport failure.
+ * No usage left: the provider answered HTTP 402 (Grok Build: `usage balance exhausted`), or Grok
+ * Build's 429 for a spent free allowance. Only credits or a reset fix it, so it is a product
+ * state, not a transport failure or a passing throttle.
  */
-const PROVIDER_PAYMENT_REQUIRED = /\(status 402 Payment Required\): ?([^\n]*)/u
+const PROVIDER_USAGE_SPENT =
+  /\(status (?:402 Payment Required\)|429 Too Many Requests\): subscription:free-usage-exhausted): ?([^\n]*)/u
 
 /** Claude: -32603 `Internal error: <notice>`. Codex: bare `Internal error`, notice on a `> ` line. */
 const CLAUDE_NOTICE = /^Internal error: (?:.* automatic compaction failed: )?([^\n]*)/u
@@ -86,8 +93,18 @@ const CLAUDE_AUTH_FAILED =
  */
 const CREDITS_EXHAUSTED =
   /^(?:Your workspace is out of credits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
+/**
+ * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past
+ * due), kept apart like CREDITS_EXHAUSTED. Adapters that send it also add `errorKind` on a `> `
+ * line, read first; the wording is the fallback.
+ */
+const CLAUDE_SUBSCRIPTION_INACTIVE = /^Claude Code can['’]t use your Claude subscription\b/u
+const SUBSCRIPTION_INACTIVE_KIND = /(?:^|\n)> \{[^\n]*"errorKind":"oauth_org_not_allowed"/u
+const SUBSCRIPTION_RENEW_URL = /\bPay or renew at (https:\/\/[^\s)]+)/u
+const isAuthNotice = (n: string) =>
+  CLAUDE_AUTH_FAILED.test(n) || CLAUDE_SUBSCRIPTION_INACTIVE.test(n)
 const isUsageLimitNotice = (n: string) => CLAUDE_USAGE_LIMIT.test(n) || CREDITS_EXHAUSTED.test(n)
-const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || CLAUDE_AUTH_FAILED.test(n)
+const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || isAuthNotice(n)
 
 /**
  * Provider workspace and key management links embedded in upstream error text (such as
@@ -119,16 +136,40 @@ export function claudeNotice(error: unknown): string | undefined {
   return notice || (detail && isProductStateNotice(detail) ? detail : undefined)
 }
 
-/** Claude Code's notice when it names a usage limit or a sign-in failure, or undefined. */
-export function claudeProductStateNotice(error: unknown): string | undefined {
+/** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
+function subscriptionInactive(error: OpenAbRpcError): boolean {
+  const messages = [adapterError(error)?.message, error.message]
+
+  return messages.some((message) => message && SUBSCRIPTION_INACTIVE_KIND.test(message))
+}
+
+/** Where to renew, when Claude Code's notice for an unusable subscription names it. */
+export function subscriptionRenewUrl(error: unknown): string | undefined {
   const notice = claudeNotice(error)
 
-  return notice && isProductStateNotice(notice) ? notice : undefined
+  return notice && CLAUDE_SUBSCRIPTION_INACTIVE.test(notice)
+    ? SUBSCRIPTION_RENEW_URL.exec(notice)?.[1]
+    : undefined
+}
+
+/** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
+function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
+  return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
+}
+
+/** The sentence for a Claude subscription Claude Code can no longer use, naming where to renew. */
+export function subscriptionRenewMessage(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl, ', so it could not start the turn')}, then resend your message.`
+}
+
+/** The same sentence for the agent's owner, outside any one turn: a channel push or a Trigger pause (#7807). */
+export function subscriptionRenewNotice(renewUrl: string): string {
+  return `${subscriptionRenewSentence(renewUrl)}.`
 }
 
 export function isRuntimeAuthRequired(error: unknown): boolean {
   if (!(error instanceof OpenAbRpcError)) return false
-  if (CLAUDE_AUTH_FAILED.test(claudeNotice(error) ?? '')) return true
+  if (isAuthNotice(claudeNotice(error) ?? '') || subscriptionInactive(error)) return true
 
   const { code, message } = adapterError(error) ?? error
 
@@ -155,7 +196,7 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   let cause = error
 
   while (!match && cause instanceof Error) {
-    match = PROVIDER_PAYMENT_REQUIRED.exec(cause.message)
+    match = PROVIDER_USAGE_SPENT.exec(cause.message)
     cause = cause.cause
   }
   if (!match) return undefined
@@ -192,6 +233,39 @@ export function isUpstreamRateLimit(error: unknown): boolean {
     if ('code' in cause && typeof cause.code === 'string') return false
     if (PROVIDER_THROTTLED.some((pattern) => pattern.test(message))) return true
     cause = cause.cause
+  }
+
+  return false
+}
+
+/**
+ * The model provider itself refused the turn, told by how the runtime relays it rather than by
+ * each provider's wording: a provider-scoped `errorName` on a `> ` detail line (`provider.quota`),
+ * or the provider's own 402, 403 or 503 status, which mean the account, plan or availability.
+ * Other 4xx stay reported: a 400, 404 or 422 often means the request we built was malformed. The
+ * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
+ * transport and runtime failures; only the busy wording without a status is matched with it.
+ * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
+ * (or its session one) and a key's `monthly spend cap`. The user's provider account or plan
+ * decides it, not our code.
+ */
+const PROVIDER_REFUSED = [
+  /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
+  /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
+  /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
+  /\bhave reached your (?:session|hourly|daily|weekly|monthly) usage limit\b/u,
+  /\bmonthly spend cap on this API key\b/u,
+]
+
+export function isProviderRefusal(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    // Only the runtime's -32603 relays what the provider answered; the backend's own errors do not.
+    const adapter = cause instanceof OpenAbRpcError ? adapterError(cause) : undefined
+
+    if (!adapter) continue
+    const text = `${cause.message}\n${adapter.message}`
+
+    if (PROVIDER_REFUSED.some((pattern) => pattern.test(text))) return true
   }
 
   return false

@@ -26,14 +26,14 @@ const oneShot = (transport) =>
 const agents = { 'http:': oneShot(http), 'https:': oneShot(https) }
 
 // Decision waits can hold a tool call open for many minutes, so no timeouts.
-export function postJson(url, headers, body) {
+export function postJson(url, headers, body, agent = agents[url.protocol]) {
   const transport = url.protocol === 'https:' ? https : http
   return new Promise((resolve, reject) => {
     const request = transport.request(
       url,
       {
         method: 'POST',
-        agent: agents[url.protocol],
+        agent,
         headers: { ...headers, 'content-length': Buffer.byteLength(body) },
       },
       (response) => {
@@ -51,6 +51,42 @@ export function postJson(url, headers, body) {
     request.on('error', reject)
     request.end(body)
   })
+}
+
+// The proxy in the system settings can carry the app's own connection and still fail here, where
+// the direct one works. So a session's opening requests, which are safe to send twice, are tried
+// directly when the proxy fails them, and the bridge stays on the connection that answered. A
+// tool call is never sent again: the backend may have run it.
+export function postAroundProxy() {
+  const direct = { 'http:': new http.Agent(), 'https:': new https.Agent() }
+  let agent
+  return async (url, headers, body) => {
+    try {
+      return await postJson(url, headers, body, agent)
+    } catch (error) {
+      if (agent || !['initialize', 'tools/list'].includes(JSON.parse(body).method)) throw error
+      const response = await postJson(url, headers, body, direct[url.protocol]).catch(() => {
+        throw error
+      })
+      agent = direct[url.protocol]
+      return response
+    }
+  }
+}
+
+// The error's code, then the step and address Node names for it ("connect 127.0.0.1:8080",
+// "read"), so a refused or reset request says whether it reached the backend, a proxy or
+// neither. A host with several addresses fails with an AggregateError holding one per address.
+function requestFailure(error) {
+  const where = (Array.isArray(error?.errors) ? error.errors : [error]).flatMap((cause) => {
+    const host = cause?.address ?? cause?.hostname
+    const target =
+      host && cause.port ? `${host.includes(':') ? `[${host}]` : host}:${String(cause.port)}` : host
+    const step = [cause?.syscall, target].filter(Boolean).join(' ')
+    return step ? [step] : []
+  })
+  const code = error?.code ?? error?.message ?? 'network error'
+  return where.length ? `${code} (${[...new Set(where)].join(', ')})` : code
 }
 
 function requestIds(message) {
@@ -90,7 +126,7 @@ export async function relay(line, { url, env, post = postJson, write }) {
       JSON.stringify(message),
     )
   } catch (error) {
-    fail(`Nuphos MCP request failed: ${error?.code ?? error?.message ?? 'network error'}`)
+    fail(`Nuphos MCP request failed: ${requestFailure(error)}`)
     return
   }
   const text = response.text.trim()
@@ -142,9 +178,10 @@ function isMain() {
 
 if (isMain()) {
   const url = new URL(process.argv[2])
+  const post = process.env.NUPHOS_PROXY_OPTIONAL ? postAroundProxy() : postJson
   const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
   const log = (entry) => process.stderr.write(`mcp-http-bridge: ${JSON.stringify(entry)}\n`)
   createInterface({ input: process.stdin }).on('line', (line) => {
-    if (line.trim()) void tracedRelay(line, { url, env: process.env, write, log })
+    if (line.trim()) void tracedRelay(line, { url, env: process.env, post, write, log })
   })
 }

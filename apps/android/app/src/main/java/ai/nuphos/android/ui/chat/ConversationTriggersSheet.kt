@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosSwitch
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
@@ -68,8 +74,8 @@ fun ConversationTriggersSheet(
         val openedTrigger = triggers.firstOrNull { it.id == opened }
         BackHandler(enabled = openedTrigger != null) { opened = null }
         if (openedTrigger != null) TriggerDetails(openedTrigger, onBack = { opened = null }, onEdit = onEdit?.let { edit -> { draft: String -> edit(draft); onDismiss() } })
-        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.chat_triggers_title), style = MaterialTheme.typography.titleLarge)
+        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NuphosSheetHeader(stringResource(R.string.chat_triggers_title), modifier = Modifier.outsetHorizontally(24.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             if (loading) CircularProgressIndicator()
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!loading && triggers.isEmpty() && failure == null) Text(stringResource(R.string.chat_triggers_empty))
@@ -83,7 +89,7 @@ fun ConversationTriggersSheet(
                         nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     val enableLabel = stringResource(R.string.chat_trigger_enable, trigger.name)
-                    Switch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
+                    NuphosSwitch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
                         modifier = Modifier.semantics { contentDescription = enableLabel },
                         onCheckedChange = { enabled ->
                             if (trigger.id !in pending) {
@@ -126,14 +132,15 @@ private fun nextRunLabel(trigger: ConversationTrigger): String? {
 @Composable
 private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onEdit: ((String) -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        TopAppBar(
-            title = { Text(trigger.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("trigger-title")) },
-            navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
-            },
+        ai.nuphos.android.ui.components.NuphosTopBar(
+            background = Color.Transparent,
             windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+            navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chat_back)) },
+        ) {
+            Text(trigger.name, style = ai.nuphos.android.ui.theme.IosText.headline, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("trigger-title").semantics { heading() })
+        }
         // Instruction, schedule and action as separate groups, like the iOS sections and Desktop cards.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

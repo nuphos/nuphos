@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { canSeeBinding, visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildPlaudAuthorizeUrl,
@@ -23,6 +23,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { plaudPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { PlaudAccountBinding } from '@/models'
@@ -33,7 +34,10 @@ export type PlaudAccountVariables = TeamAuthVariables & {
   plaudBinding: PlaudAccountBinding
 }
 
-export const plaudAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/plaud-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000
 
@@ -93,7 +97,7 @@ export function requirePlaudMemberAccess(): MiddlewareHandler<{
   }
 }
 
-plaudAccountsRoutes.get('/', async (c) => {
+router.handle('teams.plaudAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -103,66 +107,77 @@ plaudAccountsRoutes.get('/', async (c) => {
   return c.json({ accounts: visibleBindings(doc?.plaudAccounts, c.get('userId')).map(publicView) })
 })
 
-plaudAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const redirectUri = plaudRedirectUri()
+router.handle(
+  'teams.plaudAccounts.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const redirectUri = plaudRedirectUri()
 
-  if (!redirectUri) {
-    throw new AppError(
-      503,
-      'plaud_oauth_unavailable',
-      'Plaud OAuth needs a public HTTPS backend URL (NUPHOS_PUBLIC_BACKEND_URL); locally, run the dev launcher with its Cloudflare tunnel.',
-    )
-  }
-  const clientId = await registerPlaudClient(redirectUri)
-  const state = randomBytes(24).toString('hex')
-  const verifier = randomBytes(48).toString('base64url')
-  const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
+    if (!redirectUri) {
+      throw new AppError(
+        503,
+        'plaud_oauth_unavailable',
+        'Plaud OAuth needs a public HTTPS backend URL (NUPHOS_PUBLIC_BACKEND_URL); locally, run the dev launcher with its Cloudflare tunnel.',
+      )
+    }
+    const clientId = await registerPlaudClient(redirectUri)
+    const state = randomBytes(24).toString('hex')
+    const verifier = randomBytes(48).toString('base64url')
+    const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
-  await plaudPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId: parseObjectId(c.get('teamId'), 'teamId'),
-    requesterUserId: c.get('userId'),
-    clientId,
-    redirectUri,
-    encryptedCodeVerifier: encryptPlaudSecret(verifier),
-    expiresAt,
-  })
-
-  return c.json({
-    authorizeUrl: buildPlaudAuthorizeUrl({
+    await plaudPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      _id: state,
+      teamId: parseObjectId(c.get('teamId'), 'teamId'),
+      requesterUserId: c.get('userId'),
       clientId,
       redirectUri,
+      encryptedCodeVerifier: encryptPlaudSecret(verifier),
+      expiresAt,
+    })
+
+    return c.json({
+      authorizeUrl: buildPlaudAuthorizeUrl({
+        clientId,
+        redirectUri,
+        state,
+        codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
+      }),
       state,
-      codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
-    }),
-    state,
-    expiresAt: expiresAt.toISOString(),
-  })
-})
+      expiresAt: expiresAt.toISOString(),
+    })
+  },
+)
 
-plaudAccountsRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const state = c.req.param('state')
+router.handle(
+  'teams.plaudAccounts.startOauth.delete',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const state = c.req.param('state')
 
-  if (!/^[a-f0-9]{1,128}$/i.test(state)) {
-    throw new AppError(400, 'invalid_state', 'Invalid state token')
-  }
-  await plaudPendingOAuth().deleteOne({
-    _id: state,
-    teamId: parseObjectId(c.get('teamId'), 'teamId'),
-  })
+    if (!/^[a-f0-9]{1,128}$/i.test(state)) {
+      throw new AppError(400, 'invalid_state', 'Invalid state token')
+    }
+    await plaudPendingOAuth().deleteOne({
+      _id: state,
+      teamId: parseObjectId(c.get('teamId'), 'teamId'),
+    })
 
-  return c.body(null, 204)
-})
+    return c.body(null, 204)
+  },
+)
 
-const bindingScoped = new Hono<{ Variables: PlaudAccountVariables }>()
+const bindingRouter = createRouter(
+  '/teams/:teamId/plaud-accounts/:bindingId',
+  new Hono<{ Variables: PlaudAccountVariables }>(),
+)
 
-bindingScoped.use('*', requirePlaudAccount())
+bindingRouter.use(requirePlaudAccount())
 
-bindingScoped.get('/', (c) => c.json(publicView(c.get('plaudBinding'))))
+bindingRouter.handle('teams.plaudAccounts.get', (c) => c.json(publicView(c.get('plaudBinding'))))
 
-bindingScoped.delete(
-  '/',
+bindingRouter.handle(
+  'teams.plaudAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('plaudBinding'),
   async (c) => {
@@ -191,6 +206,13 @@ bindingScoped.delete(
   },
 )
 
-registerBindingAccessRoutes(bindingScoped, 'plaudAccounts', (c) => c.get('plaudBinding'))
+handleBindingAccess(
+  bindingRouter,
+  { get: 'teams.plaudAccounts.access.list', put: 'teams.plaudAccounts.access.put' },
+  'plaudAccounts',
+  (c) => c.get('plaudBinding'),
+)
 
-plaudAccountsRoutes.route('/:bindingId', bindingScoped)
+router.include(bindingRouter)
+
+export const plaudAccountsRoutes = router.mount()

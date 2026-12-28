@@ -5,7 +5,6 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
-import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { systemSender } from './message-metadata'
 import {
@@ -47,7 +46,6 @@ const write = (op: string) => async (filter: never, update: never) => {
   return null
 }
 
-useIdentity({ signNuphosToken: () => 'test-token' })
 useConversationChatRoute({
   resolveConversationChatRuntime: async () => ({ runtime: 'claude-code' }),
 })
@@ -74,7 +72,7 @@ function fire(offlineSince?: string, triggerId = TRIGGER_ID) {
       renderedText: 'check the deploy',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender(`trigger:${triggerId}`, 'Hourly check'),
+      metadata: systemSender({ kind: 'trigger', triggerId }, 'Hourly check'),
     }),
     ...(offlineSince ? { offlineSince } : {}),
   }

@@ -139,7 +139,7 @@ export function useTextStreaming(acc: Acc) {
 
   // Every path that leaves the agent stopped ends here, so a backgrounded user
   // always learns WHY from the notification alone. The main process drops it
-  // when a window has focus — the transcript is right there in that case.
+  // only if the focused window already shows this conversation.
   const fireStopNotification = useCallback(
     (notification: { title: string; body: string }, sessionId: string) => {
       void window.api

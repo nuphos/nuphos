@@ -556,7 +556,7 @@ struct LoginServerSettings: View {
             }
             .navigationTitle("Server settings").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

@@ -104,14 +104,13 @@ function connectorEnv(providers: string[]): Record<string, string> {
   )
 }
 
-// A teammate's own turn runs in their HOME. Everything else, including
-// automated turns, acts as the session owner and runs in the owner's.
+// A turn acting for a teammate runs in their HOME, whether it is their own
+// message or not. Only a turn acting as the session owner runs in the owner's.
 export function previewSessionActor(
   userId: string,
   conversationOwnerUserId: string,
-  humanTurn?: boolean,
 ): string | undefined {
-  return humanTurn && userId !== conversationOwnerUserId ? userId : undefined
+  return userId !== conversationOwnerUserId ? userId : undefined
 }
 
 export type PreviewSessionAccessOptions = {
@@ -223,7 +222,7 @@ export async function previewSessionAccess(
         // Personal skills come only on the owner's own turns: a guest's turn gets none, so
         // nobody's skills are written into a conversation home that belongs to someone else.
         personalSkillsOf: userId === conversationOwnerUserId ? userId : undefined,
-        sessionActor: previewSessionActor(userId, conversationOwnerUserId, options?.humanTurn),
+        sessionActor: previewSessionActor(userId, conversationOwnerUserId),
         sessionHomeEpoch: options?.sessionHomeEpoch,
       }),
       // Every session compacts at 200k, not the model's full window (the ~57k fixed prompt
