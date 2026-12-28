@@ -44,6 +44,7 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 const { createRoot } = await import('react-dom/client')
+const { QueryClientProvider } = await import('@tanstack/react-query')
 const { receiveAgentAvatars, agentAvatarBackground } =
   await import('../../../lib/agentAvatarChoices')
 const { queryClient } = await import('../../../lib/query/client')
@@ -67,14 +68,18 @@ test('Edit Bot saves the background and, from Advanced, the instructions with on
   try {
     await act(() =>
       root.render(
-        createElement(RenameConversationDialog, {
-          sessionId: 'bot-1',
-          teamId: 'team-1',
-          title: 'Pip',
-          onClose: () => {
-            closed = true
-          },
-        }),
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(RenameConversationDialog, {
+            sessionId: 'bot-1',
+            teamId: 'team-1',
+            title: 'Pip',
+            onClose: () => {
+              closed = true
+            },
+          }),
+        ),
       ),
     )
     const backgrounds = container.querySelector('[role="radiogroup"][aria-label="Background"]')

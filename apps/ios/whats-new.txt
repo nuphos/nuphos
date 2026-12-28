@@ -1,3 +1,17 @@
-Fix: The chat list no longer shows a new message's preview before the chat itself has that message, so opening the chat right away shows the latest messages.
+New: In a group chat, you can now add a teammate's public Bot from New Group Chat and from the members page.
 
-Fix: The advice above your signed-in devices now matches what you can do in the app: sign out devices you don't recognize, turn on two-factor authentication, and secure the account you use to sign in.
+New: A Bot's details now show Teammates' chats: the chats your Bot is in without you, to read.
+
+Fix: Renaming a Bot no longer puts back older instructions when they were changed somewhere else in the meantime.
+
+Fix: The Antigravity sign-in page now scrolls to an error, so it is no longer hidden behind the keyboard.
+
+Fix: When a command line tool on a computer can't be updated, the app shows which version it is still on.
+
+Fix: A group chat now shows when a teammate's Bot is working on an answer, not only your own Bots.
+
+Fix: Creating your first Bot no longer fails when the face you picked is not available in your workspace.
+
+Fix: Usage for Antigravity now says which models a limit covers, such as Claude & GPT or Gemini.
+
+Fix: The chat list no longer shows a new message's preview before the chat itself has that message, so opening the chat right away shows the latest messages.

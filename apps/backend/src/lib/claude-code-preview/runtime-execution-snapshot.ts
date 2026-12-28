@@ -2,6 +2,7 @@ import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+import { UnreadableRuntimeData } from './redaction-failure'
 import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
 
 export type AgentCommand = { name: string; description: string; hint?: string }
@@ -173,7 +174,7 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
     !Number.isSafeInteger(value.revision) ||
     Number(value.revision) < 0
   )
-    throw new Error('Invalid runtime execution snapshot')
+    throw new UnreadableRuntimeData('Invalid runtime execution snapshot')
 
   if (value.schemaVersion === 2) {
     const actions = value.actions as Record<string, unknown> | undefined
@@ -183,9 +184,10 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
       typeof value.label !== 'string' ||
       !actions ||
       ['send', 'cancel', 'steer'].some((key) => typeof actions[key] !== 'boolean') ||
-      !Array.isArray(value.tools)
+      !Array.isArray(value.tools) ||
+      value.tools.includes(null)
     )
-      throw new Error('Invalid runtime lifecycle snapshot')
+      throw new UnreadableRuntimeData('Invalid runtime lifecycle snapshot')
 
     value.tools = value.tools.map((tool) => sanitizeToolTerminal(tool as Record<string, unknown>))
   }

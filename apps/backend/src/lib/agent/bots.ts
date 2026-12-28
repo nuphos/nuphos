@@ -37,13 +37,15 @@ export type NewBot = {
    * so it never gets more than its maker. Left out, everything its owner may use.
    */
   credentialAccess?: AgentCredentialAccess | null
+  /** An agent asks for it, so what it starts with leaves out computers and custom MCP servers. */
+  byAgent?: boolean
 }
 
 /**
  * A Bot exists, with the name and face its maker chose, before anyone types:
  * "+" on Bots and the create_bot tool. `userId` owns it, so it is their 1:1 chat.
  * A person's Bot may use everything its owner may use, as a new chat does (#4158);
- * an agent's, what that agent may.
+ * an agent's, what that agent may, or with `byAgent` less than the person's.
  * `mode` is its permission mode: full access when a person chose it, the
  * caller's own mode when an agent made it.
  */
@@ -64,7 +66,7 @@ export async function createBot(
   const background = bot.background === 'none' ? undefined : bot.background
   const credentialAccess =
     bot.credentialAccess === undefined
-      ? await defaultCredentialAccess(teamId, userId).catch((err: unknown) => {
+      ? await defaultCredentialAccess(teamId, userId, bot.byAgent).catch((err: unknown) => {
           // A Bot that can use nothing yet asks its owner to choose; better than no Bot.
           logError('agent.bot.default_credentials.error', err, { user_id: userId, team_id: teamId })
 

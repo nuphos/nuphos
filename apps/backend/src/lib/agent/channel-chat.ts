@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { getTeamMembership } from '@/lib/identity'
-import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { externalPost } from './channel-external-post'
@@ -10,6 +8,7 @@ import { replyQuote } from './channel-reply'
 import { channelNoticeSender, steerQueuedNotice, steerRunningTurn } from './channel-wake'
 import { agentMessages, appendConversationMessages, getConversationBySessionId } from './db'
 import { guestOf } from './db/bot-guests'
+import { speakingBot } from './db/bot-membership'
 import { channelNotice } from './db/channel-notes'
 import { chatName, isChannel } from './db/channels'
 import { clearReplyFailed } from './db/participants'
@@ -19,6 +18,7 @@ import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
 import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
+import { isOwnersOrProvidersToClear } from './session-released'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -27,13 +27,15 @@ type Post = { id: string; text: string; metadata: MessageMetadata; files?: objec
 
 /**
  * Records a message, with its `files` parts. A person's post wakes the channel's
- * agents now; an agent's (`authorSessionId`) waits for its turn to end, so all
- * it said that turn wakes the others once. A resent id is stored and announced once.
+ * agents now; an agent's (`authorSessionId`) waits for the turn that wrote it to
+ * end, so all it said that turn wakes the others once. A resent id is stored and announced once.
  */
 export async function postChannelMessage(
   channel: AgentConversation,
   post: Post,
   authorSessionId?: string,
+  /** The session whose turn wrote it: a Task's, when it posts in its Bot's name. */
+  turnSessionId = authorSessionId,
 ): Promise<boolean> {
   const teamId = channel.teamId
 
@@ -57,7 +59,7 @@ export async function postChannelMessage(
     // It replied: its couldn't-reply record no longer says how it is.
     await clearReplyFailed(channel.sessionId, authorSessionId)
     await agentConversations().updateOne(
-      { sessionId: authorSessionId },
+      { sessionId: turnSessionId },
       { $addToSet: { channelWakes: channel.sessionId } },
     )
   } else await wakeChannelAgents({ ...channel, teamId }, undefined)
@@ -90,11 +92,15 @@ export async function wakeAfterTurn(agentSessionId: string): Promise<void> {
     { returnDocument: 'before' },
   )
 
-  for (const channelId of agent?.channelWakes ?? []) {
+  if (!agent) return
+  // A Task posts in its Bot's name: the Bot is not woken by its own post.
+  const { sessionId: author } = await speakingBot(agent).catch(() => agent)
+
+  for (const channelId of agent.channelWakes ?? []) {
     const channel = await getConversationBySessionId(channelId)
 
     if (channel?.teamId && isChannel(channel))
-      await wakeChannelAgents({ ...channel, teamId: channel.teamId }, agentSessionId)
+      await wakeChannelAgents({ ...channel, teamId: channel.teamId }, author)
   }
 }
 
@@ -175,6 +181,7 @@ export async function postAsAgent(
       files,
     },
     agent.sessionId,
+    via,
   )
 
   return id
@@ -245,9 +252,6 @@ export const wakeName = (channel: AgentConversation) =>
       ? `Telegram ${channel.title ?? 'chat'}`
       : chatName(channel) || 'Nuphos channel'
 
-const isRuntimeGone = (error: unknown) =>
-  error instanceof AppError && error.code === 'runtime_not_found'
-
 /** Starts the notice's turn, or queues it: the id of a queued notice. */
 async function startNotice(
   channel: AgentConversation & { teamId: string },
@@ -278,8 +282,8 @@ async function startNotice(
       'agent.channel.turn_failed',
       error,
       { team_id: channel.teamId, channel_id: channel.sessionId, session_id: agent.sessionId },
-      // The owner's to fix, and woken again on each reconnect until they do: not ours to page on.
-      isUpstreamRateLimit(error) || isRuntimeGone(error) ? 'warn' : 'error',
+      // Woken again on each reconnect until it clears.
+      isOwnersOrProvidersToClear(error) ? 'warn' : 'error',
     )
   })
 

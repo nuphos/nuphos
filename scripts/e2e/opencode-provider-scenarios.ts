@@ -16,7 +16,7 @@ import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Server } from 'node:http'
@@ -136,8 +136,7 @@ async function details(page: Page, label: string) {
   await card.getByLabel('API key').fill('e2e-fictional-key')
   await shot(page, '6-details-azure')
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+  await escapeRuntimeSettings(page)
 }
 
 const files = (dir: string) => readdirSync(dir, { recursive: true, encoding: 'utf8' }) as string[]

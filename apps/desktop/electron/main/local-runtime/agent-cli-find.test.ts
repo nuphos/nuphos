@@ -91,6 +91,20 @@ test(
   },
 )
 
+test("pnpm's .cmd shim resolves to the executable in its global store", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-pnpm-'))
+  const bin =
+    'global/5/.pnpm/@anthropic-ai+claude-code@2.1.358/node_modules/@anthropic-ai/claude-code/bin/claude.exe'
+  const exe = path.join(root, ...bin.split('/'))
+  const shim = path.join(root, 'claude.cmd')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(path.dirname(exe), { recursive: true })
+  writeFileSync(exe, '', { mode: 0o755 })
+  writeFileSync(shim, `@SETLOCAL\r\n@"%~dp0\\${bin.split('/').join('\\')}"   %*\r\n`)
+  assert.equal(npmShimTarget(shim), exe)
+})
+
 test('a .cmd shim whose executable is missing is kept as found', (t) => {
   const { shim, done } = npmGlobal('opencode', 'opencode-ai/bin/opencode.exe', false)
 

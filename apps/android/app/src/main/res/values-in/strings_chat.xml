@@ -222,4 +222,6 @@
     <string name="chat_bot_edit_instructions_placeholder">Beri tahu Bot ini cara bekerja…</string>
     <string name="chat_bot_edit_save_failed">Tidak dapat menyimpan Bot</string>
     <string name="chat_link_unopenable">Tidak dapat membuka tautan</string>
+    <string name="chat_guest_chats">Obrolan rekan tim</string>
+    <string name="chat_guest_unknown_sender">Tidak diketahui</string>
 </resources>

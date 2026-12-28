@@ -45,6 +45,21 @@ describe('replayFrame', () => {
     },
   )
 
+  test('omits live tool-output-delta content even when small', () => {
+    const small = frame({
+      type: 'tool-output-delta',
+      toolCallId: 'call-1',
+      toolName: 'bash',
+      stream: 'stdout',
+      delta: 'live stdout line\n',
+    })
+
+    const replayed = replayFrame(small)
+
+    expect(parse(replayed)).toEqual({ type: 'tool-output-delta', omitted: true })
+    expect(replayed).not.toContain('live stdout line')
+  })
+
   test('leaves an oversized frame that is not JSON as it is', () => {
     const raw = `data: ${big}\n\n`
 
