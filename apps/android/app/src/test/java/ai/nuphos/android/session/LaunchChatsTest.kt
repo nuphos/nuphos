@@ -84,6 +84,25 @@ class LaunchChatsTest {
         assertEquals(listOf("m-2"), chats.detail("token-b", "ses_1")?.messages?.map { it.id })
     }
 
+    @Test fun keepsChatsOnlyWhileEveryTeamTheyMayBeFromStays() {
+        chats.keep("token-a", "ses_1", detail("m-1"))
+        chats.keep("token-b", "ses_1", detail("m-2"))
+        assertTrue("chats kept before the teams were known go once", chats.settle("token-a", setOf("a", "b")))
+        assertNull(chats.detail("token-a", "ses_1"))
+
+        chats.keep("token-a", "ses_1", detail("m-1"))
+        assertFalse(chats.settle("token-a", setOf("b", "a")))
+        assertFalse("a new team forgets nothing", chats.settle("token-a", setOf("a", "b", "c")))
+        assertEquals(listOf("m-1"), chats.detail("token-a", "ses_1")?.messages?.map { it.id })
+
+        assertTrue(chats.settle("token-a", setOf("a", "c")))
+        assertNull("a kept chat stayed after the team list changed", chats.detail("token-a", "ses_1"))
+        assertTrue(chats.settle("token-a", emptySet()))
+        chats.keep("token-a", "ses_1", detail("m-1"))
+        assertFalse("no teams twice is no change", chats.settle("token-a", emptySet()))
+        assertEquals(listOf("m-2"), chats.detail("token-b", "ses_1")?.messages?.map { it.id })
+    }
+
     @Test fun anUnreadableFileIsANormalOpen() {
         chats.write("token-a", "ses_1", "{not json")
         assertNull(chats.detail("token-a", "ses_1"))

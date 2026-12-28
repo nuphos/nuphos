@@ -43,6 +43,20 @@ class LaunchChats(private val dir: File) {
         dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
     }
 
+    /**
+     * Keeps this login's chats only while every team they may be from is still in [teams], the ones whose
+     * chats may be kept. Whether they were forgotten: a file does not name its team, so all of them go.
+     */
+    fun settle(token: String, teams: Set<String>): Boolean {
+        val known = File(dir, prefix(token) + "teams")
+        val before = runCatching { known.readLines().toSet() }.getOrNull()
+        if (before == teams) return false
+        val gone = before == null || !teams.containsAll(before)
+        if (gone) forget(token)
+        runCatching { dir.mkdirs(); known.writeText(teams.joinToString("\n")) }
+        return gone
+    }
+
     fun read(token: String, name: String): String? = runCatching { file(token, name).takeIf { it.isFile }?.readText() }.getOrNull()
 
     fun remove(token: String, name: String) { runCatching { file(token, name).delete() } }

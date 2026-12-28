@@ -1206,6 +1206,7 @@ class AgentStore(
             if (disposed || !hasAiAccess() || request != membershipRequest) return
             teams = loaded
             teamsPhase = Phase.Loaded
+            settleChats()
             val remembered = prefs.getString(LAST_TEAM_KEY, null)
             val pick = loaded.firstOrNull { it.id == remembered } ?: loaded.firstOrNull()
             if (listsFromCache && pick != null && pick.id == selectedTeam?.id) {
@@ -1257,6 +1258,7 @@ class AgentStore(
         membershipRequest++
         teams = saved
         teamsPhase = Phase.Loaded
+        settleChats()
         selectedTeam?.let { old ->
             val refreshed = saved.firstOrNull { it.id == old.id }
             if (refreshed == null) {
@@ -1521,9 +1523,25 @@ class AgentStore(
     /** The record last read from or written to the device, so a poll that changed nothing writes nothing. */
     private var savedLists: LaunchLists.Lists? = null
 
+    /** The teams the kept chats were last settled for. */
+    private var settledTeams: Set<String>? = null
+
+    /** What the device keeps follows the memberships just read, and what a chat has said of its team since. */
+    private fun settleChats() {
+        if (teamsPhase != Phase.Loaded) return
+        teams.forEach { if (it.isEncrypted) TeamKeys.markEncrypted(it.id) }
+        val keeps = teams.map { it.id }.filterNot(TeamKeys::encrypts).toSet()
+        if (keeps == settledTeams) return
+        settledTeams = keeps
+        if (!launchChats.settle(token, keeps)) return
+        savedLists = null
+        launchLists.forget(token)
+    }
+
     private fun rememberLists(team: Team, conversations: List<AgentConversation>? = null,
         channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null, pins: List<String>? = null) {
         if (disposed || !hasAiAccess()) return
+        settleChats()
         val kept = savedLists?.takeIf { it.team.id == team.id }
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
             bots ?: kept?.bots, pins ?: kept?.pins).bounded().let {
