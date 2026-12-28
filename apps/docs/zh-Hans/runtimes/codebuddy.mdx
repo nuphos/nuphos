@@ -72,11 +72,11 @@ CodeBuddy 也提供独立原生安装脚本（`curl -fsSL https://copilot.tencen
   <Accordion title="终端可以用，但 Nuphos 说找不到 codebuddy">
     首次设置时会看到：**Nuphos 在这台电脑上找不到 codebuddy。如果已安装，请将它加入登录 shell 的 PATH，然后重新打开 Nuphos。** 从桌面打开的 App 看到的内容和终端不完全一样，所以 Nuphos 会向你的登录 shell 询问程序放在哪里。
 
-    1. 开一个新的终端窗口，执行 `command -v codebuddy`，它会打印出程序的位置。
+    1. 开一个新的终端窗口，执行 `command -v codebuddy`，它会显示程序的位置。
     2. 在 Nuphos 选择**查找…**并选取该文件，或在 shell 的启动配置文件中把它的文件夹加入 `PATH`。
     3. 完全退出 Nuphos 后重新打开，再选择**重新检查**。
 
-    如果你的 shell 启动超过 10 秒，Nuphos 就不会再等。请让启动配置文件变快，或改用**查找…**。
+    如果你的 shell 启动超过 10 秒，Nuphos 就不会再等。请精简启动配置文件，或改用**查找…**。
   </Accordion>
   <Accordion title="终端已经登录，但 Nuphos 仍要求登录">
     在电脑卡片上选择**登录**，并在 Nuphos 里完成登录。如果你是用 **+** 添加 CodeBuddy，或在终端只用 API 密钥，出现这个要求是正常的。Google 或 GitHub 登录在这里无法使用。见[接入前要先确认](#接入前要先确认)。
