@@ -25,6 +25,7 @@ object Http {
         .addInterceptor(ConsentInterceptor())
         .addInterceptor(StepUpInterceptor())
         .addInterceptor(LanguageInterceptor())
+        .addInterceptor(ai.nuphos.android.vault.TeamTextInterceptor())
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(20, TimeUnit.SECONDS)

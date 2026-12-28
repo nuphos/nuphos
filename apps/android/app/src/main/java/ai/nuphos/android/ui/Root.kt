@@ -50,6 +50,7 @@ fun NuphosRoot(auth: AuthSession) {
     CompositionLocalProvider(LocalAuthSession provides auth) {
         // A request that needs a recent code waits on this dialog (data/StepUp.kt).
         StepUpDialogHost()
+        ai.nuphos.android.ui.vault.TeamKeyHost()
         Surface(Modifier.fillMaxSize()) {
             val destination = when (auth.state) {
                 AuthSession.State.Restoring -> "restoring"

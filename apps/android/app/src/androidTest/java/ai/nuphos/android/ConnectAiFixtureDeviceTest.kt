@@ -175,9 +175,10 @@ class ConnectAiFixtureDeviceTest {
             compose.onAllNodesWithTag("onboarding.ai.provider.$it").assertCountEquals(0)
         }
         compose.onAllNodesWithText("CodeBuddy \u00b7 Preview", substring = true).assertCountEquals(1)
-        // No subscription: explains, and only goes back.
+        // No subscription: explains, links to no provider, and only goes back.
         tag("onboarding.ai.none").performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_title)).assertExists()
+        listOf("chatgpt.com", "claude.ai").forEach { compose.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
         shot("nosub-light")
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_back)).performScrollTo().performClick()
         waitFor("onboarding.ai.provider.claude-code")

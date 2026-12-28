@@ -139,11 +139,15 @@ try {
   for (const [name, text] of Object.entries({
     reply: streamedText(live.text),
     thoughts: streamedText(live.text, 'reasoning-delta'),
-  }))
-    check(
-      `a key the agent sends in small pieces is redacted in its live ${name}`,
-      text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8)),
-    )
+  })) {
+    const redacted =
+      text.includes('said [REDACTED:github-token], end') && !text.includes(STREAMED_KEY.slice(-8))
+
+    check(`a key the agent sends in small pieces is redacted in its live ${name}`, redacted)
+    // Only the made-up line.
+    if (!redacted)
+      console.log(`received: ${JSON.stringify(text.slice(text.lastIndexOf('\nsaid')))}`)
+  }
   const printed = streamedText(live.text, 'tool-output-delta')
 
   check(

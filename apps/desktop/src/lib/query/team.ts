@@ -46,6 +46,14 @@ export const teamDirectoryQuery = (teamId: string) =>
     staleTime: 30_000,
   })
 
+/** The Boards pinned to a Bot's details, for everyone who can open the Bot. */
+export const botPinnedBoardsQuery = (teamId: string, botId: string) =>
+  queryOptions({
+    queryKey: queryKeys.botPinnedBoards(teamId, botId),
+    queryFn: async () => (await api.agentListBotPinnedBoards(botId, teamId)).boards,
+    staleTime: 30_000,
+  })
+
 const GUEST_CHATS_POLL_MS = 5_000
 
 /** The chats teammates brought a Bot into without its owner: only the owner may read them. */

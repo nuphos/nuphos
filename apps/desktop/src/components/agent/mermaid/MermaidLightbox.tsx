@@ -23,7 +23,7 @@ const CLICK_SLOP = 4
 const BACK_BUTTON = 3
 const ICON_BUTTON = 'h-7 w-7 rounded-md disabled:bg-transparent disabled:opacity-40'
 const PERCENT_BUTTON =
-  'inline-flex h-7 min-w-[3.75rem] items-center justify-center rounded-md px-2 text-[13px] tabular-nums text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none'
+  'inline-flex h-7 min-w-[3.75rem] items-center justify-center rounded-md px-2 text-[13px] tabular-nums text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-1 focus-visible:ring-line-focus motion-reduce:transition-none'
 
 type BarProps = { zoom: ImageZoom; copied: boolean; onCopy: () => void; onClose: () => void }
 

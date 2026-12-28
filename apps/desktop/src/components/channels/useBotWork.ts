@@ -112,7 +112,7 @@ export function useBotChatFallback(
     : undefined
 }
 
-/** The list polls every 4 s; while the Bot's turn runs, its end lists again at once, so the
+/** The list polls every 10 s; while the Bot's turn runs, its end lists again at once, so the
  *  header and its row stop with the Bot. */
 function useRelistWhenTurnEnds(teamId: string, botId: string | undefined, streamId?: string) {
   const client = useQueryClient()
