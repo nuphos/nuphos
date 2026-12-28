@@ -42,12 +42,12 @@ export function isOpenCodeList(output: string): boolean {
  */
 export async function storedCredentials(
   agentHome: string,
-): Promise<{ id: string; integration: string }[]> {
+): Promise<{ id: string; integration?: string }[]> {
   // Loaded here, not at the top: `nuphos agent` runs on any Node 22, and before 22.13 an import
   // of node:sqlite would stop the whole computer runtime from starting.
   const { DatabaseSync } = await import('node:sqlite')
   const dir = path.join(agentHome, '.local', 'share', 'opencode')
-  let logins: { id: string; integration: string }[] | undefined
+  let logins: { id: string; integration?: string }[] | undefined
 
   for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.db'))) {
     const db = new DatabaseSync(path.join(dir, name), { readOnly: true })
@@ -57,9 +57,13 @@ export async function storedCredentials(
         logins = [
           ...(logins ?? []),
           ...db
-            .prepare('select * from credential')
+            // Never the stored key itself.
+            .prepare('select id, integration_id from credential')
             .all()
-            .map((row) => ({ id: String(row.id), integration: String(row.integration_id) })),
+            .map((row) => ({
+              id: String(row.id),
+              integration: row.integration_id == null ? undefined : String(row.integration_id),
+            })),
         ]
     } finally {
       db.close()
@@ -82,7 +86,8 @@ export async function openCodeStatus(
   const listed = parseOpenCodeAuthList(output)
 
   if (!isOpenCodeList(output)) return listed
-  const [stored] = await storedCredentials(agentHome).catch(() => [])
+  const stored = await storedCredentials(agentHome).catch(() => [])
+  const account = stored.find((login) => login.integration)?.integration
 
-  return stored ? { loggedIn: true, account: stored.integration } : listed
+  return account ? { loggedIn: true, account } : listed
 }

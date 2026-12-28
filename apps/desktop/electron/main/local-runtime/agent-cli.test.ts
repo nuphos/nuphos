@@ -553,9 +553,14 @@ test(
   { skip: process.platform === 'win32' },
   async (t) => {
     const { env, home } = fakeOpenCode(t)
+    const db = new DatabaseSync(path.join(home, '.local', 'share', 'opencode', 'opencode.db'))
+
+    // A login without an integration names no account.
+    db.exec("update credential set integration_id = null where id = 'cred_a'")
+    db.close()
     const status = await probeAgentCli('opencode', env, home)
 
-    assert.equal(status.installed && status.account, 'openai')
+    assert.equal(status.installed && status.account, 'anthropic')
   },
 )
 
