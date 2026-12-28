@@ -757,7 +757,9 @@ refresh there would spend the terminal's single-use refresh token. Oh My Pi is n
 either: its logins are in an encrypted database (`~/.omp/agent/agent.db`), not a file a link
 can stand in for, so `omp-login.mjs` signs it in to the runtime's own store (`omp auth import`
 for an API key, `omp login` in a terminal of its own for an account). An added runtime
-and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
+and every runtime on a computer from Nuphos keep a login of their own. When the runtime that uses
+the terminal's login is not listed, adding one in Desktop offers **Use this computer's sign-in**,
+which lists that runtime again instead. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 GitHub Copilot is never linked to the terminal's login: its `~/.copilot/config.json` also holds
