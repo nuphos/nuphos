@@ -25,14 +25,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync 
 import { connect } from 'node:net'
 import path from 'node:path'
 
-import {
-  listening,
-  onPath,
-  sessionFile,
-  settled,
-  watchDesktops,
-  withDesktopRequests,
-} from './desktop-pool.ts'
+import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
 import { RtcHost } from './rtc-host.ts'
 import { VncStream } from './vnc-stream.ts'
 import { WindowsScreen } from './windows-screen.ts'
@@ -119,8 +112,20 @@ export function macScreenStatus(pool: string, now = Date.now()) {
   }
 }
 
+function listening(socket: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = connect(socket)
+    const done = (on: boolean) => {
+      probe.destroy()
+      resolve(on)
+    }
+
+    probe.once('connect', () => done(true))
+    probe.once('error', () => done(false))
+  })
+}
+
 let host: ChildProcess | undefined
-let stoppedUntil = 0
 
 /**
  * Starts the bundle's host for this screen unless one already listens; rejects with its reason.
@@ -133,10 +138,7 @@ export async function startHost(
 ): Promise<void> {
   const socket = screenSocket(pool)
 
-  if (await settled(socket, host)) return
-  // A viewer that only reconnects must not undo Stop Sharing.
-  if (Date.now() < stoppedUntil)
-    throw new Error('Screen sharing was stopped on this Mac. Open it again in two minutes.')
+  if (await listening(socket)) return
   host?.kill()
   // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with
   // the Mac's host, only this process connects (0600), and it exits a minute
@@ -161,10 +163,6 @@ export async function startHost(
   let output = ''
 
   host = child
-  child.once('exit', (code) => {
-    // 3 is Stop Sharing. A viewer's own waits add up to 45 seconds, so it gives up before this ends.
-    if (code === 3) stoppedUntil = Date.now() + 2 * 60_000
-  })
   const collect = (chunk: Buffer) => {
     output += chunk.toString()
   }
