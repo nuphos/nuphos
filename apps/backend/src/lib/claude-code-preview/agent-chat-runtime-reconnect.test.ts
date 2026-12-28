@@ -59,7 +59,10 @@ let retracted = false
 let alive = true
 let restoreFails = false
 
+let revoked = false
+
 useAgentDb({
+  isTurnRevoked: async () => revoked,
   getConversationPreviewAttachment: async () => attachment,
   markConversationWorkLost: async (_id: string, _team: string, reason: string) => {
     workLost = reason
@@ -99,6 +102,7 @@ useSessionExecutionState({
   },
 })
 beforeEach(() => {
+  revoked = false
   calls.length = 0
   loaded = false
   prompted = undefined
@@ -156,6 +160,12 @@ const runFresh = () =>
 test('observes through control before attaching a replacement prompt socket', async () => {
   expect(await run()).toEqual({ stopReason: 'end_turn' })
   expect(calls).toEqual(['observe-control', 'load', 'prompt'])
+})
+
+test('a turn cancelled for lost computer access while being prepared is never sent', async () => {
+  revoked = true
+  expect(await run()).toEqual({ stopReason: 'cancelled', unsent: true })
+  expect(prompted).toBeUndefined()
 })
 
 test('a busy runtime is rejected without loading or prompting a replacement socket', async () => {

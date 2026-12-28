@@ -255,3 +255,13 @@ export async function setConversationInstructionsDigest(
     { $set: { instructionsDigest: digest } },
   )
 }
+
+/**
+ * Whether computer access was lost since this turn stored its context. A cancel sent while the
+ * turn was still being prepared found nothing at the runtime to stop.
+ */
+export async function isTurnRevoked(sessionId: string): Promise<boolean> {
+  const conversation = await agentConversations().findOne({ sessionId })
+
+  return conversation?.claudeCodePreviewContext?.revokedStopAt !== undefined
+}

@@ -143,6 +143,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
   const stopped: string[] = []
   const endedBackground: boolean[] = []
   let offline = false
+  /** Runs once, while the first cancel is still being delivered. */
+  let duringCancel: (() => Promise<void>) | undefined
   const connects = ({ userId, deviceId }: AgentDevice) => {
     offline = false
     defaultDependencies().holder.connectionChanged?.(userId, deviceId, true)
@@ -170,7 +172,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
           stopped.push(sessionId)
           endedBackground.push(stopBackground)
         },
-        getSessionExecutionState: () => Promise.resolve({}),
+        getSessionExecutionState: async () => {
+          const run = duringCancel
+
+          duringCancel = undefined
+          await run?.()
+
+          return {}
+        },
         close: () => null,
       }
     }) as never)
@@ -180,6 +189,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     stopped.length = 0
     endedBackground.length = 0
     offline = false
+    duringCancel = undefined
     await teams().deleteOne({ _id: OTHER_TEAM })
     await agentConversations().deleteMany({ teamId })
     await agentDevices().deleteMany({ 'access.teamId': teamId })
@@ -225,6 +235,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
       via: 'leave',
     } as never)
   }
+
+  test('removing your own computer stops every turn on it', async () => {
+    const device = await computer(owner)
+    const own = await turn(owner, device)
+    const theirs = await turn(mate, device)
+
+    await request(owner, 'DELETE', `/devices/${device.deviceId}?teamId=${teamId}`)
+    await expectStopped(own, theirs)
+  })
+
+  test('removing your own computer also stops a turn begun while it was stopping', async () => {
+    const device = await computer(owner)
+    const first = await turn(owner, device)
+    let late = ''
+
+    duringCancel = async () => {
+      late = await turn(mate, device)
+    }
+    await request(owner, 'DELETE', `/devices/${device.deviceId}?teamId=${teamId}`)
+    await expectStopped(first, late)
+  })
+
+  test('deleting the team also stops a turn begun while it was stopping', async () => {
+    const device = await computer(owner)
+    const first = await turn(owner, device)
+    let late = ''
+
+    duringCancel = async () => {
+      late = await turn(mate, device)
+    }
+    const response = await app.request(`/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { 'x-test-user': admin },
+    })
+
+    expect(response.status).toBe(204)
+    await expectStopped(first, late)
+  })
 
   test('unsharing a computer', async () => {
     const device = await computer(owner)

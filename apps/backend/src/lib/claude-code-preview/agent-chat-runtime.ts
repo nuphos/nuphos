@@ -1,4 +1,4 @@
-import { getConversationPreviewAttachment } from '@/lib/agent/db'
+import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
 import { RunHandoff } from '@/lib/lifecycle'
@@ -231,7 +231,8 @@ async function promptTurn(args: {
       args.attachments ?? [],
     )
 
-    if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
+    if (activeTurn.cancelled || (await isTurnRevoked(args.conversationId)))
+      return { stopReason: 'cancelled', unsent: true }
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
     const putBack: (() => Promise<unknown>)[] = []
     // The lead ends with the current message's header, nearest its words.

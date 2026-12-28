@@ -276,6 +276,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
       // Forgotten before the delete, so a failure here leaves the computer registered and
       // deletable again, rather than leaving these rows behind with nothing left to match.
       await deps.forgetDeviceShares(userId, deviceId)
+      await deps.stopDeviceTurns(userId, deviceId)
       await deps.deleteDevice(userId, deviceId)
       // An online computer is told it was removed and stops, rather than registering again. The
       // record is gone either way, so a failure here is logged, never the removal's.
