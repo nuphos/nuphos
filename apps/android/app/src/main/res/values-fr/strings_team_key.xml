@@ -30,11 +30,4 @@
     <string name="team_key_unknown_member">Membre inconnu</string>
     <string name="team_key_request_changed">Cette demande a changé après son ouverture. Rien n’a été approuvé.</string>
     <string name="team_key_limit">La clé d’équipe a atteint sa limite d’appareils. Retirez-en un d’abord.</string>
-    <string name="team_text_elsewhere">Impossible de déchiffrer ce message sur ce téléphone. Il n’a pas été chiffré pour cette conversation.</string>
-    <string name="team_text_no_key">Impossible de déchiffrer ce message sur ce téléphone. Il ne détient pas la clé de l’équipe.</string>
-    <string name="team_text_locked">Verrouillé. Déverrouillez votre coffre pour lire ce message.</string>
-    <string name="team_text_failed">Impossible de déchiffrer ce message sur ce téléphone. La clé de l’équipe n’a pas pu être chargée.</string>
-    <string name="team_text_send_no_key">Non envoyé. Ce téléphone a d’abord besoin de la clé de l’équipe. Demandez-la dans Compte, sous le nom de l’équipe.</string>
-    <string name="team_text_send_locked">Non envoyé. Déverrouillez votre coffre pour envoyer dans cette équipe chiffrée de bout en bout.</string>
-    <string name="team_text_send_failed">Non envoyé. La clé de l’équipe n’a pas pu être chargée. Réessayez.</string>
 </resources>

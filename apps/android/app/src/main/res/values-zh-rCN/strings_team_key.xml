@@ -30,11 +30,4 @@
     <string name="team_key_unknown_member">未知成员</string>
     <string name="team_key_request_changed">该申请在你打开之后变更了。没有批准任何设备。</string>
     <string name="team_key_limit">团队密钥的设备数量已达上限。请先移除一台。</string>
-    <string name="team_text_elsewhere">这部手机无法解密这条消息。它不是为这个对话加密的。</string>
-    <string name="team_text_no_key">这部手机无法解密这条消息。手机没有团队密钥。</string>
-    <string name="team_text_locked">已锁定。解锁你的保险库即可阅读这条消息。</string>
-    <string name="team_text_failed">这部手机无法解密这条消息。无法加载团队密钥。</string>
-    <string name="team_text_send_no_key">未发送。这部手机需要先获得团队密钥。请到“账号”中的团队名称下申请。</string>
-    <string name="team_text_send_locked">未发送。请解锁你的保险库，才能在这个端到端加密团队中发送。</string>
-    <string name="team_text_send_failed">未发送。无法加载团队密钥，请重试。</string>
 </resources>

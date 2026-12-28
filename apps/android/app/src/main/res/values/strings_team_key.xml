@@ -31,11 +31,4 @@
     <string name="team_key_unknown_member">Unknown member</string>
     <string name="team_key_request_changed">That request changed after you opened it. Nothing was approved.</string>
     <string name="team_key_limit">The team key has reached its limit of devices. Remove one first.</string>
-    <string name="team_text_elsewhere">Can’t decrypt this message on this phone. It was not sealed for this conversation.</string>
-    <string name="team_text_no_key">Can’t decrypt this message on this phone. The phone does not hold the team key.</string>
-    <string name="team_text_locked">Locked. Unlock your vault to read this message.</string>
-    <string name="team_text_failed">Can’t decrypt this message on this phone. The team key could not be loaded.</string>
-    <string name="team_text_send_no_key">Not sent. This phone needs the team key first. Ask for it in Account, under the team’s name.</string>
-    <string name="team_text_send_locked">Not sent. Unlock your vault to send in this end-to-end encrypted team.</string>
-    <string name="team_text_send_failed">Not sent. The team key could not be loaded. Try again.</string>
 </resources>

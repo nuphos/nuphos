@@ -30,11 +30,4 @@
     <string name="team_key_unknown_member">不明なメンバー</string>
     <string name="team_key_request_changed">開いた後にそのリクエストが変わりました。何も承認されていません。</string>
     <string name="team_key_limit">チームキーを持てるデバイス数の上限に達しました。先に 1 台を削除してください。</string>
-    <string name="team_text_elsewhere">このスマートフォンではこのメッセージを復号できません。この会話用に暗号化されたものではありません。</string>
-    <string name="team_text_no_key">このスマートフォンではこのメッセージを復号できません。チームキーがありません。</string>
-    <string name="team_text_locked">ロックされています。このメッセージを読むには Vault のロックを解除してください。</string>
-    <string name="team_text_failed">このスマートフォンではこのメッセージを復号できません。チームキーを読み込めませんでした。</string>
-    <string name="team_text_send_no_key">送信していません。先にこのスマートフォンにチームキーが必要です。「アカウント」のチーム名からリクエストしてください。</string>
-    <string name="team_text_send_locked">送信していません。このエンドツーエンド暗号化チームで送信するには Vault のロックを解除してください。</string>
-    <string name="team_text_send_failed">送信していません。チームキーを読み込めませんでした。もう一度お試しください。</string>
 </resources>

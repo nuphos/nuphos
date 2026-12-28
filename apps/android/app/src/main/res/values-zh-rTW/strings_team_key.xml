@@ -30,11 +30,4 @@
     <string name="team_key_unknown_member">未知成員</string>
     <string name="team_key_request_changed">那項要求在你開啟之後變更了。沒有核准任何裝置。</string>
     <string name="team_key_limit">團隊金鑰的裝置數量已達上限。請先移除一台。</string>
-    <string name="team_text_elsewhere">這支手機無法解密這則訊息。它不是為這個對話加密的。</string>
-    <string name="team_text_no_key">這支手機無法解密這則訊息。手機沒有團隊金鑰。</string>
-    <string name="team_text_locked">已鎖定。解鎖你的保險庫即可閱讀這則訊息。</string>
-    <string name="team_text_failed">這支手機無法解密這則訊息。無法載入團隊金鑰。</string>
-    <string name="team_text_send_no_key">未傳送。這支手機需要先取得團隊金鑰。請到「帳號」中的團隊名稱下申請。</string>
-    <string name="team_text_send_locked">未傳送。請解鎖你的保險庫，才能在這個端對端加密團隊中傳送。</string>
-    <string name="team_text_send_failed">未傳送。無法載入團隊金鑰，請再試一次。</string>
 </resources>
