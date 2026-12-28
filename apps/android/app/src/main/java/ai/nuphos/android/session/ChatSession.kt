@@ -1260,9 +1260,9 @@ class ChatSession(
         }
     }
 
-    /** A turn announces itself, and may end, before its message is stored; any other frame comes after. */
+    /** A turn announces itself, and may end or be stopped, before its message is stored; any other frame comes after. */
     private fun provesStored(frame: JsonValue?): Boolean = when (frame?.get("type")?.stringValue) {
-        null, "atlas-turn-start", "atlas-turn-complete", "atlas-stream-done" -> false
+        null, "atlas-turn-start", "atlas-turn-complete", "atlas-turn-paused", "atlas-stream-done" -> false
         "phase" -> frame["phase"]?.stringValue !in setOf("request-accepted", "saving-turn")
         else -> true
     }

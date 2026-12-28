@@ -126,6 +126,15 @@ class RefusedSteeringTest {
         chat.disposeForConsent()
     }
 
+    @Test fun aTurnStoppedBeforeItStoresTheMessageOffersRetry() = runTest {
+        val paused = flowOf(SseEvent(data = """{"type":"atlas-turn-paused","reason":"shutdown"}"""), SseEvent(data = """{"type":"atlas-stream-done"}"""))
+        val chat = busyChat(Server(UNAVAILABLE, early(paused)))
+        assertTrue(chat.send("Also this")); settle()
+        assertEquals("the text is kept", listOf("Also this"), chat.queued)
+        assertTrue(chat.steeringRetryRequired)
+        chat.disposeForConsent()
+    }
+
     @Test fun aTurnThatStaysSilentOffersRetry() = runTest {
         val server = Server(UNAVAILABLE, early(Channel<SseEvent>().receiveAsFlow()))
         val chat = busyChat(server)
