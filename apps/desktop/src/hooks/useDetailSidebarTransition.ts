@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useStableCallback } from './useStableCallback'
+
 import type { RefObject } from 'react'
 
 const DETAIL_SIDEBAR_WIDTH_FALLBACK_MS = 200
@@ -40,6 +42,7 @@ export function useDetailSidebarTransition(
   const closeTimerRef = useRef<number | null>(null)
   const contentTimerRef = useRef<number | null>(null)
   const closingRef = useRef(false)
+  const close = useStableCallback(onClose)
 
   useEffect(() => {
     let measureFrame = 0
@@ -75,23 +78,27 @@ export function useDetailSidebarTransition(
 
     setOpen(false)
     closeTimerRef.current = window.setTimeout(() => {
-      onClose()
+      close()
     }, frameDelay)
-  }, [onClose, resolvedPanelRef])
+  }, [close, resolvedPanelRef])
 
   // `closeOnEscape` lets a host surface hand ESC to a higher-priority action
   // (e.g. the agent chat's ESC-to-stop while a turn is streaming). The
   // `defaultPrevented` / `isComposing` guards leave dialogs/menus and IMEs
   // their own ESC.
+  //
+  // It listens on `window`, which hears the key after every `document` listener
+  // whenever each was added, so a dialog has claimed it by then. It subscribes
+  // once: a listener added again while its key is being dispatched is skipped.
   useEffect(() => {
     if (!closeOnEscape) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       requestClose()
     }
-    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown)
 
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [closeOnEscape, requestClose])
 
   return { contentOpen, open, panelRef: resolvedPanelRef, requestClose }

@@ -279,20 +279,19 @@ export async function readOnpremAccess(opts: {
   return readout
 }
 
-/**
- * The relay's own refusals arrive as fetch failures here, so translate the ones
- * an operator can act on rather than surfacing "fetch failed".
- */
+/** Turns a relay refusal, which arrives as a failed fetch, into advice an operator can act on. */
 function relayFailureReason(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err)
+  const status = (err as { status?: unknown } | null)?.status // Bun sets it on a refused CONNECT
 
-  if (message.includes('503')) {
+  if (status === 503) {
     return 'The relay agent in the cluster is not connected. Check the nuphos-relay-agent pods.'
   }
-  if (message.includes('502')) {
+  if (status === 502) {
     return 'The relay agent is connected but could not reach the API server address in the kubeconfig.'
   }
-  if (/timed out|timeout|aborted/i.test(message)) {
+  // `AbortSignal.timeout` rejects with a TimeoutError, an aborted request with an AbortError.
+  if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
     return 'The API server did not answer in time through the relay.'
   }
 

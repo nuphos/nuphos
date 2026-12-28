@@ -43,7 +43,10 @@ export async function writeOnce(
         id: messageId,
         role: 'user',
         parts: [{ type: 'text', text }],
-        metadata: systemSender(`reminder:${reminder._id.toHexString()}`, sender),
+        metadata: systemSender(
+          { kind: 'reminder', reminderId: reminder._id.toHexString() },
+          sender,
+        ),
       },
     ],
   })

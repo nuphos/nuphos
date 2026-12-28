@@ -37,6 +37,8 @@ export function nuphosCodexSessionConfig(config, meta, processEnv = process.env)
       'LC_ALL',
       'TERM',
       'TMPDIR',
+      'TEMP',
+      'TMP',
       'GOMEMLIMIT',
       'NODE_OPTIONS',
       'GOFLAGS',
@@ -142,4 +144,22 @@ export async function nuphosInjectInstructions(codexClient, request) {
       items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text }] }],
     },
   })
+}
+
+// Codex merges a session server over a configured one of the same name field by
+// field, so no layer may define a name Nuphos gives its own servers.
+export async function nuphosRefuseConfiguredServers(codexClient, cwd) {
+  const { layers } = await codexClient.configRead({ includeLayers: true, cwd })
+  for (const { name: source, config } of layers) {
+    const taken = ['nuphos-tools', 'nuphos-credentials'].find((name) =>
+      Object.hasOwn(config?.mcp_servers ?? {}, name),
+    )
+    if (!taken) continue
+    const file =
+      source.file ??
+      (source.dotCodexFolder ? `${source.dotCodexFolder}/config.toml` : `the ${source.type} config`)
+    throw new Error(
+      `${file} defines mcp_servers.${taken}, a name Nuphos uses. Rename or remove that entry.`,
+    )
+  }
 }

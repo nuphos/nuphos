@@ -79,14 +79,14 @@ base_url="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base_url="${base_url%/}"
 cache_path="${NUPHOS_OPENAPI_CACHE:-/tmp/nuphos-openapi.json}"
 
-# The bearer goes to curl through a file descriptor, never argv.
+# The bearer goes to curl on stdin, never argv.
 auth_header() {
   if [ -n "${NUPHOS_TOKEN:-}" ]; then printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN"; fi
 }
 
 if [ "$refresh" -eq 1 ]; then
   tmp_path="${cache_path}.$$"
-  if curl -fsS -H @<(auth_header) "${base_url}/openapi.json" -o "${tmp_path}"; then
+  if auth_header | curl -fsS -H @- "${base_url}/openapi.json" -o "${tmp_path}"; then
     mv "${tmp_path}" "${cache_path}"
   else
     rm -f "${tmp_path}"

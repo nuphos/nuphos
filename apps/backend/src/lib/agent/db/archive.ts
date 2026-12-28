@@ -51,6 +51,7 @@ type Archivable = Pick<
   | 'userId'
   | 'teamId'
   | 'kind'
+  | 'external'
   | 'group'
   | 'avatar'
   | 'agentSessionIds'
@@ -63,6 +64,7 @@ const ARCHIVABLE = {
   userId: 1,
   teamId: 1,
   kind: 1,
+  external: 1,
   group: 1,
   avatar: 1,
   agentSessionIds: 1,
@@ -70,11 +72,18 @@ const ARCHIVABLE = {
   archivedAt: 1,
 } as const
 
-/** A Bot's 1:1 chat: a channel whose only other member is one agent, not a group chat. */
+/**
+ * A Bot's 1:1 chat: a channel whose only other member is one agent, not a group chat. Never a
+ * Slack or Telegram record, whose people are outside Nuphos.
+ */
 export const isBotChat = (
-  channel: Pick<Archivable, 'kind' | 'group' | 'agentSessionIds' | 'participantIds' | 'userId'>,
+  channel: Pick<
+    Archivable,
+    'kind' | 'external' | 'group' | 'agentSessionIds' | 'participantIds' | 'userId'
+  >,
 ) =>
   channel.kind === 'channel' &&
+  !channel.external &&
   !channel.group &&
   channel.agentSessionIds?.length === 1 &&
   conversationParticipantIds(channel).length === 1
@@ -82,6 +91,8 @@ export const isBotChat = (
 /** A chat's own name. A Bot's 1:1 chat has none: it is called by its Bot. */
 export const chatName = (chat: Parameters<typeof isBotChat>[0] & { title?: string }) =>
   isBotChat(chat) ? '' : (chat.title ?? '')
+
+export const NOT_A_CHANNEL = { kind: { $ne: 'channel' as const } }
 
 /** What one archive or restore moved: the conversation, or a Bot with its chats. */
 export type ArchiveUnit = { sessionIds: string[]; botSessionId?: string }
@@ -165,6 +176,8 @@ async function setTreeArchived(
   const descendants = await descendantSessionIds(sessionId, {
     userId: conversation.userId,
     teamId: conversation.teamId ?? { $exists: false },
+    // Never archive a group chat with its parent; restore still returns one taken earlier.
+    ...(archived ? NOT_A_CHANNEL : {}),
   })
 
   if (archived) {

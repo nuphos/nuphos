@@ -46,6 +46,30 @@ class RuntimeQuotaTest {
         assertEquals(listOf("Weekly", "5-hour"), decode(window("Weekly", 120.0), window("5-hour", 30.0))?.windows?.map { it.label })
     }
 
+    private fun family(provider: String, vararg windows: RuntimeQuota.Window) =
+        RuntimeQuota("rt", true, windows = windows.toList(), provider = provider).tightestFamily
+
+    /** #8195: the names are the backend's own, read out of its window labels as Desktop does. */
+    @Test fun antigravityNamesTheFamilyOfItsTightestWindow() {
+        assertEquals("Claude & GPT", family("antigravity", RuntimeQuota.Window("Gemini · 5-hour", 4.0), RuntimeQuota.Window("Claude & GPT · Weekly", 100.0)))
+        assertEquals("Gemini", family("antigravity", RuntimeQuota.Window("Gemini · 5-hour", 38.0), RuntimeQuota.Window("Claude & GPT · Weekly", 12.0)))
+        assertEquals("Gemini Argon", family("antigravity", RuntimeQuota.Window("Gemini Argon · Weekly", 50.0)))
+        assertNull("no family in the label", family("antigravity", RuntimeQuota.Window("Weekly", 50.0)))
+        assertNull(family("antigravity"))
+    }
+
+    @Test fun noOtherRuntimeNamesAFamily() {
+        assertNull(family("claude-code", RuntimeQuota.Window("Weekly · Opus", 60.0)))
+        assertNull(family("opencode", RuntimeQuota.Window("Free credit", 60.0)))
+        assertNull("an older backend names no provider", RuntimeQuota("rt", true, windows = listOf(RuntimeQuota.Window("Gemini · Weekly", 60.0))).tightestFamily)
+    }
+
+    @Test fun theProviderIsReadFromTheAnswer() {
+        val quota = JsonObject(mapOf("runtimeId" to JsonPrimitive("rt"), "provider" to JsonPrimitive("antigravity"), "available" to JsonPrimitive(true),
+            "windows" to JsonArray(listOf(window("Claude & GPT · 5-hour", 100.0)))))
+        assertEquals("Claude & GPT", decodeRuntimeQuotas(JsonObject(mapOf("quotas" to JsonArray(listOf(quota)))))["rt"]?.tightestFamily)
+    }
+
     @Test fun negativeOrNonFiniteUsageIsDropped() {
         listOf(-0.5, Double.NaN, Double.POSITIVE_INFINITY).forEach { used ->
             assertNull("usedPercent $used", decode(window("Weekly", used), window("5-hour", 30.0)))

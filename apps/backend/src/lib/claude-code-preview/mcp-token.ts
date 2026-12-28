@@ -192,21 +192,6 @@ export function scopedPathAllowed(
   return !claims.lim || limitedTokenPathAllowed(path)
 }
 
-const SIGNED_TOKEN = /\beyJ[\w-]*\.[\w-]+\.[\w-]+/gu
-const SKILLS_TOKEN = /\bnuphos-runtime-skills-v1\.[^\s"'\\]+/gu
-
-/**
- * Replaces every token this backend signed (conversation, plan, skills) in
- * runtime output with a marker, so a token an agent prints never reaches the
- * transcript. Other JWTs are left alone. Safe on raw JSON: token characters
- * are never escaped.
- */
-export function redactSignedTokens(text: string): string {
-  return text
-    .replace(SIGNED_TOKEN, (token) => (signedPayload(token) ? '[redacted]' : token))
-    .replace(SKILLS_TOKEN, '[redacted]')
-}
-
 /** Claims when the token is a valid, unexpired preview-MCP token; else null. */
 export function verifyPreviewMcpToken(token: string): PreviewMcpClaims | null {
   const payload = signedPayload(token)
@@ -243,7 +228,8 @@ function validLimit(limit: unknown): limit is CredentialLimit {
 /**
  * The member whose Personal Credentials a conversation-token request uses: the
  * sender of a member's own turn, and the session owner for automated turns
- * (triggers, agent threads, resource events). Null for every other token, or
+ * (triggers, agent threads, resource events) that act as that owner. Null for
+ * a turn that acts for anyone else without being their own, for every other token, or
  * when the agent asks for the team identity (`identity=team`).
  */
 export function personalCredentialSubject(
@@ -258,6 +244,8 @@ export function personalCredentialSubject(
   // so an exchanged token never uses it: it gets the team identity, which is
   // scoped to the one binding its limit was checked against.
   if (!claims || claims.lim) return null
+  if (claims.hum) return claims.sub
 
-  return claims.hum ? claims.sub : claims.own
+  // Only a turn acting as the owner uses the owner's grants.
+  return claims.sub === claims.own ? claims.own : null
 }

@@ -7,9 +7,10 @@ import { finishConnectorOAuth } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { vercelPendingOAuth } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { persistVercelBinding } from '@/routes/vercel-integrations'
 
-export const vercelAppRoutes = new Hono()
+const router = createRouter('/vercel-app', new Hono())
 
 /** The Vercel account that authorized the grant, from GET /v2/user. */
 export function vercelUser(data: unknown): { handle: string; email: string | null } {
@@ -25,7 +26,7 @@ export function vercelUser(data: unknown): { handle: string; email: string | nul
   }
 }
 
-vercelAppRoutes.get('/setup', async (c) => {
+router.handle('vercelApp.setup.list', async (c) => {
   const state = c.req.query('state') ?? ''
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, 'nuphos://vercel-callback', { state, ...params })
@@ -68,3 +69,5 @@ vercelAppRoutes.get('/setup', async (c) => {
     return back({ error: 'vercel_connection_failed' })
   }
 })
+
+export const vercelAppRoutes = router.mount()

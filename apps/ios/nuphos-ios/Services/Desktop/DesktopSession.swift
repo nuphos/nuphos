@@ -25,6 +25,8 @@ final class DesktopSession {
     private let token: String
 
     private(set) var phase = Phase.connecting
+    /// A picture has been up, on this connection or one before it.
+    private(set) var hasShown = false
     /// The remote screen in pixels.
     private(set) var screenSize = CGSize.zero
     private(set) var controlling = false
@@ -115,6 +117,7 @@ final class DesktopSession {
         if screenSize != size { screenSize = size } // The remote screen changed resolution.
         lastFrame = image
         onFrame?(image)
+        pictured()
     }
 
     // MARK: - Connection
@@ -136,9 +139,10 @@ final class DesktopSession {
         latched = []
     }
 
-    /// How long a connection has to show its first picture once the desktop is open. A computer that
-    /// is off, or whose host is gone, accepts the socket and then says nothing, so waiting longer only spins.
-    static let firstPicture = Duration.seconds(8)
+    /// How long a connection may go without a message before its first picture. A computer that is off, or
+    /// whose host is gone, accepts the socket and then says nothing, and a host that cannot capture its
+    /// screen says hello and no more, so waiting longer only spins.
+    @ObservationIgnored var firstPicture = Duration.seconds(8)
     /// Attempts in a row that may fail after the desktop has been live, for a network switch or a relay restart.
     private static let reconnects = 3
 
@@ -206,8 +210,17 @@ final class DesktopSession {
         socket.maximumMessageSize = 16 << 20
         self.socket = socket
         socket.resume()
+        let received = ByteCount()
         let deadline = Task {
-            try await Task.sleep(for: Self.firstPicture)
+            // A slow network may still be bringing the picture: only a quiet connection is cut. A tab says
+            // hello once its page is drawn, then sends the picture as one message, which counts only once
+            // all of it is here: it gets eight times as long.
+            var quiet = 0
+            while !shown, quiet < (browserTab != nil && ready ? 8 : 1) {
+                let seen = received.value
+                try await Task.sleep(for: firstPicture)
+                quiet = seen == received.value ? quiet + 1 : 0
+            }
             if !shown {
                 stalled = true
                 socket.cancel(with: .goingAway, reason: nil)
@@ -221,7 +234,6 @@ final class DesktopSession {
         if browserTab == nil, !noRtc, DesktopRtc.available { socket.send(.string(#"{"rtc":{"kind":"hello"}}"#)) { _ in } }
 
         let (chunks, input) = AsyncThrowingStream<[UInt8], Error>.makeStream()
-        let received = ByteCount()
         let videoState = video
         let link = RtcLink<DesktopRtc>()
         defer {
@@ -300,7 +312,11 @@ final class DesktopSession {
             guard !link.live, let sample = videoState.sample(data, reset: flags & 3 != 0) else { return }
             // H.264 deltas must reach the layer in order; the main queue keeps it, a Task per sample does not promise to.
             // A sample that WebRTC's first keyframe overtook on the way is not shown.
-            DispatchQueue.main.async { MainActor.assumeIsolated { if !link.live { self.onVideo?(sample) } } }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                guard !link.live else { return }
+                self.onVideo?(sample)
+                self.pictured()
+            } }
         }
         // Once WebRTC shows the picture, the stream stops sending pictures but still carries the clipboard, for Copy to phone.
         handlers.quiet = { link.live }
@@ -355,15 +371,23 @@ final class DesktopSession {
             else if screenSize != CGSize(width: Int(size.width), height: Int(size.height)) { screenSize = CGSize(width: Int(size.width), height: Int(size.height)) }
         }
         onVideo?(sample)
+        pictured()
     }
 
+    /// The computer said hello: its screen's size is known, but a picture may never come.
     private func began(width: Int, height: Int) {
         ready = true
         screenSize = CGSize(width: width, height: height)
         if pointer == .zero { pointer = CGPoint(x: width / 2, y: height / 2) }
-        shown = true
-        phase = .live
         sendFit()
+    }
+
+    /// A picture came on this connection.
+    private func pictured() {
+        guard ready, !shown else { return }
+        shown = true
+        hasShown = true
+        phase = .live
         if takesOver || resumeControl {
             takesOver = false
             resumeControl = false

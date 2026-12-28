@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import {
   verifyBetterStackTelemetryToken,
   verifyBetterStackUptimeToken,
@@ -23,18 +23,15 @@ import {
   updateSchema,
 } from '@/routes/betterstack-integrations/shared'
 
-import type { BetterStackIntegrationVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { BetterStackIntegrationRouter } from '@/routes/betterstack-integrations/router'
 
-export function registerBetterStackIntegrationRoutes(
-  integrationScoped: Hono<{ Variables: BetterStackIntegrationVariables }>,
-) {
-  integrationScoped.get('/', (c) => {
+export function registerBetterStackIntegrationRoutes(router: BetterStackIntegrationRouter): void {
+  router.handle('teams.betterstackIntegrations.get', (c) => {
     return c.json(publicView(c.get('betterStackBinding')))
   })
 
-  integrationScoped.patch(
-    '/',
+  router.handle(
+    'teams.betterstackIntegrations.update',
     requireTeamRole('ADMINISTRATOR'),
     requireBetterStackMemberAccess(),
     zv('json', updateSchema),
@@ -141,8 +138,8 @@ export function registerBetterStackIntegrationRoutes(
     },
   )
 
-  integrationScoped.delete(
-    '/',
+  router.handle(
+    'teams.betterstackIntegrations.delete',
     requireTeamRole('ADMINISTRATOR'),
     requireCanDisconnect('betterStackAccess'),
     async (c) => {
@@ -164,13 +161,19 @@ export function registerBetterStackIntegrationRoutes(
     },
   )
 
-  registerBindingAccessRoutes(integrationScoped, 'betterStackIntegrations', (c) =>
-    c.get('betterStackBinding'),
+  handleBindingAccess(
+    router,
+    {
+      get: 'teams.betterstackIntegrations.access.list',
+      put: 'teams.betterstackIntegrations.access.put',
+    },
+    'betterStackIntegrations',
+    (c) => c.get('betterStackBinding'),
   )
 
   // The tokens can change monitors, so handing them out is write-level.
-  integrationScoped.get(
-    '/credentials',
+  router.handle(
+    'teams.betterstackIntegrations.credentials.list',
     requireTeamRole('ADMINISTRATOR', 'EDITOR'),
     requireBetterStackMemberAccess(),
     (c) => {

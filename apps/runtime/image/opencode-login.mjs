@@ -118,6 +118,7 @@ export function startServer({ home }) {
     env: {
       ...networkEnv(),
       HOME: home,
+      USERPROFILE: home,
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
       OPENCODE_SERVER_PASSWORD: password,
       OPENCODE_DISABLE_AUTOUPDATE: '1',

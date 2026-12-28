@@ -34,6 +34,8 @@ export type StreamResumeContext = {
   startIndex: number
   startedAt: number
   trace: AgentRunStoreTrace | undefined
+  /** The client keeps a queued message in its queue; an older phone reads only an event stream. */
+  serverQueue?: boolean
   state: StreamResumeState
   emit: (frame: string) => void
   close: (reason: string, extras?: Record<string, unknown>) => void
@@ -47,7 +49,7 @@ export type StreamResumeContext = {
 // and waiting cannot bring it back (#3713).
 export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise<void> {
   const { key, oKey, startIndex, startedAt, trace, state, emit, close } = ctx
-  let attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
+  const attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
   let entries: ParsedEntry[] = []
   let owner: string | null = null
   let orphanProbes = 0
@@ -75,11 +77,15 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
         })
         break
       }
-      // A queued send is no orphan: it waits for the run ahead of it.
+      // The send waits in its session's queue: say so, as its first request would have (#8235).
       if (await isQueuedStream(trace)) {
-        orphanProbes = 0
-        attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
-      } else if (startIndex === 0 && state.ownerSeenAt === 0) orphanProbes += 1
+        if (ctx.serverQueue)
+          emit(runStoreErrorFrame('message_queued', 'Your message waits for the turn ahead', trace))
+        emit(`data: ${JSON.stringify({ type: STREAM_DONE_NEEDLE })}\n\n`)
+
+        return
+      }
+      if (startIndex === 0 && state.ownerSeenAt === 0) orphanProbes += 1
       traceRunStoreEvent('warn', 'agent.run.redis_resume.stream_missing_waiting', trace, {
         redis_stream_key: key,
         redis_owner_key: oKey,

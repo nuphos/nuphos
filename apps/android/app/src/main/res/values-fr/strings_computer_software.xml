@@ -16,6 +16,7 @@
     <string name="software_restarting_cli_body">Les Tâches %1$s sur %2$s attendent son retour. Les autres Tâches ne sont pas interrompues.</string>
     <string name="software_failed">Impossible de mettre à jour %1$s</string>
     <string name="software_failed_body">%1$s est toujours en %2$s. Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés. Réessayez.</string>
+    <string name="software_failed_reason_body">Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés.</string>
     <string name="software_cli_updated">%1$s mis à jour</string>
     <string name="software_cli_updated_body">Envoyez un message pour reprendre une Tâche %1$s arrêtée. Les nouvelles Tâches utilisent %2$s.</string>
     <string name="software_up_to_date_body">Nuphos et ses CLI sont à jour.</string>

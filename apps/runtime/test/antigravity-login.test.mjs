@@ -47,6 +47,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (c
   if (code === 'silent') process.exit(1)
   fs.writeFileSync(process.env.HOME + '/cli-owned-login', code)
   fs.writeFileSync(process.env.HOME + '/token-storage', process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE ?? '')
+  fs.writeFileSync(process.env.HOME + '/ssh-client', process.env.SSH_CLIENT ?? '')
   fs.writeFileSync(process.env.HOME + '/network', JSON.stringify([process.env.HTTPS_PROXY, process.env.no_proxy, process.env.NODE_EXTRA_CA_CERTS]))
   process.exit(0)
 })
@@ -101,6 +102,8 @@ test('the official CLI receives the code and owns the sign-in; no credential lea
     assert.equal(await readFile(join(home, 'cli-owned-login'), 'utf8'), '4/test-code')
     // The token goes to a file in this home, not the OS keyring every home shares.
     assert.equal(await readFile(join(home, 'token-storage'), 'utf8'), '1')
+    // The CLI must not open a browser itself inside this isolated home.
+    assert.equal(await readFile(join(home, 'ssh-client'), 'utf8'), 'nuphos')
     // Behind a proxy the code exchange with Google only gets through the proxy.
     assert.deepEqual(JSON.parse(await readFile(join(home, 'network'), 'utf8')), [
       'http://proxy.test:3128',
@@ -238,6 +241,37 @@ test('a Gemini API key is checked, kept in one private file and set only for agy
     )
   } finally {
     server.close()
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('the key check never follows a redirect to another address', async () => {
+  const elsewhere = []
+  const target = createServer((request, response) => {
+    elsewhere.push(request.headers['x-goog-api-key'])
+    response.end('{}')
+  })
+  let status
+  const gateway = createServer((request, response) => {
+    const to = `http://127.0.0.1:${target.address().port}${request.url}`
+    response.writeHead(status, { location: to }).end()
+  })
+  for (const server of [target, gateway])
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${gateway.address().port}`
+  const home = await mkdtemp(join(tmpdir(), 'antigravity-provider-test-'))
+  try {
+    for (status of [301, 302, 303, 307, 308]) {
+      await assert.rejects(
+        signIn({ HOME: home, PATH: process.env.PATH }, ['gemini', 'custom', base, KEY]),
+        { detail: 'The address redirects. Enter the final address.' },
+      )
+    }
+    assert.deepEqual(elsewhere, [])
+    assert.equal(readProvider(home), undefined)
+  } finally {
+    target.close()
+    gateway.close()
     await rm(home, { recursive: true, force: true })
   }
 })

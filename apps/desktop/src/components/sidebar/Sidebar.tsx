@@ -6,7 +6,7 @@ import { openBotChannel } from '../channels/botChannel'
 import { SIDEBAR_PANEL_PADDING_CLASS } from '../SidebarNavItem'
 
 import { isChatSection, withChatSections, withSectionActions } from './chat-sections'
-import { SidebarHeader, SidebarTeamSwitcher } from './header'
+import { SidebarHeader } from './header'
 import { SidebarItemContextMenu } from './item-context-menu'
 import { SidebarBackControl, SidebarNavStack } from './nav-stack'
 import { SidebarIdentitySelector } from './parts'
@@ -217,16 +217,9 @@ export const Sidebar = memo(function Sidebar({
             chatOf={(id) => agentSessions.find((chat) => chat.sessionId === id)}
             onSearch={onSearch}
           />
-          <SidebarTeamSwitcher
-            teamSegment={teamSegment}
-            loading={false}
-            onOpenComputers={onOpenComputers}
-            onOpenSettings={onOpenSettings}
-            onOpenMyPreferences={onOpenMyPreferences}
-            onCreateTeam={onCreateTeam}
-          />
           {teamView ? (
             <SidebarTeamPages
+              openSessionId={chatShown ? agentSessionId : null}
               page={sidebarPage}
               onPage={changeSidebarPage}
               sections={sidebarSections}
@@ -267,7 +260,12 @@ export const Sidebar = memo(function Sidebar({
               onAcceptInvitation,
               onRejectInvitation,
               onOpenShortcutsHelp,
+              teamSegment,
+              onCreateTeam,
             }}
+            onOpenComputers={onOpenComputers}
+            onOpenTeamSettings={onOpenSettings}
+            onOpenMyPreferences={onOpenMyPreferences}
           />
         </aside>
       </div>

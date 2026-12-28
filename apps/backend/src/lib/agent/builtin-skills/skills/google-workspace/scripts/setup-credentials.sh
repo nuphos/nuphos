@@ -31,13 +31,13 @@ path="/teams/${team_enc}/personal-credentials/${provider}/token"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
+status="$(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}" | curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 3 \
   --retry-delay 1 \
   --retry-connrefused \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NUPHOS_TOKEN}") \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}")"
 

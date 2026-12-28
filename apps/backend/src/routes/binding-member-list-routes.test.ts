@@ -12,7 +12,7 @@ import { hetznerAccountsRoutes } from './hetzner-accounts'
 import { linodeAccountsRoutes } from './linode-accounts'
 import { tailscaleClientsRoutes } from './tailscale-clients'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 // Every route that acts through a binding must honour its member list. The
 // table is read from the routers themselves, so a route added later without
@@ -52,7 +52,7 @@ function app(routes: Hono<{ Variables: TeamAuthVariables }>) {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'admin')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

@@ -31,6 +31,8 @@ export const INSTALLABLE = [
   'cursor',
   'codebuddy',
   'minimax',
+  'copilot',
+  'omp',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -44,6 +46,7 @@ const NPM_PACKAGE = {
   dsh: '@deepseek-ai/dsh@latest',
   codebuddy: '@tencent-ai/codebuddy-code',
   minimax: '@minimax-ai/code',
+  copilot: '@github/copilot',
 }
 
 /** The Node.js range `@minimax-ai/code` declares in its `engines`; npm only warns about a miss. */
@@ -100,6 +103,8 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   ],
   // Its Windows login lives in APPDATA, which Nuphos does not share with a conversation yet.
   cursor: ['curl -fsSL https://cursor.com/install | bash'],
+  // https://github.com/can1357/oh-my-pi: a standalone binary in ~/.local/bin, or %LOCALAPPDATA%\omp.
+  omp: ['curl -fsSL https://omp.sh/install | bash', 'irm https://omp.sh/install.ps1 | iex'],
 }
 
 /** Whether the agent installs from npm, and so lands in ~/.local/bin on macOS and Linux. */

@@ -1,12 +1,13 @@
 import { Hono } from 'hono'
 
 import { faceSvg } from '@/lib/agent/bot-faces'
+import { createRouter } from '@/routes/registry/router'
 
-export const botFacesRoutes = new Hono()
+const router = createRouter('/bot-faces', new Hono())
 
 // Public, like uploaded avatars: <img> tags can't send a bearer token, and a Bot's face
 // shows to teammates whatever their own list is. Only picking one is limited per team.
-botFacesRoutes.get('/:file', async (c) => {
+router.handle('botFaces.get', async (c) => {
   const match = /^([\w-]+)\.svg$/.exec(c.req.param('file'))
   const svg = match?.[1] ? await faceSvg(match[1]) : null
 
@@ -19,3 +20,5 @@ botFacesRoutes.get('/:file', async (c) => {
     'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
   })
 })
+
+export const botFacesRoutes = router.mount()

@@ -31,6 +31,7 @@ export async function clearConversationPreviewTurn(
       $unset: {
         'claudeCodePreviewContext.activeTurnKey': '',
         'claudeCodePreviewContext.activeTurnOrigin': '',
+        'claudeCodePreviewContext.activeTurnUserId': '',
       },
     },
   )
@@ -220,6 +221,13 @@ export async function keepFirstSessionPick(
     { sessionId, teamId, claudeCodePreview: { $exists: false } },
     { $set: { initialSessionConfig: pick } },
     by,
+  )
+}
+
+export async function markConversationRetracted(sessionId: string, teamId: string): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { claudeCodePreviewRetractedAt: new Date() } },
   )
 }
 

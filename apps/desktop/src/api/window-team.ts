@@ -128,7 +128,8 @@ export type WindowTeamApi = {
     runtimeId: string,
     pick: SessionConfigPick,
   ): Promise<SessionConfigState>
-  atlasRequestRuntimeUpdate(teamId: string, runtimeId: string): Promise<{ version: string }>
+  /** Updates the computer's Nuphos, or only the agent CLI `target` names. */
+  atlasRequestRuntimeUpdate(teamId: string, runtimeId: string, target?: string): Promise<unknown>
   /** `wake` resumes a paused Box: only a sign-in waiting for its agent asks for it. */
   atlasGetRuntimeInstanceStatus(
     teamId: string,
@@ -166,6 +167,7 @@ export type WindowTeamApi = {
   atlasUpdateTeam(teamId: string, input: { name: string }): Promise<AtlasTeam>
   atlasSetTeamAvatar(teamId: string, image: Uint8Array | null): Promise<AtlasTeam>
   atlasSetTeamEmailDomainDiscovery(teamId: string, enabled: boolean): Promise<AtlasTeam>
+  atlasSetTeamAgentMemory(teamId: string, enabled: boolean): Promise<AtlasTeam>
   atlasSetTeamAgentRuntime(teamId: string, runtime: AgentProvider): Promise<AtlasTeam>
   atlasListDiscoverableTeams(): Promise<DiscoverableTeam[]>
   atlasJoinDiscoverableTeam(teamId: string): Promise<AtlasTeam>

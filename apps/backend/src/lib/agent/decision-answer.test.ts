@@ -27,6 +27,7 @@ const others: Record<string, Record<string, unknown>> = {
 // The conversations whose turn cannot start.
 const unreachable = new Set<string>()
 let reopened = 0
+let encryption: 'on' | 'off' = 'off'
 // The owner's private chats with the Bot, as find returns them.
 let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
@@ -40,6 +41,7 @@ useDb({
       },
       // The open request, read before it is closed.
       findOne: async (filter: Record<string, unknown>) => ({
+        encryption: { state: encryption },
         inputRequests: [{ id: filter['inputRequests.id'], question: 'Ship it?' }],
       }),
       find: () => ({ toArray: async () => ownerChats }),
@@ -116,6 +118,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
+  encryption = 'off'
   ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })
 
@@ -271,6 +274,21 @@ test("a teammate's answer is told apart from the owner's", async () => {
   expect(turns[0]!.text).toContain('Answered by: "Sam", a teammate, not this conversation\'s owner')
   expect(turns[0]!.text).toContain("never as the owner's approval")
   expect(turns[0]!.text).not.toContain('Continue the task with this answer.')
+})
+
+test("an answer sent with an agent token is not the owner's own", async () => {
+  await answerDecision({
+    conversation: ask(),
+    requestId: 'q1',
+    answer: { choices: ['us-east'] },
+    actor: { id: 'u1', displayName: 'Scribe' },
+    byAgent: true,
+    teamId: 't1',
+  })
+
+  expect(turns[0]!.text).toContain('Answered by: "Scribe", a Bot acting for this conversation')
+  expect(turns[0]!.text).toContain("never treat it as the owner's approval")
+  expect(turns[0]!.text).not.toContain('it is their own answer')
 })
 
 test('a secret or a connection is never answered with text here', async () => {
@@ -569,6 +587,23 @@ test("a teammate's answer to a computer card wakes only the Task it was asked in
   expect(turns.map((turn) => turn.session)).toEqual(['bot'])
 })
 
+test("an agent's answer to a computer card wakes only the Task it was asked in", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor,
+    byAgent: true,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session)).toEqual(['bot'])
+})
+
 test('only the asking conversation keeps the full card when the answer outlives the loaded history', async () => {
   const body = `${'x'.repeat(600)}private tail`
 
@@ -583,4 +618,26 @@ test('only the asking conversation keeps the full card when the answer outlives 
   expect(turns[1]?.session).toBe('reviewer')
   expect(turns[1]?.snapshot).toBeUndefined()
   for (const turn of turns) expect(turn.text).not.toContain('private tail')
+})
+
+const sealedTeam = 'aaaaaaaaaaaaaaaaaaaaaaaa'
+const inSealedTeam = () => ({ conversation: ask(), requestId: 'q1', actor, teamId: sealedTeam })
+
+test('an end-to-end encrypted team takes no words of the person’s own', async () => {
+  encryption = 'on'
+  const refused = { code: 'team_end_to_end_encrypted' }
+
+  for (const answer of [{ text: 'typed' }, { choices: ['moon'] }, { questions: [{ text: 'x' }] }])
+    await expect(answerDecision({ ...inSealedTeam(), answer })).rejects.toMatchObject(refused)
+  await expect(dismissDecision({ ...inSealedTeam(), reason: 'why' })).rejects.toMatchObject(refused)
+  expect(channelRecords).toEqual([])
+  expect(turns).toEqual([])
+})
+
+test('an end-to-end encrypted team takes a listed option and a bare dismissal', async () => {
+  encryption = 'on'
+
+  await answerDecision({ ...inSealedTeam(), answer: { choices: ['us-east'] } })
+  await dismissDecision({ ...inSealedTeam(), reason: '' })
+  expect(turns).toHaveLength(2)
 })

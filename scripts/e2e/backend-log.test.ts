@@ -90,3 +90,20 @@ test('a desktop stream the client left is excused only as client_closed', () => 
   log([{ ...desktop, status: 499, error_code: 'request_timeout' }])
   assert.equal(backendFailures(0, DESKTOP_STREAM_LEFT).length, 1)
 })
+
+// A scenario deletes its chat between two Bots, and Desktop loads it ahead from its stale row after.
+test('a deleted Bot DM that Desktop loads ahead is not a backend failure', () => {
+  const lines = ['', '/agents', '/participants'].map((tail) => ({
+    level: 'info',
+    event: 'http.request',
+    method: 'GET',
+    path: `/agent/conversations/e2e-bot-dm${tail}`,
+    status: 404,
+    error_code: 'not_found',
+  }))
+
+  log(lines)
+  assert.deepEqual(backendFailures(0), [])
+  log([{ ...lines[0], path: '/agent/conversations/another-chat' }])
+  assert.equal(backendFailures(0).length, 1)
+})

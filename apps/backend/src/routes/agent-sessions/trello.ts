@@ -6,14 +6,18 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireTrelloIntegration, requireTrelloMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentTrelloVars } from '@/routes/agent-sessions/shared'
 
-export const trelloScoped = new Hono<{ Variables: AgentTrelloVars }>()
+export const trelloScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/trello-integrations/:integrationId',
+  new Hono<{ Variables: AgentTrelloVars }>(),
+)
 
-trelloScoped.use('*', requireTrelloIntegration())
-trelloScoped.use('*', requireTrelloMemberAccess())
-trelloScoped.use('*', async (c, next) => {
+trelloScoped.use(requireTrelloIntegration())
+trelloScoped.use(requireTrelloMemberAccess())
+trelloScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.trelloIntegrationIds?.includes(c.get('trelloIntegrationId'))) {
@@ -25,8 +29,8 @@ trelloScoped.use('*', async (c, next) => {
   }
   await next()
 })
-trelloScoped.post(
-  '/execute',
+trelloScoped.handle(
+  'agentSessions.teams.trelloIntegrations.execute.create',
   zv(
     'json',
     z

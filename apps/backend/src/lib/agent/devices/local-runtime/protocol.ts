@@ -3,28 +3,15 @@ import { z } from 'zod'
 import { boxMetricsSchema } from '../metrics-schema'
 
 import { agentUpdateSchema } from './agent-update-schema'
+import { LOCAL_AGENT_PROVIDERS } from './local-agent-providers'
 import { localUsageSchema } from './usage-schema'
 
+import type { LocalAgentProvider } from './local-agent-providers'
 import type { TunnelPurpose } from './tunnel-purpose'
 
-export type { TunnelPurpose }
+export type { LocalAgentProvider, TunnelPurpose }
 
-export const LOCAL_AGENT_PROVIDERS = [
-  'claude-code',
-  'codex',
-  'grok',
-  'antigravity',
-  'opencode',
-  'dsh',
-  'hermes',
-  'pi',
-  'cursor',
-  'codebuddy',
-  'minimax',
-  'custom',
-] as const
-
-export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
+export { LOCAL_AGENT_PROVIDERS }
 
 const controlChoicesSchema = z
   .array(
@@ -188,20 +175,12 @@ export const localRuntimeStatusSchema = z.object({
     )
     .max(64)
     .optional(),
-  agents: z.object({
-    'claude-code': localAgentStatusSchema.optional(),
-    codex: localAgentStatusSchema.optional(),
-    grok: localAgentStatusSchema.optional(),
-    antigravity: localAgentStatusSchema.optional(),
-    opencode: localAgentStatusSchema.optional(),
-    dsh: localAgentStatusSchema.optional(),
-    hermes: localAgentStatusSchema.optional(),
-    pi: localAgentStatusSchema.optional(),
-    cursor: localAgentStatusSchema.optional(),
-    codebuddy: localAgentStatusSchema.optional(),
-    minimax: localAgentStatusSchema.optional(),
-    custom: localAgentStatusSchema.optional(),
-  }),
+  // One optional status per agent a computer can run.
+  agents: z.object(
+    Object.fromEntries(
+      LOCAL_AGENT_PROVIDERS.map((provider) => [provider, localAgentStatusSchema.optional()]),
+    ) as Record<LocalAgentProvider, z.ZodOptional<typeof localAgentStatusSchema>>,
+  ),
   backendUrl: z.string().url().max(500).optional(),
 })
 

@@ -3,6 +3,7 @@ import { botBrowserScenario } from '../bot-browser-scenario.ts'
 import { botChatScenarios, createBotScenario } from '../bot-chat-scenarios.ts'
 import { botPersonaLimitScenarios } from '../bot-persona-limit-scenarios.ts'
 import { botPersonalConnectScenarios } from '../bot-personal-connect-scenarios.ts'
+import { browserCommentScenario } from '../browser-comment-scenario.ts'
 import { chain } from '../chain.ts'
 import { botChatDismissScenarios } from '../chat-dismiss-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
@@ -18,5 +19,6 @@ chain('bots', [
   ...botChatDismissScenarios,
   ...botPersonaLimitScenarios,
   botBrowserScenario,
+  browserCommentScenario,
   runEndTraceScenario,
 ])

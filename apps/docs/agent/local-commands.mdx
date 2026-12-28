@@ -28,9 +28,8 @@ A running terminal is not a durable schedule or monitor. Use
 ## Approval and access
 
 Local actions follow the conversation's [permission mode](/security/auto-mode).
-In Auto Mode, the runtime decides which actions need permission. Full Access
-approves available permission requests automatically; local_exec has no extra
-universal “ask before every command” gate.
+In Auto Mode, on every runtime, Nuphos asks you itself before the agent runs a
+command or opens a terminal on a computer. Full Access runs them without asking.
 
 Local commands run with the computer user's permissions, including existing
 cloud and repository sign-ins. Verify that identity before cloud administration.

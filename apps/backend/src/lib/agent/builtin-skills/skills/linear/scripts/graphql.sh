@@ -26,15 +26,20 @@ if [ "$payload_path" != "-" ] && [ ! -r "$payload_path" ]; then
 fi
 
 response="$(mktemp)"
-trap 'rm -f "$response"' EXIT
+auth="$(mktemp)" # stdin may carry the payload, so the header needs its own file
+trap 'rm -f "$response" "$auth"' EXIT
+printf 'Authorization: Bearer %s\n' "${LINEAR_ACCESS_TOKEN}" >"$auth"
+
+curl_bin=/usr/bin/curl # Git Bash on Windows keeps curl elsewhere
+[ -x "$curl_bin" ] || curl_bin=curl
 
 http_status="$({
-  /usr/bin/curl -sS \
+  "$curl_bin" -sS \
     --connect-timeout 10 \
     --max-time 45 \
     -o "$response" \
     -w '%{http_code}' \
-    -H @<(printf 'Authorization: Bearer %s\n' "${LINEAR_ACCESS_TOKEN}") \
+    -H "@$auth" \
     -H 'Content-Type: application/json' \
     --data-binary "@${payload_path}" \
     "$graphql_url"

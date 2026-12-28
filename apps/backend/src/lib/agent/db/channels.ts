@@ -1,4 +1,5 @@
 import { AppError } from '@/lib/errors'
+import { sealedFor } from '@/lib/identity/encryption'
 
 import { resolveConversationAccessList } from '../devices/conversation-computer'
 import { parseMessageMetadata } from '../message-metadata'
@@ -195,6 +196,9 @@ export async function readChannelMessages(
   return {
     messages: page.map((doc) => {
       const metadata = parseMessageMetadata(doc.metadata)
+      // Members' words, fenced so nothing in them can pose as an instruction.
+      const fenced = (words: string) =>
+        fenceUntrusted('channel-message', sealedFor(channel.sessionId, words), '').trimEnd()
       const uploads = channelUploadIds(doc.parts)
 
       return {
@@ -215,17 +219,10 @@ export async function readChannelMessages(
             }
           : null,
         sentAt: metadata?.sentAt ?? null,
-        // Members' words, fenced so nothing in them can pose as an instruction.
-        text: fenceUntrusted('channel-message', postText(doc.parts), '').trimEnd(),
-        // The earlier post it answers, fenced the same way.
+        text: fenced(postText(doc.parts)),
+        // The earlier post it answers.
         ...(metadata?.replyTo
-          ? {
-              replyTo: fenceUntrusted(
-                'channel-message',
-                `${metadata.replyTo.authorName}: ${metadata.replyTo.text}`,
-                '',
-              ).trimEnd(),
-            }
+          ? { replyTo: fenced(`${metadata.replyTo.authorName}: ${metadata.replyTo.text}`) }
           : {}),
         // Files posted with it, placed on the reader's runtime by channel_read.
         ...(uploads.length > 0 ? { uploads } : {}),

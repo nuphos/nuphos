@@ -41,6 +41,19 @@ final class ChannelWorkLineUITests: XCTestCase {
         shot("work-line-two-bots")
     }
 
+    /// A teammate's Bot is in none of this viewer's lists: the chat's own listing says it is at work, in no words (#8194).
+    func testATeammatesBotIsThinking() throws {
+        let app = try launch(working: [:], teammates: [[
+            "sessionId": "bot-teammate", "title": "Design Critic", "ownerId": "507f1f77bcf86cd799439012", "provider": "codex",
+            "runtimeState": ["state": "active", "schemaVersion": 2, "phase": "working", "channelIds": ["chat-bot-plain"]],
+        ]])
+        let line = app.otherElements["channel.workLine"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "A teammate's working Bot shows no line")
+        XCTAssertEqual(line.label, "Design Critic is thinking")
+        XCTAssertEqual(line.value as? String, "Thinking…")
+        shot("work-line-teammates-bot")
+    }
+
     func testFallbackThinkingShowsWhenSubTaskRuns() throws {
         let app = try launchWithSubTask(attachRunningTaskCard: false)
         let line = app.otherElements["channel.workLine"].firstMatch
@@ -143,15 +156,16 @@ final class ChannelWorkLineUITests: XCTestCase {
     }
 
     /// Opens the Release notes chat with the given Bots at work in it, each with its runtime state.
-    private func launch(working: [String: [String: Any]]) throws -> XCUIApplication {
+    /// `teammates` are Bots only the chat's listing knows.
+    private func launch(working: [String: [String: Any]], teammates: [[String: Any]] = []) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         let file = fixture.deletingLastPathComponent().appending(path: "work-line-\(UUID().uuidString).json")
         live = file
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         let titles = ["bot-plain": "Release notes", "bot-box": "Sign-in helper"]
-        let agents = ["bot-plain", "bot-box"].filter { working[$0] != nil }.map {
-            ["sessionId": $0, "title": titles[$0]!, "ownerId": "507f1f77bcf86cd799439011", "provider": "codex"]
+        let agents: [[String: Any]] = teammates + ["bot-plain", "bot-box"].filter { working[$0] != nil }.map { id -> [String: Any] in
+            ["sessionId": id, "title": titles[id]!, "ownerId": "507f1f77bcf86cd799439011", "provider": "codex"]
         }
         responses["GET /agent/conversations/chat-bot-plain/agents"] = ["status": 200, "body": ["agents": agents]]
         let sessionsKey = "GET /agent/conversations"

@@ -9,6 +9,7 @@ import { makeAttachmentTurn } from './attachments.ts'
 import { supersedePendingApprovals, finalizeIncompleteTools } from './clientTools.ts'
 import {
   failQueued,
+  keepRefusedSend,
   rememberDispatchedDraft,
   rememberSideSend,
   showQueued,
@@ -75,9 +76,13 @@ export async function runDispatchTurn(
 
     return
   }
-  const tab = tabsRef.current.find((t) => t.id === tabId)
+  const found = tabsRef.current.find((t) => t.id === tabId)
 
-  if (!tab || tab.readOnly) return
+  if (!found || found.readOnly) return
+  // The server never took a refused message, so this turn does not follow it.
+  const tab = keepRefusedSend(found)
+
+  setTabs((prev) => prev.map((t) => (t.id === tabId ? keepRefusedSend(t) : t)))
   stoppedRunIdsRef.current.delete(tab.sessionId)
 
   const { messageId, optimisticPart, buildUserMsg, runUpload } = makeAttachmentTurn(
@@ -206,22 +211,26 @@ export async function runDispatchTurn(
     return
   }
 
+  const started = {
+    messages: nextMessages,
+    streaming: true,
+    connected: false,
+    phase: null,
+    streamId,
+    streamStartedAt,
+    error: null,
+    agentSetupRequired: null,
+    autoResumeAttempts: 0,
+    credentialAccess,
+  }
+
   setTabs((prev) =>
     prev.map((t) =>
       t.id === tabId
         ? {
             ...t,
-            messages: nextMessages,
-            streaming: true,
-            connected: false,
-            phase: null,
-            streamId,
-            streamStartedAt,
-            error: null,
-            agentSetupRequired: null,
+            ...started,
             bootQuiet: false,
-            autoResumeAttempts: 0,
-            credentialAccess,
             promptSuggestion: null,
             // The first turn stores the session, so a fork is no longer unsaved;
             // one with copied turns stays unsaved until their import lands.
@@ -231,19 +240,7 @@ export async function runDispatchTurn(
     ),
   )
   if (!forkHistory) {
-    syncTranscriptNow({
-      ...tab,
-      messages: nextMessages,
-      streaming: true,
-      connected: false,
-      phase: null,
-      streamId,
-      streamStartedAt,
-      error: null,
-      agentSetupRequired: null,
-      autoResumeAttempts: 0,
-      credentialAccess,
-    })
+    syncTranscriptNow({ ...tab, ...started })
   }
   const importForkHistory = forkHistory
     ? window.api.agentSyncConversationTranscript({

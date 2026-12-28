@@ -9,10 +9,19 @@ import prettier from 'eslint-config-prettier/flat'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 import nuphos from '../../eslint-rules/index.js'
+import routeLintBaseline from './route-lint-baseline.json' with { type: 'json' }
 
 // Backend lint policy. Severity is assigned by kind: `error` means a wrong
 // program, `warn` means debt worth seeing. Thresholds come from this
 // codebase's measured distribution — the derivation is in the pull request.
+
+// Test code that may build its own app and reach the database.
+const testSupport = [
+  '**/*.test.ts',
+  '**/*-testing.ts',
+  'src/lib/test/**/*.ts',
+  'src/test-preload.ts',
+]
 
 const sizeRules = {
   complexity: ['warn', { max: 15 }],
@@ -346,6 +355,30 @@ export default defineConfig([
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/require-array-sort-compare': 'off',
       '@typescript-eslint/no-misused-spread': 'off',
+    },
+  },
+
+  {
+    // Routes are served through `createRouter()` in the ignored registry file. The baseline
+    // lists the files not migrated yet: CI fails when one is added, lint when one is clean.
+    files: ['src/**/*.ts'],
+    ignores: [...testSupport, 'src/routes/registry/router.ts'],
+    rules: {
+      'nuphos/no-raw-route-registration': [
+        'error',
+        { baseline: routeLintBaseline['nuphos/no-raw-route-registration'] },
+      ],
+    },
+  },
+
+  {
+    files: ['src/routes/**/*.ts'],
+    ignores: testSupport,
+    rules: {
+      'nuphos/no-unscoped-data-access': [
+        'error',
+        { baseline: routeLintBaseline['nuphos/no-unscoped-data-access'] },
+      ],
     },
   },
 

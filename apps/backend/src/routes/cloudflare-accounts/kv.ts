@@ -18,8 +18,7 @@ import {
   requireQueryKey,
 } from '@/routes/cloudflare-accounts/shared'
 
-import type { CloudflareAccountVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { CloudflareAccountRouter } from '@/routes/cloudflare-accounts/shared'
 
 const kvNamespaceSchema = z.object({ title: z.string().trim().min(1).max(512) }).strict()
 
@@ -31,17 +30,15 @@ const kvWriteSchema = z
   })
   .strict()
 
-export function registerCloudflareKvRoutes(
-  accountScoped: Hono<{ Variables: CloudflareAccountVariables }>,
-): void {
-  accountScoped.get('/kv/namespaces', async (c) => {
+export function registerCloudflareKvRoutes(router: CloudflareAccountRouter): void {
+  router.handle('teams.cloudflareAccounts.kv.namespaces.list', async (c) => {
     const namespaces = await listKvNamespaces(await accountHandleFor(c))
 
     return c.json({ namespaces })
   })
 
-  accountScoped.post(
-    '/kv/namespaces',
+  router.handle(
+    'teams.cloudflareAccounts.kv.namespaces.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', kvNamespaceSchema),
     async (c) => {
@@ -54,8 +51,8 @@ export function registerCloudflareKvRoutes(
     },
   )
 
-  accountScoped.put(
-    '/kv/namespaces/:namespaceId',
+  router.handle(
+    'teams.cloudflareAccounts.kv.namespaces.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', kvNamespaceSchema),
     async (c) => {
@@ -67,8 +64,8 @@ export function registerCloudflareKvRoutes(
     },
   )
 
-  accountScoped.delete(
-    '/kv/namespaces/:namespaceId',
+  router.handle(
+    'teams.cloudflareAccounts.kv.namespaces.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const namespaceId = parseCloudflareIdParam(c.req.param('namespaceId'), 'namespaceId')
@@ -79,7 +76,7 @@ export function registerCloudflareKvRoutes(
     },
   )
 
-  accountScoped.get('/kv/namespaces/:namespaceId/keys', async (c) => {
+  router.handle('teams.cloudflareAccounts.kv.namespaces.keys.list', async (c) => {
     const namespaceId = parseCloudflareIdParam(c.req.param('namespaceId'), 'namespaceId')
     const page = await listKvKeys(await accountHandleFor(c), namespaceId, {
       prefix: c.req.query('prefix'),
@@ -89,7 +86,7 @@ export function registerCloudflareKvRoutes(
     return c.json(page)
   })
 
-  accountScoped.get('/kv/namespaces/:namespaceId/values', async (c) => {
+  router.handle('teams.cloudflareAccounts.kv.namespaces.values.list', async (c) => {
     const namespaceId = parseCloudflareIdParam(c.req.param('namespaceId'), 'namespaceId')
     const key = requireQueryKey(c)
     const value = await readKvValue(await accountHandleFor(c), namespaceId, key)
@@ -97,8 +94,8 @@ export function registerCloudflareKvRoutes(
     return c.json(value)
   })
 
-  accountScoped.put(
-    '/kv/namespaces/:namespaceId/values',
+  router.handle(
+    'teams.cloudflareAccounts.kv.namespaces.values.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', kvWriteSchema),
     async (c) => {
@@ -111,8 +108,8 @@ export function registerCloudflareKvRoutes(
     },
   )
 
-  accountScoped.delete(
-    '/kv/namespaces/:namespaceId/values',
+  router.handle(
+    'teams.cloudflareAccounts.kv.namespaces.values.delete',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       const namespaceId = parseCloudflareIdParam(c.req.param('namespaceId'), 'namespaceId')
