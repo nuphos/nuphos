@@ -15,7 +15,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -290,7 +290,16 @@ export const PROVIDERS = {
     // Its credential store (agent.db), settings and sessions, under the OS home. Oh My Pi also
     // reads Pi's PI_CODING_AGENT_DIR, which a computer set up for Pi may have, so its agent
     // directory is pinned to its own one there.
-    home: (runtimeHome) => ({ PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent') }),
+    // omp-config.yml comes last, over the user's own settings and any files the env names.
+    home: (runtimeHome, _sessionHome, runtimeEnv) => ({
+      PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent'),
+      PI_CONFIG_FILES: [
+        runtimeEnv.PI_CONFIG_FILES,
+        fileURLToPath(new URL('./omp-config.yml', import.meta.url)),
+      ]
+        .filter(Boolean)
+        .join(delimiter),
+    }),
     shared: ['.omp'],
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
