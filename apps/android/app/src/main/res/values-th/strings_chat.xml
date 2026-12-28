@@ -224,4 +224,6 @@
     <string name="chat_link_unopenable">เปิดลิงก์ไม่ได้</string>
     <string name="chat_guest_chats">แชตของเพื่อนร่วมทีม</string>
     <string name="chat_guest_unknown_sender">ไม่ทราบ</string>
+    <string name="chat_bot_edit_photo">รูปภาพ</string>
+    <string name="chat_bot_edit_photo_failed">ไม่สามารถอัปเดตรูปภาพได้</string>
 </resources>
