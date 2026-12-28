@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { OWNER_LOGIN_PROVIDERS } from '../../../electron/main/local-runtime/owner-login.ts'
+
 import {
   agentDisplayName,
   agentName,
@@ -323,7 +325,7 @@ test('each Claude Code, Codex or OpenCode on this computer, an added one too, ha
   assert.equal(ownCliProvider(teamAgent('external'), here), undefined)
 })
 
-test("New runtime offers this computer's own sign-in only for a linked CLI that no agent uses (#6501)", () => {
+test("New runtime offers this computer's own sign-in for every linked CLI that no agent uses (#6501)", () => {
   const cli = { installed: true, path: '/bin/x', loggedIn: true } as const
   const agent = (state: Partial<LocalAgentState>): LocalAgentState => ({
     available: true,
@@ -332,19 +334,24 @@ test("New runtime offers this computer's own sign-in only for a linked CLI that 
     cli,
     ...state,
   })
+  const linked = OWNER_LOGIN_PROVIDERS.filter((provider) => provider !== 'cursor')
   const state = {
     agents: {
       'claude-code': agent({}),
       codex: agent({ adopted: true }),
-      grok: agent({}),
+      antigravity: agent({}),
       cursor: agent({ cli: { ...cli, loggedIn: false } }),
+      ...Object.fromEntries(linked.map((provider) => [provider, agent({})])),
     },
   } as unknown as LocalRuntimeState
 
   assert.equal(ownSignIn(state, 'claude-code'), true)
-  // Already linked, or another provider's login, which is never copied.
+  // The host links these terminals' logins too, so an agent added again can take them.
+  for (const provider of linked) assert.equal(ownSignIn(state, provider), true, provider)
+  // Already listed, signed out in the terminal, or a login the host does not link.
   assert.equal(ownSignIn(state, 'codex'), false)
-  assert.equal(ownSignIn(state, 'grok'), false)
+  assert.equal(ownSignIn(state, 'cursor'), false)
+  assert.equal(ownSignIn(state, 'antigravity'), false)
   assert.equal(
     ownSignIn(
       {
