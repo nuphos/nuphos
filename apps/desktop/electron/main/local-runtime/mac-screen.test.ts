@@ -208,6 +208,20 @@ test('the host starts once, and opening waits until it listens', async () => {
   stopHost()
 })
 
+test('two viewers that open the screen together share one start', async (t) => {
+  t.after(stopHost)
+  const pool = newPool()
+  const host = fakeHost(
+    `sleep 0.5; exec "${process.execPath}" -e "require('node:net').createServer().listen(process.argv[1])" "$1"`,
+  )
+  const start = () => startHost(pool, host)
+
+  assert.deepEqual(
+    await Promise.all([openMacScreen(pool, 's1', start), openMacScreen(pool, 's2', start)]),
+    [0, 0],
+  )
+})
+
 test('every conversation opens the one screen, each until nobody watches through it', async () => {
   const pool = newPool()
 

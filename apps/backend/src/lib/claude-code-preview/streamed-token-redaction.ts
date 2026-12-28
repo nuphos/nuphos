@@ -1,6 +1,7 @@
 import { endsSealed, isEnvelope } from '@/lib/identity/encryption'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
+import { failClosed } from './fail-closed-text'
 import { previewTextMetadata } from './preview-text-metadata'
 import {
   afterLastToken,
@@ -9,10 +10,11 @@ import {
   redactLastTokens,
   redactSignedTokens,
 } from './signed-token-redaction'
-import { streamedKeyShapes } from './streamed-key-shapes'
+import { streamedKeyShapes } from './streamed-keys'
 import { createTerminalOutputRedactor } from './terminal-output'
 import { commonPrefix, textOwners } from './text-owners'
 
+import type { TextStream } from './fail-closed-text'
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
 import type { TerminalOutputRedactor } from './terminal-output'
@@ -73,6 +75,8 @@ function heldBack(emit: EmitText) {
   let run = ''
   // Whether `sent` is a token that a finished turn or a replaced run cut off, and nothing else.
   let cutOff = false
+  // Whether that token already has its marker, in the same message.
+  let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
   let messageId: string | undefined
@@ -80,11 +84,15 @@ function heldBack(emit: EmitText) {
   const carry = (text: string) => {
     sent = cutOffToken(text)
     cutOff = sent !== ''
+    marked = false
     sentAfter = 0
   }
   // Another update or message came: a run ends there, and only a token cut off in it goes on.
   const boundary = () => {
-    if (run) carry(afterLastToken(run))
+    if (run) {
+      carry(afterLastToken(run))
+      marked = true
+    }
     run = ''
   }
   /** What follows the replaced run in `piece`. */
@@ -101,7 +109,10 @@ function heldBack(emit: EmitText) {
   return {
     boundary,
     push(piece: string, metadata?: PreviewTextMetadata) {
-      if (metadata?.messageId !== messageId) boundary()
+      if (metadata?.messageId !== messageId) {
+        boundary()
+        marked = false
+      }
       messageId = metadata?.messageId
       const text = run ? afterRun(piece) : piece
 
@@ -121,8 +132,10 @@ function heldBack(emit: EmitText) {
       }
       const raw = sent + held + text
       const all = redactSignedTokens(raw)
+      // The rest of a token that has its marker gets no second one.
+      const goesOn = marked && cutOff && sentAfter === 0 && all.startsWith(MARKER)
       // Shorter than `sent` when a token that began in it was just replaced.
-      const context = commonPrefix(sent, all)
+      const context = goesOn ? MARKER : commonPrefix(sent, all)
       const fresh = all.slice(context.length)
 
       if (all !== raw) {
@@ -133,7 +146,7 @@ function heldBack(emit: EmitText) {
       const cut = run ? fresh.length : Math.max(0, pendingTokenStart(all) - context.length)
 
       held = fresh.slice(cut)
-      if (cut > 0) {
+      if (cut > 0 || goesOn) {
         owners.consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
         cutOff = false
@@ -151,28 +164,31 @@ function heldBack(emit: EmitText) {
       else carry(raw)
       held = ''
       boundary()
+      marked = false
     },
   }
 }
 
 /** Signed tokens first, so each keeps its own marker, then every other known key shape. */
-function withoutKeys(emit: EmitText) {
+const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
+
+function checkedForKeys(emit: EmitText): TextStream {
   const shapes = streamedKeyShapes(emit)
   const signed = heldBack((text, metadata) => {
     shapes.push(text, metadata)
   })
 
   return {
-    push: (text: string, metadata?: PreviewTextMetadata) => {
+    push: (text, metadata) => {
       signed.push(text, metadata)
     },
     boundary: () => {
       signed.boundary()
       shapes.boundary()
     },
-    flush: () => {
+    flush: (goesOn) => {
       signed.flush()
-      shapes.flush()
+      shapes.flush(goesOn)
     },
   }
 }
@@ -237,13 +253,13 @@ export function redactStreamedUpdates(
       if (update.kind === 'text') {
         thought.boundary()
         if (sealed() && isEnvelope(update.text)) {
-          text.flush()
+          text.flush(true)
           handler(update)
         } else text.push(update.text, previewTextMetadata(update))
       } else if (update.kind === 'agent' && update.update.kind === 'thought') {
         text.boundary()
         if (sealed() && isEnvelope(update.update.text)) {
-          thought.flush()
+          thought.flush(true)
           handler(update)
         } else thought.push(update.update.text)
       } else if (update.kind === 'agent' && update.update.kind === 'tool') {
@@ -251,24 +267,21 @@ export function redactStreamedUpdates(
         thought.boundary()
         const { terminalOutput, ...rest } = update.update
         const finished = rest.status === 'completed' || rest.status === 'failed'
+        // Before the rest is checked: that may throw, and the next piece is read as going on from this one.
+        const safe =
+          terminalOutput && !finished
+            ? terminals.redact(rest.toolCallId, terminalOutput)
+            : undefined
         const redactedTool = redactTokenShapesIn(rest, sealed())
 
-        if (finished) {
-          terminals.finish(rest.toolCallId)
-          handler({ kind: 'agent', update: redactedTool })
-        } else if (!allowPlaintextTerminal()) {
-          if (terminalOutput) terminals.redact(rest.toolCallId, terminalOutput)
-          handler({ kind: 'agent', update: redactedTool })
-        } else if (terminalOutput) {
-          const safe = terminals.redact(rest.toolCallId, terminalOutput)
-
-          handler({
-            kind: 'agent',
-            update: safe ? { ...redactedTool, terminalOutput: safe } : redactedTool,
-          })
-        } else {
-          handler({ kind: 'agent', update: redactedTool })
-        }
+        if (finished) terminals.finish(rest.toolCallId)
+        handler({
+          kind: 'agent',
+          update:
+            safe && allowPlaintextTerminal()
+              ? { ...redactedTool, terminalOutput: safe }
+              : redactedTool,
+        })
       } else {
         if (turnEnds(update)) flush()
         text.boundary()

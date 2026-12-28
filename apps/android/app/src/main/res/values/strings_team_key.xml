@@ -1,0 +1,34 @@
+<resources>
+    <!-- A team's key: this phone's access to it, and approving the devices that asked. -->
+    <string name="team_key_title">Team key</string>
+    <string name="team_key_load_failed">Couldn’t load the team key.</string>
+    <string name="team_key_none">This team has no team key yet.</string>
+    <string name="team_key_none_admin">Create it in Nuphos on a computer in your vault.</string>
+    <string name="team_key_none_member">A team administrator creates it. You can then request access.</string>
+    <string name="team_key_phone_without">This phone doesn’t have the team key.</string>
+    <string name="team_key_needs_vault">It must be in your vault first. Set it up there and approve it from a device you already use.</string>
+    <string name="team_key_can_request">Request access, then ask a team administrator to approve this phone.</string>
+    <string name="team_key_phone_waiting">This phone waits for the team key.</string>
+    <string name="team_key_compare">Ask a team administrator to approve it and to check that they see this same fingerprint:</string>
+    <string name="team_key_phone_holds">This phone holds the team key.</string>
+    <string name="team_key_incomplete">This phone was approved but can’t open the team key. Remove it, then request access again.</string>
+    <string name="team_key_not_encryption">Setting up the team key does not turn on end-to-end encryption.</string>
+    <string name="team_key_rotate">The team key needs a new version.</string>
+    <string name="team_key_rotate_body">Rotate it in Nuphos on a computer that holds the team key.</string>
+    <string name="team_key_requests">Access requests</string>
+    <string name="team_key_requests_note">Only a team administrator can approve, on a device that holds the team key. Nuphos never receives the key in readable form.</string>
+    <string name="team_key_holders">Devices with the team key</string>
+    <string name="team_key_request">Request access</string>
+    <string name="team_key_cancel_request">Cancel request</string>
+    <string name="team_key_decline">Decline</string>
+    <string name="team_key_approve">Approve…</string>
+    <string name="team_key_approve_body">Check that it shows this same fingerprint. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.\n\n%1$s</string>
+    <string name="team_key_compared">I compared it on %1$s and it matches.</string>
+    <string name="team_key_approve_permanent">You can’t undo what a device has already read. Removing it later stops future access only.</string>
+    <string name="team_key_open_vault">Open Vault</string>
+    <string name="team_key_this_phone">This phone</string>
+    <string name="team_key_computer">Computer</string>
+    <string name="team_key_unknown_member">Unknown member</string>
+    <string name="team_key_request_changed">That request changed after you opened it. Nothing was approved.</string>
+    <string name="team_key_limit">The team key has reached its limit of devices. Remove one first.</string>
+</resources>
