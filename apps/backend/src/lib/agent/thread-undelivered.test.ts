@@ -239,35 +239,47 @@ test('a started turn that hits a usage limit reports incomplete execution once',
 
 // Every caller of startConversationTurn logs what its run rejects with; only a person can
 // sign in again, so that is not an error to page on.
-test('a turn whose sign-in the provider refused is logged as a warning', async () => {
-  const refused = new OpenAbRpcError('Internal Error', -32603, {
-    code: -32603,
-    message: 'Internal error: Failed to authenticate. API Error: 401',
+for (const [name, refused] of [
+  [
+    'whose sign-in the provider refused',
+    new OpenAbRpcError('Internal Error', -32603, {
+      code: -32603,
+      message: 'Internal error: Failed to authenticate. API Error: 401',
+    }),
+  ],
+  [
+    'whose runtime is signed out',
+    new AppError(409, 'runtime_login_required', 'Sign in to Claude Code on the computer.'),
+  ],
+] as const) {
+  test(`a turn ${name} is logged as a warning`, async () => {
+    const warned = spyOn(console, 'warn').mockImplementation(() => {})
+    const errored = spyOn(console, 'error').mockImplementation(() => {})
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+      runAgentForTrigger: async (args) => {
+        if (args.sessionId === 'target') throw refused
+
+        return { status: 'completed' }
+      },
+    })
+
+    const { run } = await startThreadTurn(data)
+
+    await expect(run).rejects.toBe(refused)
+    await settle()
+    const events = (calls: unknown[][]) =>
+      calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes('agent.thread.turn_failed'))
+
+    expect(events(errored.mock.calls)).toHaveLength(0)
+    expect(events(warned.mock.calls)).toHaveLength(1)
+    warned.mockRestore()
+    errored.mockRestore()
   })
-  const warned = spyOn(console, 'warn').mockImplementation(() => {})
-  const errored = spyOn(console, 'error').mockImplementation(() => {})
-
-  installTurnRunner({
-    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
-    runAgentForTrigger: async (args) => {
-      if (args.sessionId === 'target') throw refused
-
-      return { status: 'completed' }
-    },
-  })
-
-  const { run } = await startThreadTurn(data)
-
-  await expect(run).rejects.toBe(refused)
-  await settle()
-  const events = (calls: unknown[][]) =>
-    calls.map(([line]) => String(line)).filter((line) => line.includes('agent.thread.turn_failed'))
-
-  expect(events(errored.mock.calls)).toHaveLength(0)
-  expect(events(warned.mock.calls)).toHaveLength(1)
-  warned.mockRestore()
-  errored.mockRestore()
-})
+}
 
 test('a queued message whose turn fails tells its sender', async () => {
   installTurnRunner({
