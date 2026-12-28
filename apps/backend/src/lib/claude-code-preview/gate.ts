@@ -2,6 +2,8 @@
 // gate: the team's selected agent runtime plus the computer it resolves to decide
 // where a turn runs.
 export type ClaudeCodePreviewConfig = {
+  /** Tokens of context a Claude Code session compacts within. */
+  autoCompactWindow: number
   developmentControlKey?: string
   codexDevelopmentControlKey?: string
   codexDevelopmentRuntimeEndpoint?: { url: string; authKey: string }

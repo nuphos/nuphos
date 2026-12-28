@@ -47,7 +47,7 @@ agent.post('/chat', async (c) => {
   const conversationForResume = await resolveChatConversation(body, userId, teamId)
   const runOwnerUserId = conversationForResume?.userId ?? userId
   const fromAgent = isAgentCredential(c.get('cliToken'))
-  const counted = () => captureHumanChatTurn(c, body, teamId)
+  const counted = () => captureHumanChatTurn(c, body, teamId, conversationForResume)
 
   if (fromAgent) delete body.decisionReplyTo // Only its person's message closes a card.
   if (runOwnerUserId === userId && shouldInitializePermissionMode(body, conversationForResume)) {

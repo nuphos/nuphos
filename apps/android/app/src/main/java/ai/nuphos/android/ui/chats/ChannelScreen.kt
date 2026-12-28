@@ -319,7 +319,8 @@ fun ChannelScreen(
             access = {
                 BotAccessCard(shown)
             },
-            canManage = shown.canManage)
+            canManage = shown.canManage,
+            listsGuestChats = ownsShown)
     }
     val editing = editingBot
     val pickableFaces by produceState<Set<String>?>(null, editing?.sessionId) { if (editing != null) value = store.pickableFaces() }
@@ -758,19 +759,15 @@ private fun BotRuntimeCard(
 
 /**
  * Mirrors iOS `QuotaLine`: a 44dp capacity bar beside `"62% left · resets in 2h 10m"` (or
- * `"Limit reached"`), tinted with semantic `IosColor.link` / `LocalAttention` (>=80%) /
- * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired. Antigravity's names the
- * model family first, and wraps onto as many lines as it needs.
+ * `"Limit reached"` at 100%), in `IosColor.link` until `usageTint` turns it to warning (>=80%) or danger
+ * (>=95%), or `"Sign in required"` when credentials expired. Antigravity's names the model family first, and
+ * wraps onto as many lines as it needs.
  */
 @Composable
 private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
     val window = quota.tightest
     if (window != null) {
-        val statusTint = when {
-            window.usedPercent >= 100.0 -> IosColor.destructive
-            window.usedPercent >= 80.0 -> LocalAttention.current
-            else -> null
-        }
+        val statusTint = ai.nuphos.android.ui.agent.usageTint(window.usedPercent)
         Row(
             Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
             horizontalArrangement = Arrangement.spacedBy(QUOTA_BAR_GAP),

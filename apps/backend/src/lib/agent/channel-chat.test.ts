@@ -258,10 +258,16 @@ afterEach(async () => {
 
 const signedOut = () =>
   new AppError(409, 'runtime_login_required', 'Sign in to DeepSeek Harness first.')
-// What only the runtime's owner can fix.
-const OWNERS_TO_FIX = [
+const expiredSignIn = () =>
+  new OpenAbRpcError('Internal Error', -32603, {
+    code: -32603,
+    message: 'Internal error: Failed to authenticate. API Error: 401',
+  })
+// What only a person can fix, by signing in or restoring the runtime.
+const PERSONS_TO_FIX = [
   ['gone', runtimeGone],
   ['signed out', signedOut],
+  ['refused its sign-in by the provider', expiredSignIn],
 ] as const
 
 describe('waking a channel’s agents', () => {
@@ -499,6 +505,18 @@ describe('waking a channel’s agents', () => {
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
     ).toHaveLength(3)
     await wakeAfterTurn('agent-a')
+    expect(wokenSessions()).toEqual(['agent-b'])
+  })
+
+  test('a Task’s post in its Bot’s name wakes the others when the Task’s turn ends (#7440)', async () => {
+    await agentConversations().updateOne({ sessionId: 'agent-a' }, { $set: { avatar: '07-ada' } })
+    await seed('task', { userId: 'agent-a-owner', parentSessionId: 'agent-a' })
+    const bot = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+    await postAsAgent('channel', bot, 'Please review.', [], undefined, undefined, 'task')
+    expect(wokenSessions()).toEqual([])
+    await wakeAfterTurn('task')
+
     expect(wokenSessions()).toEqual(['agent-b'])
   })
 
@@ -1047,7 +1065,7 @@ describe('a person posting while an agent’s turn runs', () => {
     }
   })
 
-  test.each(OWNERS_TO_FIX)(
+  test.each(PERSONS_TO_FIX)(
     'a queued wake whose runtime is %s by then only warns',
     async (_, refusal) => {
       await agentConversations().updateOne(
@@ -1128,6 +1146,23 @@ describe('reading a channel', () => {
 
     expect(message!.renderedText).toContain(sealed)
     expect(message!.metadata.channelPost).toBeUndefined()
+  })
+
+  test('a sealed post, and a quote of one, name the chat that opens them for an agent', async () => {
+    const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+    await say(sealed)
+    await say('plain words')
+    await say(`mine ${sealed}`, { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+    const named = `sealed-for:${(await channel()).sessionId}:${sealed}`
+
+    expect(messages.map(({ text }) => text.split('\n')[1])).toEqual([
+      named,
+      'plain words',
+      `mine ${named}`,
+    ])
+    expect(messages[2]!.replyTo).toContain(`Owner: ${named}`)
   })
 
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
@@ -1307,8 +1342,8 @@ describe('reading a channel', () => {
     )
   })
 
-  test.each(OWNERS_TO_FIX)(
-    'a wake for a %s runtime only warns, and is retried later',
+  test.each(PERSONS_TO_FIX)(
+    'a wake for a runtime that is %s only warns, and is retried later',
     async (_, refusal) => {
       await agentConversations().updateOne(
         { sessionId: 'channel' },

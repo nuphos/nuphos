@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { Hono } from 'hono'
 
-import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { withBotImportAdmission } from '@/lib/agent/bot-import/admission'
 import { applyImportBatch, assertImportSelection } from '@/lib/agent/bot-import/batch'
 import { BUNDLE_LIMITS } from '@/lib/agent/bot-import/manifest'
@@ -168,10 +167,7 @@ botImportRoutes.post('/bot-imports/:batchId/apply', (c) =>
         enableSchedules: parsed.data.enableSchedules,
       })
       const archive = await readStagedBotBundle(claimed.batch)
-      // A task or agent token is refused before this (`cli-token-access`); were one let
-      // through, its Bots would still start without Full Access.
-      const mode = fullAccessFrom(c.get('principal'))
-      const operations = importOperations(claimed.batch, archive, claimed.save, mode)
+      const operations = importOperations(claimed.batch, archive, claimed.save)
 
       await applyImportBatch(claimed.batch, owner, parsed.data, operations)
 

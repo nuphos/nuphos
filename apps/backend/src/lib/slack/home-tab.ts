@@ -79,9 +79,9 @@ export async function listAccessibleTeamCredentials(
   )
   add(
     'Zeabur',
-    (doc.zeaburProviders ?? []).map(
-      (b) => b.identities.map((identity) => identity.name).join(', ') || 'Zeabur account',
-    ),
+    (doc.zeaburProviders ?? [])
+      .filter((b) => can(b.access))
+      .map((b) => b.identities.map((identity) => identity.name).join(', ') || 'Zeabur account'),
   )
 
   return groups

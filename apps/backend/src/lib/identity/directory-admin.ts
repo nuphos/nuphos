@@ -220,7 +220,10 @@ function byLastActiveThenCreated(
 export type DeleteTeamForAdminResult = 'deleted' | 'team_not_found'
 
 /** Admin override: soft-delete any team without the owner check. */
-export async function deleteTeamForAdmin(teamId: string): Promise<DeleteTeamForAdminResult> {
+export async function deleteTeamForAdmin(
+  teamId: string,
+  beforeDelete?: (teamId: string) => Promise<void>,
+): Promise<DeleteTeamForAdminResult> {
   if (!MongoObjectId.isValid(teamId)) return 'team_not_found'
   const teamObjectId = new MongoObjectId(teamId)
   const team = await teams().findOne({
@@ -229,6 +232,7 @@ export async function deleteTeamForAdmin(teamId: string): Promise<DeleteTeamForA
   })
 
   if (!team) return 'team_not_found'
+  await beforeDelete?.(teamId)
   const result = await teams().updateOne(
     { _id: teamObjectId, deletedAt: { $exists: false } },
     { $set: { deletedAt: new Date(), updatedAt: new Date() } },

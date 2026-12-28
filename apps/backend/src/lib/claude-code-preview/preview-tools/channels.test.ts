@@ -670,6 +670,24 @@ test('a turn that cannot take a membership notice is not logged as an error', as
   }
 })
 
+test('a Bot with no runtime session yet is not logged as an error', async () => {
+  // Its turn is running, but has not attached a runtime to the conversation.
+  await seed('alice-public', { userId: 'alice' })
+  const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+
+  try {
+    await steerMembershipNotice(
+      'alice-public',
+      'team',
+      { sessionId: CHANNEL, external: undefined },
+      true,
+    )
+    expect(logged).not.toHaveBeenCalled()
+  } finally {
+    logged.mockRestore()
+  }
+})
+
 test('channel_invite tells a running Bot it joined, and no one already there', async () => {
   await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
   const { steers } = await steered(() =>
