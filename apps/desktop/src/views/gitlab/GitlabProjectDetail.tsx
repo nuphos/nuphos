@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Table } from '../../components/Table'
 import { t } from '../../i18n'
 import { useResetOnKey } from '../useResetOnKey'
@@ -53,7 +53,7 @@ export function ProjectDetail({
       })
       .catch((e: unknown) => {
         if (req !== mrsReqRef.current) return
-        setMrsError(String(e instanceof Error ? e.message : e))
+        setMrsError(parseAtlasError(e).message)
       })
   }, [teamId, binding.id, project.id, mrState])
 
@@ -68,7 +68,7 @@ export function ProjectDetail({
       })
       .catch((e: unknown) => {
         if (req !== pipelinesReqRef.current) return
-        setPipelinesError(String(e instanceof Error ? e.message : e))
+        setPipelinesError(parseAtlasError(e).message)
       })
   }, [teamId, binding.id, project.id])
 
