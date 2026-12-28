@@ -297,15 +297,6 @@ fn classify_hung(
 /// `session/cancel` would otherwise work on, with whatever it started, until its turn ends.
 const STOP_GRACE_SECS: u64 = 30;
 
-/// True when Stop came after the turn began and the turn is still going once the grace is over.
-/// `turn_age` is the time since the last client prompt, which a later turn resets.
-fn stop_ignored(stopped: Option<std::time::Instant>, turn_age: std::time::Duration) -> bool {
-    stopped.is_some_and(|at| {
-        let since = at.elapsed();
-        since > std::time::Duration::from_secs(STOP_GRACE_SECS) && since < turn_age
-    })
-}
-
 /// Emit the force-evict warning with **both** ids redacted.
 ///
 /// `key` is a pool key `<platform>:<channel_id>` (`acp_<uuid>`) and `session_id` is `sess_<uuid>`;
@@ -511,16 +502,23 @@ fn load_error_text(err: &JsonRpcError) -> String {
     text
 }
 
-/// Escalating kill for a hung agent's process group: wait 10s after the
+/// How long an agent gets to act on a `session/cancel` before its group is signalled.
+const KILL_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Escalating kill for a hung agent's process group: wait `grace` for the
 /// session/cancel attempt, SIGTERM, wait 2s, SIGKILL. Mirrors
 /// `AcpConnection::kill_process_group`, which cannot run here because the
-/// hung task never drops its connection Arc. `still_needed` is checked after the first wait: a
+/// hung task never drops its connection Arc. `still_needed` is checked after `grace`: a
 /// connection dropped meanwhile has already killed and reaped its group, whose pgid may be reused.
-async fn kill_pgid_after_grace(pgid: Option<i32>, still_needed: impl Fn() -> bool) {
+async fn kill_pgid_after_grace(
+    pgid: Option<i32>,
+    grace: std::time::Duration,
+    still_needed: impl Fn() -> bool,
+) {
     let Some(pgid) = pgid.filter(|p| *p > 0) else {
         return;
     };
-    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    tokio::time::sleep(grace).await;
     if !still_needed() {
         return;
     }
@@ -1787,7 +1785,7 @@ impl SessionPool {
 
     /// Cancel the current in-flight operation for a session.
     /// Uses pre-stored cancel handles to avoid locking the connection (which is held during streaming).
-    pub async fn cancel_session(&self, thread_id: &str) -> Result<()> {
+    pub async fn cancel_session(self: &Arc<Self>, thread_id: &str) -> Result<()> {
         let (stdin, session_id) = {
             let mut state = self.state.write().await;
             let now = std::time::Instant::now();
@@ -1797,6 +1795,8 @@ impl SessionPool {
                 let turn_began = now.checked_sub(age).unwrap_or(now);
                 if state.stop_began.get(thread_id).is_none_or(|at| *at < turn_began) {
                     state.stop_began.insert(thread_id.to_string(), now);
+                    let (pool, key) = (Arc::clone(self), thread_id.to_string());
+                    tokio::spawn(async move { pool.end_if_stop_ignored(&key, now).await });
                 }
             }
             if let Some(activity) = state.activity.get(thread_id) {
@@ -1817,6 +1817,52 @@ impl SessionPool {
         };
         tracing::info!(session_id = %crate::redact::redact_session_ids(&session_id), "sending session/cancel");
         send_session_cancel(&stdin, &session_id).await
+    }
+
+    /// Ends the agent of a turn still going `STOP_GRACE_SECS` after its first Stop: one that
+    /// ignores `session/cancel` would otherwise work on, with whatever it started.
+    async fn end_if_stop_ignored(&self, key: &str, stop: std::time::Instant) {
+        tokio::time::sleep(std::time::Duration::from_secs(STOP_GRACE_SECS)).await;
+        let mut state = self.state.write().await;
+        // `age` is the time since the last client prompt: a later turn is not the stopped one.
+        let Some(age) = state
+            .activity
+            .get(key)
+            .filter(|activity| activity.in_flight() && activity.age() > stop.elapsed())
+            .map(|activity| activity.age())
+        else {
+            return;
+        };
+        let Some(conn) = state.active.get(key).cloned() else {
+            return;
+        };
+        // A connection nobody holds has no turn left to end.
+        if state.stop_began.get(key) != Some(&stop) || conn.try_lock().is_ok() {
+            return;
+        }
+        let session_id = state.cancel_handles.get(key).map(|(_, sid)| sid.clone());
+        warn_force_evicting_hung(
+            key,
+            session_id.as_deref(),
+            age.as_secs(),
+            STOP_GRACE_SECS,
+            "stop ignored",
+        );
+        let pgid = state.pgids.get(key).copied();
+        apply_hung_eviction(&mut state, key, &conn);
+        revoke_facade_token_for_key(&mut state, key, self.session_registrar.as_ref());
+        let mapping = self.snapshot_mapping(&state.persisted);
+        let meta = self.snapshot_meta(&state.session_workdirs);
+        drop(state);
+        self.save_mapping(mapping).await;
+        self.save_meta(meta).await;
+        let still_open = Arc::downgrade(&conn);
+        drop(conn);
+        // The cancel went out with the Stop, so there is nothing left to wait for.
+        kill_pgid_after_grace(pgid, std::time::Duration::ZERO, move || {
+            still_open.strong_count() > 0
+        })
+        .await;
     }
 
     /// Whether Stop was asked for this thread at or after `since`. A turn that has
@@ -1856,7 +1902,9 @@ impl SessionPool {
         // goes ahead if the connection is still held when the grace is over.
         if let Some(conn) = removed.map(|conn| Arc::downgrade(&conn)) {
             let pgid = state.pgids.get(thread_id).copied();
-            tokio::spawn(kill_pgid_after_grace(pgid, move || conn.strong_count() > 0));
+            tokio::spawn(kill_pgid_after_grace(pgid, KILL_GRACE, move || {
+                conn.strong_count() > 0
+            }));
         }
         // Everything else a reset clears is exactly what hung eviction clears, including the rule
         // that the creating gate survives. Call the one implementation rather than keeping a second
@@ -1941,7 +1989,7 @@ impl SessionPool {
         let hung_threshold = std::time::Duration::from_secs(self.hung_threshold_secs);
         let relay_grace = std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS);
 
-        let (snapshot, activity_map, cancel_map, pgid_map, stopped_map) = {
+        let (snapshot, activity_map, cancel_map, pgid_map) = {
             let state = self.state.read().await;
             let snapshot: ActiveSnapshot = state
                 .active
@@ -1953,7 +2001,6 @@ impl SessionPool {
                 state.activity.clone(),
                 state.cancel_handles.clone(),
                 state.pgids.clone(),
-                state.stop_began.clone(),
             )
         };
 
@@ -1965,22 +2012,19 @@ impl SessionPool {
             let conn_handle = Arc::clone(&conn);
             let Ok(conn) = conn.try_lock() else {
                 if let Some(activity) = activity_map.get(&key) {
-                    let hung_turn = classify_hung(
+                    if classify_hung(
                         activity.in_flight(),
                         activity.age(),
                         hung_threshold,
                         activity.prompt_permission_wait_age(),
-                    );
-                    let stop_ignored = activity.in_flight()
-                        && stop_ignored(stopped_map.get(&key).copied(), activity.age());
-                    if hung_turn || stop_ignored {
+                    ) {
                         let session_id = cancel_map.get(&key).map(|(_, sid)| sid.clone());
                         warn_force_evicting_hung(
                             &key,
                             session_id.as_deref(),
                             activity.age().as_secs(),
                             self.hung_threshold_secs,
-                            if hung_turn { "hung" } else { "stop ignored" },
+                            "hung",
                         );
                         // Best-effort session/cancel via the lock-free stdin
                         // handle, detached so a wedged stdin can never block
@@ -2013,7 +2057,10 @@ impl SessionPool {
                                 )
                                 .await;
                             }
-                            kill_pgid_after_grace(pgid, move || still_open.strong_count() > 0).await;
+                            kill_pgid_after_grace(pgid, KILL_GRACE, move || {
+                                still_open.strong_count() > 0
+                            })
+                            .await;
                         });
                         hung.push((key, conn_handle));
                     }
@@ -2150,11 +2197,11 @@ mod tests {
             .spawn()
             .unwrap();
         let pgid = child.id() as i32;
-        kill_pgid_after_grace(Some(pgid), || false).await;
+        kill_pgid_after_grace(Some(pgid), super::KILL_GRACE, || false).await;
         // Real time: a killed child needs a moment to become waitable, and tokio's clock is paused.
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert!(child.try_wait().unwrap().is_none(), "the group was signalled");
-        kill_pgid_after_grace(Some(pgid), || true).await;
+        kill_pgid_after_grace(Some(pgid), super::KILL_GRACE, || true).await;
         assert_eq!(
             std::os::unix::process::ExitStatusExt::signal(&child.wait().unwrap()),
             Some(libc::SIGTERM),
@@ -2511,12 +2558,12 @@ mod tests {
     /// #2872: a Stop pressed while the session is still opening has no agent to reach yet.
     #[tokio::test]
     async fn a_stop_before_the_session_exists_is_remembered() {
-        let pool = super::SessionPool::new(
+        let pool = std::sync::Arc::new(super::SessionPool::new(
             crate::config::AgentConfig::default(),
             1,
             60,
             HashMap::new(),
-        );
+        ));
         let before = std::time::Instant::now();
 
         assert!(
