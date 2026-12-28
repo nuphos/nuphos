@@ -14,8 +14,7 @@ import { startStack } from './stack.ts'
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
 const SWEEP_MS = 5_000
-// This instabox never answers a Box's idle pause or install, which the SDK gives up on after
-// about a minute each; only then does the host start and join.
+// How long a new Box gets to start and join.
 const JOIN_WAIT_MS = 5 * 60_000
 const tunnels: WebSocket[] = []
 let failed = false

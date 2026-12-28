@@ -7,7 +7,16 @@ import { join, resolve } from 'node:path'
 import { assertLoopbackOnly, backendEnv } from './backend-env.ts'
 import { startDiscordStub } from './discord-stub.ts'
 import { startInstaboxStub } from './instabox-stub.ts'
-import { artifacts, freePorts, frozen, signInCode, spawn, stop, until } from './processes.ts'
+import {
+  artifacts,
+  freePorts,
+  frozen,
+  logPath,
+  signInCode,
+  spawn,
+  stop,
+  until,
+} from './processes.ts'
 import { rollBackend, startRedis } from './replicas.ts'
 import {
   agentOnline,
@@ -15,6 +24,7 @@ import {
   signedInAgent,
   startSecondComputer,
 } from './second-computer.ts'
+import { shortSweeps } from './short-sweeps.ts'
 import { startSlackStub } from './slack-stub.ts'
 import { startStorage } from './storage.ts'
 import { startWebhookReceiver } from './webhook-receiver.ts'
@@ -154,6 +164,7 @@ export async function startStack(
   writeFileSync(acpLog, '')
   // The newest CLI release is fixed: GitHub rate-limits its unauthenticated lookup.
   const stub = resolve(import.meta.dirname, 'cli-release-stub.ts')
+  const sweeps = shortSweeps(logPath('backend'))
   let restartEnv: Record<string, string> = {}
   const startBackend = (name = 'backend', port = backendPort, url = apiUrl) =>
     spawn(name, ['bun', 'run', '--preload', options.backendStub?.preload ?? stub, 'src/index.ts'], {
@@ -165,12 +176,13 @@ export async function startStack(
           ? { COMPUTER_DEFAULT_MONTHLY_HOURS: '50', COMPUTER_DEFAULT_VCPU_LIMIT: '2' }
           : {}),
         ...fakes,
-        ...options.backendStub?.env,
-        ...restartEnv,
+        ...sweeps.started(name, { ...options.backendStub?.env, ...restartEnv }),
       },
     })
-  const backendReady = () =>
-    until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
+  const backendReady = async () => {
+    await until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
+    await until('both sweep timers to be shortened', sweeps.shortened)
+  }
   const backends = [startBackend()]
 
   await backendReady()
