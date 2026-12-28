@@ -57,18 +57,6 @@ test('agent lifecycle events and errors send nothing to PostHog', () => {
   expect(sent).toEqual([])
 })
 
-test('a client breadcrumb sends nothing to PostHog', async () => {
-  const app = new Hono().route('/agent', agent)
-  const response = await app.request('/agent/chat/st1/report-failure', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId: 's1', phase: 'first_byte_timeout', level: 'info' }),
-  })
-
-  expect(response.status).toBeLessThan(300)
-  expect(sent).toEqual([])
-})
-
 // Installed clients keep sending this body, so the response they get must not change.
 test.each([undefined, 'info', 'warn'])(
   'a full client report at level %p succeeds',
@@ -82,7 +70,10 @@ test.each([undefined, 'info', 'warn'])(
         phase: 'auto_resume_exhausted',
         message: 'The connection was lost.',
         level,
-        detail: { pausedReason: 'network', autoResumeAttempts: 3, turnContinuations: 1 },
+        pausedReason: 'model-silence',
+        autoResumeAttempts: 3,
+        turnContinuations: 1,
+        detail: { reason: 'model-silence', stallTimeoutMs: 90_000, toolName: null },
       }),
     })
 
@@ -90,3 +81,15 @@ test.each([undefined, 'info', 'warn'])(
     expect(await response.json()).toEqual({ ok: true })
   },
 )
+
+test('a client breadcrumb sends nothing to PostHog', async () => {
+  const app = new Hono().route('/agent', agent)
+  const response = await app.request('/agent/chat/st1/report-failure', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', phase: 'first_byte_timeout', level: 'info' }),
+  })
+
+  expect(response.status).toBeLessThan(300)
+  expect(sent).toEqual([])
+})
