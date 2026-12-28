@@ -13,9 +13,10 @@ import { Readable } from 'node:stream'
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { openPost, openRuns, sealField } from './envelope.ts'
-import { parse, record } from './turn-frames.ts'
+import { parse } from './turn-frames.ts'
+import { record } from './turn-seal.ts'
 
-import type { Fields } from './turn-frames.ts'
+import type { Fields } from './turn-seal.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 

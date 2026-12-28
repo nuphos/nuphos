@@ -5,7 +5,7 @@
 
 import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/streamed-keys.ts'
 
-import { record } from './turn-frames.ts'
+import { record } from './turn-seal.ts'
 
 const COALESCE_MS = 100
 /** The runtime states and phases no more of a reply follows. */
