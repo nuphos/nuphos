@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [without-bound, with-bound]
+        part: [with-bound]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -57,74 +57,3 @@ jobs:
             ${{ runner.temp }}/shots/*.jsonl
             ${{ runner.temp }}/shots/*.txt
           retention-days: 3
-  cause:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - run: |
-          bun install --frozen-lockfile
-          (cd apps/backend && bun install --frozen-lockfile)
-          git fetch -q --depth=1 origin fd1890b4c6efbfb64fd6c43aee3a1261d7bc9111
-          git checkout -q FETCH_HEAD -- apps/backend/src/lib/claude-code-preview/bot-skills-stall.test.ts
-      - run: |
-          set +e
-          bun scripts/e2e/drop.ts
-          cd apps/backend; T=src/lib/claude-code-preview/bot-skills-stall.test.ts
-          bun test $T 2>&1 | grep -E '^\((pass|fail)|^ +[0-9]'; echo "FIRST VERSION ${PIPESTATUS[0]}"
-          sed -i 's/res\.destroy()/res.socket?.destroy()/' $T; grep -n 'destroy()' $T
-          bun test $T; echo "SOCKET CLOSED INSTEAD $?"
-  unit:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [checks, red]
-    name: unit ${{ matrix.part }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      D: src/lib/claude-code-preview
-      BASE: ea8541d42e168ece1f3146509c7322abe4b8d1d0
-    defaults:
-      run:
-        working-directory: apps/backend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - run: |
-          (cd ../.. && bun install --frozen-lockfile)
-          bun install --frozen-lockfile
-          git fetch -q --depth=1 origin "$BASE"
-      - if: matrix.part == 'checks'
-        run: |
-          set +e
-          F="$D/bot-skills-stall.test.ts $D/native-skills.ts $D/bot-skills-note.ts"
-          PATH="$PWD/node_modules/.bin:$PWD/../../node_modules/.bin:$PATH"
-          prettier --check $F; echo "PRETTIER $?"
-          eslint $F; echo "LINT $?"
-          bun test $D/bot-skills-stall.test.ts; echo "WITH8713 $?"
-          bun test $(grep -rlE 'skill-store|native-skills|bot-skills-note' src --include='*.test.ts' | grep -v mongo.test | sort) 2>&1 | tail -40; echo "RELATED ${PIPESTATUS[0]}"
-          bun run typecheck; echo "TSC $?"
-      - if: matrix.part == 'red'
-        run: |
-          set +e
-          T=$D/bot-skills-stall.test.ts
-          git checkout -q FETCH_HEAD -- $D/native-skills.ts $D/bot-skills-note.ts
-          bun test $T; echo "NOFIX with 8713 $?"
-          git checkout -q FETCH_HEAD -- src/lib/agent/skill-store src/lib/storage/s3-client.ts
-          bun test $T; echo "NOFIX without 8713 $?"
-          git checkout -q "$GITHUB_SHA" -- $D/native-skills.ts $D/bot-skills-note.ts
-          git diff --stat FETCH_HEAD -- src
-          bun test $T; echo "ALONE $?"
-          sed -i 's/^      const synced = syncScope(scope)$/&\n      void synced.then(() => undefined)/' $D/native-skills.ts
-          git diff $D/native-skills.ts
-          bun test $T -t unhandled; echo "MUTANT $?"

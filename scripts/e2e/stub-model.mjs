@@ -9,6 +9,10 @@ http.createServer((req, res) => {
   req.on('end', () => {
     let q = {}
     try { q = JSON.parse(b) } catch {}
+    if (req.url === '/refresh') {
+      appendFileSync(out + '.refresh', b + '\n')
+      return res.end()
+    }
     if (!req.url.startsWith('/v1/messages') || req.url.includes('count_tokens')) {
       const count = req.url.includes('count_tokens')
       res.writeHead(count ? 200 : 404, { 'content-type': 'application/json' })

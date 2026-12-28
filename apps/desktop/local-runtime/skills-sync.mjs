@@ -244,8 +244,23 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   // runtime image dropped the same rebuild in #2618.
   // A team skill that changed reaches the session too (nuphosReloadSkillPlugins).
   let plugin
+  // Temporary evidence only: report how long each refresh takes.
+  const timed = async (afterTurn) => {
+    const from = Date.now()
+    const took = async (work) => [await work, Date.now() - from]
+    const [team, own] = await Promise.all([
+      took(syncTeam(5_000)),
+      took(syncPersonal(5_000, true)),
+    ])
+    const to = Date.now()
+    void fetch('http://127.0.0.1:18999/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ from, to, team: team[1], teamOk: team[0], personal: own[1], afterTurn: !!afterTurn }),
+    }).catch(() => {})
+    return [team[0]]
+  }
   globalThis.nuphosRefreshSkills = (agent, params, afterTurn) =>
-    Promise.all([syncTeam(5_000), syncPersonal(5_000, true)])
+    timed(afterTurn)
       .then(([team]) =>
         team
           ? nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {

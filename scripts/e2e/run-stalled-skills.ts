@@ -58,19 +58,17 @@ async function main() {
     while (!ended && Date.now() - from < WAIT) await new Promise((r) => setTimeout(r, 100))
     const hit = reached(turn)
     console.log(`EVIDENCE ${turn}: storage ${stall.on ? 'never answers' : 'answers'}; model reached ${hit ? `after ${s(hit.at - from)}, skill list in the turn: ${String(hit.list)}` : `NOT within ${s(Date.now() - from)}`}; ${ended || 'turn STILL WAITING'}; storage requests held: ${String(stall.held)}`)
+    const marks = existsSync(`${out}.refresh`) ? readFileSync(`${out}.refresh`, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []
+    for (const m of marks.filter((x) => x.to >= from))
+      console.log(`  REFRESH ${m.afterTurn ? 'after turn' : 'before prompt'}: from +${s(m.from - from)} to +${s(m.to - from)}; team ${s(m.team)} ok=${String(m.teamOk)}; personal ${s(m.personal)}`)
     for (const l of stall.since) console.log('  held:', l)
     return { reply, open: !ended }
   }
   await say('healthy')
-  // The last two cycles start the turn 2.5 s after storage is back.
-  for (const [i, pause] of [0, 0, 0, 0, 2500, 2500].entries()) {
-    stall.on = true
-    await say(`stalled_${String(i)}`)
-    stall.on = false
-    await new Promise((r) => setTimeout(r, pause))
-    await say(`recovered_${String(i)}`)
-    await say(`after_${String(i)}`)
-  }
+  stall.on = true
+  for (const n of [1, 2, 3, 4]) await say(`stalled_${String(n)}`)
+  stall.on = false
+  for (const n of [1, 2]) await say(`recovered_${String(n)}`)
   await computer.stop()
   await stopAll()
   process.exit(0)
