@@ -3,11 +3,9 @@
  * only from 2.1.326 on. The bundled Claude Code always matches the SDK, but a
  * computer runs the Claude Code its owner installed (CLAUDE_CODE_EXECUTABLE).
  * Keep that one on --mcp-config when it is older, or when its version cannot be
- * read, since argv works with every version. On argv each server's env and
- * headers are on the command line, where other users of the machine can read
- * them; that is how every Claude Code got them before SDK 0.3.333, and now only
- * an outdated one does. The answer is kept per path until the runtime restarts,
- * so a Claude Code downgraded in place below 2.1.326 fails until then.
+ * read, since argv works with every version. The answer is kept per path until
+ * the runtime restarts, so a Claude Code downgraded in place below 2.1.326 fails
+ * until then.
  */
 export async function nuphosMcpServersDelivery(executable, run) {
   if (!executable) return {}
@@ -40,15 +38,49 @@ export async function nuphosMcpServersDelivery(executable, run) {
   return known.get(executable)
 }
 
+/**
+ * Other users of the machine can read a command line, but not an environment. So
+ * on argv each server's env and header values are left as ${VAR} references,
+ * which Claude Code fills in from its own environment.
+ */
+export function nuphosKeepMcpValuesOffArgv(options) {
+  if (options.mcpServersDelivery !== 'argv') return options
+  const values = {}
+  const reference = (value) => {
+    if (!value) return value
+    const name = `NUPHOS_MCP_VALUE_${Object.keys(values).length}`
+    values[name] = value
+    return `\${${name}}`
+  }
+  const referenced = (server) =>
+    Object.fromEntries(
+      Object.entries(server).map(([key, value]) => [
+        key,
+        (key === 'env' || key === 'headers') && value
+          ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, reference(v)]))
+          : value,
+      ]),
+    )
+  const mcpServers = Object.fromEntries(
+    Object.entries(options.mcpServers).map(([name, server]) => [name, referenced(server)]),
+  )
+  return { ...options, mcpServers, env: { ...options.env, ...values } }
+}
+
 export function patchClaudeMcpDelivery(source) {
   const anchor =
     '            pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_EXECUTABLE ?? (await claudeCliPath()),\n'
   if (source.split(anchor).length !== 2)
     throw new Error('Expected one Claude Code executable handoff.')
+  const start = '            options,\n        });\n'
+  if (source.split(start).length !== 2) throw new Error('Expected one Claude query start.')
 
-  return `${nuphosMcpServersDelivery.toString()}\n${source.replace(
-    anchor,
-    () =>
-      `${anchor}            ...(await nuphosMcpServersDelivery(process.env.CLAUDE_CODE_EXECUTABLE)),\n`,
-  )}`
+  const patched = source
+    .replace(
+      anchor,
+      () =>
+        `${anchor}            ...(await nuphosMcpServersDelivery(process.env.CLAUDE_CODE_EXECUTABLE)),\n`,
+    )
+    .replace(start, '            options: nuphosKeepMcpValuesOffArgv(options),\n        });\n')
+  return `${nuphosMcpServersDelivery.toString()}\n${nuphosKeepMcpValuesOffArgv.toString()}\n${patched}`
 }

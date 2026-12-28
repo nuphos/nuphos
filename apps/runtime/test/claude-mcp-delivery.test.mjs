@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  nuphosKeepMcpValuesOffArgv,
   nuphosMcpServersDelivery,
   patchClaudeMcpDelivery,
 } from '../image/claude-agent-acp/mcp-delivery.mjs'
@@ -71,12 +72,56 @@ test(
 test('the adapter passes the delivery next to the Claude Code it starts', () => {
   const anchor =
     '            pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_EXECUTABLE ?? (await claudeCliPath()),\n'
-  const patched = patchClaudeMcpDelivery(`const options = {\n${anchor}};\n`)
+  const start = '        const q = query({\n            options,\n        });\n'
+  const patched = patchClaudeMcpDelivery(`const options = {\n${anchor}};\n${start}`)
 
   assert.match(
     patched,
     /claudeCliPath\(\)\),\n {12}\.\.\.\(await nuphosMcpServersDelivery\(process\.env\.CLAUDE_CODE_EXECUTABLE\)\),\n/,
   )
   assert.match(patched, /^async function nuphosMcpServersDelivery\(/)
+  assert.match(patched, /options: nuphosKeepMcpValuesOffArgv\(options\),/)
   assert.throws(() => patchClaudeMcpDelivery('const options = {};'), /executable handoff/)
+  assert.throws(() => patchClaudeMcpDelivery(anchor), /query start/)
+})
+
+test('on the command line, server env and headers are left as references', () => {
+  const sdk = { type: 'sdk', name: 'audit' }
+  const options = {
+    mcpServersDelivery: 'argv',
+    env: { PATH: '/usr/bin' },
+    mcpServers: {
+      local: { type: 'stdio', command: 'cat', args: [], env: { KEY: 'one', EMPTY: '' } },
+      remote: { type: 'http', url: 'https://example.com/mcp', headers: { Authorization: 'two' } },
+      sdk,
+    },
+  }
+  const result = nuphosKeepMcpValuesOffArgv(options)
+
+  assert.deepEqual(result.mcpServers, {
+    local: {
+      type: 'stdio',
+      command: 'cat',
+      args: [],
+      env: { KEY: '${NUPHOS_MCP_VALUE_0}', EMPTY: '' },
+    },
+    remote: {
+      type: 'http',
+      url: 'https://example.com/mcp',
+      headers: { Authorization: '${NUPHOS_MCP_VALUE_1}' },
+    },
+    sdk,
+  })
+  assert.deepEqual(result.env, {
+    PATH: '/usr/bin',
+    NUPHOS_MCP_VALUE_0: 'one',
+    NUPHOS_MCP_VALUE_1: 'two',
+  })
+  assert.equal(options.mcpServers.local.env.KEY, 'one')
+})
+
+test('over stdin the options are passed as they are', () => {
+  const options = { env: {}, mcpServers: { local: { env: { KEY: 'one' } } } }
+
+  assert.equal(nuphosKeepMcpValuesOffArgv(options), options)
 })

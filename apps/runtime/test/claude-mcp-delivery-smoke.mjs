@@ -17,14 +17,17 @@ test(
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'claude-mcp-delivery-'))
     const calls = join(dir, 'calls')
+    const environment = join(dir, 'environment')
     const cli = join(dir, 'claude')
     writeFileSync(
       cli,
-      `#!/bin/sh\necho "$*" >> ${calls}\n[ "$1" = --version ] && echo "2.1.318 (Claude Code)"\nexit 0\n`,
+      `#!/bin/sh\necho "$*" >> ${calls}\n[ "$1" = --version ] && echo "2.1.318 (Claude Code)" && exit 0\nenv >> ${environment}\nexit 0\n`,
     )
     chmodSync(cli, 0o755)
     const warnings = []
     process.on('warning', (warning) => warnings.push(warning.code))
+    // Set where Nuphos runs the tests itself, it would bridge the http server below.
+    delete process.env.OPENAB_CREDENTIALS_DIR
     process.env.CLAUDE_CODE_EXECUTABLE = cli
     process.env.CLAUDE_CONFIG_DIR = join(dir, '.claude')
 
@@ -33,7 +36,23 @@ test(
       { log: () => {}, error: () => {} },
     )
     await agent
-      .newSession({ cwd: dir, mcpServers: [{ name: 'demo', command: 'cat', args: [], env: [] }] })
+      .newSession({
+        cwd: dir,
+        mcpServers: [
+          {
+            name: 'demo',
+            command: 'cat',
+            args: [],
+            env: [{ name: 'KEY', value: 'fake-env-value' }],
+          },
+          {
+            type: 'http',
+            name: 'remote',
+            url: 'http://127.0.0.1:1/mcp',
+            headers: [{ name: 'Authorization', value: 'Bearer fake-header-value' }],
+          },
+        ],
+      })
       .catch(() => {})
     await new Promise((resolve) => setTimeout(resolve, 100))
     await agent.dispose().catch(() => {})
@@ -46,6 +65,14 @@ test(
       started.every((line) => line.includes('--mcp-config')),
       'MCP servers were not on the command line',
     )
+    const received = readFileSync(environment, 'utf8')
+    for (const value of ['fake-env-value', 'fake-header-value']) {
+      assert.ok(
+        started.every((line) => !line.includes(value)),
+        `${value} was on the command line`,
+      )
+      assert.ok(received.includes(value), `Claude Code did not get ${value}`)
+    }
     assert.ok(
       !warnings.includes('CLAUDE_SDK_MCP_SERVERS_ARGV_DEPRECATED'),
       `the SDK picked the delivery itself: ${warnings.join(', ')}`,
