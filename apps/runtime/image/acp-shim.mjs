@@ -166,6 +166,23 @@ export const PROVIDERS = {
       }
     },
     allow: allowOpenCode,
+    // What an allowed folder's own settings choose. A session OpenCode opened before they were
+    // allowed keeps the person's defaults, so these are set on it each time it opens.
+    folderDefaults: async (env, { providerHome, runtimeEnv, cwd, readConfig }) => {
+      if (!openCodeProjectConfig(cwd, providerHome)) return undefined
+      const read = (extra) =>
+        readConfig(
+          env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
+          { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '', ...extra },
+          cwd,
+        )
+      const [folder, person] = await Promise.all([
+        read(),
+        read({ OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
+      ])
+      const set = (key) => (folder?.[key] === person?.[key] ? undefined : folder?.[key])
+      return { model: set('model'), mode: set('default_agent') }
+    },
     // With MCP servers another directory needs another process too: its config the rules follow.
     boundTo: (session, opened, cwd) =>
       JSON.stringify([
@@ -1389,9 +1406,20 @@ export function runShim({
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
       }
+      const folder =
+        opened && !opened.ask
+          ? await spec.folderDefaults?.(env, {
+              providerHome: agentHome(runtimeEnv),
+              runtimeEnv,
+              cwd,
+              readConfig: readOpenCodeConfig,
+            })
+          : undefined
+      // The conversation's own settings win over the folder's.
+      const defaults = { ...folder, ...params._meta?.['ai.nuphos/runtimeDefaults'] }
       const result = await nuphosApplyRuntimeDefaults(
         agentApi,
-        { ...params, sessionId },
+        { ...params, sessionId, _meta: { ...params._meta, 'ai.nuphos/runtimeDefaults': defaults } },
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)

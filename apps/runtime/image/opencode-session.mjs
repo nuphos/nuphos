@@ -232,6 +232,8 @@ export async function openCodeConfig(executable, env, cwd) {
     }
     const explore = config.agent?.explore
     return {
+      ...(config.model && { model: config.model }),
+      ...(config.default_agent && { default_agent: config.default_agent }),
       permission: await actions(config.permission),
       agent: { explore: { permission: await actions(explore?.permission) } },
     }

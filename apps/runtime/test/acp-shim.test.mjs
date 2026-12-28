@@ -343,7 +343,7 @@ const recordingAgent = (log) =>
   if (m.id === undefined) return`,
   )
 
-async function openProject(run) {
+async function openProject(run, script = recordingAgent, options) {
   const logs = await mkdtemp(join(tmpdir(), 'nuphos-shim-calls-'))
   const log = join(logs, 'calls')
   await withShim(
@@ -370,7 +370,9 @@ async function openProject(run) {
       const boot = (await shim.call('initialize', { protocolVersion: 1 })).result.seen
       await run({ ...shim, boot, folder, load, prompt, cards, card, answer, calls })
     },
-    recordingAgent(log),
+    script(log),
+    undefined,
+    options,
   )
   await rm(logs, { recursive: true, force: true })
 }
@@ -454,6 +456,61 @@ test('OpenCode sees the settings above the folder a link leads to', async () => 
     assert.equal((await load(link)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
   })
 })
+
+// Keeps the person's defaults in a session, as OpenCode does, whatever settings it runs under.
+const choosingAgent = (log) =>
+  recordingAgent(log)
+    .replace(
+      'let sessions = 0',
+      `let sessions = 0
+const current = { model: 'fake/personal', mode: 'build' }
+const offered = { model: ['fake/personal', 'fake/folder', 'fake/chosen'], mode: ['build', 'plan'] }
+const configOptions = () => Object.keys(offered).map((id) => ({ id, category: id,
+  currentValue: current[id], options: offered[id].map((value) => ({ value })) }))`,
+    )
+    .replace(
+      'const result =',
+      `if (m.method === 'session/load' || m.method === 'session/resume')
+    Object.assign(current, { model: 'fake/personal', mode: 'build' })
+  if (m.method === 'session/set_config_option') current[m.params.configId] = m.params.value
+  seen.current = { ...current }
+  const result = m.method !== 'session/prompt' ? { sessionId: 's1', configOptions: configOptions(), seen } :`,
+    )
+
+// The folder chooses \`chosen\`; read without project settings, only the person's model is set.
+const folderChoosing = (chosen) => ({
+  readOpenCodeConfig: async (_executable, env) => ({
+    model: 'fake/personal',
+    ...(env.OPENCODE_DISABLE_PROJECT_CONFIG ? {} : chosen),
+  }),
+})
+
+for (const [what, settings, id, value, picked] of [
+  ['model', { model: 'fake/folder' }, 'model', 'fake/folder', 'fake/chosen'],
+  ['default agent', { default_agent: 'plan' }, 'mode', 'plan', 'build'],
+])
+  test(`OpenCode takes the folder’s ${what} once allowed, unless one was chosen`, async () => {
+    for (const choice of [undefined, picked])
+      await openProject(
+        async ({ call, load, prompt, card, answer }) => {
+          await load()
+          if (choice)
+            await call('session/set_config_option', {
+              sessionId: 's1',
+              configId: id,
+              value: choice,
+            })
+          const running = prompt()
+          answer(await card(1), 'once')
+          assert.equal((await running).result.seen.current[id], choice ?? value)
+          // Opened again, the session still holds the person's default underneath.
+          await load()
+          if (!choice) assert.equal((await prompt()).result.seen.current[id], value)
+        },
+        choosingAgent,
+        folderChoosing(settings),
+      )
+  })
 
 test('OpenCode asks about settings added after the folder was opened', async () => {
   await openProject(async ({ home, load, prompt, card, answer, calls }) => {
