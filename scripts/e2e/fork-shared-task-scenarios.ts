@@ -64,10 +64,12 @@ export const forkSharedTaskScenarios: Scenario[] = [
         computersElsewhere(stack, me, true)
         await page.reload()
         await forkOpenTask(page)
-        await page.getByText('Could not fork', { exact: true }).waitFor()
-        await page
+        // A toast is on the page twice: here, and in a hidden copy for screen readers.
+        const toasts = page.getByRole('region', { name: 'Notifications' })
+
+        await toasts.getByText('Could not fork', { exact: true }).waitFor()
+        await toasts
           .getByText('Connect a runtime in Settings → Computers to get started.')
-          .first()
           .waitFor()
         await page.screenshot({ path: `${artifacts}/fork-shared-task-no-agent.png` })
         if ((await mine()).length !== before.length)
