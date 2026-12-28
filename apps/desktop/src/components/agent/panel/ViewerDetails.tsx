@@ -47,7 +47,7 @@ export function ViewerDetails({
                   aria-current={n === index || undefined}
                   onClick={() => onSelect(n)}
                   className={clsx(
-                    'flex w-full items-center gap-2 rounded-lg p-1.5 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
+                    'flex w-full items-center gap-2 rounded-lg p-1.5 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-line-focus motion-reduce:transition-none',
                     n === index && 'bg-state-selected text-main',
                   )}
                 >
