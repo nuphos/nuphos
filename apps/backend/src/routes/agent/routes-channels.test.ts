@@ -218,6 +218,13 @@ describe('creating a channel', () => {
     expect((await agentConversations().findOne({ sessionId: named.sessionId }))?.group).toBe(true)
   })
 
+  test('takes a sealed name longer than one in words may be', async () => {
+    const title = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
+
+    expect((await send('POST', '/channels', { title })).status).toBe(201)
+    expect((await send('POST', '/channels', { title: `${title} x` })).status).toBe(400)
+  })
+
   test('needs a short title, if any, and a team the caller belongs to', async () => {
     expect((await send('POST', '/channels', { title: 'x'.repeat(201) })).status).toBe(400)
     viewer = 'outsider'

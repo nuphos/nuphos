@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.model.linkAttachmentRefs
+import ai.nuphos.android.model.splitAtTables
+import ai.nuphos.android.model.TextSegment
 import ai.nuphos.android.ui.components.NuphosFadeEdge
 import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
 import ai.nuphos.android.ui.components.nuphosBackdropSource
@@ -759,19 +762,15 @@ private fun BotRuntimeCard(
 
 /**
  * Mirrors iOS `QuotaLine`: a 44dp capacity bar beside `"62% left · resets in 2h 10m"` (or
- * `"Limit reached"`), tinted with semantic `IosColor.link` / `LocalAttention` (>=80%) /
- * `IosColor.destructive` (>=100%), or `"Sign in required"` when credentials expired. Antigravity's names the
- * model family first, and wraps onto as many lines as it needs.
+ * `"Limit reached"` at 100%), in `IosColor.link` until `usageTint` turns it to warning (>=80%) or danger
+ * (>=95%), or `"Sign in required"` when credentials expired. Antigravity's names the model family first, and
+ * wraps onto as many lines as it needs.
  */
 @Composable
 private fun BotQuotaLine(quota: ai.nuphos.android.data.RuntimeQuota) {
     val window = quota.tightest
     if (window != null) {
-        val statusTint = when {
-            window.usedPercent >= 100.0 -> IosColor.destructive
-            window.usedPercent >= 80.0 -> LocalAttention.current
-            else -> null
-        }
+        val statusTint = ai.nuphos.android.ui.agent.usageTint(window.usedPercent)
         Row(
             Modifier.semantics(mergeDescendants = true) {}.testTag("bot-details-usage"),
             horizontalArrangement = Arrangement.spacedBy(QUOTA_BAR_GAP),
@@ -1249,10 +1248,17 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primaryContainer)
                         .padding(horizontal = 5.dp, vertical = 1.dp))
             }
+            // A person's words may point at their files ("[Image 1]"); an agent's post carries no references.
+            val refs = ai.nuphos.android.ui.components.rememberAttachmentRefs(
+                if (post.isAgent) emptyList()
+                else if (post.sending) session.sendingAttachments[post.id].orEmpty().map { it.name }
+                else post.uploads.flatMap { it.names },
+                post.text,
+            )
             // A person's files show above their words, as on iOS.
-            if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads)
+            if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads, refs = refs)
             // A post on its way shows the photos and files it is uploading: up to four 84dp thumbnails, 6 apart,
-            // 12 corners, as iOS (ChannelView.swift:781-788).
+            // 10 corners.
             if (post.sending) session.sendingAttachments[post.id]?.takeIf { it.isNotEmpty() }?.let { attachments ->
                 Row(Modifier.testTag("channel-sending-attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     attachments.take(4).forEach { attachment ->
@@ -1260,33 +1266,62 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     }
                 }
             }
-            // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
-            // its renderer can't answer the intrinsic measurement that sizing to the words needs.
-            // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
-            // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble, and 4 where bubbles meet.
-            if (post.text.isNotEmpty() || post.replyTo != null) Surface(
-                modifier = (if (remember(post.text) { containsMarkdownTable(post.text) }) Modifier else Modifier.width(IntrinsicSize.Max)).testTag("channel-bubble"),
-                shape = bubbleShape(first, mine, meets),
-                color = bubbleColor(flashed, mine)) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // The post this one answers, at the top of its bubble; tapping it goes there.
-                    post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
-                    if (post.text.isNotEmpty()) {
-                        val store = LocalAgentStore.current
-                        // Links to other conversations on their own closing lines show as cards under the words.
-                        val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
-                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
-                        val chips = rememberEntityChips(shown, session.entities, onLink)
-                        val body: @Composable () -> Unit = {
-                            if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips)
-                            links.forEach { ConversationLinkRow(it, onLink) }
-                        }
-                        // Selecting takes the cards' titles too, so a post of links alone still has words to select.
-                        if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { body() }
-                        } else body()
+            if (post.text.isNotEmpty() || post.replyTo != null) {
+                val store = LocalAgentStore.current
+                // Links to other conversations on their own closing lines show as cards under the words.
+                val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
+                val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
+                val linked = remember(shown, refs) { linkAttachmentRefs(shown, refs.referenced) }
+                val chips = rememberEntityChips(shown, session.entities, onLink) +
+                    ai.nuphos.android.ui.components.attachmentChips(refs, MaterialTheme.colorScheme.surface)
+                // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
+                // it can't answer the intrinsic measurement that sizing to the words needs.
+                // iOS (ChannelView.swift:763-778): yours in ink at 14%, others' sunken, ink at 30% while a quote's jump
+                // flashes it; 18 corners with a 6 on the sender's side of a run's first bubble, and 4 where bubbles meet.
+                val bubble: @Composable (RoundedCornerShape, @Composable () -> Unit) -> Unit = { shape, inside ->
+                    Surface(
+                        modifier = Modifier.testTag("channel-bubble"),
+                        shape = shape,
+                        color = bubbleColor(flashed, mine)) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { inside() }
                     }
                 }
+                val markdown: @Composable (String) -> Unit = {
+                    MarkdownText(it, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips, ownBubble = mine && !flashed)
+                }
+                // An agent's table leaves the bubble and takes the full reading width; the words around it stay in bubbles.
+                val segments = remember(linked, post.isAgent) {
+                    if (post.isAgent) splitAtTables(linked) else listOf(TextSegment(false, linked))
+                }
+                val content: @Composable () -> Unit = {
+                    if (segments.none { it.table }) {
+                        Box(if (containsMarkdownTable(linked)) Modifier else Modifier.width(IntrinsicSize.Max)) {
+                            bubble(bubbleShape(first, mine, meets)) {
+                                // The post this one answers, at the top of its bubble; tapping it goes there.
+                                post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
+                                if (shown.isNotEmpty()) markdown(linked)
+                                links.forEach { ConversationLinkRow(it, onLink) }
+                            }
+                        }
+                    } else {
+                        val reply = post.replyTo
+                        if (reply != null && segments.first().table) bubble(bubbleShape(first, mine, meets)) { ReplyQuote(reply) { onQuote(reply) } }
+                        segments.forEachIndexed { index, segment ->
+                            if (segment.table) Box(Modifier.bleedEnd(48.dp)) { markdown(segment.text) }
+                            else Box(Modifier.width(IntrinsicSize.Max)) {
+                                bubble(bubbleShape(first && index == 0, mine, meets)) {
+                                    if (reply != null && index == 0) ReplyQuote(reply) { onQuote(reply) }
+                                    markdown(segment.text)
+                                }
+                            }
+                        }
+                        if (links.isNotEmpty()) bubble(bubbleShape(false, mine, meets)) { links.forEach { ConversationLinkRow(it, onLink) } }
+                    }
+                }
+                // Selecting takes the cards' titles too, so a post of links alone still has words to select.
+                if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+                } else content()
             }
             // A post on its way shows how far its files have got as a thin bar under it, as iOS (ChannelView.swift:685).
             if (post.sending) session.sendingProgress[post.id]?.let { progress ->
@@ -1308,6 +1343,13 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
         if (!mine) Spacer(Modifier.width(48.dp))
     }
     }
+}
+
+/** Takes [extra] past the column's end, into the side a bubble leaves free. */
+private fun Modifier.bleedEnd(extra: Dp) = layout { measurable, constraints ->
+    val bleed = extra.roundToPx()
+    val placeable = measurable.measure(if (constraints.hasBoundedWidth) constraints.copy(maxWidth = constraints.maxWidth + bleed) else constraints)
+    layout(minOf(placeable.width, constraints.maxWidth), placeable.height) { placeable.place(0, 0) }
 }
 
 /** The widest a transcript row reads, as iOS `readableWidth()`. */

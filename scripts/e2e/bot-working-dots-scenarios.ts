@@ -119,9 +119,9 @@ export const botWorkingDotsScenarios: Scenario[] = [
       // A longer one follows, wrapped under the face rather than cut.
       await until('the next step to take its place', async () => (await says()) === long)
       await shot('long')
-      // Last comes a call that describes nothing (34 s in). The line is not
+      // Last comes a call that describes nothing (64 s in). The line is not
       // dropped back to thinking for it: the last words stand.
-      await page.waitForTimeout(Math.max(0, 40_000 - (Date.now() - startedAt)))
+      await page.waitForTimeout(Math.max(0, 76_000 - (Date.now() - startedAt)))
       if ((await says()) !== long)
         throw new Error('An undescribed step took the words off the line')
       await shot('held')

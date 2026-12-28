@@ -61,6 +61,8 @@ object SseClient {
         val watchdog = launch {
             while (!closed.get()) {
                 kotlinx.coroutines.delay(1_000)
+                // Waiting for the person to unlock the team key is not a silent connection.
+                if (ai.nuphos.android.vault.TeamKeys.asking) { lastByte.set(System.nanoTime()); continue }
                 val idleMs = (System.nanoTime() - lastByte.get()) / 1_000_000
                 if (!seen.get() && idleMs > firstByteTimeoutMs) {
                     close(Failure.FirstByteTimeout)

@@ -136,7 +136,6 @@
     <string name="shell_clear">Clear</string>
     <string name="shell_technical_details">Technical details</string>
     <string name="shell_hide_technical_details">Hide technical details</string>
-    <string name="shell_table_swipe_hint">Swipe horizontally to see more columns</string>
     <string name="shell_status_proposed">Proposed</string>
     <string name="shell_status_approved">Approved</string>
     <string name="shell_status_executing">Executing</string>

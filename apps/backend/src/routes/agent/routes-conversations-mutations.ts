@@ -23,6 +23,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
+import { cutTitle } from '@/lib/identity/encryption'
 import { shownTitle } from '@/lib/secrets/shown-text'
 import { assertTranscriptSealed } from '@/lib/team-encryption'
 
@@ -242,7 +243,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   }
   const title =
     typeof body.title === 'string' && body.title.trim()
-      ? (await shownTitle(body.title.trim())).slice(0, 120)
+      ? cutTitle(await shownTitle(body.title.trim()), 120)
       : 'New chat'
   const firstMessage = getFirstTranscriptMessage(messages, title)
   const workspace =

@@ -144,6 +144,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   )
     for (const message of [
       "Codex couldn't save diagnostic logs to its local database. Run `codex doctor` for diagnostics.",
+      'Falling back from WebSockets to HTTPS transport. request timed out',
       'Fixture warning',
     ])
       send({ method: 'warning', params: { threadId: null, message } })

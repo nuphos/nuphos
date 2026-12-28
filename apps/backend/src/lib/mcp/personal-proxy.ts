@@ -139,7 +139,7 @@ export function createPersonalMcpProxyHandler(deps: PersonalMcpProxyDeps = {}) {
 
     headers.set('Authorization', `Bearer ${auth.token}`)
 
-    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream)
+    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream, { provider })
   }
 }
 

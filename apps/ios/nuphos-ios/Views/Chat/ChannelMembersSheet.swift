@@ -177,7 +177,12 @@ struct ChannelMembersSheet: View {
             }
             let teammateBots = directory.teammateBots(viewerId: viewerId, notIn: channel.agents)
             if !teammateBots.isEmpty {
-                Section { ForEach(teammateBots) { addBotRow($0.id, name: $0.name) } }
+                // One tap adds the Bot, so this is said before it.
+                Section {
+                    ForEach(teammateBots) { addBotRow($0.id, name: $0.name).accessibilityHint("The Bot’s owner can view this chat.") }
+                } footer: {
+                    Text("The Bot’s owner can view this chat.")
+                }
             }
         }
         .navigationTitle("Add Bot")

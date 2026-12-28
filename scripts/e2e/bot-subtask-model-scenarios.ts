@@ -18,7 +18,7 @@ export const botSubtaskModelScenarios: Scenario[] = [
       const kid = bots.locator('[data-sidebar-row]').filter({ hasText: 'E2E unlisted kid' }).first()
       const behind = join(artifacts, 'behind')
       // The sub-Task answers only once this exists: the sidebar lists a sub-Task while it runs,
-      // and a fixture turn is shorter than the session list's 4 s poll.
+      // and a fixture turn is shorter than the session list's 10 s poll.
       const release = join(artifacts, 'release')
       const light = () =>
         page.evaluate(() => {
@@ -91,10 +91,10 @@ export const botSubtaskModelScenarios: Scenario[] = [
       }
       // Back in the Bot's chat, where the channel scenarios carry on. #4602: the sub-Task is
       // finished, read and no longer open, and still stays under its Bot, past the session
-      // list's 4 s poll. The Bot's row shows no count beside it.
+      // list's 10 s poll. The Bot's row shows no count beside it.
       await bot.click()
       await page.mouse.move(600, 400)
-      await page.waitForTimeout(5_000)
+      await page.waitForTimeout(12_000)
       if (!(await kid.isVisible())) throw new Error('The finished sub-Task left the Bot tree')
       await light()
       await bots.screenshot({ path: `${artifacts}/bot-row-light.png` })

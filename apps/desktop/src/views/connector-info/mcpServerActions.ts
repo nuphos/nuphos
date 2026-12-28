@@ -38,7 +38,7 @@ export function mcpServerConnectionMeta({
   onChanged: () => void
 }): {
   statusLabel?: string
-  statusTone?: 'success' | 'warning' | 'neutral'
+  statusTone?: 'success' | 'attention' | 'neutral'
   actions: ConnectorInfoAction[]
   disconnectAction?: () => Promise<void>
   disconnectLabel?: string

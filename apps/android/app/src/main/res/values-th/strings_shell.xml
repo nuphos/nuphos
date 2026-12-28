@@ -120,7 +120,6 @@
     <string name="shell_clear">ล้าง</string>
     <string name="shell_technical_details">รายละเอียดทางเทคนิค</string>
     <string name="shell_hide_technical_details">ซ่อนรายละเอียดทางเทคนิค</string>
-    <string name="shell_table_swipe_hint">ปัดในแนวนอนเพื่อดูคอลัมน์เพิ่มเติม</string>
     <string name="shell_status_proposed">เสนอแล้ว</string>
     <string name="shell_status_approved">อนุมัติแล้ว</string>
     <string name="shell_status_executing">กำลังดำเนินการ</string>
