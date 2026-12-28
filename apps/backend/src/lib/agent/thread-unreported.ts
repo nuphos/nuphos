@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { openInputRequests } from './db/pending-decision'
@@ -32,6 +33,8 @@ type WokeMessage = Pick<PendingUserMessage, 'id' | 'source' | 'metadata'>
 /** A thread reminder's sender id; its turn end notifies a child Task's parent if still unreported. */
 const THREAD_REMINDER_PREFIX = 'nuphos:thread-reminder:'
 const RESOURCE_SOURCE = 'agent.resource' as const
+/** How long a parent notice the queue refused waits for its one other try. */
+const QUEUE_RETRY_MS = 5_000
 
 /**
  * Checks delegated thread wakes at turn end (#5833): reminds once when nothing
@@ -68,12 +71,20 @@ export async function remindUnreportedThreads(
   )
 
   for (const reminder of reminders.values())
-    await notifyParentUnreported(agent, reminder, start).catch((error: unknown) => {
-      logError('agent.thread.parent_notify_failed', error, {
-        parent_session_id: reminder.parentId,
-        session_id: sessionId,
+    await notifyParentUnreported(agent, reminder, start)
+      .catch(async (error: unknown) => {
+        // Nothing sends this again later. The same message id keeps it from arriving twice.
+        if (!(error instanceof AppError) || error.code !== 'conversation_queue_unavailable')
+          throw error
+        await Bun.sleep(QUEUE_RETRY_MS)
+        await notifyParentUnreported(agent, reminder, start)
       })
-    })
+      .catch((error: unknown) => {
+        logError('agent.thread.parent_notify_failed', error, {
+          parent_session_id: reminder.parentId,
+          session_id: sessionId,
+        })
+      })
 }
 
 function threadReminderOf(
