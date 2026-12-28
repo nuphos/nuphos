@@ -11,6 +11,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -303,6 +304,25 @@ export function allowOpenCode(home, sessionId, directory) {
   const file = approvalFile(home, sessionId)
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   writeFileSync(file, realPath(directory), { mode: 0o600 })
+}
+
+/**
+ * The model a session opened on while nobody had named one, kept by session. The backend stores
+ * what a session reports and sends it back, which would read as a choice over the folder's own.
+ * `null` forgets it; no `model` reads it.
+ */
+export function openCodeUnchosenModel(home, sessionId, model) {
+  const file = join(home, '.local', 'share', 'nuphos', 'opencode-unchosen', basename(sessionId))
+  if (model === null) return rmSync(file, { force: true })
+  if (model) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    return writeFileSync(file, model, { mode: 0o600 })
+  }
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return undefined
+  }
 }
 
 export function openCodeStatusRefusal(status, sessionId) {

@@ -512,6 +512,35 @@ for (const [what, settings, id, value, picked] of [
       )
   })
 
+// The backend stores the model a session reports and sends it back with the next open.
+for (const [what, atCreation, expected] of [
+  ['takes the folder’s model', undefined, 'fake/folder'],
+  ['keeps a model chosen at creation', 'fake/personal', 'fake/personal'],
+])
+  test(`OpenCode ${what} when allowed after an earlier refusal`, async () => {
+    await openProject(
+      async ({ call, folder, prompt, card, answer }) => {
+        const load = (model) =>
+          call('session/load', {
+            sessionId: 's1',
+            cwd: folder,
+            mcpServers: [],
+            _meta: { 'ai.nuphos/runtimeDefaults': model ? { model } : {} },
+          })
+        await load(atCreation)
+        const denied = prompt()
+        answer(await card(1), 'reject')
+        await denied
+        await load('fake/personal')
+        const running = prompt()
+        answer(await card(2), 'once')
+        assert.equal((await running).result.seen.current.model, expected)
+      },
+      choosingAgent,
+      folderChoosing({ model: 'fake/folder' }),
+    )
+  })
+
 test('OpenCode asks about settings added after the folder was opened', async () => {
   await openProject(async ({ home, load, prompt, card, answer, calls }) => {
     const plain = join(home, 'plain')

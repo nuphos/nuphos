@@ -46,6 +46,7 @@ import {
   openCodeProjectConfig,
   openCodeRefusal,
   openCodeTurnEvent,
+  openCodeUnchosenModel,
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
@@ -166,6 +167,7 @@ export const PROVIDERS = {
       }
     },
     allow: allowOpenCode,
+    unchosenModel: openCodeUnchosenModel,
     // What an allowed folder's own settings choose. A session OpenCode opened before they were
     // allowed keeps the person's defaults, so these are set on it each time it opens.
     folderDefaults: async (env, { providerHome, runtimeEnv, cwd, readConfig }) => {
@@ -1415,14 +1417,20 @@ export function runShim({
               readConfig: readOpenCodeConfig,
             })
           : undefined
-      // The conversation's own settings win over the folder's.
-      const defaults = { ...folder, ...params._meta?.['ai.nuphos/runtimeDefaults'] }
+      // The conversation's own settings win over the folder's. A model that nobody chose and
+      // that only came back from the session's own report is not one of them.
+      const given = params._meta?.['ai.nuphos/runtimeDefaults']
+      const echoed =
+        folder?.model && given?.model === spec.unchosenModel(agentHome(runtimeEnv), sessionId)
+      const defaults = { ...folder, ...given, ...(echoed && { model: folder.model }) }
       const result = await nuphosApplyRuntimeDefaults(
         agentApi,
         { ...params, sessionId, _meta: { ...params._meta, 'ai.nuphos/runtimeDefaults': defaults } },
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)
+      if (opened && !given?.model)
+        spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
       if (opened)
         folders.set(sessionId, {
           message,
@@ -1663,6 +1671,8 @@ export function runShim({
         const session = folders.get(sessionId)
         if (session) {
           session.chosen.set(message.params.configId, message.params.value)
+          if (message.params.configId === 'model')
+            spec.unchosenModel(agentHome(runtimeEnv), sessionId, null)
           // A model the folder's own settings add is unknown until they are allowed.
           if (reply.error && session.directory)
             return {
