@@ -42,3 +42,21 @@ export function createPushAdmitter(now: () => number) {
     },
   }
 }
+
+/**
+ * The notifier's limits. A mention asks for one person by name, so it has an
+ * allowance of its own that a busy conversation's other pushes cannot use up.
+ */
+export function createAlertAdmitter(now: () => number) {
+  const alerts = createPushAdmitter(now)
+  const mentions = createPushAdmitter(now)
+
+  return {
+    trackedKeys: () => alerts.trackedKeys() + mentions.trackedKeys(),
+    admit: alerts.admit,
+    admitNudge: (userId: string, push: { sessionId: string; mention?: boolean }): boolean =>
+      push.mention
+        ? mentions.admit(userId, push.sessionId)
+        : alerts.admit(userId, `nudge:${push.sessionId}`),
+  }
+}
