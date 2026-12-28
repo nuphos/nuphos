@@ -8,14 +8,26 @@ import {
 } from './conversationCatchUp.ts'
 
 test('fresh retry owns its transcript during the idle gap with no active backend run', () => {
-  assert.equal(shouldDeferTranscriptCatchUp({ streaming: true, streamId: 'retry', connected: true }, null), true)
   assert.equal(
-    shouldDeferTranscriptCatchUp({ streaming: true, streamId: 'retry', connected: true }, { streamId: 'retry' }),
+    shouldDeferTranscriptCatchUp({ streaming: true, streamId: 'retry', connected: true }, null),
     true,
   )
-  assert.equal(shouldDeferTranscriptCatchUp({ streaming: false, streamId: null, connected: false }, null), false)
   assert.equal(
-    shouldDeferTranscriptCatchUp({ streaming: true, streamId: 'old', connected: true }, { streamId: 'new' }),
+    shouldDeferTranscriptCatchUp(
+      { streaming: true, streamId: 'retry', connected: true },
+      { streamId: 'retry' },
+    ),
+    true,
+  )
+  assert.equal(
+    shouldDeferTranscriptCatchUp({ streaming: false, streamId: null, connected: false }, null),
+    false,
+  )
+  assert.equal(
+    shouldDeferTranscriptCatchUp(
+      { streaming: true, streamId: 'old', connected: true },
+      { streamId: 'new' },
+    ),
     false,
   )
 })
