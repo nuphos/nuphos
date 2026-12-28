@@ -36,6 +36,7 @@ export type ForkConversationCtx = Pick<
   | 'setBypassBySession'
   | 'setOpeningConversation'
   | 'setTabs'
+  | 'tabsRef'
   | 'teamId'
 > & {
   editResendRef: { current: EditResend | null }
@@ -144,23 +145,12 @@ function buildForkTab(
 /**
  * An edit replaces the source's running turn, so stop that turn the way Stop
  * does before the fork runs. A failed stop leaves the edit unsent, not two runs.
- * A teammate's turn is not stopped for an edit that has no runtime to run on.
  */
-export async function stoppedForEdit(
+async function stoppedForEdit(
   source: Tab | undefined,
   teamId: string | undefined,
-  newTaskRuntime: () => NewTaskRuntime,
 ): Promise<boolean> {
   if (!source || !canStopTurn(source)) return true
-  if (source.foreign) {
-    const own = await callersRuntime(newTaskRuntime)
-
-    if ('refusal' in own) {
-      toast.error(t('Could not fork'), own.refusal)
-
-      return false
-    }
-  }
   try {
     await api.agentCancelRuntime(source.sessionId, teamId)
 
@@ -191,6 +181,7 @@ export async function runForkConversation(
     setBypassBySession,
     setOpeningConversation,
     setTabs,
+    tabsRef,
     teamId,
   } = ctx
   const generation = ++openGenerationRef.current
@@ -223,6 +214,17 @@ export async function runForkConversation(
       toast.error(t('Could not edit message'), t('That message is no longer in this task.'))
 
       return
+    }
+    // Nothing may still refuse or replace this edit once the source's turn is stopped.
+    if (edit) {
+      const source = tabsRef.current.find((tab) => tab.sessionId === sourceSessionId)
+      const stopped = await stoppedForEdit(source, teamId)
+
+      if (!stopped || openGenerationRef.current !== generation) {
+        setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
+
+        return
+      }
     }
     const messages = edit ? transcript.slice(0, cut) : transcript
     const workspace = inheritedWorkspace(detail)

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../../../api.ts'
 
 import { forkImport } from './dispatchTurn.ts'
-import { runForkConversation, stoppedForEdit } from './forkConversation.ts'
+import { runForkConversation } from './forkConversation.ts'
 import { afterForkStored } from './forkStored.ts'
 import { runLoadEarlierMessages } from './loadEarlierMessages.ts'
 import { runOpenConversation } from './openConversation.ts'
@@ -177,9 +177,6 @@ export function useConversationOpen(acc: Acc) {
 
   const forkConversation = useCallback(
     async (sourceSessionId: string, edit?: { messageId: string; text: string }) => {
-      const source = tabsRef.current.find((tab) => tab.sessionId === sourceSessionId)
-
-      if (edit && !(await stoppedForEdit(source, teamId, () => newTaskRuntimeRef.current))) return
       await runForkConversation(
         {
           bypassBySession,
@@ -193,6 +190,7 @@ export function useConversationOpen(acc: Acc) {
           setBypassBySession,
           setOpeningConversation,
           setTabs,
+          tabsRef,
           teamId,
         },
         sourceSessionId,

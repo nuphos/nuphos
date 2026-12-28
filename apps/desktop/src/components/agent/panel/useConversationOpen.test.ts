@@ -32,6 +32,10 @@ let sourceBypassFetch: () => Promise<{ enabled: boolean; bypass: boolean }> = as
 let bypassFetchCount = 0
 let persist: () => Promise<void> = () => Promise.resolve()
 let link: () => Promise<void> = () => Promise.resolve()
+let opening: { title: string } | null = null
+let hooks: { current: unknown }[] = []
+let hook = 0
+let generation: { current: number }
 let fork: (source: string, edit?: { messageId: string; text: string }) => Promise<void>
 let sourceMessages = [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }]
 let sequence = 0
@@ -41,8 +45,10 @@ before(async () => {
     namedExports: {
       createContext: () => null,
       useCallback: identity,
-      useEffect: () => null,
-      useRef: (current: unknown) => ({ current }),
+      // Only the effects that run after every render.
+      useEffect: (run: () => void, deps?: unknown[]) => (deps ? null : run()),
+      // Refs outlive a render, so mounting again in a test renders the same hook again.
+      useRef: (current: unknown) => (hooks[hook++] ??= { current }),
     },
   })
   mock.module('../../../api.ts', {
@@ -132,6 +138,8 @@ beforeEach(async () => {
   sourceBypassFetch = async () => ({ enabled: true, bypass: false })
   bypassFetchCount = 0
   sequence = 0
+  opening = null
+  hooks = []
   tabs = [{ id: 'source-tab', sessionId: 'source' } as Tab]
   persist = () => Promise.resolve()
   link = () => Promise.resolve()
@@ -143,7 +151,8 @@ beforeEach(async () => {
 async function mount() {
   const { useConversationOpen: render } = await import('./useConversationOpen.ts')
 
-  fork = render({
+  hook = 0
+  const panel = render({
     ...home,
     teamId: 'team',
     credentialOptions: null,
@@ -163,10 +172,30 @@ async function mount() {
       tabs = typeof next === 'function' ? next(tabs) : next
     },
     setActiveId: () => null,
-    setOpeningConversation: () => null,
+    setOpeningConversation: (next: typeof opening | ((prev: typeof opening) => typeof opening)) => {
+      opening = typeof next === 'function' ? next(opening) : next
+    },
     credentialAccessRef: { current: new Map() },
     lastCredentialSyncedRef: { current: new Map() },
-  } as unknown as Parameters<typeof render>[0]).forkConversation
+  } as unknown as Parameters<typeof render>[0])
+
+  fork = panel.forkConversation
+  generation = panel.openGenerationRef
+}
+
+/** A teammate's running task, open before your runtimes have loaded. Returns their loading. */
+async function beforeRuntimesLoad() {
+  const loaded = home
+
+  home = { ...home, newConversationRuntime: null, runtimeInstancesLoading: true }
+  await mount()
+  sourceDetail = { isOwner: false }
+  tabs[0] = { ...tabs[0], foreign: true, streaming: true, messages: [] }
+
+  return async () => {
+    home = loaded
+    await mount()
+  }
 }
 
 test('fork stores history before it is opened, without sending a message', async () => {
@@ -343,6 +372,45 @@ test('an edit that has no runtime to run on leaves the teammate turn running', a
   await fork('source', { messageId: 'u1', text: 'Edited prompt' })
   assert.deepEqual(calls, [])
   assert.deepEqual(errors, ['Could not fork'])
+})
+
+test('leaving while an edit waits for your runtimes stops nothing and stores nothing', async () => {
+  const load = await beforeRuntimesLoad()
+  const edit = fork('source', { messageId: 'u1', text: 'Edited prompt' })
+
+  assert.equal(opening?.title, 'Forking…')
+  // Opening another task claims the next generation.
+  generation.current += 1
+  await load()
+  await edit
+  assert.deepEqual(calls, [])
+  assert.equal(tabs[0].sessionId, 'source')
+  assert.deepEqual(errors, [])
+})
+
+test('an edit submitted again while it waits for your runtimes runs once', async () => {
+  const load = await beforeRuntimesLoad()
+  const first = fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  const second = fork('source', { messageId: 'u1', text: 'Edited again' })
+
+  await load()
+  await Promise.all([first, second])
+  assert.deepEqual(calls, ['cancel:source:team', 'store'])
+  assert.equal(uploads.length, 1)
+  assert.equal(tabs[0].sessionId, uploads[0].sessionId)
+})
+
+test('leaving while the stop request is sent stores no fork', async () => {
+  tabs[0] = { ...tabs[0], streaming: true, messages: [] }
+  cancel = async () => {
+    generation.current += 1
+
+    return { ok: true, status: 'requested' }
+  }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.deepEqual(calls, ['cancel:source:team'])
+  assert.equal(tabs[0].sessionId, 'source')
 })
 
 test('forking your own conversation keeps its runtime, whatever a new task would use', async () => {
