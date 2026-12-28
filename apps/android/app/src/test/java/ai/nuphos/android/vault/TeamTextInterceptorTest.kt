@@ -173,6 +173,18 @@ class TeamTextInterceptorTest {
         assertTrue(TeamKeys.encrypts(team))
     }
 
+    @Test fun `the chats a Bot was brought into are named, each by its own conversation`() {
+        reply = """{"chats":[{"sessionId":"c-1","title":"${sealed("Launch", "c-1", kind = "title")}","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}"""
+        assertEquals("""{"chats":[{"sessionId":"c-1","title":"Launch","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}""",
+            call("GET", "conversations/bot-1/guest-chats").second)
+    }
+
+    @Test fun `a chat read through a Bot in it opens as that chat`() {
+        reply = """{"messages":[{"index":0,"sender":null,"sentAt":null,"text":"${sealed("hello", "c-1")}"}]}"""
+        assertEquals("""{"messages":[{"index":0,"sender":null,"sentAt":null,"text":"hello"}]}""",
+            call("GET", "conversations/bot-1/guest-chats/c-1").second)
+    }
+
     @Test fun `a running turn is opened line by line`() {
         type = "text/event-stream"
         reply = ": ping\n\ndata: {\"type\":\"text-delta\",\"id\":\"1\",\"delta\":\"${sealed("one")}${sealed(" two")}\"}\n\ndata: {\"type\":\"finish\"}\n\ndata: [DONE]"

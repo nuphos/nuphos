@@ -51,6 +51,8 @@ class TeamTextInterceptor(
             path == listOf("chat") -> Route(request.method, null, "chat")
             path.firstOrNull() != "conversations" || "attachments" in path -> null
             path.getOrNull(2) == "decisions" -> Route(request.method, path[1], path.last())
+            // A chat read through a Bot in it: its words are sealed for the chat, not for the Bot.
+            path.getOrNull(2) == "guest-chats" -> Route(request.method, path.getOrNull(3) ?: path[1], "guest-chats")
             else -> Route(request.method, path.getOrNull(1), path.getOrNull(2).orEmpty())
         }
     }

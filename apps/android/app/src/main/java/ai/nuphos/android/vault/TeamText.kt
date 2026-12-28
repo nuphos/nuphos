@@ -104,7 +104,7 @@ class TeamText(
         private val SHAPE = setOf("type:text", "type:content", "type:diff", "ai.nuphos/toolPresentation:runtime")
 
         /** Lists whose rows are conversations. */
-        private val ROWS = setOf("conversations", "parents", "children", "agents")
+        private val ROWS = setOf("conversations", "parents", "children", "agents", "chats")
 
         // Envelopes come back to back, as a computer streams a reply, and anywhere in a string. A chat's
         // post in another conversation follows the chat it is sealed for. Matched one envelope at a time:
