@@ -1,8 +1,9 @@
 name: Merge queue cleanup
 
 # When the merge queue rebuilds its groups (a PR fails, jumps or leaves), GitHub deletes the old
-# gh-readonly-queue branches but lets their CI runs finish. Nothing can merge from a deleted
-# branch, so cancel those runs and free their runners.
+# gh-readonly-queue branches but lets their CI runs finish. Cancel those runs to free their
+# runners. A merged entry's branch is deleted too, possibly while its run is still going, and
+# releases need that result: a run whose commit is on main is kept.
 
 on:
   merge_group:
@@ -20,21 +21,23 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write # cancel runs
-      contents: read # see which queue branches still exist
+      contents: read # see which queue branches exist and which commits are on main
     steps:
-      - name: Cancel CI runs whose queue branch is gone
+      - name: Cancel CI runs of replaced merge groups
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           for status in queued in_progress; do
             gh api --paginate "repos/$REPO/actions/workflows/ci.yml/runs?event=merge_group&status=$status&per_page=100" \
-              --jq '.workflow_runs[] | "\(.id) \(.head_branch)"'
-          done | while read -r run branch; do
-            # Only a successful, empty answer counts as gone: a failed request cancels nothing.
+              --jq '.workflow_runs[] | "\(.id) \(.head_branch) \(.head_sha)"'
+          done | while read -r run branch sha; do
+            # Only successful answers can cancel: a failed request keeps the run.
             refs=$(gh api "repos/$REPO/git/matching-refs/heads/$branch" --jq length) || continue
-            if [ "$refs" = 0 ]; then
-              echo "Cancelling run $run: $branch is gone"
-              gh api -X POST "repos/$REPO/actions/runs/$run/cancel" --silent || true
-            fi
+            [ "$refs" = 0 ] || continue
+            # Asked after the ref: a merge updates main before it deletes the branch.
+            state=$(gh api "repos/$REPO/compare/main...$sha" --jq .status) || continue
+            case "$state" in ahead | diverged) ;; *) continue ;; esac
+            echo "Cancelling run $run: $branch was replaced"
+            gh api -X POST "repos/$REPO/actions/runs/$run/cancel" --silent || true
           done
