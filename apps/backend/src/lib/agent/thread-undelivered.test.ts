@@ -256,28 +256,31 @@ for (const [name, refused] of [
     const warned = spyOn(console, 'warn').mockImplementation(() => {})
     const errored = spyOn(console, 'error').mockImplementation(() => {})
 
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
-      runAgentForTrigger: async (args) => {
-        if (args.sessionId === 'target') throw refused
+    try {
+      installTurnRunner({
+        claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+        runAgentForTrigger: async (args) => {
+          if (args.sessionId === 'target') throw refused
 
-        return { status: 'completed' }
-      },
-    })
+          return { status: 'completed' }
+        },
+      })
 
-    const { run } = await startThreadTurn(data)
+      const { run } = await startThreadTurn(data)
 
-    await expect(run).rejects.toBe(refused)
-    await settle()
-    const events = (calls: unknown[][]) =>
-      calls
-        .map(([line]) => String(line))
-        .filter((line) => line.includes('agent.thread.turn_failed'))
+      await expect(run).rejects.toBe(refused)
+      await settle()
+      const events = (calls: unknown[][]) =>
+        calls
+          .map(([line]) => String(line))
+          .filter((line) => line.includes('agent.thread.turn_failed'))
 
-    expect(events(errored.mock.calls)).toHaveLength(0)
-    expect(events(warned.mock.calls)).toHaveLength(1)
-    warned.mockRestore()
-    errored.mockRestore()
+      expect(events(errored.mock.calls)).toHaveLength(0)
+      expect(events(warned.mock.calls)).toHaveLength(1)
+    } finally {
+      warned.mockRestore()
+      errored.mockRestore()
+    }
   })
 }
 
