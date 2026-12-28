@@ -18,8 +18,9 @@ struct NewGroupChatSheet: View {
     /// The viewer's own Bots.
     private var bots: [AgentConversation] { store.bots.addable(to: []).filter { InviteRows.matches(search, $0.displayTitle) } }
     private var teammateBots: [TeammateBot] { directory.teammateBots(viewerId: store.userId, notIn: []) }
+    private var pickedTeammateBot: Bool { teammateBots.contains { picked.contains($0.id) } }
     private var nobody: Bool {
-        store.bots.addable(to: []).isEmpty && members?.contains { $0.id != store.userId && !$0.isRemoved } == false
+        store.bots.addable(to: []).isEmpty && teammateBots.isEmpty && members?.contains { $0.id != store.userId && !$0.isRemoved } == false
     }
 
     var body: some View {
@@ -50,8 +51,13 @@ struct NewGroupChatSheet: View {
                         }
                     }
                     let teammateBots = teammateBots.filter { InviteRows.matches(search, $0.name, $0.email) }
-                    if !teammateBots.isEmpty {
-                        Section { ForEach(teammateBots) { botRow($0.id, name: $0.name) } }
+                    // The note outlives a search that hides the picked Bot.
+                    if !teammateBots.isEmpty || pickedTeammateBot {
+                        Section {
+                            ForEach(teammateBots) { botRow($0.id, name: $0.name) }
+                        } footer: {
+                            if pickedTeammateBot { Text("The Bot’s owner can view this chat.") }
+                        }
                     }
                     Section {
                         if let members {
@@ -67,6 +73,13 @@ struct NewGroupChatSheet: View {
                 }
             }
             .disabled(creating)
+            // The note appears below the row, where VoiceOver would not notice it.
+            .onChange(of: pickedTeammateBot) {
+                guard pickedTeammateBot else { return }
+                var note = AttributedString(String(localized: "The Bot’s owner can view this chat."))
+                note.accessibilitySpeechAnnouncementPriority = .high
+                AccessibilityNotification.Announcement(note).post()
+            }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search teammates and Bots")
             .navigationTitle("New Group Chat")
             .navigationBarTitleDisplayMode(.inline)
