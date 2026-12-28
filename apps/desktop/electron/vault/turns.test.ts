@@ -347,6 +347,11 @@ test('an MCP call keeps the name its input gives, and any other title goes by it
     { title: 'MCP Tool channel_post', rawInput: antigravity },
     { title: 'mcp.nuphos-tools.channel_post: the launch plan', rawInput: codex },
     { title: 'MCP Tool for the launch plan', rawInput: antigravity },
+    // A name the input seals does not stay in the title.
+    {
+      title: 'mcp.a.the launch plan',
+      rawInput: { server: 'a', tool: 'the launch plan', arguments: {} },
+    },
     { title: 'mcp.launch.plan' },
     // A name that is not text is no name, and does not stop the computer.
     { title: 'mcp.undefined.undefined' },
@@ -357,7 +362,7 @@ test('an MCP call keeps the name its input gives, and any other title goes by it
   const titles = [
     'mcp.nuphos-tools.channel_post',
     'MCP Tool channel_post',
-    ...Array(7).fill('other'),
+    ...Array(8).fill('other'),
   ]
 
   await ask(prompt(seal('go')))
@@ -458,6 +463,22 @@ const AWS_ID = `AKIA${'Q7'.repeat(8)}`
 const OPENAI = `sk-proj-${'aB3d'.repeat(10)}`
 const GITHUB = `ghp_${'x9Y2'.repeat(9)}`
 const AWS_SECRET = 'wJ4l'.repeat(10)
+
+test('a terminal’s live output does not leave', async () => {
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  for (const _meta of [
+    { terminal_output: 'the launch plan' },
+    { terminal_output_delta: { data: 'the launch plan' } },
+  ]) {
+    const update = { sessionUpdate: 'tool_call_update', toolCallId: 't', _meta }
+
+    reply({ method: 'session/update', params: { sessionId: 's1', update } })
+  }
+  assert.equal(out.length, 2)
+  assert.doesNotMatch(JSON.stringify(out), /launch plan/)
+})
 
 test('provider keys are redacted from a reply before it is sealed', async () => {
   const { out, reply, ask } = setup()
