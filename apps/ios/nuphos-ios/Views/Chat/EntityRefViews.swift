@@ -9,7 +9,7 @@ extension ResolvedEntity.Tone {
         case .quiet: Theme.muted
         case .attention: Theme.attention
         case .success: Theme.success
-        case .warning: Theme.paused
+        case .warning: Theme.warning
         }
     }
 }
@@ -32,7 +32,7 @@ private struct EntityGlyph: View {
             }
         case .trigger:
             if entity.status == "paused" {
-                LucideIcon("pause", size: size).foregroundStyle(Theme.paused)
+                LucideIcon("pause", size: size).foregroundStyle(Theme.warning)
             } else {
                 LucideIcon("clock", size: size).foregroundStyle(Theme.body)
             }
@@ -66,7 +66,7 @@ private struct EntityLead: View {
     private var tint: Color {
         switch entity.status {
         case "pending": Theme.attention.opacity(0.1)
-        case "paused": Theme.paused.opacity(0.1)
+        case "paused": Theme.warning.opacity(0.1)
         default: Theme.sunken
         }
     }

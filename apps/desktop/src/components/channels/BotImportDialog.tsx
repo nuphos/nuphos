@@ -242,22 +242,24 @@ export function BotImportDialog({
                 )}
               </p>
             )}
-            {[...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{t('Turn on schedules')}</p>
-                  <p className="text-xs text-secondary">
-                    {t('Active schedules run on their own. Off: all are created disabled.')}
-                  </p>
+            {/* The server starts schedules only from a Grok Bot export. */}
+            {preview.manifest.source.application === 'grok-bot' &&
+              [...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{t('Turn on schedules')}</p>
+                    <p className="text-xs text-secondary">
+                      {t('Active schedules run on their own. Off: all are created disabled.')}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={enableSchedules}
+                    onChange={setEnableSchedules}
+                    disabled={busy}
+                    label={t('Turn on schedules')}
+                  />
                 </div>
-                <Switch
-                  checked={enableSchedules}
-                  onChange={setEnableSchedules}
-                  disabled={busy}
-                  label={t('Turn on schedules')}
-                />
-              </div>
-            )}
+              )}
           </>
         )}
         {preview && result && (

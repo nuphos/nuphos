@@ -24,7 +24,10 @@ case "$*" in
   *"/commits/"*) echo web-flow ;;
   *"event=merge_group"*)
     sha="\${2#*head_sha=}"; sha="\${sha%%&*}"
-    case " $FAKE_QUEUED " in *" $sha "*) echo 1 ;; *) echo 0 ;; esac ;;
+    passed="$FAKE_QUEUED"
+    # A query that names no workflow also counts the runs of other workflows.
+    [[ "$*" == *"actions/workflows/ci.yml/runs?"* ]] || passed="$passed $FAKE_OTHER_RUNS"
+    case " $passed " in *" $sha "*) echo 1 ;; *) echo 0 ;; esac ;;
   *"git/refs"*)
     echo "$*" >> "$FAKE_LOG"
     if [[ -n "$FAKE_REF_ERROR" ]]; then echo "$FAKE_REF_ERROR" >&2; exit 1; fi ;;
@@ -135,6 +138,30 @@ test('waits for a later push when nothing has passed the merge queue yet', () =>
   assert.equal(res.status, 0, res.out)
   assert.equal(res.calls, '')
   assert.match(res.out, /retries/u)
+})
+
+test('counts only CI workflow runs as passing the merge queue', () => {
+  const r = repo([bump])
+  const res = run(r, { FAKE_OTHER_RUNS: r.shas[1] })
+
+  assert.equal(res.status, 0, res.out)
+  assert.equal(res.calls, '')
+  assert.match(res.out, /retries/u)
+
+  const gate = spawnSync('bash', [provenance, r.shas[1]], {
+    cwd: r.dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${r.bin}:${process.env.PATH}`,
+      GITHUB_REPOSITORY: 'nuphos/nuphos',
+      FAKE_QUEUED: '',
+      FAKE_OTHER_RUNS: r.shas[1],
+    },
+  })
+
+  assert.equal(gate.status, 1, gate.stdout + gate.stderr)
+  assert.match(gate.stdout, /did not pass the merge queue/u)
 })
 
 test('fails when the release title and the file disagree', () => {

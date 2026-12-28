@@ -101,7 +101,7 @@ private struct TeamInvitationCard: View {
 
     private var reject: some View {
         Button { onAnswer(false) } label: { Text("Reject").frame(maxWidth: .infinity) }
-            .buttonStyle(InvitationSecondaryButtonStyle())
+            .buttonStyle(DesignSecondaryButtonStyle())
             .disabled(locked)
     }
 
@@ -135,20 +135,6 @@ struct RoleSummary: View {
                 .accessibilityIdentifier("role-learn-more")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// The quieter answer beside the filled one: the sunken fill, the heading's ink.
-private struct InvitationSecondaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.callout.weight(.medium))
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .foregroundStyle(enabled ? Theme.heading : Theme.muted)
-            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
-            .scaleEffect(configuration.isPressed && enabled ? 0.97 : 1)
     }
 }
 

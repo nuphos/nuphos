@@ -39,3 +39,16 @@ test('OpenCode’s own words for a reset connection are the same sentence', () =
   expect(formatAgentStreamError(error)).toBe(PROVIDER_UNREACHABLE_MESSAGE)
   expect(classifyPreviewInterruption(error, false).message).toBe(PROVIDER_UNREACHABLE_MESSAGE)
 })
+
+test('Codex timing out on ChatGPT is the network, not an agent that did not answer', () => {
+  const error = new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery timed out',
+    -32603,
+  )
+
+  expect(formatAgentStreamError(error)).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+  expect(classifyPreviewInterruption(error, false)).toEqual({
+    reason: 'error',
+    message: PROVIDER_UNREACHABLE_MESSAGE,
+  })
+})

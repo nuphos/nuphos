@@ -641,3 +641,20 @@ test('an end-to-end encrypted team takes a listed option and a bare dismissal', 
   await dismissDecision({ ...inSealedTeam(), reason: '' })
   expect(turns).toHaveLength(2)
 })
+
+test("a Bot token's answer is not its owner's own, on the card or in the chat", async () => {
+  const bot = { type: 'agent' as const, id: 'k1', displayName: 'Scribe token' }
+
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1' }),
+    requestId: 'q1',
+    answer: { text: 'yes' },
+    actor: { id: 'owner', displayName: bot.displayName, sentBy: bot },
+    teamId: 't1',
+    byAgent: true,
+  })
+
+  expect(turns[0]!.text).toContain('not the owner')
+  expect(turns[0]!.text).not.toContain('it is their own answer')
+  expect(channelRecords[0]!.messages[0]).toMatchObject({ metadata: { sender: bot } })
+})

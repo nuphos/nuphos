@@ -217,9 +217,10 @@ test('Billing lists each Box OpenCode whose usage still reports free credit', ()
   )
 })
 
-test('the credit’s tone is the banner’s: plenty, running low, used up', () => {
+test('the credit’s tone is the banner’s: plenty, running low, nearly spent, used up', () => {
   assert.equal(creditTone({ remainingUsd: 0.73, usedPercent: 27 }), 'ok')
   assert.equal(creditTone({ remainingUsd: 0.2, usedPercent: 80 }), 'warning')
+  assert.equal(creditTone({ remainingUsd: 0.05, usedPercent: 95 }), 'danger')
   assert.equal(creditTone({ remainingUsd: 0.009, usedPercent: 99.1 }), 'exhausted')
 })
 

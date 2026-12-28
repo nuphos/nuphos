@@ -514,7 +514,7 @@ test('provider idle cannot close a runtime-owned continuation before its final b
   const seen: string[] = []
 
   setClaudeCodeAutonomousUpdateHandler((event) => {
-    seen.push(event.update.kind)
+    seen.push(event.update.kind === 'text' ? event.update.text : event.update.kind)
   })
   const h = sessionHarness('codex')
 
@@ -525,14 +525,15 @@ test('provider idle cannot close a runtime-owned continuation before its final b
       snapshot: { schemaVersion: 2, state: 'active', phase: 'finishing' },
     },
   })
+  h.emit({ kind: 'text', text: 'The final ghp_e2eFakeSai' })
   h.emit({ kind: 'status', status: 'idle' })
-  h.emit({ kind: 'text', text: 'The final buffered result.' })
+  h.emit({ kind: 'text', text: 'd0e2eFakeSaid0e2eFakeSaid0 result.' })
   h.emit({
     kind: 'agent',
     update: { kind: 'runtime-state', snapshot: { schemaVersion: 2, state: 'idle', phase: 'idle' } },
   })
   await Bun.sleep(0)
-  expect(seen).toEqual(['status', 'text', 'complete'])
+  expect(seen).toEqual(['status', 'The final ', '[REDACTED:github-token] result.', 'complete'])
 })
 
 test('each closed autonomous segment logs the frame that closed it', async () => {

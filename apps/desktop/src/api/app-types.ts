@@ -247,3 +247,10 @@ export type PointState = {
   screenRecording: boolean
   microphone: 'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown'
 }
+
+/** A new Board. With a source, saving the same chat artifact again updates its Board. */
+export type BoardCreateInput = {
+  title: string
+  html: string
+  source?: { sessionId: string; artifactId: string }
+}

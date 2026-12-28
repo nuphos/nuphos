@@ -72,7 +72,7 @@ function isRouteNotFound(parsed: AtlasError): boolean {
 }
 
 // The backend answers every schema refusal "Invalid input"; which field and why are in `details`.
-function withRefusedFields({ message, code, details }: AtlasError): string {
+export function withRefusedFields({ message, code, details }: AtlasError): string {
   if (code !== 'validation_error') return message
   const { formErrors = [], fieldErrors = {} } = (details ?? {}) as {
     formErrors?: string[]
