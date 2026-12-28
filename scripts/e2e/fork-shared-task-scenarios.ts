@@ -19,11 +19,9 @@ const TASK = 'E2E shared Task to fork'
 const LAPTOP = 'e2e-fork-task-laptop'
 const ELSEWHERE = 'e2e-fork-another-team'
 
-/**
- * Leaves the person with no computer in this team, or gives theirs back. The app lists runtimes
- * from its main process, where no page route reaches, so the backend itself must list none: a
- * computer that belongs to another team is not theirs to run on here.
- */
+// Leaves the person with no computer in this team, or gives theirs back. The app lists runtimes
+// from its main process, past any page route, so the backend must list none: a computer of
+// another team is not theirs to run on here.
 function computersElsewhere(stack: Stack, userId: string, elsewhere: boolean) {
   inDatabase(
     stack.mongoUri,
