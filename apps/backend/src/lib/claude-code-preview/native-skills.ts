@@ -145,13 +145,17 @@ export async function personalSkillBundle(
   return { revision: both(personal.revision, own.revision), read }
 }
 
-/** The skills that belong to `botSessionId`, or null when it has none. */
+/**
+ * The skills that belong to `botSessionId`, or null when it has none. With `maxWaitMs`, the
+ * cached ones when storage takes longer than that.
+ */
 export async function botSkillBundle(
   teamId: string,
   userId: string,
   botSessionId: string,
+  maxWaitMs?: number,
 ): Promise<SkillBundle | null> {
-  const own = await scopeBundle(botSkillsScope(teamId, userId, botSessionId))
+  const own = await scopeBundle(botSkillsScope(teamId, userId, botSessionId), maxWaitMs)
 
   return own.revision === revisionOf([]) ? null : own
 }
@@ -159,10 +163,10 @@ export async function botSkillBundle(
 const both = (personal: string, own: string) =>
   createHash('sha256').update(`${personal}:${own}`).digest('hex')
 
-async function scopeBundle(scope: string): Promise<SkillBundle> {
+async function scopeBundle(scope: string, maxWaitMs?: number): Promise<SkillBundle> {
   if (isSkillsStoreConfigured()) {
     try {
-      await syncScope(scope)
+      await syncScope(scope, maxWaitMs)
     } catch {
       // Serve the last cached revision when the store is transiently unavailable.
     }

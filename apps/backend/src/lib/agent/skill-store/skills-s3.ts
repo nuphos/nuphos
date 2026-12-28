@@ -93,7 +93,7 @@ export class SkillsS3Client {
     return out
   }
 
-  async listUnderPrefix(prefix: string): Promise<SkillS3Object[]> {
+  async listUnderPrefix(prefix: string, abortSignal?: AbortSignal): Promise<SkillS3Object[]> {
     const out: SkillS3Object[] = []
     let continuationToken: string | undefined
 
@@ -104,6 +104,7 @@ export class SkillsS3Client {
           Prefix: prefix,
           ContinuationToken: continuationToken,
         }),
+        { abortSignal },
       )
 
       for (const obj of page.Contents ?? []) {
@@ -120,6 +121,7 @@ export class SkillsS3Client {
   async getObjectBody(
     key: string,
     options?: { ifMatch: string; maxBytes: number },
+    abortSignal?: AbortSignal,
   ): Promise<Buffer> {
     const out = await this.client.send(
       new GetObjectCommand({
@@ -127,6 +129,7 @@ export class SkillsS3Client {
         Key: key,
         IfMatch: options ? `"${options.ifMatch}"` : undefined,
       }),
+      { abortSignal },
     )
 
     if (!out.Body) {
