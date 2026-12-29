@@ -1,14 +1,14 @@
 // Nuphos tokens an agent may echo, taken out of its reply before this computer seals it
 // (nuphos/nuphos#7150): the backend redacts them from plaintext replies but cannot read a sealed
-// one. Without the backend's signing key every HS256 JWT counts, which only ever redacts more.
+// one. Without the backend's signing keys every HS256 or ES256 JWT counts, which only redacts more.
 
-// How every token the backend signs begins.
+// How a token the backend signs begins. Either kind of JWT shares the first characters.
 const STARTS = [
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.', // base64url of the fixed HS256 JWT header
   'nuphos-runtime-skills-v1.',
 ]
 const TOKENS = [
-  /eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.[\w-]+/g,
+  /eyJhbGciOiJ[IF]UzI1Ni[\w-]*\.[\w-]+\.[\w-]+/g,
   /nuphos-runtime-skills-v1\.[^\s"'\\]+/g,
 ]
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
