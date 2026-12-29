@@ -137,7 +137,7 @@
     <string name="onboarding_ai_preparing">Preparando tu ordenador…</string>
     <string name="onboarding_ai_retry">Reintentar</string>
     <string name="onboarding_ai_nosub_title">Suscripciones de IA</string>
-    <string name="onboarding_ai_nosub_detail">Tus Bots pueden empezar con OpenCode en tu ordenador gratuito, que incluye un uso de IA gratuito limitado. Cuando tengas una suscripción, vuelve aquí para conectarla.</string>
+    <string name="onboarding_ai_nosub_detail">Tus Bots pueden empezar con OpenCode en tu ordenador gratuito, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, inicia sesión desde Equipos y entornos de ejecución cuando tengas una.</string>
     <string name="onboarding_ai_nosub_free">Empezar gratis con OpenCode</string>
     <string name="onboarding_ai_nosub_back">Atrás</string>
     <string name="onboarding_ai_gpt_title">Activa primero el inicio de sesión con código de dispositivo</string>
