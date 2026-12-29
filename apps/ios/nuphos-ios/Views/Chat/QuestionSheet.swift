@@ -212,22 +212,25 @@ struct QuestionSheet: View {
                     typing = false
                 }
             }
-            if question.typed && inInbox && draft.form.other[index] && question.request.category != "credential" {
-                // The Inbox has no composer. Keep credentials and dismissal reasons out of dictation.
-                AnswerField(words: $draft.form.words[index], focused: $typing, arrow: false,
-                            voice: AnswerVoice(input: voice, token: auth.token, teamId: teamId).at(index)) {
-                    if draft.step == index && draft.form.answered(index) { forward() }
-                }
-                .submitLabel(draft.sends ? .send : .next)
-                .onAppear { if !options.isEmpty && draft.form.words[index].isEmpty { typing = true } }
-            } else if question.typed {
-                QuestionOtherRow(words: $draft.form.words[index], open: draft.form.other[index],
-                                 // Focused only when "Other…" opened it, not where words are the only answer.
-                                 focus: !options.isEmpty, focused: $typing, sends: draft.sends) {
-                    if !draft.form.other[index] { draft.form.pickOther(at: index) }
-                } submit: {
-                    if draft.form.answered(index) { forward() }
-                }
+            if question.typed { otherAnswer(index, focus: !options.isEmpty) }
+        }
+    }
+
+    @ViewBuilder private func otherAnswer(_ index: Int, focus: Bool) -> some View {
+        // The Inbox has no composer. Keep credentials and dismissal reasons out of dictation.
+        if inInbox && draft.form.other[index] && question.request.category != "credential" {
+            AnswerField(words: $draft.form.words[index], focused: $typing, arrow: false,
+                        voice: AnswerVoice(input: voice, token: auth.token, teamId: teamId).at(index)) {
+                if draft.step == index && draft.form.answered(index) { forward() }
+            }
+            .submitLabel(draft.sends ? .send : .next)
+            .onAppear { if focus && draft.form.words[index].isEmpty { typing = true } }
+        } else {
+            QuestionOtherRow(words: $draft.form.words[index], open: draft.form.other[index],
+                             focus: focus, focused: $typing, sends: draft.sends) {
+                if !draft.form.other[index] { draft.form.pickOther(at: index) }
+            } submit: {
+                if draft.form.answered(index) { forward() }
             }
         }
     }
@@ -275,7 +278,7 @@ struct QuestionSheet: View {
         } action: {
             Button("Send \(draft.form.questions.count) answers", action: send)
                 .buttonStyle(QuestionButtonStyle())
-                .disabled(draft.form.left > 0)
+                .disabled(draft.form.left > 0 || voice.dictation != nil)
                 .accessibilityIdentifier("question.send")
         }
         .id("review")
@@ -442,9 +445,7 @@ struct QuestionSheet: View {
                 header: AnyView(header),
                 footer: AnyView(VStack(alignment: .leading, spacing: 0) {
                     if question.typed, !draft.form.questions.isEmpty {
-                        QuestionOtherRow(words: $draft.form.words[0], open: words, focus: true, focused: $typing, sends: true) {
-                            if !draft.form.other[0] { draft.form.pickOther(at: 0) }
-                        } submit: { send() }
+                        otherAnswer(0, focus: true)
                     }
                     details.padding(.top, 6)
                 }),
@@ -452,7 +453,7 @@ struct QuestionSheet: View {
                 answer: words ? AnyView(
                     Button("Send", action: send)
                         .buttonStyle(QuestionButtonStyle())
-                        .disabled(draft.form.left > 0)
+                        .disabled(draft.form.left > 0 || voice.dictation != nil)
                         .accessibilityIdentifier("question.send")) : nil,
                 options: AnyView(HStack(spacing: 8) {
                     // "I'm done" comes first in the request, and sits last here, where the thumb is.

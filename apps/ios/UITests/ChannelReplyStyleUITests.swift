@@ -53,6 +53,8 @@ final class ChannelReplyStyleUITests: XCTestCase {
     }
 
     func testInboxAnswersAreTheAnswerersBubbles() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         let inbox = { (request: String, question: String) -> [String: Any] in
             // As #3548 specifies: written by the server, from the person who answered.
             ["source": "nuphos", "replyTo": ["authorName": "Preview Bot", "text": question], "answeredIn": "inbox", "requestId": request]
@@ -63,7 +65,7 @@ final class ChannelReplyStyleUITests: XCTestCase {
              "metadata": ["version": 1, "sender": ["type": "system", "id": "nuphos:decision", "displayName": "Nuphos"],
                           "sentAt": "2026-11-03T09:00:00.000Z"],
              "createdAt": "2026-11-03T09:00:00.000Z"],
-            // Answered on the card in the chat: one line, not a bubble.
+            // An answer in chat quotes its question without an Inbox label.
             post("c0", "Tuesday", me, at: "09:10", extra: ["source": "nuphos", "requestId": "req-0",
                                                            "replyTo": ["authorName": "Preview Bot", "text": "Which day is the review?"]]),
             post("a1", "Friday", diana, at: "09:20", extra: inbox("req-1", "Which day works for the move?")),

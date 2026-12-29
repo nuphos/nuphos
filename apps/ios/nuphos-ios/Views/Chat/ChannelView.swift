@@ -772,6 +772,7 @@ struct ChannelView: View {
                         .foregroundStyle(Theme.attention)
                         .padding(.horizontal, 14).padding(.vertical, 9)
                         .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

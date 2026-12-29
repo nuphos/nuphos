@@ -24,7 +24,7 @@ final class InboxUITests: XCTestCase {
         // An answer goes to the answer API; no message is sent.
         for (session, request) in [("agent-ops", "q-deploy"), ("agent-staging", "q-staging"),
                                    ("agent-ops", "q-rollout"), ("bot-release", "q-deploy"), ("bot-release", "q-notes"), ("bot-release", "q-blog"),
-                                   ("agent-avery", "q-sign-in")] {
+                                   ("agent-avery", "q-sign-in"), ("agent-rollout", "q-today")] {
             responses["POST /agent/conversations/\(session)/decisions/\(request)/answer"] = ["status": 200, "body": ["ok": true]]
         }
         // The asking conversations, opened by "From …" and "Other…".
@@ -293,7 +293,7 @@ final class InboxUITests: XCTestCase {
         } else {
             expandAttachments()
             attachment("clip.mp4").tap()
-            XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "Quick Look did not open")
+            XCTAssertTrue(app.otherElements["QLPreviewControllerView"].firstMatch.waitForExistence(timeout: 10), "Quick Look did not open")
         }
         shot("inbox-question-video")
     }
@@ -404,7 +404,7 @@ final class InboxUITests: XCTestCase {
         shot("bot-task-group")
         XCTAssertEqual(row.label, "Link the migration guide?")
         XCTAssertEqual(row.value as? String, "Write the changelog", "The row does not name the Task that asked")
-        XCTAssertFalse(app.staticTexts["Write the changelog"].exists, "The Bot's Task has a group of its own")
+        XCTAssertEqual(app.buttons["inbox.reviewGroup"].firstMatch.label, "Review 3", "The Bot should include its Task in the same round")
         let lead = app.staticTexts["Release Lead"].firstMatch
         XCTAssertTrue(lead.exists, "No group for the Bot")
         XCTAssertGreaterThan(row.frame.minY, lead.frame.minY, "The Task's question is not under its Bot")
@@ -515,7 +515,12 @@ final class InboxUITests: XCTestCase {
 
         app.buttons["question.more"].tap()
         XCTAssertTrue(app.buttons["Snooze"].waitForExistence(timeout: 5), "The menu has no Snooze")
-        app.buttons["Dismiss"].tap()
+        // The menu can appear in accessibility before its opening animation finishes.
+        let dismiss = app.buttons["Dismiss"]
+        XCTAssertTrue(dismiss.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        dismiss.tap()
+        let reason = app.textFields["Reason (optional)"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss did not ask for a reason")
         app.alerts.firstMatch.buttons["Dismiss"].tap()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 5), "Dismiss left the question in the chat")
     }
@@ -594,8 +599,14 @@ final class InboxUITests: XCTestCase {
         field.tap()
         field.typeText("fixture-value")
         app.buttons[wideInbox ? "Send securely" : "Send secret"].tap()
-        XCTAssertTrue(app.staticTexts["DEPLOY_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10),
-                      "The secret was not saved on the conversation that asked")
+        let saved = try sentBody("POST /agent/conversations/agent-ops/secrets")
+        XCTAssertEqual(saved["name"] as? String, "DEPLOY_TOKEN")
+        if wideInbox {
+            XCTAssertTrue(app.staticTexts["DEPLOY_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10))
+        } else {
+            XCTAssertTrue(app.otherElements["inbox.empty"].waitForExistence(timeout: 10), "The saved request stayed in the Inbox")
+            XCTAssertFalse(field.exists)
+        }
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "fixture-value")).firstMatch.exists,
                        "The value shows in the Inbox")
         shot("19-inbox-secret-saved")
@@ -1440,6 +1451,15 @@ final class InboxUITests: XCTestCase {
     /// A computer question shows that computer live, Take over, and where the sign-in stays (#4977).
     /// Offline, no desktop answers, so Take over waits for the picture. With `NUPHOS_DESKTOP_URL` set
     /// to a desktop server, the run shows it live instead.
+    func testAComputerQuestionOffersDictationInTheInbox() throws {
+        try listQuestions([InboxUITests.row("agent-avery", "Avery", signIn)])
+        app = launch(page: "inbox")
+        openQuestion("Sign in to analytics.northwind.example")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5))
+        shot("decision-computer-voice")
+    }
+
     func testAComputerQuestionShowsItsDesktop() throws {
         try listQuestions([InboxUITests.row("agent-avery", "Avery", signIn)])
         let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"]
@@ -1548,11 +1568,17 @@ final class InboxUITests: XCTestCase {
         let title = app.staticTexts[wideInbox ? "inbox.title" : "question.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "The question did not open")
         shot("long-title")
-        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
-        XCTAssertGreaterThan(title.frame.height, 100, "The long question is cut instead of wrapping")
-        XCTAssertGreaterThan(app.descendants(matching: .any)[wideInbox ? "inbox.body" : "question.context"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
-
-        app.navigationBars.buttons.firstMatch.tap()
+        let detail = app.descendants(matching: .any)[wideInbox ? "inbox.body" : "question.context"]
+        if wideInbox {
+            XCTAssertEqual(title.label, Self.longQuestion)
+            XCTAssertGreaterThan(title.frame.height, 100)
+            app.navigationBars.buttons.firstMatch.tap()
+        } else {
+            XCTAssertEqual(title.label + detail.label, Self.longQuestion, "The sheet lost part of the question")
+            XCTAssertGreaterThan(detail.frame.maxY - title.frame.minY, 100, "Long text should wrap")
+            XCTAssertGreaterThan(detail.frame.minY, title.frame.maxY - 1)
+            app.buttons["Close question"].tap()
+        }
         let shortRow = listed(short)
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5), "The short question is not listed")
         shortRow.tap()
