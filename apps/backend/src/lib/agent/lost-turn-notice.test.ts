@@ -29,6 +29,18 @@ function attach(state: string, reattached = true, lastOutcome?: unknown) {
   } as unknown as TeamSession)
 }
 
+/** A session whose runtime reports each snapshot in turn, then keeps the last one. */
+function attachSnapshot(...snapshots: Record<string, unknown>[]) {
+  sessionsByConversation.set('team:task', {
+    openabSessionId: 'sess-1',
+    reattached: Promise.resolve(true),
+    client: {
+      getSessionExecutionState: async () =>
+        snapshots.length > 1 ? snapshots.shift() : snapshots[0],
+    },
+  } as unknown as TeamSession)
+}
+
 const ended = { result: { stopReason: 'end_turn' } }
 
 beforeEach(() => {
@@ -48,6 +60,29 @@ test('a turn its computer restarted under (an update) says it was cut off', asyn
       { type: 'text', text: expect.stringMatching(/^This message was cut off/) },
     ])
   }
+})
+
+// As the runtime reports it while a model settings read brings the agent back.
+const restoring = {
+  state: 'active',
+  phase: 'configuring',
+  providerState: 'unknown',
+  operation: 'loading',
+  requestPending: true,
+  lastOutcome: null,
+}
+
+test('a restarted runtime still restoring the session says the turn was cut off', async () => {
+  attachSnapshot(restoring, { state: 'idle', phase: 'idle' })
+  await noteLostTurn(target)
+  expect(appended).toHaveLength(1)
+})
+
+test('a turn still running once the restore ends says nothing', async () => {
+  // A prompt cold-loading its session looks the same while a settings read restores it.
+  attachSnapshot(restoring, { state: 'active', phase: 'starting' })
+  await noteLostTurn(target)
+  expect(appended).toEqual([])
 })
 
 test('a turn the runtime kept running or finished, or a session that did not come back, says nothing', async () => {

@@ -106,8 +106,7 @@ extension NuphosAPI {
         )
         guard let detail = try? await decode(AgentConversationDetail.self, from: data) else { throw Failure.invalidResponse }
         // A probe reads one message: only a full read is worth opening the chat on.
-        // Nothing opened with a team key is written to disk.
-        if tail > 1, !TeamKeys.shared.encrypts(teamId) { LaunchCache.storeChat(data, as: sessionId, token: token) }
+        if tail > 1 { LaunchCache.storeChat(data, as: sessionId, team: teamId, token: token) }
         ConversationUnread.forAccount(token).receive(team: teamId, session: sessionId, activity: detail.activitySeq, read: detail.readSeq, displayed: displayed)
         return detail
     }
