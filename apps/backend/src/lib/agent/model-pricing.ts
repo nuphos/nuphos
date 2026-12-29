@@ -22,10 +22,13 @@ type ModelPrice = {
 // `us.anthropic.claude-opus-4-8-20260...-v1:0` or the bare `claude-opus-4-8`.
 const MODEL_PRICES: [key: string, price: ModelPrice][] = [
   // Claude 5 family global-endpoint rates, read 2026-12-29 from https://platform.claude.com/docs/en/about-claude/pricing
-  // Cache reads are 0.025x input on Fable 5.1 / 5.2 and 0.05x on Opus and Sonnet 5.5 / 5.6, not the usual 0.1x.
+  // Cache reads are 0.025x input on Fable and Mythos 5.1 / 5.2 and 0.05x on Opus and Sonnet 5.5 / 5.6, not the usual 0.1x.
   ['fable-5-2', { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 }],
   ['fable-5-1', { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 }],
   ['fable-5', { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }],
+  ['mythos-5-2', { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 }],
+  ['mythos-5-1', { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 }],
+  ['mythos-5', { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }],
   ['opus-5-6', { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }],
   ['opus-5-5', { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }],
   // Opus 5 cacheWrite 6.25 is the rate verified against the GCP Vertex SKU
@@ -64,7 +67,9 @@ const MODEL_PRICES: [key: string, price: ModelPrice][] = [
 ]
 
 function priceForModel(modelId: string): ModelPrice | undefined {
-  const normalized = modelId.toLowerCase()
+  const id = modelId.toLowerCase()
+  // OpenRouter writes Claude versions with a dot (`claude-opus-5.6`). GPT keys keep theirs.
+  const normalized = id.includes('claude') ? id.replaceAll('.', '-') : id
 
   for (const [key, price] of MODEL_PRICES) {
     if (normalized.includes(key)) return price
