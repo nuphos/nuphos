@@ -45,4 +45,6 @@
     <string name="article_error_title">No se pudo cargar esta página</string>
     <string name="article_open_browser">Abrir en el navegador</string>
     <string name="home_toolbar_account_new">Hay novedades</string>
+    <string name="attachment_ref_image">Imagen %1$d</string>
+    <string name="attachment_ref_video">Vídeo %1$d</string>
 </resources>

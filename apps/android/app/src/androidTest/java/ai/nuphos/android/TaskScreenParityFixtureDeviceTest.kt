@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import androidx.compose.ui.test.performSemanticsAction
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
@@ -241,6 +242,11 @@ class TaskScreenParityFixtureDeviceTest {
         assertTrue("No taller than its line", toggle.bounds().height <= px(20.dp))
         compose.onNodeWithText("line 20 of the pasted build log with some detail", substring = true).assertDoesNotExist()
         capture("task-transcript")
+        // Scrolling to a node only brings it into the list, which runs on under the composer: lift it clear of it.
+        val covered = toggle.bounds().bottom - compose.onNodeWithTag("chat-composer-surface").bounds().top
+        if (covered > 0) compose.onNodeWithTag("transcript-list")
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, covered + px(8.dp)) }
+        compose.waitForIdle()
         toggle.performClick()
         compose.onNodeWithTag("user-bubble-toggle").assertTextEquals(words(R.string.chat_show_less))
         compose.onNodeWithText("line 20 of the pasted build log with some detail", substring = true).assertExists()

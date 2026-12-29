@@ -19,6 +19,16 @@ export function markChannel(sessionId: string, channel = true) {
   known.set(sessionId, channel)
 }
 
+// Chats opened in the panel before the server stored them.
+const unstored = new Set<string>()
+
+/** A chat still being sent for the first time: reading it from the server finds nothing. */
+export function markUnstored(sessionId: string) {
+  unstored.add(sessionId)
+}
+
+export const isUnstored = (sessionId: string) => unstored.has(sessionId)
+
 /** Whether a session is a channel, from what is cached; undefined while unknown. */
 export function cachedIsChannel(teamId: string, sessionId: string): boolean | undefined {
   if (known.has(sessionId)) return known.get(sessionId)

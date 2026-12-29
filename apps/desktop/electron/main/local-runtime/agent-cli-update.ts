@@ -6,7 +6,7 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
 import { homeOf } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_PROVIDERS, findAgentCli } from './agent-cli.ts'
-import { npmLatest } from './agent-update-request.ts'
+import { npmLatest } from './agent-update-npm.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 

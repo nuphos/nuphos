@@ -30,4 +30,11 @@
     <string name="team_key_unknown_member">สมาชิกที่ไม่รู้จัก</string>
     <string name="team_key_request_changed">คำขอนั้นเปลี่ยนไปหลังจากที่คุณเปิด จึงยังไม่มีการอนุมัติใด ๆ</string>
     <string name="team_key_limit">คีย์ของทีมมีอุปกรณ์ครบตามจำนวนสูงสุดแล้ว นำออกหนึ่งเครื่องก่อน</string>
+    <string name="team_text_elsewhere">ถอดรหัสข้อความนี้บนโทรศัพท์เครื่องนี้ไม่ได้ ข้อความนี้ไม่ได้เข้ารหัสไว้สำหรับการสนทนานี้</string>
+    <string name="team_text_no_key">ถอดรหัสข้อความนี้บนโทรศัพท์เครื่องนี้ไม่ได้ โทรศัพท์ไม่มีคีย์ของทีม</string>
+    <string name="team_text_locked">ล็อกอยู่ ปลดล็อก Vault เพื่ออ่านข้อความนี้</string>
+    <string name="team_text_failed">ถอดรหัสข้อความนี้บนโทรศัพท์เครื่องนี้ไม่ได้ โหลดคีย์ของทีมไม่สำเร็จ</string>
+    <string name="team_text_send_no_key">ยังไม่ได้ส่ง โทรศัพท์เครื่องนี้ต้องมีคีย์ของทีมก่อน ขอได้ที่บัญชี ใต้ชื่อทีม</string>
+    <string name="team_text_send_locked">ยังไม่ได้ส่ง ปลดล็อก Vault เพื่อส่งในทีมที่เข้ารหัสจากต้นทางถึงปลายทางนี้</string>
+    <string name="team_text_send_failed">ยังไม่ได้ส่ง โหลดคีย์ของทีมไม่สำเร็จ ลองอีกครั้ง</string>
 </resources>

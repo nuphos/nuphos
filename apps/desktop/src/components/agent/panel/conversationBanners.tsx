@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { Modal } from '../../Modal'
@@ -14,6 +14,7 @@ export function FeedbackCommentDialog({
   onSubmit: (comment: string) => void
 }) {
   const [comment, setComment] = useState('')
+  const noteId = useId()
   const submit = () => {
     const trimmed = comment.trim()
 
@@ -32,6 +33,7 @@ export function FeedbackCommentDialog({
           onChange={(e) => setComment(e.target.value)}
           autoFocus
           rows={4}
+          aria-describedby={noteId}
           placeholder={t('What was inaccurate, unhelpful, or unexpected? (optional)')}
           className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-line-control text-main outline-none focus:border-line-focus resize-none"
           onKeyDown={(e) => {
@@ -41,6 +43,11 @@ export function FeedbackCommentDialog({
             }
           }}
         />
+        <p id={noteId} className="text-[12px] leading-relaxed text-tertiary">
+          {t(
+            'The people who run your Nuphos service can read this comment. It isn’t end-to-end encrypted.',
+          )}
+        </p>
       </div>
       <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-line-control">
         <button

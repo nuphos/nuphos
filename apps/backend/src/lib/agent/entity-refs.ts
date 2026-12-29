@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { nextCronRuns } from '@/lib/cron'
+import { cutTitle } from '@/lib/identity/encryption'
 
 import { agentConversations, getReadableConversation } from './db'
 import { isBot } from './db/access'
@@ -37,7 +38,7 @@ type Resolved = EntityRef & Record<string, unknown>
 
 const TITLE_MAX = 120
 const title = (text: string) =>
-  text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 1)}…` : text
+  cutTitle(text, TITLE_MAX, (long) => `${long.slice(0, TITLE_MAX - 1)}…`)
 
 /**
  * What each ref is now, for this viewer, once each in the order asked. Missing,

@@ -52,6 +52,7 @@ import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
 import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
 import { markResourceLinksMoved, markShuttingDown } from '@/lib/lifecycle'
+import { setupMcpConnectionIndexes } from '@/lib/oauth/connections'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
@@ -85,13 +86,13 @@ logEvent('info', 'backend.mongodb.connected')
 // MEMORY_PROVIDER default naming an unregistered/external provider fails the
 // deploy here, never a turn (SPI spec §a; A1 external-as-default rejection).
 assertRegistryInvariants()
-// Build indexes before listening (groups run in parallel). Several carry UNIQUE indexes
-// (identity, email-otp, invitations, slack/lark, …), and serving before they exist would let
-// duplicate records in on a fresh deploy. Index-spec conflicts (Mongo 85/86) are tolerated per
-// group (see tolerateIndexConflict); anything else fails the boot.
+// Build indexes before listening (groups run in parallel). Several are UNIQUE (identity, email-otp,
+// invitations, slack/lark, …): serving before they exist would let duplicate records in. Spec
+// conflicts (Mongo 85/86) are tolerated per group (tolerateIndexConflict); others fail the boot.
 await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
+await tolerateIndexConflict(setupMcpConnectionIndexes, 'mcp-connections')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.

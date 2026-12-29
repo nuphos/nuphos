@@ -1,4 +1,4 @@
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
 import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
@@ -73,7 +73,7 @@ async function recordTranscript(
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
   }
 
-  if (!data.preserveTitle && (titles || isEnvelope(data.title)))
+  if (!data.preserveTitle && (titles || isSealedTitle(data.title)))
     set.title = await shownTitle(data.title || fallbackTitle(firstMessage))
 
   await agentConversations().updateOne(

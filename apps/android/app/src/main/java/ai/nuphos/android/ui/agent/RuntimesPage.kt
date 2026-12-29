@@ -31,6 +31,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.theme.IosColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
@@ -378,21 +379,21 @@ private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
     val tightest = quota?.tightest
     if (tightest != null) {
         val left = tightest.leftPercent
-        val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
+        val tint = usageTint(tightest.usedPercent)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant) }
-            QuotaText(quota, style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint ?: MaterialTheme.colorScheme.onSurface, trackColor = MaterialTheme.colorScheme.outlineVariant) }
+            QuotaText(quota, style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else if (quota?.needsSignIn == true) RuntimeSignInRequired()
 }
 
-/** The warning under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
+/** The "needs you" line under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
 @Composable
 private fun RuntimeSignInRequired() {
-    val warning = MaterialTheme.colorScheme.tertiary
+    val attention = IosColor.attention
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = warning)
-        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.labelMedium, color = warning)
+        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = attention)
+        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.labelMedium, color = attention)
     }
 }
 internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.RuntimeIdentity.name(provider)
