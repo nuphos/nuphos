@@ -131,7 +131,7 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
                 onLater = { if (allowed()) { inbox.snooze(selected, it, scope); advance() } },
                 position = if (round.size > 1) stringResource(R.string.decision_card, index + 1, round.size) else null,
                 onSkip = if (round.size > 1) ::advance else null,
-                failure = inbox.failures[selected.id], askReason = true)
+                failure = inbox.failures[selected.id], askReason = true, inInbox = true)
         }
     }
 

@@ -157,7 +157,7 @@ class InboxDetailParityFixtureDeviceTest {
 
     @Test fun aFormKeepsTheFooterWhileReviewingAnswers() {
         show()
-        compose.onNodeWithText("Plan the quarterly offsite", substring = true).performClick()
+        compose.onNode(hasTestTag("inbox-question-text") and hasText("Plan the quarterly offsite", substring = true), useUnmergedTree = true).performClick()
         val next = compose.onNodeWithTag("decision-forward")
         next.assertIsNotEnabled()
         compose.onNodeWithText("Mon").performClick()

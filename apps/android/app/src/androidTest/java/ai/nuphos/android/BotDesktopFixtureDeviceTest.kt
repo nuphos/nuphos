@@ -821,7 +821,11 @@ class BotDesktopFixtureDeviceTest {
         openInbox()
         compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
         compose.onNodeWithTag("decision-forward").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("decision-error").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { sentAnswers.isNotEmpty() }
+        val channel = compose.runOnIdle { checkNotNull(store.channelSession("chat-plain")) }
+        compose.waitUntil(10_000) { channel.open.failures.isNotEmpty() }
+        compose.onNodeWithTag("channel-transcript").performScrollToNode(hasTestTag("decision-error"))
+        compose.onNodeWithTag("decision-error").assertIsDisplayed()
         capture("decision-failed")
         compose.onNodeWithTag("chat.decision").performClick()
         compose.onNodeWithTag("bot-question-answer").assertTextContains("Friday works")

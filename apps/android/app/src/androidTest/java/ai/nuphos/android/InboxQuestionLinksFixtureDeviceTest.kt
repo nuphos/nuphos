@@ -104,7 +104,7 @@ class InboxQuestionLinksFixtureDeviceTest {
 
     @Test fun aConversationLinkInTheBodyOpensInTheApp() {
         open(dark = false, shot = "inbox-question-links-light")
-        tap("the docs chat")
+        tap("the docs chat", inSheet = true)
         // Fails with the URL it expected, not a timeout, when the link left the app instead.
         runCatching { compose.waitUntil(5_000) { app.conversationLinks.value.value != null } }
         assertEquals("The conversation opens in the app", link, app.conversationLinks.value.value?.destination?.url)
@@ -115,7 +115,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         val message = inst.targetContext.getString(R.string.chat_link_unopenable)
         // Throws TimeoutException, failing the test, when no Toast with the message is announced.
         inst.uiAutomation.executeAndWaitForEvent(
-            { tap("call the desk") },
+            { tap("call the desk", inSheet = true) },
             { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message } },
             5_000,
         )
@@ -183,8 +183,11 @@ class InboxQuestionLinksFixtureDeviceTest {
     }
 
     /** Taps the first character of [literal] in the question body. */
-    private fun tap(literal: String) {
-        val node = compose.onAllNodesWithText(literal, substring = true, useUnmergedTree = true).onFirst()
+    private fun tap(literal: String, inSheet: Boolean = false) {
+        val match = hasText(literal, substring = true)
+        val node = if (inSheet) {
+            compose.onNode(match and (hasTestTag("bot-question-body") or hasAnyAncestor(hasTestTag("bot-question-body"))), useUnmergedTree = true).performScrollTo()
+        } else compose.onAllNodes(match, useUnmergedTree = true).onFirst()
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val text = layouts.single().layoutInput.text.text

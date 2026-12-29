@@ -656,8 +656,9 @@ internal fun ChatDecisions(inbox: OpenQuestions, waiting: List<BotQuestion>, bot
     DecisionSheet(finish) {
         state.SaveableStateProvider(q.id) {
             DecisionPage(q, onClose = finish, onOpen = { finish(); onOpen(q) }, onLink = { finish(); onLink(it) },
-                onAnswer = { if (allowed()) inbox.answer(q, it, scope) },
-                onForm = { if (allowed()) inbox.answer(q, it, scope) },
+                // Advance even if a fast failure restores this question before recomposition.
+                onAnswer = { if (allowed()) { cursor = index + 1; inbox.answer(q, it, scope) } },
+                onForm = { if (allowed()) { cursor = index + 1; inbox.answer(q, it, scope) } },
                 onConnect = { connect(q) }, onDismiss = { if (allowed()) inbox.dismiss(q, it, scope) },
                 onLater = { until ->
                     if (allowed()) {

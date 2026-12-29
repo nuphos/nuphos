@@ -87,7 +87,7 @@ class InboxCitedFileFixtureDeviceTest {
             "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."), "inbox-cited-file", opens("header.png"))
         compose.onAllNodesWithText("_reply-images", substring = true).assertCountEquals(0)
         val card = compose.onNode(opens("header.png")).fetchSemanticsNode().boundsInRoot
-        val before = compose.onAllNodesWithText("The new header, as built:", substring = true).onLast().fetchSemanticsNode().boundsInRoot
+        val before = compose.onNode(hasText("The new header, as built:", substring = true) and hasAnyAncestor(hasTestTag("bot-question-body"))).fetchSemanticsNode().boundsInRoot
         val after = compose.onNodeWithText("It replaces the old banner.", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue("The card sits where the body cites it", before.bottom <= card.top && card.bottom <= after.top)
     }
@@ -96,7 +96,7 @@ class InboxCitedFileFixtureDeviceTest {
     @Test fun aQuestionShowsTheFilesAttachedToIt() {
         open(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
             "The new header, as built. It replaces the old banner.", files = listOf(group, clip)), "inbox-question-files", opens("clip.mp4"))
-        val body = compose.onNodeWithText("The new header, as built.", substring = true).fetchSemanticsNode().boundsInRoot
+        val body = compose.onNode(hasText("The new header, as built.", substring = true) and hasAnyAncestor(hasTestTag("decision-sheet"))).fetchSemanticsNode().boundsInRoot
         for (name in listOf("header.png", "clip.mp4")) {
             val tile = compose.onNode(hasContentDescription(name) and opens(name)).fetchSemanticsNode().boundsInRoot
             assertTrue("$name sits under the body", body.bottom <= tile.top)

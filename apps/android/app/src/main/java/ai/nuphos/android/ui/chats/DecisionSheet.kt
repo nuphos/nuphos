@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.R
+import ai.nuphos.android.voice.VoiceTurn
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.DecisionQuestion
 import ai.nuphos.android.session.*
@@ -97,7 +98,7 @@ internal fun DecisionPage(
     onAnswer: (String) -> Unit, onForm: (JsonValue) -> Unit, onConnect: () -> Unit,
     onDismiss: ((String?) -> Unit)?, onLater: ((Instant?) -> Unit)?,
     showSource: Boolean = true, position: String? = null, onSkip: (() -> Unit)? = null,
-    failure: String? = null, askReason: Boolean = false,
+    failure: String? = null, askReason: Boolean = false, inInbox: Boolean = false,
 ) {
     val req = q.request
     val items = q.form ?: listOf(DecisionQuestion(req.question, req.options))
@@ -106,6 +107,9 @@ internal fun DecisionPage(
     var editing by rememberSaveable(q.id, items) { mutableStateOf(false) }
     val review = step == items.size
     val index = step.coerceAtMost(items.lastIndex)
+    // The Inbox has no composer. Never dictate a credential or a dismissal reason.
+    val voice = if (inInbox && req.category != "credential") remember(q.id, step) { VoiceTurn() } else null
+    DisposableEffect(voice) { onDispose { voice?.cancel() } }
     val item = items[index]
     val entry = entries[index]
     val multi = item.multiSelect == true
@@ -122,6 +126,7 @@ internal fun DecisionPage(
         onDismiss?.invoke(reason.trim().ifEmpty { null })
     }
     fun forward() {
+        voice?.cancel()
         if (review || items.size == 1) {
             if (!entries.all { it.answered }) return
             if (q.form != null) onForm(BotQuestion.formAnswer(entries.toList()))
@@ -148,7 +153,7 @@ internal fun DecisionPage(
         Column(Modifier.fillMaxWidth().imePadding().testTag("decision-sheet")) {
             NuphosSheetHeader(title, onClose = onClose, closeContentDescription = stringResource(R.string.decision_close), actions = {
                 Box {
-                    NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.decision_more)) {
+                    NuphosIconButton(onClick = { voice?.cancel(); menu = true }, contentDescription = stringResource(R.string.decision_more)) {
                         Icon(Icons.Default.MoreHoriz, null, tint = it)
                     }
                     NuphosMenu(menu, { menu = false }) {
@@ -210,18 +215,17 @@ internal fun DecisionPage(
                                 if (q.typed && !item.options.isNullOrEmpty()) {
                                     Surface(shape = RoundedCornerShape(12.dp), color = questionCardColor(),
                                         border = BorderStroke(if (entry.other) 2.dp else 1.dp, if (entry.other) ink else questionHairline())) {
-                                        Row(Modifier.fillMaxWidth().clickable { entries[index] = entry.toggleOther() }
+                                        Row(Modifier.fillMaxWidth().testTag("bot-question-other").clickable { entries[index] = entry.toggleOther() }
                                             .heightIn(min = 52.dp).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.Edit, null, Modifier.size(18.dp), tint = muted)
                                             Text(stringResource(R.string.chats_question_other), Modifier.padding(start = 12.dp))
                                         }
                                     }
                                 }
-                                if (entry.other && q.typed) OutlinedTextField(entry.words, { entries[index] = entry.copy(words = it) },
-                                    Modifier.fillMaxWidth().testTag("bot-question-answer"), singleLine = true,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                    keyboardActions = KeyboardActions(onSend = { forward() }),
-                                    placeholder = { Text(stringResource(R.string.chats_question_your_answer)) })
+                                if (entry.other && q.typed) {
+                                    AnswerField(entry.words, { entries[index] = entries[index].copy(words = it) },
+                                        stringResource(R.string.chats_question_your_answer), onKey = ::forward, voice = voice)
+                                }
                             }
                         }
                         if (index == 0) {
@@ -234,7 +238,7 @@ internal fun DecisionPage(
                             if (!req.files.isNullOrEmpty()) Disclosure(stringResource(R.string.decision_attachments)) { QuestionFiles(q) }
                         }
                     }
-                    if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
+                    if (failure != null) Text(failure, Modifier.testTag("bot-question-failure"), color = MaterialTheme.colorScheme.error)
                 }
             }
 
@@ -247,7 +251,7 @@ internal fun DecisionPage(
                 }
                 when {
                     isSecret || q.signsInOnDesktop -> Unit
-                    isConnect -> Primary(stringResource(R.string.chats_question_choose_credentials), Modifier.weight(1f), click = onConnect)
+                    isConnect -> Primary(stringResource(R.string.chats_question_choose_credentials), Modifier.weight(1f).testTag("bot-question-connect"), click = onConnect)
                     computer != null && !entry.other -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         req.options.orEmpty().filterNot { it == skipReply }.forEach { option ->
                             Primary(option, Modifier.fillMaxWidth()) { onAnswer(option) }
@@ -263,7 +267,7 @@ internal fun DecisionPage(
                             else -> stringResource(R.string.decision_next)
                         }
                         Primary(action, Modifier.weight(1f).heightIn(min = 50.dp).testTag("decision-forward"),
-                            if (sends) entries.all { it.answered } else entry.answered) {
+                            voice?.free != false && (if (sends) entries.all { it.answered } else entry.answered)) {
                             forward()
                         }
                     }
