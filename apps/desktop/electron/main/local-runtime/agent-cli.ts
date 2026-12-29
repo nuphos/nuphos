@@ -13,7 +13,7 @@ import { locateAgentCli } from './agent-cli-find.ts'
 import { ompLogin } from './agent-cli-omp.ts'
 import { OPENCODE_AUTH_LIST, openCodeStatus } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
-import { claudeKeychainService } from './claude-keychain.ts'
+import { claudeKeychainService, claudeSignInEnv } from './claude-keychain.ts'
 import { agentCliEnv } from './config.ts'
 import { homeLogin, LOCAL_AGENT_NAMES } from './providers.ts'
 
@@ -258,11 +258,15 @@ export async function probeAgentCli(
       }
     }
   }
-  const [version, auth, accountKey] = await Promise.all([
+  const versionRead =
     provider === 'dsh'
       ? Promise.resolve(dshVersion)
-      : run(file, ['--version'], env).then(versionOf, () => {}),
-    loginOf(provider, file, runtimeEnv, agentHome),
+      : run(file, ['--version'], env).then(versionOf, () => {})
+  const [version, auth, accountKey] = await Promise.all([
+    versionRead,
+    provider === 'claude-code'
+      ? versionRead.then((v) => loginOf(provider, file, claudeSignInEnv(v, runtimeEnv), agentHome))
+      : loginOf(provider, file, runtimeEnv, agentHome),
     runtimeEnv ? readAccountKey(provider, runtimeEnv) : undefined,
   ])
 
