@@ -59,7 +59,7 @@ import org.junit.runner.RunWith
 class InboxDetailParityFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+    private var dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
 
     private class Source(val asked: List<AgentConversation>) : ChannelSession.Transport {
         override suspend fun detail(tail: Int): AgentConversationDetail = Http.json.decodeFromString("""{"kind":"channel","messages":[]}""")
@@ -162,6 +162,7 @@ class InboxDetailParityFixtureDeviceTest {
         next.assertIsNotEnabled()
         compose.onNodeWithText("Mon").performClick()
         compose.onNodeWithText("Tue").performClick()
+        capture("decision-multiple")
         next.assertIsDisplayed().performClick()
         next.assertIsNotEnabled()
         compose.onNodeWithText("Office").performClick()
@@ -171,6 +172,35 @@ class InboxDetailParityFixtureDeviceTest {
         next.assertIsDisplayed().assertTextEquals("Send 2 answers")
         assertTrue(next.bounds().bottom <= compose.onNodeWithTag("decision-sheet").bounds().bottom)
         capture("review")
+    }
+
+    @Test fun longComputerChoicesStackInDarkMode() {
+        dark = true
+        val title = "Sign in to the test workspace to check the deployment?"
+        val first = "I signed in with the account that manages the release environment"
+        val second = "Cancel sign-in and keep the current release unchanged"
+        show(listOf(AgentConversation(sessionId = "demo", title = "Release", isOwner = true,
+            inputRequests = listOf(InputRequest("q-computer", "computer", title, listOf(first, second),
+                "2026-12-04T09:00:00Z", desktop = ai.nuphos.android.model.ComputerDesktop("sample", 1, "Demo"))))))
+        compose.onNodeWithText(title, substring = true).performClick()
+        val top = compose.onNodeWithText(first).assertIsDisplayed().bounds()
+        val bottom = compose.onNodeWithText(second).assertIsDisplayed().bounds()
+        assertTrue(top.bottom <= bottom.top)
+        capture("decision-computer")
+    }
+
+    @Test fun longChoicesRemainReadableInDarkMode() {
+        dark = true
+        val title = "Choose how the release notes should be distributed to everyone who joined the preview"
+        val option = "Share the release notes with the entire preview group after the final accessibility review (Recommended)"
+        show(listOf(AgentConversation(sessionId = "release", title = "Release", isOwner = true,
+            inputRequests = listOf(InputRequest("q-release", "preference", title, listOf("Wait", option),
+                "2026-12-04T09:00:00Z")))))
+        compose.onNodeWithText(title, substring = true).performClick()
+        compose.onNodeWithTag("decision-forward").assertIsNotEnabled()
+        compose.onNodeWithText(option).assertIsNotSelected().performClick()
+        compose.onNodeWithTag("decision-forward").assertIsEnabled()
+        capture("decision-long-choice")
     }
 
     @Test fun theSnoozedSectionIsAGroupedCard() {
@@ -197,7 +227,7 @@ class InboxDetailParityFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         Thread.sleep(500)
-        val dir = inst.targetContext.getExternalFilesDir(null)!!.apply { mkdirs() }
+        val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         try { File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
         finally { bitmap.recycle() }

@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -82,7 +83,7 @@ import java.time.Instant
 /** Questions grouped by their Bot or Task, with one answer card open at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean, onDetail: (Boolean) -> Unit = {}) {
+fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean) {
     val openLink = rememberLinkHandler(nav)
     val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
     InboxContent(inbox, allowed, { nav.navigate("conversation/${it.sessionId}") }, openLink, connect,
@@ -128,7 +129,7 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
                 onConnect = { connect(selected) },
                 onDismiss = { if (allowed()) { inbox.dismiss(selected, it, scope); advance() } },
                 onLater = { if (allowed()) { inbox.snooze(selected, it, scope); advance() } },
-                position = if (round.size > 1) "Card ${index + 1} of ${round.size}" else null,
+                position = if (round.size > 1) stringResource(R.string.decision_card, index + 1, round.size) else null,
                 onSkip = if (round.size > 1) ::advance else null,
                 failure = inbox.failures[selected.id], askReason = true)
         }
@@ -221,7 +222,7 @@ private fun InboxSource(question: BotQuestion, chat: String?, count: Int, modifi
         Text(listOfNotNull(question.sourceTitle, chat?.takeIf { it.isNotBlank() && it != question.sourceTitle }).joinToString(" · "), style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count > 1) {
-            Text("Review $count", Modifier.heightIn(min = 32.dp).clickable(role = Role.Button, onClick = onReview)
+            Text(pluralStringResource(R.plurals.decision_review_group, count, count), Modifier.heightIn(min = 32.dp).clickable(role = Role.Button, onClick = onReview)
                 .testTag("inbox-review-group").wrapContentHeight(Alignment.CenterVertically),
                 color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -259,7 +260,7 @@ private fun InboxRow(question: BotQuestion, first: Boolean, last: Boolean, failu
                     if (meta.isNotBlank()) Text(meta, color = faint, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 val count = question.form?.size ?: 1
-                if (count > 1) Text("$count questions", color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (count > 1) Text(pluralStringResource(R.plurals.decision_questions, count, count), color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 // `LucideIcon("chevron-right")` keeps its 16pt frame: the `.font` iOS sets does not size an image.
                 Icon(painterResource(R.drawable.chats_lucide_chevron_right), null,
                     Modifier.size(16.dp).testTag("inbox-chevron"), tint = faint)

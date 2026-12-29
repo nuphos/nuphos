@@ -264,8 +264,9 @@ fun ChannelScreen(
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
     // The Bot's inbox, over its chat: its count sits beside the name, never under it (#6496).
     var cardOrder by remember(session.channelId) { mutableStateOf(emptyList<String>()) }
+    val draftState = key(session.channelId) { rememberSaveableStateHolder() }
     val inboxOpen = cardOrder.isNotEmpty()
-    val pending = session.open.waiting.size
+    val pending = session.questions.size
     val inboxScope = rememberCoroutineScope()
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
@@ -394,7 +395,7 @@ fun ChannelScreen(
     val voice = rememberLiveVoiceCall(session)
     val voiceActive = voice.active
     val (shownPosts, held) = LiveVoiceSession.partitionPosts(session.posts, voice.call?.baselinePostIds.orEmpty(), voiceActive)
-    val items = ChannelPost.items(shownPosts, session.events, if (voiceActive) emptyList() else typing, session.open.waiting + session.open.answeredCards.values, cards,
+    val items = ChannelPost.items(shownPosts, session.events, if (voiceActive) emptyList() else typing, session.questions + session.open.answeredCards.values, cards,
         fallback = if (voiceActive) null else fallbackBot) + if (held > 0) listOf(ChannelItem.VoiceTranscriptHeld) else emptyList()
     val switching = switchingBot
     if (switching != null && auth.token != null && auth.aiAllowed) {
@@ -438,7 +439,7 @@ fun ChannelScreen(
                     val group = botFace == null
                     ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
                         enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
-                        pending = pending, onInbox = { cardOrder = session.open.waiting.map { it.id } }) {
+                        pending = pending, onInbox = { cardOrder = session.questions.map { it.id } }) {
                         if (group) showMembers = true else detailsOpen = true
                     }
             }
@@ -560,8 +561,8 @@ fun ChannelScreen(
     if (inboxOpen) {
         val consent = remember { AiAccess.revision }
         val allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed }
-        ChatDecisions(session.open, session.open.waiting, session.questionsBotId, cardOrder, inboxScope, allowed,
-            rememberQuestionConnect(session.open, allowed), onLink, { onLink(it.link(session.teamId)) }) { cardOrder = emptyList() }
+        ChatDecisions(session.open, session.questions, session.questionsBotId, cardOrder, inboxScope, allowed,
+            rememberQuestionConnect(session.open, allowed), onLink, { onLink(it.link(session.teamId)) }, draftState) { cardOrder = emptyList() }
     }
     }
 }
@@ -641,11 +642,11 @@ private fun QuestionMessage(question: BotQuestion, highlighted: Boolean, onClick
 @Composable
 internal fun ChatDecisions(inbox: OpenQuestions, waiting: List<BotQuestion>, botId: String?, order: List<String>,
     scope: kotlinx.coroutines.CoroutineScope, allowed: () -> Boolean, connect: (BotQuestion) -> Unit,
-    onLink: (String) -> Unit, onOpen: (BotQuestion) -> Unit, finish: () -> Unit) {
+    onLink: (String) -> Unit, onOpen: (BotQuestion) -> Unit,
+    state: androidx.compose.runtime.saveable.SaveableStateHolder = rememberSaveableStateHolder(), finish: () -> Unit) {
     var cursor by rememberSaveable { mutableStateOf(0) }
     val byId = waiting.associateBy { it.id }
     val index = (cursor until order.size).firstOrNull { order[it] in byId }
-    val state = rememberSaveableStateHolder()
     if (index == null) {
         LaunchedEffect(Unit) { finish() }
         return
@@ -659,7 +660,7 @@ internal fun ChatDecisions(inbox: OpenQuestions, waiting: List<BotQuestion>, bot
                 onForm = { if (allowed()) inbox.answer(q, it, scope) },
                 onConnect = { connect(q) }, onDismiss = { if (allowed()) inbox.dismiss(q, it, scope) },
                 onLater = { if (allowed()) inbox.snooze(q, it, scope) }, showSource = q.sessionId != botId,
-                position = if (order.size > 1) "Card ${index + 1} of ${order.size}" else null,
+                position = if (order.size > 1) stringResource(R.string.decision_card, index + 1, order.size) else null,
                 onSkip = if (order.size > 1) ({ cursor = index + 1 }) else null,
                 failure = inbox.failures[q.id], askReason = true)
         }
@@ -1135,7 +1136,13 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         // A Bot's chat: what the Bot and the agents under it wait on, where it was asked.
                         is ChannelItem.Question -> if (item.question.id in session.open.answeredCards) {
                             AnsweredQuestion(item.question, flashed == item.question.request.id)
-                        } else DecisionBubble(item.question) { onDecision(item.question.id) }
+                        } else Column {
+                            DecisionBubble(item.question) { onDecision(item.question.id) }
+                            session.answerFailure(item.question)?.let {
+                                Text(stringResource(R.string.chats_question_send_failed, it),
+                                    Modifier.testTag("decision-error"), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }

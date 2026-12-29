@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,9 +46,9 @@ internal val BotQuestion.summary: String?
 
 @Composable
 internal fun BotQuestion.kindLabel(): String? = when {
-    request.desktop != null -> "Your turn on a computer"
-    secretPart != null -> "Secret needed"
-    connectable || signsInOnDesktop -> "Connection needed"
+    request.desktop != null -> stringResource(R.string.decision_computer_turn)
+    secretPart != null -> stringResource(R.string.decision_secret_needed)
+    connectable || signsInOnDesktop -> stringResource(R.string.decision_connection_needed)
     else -> null
 }
 
@@ -132,28 +133,28 @@ internal fun DecisionPage(
         }
     }
     val title = when {
-        computer != null -> "Computer"
-        isSecret -> "Secret"
-        isConnect -> "Connect account"
-        review -> "Review"
-        items.size > 1 -> "${index+1} of ${items.size}"
-        else -> "Question"
+        computer != null -> stringResource(R.string.decision_computer)
+        isSecret -> stringResource(R.string.decision_secret)
+        isConnect -> stringResource(R.string.decision_connect)
+        review -> stringResource(R.string.decision_review)
+        items.size > 1 -> stringResource(R.string.decision_position, index + 1, items.size)
+        else -> stringResource(R.string.decision_question)
     }
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = LocalMuted.current
     val heading = item.question.substringBefore("? ").let { if (it == item.question) it else "$it?" }
-    val context = item.question.substringAfter("? ", "").ifBlank { if (items.size == 1) q.summary.orEmpty() else "" }
+    val context = item.question.substringAfter("? ", "").ifBlank { if (items.size == 1 && req.category != "approval") q.summary.orEmpty() else "" }
     Box {
         Column(Modifier.fillMaxWidth().imePadding().testTag("decision-sheet")) {
-            NuphosSheetHeader(title, onClose = onClose, closeContentDescription = "Close question", actions = {
+            NuphosSheetHeader(title, onClose = onClose, closeContentDescription = stringResource(R.string.decision_close), actions = {
                 Box {
-                    NuphosIconButton(onClick = { menu = true }, contentDescription = "More actions") {
+                    NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.decision_more)) {
                         Icon(Icons.Default.MoreHoriz, null, tint = it)
                     }
                     NuphosMenu(menu, { menu = false }) {
-                        if (skipReply != null) NuphosMenuItem("Skip sign-in and reply to Bot", { menu = false; onAnswer(skipReply) })
+                        if (skipReply != null) NuphosMenuItem(stringResource(R.string.decision_skip_login), { menu = false; onAnswer(skipReply) })
                         if (onLater != null) {
-                            if (req.snoozed(Instant.now())) NuphosMenuItem("Unsnooze", { menu = false; onLater(null) })
+                            if (req.snoozed(Instant.now())) NuphosMenuItem(stringResource(R.string.decision_unsnooze), { menu = false; onLater(null) })
                             else NuphosMenuItem(stringResource(R.string.chats_question_snooze), { menu = false; later = true })
                         }
                         if (onDismiss != null) NuphosMenuItem(stringResource(R.string.chats_question_dismiss), {
@@ -169,10 +170,10 @@ internal fun DecisionPage(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
                     .padding(top = 6.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showSource) QuestionSourceRow(q, onOpen)
-                    Text(if (review) "Send these answers?" else heading,
+                    Text(if (review) stringResource(R.string.decision_confirm) else heading,
                         Modifier.fillMaxWidth().testTag("decision-title").semantics { heading() }, fontSize = 20.sp, lineHeight = 25.sp,
                         fontWeight = FontWeight.Bold, color = ink)
-                    if (!review && (multi || context.isNotEmpty())) Text(listOfNotNull(if (multi) "Choose any." else null,
+                    if (!review && (multi || context.isNotEmpty())) Text(listOfNotNull(if (multi) stringResource(R.string.decision_choose_any) else null,
                         context.takeIf { it.isNotBlank() }).joinToString(" "), color = MaterialTheme.colorScheme.secondary, fontSize = 15.sp, lineHeight = 20.sp)
                     Spacer(Modifier.height(1.dp))
                     if (review) {
@@ -224,10 +225,13 @@ internal fun DecisionPage(
                             }
                         }
                         if (index == 0) {
-                            q.ownBody?.takeUnless { it.trim() == context }?.let { body ->
-                                Disclosure("Background") { QuestionBodyFull(body, onLink ?: {}) }
+                            q.ownBody?.let { body ->
+                                if (req.category == "approval") QuestionBodyFull(body, onLink ?: {})
+                                else if (body.trim() != context || body.contains("](")) {
+                                    Disclosure(stringResource(R.string.decision_background)) { QuestionBodyFull(body, onLink ?: {}) }
+                                }
                             }
-                            if (!req.files.isNullOrEmpty()) Disclosure("Attachments") { QuestionFiles(q) }
+                            if (!req.files.isNullOrEmpty()) Disclosure(stringResource(R.string.decision_attachments)) { QuestionFiles(q) }
                         }
                     }
                     if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
@@ -239,22 +243,24 @@ internal fun DecisionPage(
                 if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.widthIn(min = 94.dp).heightIn(min = 50.dp).testTag("inbox-skip"),
                     shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, questionHairline()),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = questionCardColor(), contentColor = ink)) {
-                    Text("Skip", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.decision_skip), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 when {
                     isSecret || q.signsInOnDesktop -> Unit
                     isConnect -> Primary(stringResource(R.string.chats_question_choose_credentials), Modifier.weight(1f), click = onConnect)
-                    computer != null && !entry.other -> req.options.orEmpty().filterNot { it == skipReply }.forEach { option ->
-                        Primary(option, Modifier.weight(1f)) { onAnswer(option) }
+                    computer != null && !entry.other -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        req.options.orEmpty().filterNot { it == skipReply }.forEach { option ->
+                            Primary(option, Modifier.fillMaxWidth()) { onAnswer(option) }
+                        }
                     }
                     else -> {
                         val sends = review || items.size == 1
                         val action = when {
-                            review -> "Send ${items.size} answers"
+                            review -> pluralStringResource(R.plurals.decision_send_answers, items.size, items.size)
                             sends -> stringResource(R.string.send)
-                            editing -> "Review"
-                            multi && entry.picked.isNotEmpty() -> "Next · ${entry.picked.size} selected"
-                            else -> "Next"
+                            editing -> stringResource(R.string.decision_review)
+                            multi && entry.picked.isNotEmpty() -> pluralStringResource(R.plurals.decision_selected, entry.picked.size, entry.picked.size)
+                            else -> stringResource(R.string.decision_next)
                         }
                         Primary(action, Modifier.weight(1f).heightIn(min = 50.dp).testTag("decision-forward"),
                             if (sends) entries.all { it.answered } else entry.answered) {

@@ -221,7 +221,7 @@ class InboxListParityFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         Thread.sleep(500)
-        val dir = inst.targetContext.getExternalFilesDir(null)!!.apply { mkdirs() }
+        val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         try { File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
         finally { bitmap.recycle() }

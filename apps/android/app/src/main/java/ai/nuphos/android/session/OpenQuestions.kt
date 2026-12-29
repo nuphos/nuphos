@@ -88,9 +88,10 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     /** When the listing was last read: a snoozed question comes back with the first read after its time. */
     private var now by mutableStateOf(clock())
 
-    /** What the cards show: the listing, less what was answered or dismissed here. */
+    /** Original questions retained to quote alongside submitted chat answers. */
     var answeredCards by mutableStateOf(emptyMap<String, BotQuestion>())
         private set
+    /** The listing without questions answered or dismissed here. */
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
 
     /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
