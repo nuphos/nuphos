@@ -53,12 +53,16 @@ export function spoken(markdown: string, limit = SPOKEN_CHARS): string {
   return `${end > limit / 2 ? cut.slice(0, end + 1) : cut} …`
 }
 
+/** Where the diagnostics start that `formatAgentSseError` and its siblings put after the reason. */
+const DIAGNOSTICS = /\n(?:requestId|upstreamStatus|context)=/
+
 /**
  * Why a request failed, as the voice model gets it. The model runs at Google and may
- * say it aloud, so the text is redacted as an error report is; the reason stays.
+ * say it aloud, so it gets the reason only, redacted as an error report is. The
+ * diagnostics after the reason stay in the chat.
  */
 export function failure(error: unknown): { error: string } {
-  return { error: redactedException(error).message }
+  return { error: redactedException(error).message.split(DIAGNOSTICS)[0] || 'The request failed.' }
 }
 
 /**

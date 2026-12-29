@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 
+import {
+  formatAgentHttpError,
+  formatAgentLocalError,
+  formatAgentSseError,
+} from '../../../electron/agent/stream-errors.ts'
+
 import { SPOKEN_CHARS, createAskNuphos, spoken } from './askNuphos.ts'
 
 import type { AgentInputRequest } from '../../api/agent-types.ts'
@@ -215,6 +221,44 @@ test('a turn that never starts tells the reason without the path, email or key i
 
     agent.startError = new Error(raw, { cause: new Error(raw) })
     bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told)])
+  }
+})
+
+test('a failed turn tells the reason without the diagnostics after it', async () => {
+  const context = { phase: 'sse_error_frame', streamId: 's1', sessionId: 'conv-1' }
+  const details = { attempt: 'made-up-detail' }
+  const reason = 'The model is overloaded.\nTry again in a minute.'
+  const cases = [
+    [
+      formatAgentSseError(
+        { errorText: reason, requestId: 'req-1', upstreamStatus: 529, details },
+        context,
+      ),
+      `Agent stream failed.\n${reason}`,
+    ],
+    [
+      formatAgentSseError({ errorText: reason, upstreamStatus: 529 }, context),
+      `Agent stream failed.\n${reason}`,
+    ],
+    [
+      formatAgentHttpError(
+        { status: 503, statusText: '', message: reason, requestId: 'req-1', details },
+        context,
+      ),
+      `Agent chat request failed (HTTP 503).\n${reason}`,
+    ],
+    [formatAgentLocalError('Runtime is offline', context), 'Runtime is offline'],
+    [formatAgentLocalError('', context), 'The request failed.'],
+    ['The flag context=staging is unknown', 'The flag context=staging is unknown'],
+  ]
+
+  for (const [raw, told] of cases) {
+    const { agent, responses, bridge } = setup()
+
+    bridge.ask([ASK])
+    agent.push({ type: 'error', error: raw })
     await settle()
     assert.deepEqual(responses, [failed('f1', told)])
   }
