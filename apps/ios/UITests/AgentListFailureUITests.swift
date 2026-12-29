@@ -139,18 +139,20 @@ final class AgentListFailureUITests: XCTestCase {
         responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 15000]
         launch()
         try unwatch()
-        for _ in 0..<switches { switchWorkspace() }
+        for index in 0..<switches {
+            switchWorkspace(to: index.isMultiple(of: 2) ? "64b5f1c2e4b0a1d2c3e4f5a7" : "64b5f1c2e4b0a1d2c3e4f5a6")
+        }
         XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 22), "A failure from the last workspace showed")
     }
 
-    private func switchWorkspace() {
+    private func switchWorkspace(to teamId: String) {
         // The Team row at the top of Account opens the switcher; picking a team closes it.
         app.buttons["Account"].firstMatch.tap()
         app.buttons["team-switch"].tap()
-        let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'team-option-'"))
-        XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5), "No team switcher")
-        let next = options.matching(NSPredicate(format: "selected == false")).firstMatch
-        XCTAssertTrue(next.exists, "No other workspace")
+        // By identifier alone: a query on the rows' type and selected state has found
+        // nothing at the tap, with both rows on screen.
+        let next = app.descendants(matching: .any)["team-option-\(teamId)"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "No team switcher")
         next.tap()
         sleep(1)
     }
