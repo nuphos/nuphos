@@ -198,6 +198,22 @@ test('a Task’s change names the Task, cut short, and the person it acted for',
   })
 })
 
+test('a sealed name is kept whole in a line, so the reader can open it', () => {
+  const title = `sealed-for:name:e2e1.1.${'A'.repeat(80)}`
+  const change: SettingsChange = {
+    at: at(1),
+    actorId: 'yuan',
+    agentSessionId: 'notes',
+    via: 'update_thread',
+    model: { from: sol, to: astra },
+  }
+  const agents = new Map([['notes', { sessionId: 'notes', title, provider: 'codex' as const }]])
+
+  expect(settingsTimelineLines([placed, change], { ...lookup, agents })[0]?.text).toBe(
+    `${title} (a Task) changed the model from GPT-6.2-Sol to GPT-6.2-Astra`,
+  )
+})
+
 test('a fallback move keeps its line, and the agent’s own change names the agent', () => {
   const lines = settingsTimelineLines(
     [

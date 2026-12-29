@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.navigation.NavHostController
@@ -56,6 +58,7 @@ class ChannelMembersFlowFixtureDeviceTest {
     @Volatile private var directory: String? = """{"members":[{"id":"jordan","name":"Jordan Lee","email":"jordan@acme.example","bots":[{"sessionId":"bot-support","name":"Support Lead","avatar":"05-rembrandt","public":true}]},""" +
         """{"id":"riley","name":"Riley Chen","email":"riley@acme.example","bots":[{"sessionId":"bot-critic","name":"Design Critic","avatar":"07-ada","public":true},""" +
         """{"sessionId":"bot-docs","name":"Docs Writer","avatar":"09-frida","public":true},{"sessionId":"bot-secret","name":"Secret","avatar":"12-newton","public":false}]}]}"""
+    private val ownerNote = "The Bot’s owner can view this chat."
     @Volatile private var left = false
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
@@ -221,12 +224,28 @@ class ChannelMembersFlowFixtureDeviceTest {
         assertEquals(listOf("""{"sessionId":"bot-docs"}"""), added.toList())
     }
 
+    /** One tap adds a Bot here, so what a teammate's brings is said before the tap (#8208), and read out by TalkBack. */
+    @Test fun addBotSaysATeammatesBotOwnerCanViewTheChat() {
+        openMembers()
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0)
+        compose.onNodeWithTag("members-add-bot").performClick()
+        settle("a teammate's Bot") { has("Docs Writer · Riley Chen") }
+        compose.onNodeWithText(ownerNote).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        capture("owner-note")
+        compose.onNodeWithTag("members-back").performClick()
+        settle("the Members page again") { has("Jordan Lee (you)") }
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0)
+        assertEquals(emptyList<String>(), added.toList())
+    }
+
     @Test fun anUnreadableDirectoryStillOffersYourOwnBots() {
         directory = null
         openMembers()
         compose.onNodeWithTag("members-add-bot").performClick()
         settle("your own Bot") { has("Support Lead") }
         compose.onAllNodesWithTag("add-bot-row").assertCountEquals(1)
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0) // Yours brings nobody else.
         compose.onNodeWithContentDescription("Add Support Lead").performClick()
         settle("the Members page again") { has("Jordan Lee (you)") }
         assertEquals(listOf("""{"sessionId":"bot-support"}"""), added.toList())

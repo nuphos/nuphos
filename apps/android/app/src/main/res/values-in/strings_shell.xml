@@ -120,7 +120,6 @@
     <string name="shell_clear">Hapus</string>
     <string name="shell_technical_details">Detail teknis</string>
     <string name="shell_hide_technical_details">Sembunyikan detail teknis</string>
-    <string name="shell_table_swipe_hint">Geser ke samping untuk melihat kolom lainnya</string>
     <string name="shell_status_proposed">Diusulkan</string>
     <string name="shell_status_approved">Disetujui</string>
     <string name="shell_status_executing">Sedang dijalankan</string>

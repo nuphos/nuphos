@@ -68,7 +68,7 @@ export function previewSessionEnv(args: {
   sessionHomeEpoch?: number
 }): Record<string, string> {
   return {
-    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base),
+    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base, args.conversationId),
     // Native skills share the classic setup scripts. Give those scripts the
     // same variable names they already understand, but with the narrowly
     // scoped preview bearer rather than a user's general Nuphos token.

@@ -242,6 +242,72 @@ test('a captured exception leaves the app without identifiers or local paths', a
   )
 })
 
+// Raises the app's own window events on a mounted error boundary, and returns
+// what each one sent.
+async function sentByErrorBoundary(raised: { type: string; props: Record<string, unknown> }[]) {
+  const { AppErrorBoundary } = await import('../components/AppErrorBoundary')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const sentExceptions: { type: string; value: string }[] = []
+  const boundary = new AppErrorBoundary({ children: null })
+
+  usage = true
+  changed(true)
+  await settle()
+  const stop = posthog.on(
+    'eventCaptured',
+    (event: { event: string; properties?: Record<string, unknown> }) => {
+      if (event.event !== '$exception') return
+      const [{ type, value }] = event.properties?.$exception_list as typeof sentExceptions
+
+      sentExceptions.push({ type, value })
+    },
+  )
+
+  boundary.componentDidMount()
+  for (const { type, props } of raised) dom.dispatchEvent(Object.assign(new dom.Event(type), props))
+  boundary.componentWillUnmount()
+  await settle()
+  stop()
+
+  return sentExceptions
+}
+
+test('a promise rejected with an object is redacted as the same object thrown is', async () => {
+  const value = {
+    detail: 'read C:\\Users\\jane\\.kube\\config failed',
+    log: 'open failed\n/Users/jane/secret/config.json',
+    nested: [{ account: 'in 123456789012' }],
+  }
+  const [thrown, rejected] = await sentByErrorBoundary([
+    { type: 'error', props: { error: value } },
+    { type: 'unhandledrejection', props: { reason: value } },
+  ])
+
+  assert.deepEqual(rejected, {
+    type: 'Error',
+    value:
+      '{"detail":"read [redacted_path] failed","log":"open failed\\n[redacted_path]",' +
+      '"nested":[{"account":"in [redacted_id]"}]}',
+  })
+  assert.deepEqual(rejected, thrown)
+})
+
+test('a promise rejected with an error, a string or nothing keeps its type and message', async () => {
+  const reasons = [new TypeError('not a function'), 'plain text', null, undefined]
+
+  assert.deepEqual(
+    await sentByErrorBoundary(
+      reasons.map((reason) => ({ type: 'unhandledrejection', props: { reason } })),
+    ),
+    [
+      { type: 'TypeError', value: 'not a function' },
+      { type: 'Error', value: 'plain text' },
+      { type: 'Error', value: 'Unhandled promise rejection' },
+      { type: 'Error', value: 'Unhandled promise rejection' },
+    ],
+  )
+})
+
 test('the component stack sent with an exception is redacted', async () => {
   const analytics = await import('./analytics')
   const posthog = (await import('posthog-js')).default as PostHog

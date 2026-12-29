@@ -326,6 +326,23 @@ test('shows each sender’s photo or Bot face in the read-only dialog (#7293)', 
   assert.equal(face?.getAttribute('data-tint'), 'sky')
 })
 
+test('draws the group chat’s thin ring around a photo in the read-only dialog', async () => {
+  const src = 'https://lh3.googleusercontent.com/a/pale'
+  const dialog = await openWith([
+    {
+      index: 0,
+      text: 'Here is my new photo.',
+      sentAt: local(5, 9),
+      sender: { id: 'u1', type: 'user', name: 'Alice', avatarURL: src },
+    },
+  ])
+  const frame = dialog.querySelector(`img[src="${src}"]`)?.parentElement
+
+  // The same ring as ChannelPost, so a pale photo stands out from the background.
+  for (const name of ['ring-1', 'ring-black/5', 'dark:ring-white/10'])
+    assert.ok(frame?.classList.contains(name), `the photo has no ${name}`)
+})
+
 test('puts the date above the first post of each day in the read-only dialog (#7293)', async () => {
   const dialog = await openWith([
     { index: 0, text: 'Monday one', sentAt: local(5, 9), sender: null },

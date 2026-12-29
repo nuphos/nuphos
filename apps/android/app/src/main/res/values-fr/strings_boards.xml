@@ -10,4 +10,5 @@
     <string name="boards_board_failed">Impossible de charger ce tableau.</string>
     <string name="boards_deleted">Ce tableau a été supprimé.</string>
     <string name="boards_reload">Recharger</string>
+    <string name="boards_scroll_to_top">Revenir en haut</string>
 </resources>

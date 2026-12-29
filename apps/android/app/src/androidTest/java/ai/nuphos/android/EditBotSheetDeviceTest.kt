@@ -29,6 +29,7 @@ class EditBotSheetDeviceTest {
                 EditBotSheet(
                     botId = "bot", title = "Pip", avatar = "07-ada", background = null,
                     instructions = instructions, pickable = null,
+                    onUploadPhoto = { "" },
                     onSave = { title, face, text -> saved = listOf(title, face, text) }, onDismiss = {},
                 )
             }

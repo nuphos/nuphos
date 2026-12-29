@@ -1,6 +1,7 @@
 // `bun scripts/e2e/run-departed-computer.ts`: a team administrator and the computers other members
 // joined, on a real backend and MongoDB. All data is fictional.
 import { backendEnv } from './backend-env.ts'
+import { boxRow } from './box-scenarios.ts'
 import { artifacts, freePorts, signInCode, spawn, stopAll, until } from './processes.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
 
@@ -95,10 +96,24 @@ try {
     userIds: [],
   })
 
+  // A Box the member created, shared with nobody.
+  boxRow(mongoUri, {
+    userId: member.id,
+    deviceId: 'e2e-member-box',
+    label: 'Member Box',
+    platform: 'linux',
+    allowLocalExec: true,
+    box: { provider: 'instabox', sandboxId: 'm_e2e', teamId: team, createdBy: member.id },
+    access: [{ teamId: team, everyone: false, userIds: [], managerIds: [] }],
+  })
+
   const computers = async (token: string) =>
     call(token, 'GET', `/teams/${team}/computers`).then((result) => ({
       status: result.status,
       list: ((result.body.computers ?? []) as Json[]).map((device) => String(device.label)),
+      boxes: ((result.body.computers ?? []) as Json[])
+        .filter((device) => device.box)
+        .map((device) => String(device.label)),
     }))
 
   check(
@@ -112,6 +127,17 @@ try {
   check(
     'a computer shared with no one is not on the team’s list',
     !(await computers(admin.token)).list.includes('Private server'),
+  )
+
+  check(
+    'administrator sees a Box shared with nobody, and only it as a Box',
+    (await computers(admin.token)).boxes.join() === 'Member Box',
+  )
+  check(
+    'seeing it there does not let the administrator use it',
+    !JSON.stringify(await ok(admin.token, 'GET', `/agent/devices?teamId=${team}`)).includes(
+      'e2e-member-box',
+    ),
   )
 
   await ok(admin.token, 'DELETE', `/teams/${team}/members/${member.id}`)

@@ -79,8 +79,8 @@ export const botTurnScenarios: Scenario[] = [
     },
   },
   {
-    // #3481: a Bot chat learned its Bot's turn had ended only from the 4 s session poll, so its
-    // header kept saying Thinking for up to 4 s after the turn.
+    // #3481: a Bot chat learned its Bot's turn had ended only from the session poll, so its
+    // header kept saying Thinking until the next poll.
     name: "a Bot chat's header stops saying Thinking within 1.5 s of the turn",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:pill-clears'
@@ -102,7 +102,7 @@ export const botTurnScenarios: Scenario[] = [
           agentEvents(stack).filter((event) => event === 'finish E2E_DELIVERY:missing').length >
           introductions,
       )
-      // E2E_SLOW keeps the turn going long enough for the 4 s poll to see it start.
+      // E2E_SLOW keeps the turn going long enough for the 10 s poll to see it start.
       await send(page, `Work a while E2E_SLOW ${marker}`)
       await thinking.first().waitFor({ timeout: 30_000 })
       // Checked every 50 ms, closer than `until`, since the end's time is what this measures.

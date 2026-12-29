@@ -172,7 +172,7 @@ try {
     freeBox: true,
     backendStub: {
       preload: resolve(import.meta.dirname, 'cli-release-stub.ts'),
-      env: { COMPUTER_FREE_DELETE_AFTER_DAYS: '7' },
+      env: { COMPUTER_FREE_DELETE_AFTER_DAYS: '7', E2E_SWEEP_MS: '5000' },
     },
   })
 
@@ -196,7 +196,7 @@ try {
   join(stack.mongoUri, stack.teamId, unusedTeam)
   join(stack.mongoUri, stack.teamId, resumingTeam)
 
-  // The sweep runs each minute; without Redis every replica's claim succeeds. The stub first
+  // The sweep runs each E2E_SWEEP_MS; without Redis every replica's claim succeeds. The stub first
   // refuses kills, as instabox does with an expired key (#3733).
   instaboxKill.refuse = true
   await until(
@@ -220,7 +220,6 @@ try {
     'no free_deleted event while the kill fails',
   )
 
-  // A delete after the kill waits out the stub's silence on a gone machine, up to a minute.
   instaboxKill.refuse = false
   // The row goes before the event is logged, so wait for both.
   await until(

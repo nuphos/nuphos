@@ -68,7 +68,7 @@ export function AIConsentStep({
       >
         {t('Read the privacy policy')}
       </button>
-      {error && <p className="text-attention">{error}</p>}
+      {error && <p className="text-error">{error}</p>}
       <div className="flex flex-col items-center gap-1 pt-4">
         <Button className="w-full" disabled={busy} onClick={() => void agree()}>
           {t('Agree and continue')}

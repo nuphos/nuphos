@@ -1,6 +1,7 @@
 import { MongoError, ObjectId } from 'mongodb'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
+import { redacted } from '@/lib/agent/db/transcript-message-writes'
 import { agentMemories, teamMemories } from '@/lib/agent/memory-native/store/shared'
 import { plans } from '@/lib/agent/plans/collections'
 import { skillRecords } from '@/lib/agent/skill-store/metadata'
@@ -11,6 +12,7 @@ import { agentTriggers } from '@/lib/agent/trigger-db'
 import { db, mongo } from '@/lib/db'
 import { createTeamForUser } from '@/lib/identity'
 import { mapTeam, teams } from '@/lib/identity/shared'
+import { shownTitle } from '@/lib/secrets/shown-text'
 import {
   agentInstructions,
   architectureDiagrams,
@@ -70,7 +72,8 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
               allowedEmailDomains: [],
             },
           },
-          { session },
+          // An archive without a runtime leaves it unset. The driver would write null.
+          { session, ignoreUndefined: true },
         )
         await insertContents(archive, ids, targetId, actorId, session)
         const home = settings.homeLayout
@@ -213,6 +216,15 @@ async function insertContents(
         importedAt: new Date(),
         createdBy: row.createdBy,
         updatedBy: row.updatedBy,
+      }
+      // Masked like a transcript sync. `sealed` keeps a string that is nothing but ciphertext.
+      if (part === 'conversations/messages.ndjson') {
+        mapped.parts = await redacted(mapped.parts as unknown[], true)
+        ;[mapped.importedMetadata] = await redacted([mapped.importedMetadata], true)
+      }
+      if (part === 'conversations/sessions.ndjson') {
+        mapped.title = await shownTitle(mapped.title as string)
+        mapped.firstMessage = await shownTitle(mapped.firstMessage as string)
       }
 
       const size = Buffer.byteLength(JSON.stringify(mapped))

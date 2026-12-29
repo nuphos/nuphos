@@ -13,7 +13,7 @@ import type { CliTokenKind } from '@/lib/identity/cli-tokens'
  */
 const SESSION_ONLY: [RegExp, RegExp][] = [
   [/^POST$/, /^\/auth\/cli-tokens\/?$/],
-  [/./, /^\/auth\/sessions(\/|$)/],
+  [/./, /^\/auth\/(sessions|mcp-connections)(\/|$)/],
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
@@ -43,7 +43,7 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/personal-credentials(\/|$)/],
   [/^POST$/, /^\/teams\/?$/],
   [/^POST$/, /^\/teams\/discoverable\//],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+(\/avatar)?\/?$/],
   [
     /^(PUT|PATCH|DELETE)$/,
     /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,

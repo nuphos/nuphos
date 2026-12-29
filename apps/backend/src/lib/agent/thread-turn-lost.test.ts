@@ -145,6 +145,21 @@ test('a thread turn lost to a runtime restart tells its sender, once', async () 
   expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain('was cut off')
 })
 
+test('the notice quotes a sealed message whole, for the thread it was sealed for', async () => {
+  const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+  attach(true, 'dormant')
+  await (
+    await startThreadTurn({ ...data, prompt: sealed })
+  ).run
+  await settle()
+
+  // Part of an envelope opens nowhere, and a turn that holds one is refused.
+  expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain(
+    `It began: \\"sealed-for:child:${sealed}\\".`,
+  )
+})
+
 test('an answer whose turn a runtime restart cut off keeps its question answered', async () => {
   attach(true, 'dormant')
   await (

@@ -1,7 +1,7 @@
 // Import the registry-free stamp to avoid a runtime → identity → conversations cycle.
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
 import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
@@ -36,10 +36,10 @@ export async function upsertConversationShell(
   data: ConversationShellInput,
 ): Promise<{ isNew: boolean }> {
   const now = new Date()
-  // An E2EE team's first message is not kept or named after, and a title given stays ciphertext.
+  // An E2EE team's first message is not kept or named after, and a title given must be sealed.
   const { serverTitles: titles } = await teamCapabilities(data.teamId)
   const title =
-    titles || isEnvelope(data.title) ? data.title && (await shownTitle(data.title)) : undefined
+    titles || isSealedTitle(data.title) ? data.title && (await shownTitle(data.title)) : undefined
   const firstMessage = titles ? await shownText(data.firstMessage) : ''
   // MongoDB rejects a field in both $setOnInsert and $set (code 40): default only an empty title.
   const setOnInsert: Record<string, unknown> = {
@@ -244,7 +244,7 @@ export async function setMessageFeedback(args: {
             'feedback.rating': args.rating,
             'feedback.userId': args.voterUserId,
             'feedback.updatedAt': new Date(),
-            ...(args.comment ? { 'feedback.comment': args.comment } : {}),
+            ...(args.comment ? { 'feedback.comment': await shownText(args.comment) } : {}),
           },
         },
   )

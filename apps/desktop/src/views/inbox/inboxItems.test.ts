@@ -221,3 +221,20 @@ test('a tool call a conversation waits on is a row of its owner, counted, and go
     [],
   )
 })
+
+test('cards for one screen of a computer are one row, the oldest asked', () => {
+  const card = (sessionId: string, id: string, display: number) => {
+    const conversation = waiting(sessionId, id)
+
+    conversation.inputRequests![0]!.desktop = { deviceId: 'box', display }
+
+    return conversation
+  }
+  const listing = [card('b', 'q2', 0), card('a', 'q1', 0), card('c', 'q3', 1)]
+
+  assert.deepEqual(
+    inboxQuestions(listing, new Map()).map((row) => row.request.id),
+    ['q3', 'q1'],
+  )
+  assert.equal(inboxCount(listing, new Map()), 2)
+})

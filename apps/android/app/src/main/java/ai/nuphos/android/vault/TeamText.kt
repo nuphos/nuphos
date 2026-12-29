@@ -1,0 +1,146 @@
+package ai.nuphos.android.vault
+
+import ai.nuphos.android.vault.TeamEnvelope.Place
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * The text of a conversation in an end-to-end encrypted team (nuphos/nuphos#7149), sealed and opened in
+ * the JSON the API carries, as Desktop does (`apps/desktop/electron/vault/conversation.ts`). A value is
+ * bound to its team and conversation. One that cannot open reads as [unreadable] says, never as ciphertext.
+ */
+class TeamText(
+    private val teamId: String,
+    private val keys: Map<Int, ByteArray>,
+    private val unreadable: (Why) -> String,
+) {
+    /** Why a value does not open: this phone has no key of its version, or it was sealed for another place. */
+    enum class Why { NoKey, Elsewhere }
+
+    private class NoKey : Exception()
+
+    private fun place(sessionId: String, key: String?) =
+        if (key == "title") Place(teamId, "title", sessionId, "title") else Place(teamId, "message", sessionId, "text")
+
+    fun seal(text: String, sessionId: String, key: String? = null): String {
+        val (version, teamKey) = keys.maxBy { it.key }
+        return TeamEnvelope.seal(teamKey, version, place(sessionId, key), text)
+    }
+
+    /** A message as a turn or a transcript sends it, with the words of its parts sealed. */
+    fun sealMessage(message: JsonElement, sessionId: String): JsonElement {
+        val parts = (message as? JsonObject)?.get("parts") as? JsonArray ?: return message
+        return JsonObject(message + ("parts" to JsonArray(parts.map { if (it is JsonObject) sealPart(it, sessionId) else it })))
+    }
+
+    // What a memory says is left out: the server keeps that itself.
+    private fun sealPart(sent: JsonObject, sessionId: String): JsonObject {
+        val part = JsonObject(sent - "memories" - "labels")
+        val type = part.string("type")
+        val field = WORDS[type]
+        val words = field?.let(part::string)
+        val data = part["data"] as? JsonObject
+        val steer = data?.string("text")
+        return JsonObject(when {
+            words != null -> part + (field to JsonPrimitive(seal(words, sessionId)))
+            type == "data-steering" && steer != null ->
+                part + ("data" to JsonObject(data + ("text" to JsonPrimitive(seal(steer, sessionId)))))
+            else -> part.mapValues { (key, value) -> if (key == "output" || key == "errorText") sealAnswer(value, sessionId) else value }
+        })
+    }
+
+    /** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
+    private fun sealAnswer(value: JsonElement, sessionId: String, key: String? = null): JsonElement = when (value) {
+        is JsonObject -> JsonObject(value.mapValues { (k, one) -> sealAnswer(one, sessionId, k) })
+        is JsonArray -> JsonArray(value.map { sealAnswer(it, sessionId) })
+        is JsonPrimitive ->
+            if (!value.isString || value.content.isEmpty() || "$key:${value.content}" in SHAPE) value
+            else JsonPrimitive(seal(value.content, sessionId, key))
+    }
+
+    /** Every sealed string in [value] opened; a list's rows open as the conversation each one names. */
+    fun open(value: JsonElement, sessionId: String): JsonElement {
+        if (value !is JsonObject) return openAll(value, sessionId)
+        return JsonObject(value.mapValues { (key, one) ->
+            if (key in ROWS && one is JsonArray) JsonArray(one.map { openAll(it, (it as? JsonObject)?.string("sessionId") ?: sessionId) })
+            else openAll(one, sessionId, key)
+        })
+    }
+
+    private fun openAll(value: JsonElement, sessionId: String, key: String? = null): JsonElement = when (value) {
+        is JsonObject -> JsonObject(value.mapValues { (k, one) -> openAll(one, sessionId, k) })
+        is JsonArray -> JsonArray(value.map { openAll(it, sessionId) })
+        is JsonPrimitive ->
+            if (value.isString && MARK in value.content) JsonPrimitive(openRuns(value.content, sessionId, key)) else value
+    }
+
+    private fun openRuns(text: String, sessionId: String, key: String?) = replaceRuns(text) { run, chatId, whole ->
+        val opened = try {
+            val at = if (chatId != null) place(chatId, null) else place(sessionId, key)
+            run.joinToString("") { one -> TeamEnvelope.open({ keys[it] ?: throw NoKey() }, at, one) }
+        } catch (_: NoKey) { UNREADABLE + unreadable(Why.NoKey) }
+        catch (_: Exception) { UNREADABLE + unreadable(Why.Elsewhere) }
+        // A chat's post inside other text is fenced there, in a JSON string, so its words can leave neither.
+        if (chatId == null || whole) opened else JsonPrimitive(opened.replace("<", "&lt;")).toString().drop(1).dropLast(1)
+    }
+
+    companion object {
+        private const val MARK = "e2e1."
+
+        /** Starts a text that stands for one that did not open. Invisible, and never sent anywhere. */
+        const val UNREADABLE = "\u2063\u2063"
+
+        /** The field that holds a part's own words, by its type. */
+        private val WORDS = mapOf(
+            "text" to "text", "reasoning" to "text", "memory-ingest" to "text",
+            "turn-interrupted" to "message", "local-file" to "path",
+        )
+
+        /** What a tool's answer says about its shape rather than in words. */
+        private val SHAPE = setOf("type:text", "type:content", "type:diff", "ai.nuphos/toolPresentation:runtime")
+
+        /** Lists whose rows are conversations. */
+        private val ROWS = setOf("conversations", "parents", "children", "agents", "chats")
+
+        // Envelopes come back to back, as a computer streams a reply, and anywhere in a string. A chat's
+        // post in another conversation follows the chat it is sealed for. Matched one envelope at a time:
+        // a long reply is thousands of them, and one pattern for the run would recurse as deep.
+        private val START = Regex("(?:sealed-for:([A-Za-z0-9_-]+):|(?<![A-Za-z0-9_-]))(?=e2e1\\.)")
+        private val ONE = Regex("e2e1\\.([1-9][0-9]{0,3})\\.[A-Za-z0-9_-]{59,}?(?=e2e1\\.|(?![A-Za-z0-9_-]))")
+
+        private fun replaceRuns(text: String, open: (run: List<String>, chatId: String?, whole: Boolean) -> String): String {
+            val out = StringBuilder()
+            var at = 0
+            while (true) {
+                val start = START.find(text, at) ?: break
+                val from = start.range.first + start.value.length
+                var end = from
+                val run = buildList {
+                    while (true) {
+                        val one = ONE.matchAt(text, end) ?: break
+                        add(one.value)
+                        end += one.value.length
+                    }
+                }
+                out.append(text, at, start.range.first)
+                if (run.isEmpty()) {
+                    end = from + MARK.length
+                    out.append(text, start.range.first, end)
+                } else out.append(open(run, start.groups[1]?.value, start.range.first == 0 && end == text.length))
+                at = end
+            }
+            return out.append(text, at, text.length).toString()
+        }
+
+        /** The key versions [text] was sealed under; none when nothing in it is sealed. */
+        fun versions(text: String): Set<Int> =
+            if (MARK !in text) emptySet() else ONE.findAll(text).mapTo(mutableSetOf()) { it.groupValues[1].toInt() }
+    }
+}
+
+private fun JsonObject.string(key: String): String? =
+    (get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.contentOrNull

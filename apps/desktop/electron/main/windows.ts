@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BrowserWindow, session } from 'electron'
+import { BrowserWindow, nativeTheme, session } from 'electron'
 
 import { apiUrl } from '../api-endpoint'
 import { raiseWindow } from '../window-raise'
@@ -22,7 +22,7 @@ import {
 } from './window-session'
 import { MIN_WINDOW_SIZE } from './window-session-core'
 import { windowShortcut } from './window-shortcuts'
-import { titleBarOverlayFor } from './window-titlebar'
+import { titleBarOverlayFor, trackTitleBarOverlay } from './window-titlebar'
 import { trafficLightPositionFor, zoomForKey, zoomStepForKey } from './zoom'
 
 import type { SavedWindow } from './window-session-core'
@@ -137,9 +137,10 @@ export function createWindow(
     // Windows and Linux: draw the native minimize/maximize/close caption buttons
     // as an overlay on the top-right of our custom titlebar. Transparent
     // background lets them sit over whatever chrome color the active theme
-    // paints, and the height is the titlebar row's own so they line up with the
-    // tab strip they overlap.
-    ...titleBarOverlayFor(process.platform),
+    // paints, and the height is the title strip's own, so they line up with the
+    // sidebar header and stay clear of the sheets below. syncTitleBarOverlay
+    // keeps both right as the theme and page zoom change.
+    ...titleBarOverlayFor(process.platform, { dark: nativeTheme.shouldUseDarkColors }),
     // macOS paints the sidebar region with native vibrancy/blur; Windows 11 gets
     // the equivalent via the Mica backdrop material. Both need a transparent
     // window background so the material shows through where the renderer leaves
@@ -166,6 +167,7 @@ export function createWindow(
     },
   })
 
+  trackTitleBarOverlay(win, process.platform)
   initSidebarGestures()
 
   const publishFullScreen = () => {

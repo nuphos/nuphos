@@ -7,14 +7,14 @@ import { resolve } from 'node:path'
 
 import { backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
-import { instaboxExec, instaboxKill, instaboxMachines } from './instabox-stub.ts'
+import { instaboxExec, instaboxKill, instaboxMachines, instaboxUpdate } from './instabox-stub.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
-// This instabox never answers a Box's idle pause or install, which the SDK gives up on after
-// about a minute each; only then does the host start and join.
+const SWEEP_MS = 5_000
+// How long a new Box gets to start and join.
 const JOIN_WAIT_MS = 5 * 60_000
 const tunnels: WebSocket[] = []
 let failed = false
@@ -80,13 +80,18 @@ try {
     freeBox: true,
     backendStub: {
       preload: resolve(import.meta.dirname, 'openrouter-stub.ts'),
-      env: { COMPUTER_FREE_DELETE_AFTER_DAYS: '7', OPENROUTER_MANAGEMENT_KEY: 'e2e' },
+      env: {
+        COMPUTER_FREE_DELETE_AFTER_DAYS: '7',
+        OPENROUTER_MANAGEMENT_KEY: 'e2e',
+        E2E_SWEEP_MS: String(SWEEP_MS),
+      },
     },
   })
 
   // instabox kills a deleted Box's machine, as in production; one it kept would still be the
   // team's one free computer, and no Box could be made in its place.
   instaboxKill.refuse = false
+  instaboxUpdate.answer = true
   // Each Box's host joins as soon as it is started, as on a real machine.
   instaboxExec.onRun = (_cmd, envs) => {
     if (envs.NUPHOS_JOIN_TOKEN) void join(stack.apiUrl, envs.NUPHOS_JOIN_TOKEN)
@@ -153,7 +158,7 @@ try {
   )
   removeBoxes(onPlan.teamId)
 
-  // Made 8 days ago, paused, and its team never ran: the sweep, which runs each minute, deletes it.
+  // Made 8 days ago, paused, and its team never ran: the sweep deletes it.
   for (const machine of instaboxMachines.values()) {
     if (machine.metadata?.teamId === reissued.teamId) machine.state = 'suspended'
   }
@@ -189,7 +194,7 @@ try {
   await reissued.as('GET', '/teams')
   await reissued.as('GET', '/teams')
   // Past two more sweeps: the new Box is less than 7 days old, so it stays.
-  await new Promise((done) => setTimeout(done, 130_000))
+  await new Promise((done) => setTimeout(done, 2.5 * SWEEP_MS))
   must(
     JSON.stringify(teamBoxes(stack.mongoUri, reissued.teamId)) === JSON.stringify([second]),
     'listing again and the next sweeps to keep exactly the new Box',

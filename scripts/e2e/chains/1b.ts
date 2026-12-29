@@ -23,6 +23,7 @@ import { runtimeScenarios } from '../runtime-scenarios.ts'
 import { runtimeSettingsScenarios } from '../runtime-settings-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 import { slowPsScenarios } from '../slow-ps-scenarios.ts'
+import { spendLimitScenarios } from '../spend-limit-scenarios.ts'
 import { splitPaneScenarios } from '../split-pane-scenarios.ts'
 import { stepUpScenarios } from '../step-up-scenarios.ts'
 import { teamSwitchTasksScenarios } from '../team-switch-tasks-scenarios.ts'
@@ -71,6 +72,8 @@ chain('1b', [
   ...triggerLinkScenarios,
   // After every turn of this shard: it reads what the backend logged for them.
   runEndTraceScenario,
+  // Late, as it leaves the E2E Bot's last turn failed.
+  ...spendLimitScenarios,
   // Self-contained, so they balance the shards from here (#5695): about 37 seconds for slow
   // ps and 36 for each proxy, which 2b no longer waits on.
   ...slowPsScenarios,
