@@ -28,8 +28,8 @@ describe('Slack assistant greeting and suggested prompts', () => {
 
 test('a thread title is filtered before it is cut', async () => {
   const key = `AKIA${'A1B2'.repeat(4)}`
-  const title = await deriveThreadTitle(`Please check the deploy job that uses ${key}`)
+  const title = await deriveThreadTitle(`Please check the nightly deploy job that uses ${key}`)
 
-  expect(title).toStartWith('Please check the deploy job')
+  expect(title).toStartWith('Please check the nightly deploy job')
   expect(title).not.toContain('AKIA')
 })
