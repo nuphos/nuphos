@@ -59,7 +59,7 @@ class DecisionFormFixtureDeviceTest {
         val sent = mutableListOf<JsonValue>()
         val texts = mutableListOf<String>()
         screen { BotQuestionCard(release, onOpen = {}, onConnect = {}, onAnswer = { texts += it }, onForm = { sent += it }, answersInPlace = true,
-            onDismiss = {}, asksReason = true, onSnooze = {}) }
+            onDismiss = {}, onSnooze = {}) }
         artifact("several")
         // The written-out list is not repeated under the form; the agent's own text is.
         compose.onNodeWithText("The canary has been clean for a day.").assertIsDisplayed()
@@ -182,9 +182,9 @@ class DecisionFormFixtureDeviceTest {
         screen {
             // As the Inbox draws them: Snooze and Dismiss end the row (#3468).
             BotQuestionCard(deploy, onOpen = {}, onConnect = {}, onAnswer = { answers += it }, showsFrom = false,
-                onDismiss = {}, asksReason = true, onSnooze = {})
+                onDismiss = {}, onSnooze = {})
             BotQuestionCard(regions, onOpen = {}, onConnect = {}, onAnswer = { answers += it }, onForm = { sent += it }, showsFrom = false,
-                onDismiss = {}, asksReason = true, onSnooze = {})
+                onDismiss = {}, onSnooze = {})
         }
         artifact("single-and-multi")
         // Every button in a row is the one pill: options, Other…, Snooze and Dismiss, no Skip.

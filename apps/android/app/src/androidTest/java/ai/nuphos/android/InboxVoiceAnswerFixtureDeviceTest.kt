@@ -41,13 +41,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
@@ -134,7 +139,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
         accessState().value = savedAccess
     }
 
-    private val dark get() = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
+    private var dark by mutableStateOf(InstrumentationRegistry.getArguments().getString("fixtureDark") == "true")
     private val large get() = InstrumentationRegistry.getArguments().getString("fixtureLarge") == "true"
 
     private fun screen(largeText: Boolean = large, content: @Composable () -> Unit) {
@@ -183,6 +188,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
             override suspend fun pending() = listOf(AgentConversation("bot-release", title = "Release Lead",
                 avatar = "05-rembrandt", isOwner = true, inputRequests = requests.toList()))
             override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) { sent += requestId to answer.toString() }
+            override suspend fun dismiss(sessionId: String, requestId: String, reason: String?) { sent += requestId to "dismissed" }
         })
         screen(largeText) {
             LaunchedEffect(inbox) { inbox.refresh() }
@@ -395,6 +401,28 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertFalse("Still recording", takes.single().recording)
     }
 
+    /** #8843: the dismiss reason takes the text box's place, so the take ends there and its words go nowhere. */
+    @Test fun dismissWhileRecordingCancelsTheTake() {
+        inbox(rollout)
+        openOther(rollout)
+        answer().performTextInput("Wait")
+        additionalOutput("other-open-light")
+        compose.runOnIdle { dark = true }
+        additionalOutput("other-open-dark")
+        record()
+        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithTag("composer-voice-bar").assertDoesNotExist()
+        assertFalse("Still recording", takes.single().recording)
+        compose.runOnIdle { reply.complete(Transcript("private late words", "english")) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("bot-question-dismiss-reason")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        assertTrue("Sent by switching: $sent", sent.isEmpty())
+        compose.onNodeWithTag("bot-question-other").performClick()
+        answer().assertTextContains("Wait")
+        compose.onNodeWithText("private late words", substring = true).assertDoesNotExist()
+    }
+
     /** Answered with an option while the words were on their way: the next question opens, and never gets them. */
     @Test fun aLateTranscriptNeverReachesTheNextQuestion() {
         inbox(rollout, region)
@@ -567,6 +595,16 @@ class InboxVoiceAnswerFixtureDeviceTest {
     }
 
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** Saved to the additional test output, which CI uploads with the device test report. */
+    private fun additionalOutput(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(500)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val directory = File(instrumentation.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
+        val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+        File(directory, "inbox-voice-8843-$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
 
     /** Saved under the app's files, `inbox-voice-8633/`, for the PR's screenshots. */
     private fun capture(name: String) {
