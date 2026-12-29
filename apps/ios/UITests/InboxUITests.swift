@@ -356,7 +356,9 @@ final class InboxUITests: XCTestCase {
 
     /// "Other…" and Dismiss's reason are one choice: only the last one tapped is open (#8851).
     func testOtherAndDismissOpenOneFieldAtATime() throws {
+        responses["POST /agent/conversations/agent-ops/decisions/q-deploy/resolve"] = ["status": 200, "body": ["ok": true]]
         app = launch(page: "agent")
+        defer { XCUIDevice.shared.appearance = .light }
         app.tabBars.buttons["Inbox"].firstMatch.tap()
         openQuestion("Roll out 1.4 to production?")
         XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 10), "No Other…")
@@ -365,12 +367,30 @@ final class InboxUITests: XCTestCase {
 
         app.buttons["Other…"].tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("After QA signs off")
         app.buttons["Dismiss"].tap()
         XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
         XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's")
+        reason.tap()
+        reason.typeText("Shipped by hand")
         app.buttons["Other…"].tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open its box again")
         XCTAssertTrue(reason.waitForNonExistence(timeout: 5), "Dismiss's box is still open beside Other…'s")
+        XCTAssertEqual(words.value as? String, "After QA signs off", "The words typed were lost")
+        shot("one-field-1-other")
+        XCUIDevice.shared.appearance = .dark
+        shot("one-field-2-other-dark")
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not open its field again")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's")
+        XCTAssertEqual(reason.value as? String, "Shipped by hand", "The reason typed was lost")
+        shot("one-field-3-dismiss-dark")
+        XCUIDevice.shared.appearance = .light
+        shot("one-field-4-dismiss")
+
+        app.buttons["Dismiss question"].tap()
+        let body = try sentBody("POST /agent/conversations/agent-ops/decisions/q-deploy/resolve")
+        XCTAssertEqual(body["reason"] as? String, "Shipped by hand")
     }
 
     /// The keyboard's return key sends an answer in words, as the arrow beside it does.
