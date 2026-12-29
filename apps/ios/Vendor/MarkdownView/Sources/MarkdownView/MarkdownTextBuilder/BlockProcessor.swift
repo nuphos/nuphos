@@ -51,6 +51,7 @@ final class BlockProcessor {
         } content: {
             let string = contents.render(theme: theme, context: context, decoration: inlineTextDecoration)
             let fullRange = NSRange(location: 0, length: string.length)
+            let slantedRanges = string.slantedRanges
             string.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
                 // Inline code keeps its monospaced face inside a heading.
                 guard (value as? PlatformFont) != theme.fonts.codeInline else { return }
@@ -60,6 +61,7 @@ final class BlockProcessor {
             // Replacing the font discarded the fallback the body text resolved
             // for its language, so resolve it again for the title font.
             MarkdownContentLocale.resolveFonts(in: string, fallbackLocale: context.locale)
+            string.slantFonts(in: slantedRanges)
             return string
         }
     }
