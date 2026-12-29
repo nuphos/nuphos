@@ -94,7 +94,10 @@ struct WhatsNewTests {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: NavigationStack {
-            ChangelogArticleView(address: URL(string: "https://nuphos.ai/changelog/a")!, state: .failed)
+            ChangelogArticleView(address: URL(string: "https://nuphos.ai/changelog/a")!,
+                                 page: URL(string: "https://127.0.0.1/changelog/a")!, state: .failed)
+                // The page isn't an article, so it would open in Safari.
+                .environment(\.openURL, OpenURLAction { _ in .handled })
         })
         window.makeKeyAndVisible()
         defer { window.isHidden = true }

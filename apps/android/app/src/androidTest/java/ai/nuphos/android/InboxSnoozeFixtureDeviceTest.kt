@@ -44,7 +44,7 @@ class InboxSnoozeFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked ?: listOf(
             AgentConversation(sessionId = "docs", title = "Docs deploy", isOwner = true, parentSessionId = "bot-1",
                 inputRequests = listOf(InputRequest("q-region", "preference", "Which region should the docs site deploy to?",

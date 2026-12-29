@@ -63,7 +63,7 @@ export function finalizeExhaustedTurn(
     stallToolName: pausedDetail?.toolName ?? null,
   })
   // Beacon the terminal failure to the backend so how the turn ended for
-  // the user is recorded server-side too (stdout + OTel + MongoDB).
+  // the user is recorded server-side too (stdout + OTel).
   // Captured here, fired after setTabs returns (see declaration).
   decision.terminalFailureReportPayload = {
     streamId: tabSnapshot.streamId,

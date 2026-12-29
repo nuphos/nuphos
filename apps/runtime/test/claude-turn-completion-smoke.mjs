@@ -383,6 +383,16 @@ test('a running compaction shows before it ends', async (t) => {
   assert.deepEqual(compactionSteps(h), compactedStep)
 })
 
+test('a forced cancel just after a compaction starts still ends the turn', async (t) => {
+  const h = harness(t)
+  h.agent.forceCancelGraceMs = 100
+  h.agent.logger.error = () => {}
+  await h.emit(compacted[0])
+  await h.agent.cancel({ sessionId: 'test-session' })
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  assert.equal(h.settled[0]?.stopReason, 'cancelled')
+})
+
 // Claude Code folds a prompt sent while it runs a turn of its own (a background
 // task finished) into that turn. The result keeps the task-notification origin
 // but names the prompt, so it is the prompt's answer: settle or fail it there.
@@ -505,10 +515,10 @@ async function createdUsageBaseline(t, creationOpts) {
     import.meta.url,
   )
   const instrumented = new URL(`./nuphos-usage-baseline-${process.pid}-${randomUUID()}.js`, target)
-  writeFileSync(
-    instrumented,
-    readFileSync(target, 'utf8').replace('const q = query({', 'const q = globalThis.nuphosQuery({'),
-  )
+  const source = readFileSync(target, 'utf8')
+  const anchor = 'q = query({ prompt: input,'
+  assert.equal(source.split(anchor).length, 2)
+  writeFileSync(instrumented, source.replace(anchor, 'q = globalThis.nuphosQuery({ prompt: input,'))
   const home = mkdtempSync(join(tmpdir(), 'nuphos-usage-baseline-'))
   const previousHome = process.env.HOME
   process.env.HOME = home

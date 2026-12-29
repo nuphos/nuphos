@@ -49,6 +49,10 @@ chat_sources=(
   Shared/DesignTokens.generated.swift \
   Shared/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
+  nuphos-ios/Services/Vault/TeamEnvelope.swift \
+  nuphos-ios/Services/Vault/TeamText.swift \
+  nuphos-ios/Services/Vault/TeamKeys.swift \
+  nuphos-ios/Services/Vault/TeamTextTransport.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
   nuphos-ios/Services/Chat/TeamChanges.swift \
   ShareSupport/SubmissionAdmission.swift \

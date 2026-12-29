@@ -53,7 +53,7 @@ class ChannelUploadProgressFixtureDeviceTest {
             held.await()
             error("The store never answers in this fixture")
         }
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             held.await()
             error("The chat never answers in this fixture")
         }

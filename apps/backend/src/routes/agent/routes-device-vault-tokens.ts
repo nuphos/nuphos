@@ -9,7 +9,8 @@ import { zv } from '@/lib/validate'
 
 import type { HostDevice } from './device-agent-host'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Context, Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { Context } from 'hono'
 
 type Ctx = Context<{ Variables: AuthVariables }>
 
@@ -32,7 +33,7 @@ export type VaultTokenDeps = typeof vaultTokenDeps
 
 /** Signing an added Claude Code agent in with a Claude Code token shared to its computer. */
 export function vaultTokenRoutes(
-  routes: Hono<{ Variables: AuthVariables }>,
+  routes: Router<'/agent', { Variables: AuthVariables }>,
   deps: VaultTokenDeps & {
     hostDevice: (c: Ctx, level: 'use') => Promise<HostDevice>
   },
@@ -40,7 +41,7 @@ export function vaultTokenRoutes(
   // Only the computer can open what is shared with it, so it is asked each time; `agent`
   // adds the one that agent signs in with now. A computer that cannot add agents has none on
   // a Vault token, so nothing is shared with them.
-  routes.get('/devices/:deviceId/agents/vault-tokens', async (c) => {
+  routes.handle('agent.devices.agents.vaultTokens.list', async (c) => {
     const agent = z.string().uuid().optional().safeParse(c.req.query('agent'))
     const host = await deps.hostDevice(c, 'use').catch((error: unknown) => {
       if (error instanceof AppError && error.code === 'agent_instances_unavailable') return null
@@ -54,11 +55,11 @@ export function vaultTokenRoutes(
 
   // Whoever uses the computer, as for removal. An added agent is named by its id; without one,
   // the computer's own Claude Code.
-  for (const path of [
-    '/devices/:deviceId/agents/vault-token',
-    '/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token',
-  ])
-    routes.put(path, zv('json', vaultTokenSchema), async (c) => {
+  for (const id of [
+    'agent.devices.byDeviceId.agents.vaultToken.put',
+    'agent.devices.byDeviceId.agents.byAgent.vaultToken.put',
+  ] as const)
+    routes.handle(id, zv('json', vaultTokenSchema), async (c) => {
       const instanceId = c.req.param('agent')
       const { target } = await deps.hostDevice(c, 'use')
 

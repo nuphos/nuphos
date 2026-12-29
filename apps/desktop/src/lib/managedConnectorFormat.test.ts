@@ -61,6 +61,7 @@ test('managedCatalogSummary covers all four managed connector states', () => {
     text: 'Monthly limit reached · Resets Jan 1',
     attention: true,
     limitReached: true,
+    reason: 'Monthly limit reached',
     pill: 'Included',
   })
 
@@ -228,6 +229,7 @@ test('Google Meet catalog summary and usage breakdown cover uncapped, capped, ex
     text: 'Monthly limit reached · Resets Jan 1',
     attention: true,
     limitReached: true,
+    reason: 'Monthly limit reached',
     pill: 'Included',
   })
 

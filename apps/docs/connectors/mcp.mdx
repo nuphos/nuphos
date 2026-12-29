@@ -100,6 +100,18 @@ Nuphos token in a header instead, [revoke the token](/developers/cli#review-and-
 
 ## What your AI tool can do
 
+An app you authorize by signing in acts as you. It can answer questions and
+approve actions for you, and can start Tasks that don't ask before acting.
+
+- A new Task it starts is in [Full Access](/security/auto-mode) unless it asks
+  otherwise, so it runs commands without asking. A Task under one of your Bots
+  follows that Bot's permission mode instead.
+- It can answer a Task's questions, including [approvals](/use/approvals) of
+  destructive or high-risk changes.
+
+A client that sends an [agent token](/developers/cli#agent-tokens) instead
+doesn't answer questions or approvals for you.
+
 Everything your AI tool does through Nuphos happens as you:
 
 - It sees only the teams you belong to, and only the Tasks you can open.
@@ -110,9 +122,6 @@ Everything your AI tool does through Nuphos happens as you:
 - A new Task started with an [agent token](/developers/cli#agent-tokens) also
   starts without your computers and custom MCP servers. Turn them on in the
   Task if it needs them.
-- Destructive or high-risk cloud changes still wait for your [approval](/use/approvals), and
-  the Task's [permission mode](/security/auto-mode) applies to every command,
-  the same as in the app.
 
 A token that belongs to a Bot acts as that Bot instead, and only in that Bot's
 team.
@@ -126,7 +135,7 @@ yourself. In the tools, `session_id` is the ID of a Task.
 | --- | --- |
 | `nuphos_list_teams` | Lists your teams and their `team_id`. Call this first. |
 | `nuphos_list_runtimes` | Lists the [runtimes](/runtimes/overview) you can start a Task on in a team, and whether each is available now. |
-| `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events (`session.started`, `session.turn.completed`, `session.turn.failed`, `session.input_required`, `task.reported`) to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. A Bot's agent token can answer questions, but not approval or credential cards. |
+| `nuphos_ask` | Sends a prompt. Needs a `team_id`. Pass a `runtime_id` to start a new Task, with an optional `model` and `effort`, or a `session_id` to continue one. Waits for the answer unless you pass `wait: false`. A new Task can also take `full_access`, `parent_session_id` to start it under one of your Bots, and `webhook_id` to send its events (`session.started`, `session.turn.completed`, `session.turn.failed`, `session.input_required`, `task.reported`) to a team webhook. Pass `request_id` to answer a question or approve a tool call from `nuphos_check`. A Bot's agent token can answer preference questions only. |
 | `nuphos_check` | Shows where a Task stands: `running`, `waiting_for_input`, `completed` with the answer, or `failed`, plus any questions or approvals waiting for you. `from_index` returns part of its history. |
 | `nuphos_events` | Streams the running turn: text, reasoning and tool calls after a `cursor`. |
 | `nuphos_files` | Lists files a Task published, such as screenshots, recordings and logs, with short-lived download links. |
@@ -193,7 +202,10 @@ call its tools.
     accept sign-in from listed redirect URLs. If yours does, add it to the
     server's allowed list.
 
-    Some providers only accept sign-in clients they have approved. Sign-in then
+    Some providers only accept sign-in clients they have approved. If such a
+    server reads Client ID Metadata Documents, Nuphos identifies itself with one
+    automatically; if you self-host, that server must be able to reach your
+    backend's public HTTPS address. Otherwise sign-in
     reports that the server did not register Nuphos: ask its admin to allow the
     **Redirect URL**, use a Client ID from the provider, or use **Static
     headers** with an API token.
@@ -205,6 +217,12 @@ call its tools.
     the refusal is about the Client ID, secret or scopes, or the server has no
     browser sign-in, **Edit server** takes you back to the form of the server you
     just saved. Otherwise you can **Try again**.
+
+
+    With **Static headers**, the dialog then checks the connection from Nuphos.
+    The server is already saved, so you can close it without waiting. It closes
+    by itself when the check passes. If it fails, it says why, and you can
+    **Edit server** or **Keep as is**.
   </Step>
 </Steps>
 

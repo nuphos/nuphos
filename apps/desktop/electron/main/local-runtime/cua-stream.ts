@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { CUA_PLUGIN_CACHE } from './agent-home.ts'
 import { CuaHost, codexHome, failed } from './cua-host.ts'
+import { CUA_PLUGIN_CACHE } from './cua-paths.ts'
 import { LocalExecStream } from './exec-stream.ts'
 
 import type { CuaCall, CuaElicitation, CuaToolResult, ServerConfig } from './cua-host.ts'

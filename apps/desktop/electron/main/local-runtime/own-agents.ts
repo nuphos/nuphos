@@ -34,27 +34,37 @@ export type OwnAgentHost = {
   state: () => Pick<LocalRuntimeState, 'agents'>
 }
 
-/** The listed providers; undefined before the first start that keeps a list. */
-export function readOwnAgents(dir: string): LocalAgentProvider[] | undefined {
+type Inventory = { agents: LocalAgentProvider[]; removed: LocalAgentProvider[] }
+
+/** The listed and the removed providers; undefined before the first start that keeps a list. */
+export function readOwnAgents(dir: string): Inventory | undefined {
   try {
-    const { agents } = JSON.parse(readFileSync(path.join(dir, FILE), 'utf8')) as {
+    const { agents, removed } = JSON.parse(readFileSync(path.join(dir, FILE), 'utf8')) as {
       agents?: unknown
+      removed?: unknown
     }
 
     if (!Array.isArray(agents)) throw new Error('Invalid runtime inventory')
+    const known = (list: unknown[]) =>
+      LOCAL_AGENT_PROVIDERS.filter((provider) => list.includes(provider))
 
-    return LOCAL_AGENT_PROVIDERS.filter((provider) => agents.includes(provider))
+    return { agents: known(agents), removed: known(Array.isArray(removed) ? removed : []) }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
   }
 }
 
-export function writeOwnAgents(dir: string, agents: Iterable<LocalAgentProvider>): void {
+export function writeOwnAgents(
+  dir: string,
+  agents: Iterable<LocalAgentProvider>,
+  removed: Iterable<LocalAgentProvider> = [],
+): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = path.join(dir, FILE)
+  const inventory = { agents: [...agents], removed: [...removed] }
 
-  writeFileSync(`${file}.tmp`, JSON.stringify({ agents: [...agents] }), { mode: 0o600 })
+  writeFileSync(`${file}.tmp`, JSON.stringify(inventory), { mode: 0o600 })
   renameSync(`${file}.tmp`, file)
 }
 
@@ -89,6 +99,8 @@ function ownProvider(provider: unknown): LocalAgentProvider {
 
 export class OwnAgents {
   private readonly listed: Set<LocalAgentProvider>
+  /** Removed by someone, so a provider in the environment does not list them again. */
+  private removed = new Set<LocalAgentProvider>()
   private readonly deps: LocalRuntimeControllerDeps
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
@@ -112,40 +124,64 @@ export class OwnAgents {
 
   /**
    * Reads the list. The first start that keeps one adopts the agents signed in on this computer.
-   * On a person's computer it also adopts those already used, and OpenCode, which needs no
-   * sign-in, only when used or set up.
+   * Every start adopts those `nuphos agent` has a model provider for, unless someone removed them.
    */
   async load(userId: string | null): Promise<void> {
     this.userId = userId
     if (this.fixed) return
     this.listed.clear()
+    this.removed.clear()
     if (!userId) return
     const dir = userDir(this.deps.dataDir(), userId)
-    let listed = readOwnAgents(dir)
+    const kept = readOwnAgents(dir)
+    const listed = new Set(kept?.agents)
+    const removed = new Set(kept?.removed)
+    const candidates = kept
+      ? LOCAL_AGENT_PROVIDERS.filter(
+          (provider) =>
+            this.deps.hasHostProvider?.(provider) &&
+            !listed.has(provider) &&
+            !removed.has(provider),
+        )
+      : LOCAL_AGENT_PROVIDERS
+    const adopted = await this.adoptable(dir, userId, candidates)
 
-    if (!listed) {
-      const env = await this.deps.userEnv()
-      const adopted = await Promise.all(
-        LOCAL_AGENT_PROVIDERS.map(async (provider) => {
-          // A Box's removal before the list left the sessions behind: there only a sign-in counts.
-          if (!this.deps.ownsMachine) {
-            if (usedAgent(dir, provider)) return true
-            if (provider === 'opencode') return configuredOpenCode(dir)
-          }
-          const cli = await this.deps.probeCli(
-            provider,
-            env,
-            prepareHomeFor(this.deps, provider, userId, env),
-          )
+    for (const provider of adopted) listed.add(provider)
+    if (!kept || adopted.length) writeOwnAgents(dir, listed, removed)
+    if (userId !== this.userId) return
+    for (const provider of listed) this.listed.add(provider)
+    this.removed = removed
+  }
 
-          return cli.installed && cli.loggedIn === true
-        }),
-      )
+  /**
+   * The candidates to list: those signed in. On a person's computer also those already used, and
+   * OpenCode, which needs no sign-in, only when used or set up.
+   */
+  private async adoptable(
+    dir: string,
+    userId: string,
+    candidates: readonly LocalAgentProvider[],
+  ): Promise<LocalAgentProvider[]> {
+    if (!candidates.length) return []
+    const env = await this.deps.userEnv()
+    const adopted = await Promise.all(
+      candidates.map(async (provider) => {
+        // A Box's removal before the list left the sessions behind: there only a sign-in counts.
+        if (!this.deps.ownsMachine) {
+          if (usedAgent(dir, provider)) return true
+          if (provider === 'opencode') return configuredOpenCode(dir)
+        }
+        const cli = await this.deps.probeCli(
+          provider,
+          env,
+          prepareHomeFor(this.deps, provider, userId, env),
+        )
 
-      listed = LOCAL_AGENT_PROVIDERS.filter((_, index) => adopted[index])
-      writeOwnAgents(dir, listed)
-    }
-    if (userId === this.userId) for (const provider of listed) this.listed.add(provider)
+        return cli.installed && cli.loggedIn === true
+      }),
+    )
+
+    return candidates.filter((_, index) => adopted[index])
   }
 
   /** A request about the computer's own agent of a provider, which names it by its provider. */
@@ -162,7 +198,7 @@ export class OwnAgents {
   }
 
   private save(userId: string) {
-    writeOwnAgents(userDir(this.deps.dataDir(), userId), this.listed)
+    writeOwnAgents(userDir(this.deps.dataDir(), userId), this.listed, this.removed)
   }
 
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
@@ -171,6 +207,7 @@ export class OwnAgents {
     const env = await this.deps.userEnv()
 
     this.listed.delete(provider)
+    this.removed.add(provider)
     this.save(userId)
     await this.host.whileStopped(provider, async () => {
       // Async: a home can hold many files, and a sync delete would stall the tunnel.
@@ -205,6 +242,7 @@ export class OwnAgents {
   private async adopt(provider: LocalAgentProvider, userId: string) {
     if (!(await this.signedIn(provider, false))) throw new Error('The runtime is not signed in yet')
     this.listed.add(provider)
+    this.removed.delete(provider)
     this.save(userId)
     await this.host.refresh(true, [provider])
   }

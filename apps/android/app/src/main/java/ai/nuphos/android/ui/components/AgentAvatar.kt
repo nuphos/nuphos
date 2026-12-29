@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -93,6 +94,20 @@ fun AvatarBackground(name: String?, modifier: Modifier = Modifier) {
 fun BotFace(file: String, size: Dp, modifier: Modifier = Modifier) {
     AsyncImage(model = "file:///android_asset/bot-avatars/$file", imageLoader = agentImageLoader(), contentDescription = null,
         contentScale = ContentScale.Fit, modifier = modifier.size(size))
+}
+
+/** A Bot's current picture at a fixed size: its uploaded photo when it has one, otherwise its face on its background. */
+@Composable
+fun BotPhotoPreview(face: String, photoUrl: String?, background: String?, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
+        AvatarBackground(background, Modifier.fillMaxSize())
+        if (photoUrl != null) {
+            AsyncImage(model = photoUrl, imageLoader = agentImageLoader(), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            BotFace("$face.svg", size * 0.82f)
+        }
+    }
 }
 
 /**

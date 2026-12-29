@@ -341,6 +341,9 @@ fun ChannelScreen(
             background = editingBackground,
             instructions = editingRow?.instructions,
             pickable = pickableFaces,
+            onUploadPhoto = { image ->
+                store.uploadBotPhoto(editing.sessionId, image).also { session.refresh(force = true) }
+            },
             onSave = { nextTitle, nextFace, nextInstructions ->
                 store.saveBot(editing.sessionId, nextTitle, nextFace, nextInstructions)
                 session.refresh(force = true)
@@ -1648,12 +1651,18 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
                 waking = waking)
         },
         canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
-        // `@` offers the chat's own agents first, by name, then the viewer's other Bots and tasks, as their links (#6301).
+        // `@` offers the chat's other people (#8656), its own agents, by name, then the viewer's other Bots and tasks, as their links (#6301).
         // Their presence and turns change while the chat is open and the menu shows neither, so they do not re-read the list.
         mentions = if (store.selectedTeam?.id != session.teamId) null
         else session.agents.map { it.copy(presence = null, runtimeState = null) }.let { agents ->
-            remember(store, session.teamId, session.botId, agents) {
-                ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId, agents.mapTo(mutableSetOf()) { it.sessionId }) {
+            val token = auth.token
+            remember(store, session.teamId, session.channelId, session.botId, agents, token, account) {
+                ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId, agents.mapTo(mutableSetOf()) { it.sessionId },
+                    people = {
+                        if (token == null) emptyList()
+                        else ai.nuphos.android.ui.chat.SessionMention.chatPeople(
+                            ai.nuphos.android.data.SessionSharingApi(token, session.teamId, session.channelId), account)
+                    }) {
                     ai.nuphos.android.ui.chat.SessionMention.chatFirst(agents, store.mentionableSessions(session.teamId))
                 }
             }

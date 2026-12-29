@@ -1711,7 +1711,7 @@ final class ChatSession {
         guard ownsChat, !messages.isEmpty, !transcriptOwnedByServer else { return }
         // The server keeps its first `baseIndex` messages and makes the rest what's
         // sent, so writing this list back would delete a message this app can't read.
-        guard !messages.contains(where: \.isUnreadable) else { return }
+        guard !messages.contains(where: \.isIncomplete) else { return }
         let sig = signature()
         guard sig != lastSyncedSignature else { return }
         let wire = messages.map(\.forWire)

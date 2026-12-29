@@ -115,6 +115,7 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
 
     - 系統設定用的是 SOCKS proxy，這裡不支援。
     - Nuphos 工具要走另一個 proxy。只要 shell 設了 proxy，就會改用 shell 的，不用系統設定的。
+    - Agent 本身要透過 proxy 才能連到模型供應商。系統設定的 proxy 只給 Nuphos 工具使用。
 
     App 會從你終端機的 shell 讀取這些變數。把需要的加進 shell 的啟動檔，例如 `~/.zshrc`：
 

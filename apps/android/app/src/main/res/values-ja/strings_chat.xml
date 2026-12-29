@@ -224,4 +224,6 @@
     <string name="chat_link_unopenable">リンクを開けませんでした</string>
     <string name="chat_guest_chats">チームメイトのチャット</string>
     <string name="chat_guest_unknown_sender">不明</string>
+    <string name="chat_bot_edit_photo">写真</string>
+    <string name="chat_bot_edit_photo_failed">写真を更新できませんでした</string>
 </resources>
