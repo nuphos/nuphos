@@ -27,6 +27,24 @@ test('FCM data payload preserves guarded routing and lets the app control displa
   expect(payload.message.android.ttl).toBe('3600s')
 })
 
+test('an alert with its own collapse ID carries it in the data too', () => {
+  const base = {
+    token: 'opaque',
+    userId: 'account',
+    teamId: 'team',
+    sessionId: 'session',
+    title: 'Mei mentioned you',
+    body: 'Ready?',
+  }
+  const mention = fcmMessage({ ...base, collapseId: 'mention:session' }).message
+  const other = fcmMessage(base).message
+
+  expect(mention.data).toMatchObject({ sessionId: 'session', collapseId: 'mention:session' })
+  expect(mention.android.collapse_key).toBe('mention:session')
+  expect(other.data).not.toHaveProperty('collapseId')
+  expect(other.android.collapse_key).toBe('session')
+})
+
 test('a subtitle follows the title, since Android shows one title line', () => {
   const payload = fcmMessage({
     token: 'opaque',

@@ -139,14 +139,14 @@ async function buildReadIndexes(): Promise<void> {
       { partialFilterExpression: { 'metadata.sourceSessionId': { $exists: true } } },
     )
     // A conversation's typed messages, newest first, past its agents' deliveries
-    // (ancestor-user-texts.ts). `index` comes before the sender so the walk is in
-    // order and needs no sort.
+    // (ancestor-user-texts.ts). The sender comes before `index` so those are never
+    // walked; MongoDB merges the two wanted senders in `index` order without a sort.
     await m.createIndex({
       sessionId: 1,
       userId: 1,
       role: 1,
-      index: 1,
       'metadata.sender.type': 1,
+      index: 1,
     })
     // Whether a Task reported to its parent (thread-unreported.ts).
     await db()

@@ -115,6 +115,11 @@ export function personalSkillsScope(teamId: string, userId: string): string {
   return `teams/${teamId}/users/${userId}`
 }
 
+/** The skills that belong to one Bot, loaded in its conversation and the Tasks it opened itself. */
+export function botSkillsScope(teamId: string, userId: string, botSessionId: string): string {
+  return `${personalSkillsScope(teamId, userId)}/bots/${botSessionId}`
+}
+
 export async function listSkillScopes(): Promise<string[]> {
   const s3 = requireSkillsStore()
   const scopes = new Set<string>(['global'])

@@ -40,6 +40,7 @@ export type BotImportPreview = {
   avatars?: Record<string, string>
   selection?: Omit<BotImportSelection, 'scheduleActivationConfirmed'>
   manifest: {
+    source: { application: 'grok-bot' | 'nuphos-template' | 'nuphos-bot' }
     requirements?: { provider: string; required: boolean; reason: string }[]
     bots: (BotImportSetup & {
       avatar?: string

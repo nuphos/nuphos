@@ -15,4 +15,5 @@ export const UNLISTED_FIELDS = {
   timelineEvents: 0,
   claudeCodePreviewContext: 0,
   claudeCodePreviewWorkLost: 0,
+  personalHeld: 0,
 } as const

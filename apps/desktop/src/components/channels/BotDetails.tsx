@@ -30,6 +30,7 @@ import { BotAccessSection } from './BotAccessSection'
 import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
+import { BotPinnedBoardsSection } from './BotPinnedBoardsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { BotSettingsMore } from './BotSettingsMore'
 import { ChatHeaderIcon } from './channelParts'
@@ -180,7 +181,8 @@ export function BotDetailsPanel({
   onOpenTask?: (sessionId: string) => void
   onEdited: () => void
   onOpenSession: (sessionId: string) => void
-  onOpenLink?: (href: string) => void
+  /** Opens a Nuphos link; `beside` puts it in a pane next to the chat. */
+  onOpenLink?: (href: string, beside?: boolean) => void
   /** Starts this message to the Bot in the chat's composer. */
   onEditTrigger?: (message: string) => void
   /** The Bot's selection, for its Access section; undefined until it loads. */
@@ -292,6 +294,14 @@ export function BotDetailsPanel({
               owned={owned}
               readable={readable}
             />
+            {readable && (
+              <BotPinnedBoardsSection
+                teamId={teamId}
+                bot={bot}
+                owned={owned}
+                onOpenBoard={(href) => onOpenLink?.(href)}
+              />
+            )}
           </>
         }
       />

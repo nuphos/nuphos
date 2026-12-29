@@ -267,6 +267,7 @@ export function serializeConversationDoc(
     groupPhoto: _groupPhoto,
     // Analytics only: it names another of the owner's agents.
     resetSuggestion: _resetSuggestion,
+    personalHeld: _personalHeld,
     // Sent as the open requests only. pendingDecision is the field documents
     // kept before inputRequests; it is no longer read or sent.
     pendingDecision: _pendingDecision,

@@ -60,10 +60,12 @@ internal fun ArticleRow(
             .heightIn(min = 48.dp).padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.padding(top = 5.dp).size(UnreadDotSize)) {
+        // Level with the middle of the title's first line at every text size: half a capital letter above its baseline.
+        val halfCapital = with(LocalDensity.current) { (type.bodyLarge.fontSize * 0.35f).roundToPx() }
+        Box(Modifier.alignBy { it.measuredHeight / 2 + halfCapital }.size(UnreadDotSize)) {
             if (unreadLabel != null) UnreadDot(Modifier.semantics { contentDescription = unreadLabel }.testTag("article-unread"))
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).alignByBaseline()) {
             BasicText(title, style = type.bodyLarge.copy(fontWeight = FontWeight.SemiBold, color = colors.textPrimary),
                 maxLines = lines, overflow = TextOverflow.Ellipsis)
             if (summary.isNotBlank()) BasicText(summary, Modifier.padding(top = 3.dp),

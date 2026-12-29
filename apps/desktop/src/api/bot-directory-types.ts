@@ -9,6 +9,9 @@ export type TeamDirectoryMember = {
   bots: TeamDirectoryBot[]
 }
 
+/** A Board pinned to a Bot's details, as its readers see it. */
+export type BotPinnedBoard = { id: string; title: string }
+
 /** A chat a teammate brought a Bot into without its owner, as the owner's audit list shows it. */
 export type BotGuestChat = {
   sessionId: string

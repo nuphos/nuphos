@@ -124,7 +124,7 @@ export function FileRow({
         'relative flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-line-control',
         expired && 'opacity-50',
         canPreview &&
-          'rounded-lg transition-colors hover:bg-state-hover has-[[data-file-preview]:focus-visible]:ring-2 has-[[data-file-preview]:focus-visible]:ring-inset has-[[data-file-preview]:focus-visible]:ring-line-focus motion-reduce:transition-none',
+          'rounded-lg transition-colors hover:bg-state-hover has-[[data-file-preview]:focus-visible]:ring-1 has-[[data-file-preview]:focus-visible]:ring-inset has-[[data-file-preview]:focus-visible]:ring-line-focus motion-reduce:transition-none',
       )}
     >
       {canPreview ? (

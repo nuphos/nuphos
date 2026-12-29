@@ -327,3 +327,84 @@ test('signing out of an agent linked to the terminal’s login removes the link 
     assert.equal(readFileSync(path.join(owner, file), 'utf8'), '{"status":"authenticated"}')
   }
 })
+
+test('signing out leaves alone what a linked folder in the agent’s home points at', (t) => {
+  const own = home(t, {})
+  const agent = path.join(own.root, 'agent')
+  const cases = [
+    ['dsh', '.dsh', '.dsh/.credentials.yaml', 'version: 1\n'],
+    ['grok', '.grok', '.grok/auth.json', '{}'],
+    ['pi', '.pi', '.pi/agent/auth.json', '{}'],
+    ['opencode', '.config', '.config/opencode/opencode.json', '{"provider":{"openrouter":{}}}'],
+  ] as const
+
+  mkdirSync(agent)
+  for (const [provider, folder, file, contents] of cases) {
+    const target = path.join(own.root, 'owner', file)
+
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, contents)
+    symlinkSync(path.join(own.root, 'owner', folder), path.join(agent, folder), 'junction')
+    deleteAgentCredentials(provider, agent)
+    assert.equal(readFileSync(target, 'utf8'), contents, provider)
+  }
+})
+
+test('signing OpenCode out leaves alone a linked gateway data folder', (t) => {
+  const own = home(t, { 'owner/.local/share/opencode/auth.json': '{}' })
+  const agent = path.join(own.root, 'agent')
+
+  mkdirSync(agent)
+  symlinkSync(path.join(own.root, 'owner'), path.join(own.root, 'openab-home-opencode'), 'junction')
+  deleteAgentCredentials('opencode', agent)
+  assert.deepEqual(own.left(), ['owner/.local/share/opencode/auth.json'])
+})
+
+test('a login behind a linked OpenCode folder fails the reset until it is signed out', async (t) => {
+  for (const [folder, file, signedIn, signedOut] of [
+    ['.local', '.local/share/opencode/auth.json', '{"openai":{}}', '{}'],
+    ['.local', '.local/share/opencode/opencode.db', '', ''],
+    [
+      '.config',
+      '.config/opencode/opencode.json',
+      '{"provider":{"openrouter":{}}}',
+      '{"model":"a"}',
+    ],
+  ] as const) {
+    const own = home(t, { [`owner/${file}`]: signedIn })
+    const agent = path.join(own.root, 'agent')
+    let connected = file.endsWith('.db')
+    const reset = () => {
+      deleteAgentCredentials('opencode', agent)
+
+      return credentialsLeft('opencode', agent, {
+        userEnv: async () => ({}),
+        probeCli: async () => ({ installed: true, version: '1.19.6' }) as never,
+        logout: async (_env, _home, listOnly) => {
+          assert.equal(listOnly, folder === '.local', 'no logout through a linked data folder')
+
+          return connected
+        },
+      })
+    }
+
+    mkdirSync(agent)
+    symlinkSync(path.join(own.root, 'owner', folder), path.join(agent, folder), 'junction')
+    assert.match((await reset())?.message ?? '', /is a link/, file)
+
+    // Signed out where the link points, as the error asks.
+    writeFileSync(path.join(own.root, 'owner', file), signedOut)
+    connected = false
+    assert.equal(await reset(), undefined, file)
+  }
+})
+
+test('signing out leaves alone conversation homes reached through a link', (t) => {
+  const own = home(t, { 'owner/session-homes/one/.grok/auth.json': '{}' })
+  const agent = path.join(own.root, 'agent')
+
+  mkdirSync(agent)
+  symlinkSync(path.join(own.root, 'owner'), path.join(agent, '.nuphos'), 'junction')
+  deleteAgentCredentials('grok', agent)
+  assert.deepEqual(own.left(), ['owner/session-homes/one/.grok/auth.json'])
+})

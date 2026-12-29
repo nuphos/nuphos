@@ -635,6 +635,24 @@ describe('agent device routes', () => {
     expect(plain.boxAvailable).toBe(false)
   })
 
+  test('GET /devices tells who may delete each one: its owner, and an administrator any Box of the team', async () => {
+    devices[key('user-1', 'own')] = boxDevice('user-1', 'own')
+    devices[key('user-2', 'theirs')] = boxDevice('user-2', 'theirs')
+    registerDevice('user-1', 'mac')
+    const deletable = async () => {
+      const response = await buildApp(fakeBox([])).request('/agent/devices?teamId=team-1')
+      const body = (await response.json()) as {
+        devices: { deviceId: string; canDelete: boolean }[]
+      }
+
+      return Object.fromEntries(body.devices.map((d) => [d.deviceId, d.canDelete]))
+    }
+
+    expect(await deletable()).toEqual({ own: true, theirs: true, mac: true })
+    role = 'EDITOR'
+    expect(await deletable()).toEqual({ own: true, theirs: false, mac: true })
+  })
+
   test("GET /devices gives an online Box the viewer's session displays; an offline one none", async () => {
     devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
     const list = async () =>

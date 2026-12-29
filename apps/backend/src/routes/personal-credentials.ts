@@ -15,6 +15,7 @@ import {
 import {
   claimCustomMcpOAuth,
   customMcpServerOfState,
+  customMcpClientMetadata,
   stageCustomMcpOAuth,
 } from '@/lib/personal-credentials/custom-mcp-oauth'
 import { OAuth21UpstreamError } from '@/lib/personal-credentials/oauth21-http'
@@ -110,6 +111,17 @@ function callbackErrorCode(provider: string, error: unknown): string {
 
   return 'exchange_failed'
 }
+
+// Public: authorization servers fetch this to identify Nuphos by URL (CIMD).
+personalCredentialRoutes.get(`/${CUSTOM_MCP_PROVIDER}/client-metadata.json`, (c) => {
+  const metadata = customMcpClientMetadata()
+
+  if (!metadata) throw new AppError(404, 'not_found', 'Browser sign-in is not available here.')
+
+  c.header('Cache-Control', 'public, max-age=300')
+
+  return c.json(metadata)
+})
 
 // Public: the provider redirects the browser here. The state ties the code to
 // the member who started the flow; it is single-use and expires in 10 minutes.
