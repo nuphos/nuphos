@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">Plus long que d’habitude</string>
     <string name="onboarding_claim_ready">Prêt</string>
     <string name="onboarding_claim_instabox_body">InstaBox fait tourner des ordinateurs. Votre ordinateur Nuphos en fait partie : vos Bots gardent leurs fichiers et leurs outils au même endroit et continuent de travailler quand votre téléphone est verrouillé.</string>
-    <string name="onboarding_claim_instabox_visit">Visiter instabox.sh</string>
     <string name="onboarding_claim_failed">Votre ordinateur gratuit n’a pas démarré. Vous pouvez utiliser votre propre ordinateur à la place.</string>
     <string name="onboarding_claim_nubie_failed">Impossible de configurer Nubie. Réessayez.</string>
     <string name="onboarding_connector_connect">Connecter %1$s</string>
@@ -137,11 +136,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Préparation de votre ordinateur…</string>
     <string name="onboarding_ai_retry">Réessayer</string>
-    <string name="onboarding_ai_nosub_title">Il vous faut un abonnement IA</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’usage IA. Vos Bots utilisent votre propre offre. Abonnez-vous chez un fournisseur, puis revenez ici. Votre progression est conservée.</string>
-    <string name="onboarding_ai_nosub_chatgpt">Aller sur chatgpt.com (Plus, Pro, Team ou Enterprise)</string>
-    <string name="onboarding_ai_nosub_claude">Aller sur claude.ai (Pro, Max ou Team)</string>
-    <string name="onboarding_ai_nosub_other">Les autres fournisseurs, comme Grok et CodeBuddy, fonctionnent avec leurs propres comptes.</string>
+    <string name="onboarding_ai_nosub_title">Abonnements IA</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Une fois que vous en avez un, revenez ici pour le connecter.</string>
     <string name="onboarding_ai_nosub_back">Retour</string>
     <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
     <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>

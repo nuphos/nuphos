@@ -35,7 +35,7 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
   [
     'provider_unreachable',
-    /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u,
+    /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u,
   ],
   [
     'usage_limit',

@@ -1,13 +1,14 @@
 import { setTimeout } from 'node:timers/promises'
 
 import { agentConversations, liveAttachment } from '@/lib/agent/db/shared'
+import { onDevice } from '@/lib/agent/deliver-waiting-answers'
 import { cancelRuntimeTurn } from '@/lib/claude-code-preview/turn-cancel'
 import { mapPool } from '@/lib/concurrency'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
 import { deviceOwner, revokeBoxStreams } from './box-access'
-import { localRuntimeId, localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
+import { localRuntimeUrl, parseLocalRuntimeUrl } from './local-runtime/address'
 import { listDevicesGrantedInTeam, listTeamBoxes } from './store'
 
 import type { AgentDevice } from './store'
@@ -78,11 +79,6 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
     const lost = actorIds.filter((id) => id !== owner || !members.includes(id))
 
     if (lost.length === 0) return
-    const runtimeId = localRuntimeId({
-      userId: device.userId,
-      deviceId: device.deviceId,
-      provider: 'claude-code',
-    })
     // A turn, and what it leaves running, acts as whoever sent it; with none recorded, as the
     // conversation's owner.
     const actor = 'claudeCodePreviewContext.activeTurnUserId'
@@ -90,9 +86,15 @@ async function stopTurns(devices: AgentDevice[], actorIds: string[], teamId: str
     await cancelTurns(
       {
         teamId,
-        $or: [{ [actor]: { $in: lost } }, { [actor]: { $exists: false }, userId: { $in: lost } }],
-        // This computer's id, alone or followed by an agent's own suffix.
-        runtimeId: { $regex: `^${runtimeId}(_|$)` },
+        $and: [
+          onDevice(device.userId, device.deviceId),
+          {
+            $or: [
+              { [actor]: { $in: lost } },
+              { [actor]: { $exists: false }, userId: { $in: lost } },
+            ],
+          },
+        ],
       },
       teamId,
       sender,

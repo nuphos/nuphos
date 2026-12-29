@@ -19,7 +19,7 @@ export function CredentialSelectorSectionList({
   sections: ReturnType<typeof useCredentialSections>
   value: CredentialSelectorControl['value']
   unseen: CredentialSelectorControl['unseen']
-  /** The member's Personal Credentials; null hides the identity rows. */
+  /** The member's Personal Credentials, empty until read; null hides their own rows. */
   personal: PersonalCredential[] | null
   /** The member's own Personal Credentials, offered whether or not the team has a binding. */
   ownCredentials: {
@@ -49,7 +49,7 @@ export function CredentialSelectorSectionList({
         {ownRow(provider)}
         <PersonalIdentityItem
           provider={provider}
-          personal={personal}
+          accounts={ownCredentials}
           value={value}
           onChange={onChange}
         />

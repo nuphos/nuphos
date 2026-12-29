@@ -120,7 +120,6 @@
     <string name="shell_clear">クリア</string>
     <string name="shell_technical_details">技術的な詳細</string>
     <string name="shell_hide_technical_details">技術的な詳細を隠す</string>
-    <string name="shell_table_swipe_hint">横にスワイプすると他の列を表示できます</string>
     <string name="shell_status_proposed">提案済み</string>
     <string name="shell_status_approved">承認済み</string>
     <string name="shell_status_executing">実行中</string>

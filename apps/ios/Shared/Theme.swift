@@ -232,6 +232,20 @@ struct DesignPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// The quieter answer beside the filled one: the sunken fill, the heading's ink.
+struct DesignSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundStyle(enabled ? Theme.heading : Theme.muted)
+            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
+            .scaleEffect(configuration.isPressed && enabled ? 0.97 : 1)
+    }
+}
+
 struct SetupEmptyState: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey

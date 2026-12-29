@@ -10,6 +10,7 @@ import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
+import { titleOf } from '@/lib/agent/title-schema'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
@@ -89,7 +90,7 @@ const post = z
 const create = z
   .object({
     label,
-    name: z.string().trim().min(1).max(200).describe('Channel name, shown in the sidebar.'),
+    name: titleOf(200).describe('Channel name, shown in the sidebar.'),
     people: z
       .array(z.string().trim().min(1))
       .max(20)

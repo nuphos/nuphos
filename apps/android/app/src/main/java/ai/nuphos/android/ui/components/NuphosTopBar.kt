@@ -79,7 +79,8 @@ object NuphosTopBarDefaults {
  * is 70 from the screen's edge, and it shrinks (never overlaps a button) when there are more
  * actions. It is a heading for a screen reader and is cut off with an ellipsis when it is too long.
  * With [onTitleClick] the title can be tapped, without a highlight, as iOS's status bar takes a page
- * back to its top; without it the title does nothing.
+ * back to its top; without it the title does nothing. [onTitleClickLabel] is what a screen reader says
+ * the tap does.
  */
 @Composable
 fun NuphosTopBar(
@@ -91,6 +92,7 @@ fun NuphosTopBar(
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
     onTitleClick: (() -> Unit)? = null,
+    onTitleClickLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     NuphosTopBar(
@@ -109,7 +111,7 @@ fun NuphosTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() }
-                .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitleClick) else Modifier),
+                .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClickLabel = onTitleClickLabel, onClick = onTitleClick) else Modifier),
         )
     }
 }

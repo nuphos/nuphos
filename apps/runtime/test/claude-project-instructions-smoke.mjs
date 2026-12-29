@@ -59,7 +59,7 @@ function project(root, name, claudeMd) {
 test('project settings stay off; the working directory CLAUDE.md is appended as text', (t) => {
   const instrumented = new URL(`./nuphos-instructions-smoke-${process.pid}.js`, target)
   const source = readFileSync(target, 'utf8')
-  const anchor = '        const q = query({'
+  const anchor = 'q = query({ prompt: input,'
   assert.equal(source.split(anchor).length, 2)
   writeFileSync(
     instrumented,

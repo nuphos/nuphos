@@ -40,6 +40,7 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 10), "Atlas was not offered")
         XCTAssertTrue(add.label.contains("Offline"), add.label)
         XCTAssertFalse(app.buttons["channel.addBot.scribe"].exists, "A Bot already in the chat was offered")
+        XCTAssertFalse(app.staticTexts["The Bot’s owner can view this chat."].exists, "The note showed for the viewer's own Bot")
         shot("channel-members-ios-add-bot")
         add.tap()
         // The server lists the Bot once it is added, and every refresh reads who is here.
@@ -72,6 +73,7 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertTrue(add.label.contains("Sales Coach · Riley Chen"), add.label)
         XCTAssertFalse(app.buttons["channel.addBot.diary"].exists, "A teammate's private Bot was offered")
         XCTAssertFalse(app.buttons["channel.addBot.critic"].exists, "A Bot already in the chat was offered")
+        XCTAssertTrue(app.staticTexts["The Bot’s owner can view this chat."].exists, "Nothing said the Bot's owner can view the chat")
         shot("channel-members-ios-add-teammate-bot")
         add.tap()
         set("GET /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, coach]])

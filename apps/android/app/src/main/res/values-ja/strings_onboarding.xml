@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">いつもより時間がかかっています</string>
     <string name="onboarding_claim_ready">準備完了</string>
     <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、電話がロックされても作業を続けます。</string>
-    <string name="onboarding_claim_instabox_visit">instabox.sh を開く</string>
     <string name="onboarding_claim_failed">無料のコンピュータは起動しませんでした。代わりに自分のコンピュータを使えます。</string>
     <string name="onboarding_claim_nubie_failed">Nubie を設定できませんでした。もう一度お試しください。</string>
     <string name="onboarding_connector_connect">%1$s を接続</string>
@@ -137,11 +136,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">コンピュータを準備しています…</string>
     <string name="onboarding_ai_retry">もう一度試す</string>
-    <string name="onboarding_ai_nosub_title">AI サブスクリプションが必要です</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用枠は含まれません。Bot はあなたのプランを使います。先にプロバイダで契約してから、ここに戻ってください。進行状況は保たれます。</string>
-    <string name="onboarding_ai_nosub_chatgpt">chatgpt.com へ（Plus、Pro、Team、Enterprise）</string>
-    <string name="onboarding_ai_nosub_claude">claude.ai へ（Pro、Max、Team）</string>
-    <string name="onboarding_ai_nosub_other">Grok や CodeBuddy などのプロバイダは、それぞれのアカウントで利用できます。</string>
+    <string name="onboarding_ai_nosub_title">AI サブスクリプション</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。サブスクリプションをお持ちになったら、ここへ戻って接続してください。</string>
     <string name="onboarding_ai_nosub_back">戻る</string>
     <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT での一度きりの設定です。約 1 分で終わります。</string>

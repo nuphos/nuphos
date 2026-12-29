@@ -82,6 +82,7 @@ export const SHIM_SOURCES = [
   'cmd-shell.mjs',
   'copilot-session.mjs',
   'hermes-session.mjs',
+  'omp-config.yml',
   'opencode-session.mjs',
   'pi-session.mjs',
   'process-death.mjs',

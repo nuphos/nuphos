@@ -12,6 +12,7 @@ import {
   personalGoogleTokenOf,
   personalOwnToken,
 } from '@/lib/personal-credentials'
+import { accountKeyOf } from '@/lib/personal-credentials/account-key'
 import {
   composioToolProvider,
   composioUserId,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/personal-credentials/composio'
 import { NAMES } from '@/lib/personal-credentials/exchange'
 import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/google'
+import { handOut } from '@/lib/personal-credentials/held'
 import { isTeamScoped } from '@/lib/personal-credentials/team-scoped'
 import { zv } from '@/lib/validate'
 import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
@@ -105,9 +107,11 @@ function registerTokenRoute(
 
     if (provider === 'github' || provider === 'linear') {
       const claims = await ownerClaims(authorization, provider)
-      const personal = await personalOwnToken(claims.own, provider, c.req.query('connectionId'))
+      const own = await personalOwnToken(claims.own, provider, c.req.query('connectionId'))
 
-      if (!personal) throw notConnected(NAMES[provider])
+      if (!own) throw notConnected(NAMES[provider])
+      const personal = await handOut(claims.sid, own)
+
       // In the shape each skill's setup script already reads for the team handout.
       if (provider === 'linear')
         return c.json({ ...handedOut(personal), accessToken: personal.token })
@@ -157,7 +161,7 @@ function registerTokenRoute(
 
     if (!personal) throw notConnected(NAMES[provider])
 
-    return c.json(handedOut(personal))
+    return c.json(handedOut(await handOut(claims.sid, personal)))
   })
 }
 
@@ -208,11 +212,15 @@ composioRouter.handle('teams.composio.execute.create', zv('json', executeSchema)
   if (!credential?.composioAccountId) {
     throw notConnected(NAMES[provider])
   }
+  const { connectedAccountId } = await handOut(claims.sid, {
+    account: accountKeyOf(credential),
+    connectedAccountId: credential.composioAccountId,
+  })
 
   return c.json(
     await executeComposioTool({
       tool,
-      connectedAccountId: credential.composioAccountId,
+      connectedAccountId,
       composioUserId: composioUserId(claims.tid, claims.own),
       arguments: args,
     }),
