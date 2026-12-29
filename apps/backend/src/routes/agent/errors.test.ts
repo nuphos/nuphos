@@ -374,6 +374,12 @@ test.each([
   expect(failureLine(new Error(sentence))).toContain(sentence)
 })
 
+test('a long run of letters after a colon and a space is masked', () => {
+  const value = 'qzmvtkwrplxbnghdfjsycaue'
+
+  expect(failureLine(new Error(`request failed: client_secret: ${value}`))).not.toContain(value)
+})
+
 test.each(['password=letmein', 'client_secret=482913'])(
   'a word or a number assigned with "=" is masked: %s',
   (assignment) => {
