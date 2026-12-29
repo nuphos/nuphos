@@ -16,6 +16,14 @@ test('a plain IPC failure reads without Electron’s wrapper', () => {
   )
 })
 
+test('an error name inside the wrapper is dropped too', () => {
+  const offline = new Error(
+    "Error invoking remote method 'agent:applyBotImport': TypeError: fetch failed",
+  )
+
+  assert.equal(ipcErrorMessage(offline, 'fallback'), 'fetch failed')
+})
+
 test('a backend error encoded for the renderer reads as its message', () => {
   const encoded = `__ATLAS_API_ERROR__${JSON.stringify({ message: 'No skills', code: 'apply_failed' })}`
 
