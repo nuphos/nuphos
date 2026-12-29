@@ -17,12 +17,12 @@ async function setTheme(page: Page, theme: string) {
   await page.waitForTimeout(300)
 }
 
+const runtimeRow = (page: Page) =>
+  details(page).locator(`div[title="Runtime"]`, { hasText: COMPUTER })
+
 /** The read-only Runtime row of a teammate's Bot: the whole label, and the value inside the row. */
 async function runtimeRowFits(page: Page) {
-  const row = details(page).locator(`div[title="Runtime"]`, { hasText: COMPUTER })
-
-  await row.waitFor({ timeout: 10_000 })
-  const size = await row.evaluate((element) => {
+  const size = await runtimeRow(page).evaluate((element) => {
     const label = element.querySelector('span.truncate')!
 
     return {
@@ -159,12 +159,14 @@ export const teammateBotScenarios: Scenario[] = [
       // #6058: the Bot's name and its face in a post each open its details, wide and narrow.
       const name = post.getByRole('button', { name: 'Scribe', exact: true })
       const face = post.locator('button[tabindex="-1"]')
-      const opens = async (button: typeof name, shot: string) => {
+      const opens = async (button: typeof name, shot: string, runtime = false) => {
         await button.click()
         await details(page)
           .getByText('Scribe', { exact: true })
           .first()
           .waitFor({ timeout: 10_000 })
+        // The listing that names the Bot's computer is polled.
+        if (runtime) await runtimeRow(page).waitFor({ timeout: 60_000 })
         await page.waitForTimeout(600)
         for (const theme of ['light', 'dark']) {
           await setTheme(page, theme)
@@ -172,7 +174,7 @@ export const teammateBotScenarios: Scenario[] = [
             path: `${artifacts}/group-chat-bot-details-${shot}-${theme}.png`,
           })
         }
-        await runtimeRowFits(page)
+        if (runtime) await runtimeRowFits(page)
         // Esc closes from inside the panel, where the keyboard focus has to be.
         await details(page).evaluate((panel) => {
           panel.tabIndex = -1
@@ -199,6 +201,11 @@ export const teammateBotScenarios: Scenario[] = [
         await cdp.send('Emulation.clearDeviceMetricsOverride')
         await cdp.detach()
       }
+      // #8965: a teammate reads the Runtime row of a Bot shared with them.
+      await call(teammate.token, `/agent/conversations/${bot.sessionId}/participants`, {
+        userIds: [me.id],
+      })
+      await opens(name, 'shared', true)
     },
   },
 ]
