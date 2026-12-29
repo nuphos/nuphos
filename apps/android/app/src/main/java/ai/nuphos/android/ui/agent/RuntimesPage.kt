@@ -191,7 +191,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     destructive = true,
                     onClick = {
                         confirmingBox = null
-                        if (deleteBox != null && store.devices.any { it.id == device.id && it.box != null && it.access == "owner" }) {
+                        if (deleteBox != null && store.devices.any { it.id == device.id && it.box != null && it.canDelete }) {
                             deletingBox = true
                             deleteScope.launch {
                                 try {
@@ -312,7 +312,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             stringResource(R.string.new_runtime_install, group.title),
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device
-                        if (deleteBox != null && device?.box != null && device.access == "owner") {
+                        if (deleteBox != null && device?.box != null && device.canDelete) {
                             TextButton(
                                 onClick = { confirmingBox = device },
                                 enabled = !deletingBox && !store.loading && !held,

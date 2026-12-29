@@ -57,13 +57,11 @@ test('Google offers another account through either configured OAuth path', () =>
   }
 })
 
-test('GitHub and Linear can add another account without a Google client; Microsoft cannot', () => {
-  for (const provider of ['github', 'linear'] as const) {
+test('GitHub, Linear and Microsoft can add another account without a Google client', () => {
+  for (const provider of ['github', 'linear', ...MICROSOFT_PROVIDERS] as const) {
     assert.ok(canConnectAnotherAccount(provider, null), provider)
   }
-  for (const provider of MICROSOFT_PROVIDERS) {
-    assert.ok(!canConnectAnotherAccount(provider, teamClient), provider)
-  }
+  assert.ok(!canConnectAnotherAccount('robinhood', null))
 })
 
 const MICROSOFT = ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'] as const

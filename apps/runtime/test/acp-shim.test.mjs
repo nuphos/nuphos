@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { syncBuiltinESMExports } from 'node:module'
 import { createInterface } from 'node:readline'
@@ -42,7 +42,7 @@ rl.on('line', (line) => {
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
     COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
-    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR, PI_CONFIG_FILES: process.env.PI_CONFIG_FILES }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -296,9 +296,12 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     return theirs
   }
   const check = async ({ call }) => {
-    const load = (names, cwd = '/work') =>
-      call('session/load', {
-        ...session('Be Nuphos.'),
+    const load = (names, cwd = '/work', hidden = '') => {
+      const params = session('Be Nuphos.')
+      const context = params._meta[SESSION_META]
+      const env = { ...context.env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
         sessionId: 's1',
         cwd,
         mcpServers: names.map((name) => ({
@@ -307,13 +310,15 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
           url: 'http://127.0.0.1:1',
           headers: [],
         })),
+        _meta: { [SESSION_META]: { ...context, env } },
       })
+    }
     await call('initialize', { protocolVersion: 1 })
     const first = (await load(['team crm', 'notes'])).result.seen
     const reordered = (await load(['notes', 'team crm'])).result.seen
     const moved = (await load(['notes', 'team crm'], '/other')).result.seen
     theirs = undefined
-    const unread = (await load(['notes', 'billing'])).result.seen
+    const unread = (await load(['notes', 'billing'], '/work', 'aws')).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
     assert.equal(permission(first)['team_crm_**'], 'ask')
@@ -327,8 +332,11 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
       { executable: 'opencode', content: '', cwd: '/other' },
       { executable: 'opencode', content: '', cwd: '/work' },
     ])
-    // Unread, the servers' tools still ask.
-    assert.equal(permission(unread)['billing_**'], 'ask')
+    // Unread, no rules are added for the servers, so the person's own rules decide.
+    assert.equal(permission(unread)['billing_**'], undefined)
+    assert.equal(permission(unread)['notes_**'], undefined)
+    assert.deepEqual(permission(unread).skill, { aws: 'deny' })
+    assert.equal(permission(unread).bash, 'ask')
     assert.equal(permission(unread)['team_crm_**'], undefined)
     assert.equal(permission(unread)['team_crm_delete *'], undefined)
   }
@@ -3052,6 +3060,13 @@ test('omp asks for approvals and runs in its own agent directory, shared from th
       assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
       // Not the directory the computer set for Pi, which Oh My Pi would read too.
       assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      // After the computer's own overlay, so Nuphos's settings are the ones that hold.
+      const overlays = seen.env.PI_CONFIG_FILES.split(delimiter)
+      assert.deepEqual(
+        overlays.map((file) => basename(file)),
+        ['omp.yml', 'omp-config.yml'],
+      )
+      assert.match(await readFile(overlays[1], 'utf8'), /^  maxRecursionDepth: 0$/mu)
       assert.equal(seen.params._meta?.rules, undefined)
       const prompt = (
         await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
@@ -3062,7 +3077,12 @@ test('omp asks for approvals and runs in its own agent directory, shared from th
     },
     undefined,
     undefined,
-    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
+    {
+      runtimeEnv: {
+        PI_CODING_AGENT_DIR: '/somewhere/pi/agent',
+        PI_CONFIG_FILES: '/somewhere/omp.yml',
+      },
+    },
   )
 })
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -26,7 +27,7 @@ import {
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
 import { OWNER_LOGIN_OFF } from './owner-login.ts'
-import { prepareShimHome } from './providers.ts'
+import { homeLogin, prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -431,6 +432,181 @@ test('the computer’s own DSH takes the route of the terminal’s login, as a s
     readlinkSync(path.join(dir, 'dsh-home', '.dsh/.credentials.yaml')),
     path.join(f.owner, '.dsh/.credentials.yaml'),
   )
+})
+
+test('the computer’s own DSH takes the terminal’s custom provider, and is signed in with it', async (t) => {
+  const f = ownerLogins(t, [])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'dsh-home')
+  const patch = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(f.owner, '.dsh', file)), { recursive: true })
+    writeFileSync(path.join(f.owner, '.dsh', file), text)
+  }
+  const route = () => readFileSync(path.join(home, DSH_PROFILE), 'utf8')
+
+  dshTerminalLogin(f.owner, 'version: 1\nrefs:\n  OLLAMA_API_KEY: ollama\n')
+  // As DSH's Models page saves it.
+  patch(
+    'profiles/web/cordis.patch.yml',
+    `- id: llm-pi-ai
+  config:
+    providers:
+      ollama:
+        apiKeyEnv: OLLAMA_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:11434/v1
+        models:
+          - id: tiny
+      other:
+        apiKeyEnv: OTHER_API_KEY
+- id: agent-default-model
+  config:
+    provider: ollama
+    model: tiny
+`,
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(await homeLogin('dsh', home), true)
+  assert.match(route(), /"provider": "ollama",\s+"model": "tiny"/)
+  assert.match(route(), /"baseURL": "http:\/\/127\.0\.0\.1:11434\/v1"/)
+  assert.doesNotMatch(route(), /OTHER_API_KEY/)
+
+  // The home patch outranks the web profile's.
+  patch(
+    'cordis.patch.yml',
+    '- id: agent-default-model\n  config:\n    provider: ollama\n    model: big\n',
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.match(route(), /"model": "big"/)
+
+  // A key that is gone signs it out.
+  dshTerminalLogin(f.owner, 'version: 1\nrefs: {}\n')
+  assert.equal(await homeLogin('dsh', home), false)
+
+  // A default whose key the login does not hold leaves the old provider, signed out.
+  dshTerminalLogin(f.owner, 'version: 1\nrefs:\n  OLLAMA_API_KEY: ollama\n')
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  patch(
+    'cordis.patch.yml',
+    '- id: agent-default-model\n  config:\n    provider: other\n    model: tiny\n',
+  )
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), '[]\n')
+  assert.equal(await homeLogin('dsh', home), false)
+
+  // An overlay edited since Nuphos wrote it is left alone, as any other Nuphos did not write.
+  patch('cordis.patch.yml', '[]\n')
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  const edited = `${route()}# mine\n`
+
+  writeFileSync(path.join(home, DSH_PROFILE), edited)
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  // homeLogin answers for it instead of failing to read it.
+  assert.equal(await homeLogin('dsh', home), false)
+  assert.equal(route(), edited)
+  writeFileSync(path.join(home, DSH_PROFILE), '[]\n')
+
+  // Back on a DeepSeek key, with no custom default, the shipped route returns.
+  patch('cordis.patch.yml', '[]\n')
+  patch('profiles/web/cordis.patch.yml', '[]\n')
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['api-key'])
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), '[]\n')
+})
+
+const CUSTOM_DEFAULT = `- id: llm-pi-ai
+  config:
+    providers:
+      ollama:
+        apiKeyEnv: OLLAMA_API_KEY
+        headers:
+          Authorization: Bearer inline
+- id: agent-default-model
+  config:
+    provider: ollama
+    model: tiny
+`
+
+/** A home of the computer's own, for a terminal DSH whose default is a custom provider. */
+function customDsh(t: { after: (fn: () => void) => void }) {
+  const f = ownerLogins(t, [])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'dsh-home')
+
+  dshTerminalLogin(f.owner, 'version: 1\nrefs:\n  OLLAMA_API_KEY: ollama\n')
+  writeFileSync(path.join(f.owner, '.dsh', 'cordis.patch.yml'), CUSTOM_DEFAULT)
+  const prepare = () => prepareAgentHome('dsh', dir, f.dir, f.env)
+
+  return { ...f, home, overlay: path.join(home, DSH_PROFILE), prepare }
+}
+
+test('the custom provider overlay is private each time it is written', (t) => {
+  if (process.platform === 'win32') return t.skip('Windows has no file modes')
+  const f = customDsh(t)
+
+  f.prepare()
+  chmodSync(f.overlay, 0o644)
+  f.prepare()
+  assert.equal(statSync(f.overlay).mode & 0o777, 0o600)
+})
+
+test('the custom provider overlay is not written through a link', (t) => {
+  const f = customDsh(t)
+  const elsewhere = path.join(f.dir, 'elsewhere.yml')
+
+  writeFileSync(elsewhere, '[]\n')
+  mkdirSync(path.dirname(f.overlay), { recursive: true })
+  symlinkSync(elsewhere, f.overlay)
+  f.prepare()
+  assert.equal(readFileSync(elsewhere, 'utf8'), '[]\n')
+  assert.equal(lstatSync(f.overlay).isSymbolicLink(), false)
+})
+
+test('the custom provider overlay is not written into a linked folder', (t) => {
+  const f = customDsh(t)
+  const elsewhere = path.join(f.dir, 'elsewhere')
+  const target = path.join(elsewhere, path.basename(f.overlay))
+
+  mkdirSync(elsewhere)
+  writeFileSync(target, '[]\n')
+  mkdirSync(path.dirname(path.dirname(f.overlay)), { recursive: true })
+  symlinkSync(elsewhere, path.dirname(f.overlay), 'junction')
+  f.prepare()
+  assert.equal(readFileSync(target, 'utf8'), '[]\n')
+})
+
+test('a file or link left at the temporary name is replaced, not written into', (t) => {
+  const f = customDsh(t)
+  const next = `${f.overlay}.${String(process.pid)}.tmp`
+  const elsewhere = path.join(f.dir, 'elsewhere.yml')
+
+  writeFileSync(elsewhere, '[]\n')
+  mkdirSync(path.dirname(f.overlay), { recursive: true })
+  symlinkSync(elsewhere, next)
+  f.prepare()
+  assert.equal(readFileSync(elsewhere, 'utf8'), '[]\n')
+  assert.equal(lstatSync(f.overlay).isSymbolicLink(), false)
+
+  rmSync(f.overlay)
+  writeFileSync(next, '', { mode: 0o644 })
+  f.prepare()
+  if (process.platform !== 'win32') assert.equal(statSync(f.overlay).mode & 0o777, 0o600)
+})
+
+test('signing DSH out of Nuphos removes the provider it copied from the terminal', (t) => {
+  const f = customDsh(t)
+
+  f.prepare()
+  // A conversation's home mirrors this one.
+  const session = path.join(f.home, '.nuphos', 'session-homes', 'one', DSH_PROFILE)
+
+  mkdirSync(path.dirname(session), { recursive: true })
+  writeFileSync(session, readFileSync(f.overlay))
+  deleteAgentCredentials('dsh', f.home)
+  assert.equal(existsSync(f.overlay), false)
+  assert.equal(existsSync(session), false)
+  f.prepare()
+  assert.equal(existsSync(f.overlay), false)
 })
 
 test('DSH keeps the route of its own sign-in, of a profile Nuphos did not write, and of a sign-out', (t) => {

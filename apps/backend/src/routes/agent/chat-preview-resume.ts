@@ -118,6 +118,7 @@ const LOCAL_ADOPT_WAIT_REDIS_MS = 1_000
 /** The continuation run, once the turn's replica has adopted the streamId. */
 export async function awaitAdoptedPreviewRun(
   userId: string,
+  sessionId: string,
   streamId: string,
   timeoutMs = 5_000,
 ): Promise<AgentRun | null> {
@@ -137,7 +138,7 @@ export async function awaitAdoptedPreviewRun(
 
     if (run) return run
     if (Date.now() >= deadline) {
-      if (redisEnabled()) await markAgentRunAdopting(userId, streamId)
+      if (redisEnabled()) await markAgentRunAdopting(userId, sessionId, streamId)
 
       return null
     }

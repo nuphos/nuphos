@@ -18,6 +18,7 @@ class RuntimeIdentityTest {
         assertEquals("DeepSeek Harness", RuntimeIdentity.name("dsh"))
         assertEquals("Custom ACP", RuntimeIdentity.name("custom"))
         assertTrue(RuntimeIdentity.originalColor("claude-code"))
+        assertTrue(RuntimeIdentity.originalColor("omp"))
         assertFalse(RuntimeIdentity.originalColor("antigravity"))
         assertFalse(RuntimeIdentity.originalColor("codex"))
     }
