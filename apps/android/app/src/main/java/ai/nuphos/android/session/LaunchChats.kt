@@ -82,7 +82,7 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         if (before == teams) return false
         val gone = before == null || !teams.containsAll(before)
         // Only the reads: a waiting message is the only copy.
-        if (gone) delete(token, dir)
+        if (gone) forget(token)
         runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
         return gone
     }
