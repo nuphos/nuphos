@@ -131,7 +131,15 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    for (const entry of behind) await enqueuePendingUserMessage(userId, sessionId, entry)
+    for (const entry of behind) {
+      // The one already waiting under this id stays. The log carries no content.
+      if ((await enqueuePendingUserMessage(userId, sessionId, entry)) === 'conflict')
+        logEvent('warn', 'agent.pending_messages.requeue_conflict', {
+          user_id: userId,
+          session_id: sessionId,
+          message_id: entry.id,
+        })
+    }
 
     return
   }

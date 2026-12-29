@@ -87,6 +87,11 @@ internal class InputRelay(private val dropsAfterPicture: Boolean = false) : Auto
     val refuse = java.util.concurrent.atomic.AtomicInteger()
     /** How many of the next open requests answer 404, as while the computer is coming back. */
     val notFound = java.util.concurrent.atomic.AtomicInteger()
+    /** Why open requests answer 409 while set, as a computer that cannot show its desktop does; empty for an answer without a body. */
+    @Volatile var openRefusal: String? = null
+    /** What connections answer instead of upgrading while set: a status, and any header after it. */
+    @Volatile var upgradeRefusal: String? = null
+    val refusedUpgrades = java.util.concurrent.atomic.AtomicInteger()
     val url = "http://127.0.0.1:${server.localPort}"
     init { pool.execute { while (!server.isClosed) {
         val socket = try { server.accept() } catch (_: Exception) { break }
@@ -107,8 +112,12 @@ internal class InputRelay(private val dropsAfterPicture: Boolean = false) : Auto
             if (request.startsWith("POST")) {
                 repeat(headers["content-length"]?.toInt() ?: 0) { input.read() }
                 val missing = notFound.getAndUpdate { maxOf(0, it - 1) } > 0
-                val body = if (missing) "{\"error\":{\"message\":\"Conversation desktop not found\"}}" else "{\"display\":1}"
-                output.write("HTTP/1.1 ${if (missing) "404 Not Found" else "200 OK"}\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray()); output.flush()
+                val reason = openRefusal ?: "Conversation desktop not found".takeIf { missing }
+                val body = if (reason == "") "" else if (reason != null) "{\"error\":{\"message\":\"$reason\"}}" else "{\"display\":1}"
+                output.write("HTTP/1.1 ${if (openRefusal != null) "409 Conflict" else if (missing) "404 Not Found" else "200 OK"}\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray()); output.flush()
+            } else if (upgradeRefusal != null) {
+                refusedUpgrades.incrementAndGet()
+                output.write("HTTP/1.1 $upgradeRefusal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush()
             } else {
                 val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((headers.getValue("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
                 output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())

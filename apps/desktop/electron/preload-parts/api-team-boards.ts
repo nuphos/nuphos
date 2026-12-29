@@ -34,6 +34,10 @@ export const teamBoardsApi = {
   ) => ipcRenderer.invoke('teamBoards:updateItem', teamId, boardId, itemId, { version, data }),
   teamBoardItemDelete: (teamId: string, boardId: string, itemId: string, version: number) =>
     ipcRenderer.invoke('teamBoards:deleteItem', teamId, boardId, itemId, version),
+  teamBoardRunners: (teamId: string, boardId: string) =>
+    ipcRenderer.invoke('teamBoards:runners', teamId, boardId),
+  teamBoardRunnerRun: (teamId: string, boardId: string, runnerId: string) =>
+    ipcRenderer.invoke('teamBoards:runRunner', teamId, boardId, runnerId),
   onTeamBoardChanges: (cb: (change: TeamBoardChange) => void) => {
     const handler = (_e: unknown, change: TeamBoardChange) => cb(change)
 

@@ -5,17 +5,20 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { cmdShell } from './cmd-shell.mjs'
@@ -42,8 +45,12 @@ import { cmdShell } from './cmd-shell.mjs'
 // A rule read last would also turn the person's `deny` for one of a server's tools into a
 // question. So before it starts, OpenCode is asked for its merged config (`openCodeConfig`), and
 // the rules that can still decide a server's tool are written again after the server's `ask`,
-// each as `<key> *`: the same pattern under a key no config of theirs uses. Where the config
-// cannot be read, no rules are added for the servers, so the person's own rules decide.
+// each as `<key> *`: the same pattern under a key no config of theirs uses. What the person says
+// of the shell, edits and web fetches is written again the same way, `allow` as `ask`. The
+// built-in `explore` and `plan` agents deny some tools in rules read before the person's, so
+// they are told those denials again. Where the config cannot be read, the shell, edits, web
+// fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
+// own rules decide.
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -65,7 +72,7 @@ const RULES = {
 
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`, when the session has MCP servers. Without it their tools get no rule.
+ * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule.
  */
 export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
@@ -94,8 +101,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     }
     permission.skill = skill
   }
-  const content =
-    theirs && prefixes.length ? afterServerAsks(config, permission, prefixes, theirs) : undefined
+  const content = theirs ? afterServerAsks(config, permission, prefixes, theirs) : undefined
   return { OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, permission }) }
 }
 
@@ -121,12 +127,41 @@ const reaches = (key, prefix) =>
 // The same pattern to OpenCode, as a key of its own, so it is read where this layer puts it.
 const again = ([key, rule]) => [`${key} *`, rule]
 
+// The tools of OpenCode's own that ask.
+const BUILT_IN = ['bash', 'shell', 'edit', 'webfetch']
+
+// A permission key is an OpenCode wildcard over tool names.
+const names = (key, tool) => {
+  const source = key
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replaceAll('*', '.*')
+    .replaceAll('?', '.')
+    .replace(/ \.\*$/, '( .*)?')
+  return new RegExp(`^${source}$`, 's').test(tool)
+}
+
+// The patterns of several rules in the order OpenCode reads them: a later one takes its place.
+const layered = (...rules) => {
+  const told = {}
+  for (const rule of rules)
+    for (const [pattern, action] of Object.entries(
+      typeof rule === 'string' ? { '*': rule } : rule,
+    )) {
+      delete told[pattern]
+      told[pattern] = action
+    }
+  return told
+}
+
+// What a permission map says of one tool.
+const ruleFor = (permission = {}, tool) =>
+  layered(...Object.entries(permission).flatMap(([key, rule]) => (names(key, tool) ? [rule] : [])))
+
 /**
- * The content that asks before the servers' tools without loosening what the person already
- * denies. OpenCode applies the last rule that matches, in the order each key first appears, so
- * after each server's `ask` come again the rules that follow their last `*` that does not deny.
- * Their `allow`s for a server's tools become `ask`. The built-in `explore` agent denies `*` in a
- * rule read before the person's, so it is told again to deny the servers' tools.
+ * The content that asks without loosening what is already denied. OpenCode applies the last
+ * rule that matches, in the order each key first appears, so after each `ask` come again the
+ * rules that follow the person's last `*` that does not deny, and what they say of each of
+ * OpenCode's own tools that ask. Their `allow`s for these and for a server's tools become `ask`.
  */
 function afterServerAsks(config, permission, prefixes, theirs) {
   const serves = (key) => prefixes.some((prefix) => reaches(key, prefix))
@@ -139,33 +174,52 @@ function afterServerAsks(config, permission, prefixes, theirs) {
         ? { ...merged[key], ...rule }
         : rule
   const entries = Object.entries(merged).filter(([key]) => !key.endsWith('_**'))
-  const rest = entries.slice(entries.findLastIndex(opensEverything) + 1).map(named)
-  const content = {
-    ...config,
-    permission: { ...permission, ...Object.fromEntries(rest.map(again)) },
-  }
-  const own = Object.entries(theirs.agent?.explore?.permission ?? {}).map(named)
-  // A `*` of theirs already decides for `explore`, as it does without any server.
+  const rest = entries
+    .slice(entries.findLastIndex(opensEverything) + 1)
+    .filter(([key]) => !BUILT_IN.includes(key))
+    .map(named)
+  const own = (name) => theirs.agent?.[name]?.permission ?? {}
+  const person = (tool) => asking(ruleFor(theirs.permission, tool))
+
+  // `explore` and `plan` deny edits in rules read before the person's and these.
+  const edits = (name, builtIn) => [
+    'edit *',
+    layered(builtIn, person('edit'), ruleFor(own(name), 'edit')),
+  ]
+  // A `*` of theirs already decides for `explore` what it may call of an MCP server.
   const denied = '*' in merged ? [] : prefixes.map((prefix) => [`${prefix}*`, 'deny'])
   const global = rest.filter(([key]) => serves(key))
   // Theirs for `explore` come last: a later rule of the same pattern takes its place.
-  const told = {}
-  for (const [key, rule] of [...denied, ...global, ...own]) {
-    delete told[key]
-    told[key] = rule
+  const explored = {}
+  for (const [key, rule] of [...denied, ...global, ...Object.entries(own('explore')).map(named)]) {
+    delete explored[key]
+    explored[key] = rule
   }
-  const explore = config.agent?.explore
-  content.agent = {
-    ...config.agent,
-    explore: {
-      ...explore,
-      permission: {
-        ...explore?.permission,
-        ...Object.fromEntries(Object.entries(told).map(again)),
-      },
+
+  const agent = (name, rules) => ({
+    ...config.agent?.[name],
+    permission: { ...config.agent?.[name]?.permission, ...Object.fromEntries(rules) },
+  })
+  return {
+    ...config,
+    permission: {
+      ...permission,
+      ...Object.fromEntries(rest.map(again)),
+      // A key they have would keep its place, ahead of the rules that follow it.
+      ...Object.fromEntries(
+        BUILT_IN.map((tool) => [
+          `${tool} *` in merged ? `${tool}**` : `${tool} *`,
+          layered('ask', person(tool)),
+        ]),
+      ),
+    },
+    agent: {
+      ...config.agent,
+      explore: agent('explore', [...Object.entries(explored).map(again), edits('explore', 'deny')]),
+      // Its plan files stay writable, after a question like every other edit.
+      plan: agent('plan', [edits('plan', { '*': 'deny', '*opencode/plans/*.md': 'ask' })]),
     },
   }
-  return content
 }
 
 // The keys `opencode debug config` hides the values of, and its mark for a hidden one.
@@ -229,11 +283,97 @@ export async function openCodeConfig(executable, env, cwd) {
       }
       return shown
     }
-    const explore = config.agent?.explore
+    const agent = async (name) => ({
+      permission: await actions(config.agent?.[name]?.permission),
+    })
     return {
+      ...(config.model && { model: config.model }),
+      ...(config.default_agent && { default_agent: config.default_agent }),
       permission: await actions(config.permission),
-      agent: { explore: { permission: await actions(explore?.permission) } },
+      agent: { explore: await agent('explore'), plan: await agent('plan') },
     }
+  } catch {
+    return undefined
+  }
+}
+
+// What OpenCode itself writes into a project's `.opencode`; none of it runs anything.
+const OPENCODE_WRITES = new Set([
+  '.gitignore',
+  'bun.lock',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+  'plans',
+])
+
+const entries = (directory) => {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Whether `directory` or a folder above it has OpenCode settings of its own, which can run
+ * programs. The `.opencode` in `home` is the person's own, loaded for every folder.
+ */
+export function openCodeProjectConfig(directory, home) {
+  const own = [home, realPath(home)]
+  const has = (at) => {
+    if (['opencode.json', 'opencode.jsonc'].some((name) => existsSync(join(at, name)))) return true
+    if (
+      !own.includes(at) &&
+      entries(join(at, '.opencode')).some((name) => !OPENCODE_WRITES.has(name))
+    )
+      return true
+    return dirname(at) !== at && has(dirname(at))
+  }
+  // OpenCode reads the folders above where a link leads, not only those above the link.
+  return has(resolve(directory)) || has(realPath(directory))
+}
+
+const realPath = (path) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+// The folder a conversation's person allowed OpenCode's project settings in, by session.
+const approvalFile = (home, sessionId) =>
+  join(home, '.local', 'share', 'nuphos', 'opencode-allowed', basename(sessionId))
+
+export function openCodeAllowed(home, sessionId, directory) {
+  try {
+    return readFileSync(approvalFile(home, sessionId), 'utf8') === realPath(directory)
+  } catch {
+    return false
+  }
+}
+
+export function allowOpenCode(home, sessionId, directory) {
+  const file = approvalFile(home, sessionId)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeFileSync(file, realPath(directory), { mode: 0o600 })
+}
+
+/**
+ * The model a session opened on while nobody had named one, kept by session. The backend stores
+ * what a session reports and sends it back, which would read as a choice over the folder's own.
+ * `null` forgets it; no `model` reads it.
+ */
+export function openCodeUnchosenModel(home, sessionId, model) {
+  const file = join(home, '.local', 'share', 'nuphos', 'opencode-unchosen', basename(sessionId))
+  if (model === null) return rmSync(file, { force: true })
+  if (model) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    return writeFileSync(file, model, { mode: 0o600 })
+  }
+  try {
+    return readFileSync(file, 'utf8')
   } catch {
     return undefined
   }

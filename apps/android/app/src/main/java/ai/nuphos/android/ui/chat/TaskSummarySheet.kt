@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.CancellationException
 import ai.nuphos.android.session.ChatSession
+import ai.nuphos.android.session.LiveToolOutput
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.chats.BotQuestionCard
 import ai.nuphos.android.ui.chats.rememberQuestionConnect
@@ -149,7 +150,8 @@ internal fun TaskSummarySheet(
     val questions = inbox.waiting.filter { it.sessionId == session.sessionId || it.sessionId in childIds }
     val selected = questions.firstOrNull { it.id == selectedId }
     val snapshot = session.runtimeObservation?.snapshot
-    val background = remember(snapshot) { taskSummaryBackground(snapshot) }
+    val liveOutput = session.liveToolOutput
+    val background = remember(snapshot, liveOutput) { taskSummaryBackground(snapshot, liveOutput) }
     suspend fun refreshGuestChats() {
         if (!allowed()) return
         // A failed read keeps what was listed; the next poll tries again.
@@ -549,12 +551,12 @@ internal data class TaskSummaryWork(
 
 private const val MAX_SUMMARY_OUTPUT = 6_000
 
-internal fun taskSummaryBackground(snapshot: JsonValue?): List<TaskSummaryWork> {
+internal fun taskSummaryBackground(snapshot: JsonValue?, live: LiveToolOutput = LiveToolOutput()): List<TaskSummaryWork> {
     val terminals = snapshot?.get("tools")?.arrayValue.orEmpty().mapNotNull { tool ->
         val terminal = tool["terminal"] ?: return@mapNotNull null
         if (terminal["status"]?.stringValue != "running") return@mapNotNull null
         val id = tool["id"]?.stringValue ?: return@mapNotNull null
-        val output = terminal["output"]?.stringValue.orEmpty()
+        val output = live.text(id).ifEmpty { terminal["output"]?.stringValue.orEmpty() }
         var start = (output.length - MAX_SUMMARY_OUTPUT).coerceAtLeast(0)
         if (start > 0 && output[start].isLowSurrogate()) start++
         TaskSummaryWork(id, terminal["command"]?.stringValue, output.substring(start), outputTruncated = start > 0)

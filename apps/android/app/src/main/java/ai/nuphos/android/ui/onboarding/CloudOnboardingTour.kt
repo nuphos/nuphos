@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
 import ai.nuphos.android.data.OnboardingBotChat
+import ai.nuphos.android.session.TourToolPicks
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.min
@@ -99,7 +100,9 @@ import kotlin.math.roundToLong
  * (iOS hides its back button, which also ends the swipe back).
  *
  * [token] is the signed-in session's; without one the claim page stays a preview. [onOpenBot] receives
- * the first Bot's chat once it is set up.
+ * the first Bot's chat once it is set up. [resuming]: opens at the free computer, already claimed,
+ * since the last run stopped before the first Bot. [onClaim]: the claim is starting, which makes the
+ * account's team.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,13 +113,16 @@ fun CloudOnboardingTour(
     startPage: Int = 0,
     token: String? = null,
     onOpenBot: (OnboardingBotChat) -> Unit = {},
+    resuming: Boolean = false,
+    onClaim: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     // The pages pushed after the first, as iOS's navigation path.
-    var path by rememberSaveable { mutableStateOf((1..min(startPage, LAST_PAGE)).toList()) }
-    // The tools page's picks (TourToolPicks), as iOS `onboarding.toolPicks`: a new run of the tour starts with none.
-    var toolPicks by rememberSaveable { mutableStateOf("") }
+    var path by rememberSaveable { mutableStateOf((1..(if (resuming) LAST_PAGE else min(startPage, LAST_PAGE))).toList()) }
+    // The tools page's picks (TourToolPicks), as iOS `onboarding.toolPicks`: a new run of the tour starts with none, a resumed one keeps its picks.
+    var toolPicks by rememberSaveable { mutableStateOf(if (resuming) TourToolPicks.saved(context) else "") }
     // As iOS's `claimed`: once the computer is claimed, the tour is the claim page alone.
-    var claimed by rememberSaveable { mutableStateOf(false) }
+    var claimed by rememberSaveable { mutableStateOf(resuming) }
     val animate = !rememberReduceMotion()
     val current = path.lastOrNull() ?: 0
     BackHandler(enabled = path.isNotEmpty() && !claimed) { path = path.dropLast(1) }
@@ -150,7 +156,11 @@ fun CloudOnboardingTour(
                     1 -> ComputerPage(animate, next = { path = path + 2 })
                     2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + 3 })
                     3 -> NotificationsPage(animate, next = { path = path + 4 })
-                    else -> ClaimPage(animate, token, toolPicks, startClaimed = claimed, onClaimed = { claimed = true },
+                    else -> ClaimPage(animate, token, toolPicks, startClaimed = claimed,
+                        onClaimed = {
+                            claimed = true
+                            if (token != null) { TourToolPicks.save(context, toolPicks); onClaim() }
+                        },
                         skip = onFinish, onFinish = onFinish, onOpenBot = onOpenBot)
                 }
             }
@@ -355,5 +365,5 @@ internal fun PrimaryButton(title: String, onClick: () -> Unit, modifier: Modifie
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = TourColors.heading, contentColor = TourColors.surface,
             disabledContainerColor = TourColors.sunken, disabledContentColor = TourColors.muted),
-    ) { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center) }
 }

@@ -22,6 +22,7 @@ import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.ownCredentialName
 import ai.nuphos.android.ui.chats.rememberFormEntries
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
+import ai.nuphos.android.voice.VoiceTurn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,6 +109,10 @@ internal fun InboxQuestionDetail(
     var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
     var reason by rememberSaveable(question.id) { mutableStateOf("") }
     val entries = rememberFormEntries(question.id, form.orEmpty())
+    // One recording at a time on the page; a question corrected under its id starts over, as its words do. Never for a credential.
+    val voice = remember(question.id, question.request.question, replies, form) { VoiceTurn() }
+        .takeIf { question.request.category != "credential" }
+    val open = { voice?.cancel(); onOpen() }
     val asides: @Composable () -> Unit = { SetAside(onDismiss, true, onSnooze, dismissing) { dismissing = !dismissing } }
     val reasonField: @Composable () -> Unit = {
         if (dismissing) DismissReason(reason, { reason = it }, onDismiss, Modifier.padding(top = DetailMetrics.reasonTop).bleed(4.dp))
@@ -114,7 +120,7 @@ internal fun InboxQuestionDetail(
     val answers: @Composable () -> Unit = {
         if (replies != null && secret == null && form == null) {
             QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                question.typed, true, onAnswer, asides)
+                question.typed, true, onAnswer, asides, voice = voice)
             reasonField()
         }
     }
@@ -123,16 +129,16 @@ internal fun InboxQuestionDetail(
     // ends above the tab bar (LocalNuphosChromeInsets), as iOS's safe area places InboxQuestionView.
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(LocalNuphosChromeInsets.current)
         .imePadding().testTag("inbox-detail")) {
-        DetailBar(question.title, onBack, onOpen)
+        DetailBar(question.title, onBack, open)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, bottom = DetailMetrics.bottom)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { QuestionSourceRow(question, onOpen, prominent = false) }
+            Row(verticalAlignment = Alignment.CenterVertically) { QuestionSourceRow(question, open, prominent = false) }
             if (secret == null) DetailTitle(question)
             question.ownBody?.let { QuestionBodyFull(it, onLink, Modifier.padding(top = DetailMetrics.bodyTop)) }
             QuestionFiles(question, Modifier.padding(top = DetailMetrics.bodyTop))
             DetailComputer(question)
             if (!instant) Column(Modifier.padding(top = DetailMetrics.answersTop)) {
-                if (form != null) QuestionFormBody(form, entries, onForm)
+                if (form != null) QuestionFormBody(form, entries, onForm, voice)
                 else Column {
                     if (secret != null) AskedSecretCard(question, secret)
                     else if (question.signsInOnDesktop) QuestionDesktopSignIn()
@@ -152,7 +158,7 @@ internal fun InboxQuestionDetail(
         if (choices) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, top = DetailMetrics.barTop)) {
             if (form != null) {
-                QuestionFormFooter(entries, onForm, asides)
+                QuestionFormFooter(entries, onForm, asides, voice = voice)
                 reasonField()
             } else answers()
             // The bottom bar rests on the canvas down to the screen's edge, 16 above it as the scroll's end; a pill's touch

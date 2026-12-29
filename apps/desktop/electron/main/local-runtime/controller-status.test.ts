@@ -87,3 +87,13 @@ test('instanceStatus preserves version on added instances whose CLI failed the m
     },
   ])
 })
+
+test('tunnelStatusOf says why an agent is absent', () => {
+  const agents = agentsWith({
+    codex: { cli: { installed: true, path: '/bin/codex', loggedIn: true }, error: 'It failed.' },
+  })
+  const status = tunnelStatusOf(agents, 'https://api.test')
+
+  assert.equal(status.agents['codex'], undefined)
+  assert.deepEqual(status.agentErrors, { codex: 'It failed.' })
+})

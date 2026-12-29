@@ -187,6 +187,7 @@ private fun DesktopScreen(
                 DesktopCanvas(desktop, decoder, video)
             }
         }
+        desktop.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (phase == DesktopSession.Phase.Failed) {
             NuphosTonalButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.try_again)) }
         }

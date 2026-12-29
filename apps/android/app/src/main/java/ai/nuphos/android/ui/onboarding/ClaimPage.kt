@@ -105,6 +105,7 @@ import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.FreeComputerClaim
+import ai.nuphos.android.session.MobileOnboardingGate
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.components.BotFace
@@ -145,7 +146,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
  * computer: the first owned workspace, or "My workspace" when it has none, then the OpenCode runtime
  * on the Box that workspace starts.
  *
- * [startClaimed]: the page was claimed before (the Activity was recreated), so it claims again at once.
+ * [startClaimed]: the page was claimed before (the Activity was recreated, or the app was closed before the first Bot), so it claims again at once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -300,7 +301,7 @@ internal fun ClaimPage(
                 if (claimError != null) return
                 // Still starting: into the app, and the computer keeps starting there.
                 if (slow && !ready) { leave(); return }
-                // Connecting an AI subscription comes before naming, and cannot be skipped.
+                // The AI step is required before naming: a subscription, or the free computer's own OpenCode.
                 if (token != null && teamId != null && runtime != null && aiRuntime == null) { connectingAi = true; return }
                 beginNaming()
             }
@@ -379,8 +380,7 @@ internal fun ClaimPage(
     val peelP by animateFloatAsState(peel, stickerMotion.spec(), label = "claim-peel")
     val pickerP by animateFloatAsState(if (starting && !created) 1f else 0f,
         TourMotion.easeInOut(if (created) 0.35 else 0.3).let { if (animate) it else TourMotion.None }.spec(), label = "claim-picker")
-    val skipShown = !claimed || claimError != null
-    val skipP by animateFloatAsState(if (skipShown) 1f else 0f, phase.spec(), label = "claim-skip")
+    val skipShown = FreeComputerClaim.canSkip(claimed = claimed, claimFailed = claimError != null, createFailed = createError != null)
 
     val title = when {
         created -> stringResource(R.string.onboarding_claim_title_created, name)
@@ -583,13 +583,20 @@ internal fun ClaimPage(
                 modifier = Modifier.testTag("onboarding.next"),
                 enabled = !(creating || (claimError != null && !naming && !created)),
             )
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).graphicsLayer { alpha = skipP }
-                    .then(if (skipShown) Modifier.clickable(role = Role.Button, onClick = { leave() }) else Modifier.blockTouches())
-                    .testTag("onboarding.claim.skip"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.onboarding_claim_skip), color = TourColors.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            // The row keeps its room; the button comes and goes in it.
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(skipShown, enter = fadeIn(phase.spec()), exit = fadeOut(phase.spec())) {
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            .clickable(enabled = skipShown, role = Role.Button, onClick = { leave() })
+                            .testTag("onboarding.claim.skip"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // While naming the Bot the computer is already theirs, so leaving is only skipping the Bot.
+                        Text(stringResource(if (naming) R.string.onboarding_skip else R.string.onboarding_claim_skip),
+                            color = TourColors.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
     }
@@ -701,7 +708,7 @@ private suspend fun walkAfterClaim(token: String?, offline: Boolean, primaryActi
 /** One workspace: the first one this account owns, or "My workspace" when it has none. Creating that team starts the free computer. */
 private suspend fun resolveTeam(token: String): Team {
     val api = WorkspaceApi(token)
-    return api.memberships().firstOrNull { it.isOwner == true } ?: api.create("My workspace")
+    return MobileOnboardingGate.claimedTeam(api.memberships()) ?: api.create("My workspace")
 }
 
 /**

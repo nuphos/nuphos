@@ -16,6 +16,7 @@ export type BotOfflineReason =
   | 'runtime_deleted'
   | 'runtime_disabled'
   | 'computer_offline'
+  | 'agent_unavailable'
   | 'sign_in_required'
   | 'usage_limit'
 
@@ -46,7 +47,9 @@ export function botPresence(signals: {
 
   if (signals.ownerRemoved) return offline('owner_removed')
   if (signals.runtime && !instance) return offline('runtime_deleted')
-  if (instance?.local && !instance.local.online) return offline('computer_offline')
+  // An offline agent with a reason is on a connected computer.
+  if (instance?.local && !instance.local.online)
+    return offline(instance.local.probeError ? 'agent_unavailable' : 'computer_offline')
   if (instance?.local?.signedIn === false) return offline('sign_in_required')
   const spent = usedUp(quota, model)
 

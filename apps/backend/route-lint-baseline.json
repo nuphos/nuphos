@@ -170,7 +170,6 @@
     "src/routes/team-webhooks.ts",
     "src/routes/teams/computers.ts",
     "src/routes/teams/invitations.ts",
-    "src/routes/teams/management.ts",
     "src/routes/telegram-installations.ts",
     "src/routes/tencent-accounts-scoped.ts",
     "src/routes/tencent-accounts.ts",

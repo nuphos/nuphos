@@ -21,10 +21,17 @@ const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){1,127}/g
 const EMAIL_IN_FRAME =
   /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,126}\.[A-Z]{2,63}\b/gi
 
+// Encoded `\n`, `\r`, `\t` and color codes end in a letter that hides where a word starts.
+const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
+const atStart = (rule: RegExp) =>
+  new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
+
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
-const CONNECTION_CREDENTIALS = /\b([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi
+const CONNECTION_CREDENTIALS = atStart(
+  /([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi,
+)
 // Any number of backslashes may precede a quote, as in JSON encoded again.
-const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi
+const SECRET_FIELD_PREFIX = atStart(/([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi)
 const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',
@@ -80,15 +87,20 @@ function unquotedEnd(value: string, start: number) {
   return end
 }
 
+// In `\ntoken=` the `n`, or in `[mtoken=` the `m`, reads as part of the field's name.
+function isSecretField(field: string, before: string | undefined) {
+  const name = field.toLowerCase().replaceAll('-', '_')
+  const escaped = /^(\\[nrt]|[[;]m)/.test(`${before}${name}`)
+
+  return SECRET_FIELDS.has(name) || (escaped && SECRET_FIELDS.has(name.slice(1)))
+}
+
 function redactSecretAssignments(value: string): string {
   let output = ''
   let copiedUntil = 0
 
   for (const match of value.matchAll(SECRET_FIELD_PREFIX)) {
-    const field = match[1]
-    const normalizedField = field.toLowerCase().replaceAll('-', '_')
-
-    if (!SECRET_FIELDS.has(normalizedField)) continue
+    if (!isSecretField(match[1], value[match.index - 1])) continue
 
     const valueStart = match.index + match[0].length
 
@@ -129,16 +141,16 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
   const specificallyRedacted = value
     .replace(PRIVATE_KEY, '[redacted_private_key]')
     .replace(CONNECTION_CREDENTIALS, '$1[redacted_credentials]@')
-    .replace(/\bAuthorization\s*[:=]\s*[^\r\n,;]{1,4096}/gi, 'Authorization: [redacted]')
-    .replace(/\bBearer\s+[a-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
-    .replace(/\bBasic\s+[a-z0-9+/=]{8,}/gi, 'Basic [redacted]')
-    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[redacted_aws_access_key]')
+    .replace(atStart(/Authorization\s*[:=]\s*[^\r\n,;]{1,4096}/gi), 'Authorization: [redacted]')
+    .replace(atStart(/Bearer\s+[a-z0-9._~+/=-]+/gi), 'Bearer [redacted]')
+    .replace(atStart(/Basic\s+[a-z0-9+/=]{8,}/gi), 'Basic [redacted]')
+    .replace(atStart(/(?:AKIA|ASIA)[A-Z0-9]{16}\b/g), '[redacted_aws_access_key]')
     .replace(
-      /\beyJ[A-Za-z0-9_-]{5,2048}\.[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{1,4096}\b/g,
+      atStart(/eyJ[A-Za-z0-9_-]{5,2048}\.[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{1,4096}\b/g),
       '[redacted_jwt]',
     )
     .replace(
-      /\b(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_][A-Za-z0-9_-]{8,}\b/g,
+      atStart(/(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_][A-Za-z0-9_-]{8,}\b/g),
       '[redacted_key]',
     )
 
@@ -160,29 +172,28 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
 //     not only ASCII. A path in quotes is taken whole, and a name under a
 //     home directory may hold spaces (up to three words), as `Jane Doe` does.
 //     A Windows separator may be several backslashes, as in JSON encoded again.
-//     There a path at the start of a line or after a tab follows the letter of
-//     `\n`, `\r` or `\t`, which therefore also counts as the start of a path.
-//   - `file://` URL: a local path, which a packaged app's stack and errors use.
-//     Web URLs are left alone.
-const ARN = /\barn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g
+//   - `file://` URL: a local path, as in a packaged app's stack. Web URLs stay.
+const ARN = atStart(
+  /arn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g,
+)
 const ACCOUNT_ID = /(?<![\d-])\d{12}(?![\d-])/g
-const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
-const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
+const UUID = atStart(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi)
+const OBJECT_ID = atStart(/[0-9a-f]{24}\b/gi)
 const QUOTED_PATH = /(["'])(?:\/|[a-z]:\\)[^"'\n]{1,512}\1/giu
 // A file or folder name, and a user's folder name, which may hold spaces.
 const SEGMENT = String.raw`[\p{L}\p{N}_.@+~-]{1,64}`
 const USER_NAME = `${SEGMENT}(?: ${SEGMENT}){0,2}`
 const HOME_PATH = new RegExp(
-  String.raw`(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})${USER_NAME}[/\\][^\s"']{0,512}`,
+  String.raw`(?:(?<![\p{L}\p{N}_.:/-])|${AFTER_ESCAPE})(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})${USER_NAME}[/\\][^\s"']{0,512}`,
   'giu',
 )
-const UNIX_PATH = /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
+const UNIX_PATH =
+  /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]|\[[\d;]{0,16}m))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
 const FILE_URL = new RegExp(
-  String.raw`(?:\b|(?<=\\[nrt]))file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/${USER_NAME}(?=\/))?[^\s"'<>]{0,1024}`,
+  String.raw`(?:\b|${AFTER_ESCAPE})file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/${USER_NAME}(?=\/))?[^\s"'<>]{0,1024}`,
   'giu',
 )
-const WINDOWS_PATH =
-  /(?:\b|(?<=\\[nrt]))[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu
+const WINDOWS_PATH = atStart(/[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu)
 
 /** Text with cloud ids and local paths replaced by placeholders. */
 export function redactIdentifiers(value: string): string {

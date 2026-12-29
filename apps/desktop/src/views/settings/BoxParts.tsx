@@ -8,6 +8,7 @@ import { relativeTimeFromNow } from '../../components/agent/panel/textUtils'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
+import { awayWord } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
 import { agentName, agentOffline, newAgentAction } from './agentPresentation'
@@ -22,7 +23,7 @@ import type { RuntimeInstance } from '../../types/runtime'
 
 /** An agent's name, and why it is greyed out when it is. */
 function tileLabel(agent: RuntimeInstance) {
-  if (agentOffline(agent)) return `${agentName(agent)} · ${t('Offline')}`
+  if (agentOffline(agent)) return `${agentName(agent)} · ${awayWord(agent.local)}`
   // Signed out after a sign-in, it stays on the card: its page is where it signs in again.
   if (agent.local?.signedIn === false) return `${agentName(agent)} · ${t('Sign in')}`
 

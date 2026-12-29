@@ -67,8 +67,6 @@ class ChannelSession(
         suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
         /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
         suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
-        /** What the objects posts name are now, for the viewer, up to 50 at a time. */
-        suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -117,11 +115,7 @@ class ChannelSession(
         }
         override suspend fun react(messageId: String, emoji: String, add: Boolean) =
             AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
-        override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
-            val body = JsonValue.obj("refs" to JsonValue.Arr(refs.map { JsonValue.obj("kind" to JsonValue.Str(it.kind.name), "id" to JsonValue.Str(it.id)) }))
-            val data = AgentChatApi.send("POST", "teams/${android.net.Uri.encode(teamId)}/entity-refs/resolve", token, body = body, encodedPath = true)
-            return JsonValue.parse(data)?.get("refs")?.arrayValue.orEmpty().mapNotNull(ResolvedEntity::from)
-        }
+        override suspend fun resolve(refs: List<EntityRef>) = questions.resolve(refs)
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
