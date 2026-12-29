@@ -1,7 +1,7 @@
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
-import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+import { shownErrorText } from './openab-acp-errors'
 import { UnreadableRuntimeData } from './redaction-failure'
 import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
 
@@ -149,7 +149,7 @@ function sanitizeCommands(value: unknown): AgentCommand[] | undefined {
 }
 
 function sanitizeOutcomeValue(value: unknown): unknown {
-  if (typeof value === 'string') return sanitizeUpstreamErrorText(value)
+  if (typeof value === 'string') return shownErrorText(value)
   if (Array.isArray(value)) return value.map(sanitizeOutcomeValue)
   if (!value || typeof value !== 'object') return value
 
