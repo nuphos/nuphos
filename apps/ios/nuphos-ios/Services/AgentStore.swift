@@ -960,6 +960,7 @@ final class AgentStore {
             let teams = try await NuphosAPI.teams(token: token)
             self.teams = teams
             teamsPhase = .loaded
+            settleChats()
             let remembered = UserDefaults.standard.string(forKey: lastTeamKey)
             let pick = teams.first { $0.id == remembered } ?? teams.first
             if pick != selectedTeam || phase == .idle {
@@ -974,6 +975,13 @@ final class AgentStore {
             teamsPhase = .failed(error.localizedDescription)
             if teams.isEmpty && conversations.isEmpty { phase = .failed(error.localizedDescription) }
         }
+    }
+
+    /// What the device keeps follows the teams just read, and what a chat has said of its team since.
+    private func settleChats() {
+        guard teamsPhase == .loaded else { return }
+        for team in teams where team.encryption != nil { TeamKeys.shared.markEncrypted(team.id) }
+        LaunchCache.settle(Set(teams.map(\.id).filter { !TeamKeys.shared.encrypts($0) }), token: token)
     }
 
     func select(team: Team) {
@@ -1042,9 +1050,9 @@ final class AgentStore {
             guard generation == loadGeneration else { return }
             if conversations != rows { conversations = rows }
             phase = .loaded
+            settleChats()
             if search.isEmpty {
-                // Rows opened with a team key are not written to disk.
-                let keeps = !TeamKeys.shared.encrypts(team.id)
+                let keeps = LaunchCache.keeps(team.id, token: token)
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: keeps ? rows : [], accountKey: LaunchCache.accountKey(token),
                     channels: keeps && channelsLoaded ? channels : nil, bots: keeps && channelsLoaded ? bots : nil,
