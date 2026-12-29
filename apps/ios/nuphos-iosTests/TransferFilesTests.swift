@@ -9,6 +9,7 @@ enum TransferFilesTests {
         await reopensFromDiskWithoutTheNetwork()
         await fetchesOnlyWhatIsMissing()
         await opensACopyOffline()
+        await clearingDropsADownloadUnderWay()
         keepsTheCopiesBounded()
         print("Transfer file cache passed")
     }
@@ -16,10 +17,13 @@ enum TransferFilesTests {
     /// Counts every request and answers it with the file's id.
     final class Store: URLProtocol {
         nonisolated(unsafe) static var requests: [String] = []
+        /// Runs while a download is under way, before its answer.
+        nonisolated(unsafe) static var beforeAnswer: (() -> Void)?
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func startLoading() {
             Store.requests.append(request.url!.path)
+            Store.beforeAnswer?()
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(request.url!.path.utf8))
@@ -112,6 +116,18 @@ enum TransferFilesTests {
         } catch let error as URLError {
             #expect(error.code == .notConnectedToInternet, "an uncached file offline reports the network error, got \(error.code)")
         } catch { Issue.record("unexpected \(error)") }
+    }
+
+    private static func clearingDropsADownloadUnderWay() async {
+        let root = root()
+        let a = file("img-a", "a.png")
+        let links = Links([a])
+        Store.beforeAnswer = { TransferFiles.clear(root) }
+        let late = try? await TransferFiles.localCopies(of: [a], tapped: a, links: { try links.read() }, root: root, session: session)
+        Store.beforeAnswer = nil
+        #expect(late == nil && !FileManager.default.fileExists(atPath: root.path), "a download that ends after the copies were cleared leaves none")
+        let locals = await open([a], a, links, root)
+        #expect(locals.count == 1, "the file downloads again after that")
     }
 
     private static func keepsTheCopiesBounded() {
