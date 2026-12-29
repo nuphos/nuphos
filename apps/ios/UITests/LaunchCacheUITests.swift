@@ -49,8 +49,44 @@ final class LaunchCacheUITests: XCTestCase {
         attach("task-from-cache")
     }
 
+    /// After a team leaves the list, a chat is read again instead of opening on its kept copy,
+    /// and the new read is kept for the launch after that.
+    func testAChatIsReadAgainAfterTheTeamListChanges() throws {
+        let chat = "GET /agent/conversations/chat-release"
+        try relaunch(fixture: "channel-responses.json", slow: false) { responses in
+            var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
+            var body = try XCTUnwrap(teams["body"] as? [String: Any])
+            let second: [String: Any] = ["id": "64b5f1c2e4b0a1d2c3e4f5a7", "name": "Second workspace", "isOwner": false, "role": "VIEWER"]
+            body["teams"] = try XCTUnwrap(body["teams"] as? [[String: Any]]) + [second]
+            teams["body"] = body
+            responses["GET /teams"] = teams
+        }
+        open("release-planning")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "The chat did not load")
+        app.terminate()
+
+        // The second team is gone, and the chat's own read is slow enough to tell from its kept copy.
+        try relaunch(fixture: "channel-responses.json", slow: false) { try Self.delay(chat, by: 12000, in: &$0) }
+        open("release-planning")
+        XCTAssertFalse(cells.firstMatch.waitForExistence(timeout: 4), "The chat opened on its kept copy")
+        attach("chat-read-again")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 20), "The chat was not read again")
+        app.terminate()
+
+        try relaunch(fixture: "channel-responses.json", slow: false) { try Self.delay(chat, by: 30000, in: &$0) }
+        open("release-planning")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 4), "The new read was not kept")
+    }
+
+    private static func delay(_ key: String, by milliseconds: Int, in responses: inout [String: Any]) throws {
+        var entry = try XCTUnwrap(responses[key] as? [String: Any])
+        entry["delayMs"] = milliseconds
+        responses[key] = entry
+    }
+
     /// `slow` holds every read for longer than the test runs, so only the cache can paint.
-    private func relaunch(fixture name: String, slow: Bool, tasksOnly: Bool = false) throws {
+    private func relaunch(fixture name: String, slow: Bool, tasksOnly: Bool = false,
+                          change: (inout [String: Any]) throws -> Void = { _ in }) throws {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: fixtures.appending(path: name))) as? [String: Any])
         if tasksOnly {
@@ -64,6 +100,7 @@ final class LaunchCacheUITests: XCTestCase {
                 responses[key] = entry
             }
         }
+        try change(&responses)
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         app.launchArguments = ["-preview-home", "-preview-no-push"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_LAUNCH_CACHE": run]

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 
+import { buildAtlasError } from '../../../electron/atlas/error.ts'
+
 import { MAX_WAIT_MS, createChannelAskNuphos } from './channelAskNuphos.ts'
 
 import type { AgentInputRequest, AgentPersistedMessage } from '../../api/agent-types.ts'
@@ -323,6 +325,40 @@ test('a post error tells the reason without the path, email or key in it', async
       { id: 'f1', name: 'ask_nuphos', response: { error: told }, scheduling: 'WHEN_IDLE' },
     ])
   }
+})
+
+test('a post the backend or the network refused tells only the reason', async () => {
+  // As Electron hands a rejected `ipcRenderer.invoke` to the renderer.
+  const wrapped = (error: Error) =>
+    new Error(`Error invoking remote method 'agent:postChannelMessage': ${String(error)}`)
+  const details = { requestId: 'req-1', attempt: 'made-up-detail' }
+  const cases: [Error, string][] = [
+    [buildAtlasError('This Bot is paused.', 'bot_paused', details), 'This Bot is paused.'],
+    [new TypeError('fetch failed'), 'fetch failed'],
+  ]
+
+  for (const [error, told] of cases) {
+    const { bridge, responses, setPostError } = setup()
+
+    setPostError(wrapped(error))
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [
+      { id: 'f1', name: 'ask_nuphos', response: { error: told }, scheduling: 'WHEN_IDLE' },
+    ])
+    bridge.close()
+  }
+
+  const secret = setup()
+
+  secret.setPostError(wrapped(buildAtlasError('Refused for ada@example.com', 'refused', details)))
+  secret.bridge.ask([ASK])
+  await settle()
+  const told = JSON.stringify(secret.responses)
+
+  assert.match(told, /Refused for /)
+  assert.doesNotMatch(told, /ada@example\.com|made-up-detail|ATLAS_API_ERROR/)
+  secret.bridge.close()
 })
 
 test('reports post errors, offline Bots, unknown requests, and honours cancel/close', async () => {
