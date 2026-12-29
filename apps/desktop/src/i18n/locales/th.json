@@ -928,6 +928,7 @@
   "Code or address": "รหัสหรือที่อยู่",
   "Code quality & security analysis.": "การวิเคราะห์คุณภาพและความปลอดภัยของโค้ด",
   "Code size": "ขนาดโค้ด",
+  "Codex couldn’t check the ChatGPT account": "Codex ตรวจสอบบัญชี ChatGPT ไม่ได้",
   "Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.": "Codex ต้องใช้ OpenAI Responses API ซึ่ง URL นี้ไม่รองรับ ใช้ Base URL ของผู้ให้บริการ เช่น https://api.example.com/v1",
   "Codex session": "เซสชัน Codex",
   "Codex sessions": "เซสชัน Codex",

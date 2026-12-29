@@ -928,6 +928,7 @@
   "Code or address": "コードまたはアドレス",
   "Code quality & security analysis.": "コード品質とセキュリティの分析。",
   "Code size": "コードサイズ",
+  "Codex couldn’t check the ChatGPT account": "Codex が ChatGPT アカウントを確認できませんでした",
   "Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.": "Codex には OpenAI Responses API が必要ですが、この URL は提供していません。https://api.example.com/v1 のようなプロバイダーのベース URL を使ってください。",
   "Codex session": "Codex セッション",
   "Codex sessions": "Codex セッション",

@@ -928,6 +928,7 @@
   "Code or address": "授权码或地址",
   "Code quality & security analysis.": "代码质量与安全分析。",
   "Code size": "代码大小",
+  "Codex couldn’t check the ChatGPT account": "Codex 无法检查 ChatGPT 账号",
   "Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.": "Codex 需要 OpenAI Responses API，但这个网址不提供。请使用提供商的基础 URL，例如 https://api.example.com/v1。",
   "Codex session": "Codex 会话",
   "Codex sessions": "Codex 会话",

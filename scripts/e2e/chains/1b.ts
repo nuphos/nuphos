@@ -16,7 +16,10 @@ import { filePreviewScenarios } from '../file-preview-scenarios.ts'
 import { grokFreeUsageScenarios } from '../grok-free-usage-scenarios.ts'
 import { moveMidTurnScenarios } from '../move-mid-turn-scenarios.ts'
 import { opencodeProviderScenarios } from '../opencode-provider-scenarios.ts'
-import { providerUnreachableScenarios } from '../provider-unreachable-scenarios.ts'
+import {
+  codexAccountBotScenarios,
+  providerUnreachableScenarios,
+} from '../provider-unreachable-scenarios.ts'
 import { proxyScenarios } from '../proxy-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
 import { runtimeScenarios } from '../runtime-scenarios.ts'
@@ -74,6 +77,7 @@ chain('1b', [
   runEndTraceScenario,
   // Late, as it leaves the E2E Bot's last turn failed.
   ...spendLimitScenarios,
+  ...codexAccountBotScenarios,
   // Self-contained, so they balance the shards from here (#5695): about 37 seconds for slow
   // ps and 36 for each proxy, which 2b no longer waits on.
   ...slowPsScenarios,
