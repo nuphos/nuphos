@@ -39,6 +39,7 @@ final class ChannelSession {
     struct SendingUpload {
         let attachments: [ComposerAttachment]
         let progress = Progress()
+        let clears = TransferFiles.clears
     }
     /// Each posted file group's files, read once its post shows, so the chat
     /// shows without waiting on them; a card drawn before then reads its own (#3525).
@@ -235,8 +236,9 @@ final class ChannelSession {
         }
         // The files this device just sent stay on it as their copies, so their cards draw
         // from the device rather than waiting on a link. A group keeps the order they went up in.
+        // Copies dropped since the send stay dropped: those cards download theirs.
         for post in posts {
-            guard let upload = sendingUploads[post.id] else { continue }
+            guard let upload = sendingUploads[post.id], upload.clears == TransferFiles.clears else { continue }
             let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
             for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
                 let local = TransferFiles.path(file)
