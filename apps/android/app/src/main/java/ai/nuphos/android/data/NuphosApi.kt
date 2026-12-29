@@ -197,6 +197,22 @@ object NuphosApi {
         transport = client,
     )
 
+    /** The 100 messages before the index [before]: only the messages and the index of the first are set. */
+    suspend fun messagesBefore(token: String, teamId: String, sessionId: String, before: Int): AgentConversationDetail {
+        val page: MessagesPage = get(
+            "agent/conversations/$sessionId/messages", token, listOf("teamId" to teamId, "before" to before.toString()),
+            timeoutSeconds = 20, forbiddenIsUnauthorized = false,
+        )
+        return AgentConversationDetail(messages = page.messages, messagesFirstIndex = page.firstIndex)
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class MessagesPage(
+        @kotlinx.serialization.Serializable(with = ai.nuphos.android.model.ReadableChatMessagesSerializer::class)
+        val messages: List<ai.nuphos.android.model.ChatMessage>,
+        val firstIndex: Int,
+    )
+
     /** Same endpoint and team scope as iOS; a denial must not sign out the chat. */
     suspend fun sessionResources(token: String, teamId: String, sessionId: String): List<ai.nuphos.android.model.SessionResource> =
         get<ai.nuphos.android.model.SessionResourcesEnvelope>(
