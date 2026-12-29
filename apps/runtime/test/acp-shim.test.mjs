@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
@@ -961,6 +961,34 @@ test('history replayed while a session loads does not open a turn', async () => 
     },
     REPLAYING_AGENT,
   )
+})
+
+test('antigravity refuses only its schedule tool, and keeps other hooks', async () => {
+  await withShim('antigravity', async ({ call, home }) => {
+    const config = join(home, '.gemini', 'config')
+    const file = join(config, 'hooks.json')
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))
+    const other = { PostToolUse: [{ matcher: 'run_command', hooks: [{ command: 'true' }] }] }
+    fs.mkdirSync(config, { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ other }))
+
+    await call('initialize', { protocolVersion: 1 })
+    await call('session/new', session('Be Nuphos.'))
+
+    const { 'nuphos-schedule': ours, ...rest } = read()
+    assert.deepEqual(rest, { other })
+    assert.deepEqual(Object.keys(ours), ['PreToolUse'])
+    assert.equal(ours.PreToolUse.length, 1)
+    assert.equal(ours.PreToolUse[0].matcher, 'schedule')
+    const { stdout } = spawnSync(ours.PreToolUse[0].hooks[0].command, {
+      shell: true,
+      cwd: config,
+      encoding: 'utf8',
+    })
+    const answer = JSON.parse(stdout)
+    assert.equal(answer.decision, 'deny')
+    assert.match(answer.reason, /Nuphos Trigger/)
+  })
 })
 
 test('antigravity takes the instructions on the first prompt only', async () => {

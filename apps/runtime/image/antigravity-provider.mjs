@@ -41,6 +41,45 @@ function switchGemini(home, on) {
   )
 }
 
+/**
+ * Refuses Antigravity's `schedule` tool before it runs. Its timer keeps the prompt open and
+ * silent until it fires, so the runtime's inactivity limit ends the turn. Other hooks stay.
+ */
+export function refuseSchedule(home) {
+  // The global customization directory of `--gemini-dir <home>/.gemini`, read by Nuphos's agent only.
+  const file = join(home, '.gemini', 'config', 'hooks.json')
+  // The hook runs in that directory. A file of its own needs no quoting for `sh` or `cmd`.
+  const answer = 'nuphos-schedule.json'
+  const hook = {
+    PreToolUse: [
+      {
+        matcher: 'schedule',
+        hooks: [
+          {
+            type: 'command',
+            command: `${process.platform === 'win32' ? 'type' : 'cat'} ${answer}`,
+          },
+        ],
+      },
+    ],
+  }
+  try {
+    const hooks = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+    if (JSON.stringify(hooks['nuphos-schedule']) === JSON.stringify(hook)) return
+    writePrivate(
+      join(dirname(file), answer),
+      `${JSON.stringify({
+        decision: 'deny',
+        reason:
+          'Nuphos ends a turn that waits silently. To continue later, create a Nuphos Trigger or to-do, then end this turn.',
+      })}\n`,
+    )
+    writePrivate(file, `${JSON.stringify({ ...hooks, 'nuphos-schedule': hook }, null, 2)}\n`)
+  } catch {
+    // A file that is not plain JSON is not ours to rewrite; the agent still runs.
+  }
+}
+
 export function readProvider(home) {
   try {
     const provider = JSON.parse(readFileSync(providerFile(home), 'utf8'))
