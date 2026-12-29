@@ -127,7 +127,9 @@ final class AgentListFailureUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// The write fails only after the workspace has changed.
+    /// The write fails only after the workspace has changed. The delay leaves a slow runner
+    /// room to switch: a failure that arrives first closes the Account sheet under the tap.
+    /// Keep it below the request's 30 s timeout.
     private func assertNoStaleFailure(switches: Int) throws {
         var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
         var body = try XCTUnwrap(teams["body"] as? [String: Any])
@@ -136,23 +138,21 @@ final class AgentListFailureUITests: XCTestCase {
         body["teams"] = list
         teams["body"] = body
         responses["GET /teams"] = teams
-        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 15000]
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 25000]
         launch()
         try unwatch()
-        for index in 0..<switches {
-            switchWorkspace(to: index.isMultiple(of: 2) ? "64b5f1c2e4b0a1d2c3e4f5a7" : "64b5f1c2e4b0a1d2c3e4f5a6")
-        }
-        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 22), "A failure from the last workspace showed")
+        for _ in 0..<switches { switchWorkspace() }
+        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 32), "A failure from the last workspace showed")
     }
 
-    private func switchWorkspace(to teamId: String) {
+    private func switchWorkspace() {
         // The Team row at the top of Account opens the switcher; picking a team closes it.
         app.buttons["Account"].firstMatch.tap()
         app.buttons["team-switch"].tap()
-        // By identifier alone: a query on the rows' type and selected state has found
-        // nothing at the tap, with both rows on screen.
-        let next = app.descendants(matching: .any)["team-option-\(teamId)"].firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: 5), "No team switcher")
+        let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'team-option-'"))
+        XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5), "No team switcher")
+        let next = options.matching(NSPredicate(format: "selected == false")).firstMatch
+        XCTAssertTrue(next.exists, "No other workspace")
         next.tap()
         sleep(1)
     }
