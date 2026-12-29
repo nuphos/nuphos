@@ -27,6 +27,10 @@ test('Escape that ends an IME composition keeps the edit open, and the next one 
   document.body.append(container)
   const root = createRoot(container)
   let canceled = 0
+  let reachedWindow = 0
+
+  // The agent panel stops a running turn from a listener like this one.
+  dom.addEventListener('keydown', () => reachedWindow++)
 
   await act(async () =>
     root.render(
@@ -54,6 +58,7 @@ test('Escape that ends an IME composition keeps the edit open, and the next one 
   await escape({ keyCode: 229, isComposing: true, timeStamp: 1000 })
   await escape({ keyCode: 27, isComposing: false, timeStamp: 1000 })
   assert.equal(canceled, 0)
+  assert.equal(reachedWindow, 0)
 
   await escape({ keyCode: 27, isComposing: false, timeStamp: 1060 })
   assert.equal(canceled, 1)

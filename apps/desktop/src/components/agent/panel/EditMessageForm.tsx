@@ -34,7 +34,11 @@ export function EditMessageForm({
         aria-label={t('Edit message')}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && !isImeEscape(event.nativeEvent)) onCancel()
+          if (event.key === 'Escape') {
+            // Esc also stops a running turn; here it only cancels the edit.
+            event.stopPropagation()
+            if (!isImeEscape(event.nativeEvent)) onCancel()
+          }
           if (event.nativeEvent.isComposing) return
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
