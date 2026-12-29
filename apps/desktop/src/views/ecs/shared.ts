@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { parseAtlasError } from '../../api/errors'
 import { reportFrontendError } from '../../lib/frontendErrorReporter'
 
 import { useResetOnKey } from '../useResetOnKey'
@@ -46,7 +47,7 @@ export function useLoader<T>(
         const message = String(e instanceof Error ? e.message : e)
 
         reportFrontendError({ source: 'ecs_loader', phase: 'load_failed', message }, e)
-        setError(message)
+        setError(parseAtlasError(e).message)
         setLoading(false)
       })
 

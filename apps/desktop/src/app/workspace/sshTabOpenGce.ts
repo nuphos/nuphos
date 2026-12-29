@@ -1,4 +1,5 @@
 import { api } from '../../api'
+import { parseAtlasError } from '../../api/errors'
 import { DEFAULT_GITHUB_NAV, DEFAULT_REPO_PROVIDER } from '../../lib/appRoutes'
 import { createTabId, nextCreatedSeq } from '../workspaceTabFactory'
 
@@ -112,7 +113,7 @@ export function openGceSsh(
 
         return
       }
-      const message = String(e instanceof Error ? e.message : e)
+      const { message } = parseAtlasError(e)
 
       updateTab(tabId, (cur) =>
         cur.sshTerminal

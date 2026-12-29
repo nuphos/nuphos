@@ -29,8 +29,12 @@ useDb({
 
         return { matchedCount }
       },
-      findOne: async (filter?: { sessionId?: string }) =>
-        (filter?.sessionId && otherConversations[filter.sessionId]) || storedConversation,
+      findOne: async (filter?: { sessionId?: string; bypass?: boolean }) => {
+        // Nobody here switched on Full Access.
+        if (filter?.bypass) return null
+
+        return (filter?.sessionId && otherConversations[filter.sessionId]) || storedConversation
+      },
       find: (query: Record<string, unknown>) => {
         findQuery = query
 

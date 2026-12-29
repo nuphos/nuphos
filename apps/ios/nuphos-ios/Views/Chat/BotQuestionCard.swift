@@ -186,7 +186,8 @@ struct QuestionOptions<Trailing: View>: View {
                 question(index).padding(.top, index > 0 ? 24 : 0)
             }
             if footer, !form.instant {
-                QuestionFooter(form: form, onSubmit: onSubmit, trailing: trailing).padding(.top, 16)
+                QuestionFooter(form: form, dictating: voice?.input.dictation != nil, onSubmit: onSubmit, trailing: trailing)
+                    .padding(.top, 16)
             }
         }
     }
@@ -229,9 +230,10 @@ struct QuestionOptions<Trailing: View>: View {
 }
 
 /// A form's one footer: `trailing` (Snooze and Dismiss), then Send, which says how many questions
-/// are left until every one is answered.
+/// are left until every one is answered. It waits for a take to end, whose words are not in `form` yet.
 struct QuestionFooter<Trailing: View>: View {
     let form: QuestionForm
+    var dictating = false
     let onSubmit: (DecisionAnswer) -> Void
     @ViewBuilder let trailing: () -> Trailing
 
@@ -252,7 +254,7 @@ struct QuestionFooter<Trailing: View>: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!ready)
+            .disabled(!ready || dictating)
             .accessibilityIdentifier("question.send")
         }
     }

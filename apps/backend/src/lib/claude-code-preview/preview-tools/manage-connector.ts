@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import {
   checkedFields,
@@ -62,7 +62,7 @@ type Dependencies = {
   ask: typeof addInputRequest
   approved: typeof takeConnectorApproval
   secret: typeof takeConnectorSecret
-  bypass: typeof getSessionBypass
+  bypass: typeof turnFullAccess
 }
 
 const defaults: Dependencies = {
@@ -71,7 +71,7 @@ const defaults: Dependencies = {
   ask: addInputRequest,
   approved: takeConnectorApproval,
   secret: takeConnectorSecret,
-  bypass: getSessionBypass,
+  bypass: turnFullAccess,
 }
 
 export function manageConnectorTool(ctx: PreviewToolContext, dependencies = defaults) {
@@ -87,7 +87,10 @@ export function manageConnectorTool(ctx: PreviewToolContext, dependencies = defa
       // Before a card: a member who isn't an Admin would get the route's own 403 after one.
       if ((await dependencies.role(ctx.userId, ctx.teamId)) !== 'ADMINISTRATOR')
         throw new AppError(403, 'forbidden', 'Only a team Admin can manage connectors')
-      if (needsApproval(input) && !(await dependencies.bypass(ctx.sessionId, requestOwner(ctx)))) {
+      if (
+        needsApproval(input) &&
+        !(await dependencies.bypass(ctx.sessionId, requestOwner(ctx), ctx.userId))
+      ) {
         const change = fingerprint(input)
 
         if (!confirm) {

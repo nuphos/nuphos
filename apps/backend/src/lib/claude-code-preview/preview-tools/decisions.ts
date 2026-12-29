@@ -7,7 +7,6 @@
 // never parks on an answer that is not coming.
 import { randomUUID } from 'node:crypto'
 
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
 import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityLink } from '@/lib/agent/entity-link'
@@ -32,6 +31,7 @@ import {
   askInChannel,
   checkedCall,
   followUpHandler,
+  inFullAccess,
   isRequestFollowUp,
   questionFiles,
   requestOwner,
@@ -155,7 +155,7 @@ function requestHandler(
     const target = cardProblem(args)
 
     if (target) return toolError(target)
-    if (args.category === 'approval' && (await getSessionBypass(ctx.sessionId, requestOwner(ctx))))
+    if (args.category === 'approval' && (await inFullAccess(ctx)))
       return toolResult({
         status: 'approval_not_needed',
         instruction:

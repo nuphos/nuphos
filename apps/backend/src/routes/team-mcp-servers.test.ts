@@ -801,6 +801,8 @@ describe('POST /mcp-servers/:id/test', () => {
     connectionCheckLimits.toolListMs = 350
 
     expect((await check(fakeUrl('/endless'))).body).toEqual({ ok: false, reason: 'timeout' })
+    // The request in flight at the deadline may not have reached the fake server yet.
+    await Bun.sleep(200)
     const sent = authenticated
 
     await Bun.sleep(500)

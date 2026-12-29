@@ -5,17 +5,20 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { cmdShell } from './cmd-shell.mjs'
@@ -284,9 +287,93 @@ export async function openCodeConfig(executable, env, cwd) {
       permission: await actions(config.agent?.[name]?.permission),
     })
     return {
+      ...(config.model && { model: config.model }),
+      ...(config.default_agent && { default_agent: config.default_agent }),
       permission: await actions(config.permission),
       agent: { explore: await agent('explore'), plan: await agent('plan') },
     }
+  } catch {
+    return undefined
+  }
+}
+
+// What OpenCode itself writes into a project's `.opencode`; none of it runs anything.
+const OPENCODE_WRITES = new Set([
+  '.gitignore',
+  'bun.lock',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+  'plans',
+])
+
+const entries = (directory) => {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Whether `directory` or a folder above it has OpenCode settings of its own, which can run
+ * programs. The `.opencode` in `home` is the person's own, loaded for every folder.
+ */
+export function openCodeProjectConfig(directory, home) {
+  const own = [home, realPath(home)]
+  const has = (at) => {
+    if (['opencode.json', 'opencode.jsonc'].some((name) => existsSync(join(at, name)))) return true
+    if (
+      !own.includes(at) &&
+      entries(join(at, '.opencode')).some((name) => !OPENCODE_WRITES.has(name))
+    )
+      return true
+    return dirname(at) !== at && has(dirname(at))
+  }
+  // OpenCode reads the folders above where a link leads, not only those above the link.
+  return has(resolve(directory)) || has(realPath(directory))
+}
+
+const realPath = (path) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+// The folder a conversation's person allowed OpenCode's project settings in, by session.
+const approvalFile = (home, sessionId) =>
+  join(home, '.local', 'share', 'nuphos', 'opencode-allowed', basename(sessionId))
+
+export function openCodeAllowed(home, sessionId, directory) {
+  try {
+    return readFileSync(approvalFile(home, sessionId), 'utf8') === realPath(directory)
+  } catch {
+    return false
+  }
+}
+
+export function allowOpenCode(home, sessionId, directory) {
+  const file = approvalFile(home, sessionId)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeFileSync(file, realPath(directory), { mode: 0o600 })
+}
+
+/**
+ * The model a session opened on while nobody had named one, kept by session. The backend stores
+ * what a session reports and sends it back, which would read as a choice over the folder's own.
+ * `null` forgets it; no `model` reads it.
+ */
+export function openCodeUnchosenModel(home, sessionId, model) {
+  const file = join(home, '.local', 'share', 'nuphos', 'opencode-unchosen', basename(sessionId))
+  if (model === null) return rmSync(file, { force: true })
+  if (model) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    return writeFileSync(file, model, { mode: 0o600 })
+  }
+  try {
+    return readFileSync(file, 'utf8')
   } catch {
     return undefined
   }

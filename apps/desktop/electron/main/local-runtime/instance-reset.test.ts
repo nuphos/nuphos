@@ -200,7 +200,9 @@ test(
     // OpenCode 2.x keeps its logins in a database, which no file deletion reaches.
     const db = new DatabaseSync(path.join(home, '.local', 'share', 'opencode', 'opencode.db'))
 
-    db.exec("create table credential (id text); insert into credential values ('cred_a')")
+    db.exec(
+      "create table credential (id text, integration_id text); insert into credential values ('cred_a', 'openai')",
+    )
     db.close()
 
     await assert.rejects(
