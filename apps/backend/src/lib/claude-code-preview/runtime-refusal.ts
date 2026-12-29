@@ -26,7 +26,7 @@ export const isRuntimeRefusal = (error: unknown) =>
  * key past its total limit has no reset, unlike a daily, weekly or monthly one.
  */
 const NEVER_RESETS =
-  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?Key limit exceeded \(total limit\))/u
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
 
 /** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>

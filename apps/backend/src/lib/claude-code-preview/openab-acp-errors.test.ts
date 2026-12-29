@@ -71,13 +71,21 @@ describe('outOfUsageUntilReset', () => {
 
   test('a provider key past its total limit has no reset to wait for; a periodic one does', () => {
     for (const lead of ['', 'The model provider refused the request: ']) {
-      const spent = (limit: string) =>
-        wrapped(`${lead}Key limit exceeded (${limit} limit): $1.01 of $1.00`)
+      const adjust = "To increase, visit https://openrouter.ai/keys and adjust the key's"
 
-      expect(turnFailureCause(spent('total'))).toBe('usage_limit')
-      expect(outOfUsageUntilReset(spent('total'))).toBe(false)
-      for (const period of ['daily', 'weekly', 'monthly'])
-        expect(outOfUsageUntilReset(spent(period))).toBe(true)
+      for (const spent of [
+        (limit: string) => `Key limit exceeded (${limit} limit): $1.01 of $1.00`,
+        (limit: string) =>
+          `This request requires more credits, or fewer max_tokens. You requested up to 64000 tokens, but can only afford 12789. ${adjust} ${limit} limit`,
+        (limit: string) => `Prompt tokens limit exceeded: 42000 > 12000. ${adjust} ${limit} limit`,
+      ]) {
+        const refused = (limit: string) => wrapped(`${lead}${spent(limit)}`)
+
+        expect(turnFailureCause(refused('total'))).toBe('usage_limit')
+        expect(outOfUsageUntilReset(refused('total'))).toBe(false)
+        for (const period of ['daily', 'weekly', 'monthly'])
+          expect(outOfUsageUntilReset(refused(period))).toBe(true)
+      }
     }
   })
 
@@ -286,7 +294,7 @@ describe('turnFailureCause', () => {
       const shown = runtimeUsageExhaustedMessage(refused)
 
       expect(turnFailureCause(refused)).toBe('usage_limit')
-      expect(outOfUsageUntilReset(refused)).toBe(true)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
       expect(shown).toContain('no usage left')
       expect(shown).toContain('switch to another agent')
       expect(shown).not.toContain('example-workspace')
