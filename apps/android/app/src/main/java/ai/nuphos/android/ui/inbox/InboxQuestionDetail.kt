@@ -9,6 +9,7 @@ import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.chat.AskedSecretCard
 import ai.nuphos.android.ui.chats.DismissReason
+import ai.nuphos.android.ui.chats.QuestionBox
 import ai.nuphos.android.ui.chats.QuestionBodyFull
 import ai.nuphos.android.ui.chats.QuestionFiles
 import ai.nuphos.android.ui.chats.QuestionFormBody
@@ -103,17 +104,18 @@ internal fun InboxQuestionDetail(
     val replies = cardReplies(question)
     val choices = form != null || (replies != null && secret == null)
     val instant = form == null && choices
-    var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
+    var box by rememberSaveable(question.id) { mutableStateOf<QuestionBox?>(null) }
+    val dismissing = box == QuestionBox.Reason
     var reason by rememberSaveable(question.id) { mutableStateOf("") }
     val entries = rememberFormEntries(question.id, form.orEmpty())
-    val asides: @Composable () -> Unit = { SetAside(onDismiss, true, onSnooze, dismissing) { dismissing = !dismissing } }
+    val asides: @Composable () -> Unit = { SetAside(onDismiss, true, onSnooze, dismissing) { box = QuestionBox.Reason.takeUnless { dismissing } } }
     val reasonField: @Composable () -> Unit = {
         if (dismissing) DismissReason(reason, { reason = it }, onDismiss, Modifier.padding(top = DetailMetrics.reasonTop).bleed(4.dp))
     }
     val answers: @Composable () -> Unit = {
         if (replies != null && secret == null && form == null) {
             QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                question.typed, true, onAnswer, asides)
+                question.typed, true, onAnswer, box, { box = it }, asides)
             reasonField()
         }
     }
