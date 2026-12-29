@@ -299,6 +299,10 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
       '\u001B[0;1m',
       '\u001B[m',
       '\u001B[0;m',
+      '\u001B[38:5:1m',
+      '\u009B31m',
+      '\u001B[K',
+      '\u001B(B',
     ]) {
       let encoded = `failed:${lead}${text}`
 
@@ -310,6 +314,18 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
       }
     }
   }
+})
+
+test('a terminal code between a field and its value does not hide the value', () => {
+  for (const text of ['password=\u001B[38;5;1mfake-hunter22', 'Bearer \u001B[31mfake-hunter22']) {
+    assert.doesNotMatch(redactedException(new Error(text)).message, /hunter22/)
+  }
+})
+
+test('a folder name that reads as a written escape stays part of its path', () => {
+  const { message } = redactedException(new Error('open D:\\echo\\jdoe.txt'))
+
+  assert.doesNotMatch(message, /jdoe/)
 })
 
 test('a path after a terminal color code is redacted', () => {
