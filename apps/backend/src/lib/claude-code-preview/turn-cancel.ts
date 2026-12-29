@@ -8,6 +8,8 @@ export async function cancelRuntimeTurn(
   endpoint: { url: string; authKey: string },
   conversation: Pick<AgentConversation, 'userId' | 'sessionId'>,
   openabSessionId: string,
+  /** Also end what earlier turns left running; a person's Stop keeps it. */
+  stopBackground = false,
 ): Promise<void> {
   const client = await OpenAbAcpClient.connect({
     ...endpoint,
@@ -17,7 +19,7 @@ export async function cancelRuntimeTurn(
 
   try {
     await client.initialize()
-    client.cancel(openabSessionId, true)
+    client.cancel(openabSessionId, true, stopBackground)
     // Round-trip after the notification confirms delivery, not completion.
     await client.getSessionExecutionState(openabSessionId)
   } finally {
