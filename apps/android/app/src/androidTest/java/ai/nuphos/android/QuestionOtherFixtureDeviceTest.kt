@@ -94,6 +94,22 @@ class QuestionOtherFixtureDeviceTest {
         compose.runOnIdle { assertEquals("Return does not send the answer", listOf("Ship after the freeze"), answers) }
     }
 
+    /** #8843: "Other…" and Dismiss's reason are one choice, so the last one tapped is the only one open. */
+    @Test fun otherAndDismissOpenOneFieldAtATime() {
+        screen {
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                BotQuestionCard(deploy, onOpen = {}, onConnect = {}, onAnswer = {}, onDismiss = {}, asksReason = true, showsFrom = false)
+            }
+        }
+        compose.onNodeWithTag("bot-question-other").performClick()
+        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
+        compose.onNodeWithTag("bot-question-dismiss-send").assertExists()
+        compose.onNodeWithTag("bot-question-other").performClick()
+        compose.onNodeWithTag("bot-question-answer").assertExists()
+        compose.onNodeWithTag("bot-question-dismiss-send").assertDoesNotExist()
+    }
+
     @Test fun inboxGroupsQuestionsAndAnswersOneAtATime() {
         val answers = mutableListOf<Pair<String, String>>()
         val inbox = OpenQuestions(object : OpenQuestions.Source {
