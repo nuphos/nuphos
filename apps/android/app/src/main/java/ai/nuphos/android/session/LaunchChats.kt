@@ -86,7 +86,7 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         val gone = before == null || !teams.containsAll(before)
         if (gone) files(token, dir).forEach { it.delete() }
         files(token, waitingDir).filter { it.name.endsWith(SUFFIX) && waitingIn(it)?.teamId !in teams }.forEach { it.delete() }
-        runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
+        runCatching { put(teamsFile(token), teams.joinToString("\n")) }
         return gone
     }
 
