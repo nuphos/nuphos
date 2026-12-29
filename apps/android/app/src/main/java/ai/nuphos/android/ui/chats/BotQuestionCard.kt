@@ -1,11 +1,6 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.ui.chat.AskedSecretCard
-import ai.nuphos.android.voice.VoiceMic
-import ai.nuphos.android.voice.VoiceRecordingBar
-import ai.nuphos.android.voice.VoiceTurn
-import ai.nuphos.android.voice.appendDictation
-import ai.nuphos.android.voice.rememberFieldVoice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
@@ -235,8 +230,6 @@ internal fun QuestionOptions(
     /** Ends the row: Snooze and Dismiss. */
     trailing: @Composable () -> Unit,
     lettered: Boolean = false,
-    /** Gives the text box a microphone, in the Inbox. */
-    voice: VoiceTurn? = null,
 ) {
     // What is typed, and whether the box is open, outlive a rotation or the process, as the composer's draft does.
     var words by rememberSaveable(id, question) { mutableStateOf("") }
@@ -263,7 +256,7 @@ internal fun QuestionOptions(
         // One line, so the return key sends, as iOS's: a multi-line box takes it as a new line (#5112).
         if (open) AnswerField(words, { words = it }, stringResource(R.string.chats_question_your_answer),
             Modifier.then(aboveKeyboard.field), sendLabel = stringResource(R.string.chats_question_send_answer),
-            onSend = send, sendModifier = aboveKeyboard.buttons.testTag("bot-question-send"), voice = voice)
+            onSend = send, sendModifier = aboveKeyboard.buttons.testTag("bot-question-send"))
     }
 }
 
@@ -299,10 +292,9 @@ private fun QuestionForm(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, voice: VoiceTurn? = null) {
-    // Send, from a field's return key, once every question is answered. It waits for a take to end, whose words are
-    // not in [entries] yet, whichever box it is for.
-    val send = { if (voice?.free != false && BotQuestion.unanswered(entries) == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
+internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit) {
+    // Send, from a field's return key, once every question is answered.
+    val send = { if (BotQuestion.unanswered(entries) == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
     // 24dp between questions, 12 under a question's head, 10 above its words, as iOS (:170-183, :208).
     Column {
@@ -329,7 +321,7 @@ internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: Snapsh
                     Spacer(Modifier.height(10.dp))
                     // No send arrow of its own: return sends the card, once it is complete.
                     AnswerField(entry.words, { entries[index] = entries[index].copy(words = it) },
-                        stringResource(R.string.chats_question_your_answer), Modifier.then(aboveKeyboard.field), onKey = { send() }, voice = voice)
+                        stringResource(R.string.chats_question_your_answer), Modifier.then(aboveKeyboard.field), onKey = { send() })
                 }
             }
         }
@@ -338,11 +330,9 @@ internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: Snapsh
 
 /** A form's footer: Snooze and Dismiss, then "Answer N more" until every question is answered, and Send. */
 @Composable
-internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, asides: @Composable () -> Unit, modifier: Modifier = Modifier, voice: VoiceTurn? = null) {
+internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, asides: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val left = BotQuestion.unanswered(entries)
-    // As the return key, it waits for a take to end.
-    val ready = left == 0 && voice?.free != false
-    val send = { if (ready) onForm(BotQuestion.formAnswer(entries.toList())) }
+    val send = { if (left == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
     Row(modifier.fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,11 +341,11 @@ internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (
         // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
         Button(
             onClick = send,
-            enabled = ready,
+            enabled = left == 0,
             modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
             shape = RoundedCornerShape(9.dp),
             colors = formSendColors(),
-            border = if (ready) null else BorderStroke(1.dp, questionHairline()),
+            border = if (left == 0) null else BorderStroke(1.dp, questionHairline()),
             // iOS QuestionFooter (:226-234): 15 semibold, 18 at the sides once it sends, 16 while it counts.
             contentPadding = PaddingValues(horizontal = if (left == 0) 18.dp else 16.dp),
         ) {
@@ -443,8 +433,7 @@ internal fun DismissReason(reason: String, onReason: (String) -> Unit, onDismiss
 /**
  * iOS `AnswerField`: the words on a one-line capsule (radius 22, 44 high, 16 at the sides, a faint ring), and, when
  * it sends ([onSend]), a 44 circle of ink with an arrow up at its end. [optional] sends empty too; [onKey] is the
- * return key of a field with no arrow of its own. With [voice] it has the composer's microphone before the arrow, and
- * the recording bar in place of the words while it listens; the transcript goes after the words. Only an arrow sends.
+ * return key of a field with no arrow of its own.
  */
 @Composable
 internal fun AnswerField(
@@ -458,44 +447,20 @@ internal fun AnswerField(
     onSend: (() -> Unit)? = null,
     sendModifier: Modifier = Modifier,
     onKey: (() -> Unit)? = null,
-    voice: VoiceTurn? = null,
 ) {
-    val dictation = voice?.let {
-        rememberFieldVoice(it, ai.nuphos.android.ui.LocalAgentStore.current.selectedTeam?.id, enabled = true) { said ->
-            onWords(appendDictation(words, said))
-            true
-        }
-    }
     val ink = MaterialTheme.colorScheme.onSurface
     val canvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
     val ready = optional || words.isNotBlank()
     val submit = { if (onSend != null && ready) onSend() else onKey?.invoke() }
-    // The bar's arrow sends once the transcript is among the words.
-    var voiceSendRequested by remember(voice) { mutableStateOf(false) }
-    LaunchedEffect(voiceSendRequested) {
-        if (voiceSendRequested) {
-            voiceSendRequested = false
-            submit()
-        }
-    }
     Row(modifier.fillMaxWidth().heightIn(min = 44.dp).background(canvas, RoundedCornerShape(22.dp))
         .border(1.dp, ai.nuphos.android.ui.theme.LocalMuted.current.copy(alpha = 0.3f), RoundedCornerShape(22.dp)),
         verticalAlignment = Alignment.CenterVertically) {
-        if (dictation?.input?.active == true) {
-            Box(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                VoiceRecordingBar(dictation.input, canSend = true, taskComposer = true, onSendReady = { voiceSendRequested = true })
-            }
-            return@Row
-        }
-        Box(Modifier.weight(1f).padding(start = 16.dp, end = if (onSend == null && voice == null) 16.dp else 8.dp, top = 11.dp, bottom = 11.dp)) {
+        Box(Modifier.weight(1f).padding(start = 16.dp, end = if (onSend == null) 16.dp else 8.dp, top = 11.dp, bottom = 11.dp)) {
             if (words.isEmpty()) Text(prompt, fontSize = 16.sp, color = ai.nuphos.android.ui.theme.LocalMuted.current, maxLines = 1)
             androidx.compose.foundation.text.BasicTextField(words, onWords, Modifier.fillMaxWidth().testTag(tag),
                 textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = 16.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ink), singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { submit() }))
-        }
-        if (voice != null && dictation != null) Box(Modifier.padding(end = 6.dp)) {
-            VoiceMic(enabled = voice.free, taskComposer = true) { voice.start(dictation) }
         }
         if (onSend != null) Surface(onClick = onSend, enabled = ready, shape = CircleShape, color = ink,
             modifier = sendModifier.size(44.dp).semantics { contentDescription = sendLabel }) {
