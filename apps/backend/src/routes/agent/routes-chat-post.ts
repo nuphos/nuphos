@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { startMode } from '@/lib/agent/auto-mode/store'
 import { captureHumanChatTurn } from '@/lib/agent/human-interaction'
-import { sentContentHash } from '@/lib/agent/sent-content-hash'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
@@ -55,8 +54,6 @@ agent.post('/chat', async (c) => {
     await startMode(id, userId, requestedStartMode(body, c.get('principal')))
   }
   const readOnlyResume = body.resume === true && runOwnerUserId !== userId
-  // Taken now: for an id already stored, acceptClientTail puts the stored parts in its place.
-  const contentHash = sentContentHash(userId, body.messages.at(-1)?.parts)
   const clientView = await acceptClientTail(
     body,
     id,
@@ -96,7 +93,6 @@ agent.post('/chat', async (c) => {
     readOnlyResume,
     conversation: conversationForResume,
     clientView,
-    contentHash,
     credentialAccess: requested.credentialAccess,
     byAgent: fromAgent,
     context: queuedChatContext(c, locale, body, kubeContext),
