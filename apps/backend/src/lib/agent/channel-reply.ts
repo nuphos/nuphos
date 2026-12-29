@@ -1,4 +1,4 @@
-import { isEnvelope } from '@/lib/identity/encryption'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 
 import { agentMessages } from './db'
 import { postText } from './db/channels'
@@ -38,7 +38,9 @@ export async function replyQuote(
   // A post of files alone is quoted as its file.
   const whole = postText(original.parts).trim()
   // No part of a sealed post opens on its own, so it is quoted whole.
-  const text = isEnvelope(whole) ? whole : Array.from(whole).slice(0, REPLY_QUOTE_LENGTH).join('')
+  const text = SEALED_TEXT.test(whole)
+    ? whole
+    : Array.from(whole).slice(0, REPLY_QUOTE_LENGTH).join('')
 
   return { id: original.messageId, authorName: sender.displayName, text: text || 'File' }
 }

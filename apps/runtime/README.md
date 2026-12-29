@@ -734,6 +734,15 @@ transfer. If the session workspace is the entire home directory, all supported
 images beneath that directory are eligible: use a dedicated workspace for a narrow
 read boundary.
 
+### CodeBuddy sign-in
+
+`codebuddy-login.mjs` first asks which kind of CodeBuddy account to use: WeChat
+(`copilot.tencent.com`) or Google / GitHub (`codebuddy.ai`). These are the `internal` and
+`external` sign-ins of CodeBuddy Code's ACP server; its iOA and enterprise domain sign-ins are not
+offered. When the CLI gives no sign-in page within 60 seconds, or refuses before it has one,
+the sign-in fails with the reason `codebuddy_no_page_internal` or `codebuddy_no_page_external`,
+and the app says to check that the computer can reach that site.
+
 ### Terminal sign-in on a person's computer
 
 On a person's computer, the computer's own Grok Build, DeepSeek Harness, Hermes Agent,
@@ -757,7 +766,9 @@ refresh there would spend the terminal's single-use refresh token. Oh My Pi is n
 either: its logins are in an encrypted database (`~/.omp/agent/agent.db`), not a file a link
 can stand in for, so `omp-login.mjs` signs it in to the runtime's own store (`omp auth import`
 for an API key, `omp login` in a terminal of its own for an account). An added runtime
-and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
+and every runtime on a computer from Nuphos keep a login of their own. When the runtime that uses
+the terminal's login is not listed, adding one in Desktop offers **Use this computer's sign-in**,
+which lists that runtime again instead. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 GitHub Copilot is never linked to the terminal's login: its `~/.copilot/config.json` also holds

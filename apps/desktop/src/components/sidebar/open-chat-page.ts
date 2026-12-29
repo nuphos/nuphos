@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
-import { cachedIsChannel, isUnstored } from '../channels/channelKind'
+import { cachedIsChannel, isUnstored, markStored } from '../channels/channelKind'
 
 import { onBotsPage } from './chat-item'
 
@@ -23,6 +23,10 @@ export function useOpenChatPage(
   const channel = sessionId ? cachedIsChannel(teamId, sessionId) : undefined
   const lookUp = sessionId && !chat && !channel && !isUnstored(sessionId) ? sessionId : null
   const [found, setFound] = useState<{ sessionId: string; page: SidebarPage } | null>(null)
+
+  useEffect(() => {
+    for (const session of sessions) markStored(session.sessionId)
+  }, [sessions])
 
   useEffect(() => {
     if (!lookUp) return

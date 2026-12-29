@@ -48,10 +48,6 @@ const ALLOWLIST = new Map<string, string>([
     'src/lib/byos/huawei.test.ts',
     '@/config is a value export (export const config), not interceptable by buildDouble',
   ],
-  [
-    'src/lib/agent/tools-team-skills.e2e.test.ts',
-    'stubs a static on the SkillsS3Client class, which buildDouble passes through by design',
-  ],
 ])
 
 function listSourceFiles(dir: string): string[] {

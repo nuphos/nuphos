@@ -101,9 +101,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('titles in an encrypted team', ()
       'Titles in an end-to-end encrypted team are encrypted',
     )
     expect((await agentConversations().findOne({ sessionId }))?.title).toBe(SEALED)
-    expect(await updateBotSelf(sessionId, USER, teamId, { title: LONG })).toBe(true)
+    expect(await updateBotSelf(sessionId, USER, teamId, { title: LONG })).toEqual({ title: LONG })
     expect((await agentConversations().findOne({ sessionId }))?.title).toBe(LONG)
-    expect(await updateBotSelf(sessionId, USER, teamId, { instructions: 'Be brief.' })).toBe(true)
+    expect(await updateBotSelf(sessionId, USER, teamId, { instructions: 'Be brief.' })).toEqual({
+      instructions: 'Be brief.',
+    })
   })
 
   test('an agent naming a conversation from before encryption keeps it unnamed', async () => {

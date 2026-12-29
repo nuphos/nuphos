@@ -15,7 +15,10 @@ export type WorkspacePaneValue = {
   openSessionBeside: (sessionId: string, teamId?: string) => boolean
   sidebarCollapsed: boolean
   toggleSidebarCollapsed: () => void
-  /** The sidebar is collapsed and this pane sits in the window's top-left corner. */
+  /**
+   * The sidebar is collapsed and this pane's header sits in the window's top-left
+   * corner. Never on Windows and Linux, where WindowTitleStrip is above every pane.
+   */
   cornerPane: boolean
   isTabFocused: () => boolean
   closePane: () => void

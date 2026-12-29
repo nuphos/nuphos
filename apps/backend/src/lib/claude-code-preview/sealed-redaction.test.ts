@@ -10,6 +10,9 @@ import type { OpenAbSessionUpdate } from './openab-acp-updates'
 
 // Random ciphertext that happens to spell a provider key shape.
 const SPELLS_A_KEY = `e2e1.1.${'q7'.repeat(20)}-hf_${'Ab3d'.repeat(9)}-${'z9'.repeat(10)}`
+// The same, as an answer recorded in a channel names the conversation it is sealed for.
+const NAMED = `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:${SPELLS_A_KEY}`
+const TITLE = `sealed-for:name:${SPELLS_A_KEY}`
 const KEY = `hf_${'Ab3d'.repeat(9)}`
 
 function streamed(piece: string, sealed: boolean) {
@@ -42,6 +45,8 @@ async function stored(text: string, sealed: boolean) {
 test('an encrypted team keeps ciphertext whole, live and stored', async () => {
   expect(streamed(SPELLS_A_KEY, true).split(SPELLS_A_KEY)).toHaveLength(3)
   expect(await stored(SPELLS_A_KEY, true)).toContain(SPELLS_A_KEY)
+  expect(await stored(NAMED, true)).toContain(NAMED)
+  expect(await stored(TITLE, true)).toContain(TITLE)
 })
 
 test('a team without encryption redacts as before', async () => {
@@ -54,6 +59,13 @@ test('an encrypted team still redacts text that is not wholly ciphertext', async
 
   expect(streamed(mixed, true)).not.toContain(KEY)
   expect(await stored(mixed, true)).not.toContain(KEY)
+})
+
+test('an encrypted team still redacts a key where a conversation’s id goes', async () => {
+  const text = `sealed-for:${KEY}:e2e1.1.${'A'.repeat(80)}`
+
+  expect(streamed(text, true)).not.toContain(KEY)
+  expect(await stored(text, true)).not.toContain(KEY)
 })
 
 test.each([
