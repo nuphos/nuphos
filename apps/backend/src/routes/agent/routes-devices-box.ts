@@ -86,6 +86,9 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
             return view
               ? {
                   ...view,
+                  // An administrator deletes any Box of the team, as `requireBoxDeletion` allows.
+                  canDelete:
+                    level === 'owner' || (role === 'ADMINISTRATOR' && device.box !== undefined),
                   // The host reports under its transport owner, never the viewer.
                   ...(view.online
                     ? await deps.readMetrics(device.userId, device.deviceId, demand)

@@ -505,10 +505,10 @@ async function createdUsageBaseline(t, creationOpts) {
     import.meta.url,
   )
   const instrumented = new URL(`./nuphos-usage-baseline-${process.pid}-${randomUUID()}.js`, target)
-  writeFileSync(
-    instrumented,
-    readFileSync(target, 'utf8').replace('const q = query({', 'const q = globalThis.nuphosQuery({'),
-  )
+  const source = readFileSync(target, 'utf8')
+  const anchor = 'q = query({ prompt: input,'
+  assert.equal(source.split(anchor).length, 2)
+  writeFileSync(instrumented, source.replace(anchor, 'q = globalThis.nuphosQuery({ prompt: input,'))
   const home = mkdtempSync(join(tmpdir(), 'nuphos-usage-baseline-'))
   const previousHome = process.env.HOME
   process.env.HOME = home

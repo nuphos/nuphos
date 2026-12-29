@@ -1,7 +1,7 @@
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Age } from '../components/Age'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { GithubMark } from '../components/GithubMark'
@@ -52,7 +52,7 @@ export function RepositoryHomeView({
       })
       .catch((e: unknown) => {
         if (req !== reqRef.current) return
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
       })
   }, [teamId])
 

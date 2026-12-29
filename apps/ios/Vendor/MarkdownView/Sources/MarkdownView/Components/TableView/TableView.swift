@@ -531,9 +531,12 @@ final class TableView: PlatformView {
         }
     }
 
-    /// Keeps Copy Table and Expand within VoiceOver's reach without a title bar.
-    private func updateAccessibilityActions() {
+    /// Has VoiceOver read the cells row by row, where the view tree holds them
+    /// by column, and keeps Copy Table and Expand within its reach without a
+    /// title bar.
+    private func updateAccessibility() {
         #if canImport(UIKit)
+            cellContainer.accessibilityElements = cellViews
             let actions = offersMenu ? [
                 UIAccessibilityCustomAction(name: TableTitleText.copyTable) { [weak self] _ in
                     self?.copyTable()
@@ -583,7 +586,7 @@ final class TableView: PlatformView {
             metrics: layoutMetrics,
         )
         updateSelectionGroup()
-        updateAccessibilityActions()
+        updateAccessibility()
 
         widths = cellManager.widths
         heights = cellManager.heights

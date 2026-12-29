@@ -318,9 +318,12 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     return theirs
   }
   const check = async ({ call }) => {
-    const load = (names, cwd = '/work') =>
-      call('session/load', {
-        ...session('Be Nuphos.'),
+    const load = (names, cwd = '/work', hidden = '') => {
+      const params = session('Be Nuphos.')
+      const context = params._meta[SESSION_META]
+      const env = { ...context.env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
         sessionId: 's1',
         cwd,
         mcpServers: names.map((name) => ({
@@ -329,13 +332,15 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
           url: 'http://127.0.0.1:1',
           headers: [],
         })),
+        _meta: { [SESSION_META]: { ...context, env } },
       })
+    }
     await call('initialize', { protocolVersion: 1 })
     const first = (await load(['team crm', 'notes'])).result.seen
     const reordered = (await load(['notes', 'team crm'])).result.seen
     const moved = (await load(['notes', 'team crm'], '/other')).result.seen
     theirs = undefined
-    const unread = (await load(['notes', 'billing'])).result.seen
+    const unread = (await load(['notes', 'billing'], '/work', 'aws')).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
     assert.equal(permission(first)['team_crm_**'], 'ask')
@@ -349,8 +354,11 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
       { executable: 'opencode', content: '', cwd: '/other' },
       { executable: 'opencode', content: '', cwd: '/work' },
     ])
-    // Unread, the servers' tools still ask.
-    assert.equal(permission(unread)['billing_**'], 'ask')
+    // Unread, no rules are added for the servers, so the person's own rules decide.
+    assert.equal(permission(unread)['billing_**'], undefined)
+    assert.equal(permission(unread)['notes_**'], undefined)
+    assert.deepEqual(permission(unread).skill, { aws: 'deny' })
+    assert.equal(permission(unread).bash, 'ask')
     assert.equal(permission(unread)['team_crm_**'], undefined)
     assert.equal(permission(unread)['team_crm_delete *'], undefined)
   }

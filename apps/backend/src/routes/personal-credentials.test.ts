@@ -11,6 +11,7 @@ import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
 import { useDb } from '@/lib/test/doubles/db'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
@@ -24,6 +25,7 @@ import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Next } from 'hono'
 
 // Revocation has its own suite; these tokens are never revoked.
+useHeldAccounts({ handOut: async (_sessionId, given) => given })
 useTokenRevocation({ isTokenRevoked: async () => false, inheritRevocation: async () => false })
 
 type Doc = Record<string, unknown>

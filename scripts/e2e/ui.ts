@@ -217,3 +217,7 @@ export async function escapeRuntimeSettings(page: Page) {
   await page.keyboard.press('Escape')
   await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
 }
+
+/** The number on the sidebar's Inbox tab, 0 without one. */
+export const inboxBadge = async (page: Page) =>
+  Number((await page.locator('.sidebar-page-tab:has(#sidebar-inbox-tab)').innerText()).trim() || 0)

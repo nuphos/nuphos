@@ -10,4 +10,5 @@
     <string name="boards_board_failed">이 보드를 불러올 수 없습니다.</string>
     <string name="boards_deleted">이 보드는 삭제되었습니다.</string>
     <string name="boards_reload">새로고침</string>
+    <string name="boards_scroll_to_top">맨 위로 돌아가기</string>
 </resources>

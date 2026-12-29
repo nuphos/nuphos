@@ -202,7 +202,7 @@ test('a stale client tail during the Slack lookup is the 409 reply, not an unhan
 })
 
 test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun and attaches via Redis', async () => {
-  const adoptedArgs: { userId: string; streamId: string }[] = []
+  const adoptedArgs: { userId: string; sessionId: string; streamId: string }[] = []
 
   state.conversation = {
     sessionId: 'preview-shared',
@@ -227,8 +227,8 @@ test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun a
         kind: 'agent-permission',
         createdAt: 1,
       }),
-    awaitAdoptedPreviewRun: (userId: string, streamId: string) => {
-      adoptedArgs.push({ userId, streamId })
+    awaitAdoptedPreviewRun: (userId: string, sessionId: string, streamId: string) => {
+      adoptedArgs.push({ userId, sessionId, streamId })
 
       return Promise.resolve(null)
     },
@@ -248,7 +248,9 @@ test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun a
   const response = await post('preview-shared')
 
   expect(response.status).toBe(200)
-  expect(adoptedArgs).toEqual([{ userId: 'owner-other', streamId: 'stream-preview-shared' }])
+  expect(adoptedArgs).toEqual([
+    { userId: 'owner-other', sessionId: 'preview-shared', streamId: 'stream-preview-shared' },
+  ])
   expect(await response.text()).toContain('owner-other')
 })
 

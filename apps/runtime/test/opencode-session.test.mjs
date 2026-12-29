@@ -274,12 +274,19 @@ const applied = (rulesets, tool, argument = '') =>
     )
     .findLast(([key, pattern]) => matches(key, tool) && matches(pattern, argument))?.[2]
 
-test('a session with MCP servers asks for their tools, whether or not the config was read', () => {
-  const config = added(['team', 'nuphos-tools'], undefined, { plugin: ['theirs'] })
+test('a session with MCP servers asks for their tools only once the config was read', () => {
+  for (const [theirs, asks] of [
+    [{ permission: {} }, 'ask'],
+    [undefined, undefined],
+  ]) {
+    const config = added(['team', 'nuphos-tools'], theirs, { plugin: ['theirs'] })
 
-  assert.deepEqual(config.plugin, ['theirs'])
-  assert.equal(config.permission['team_**'], 'ask')
-  assert.equal(config.permission['nuphos-tools_**'], undefined)
+    assert.deepEqual(config.plugin, ['theirs'])
+    assert.equal(config.permission['team_**'], asks)
+    assert.equal(config.permission['nuphos-tools_**'], undefined)
+    assert.equal(config.permission['nuphos-tools_*'], 'ask')
+    assert.equal(config.permission.bash, 'ask')
+  }
 })
 
 test('what the person denies for an MCP tool stays denied', () => {
@@ -473,6 +480,27 @@ test('OpenCode’s config is read with the values it hides, and not at all if it
     await writeFile(executable, '#!/bin/sh\nexit 1\n')
     assert.equal(await openCodeConfig(executable, {}, dir), undefined)
     assert.equal(await openCodeConfig(join(dir, 'missing'), {}, dir), undefined)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('with the config unread, the person’s own rules decide for MCP tools', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-opencode-unread-'))
+  try {
+    // An OpenCode that does not report its config.
+    const executable = join(dir, 'opencode')
+    await writeFile(executable, '#!/bin/sh\necho "USAGE"\nexit 1\n')
+    await chmod(executable, 0o755)
+    const theirs = await openCodeConfig(executable, {}, dir)
+    const { permission } = JSON.parse(
+      openCodePermissions({}, 'aws,jira', ['team'], theirs).OPENCODE_CONFIG_CONTENT,
+    )
+
+    assert.equal(theirs, undefined)
+    for (const person of [{ team_delete_thing: 'deny' }, { 'team_*': 'deny' }])
+      assert.equal(applied([person, permission], 'team_delete_thing'), 'deny')
+    assert.deepEqual(permission.skill, { aws: 'deny', jira: 'deny' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
