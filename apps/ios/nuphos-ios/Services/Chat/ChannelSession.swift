@@ -292,7 +292,7 @@ final class ChannelSession {
             "GET", "agent/conversations/\(channelId)/agents", query: [URLQueryItem(name: "teamId", value: teamId)], token: token,
             body: JSONValue?.none, timeout: 60)
         let agents = try JSONDecoder().decode(AgentsEnvelope.self, from: data).agents
-        LaunchCache.storeChat(data, as: agentsName(channelId), token: token)
+        LaunchCache.storeChat(data, as: agentsName(channelId), team: teamId, token: token)
         return agents
     }
 

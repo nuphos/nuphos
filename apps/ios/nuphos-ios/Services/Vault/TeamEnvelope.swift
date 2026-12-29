@@ -43,7 +43,7 @@ nonisolated enum TeamEnvelope {
 
     /// Whether a stored value is an envelope; anything else is legacy plaintext.
     static func isEnvelope(_ value: String) -> Bool {
-        value.prefixMatch(of: /e2e[0-9]+\./) != nil
+        value.prefixMatch(of: #/e2e[0-9]+\./#) != nil
     }
 
     /// `salt` and `nonce` are for tests.
@@ -62,7 +62,7 @@ nonisolated enum TeamEnvelope {
 
     /// The team key version a value was sealed under, to find the key before opening it.
     static func keyVersion(_ value: String) throws -> Int {
-        guard let match = value.wholeMatch(of: /e2e1\.([1-9][0-9]{0,3})\.[A-Za-z0-9_-]+/),
+        guard let match = value.wholeMatch(of: #/e2e1\.([1-9][0-9]{0,3})\.[A-Za-z0-9_-]+/#),
               let version = Int(match.1), version <= maxVersion else { throw Invalid() }
         return version
     }
