@@ -1,7 +1,6 @@
 // `bun run e2e:vault`: the Desktop app's Vault against a real backend and MongoDB
 // (nuphos/nuphos#5088). Every device is treated the same: an item reaches only the
-// devices picked for it, approval wraps nothing, and an item keeps at least one device.
-import { execFileSync } from 'node:child_process'
+// devices picked for it, and an item keeps at least one. Then the team key (team-key-flow.ts).
 import { resolve } from 'node:path'
 
 import {
@@ -14,6 +13,7 @@ import {
 import { startDesktop } from './desktop.ts'
 import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
+import { inDb, teamKeyFlow } from './team-key-flow.ts'
 
 import type { Desktop } from './desktop.ts'
 
@@ -37,8 +37,8 @@ const call = async (method: string, path: string, body?: unknown, bearer = token
 
   return { status: response.status, body: (await response.json().catch(() => ({}))) as Json }
 }
-const ok = async (method: string, path: string, body?: unknown) => {
-  const { status, body: json } = await call(method, path, body)
+const ok = async (method: string, path: string, body?: unknown, bearer = token) => {
+  const { status, body: json } = await call(method, path, body, bearer)
 
   if (status >= 400) throw new Error(`${method} ${path} answered ${String(status)}`)
 
@@ -103,7 +103,7 @@ try {
   const first = signInCode(email)
 
   token = (await ok('POST', '/auth/email/verify-code', { email, code: first })).token
-  await ok('POST', '/teams', { name: 'Vault E2E' })
+  const teamId = String((await ok('POST', '/teams', { name: 'Vault E2E' })).team.id)
 
   desktop = await startDesktop(apiUrl)
   const { page } = desktop
@@ -123,19 +123,10 @@ try {
   const mine = ((await ok('GET', '/vault/devices')).devices as Json[])[0]!.id as string
 
   // A fixed name for this computer, so the screenshots do not show the host's.
-  execFileSync(
-    'bun',
-    [
-      '-e',
-      `import { MongoClient } from 'mongodb'
-      const client = await new MongoClient(process.argv[1]).connect()
-      await client.db('nuphos_e2e_vault').collection('vault_devices')
-        .updateOne({ _id: process.argv[2] }, { $set: { name: 'This Mac (Desktop)' } })
-      await client.close()`,
-      mongoUri,
-      mine,
-    ],
-    { cwd: resolve(import.meta.dirname, '../../apps/backend'), timeout: 10_000 },
+  inDb(
+    mongoUri,
+    "db.collection('vault_devices').updateOne({ _id: args[0] }, { $set: { name: 'This Mac (Desktop)' } })",
+    mine,
   )
 
   // A second computer, with a key this script holds: it waits for approval.
@@ -222,7 +213,7 @@ try {
   )
 
   // A computer joined with a device credential reads an item only once it is shared with it.
-  const label = 'Build box'
+  const label = 'Build server'
   const { token: joinToken } = await ok('POST', '/agent/devices/join-tokens', { label })
   const joined = await ok('POST', '/auth/devices/join', {
     token: joinToken,
@@ -249,7 +240,7 @@ try {
   await page.getByText('Saved deploy-key').waitFor()
   check('a computer cannot read an item not shared with it', (await read()).status === 404)
   await sharedWith('deploy-key').click()
-  await picker.getByRole('checkbox', { name: 'Build box' }).click()
+  await picker.getByRole('checkbox', { name: 'Build server' }).click()
   await until('the share', async () => (await read()).status === 200)
   await page.keyboard.press('Escape')
   await picker.waitFor({ state: 'hidden' })
@@ -267,7 +258,7 @@ try {
     keys: current.keys,
     updatedAt: current.updatedAt,
   })
-  await picker.getByRole('checkbox', { name: 'Build box' }).click()
+  await picker.getByRole('checkbox', { name: 'Build server' }).click()
   await picker.getByText('The item changed since it was read').waitFor()
   await shot('7-stale-share-refused')
   check('a share based on an older read is refused', (await read()).status === 200)
@@ -282,12 +273,14 @@ try {
 
   check('a computer waiting for approval cannot be picked', await waiting.isDisabled())
   await shot('8-pending-row')
-  await picker.getByRole('textbox', { name: 'Search computers' }).fill('box')
+  await picker.getByRole('textbox', { name: 'Search computers' }).fill('server')
   await shot('9-search')
 
-  await picker.getByRole('checkbox', { name: 'Build box' }).click()
+  await picker.getByRole('checkbox', { name: 'Build server' }).click()
   await until('the unshare', async () => (await read()).status === 404)
   check('a computer cannot read an item after it is unshared', (await read()).status === 404)
+
+  await teamKeyFlow({ page, teamId, email, call: ok, mongoUri, studio, check })
 } catch (error) {
   failed = true
   console.error(error)

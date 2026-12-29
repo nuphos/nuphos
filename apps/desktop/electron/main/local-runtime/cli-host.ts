@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { setGlobalDispatcher } from 'undici'
+
 import { callJson, setTokenSource } from '../../agent/http.ts'
 import { apiUrl } from '../../api-endpoint.ts'
 import { dialBackend } from '../../backend-socket.ts'
@@ -41,6 +43,7 @@ import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
 import { enableDesktopPool, watchDesktops } from './desktop-pool.ts'
 import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
+import { envProxy } from './env-proxy.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
@@ -57,6 +60,9 @@ import type { DeviceIdentity } from '../device-identity-core.ts'
 import type { Instances } from './app-update-request.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 
+const proxy = envProxy(process.env)
+
+if (proxy) setGlobalDispatcher(proxy) // Before the join, the host's first call to the backend.
 const bundleRoot = process.env.NUPHOS_LOCAL_RUNTIME_DIR ?? path.dirname(process.argv[1] ?? '.')
 const dataDir = process.env.NUPHOS_AGENT_HOME ?? ''
 
@@ -234,9 +240,9 @@ const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 const poolPeers = desktopPool
   ? pixelPeers(path.join(bundleRoot, 'rtc-host'), path.join(dataDir, 'openh264'), sendStatus)
   : () => undefined
-// Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
-const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
+// Keeps this computer's Nuphos and agent CLIs current when idle, and updates a CLI on request.
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
+const autoUpdate = cliAutoUpdate(apiUrl, sendStatus, agentUpdates.updateOutdated)
 const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */

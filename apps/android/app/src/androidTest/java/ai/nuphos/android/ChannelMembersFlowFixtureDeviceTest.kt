@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.navigation.NavHostController
@@ -41,7 +43,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Synthetic chats only (#5313): a group chat's title opens its Members, and leaving goes back to the
- * Bots list, which says so. Never touches a live API.
+ * Bots list, which says so. Add Bot offers teammates' public Bots too (#8130). Never touches a live API.
  */
 @RunWith(AndroidJUnit4::class)
 class ChannelMembersFlowFixtureDeviceTest {
@@ -50,6 +52,13 @@ class ChannelMembersFlowFixtureDeviceTest {
     private val token = "synthetic-channel-members"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Acme Inc.")
     private val writes = CopyOnWriteArrayList<String>()
+    private val added = CopyOnWriteArrayList<String>()
+    private val yourBot = """{"sessionId":"bot-support","teamId":"aaaaaaaaaaaaaaaaaaaaaaaa","title":"Support Lead","avatar":"05-rembrandt","agentRuntime":"claude","isOwner":true,"lastActiveAt":"2026-11-03T17:00:00Z"}"""
+    /** The team directory, or null when it can't be read. */
+    @Volatile private var directory: String? = """{"members":[{"id":"jordan","name":"Jordan Lee","email":"jordan@acme.example","bots":[{"sessionId":"bot-support","name":"Support Lead","avatar":"05-rembrandt","public":true}]},""" +
+        """{"id":"riley","name":"Riley Chen","email":"riley@acme.example","bots":[{"sessionId":"bot-critic","name":"Design Critic","avatar":"07-ada","public":true},""" +
+        """{"sessionId":"bot-docs","name":"Docs Writer","avatar":"09-frida","public":true},{"sessionId":"bot-secret","name":"Secret","avatar":"12-newton","public":false}]}]}"""
+    private val ownerNote = "The Bot’s owner can view this chat."
     @Volatile private var left = false
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
@@ -90,6 +99,7 @@ class ChannelMembersFlowFixtureDeviceTest {
             val request = chain.request()
             val path = request.url.encodedPath
             if (request.method != "GET") writes += "${request.method} $path"
+            if (request.method == "POST" && path.endsWith("/chat-launch/agents")) added += request.body?.let { okio.Buffer().also { b -> it.writeTo(b) }.readUtf8() }.orEmpty()
             val body = when {
                 request.method == "DELETE" && path.endsWith("/agent/conversations/chat-launch/participants/jordan") -> {
                     left = true
@@ -107,6 +117,8 @@ class ChannelMembersFlowFixtureDeviceTest {
                     if (request.url.queryParameter("scope") == "mine") (if (left) others else listOf(group) + others)
                         .joinToString(",", """{"conversations":[""", """],"hasMore":false}""")
                     else """{"conversations":[],"hasMore":false}"""
+                path.endsWith("/agent/team-directory") -> directory ?: "Unreadable"
+                path.endsWith("/agent/conversations") && request.url.queryParameter("bots") == "true" -> """{"conversations":[$yourBot],"hasMore":false}"""
                 path.endsWith("/agent/conversations") -> """{"conversations":[],"hasMore":false}"""
                 path.endsWith("/read") -> """{"activitySeq":3,"readSeq":3,"unread":false}"""
                 else -> "{}"
@@ -174,7 +186,7 @@ class ChannelMembersFlowFixtureDeviceTest {
     private fun leaveChat() = compose.onNodeWithTag("members-sheet").performScrollToNode(hasTestTag("members-leave"))
         .let { compose.onNodeWithText("Leave chat").performScrollTo() }
 
-    @Test fun theTitleOpensMembersAndLeavingGoesBackToTheBotsList() {
+    private fun openMembers() {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
@@ -195,6 +207,52 @@ class ChannelMembersFlowFixtureDeviceTest {
         // A group chat's title opens its Members, with its people from the chat's sharing.
         compose.onNodeWithTag("chat-title").performClick()
         compose.waitUntil(10_000) { has("Jordan Lee (you)") }
+    }
+
+    @Test fun aTeammatesPublicBotIsAddedFromMembers() {
+        openMembers()
+        compose.onNodeWithTag("members-add-bot").performClick()
+        settle("a teammate's Bot") { has("Docs Writer · Riley Chen") }
+        // Yours first, once; no private Bot, and none that is in the chat already.
+        compose.onAllNodesWithTag("add-bot-row").assertCountEquals(2)
+        compose.onAllNodesWithTag("add-bot-row")[0].assert(hasText("Support Lead"))
+        compose.onAllNodes(hasText("Secret", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasText("Design Critic ·", substring = true)).assertCountEquals(0)
+        capture("teammate-bots")
+        compose.onNodeWithContentDescription("Add Docs Writer · Riley Chen").performClick()
+        settle("the Members page again") { has("Jordan Lee (you)") }
+        assertEquals(listOf("""{"sessionId":"bot-docs"}"""), added.toList())
+    }
+
+    /** One tap adds a Bot here, so what a teammate's brings is said before the tap (#8208), and read out by TalkBack. */
+    @Test fun addBotSaysATeammatesBotOwnerCanViewTheChat() {
+        openMembers()
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0)
+        compose.onNodeWithTag("members-add-bot").performClick()
+        settle("a teammate's Bot") { has("Docs Writer · Riley Chen") }
+        compose.onNodeWithText(ownerNote).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        capture("owner-note")
+        compose.onNodeWithTag("members-back").performClick()
+        settle("the Members page again") { has("Jordan Lee (you)") }
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0)
+        assertEquals(emptyList<String>(), added.toList())
+    }
+
+    @Test fun anUnreadableDirectoryStillOffersYourOwnBots() {
+        directory = null
+        openMembers()
+        compose.onNodeWithTag("members-add-bot").performClick()
+        settle("your own Bot") { has("Support Lead") }
+        compose.onAllNodesWithTag("add-bot-row").assertCountEquals(1)
+        compose.onAllNodesWithText(ownerNote).assertCountEquals(0) // Yours brings nobody else.
+        compose.onNodeWithContentDescription("Add Support Lead").performClick()
+        settle("the Members page again") { has("Jordan Lee (you)") }
+        assertEquals(listOf("""{"sessionId":"bot-support"}"""), added.toList())
+    }
+
+    @Test fun theTitleOpensMembersAndLeavingGoesBackToTheBotsList() {
+        openMembers()
         compose.onNodeWithText("Members").assertIsDisplayed()
         leaveChat().performClick()
         compose.onNodeWithText("Riley Chen becomes the owner. You can come back only if someone adds you.").assertIsDisplayed()

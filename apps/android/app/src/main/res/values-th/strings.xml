@@ -33,4 +33,18 @@
     <string name="bypass_permissions">สิทธิ์เต็ม</string>
     <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
     <string name="nuphos_field_invalid_input">ข้อมูลที่ป้อนไม่ถูกต้อง</string>
+    <string name="whats_new_title">มีอะไรใหม่</string>
+    <string name="whats_new_unread">มีอะไรใหม่ มีบทความใหม่</string>
+    <string name="whats_new_item_new">บทความใหม่</string>
+    <string name="whats_new_loading">กำลังโหลดข่าวสาร</string>
+    <string name="whats_new_empty_title">ยังไม่มีข่าวสาร</string>
+    <string name="whats_new_empty_message">ข่าวสารเกี่ยวกับ Nuphos จะแสดงที่นี่</string>
+    <string name="whats_new_error_title">โหลดข่าวสารไม่ได้</string>
+    <string name="whats_new_error_message">ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="whats_new_stale">รีเฟรชไม่ได้ กำลังแสดงข่าวสารที่บันทึกไว้</string>
+    <string name="article_error_title">โหลดหน้านี้ไม่ได้</string>
+    <string name="article_open_browser">เปิดในเบราว์เซอร์</string>
+    <string name="home_toolbar_account_new">มีบทความใหม่</string>
+    <string name="attachment_ref_image">รูปภาพ %1$d</string>
+    <string name="attachment_ref_video">วิดีโอ %1$d</string>
 </resources>

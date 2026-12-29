@@ -65,14 +65,10 @@ async function holdForReattach(
 
   if (!first) return
   if (withinOfflineGrace(first)) {
-    await requeueTurnQueue(
-      target.userId,
-      target.sessionId,
-      rest,
-      { ...first, offlineSince: first.offlineSince ?? new Date().toISOString() },
-      undefined,
+    await requeueTurnQueue(target.userId, target.sessionId, rest, first, {
       waiting,
-    )
+      offlineSince: first.offlineSince ?? new Date().toISOString(),
+    })
 
     return
   }
@@ -275,13 +271,12 @@ async function launchChat(
         target.userId,
         target.sessionId,
         [],
+        item,
+        // Only an unbroken run of such tries counts toward the grace.
         {
-          ...item,
-          // Only an unbroken run of such tries counts toward the grace.
+          waiting: true,
           offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
         },
-        undefined,
-        true,
       )
     else if ((await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
       await reportUndelivered(

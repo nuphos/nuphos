@@ -6,6 +6,9 @@ export const queryKeys = {
   team: (teamId: string) => ['team', teamId] as const,
   /** The people and Bots a chat can bring in. Under the team, so a Bot made public refreshes it. */
   teamDirectory: (teamId: string) => [...queryKeys.team(teamId), 'directory'] as const,
+  /** The Boards pinned to a Bot's details. */
+  botPinnedBoards: (teamId: string, botId: string) =>
+    [...queryKeys.team(teamId), 'bot-pinned-boards', botId] as const,
   /** The chats teammates brought one of the viewer's Bots into without them. */
   botGuestChats: (teamId: string, botId: string) =>
     [...queryKeys.team(teamId), 'bot-guest-chats', botId] as const,
@@ -36,6 +39,9 @@ export const queryKeys = {
   /** The computers in a team the viewer manages: they sign those computers' agents in. */
   managedComputers: (teamId: string) => [...queryKeys.team(teamId), 'managed-computers'] as const,
   runtimeInstances: (teamId: string) => [...queryKeys.team(teamId), 'runtime-instances'] as const,
+  /** Under `runtimeInstances`, so a computer added or removed reads its team's list again too. */
+  teamComputers: (teamId: string) =>
+    [...queryKeys.runtimeInstances(teamId), 'team-computers'] as const,
   runtimeQuotas: (teamId: string) => [...queryKeys.team(teamId), 'runtime-quotas'] as const,
   voiceUsage: (teamId: string) => [...queryKeys.team(teamId), 'voice-usage'] as const,
   runtimeQuotaHistory: (teamId: string, range: string) =>
@@ -69,6 +75,8 @@ export const queryKeys = {
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
   mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
   mcpOAuthCallback: (teamId: string) => [...queryKeys.team(teamId), 'mcp-oauth-callback'] as const,
+  mcpConnectionCheck: (teamId: string, serverId: string, savedAt: string) =>
+    [...queryKeys.team(teamId), 'mcp-connection-check', serverId, savedAt] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,
   /** Under `grafanaInstances`, so refreshing the bindings refreshes what was read through them. */
   grafana: (teamId: string, instanceId: string, ...rest: string[]) =>
@@ -81,6 +89,8 @@ export const queryKeys = {
   /** The signed-in user's vault: its devices, and its item names. */
   vault: (userId: string) => ['user', userId, 'vault'] as const,
   vaultItems: (userId: string) => [...queryKeys.vault(userId), 'items'] as const,
+  /** Who holds the team key of end-to-end encryption, and whether it is backed up. */
+  teamKey: (teamId: string) => [...queryKeys.team(teamId), 'team-key'] as const,
   teamGoogleClient: (teamId: string) => [...queryKeys.team(teamId), 'google-client'] as const,
   /** The signed-in member's own data. Leaving an account reloads every window, so it is not
    *  keyed by member. */

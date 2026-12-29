@@ -326,6 +326,8 @@ class MobileOnboardingReleaseDeviceTest {
             "GET agent/bot-faces",
             "POST agent/bot-imports/preview",
             "POST agent/bot-imports/batch-1/apply",
+            // Whether the team is end-to-end encrypted, which decides how the name leaves the phone.
+            "GET teams/$NEW_TEAM",
             "PATCH agent/conversations/bot-1/title",
             "PATCH agent/conversations/bot-1/avatar",
         ), requests.drop(2) - polls.toSet())

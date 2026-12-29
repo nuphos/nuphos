@@ -1,5 +1,4 @@
-// Personal Credentials: a member's own GitHub / Linear / Google grant. Connect,
-// list and disconnect live here; the agent-facing handout is in ./handout.
+// A member's own GitHub / Linear / Google grant: connect, list, disconnect (handout: ./handout).
 import { createHash, randomBytes } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
@@ -16,6 +15,7 @@ import {
   personalCredentials,
 } from '@/models'
 
+import { PLACEHOLDER_LOGINS, signInFields } from './account-key'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { googleTeamFor, isGoogleProvider } from './google'
@@ -250,9 +250,9 @@ export async function claimPersonalCredential(
   }
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose
   // connected-account id is new each time) its login. Another account of the member is kept.
-  // If Google's profile lookup failed, the shared placeholder is not an account identity.
+  // If the profile lookup failed, the shared placeholder is not an account identity.
   const same =
-    ready.staged.composioAccountId && ready.staged.login !== 'Google account'
+    ready.staged.composioAccountId && !PLACEHOLDER_LOGINS.has(ready.staged.login)
       ? { login: ready.staged.login, composioAccountId: { $exists: true } }
       : { providerUserId: ready.staged.providerUserId }
   const newId = new ObjectId()
@@ -264,7 +264,7 @@ export async function claimPersonalCredential(
       ...same,
     },
     {
-      $set: { ...ready.staged, updatedAt: now },
+      $set: { ...ready.staged, ...signInFields(ready.staged, provider), updatedAt: now },
       $unset: other,
       $setOnInsert: { _id: newId, createdAt: now },
     },

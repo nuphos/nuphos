@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { after, test } from 'node:test'
+import { after, mock, test } from 'node:test'
 
-import { openField } from './envelope.ts'
+import { openField, sealField, sealName } from './envelope.ts'
 import { sealingTurns } from './turns.ts'
 
 import type { SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -11,7 +11,21 @@ import type { AddressInfo } from 'node:net'
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
+
+// The desktop app's side of the same team, which seals what it sends back.
+mock.module('../account-request.ts', {
+  namedExports: { signedIn: async () => ({ signal: new AbortController().signal }) },
+})
+mock.module('../atlas/client.ts', {
+  namedExports: { call: async () => ({ encryption: { state: 'on' } }) },
+})
+mock.module('./team.ts', { namedExports: { teamKeys: async () => new Map([[1, KEY]]) } })
+const { sealMessages } = await import('./conversation.ts')
+
 // The backend's nuphos-tools endpoint: it keeps what reaches it and answers each call.
+let answering = '{"result":"done"}'
+// While a call waits, the backend answers with spaces.
+let waiting: Promise<void> | undefined
 const reached: { url?: string; authorization?: string; body: Record<string, any> }[] = []
 const backend = createServer((request, response) => {
   let body = ''
@@ -19,14 +33,17 @@ const backend = createServer((request, response) => {
   request.on('data', (chunk: Buffer) => {
     body += chunk.toString()
   })
-  request.on('end', () => {
+  request.on('end', async () => {
     reached.push({
       url: request.url,
       authorization: request.headers.authorization,
       // As the backend reads it, a leading byte order mark dropped.
       body: JSON.parse(body.replace(/^\uFEFF/, '')),
     })
-    response.writeHead(200, { 'content-type': 'application/json' }).end('{"result":"done"}')
+    response.writeHead(200, { 'content-type': 'application/json' })
+    if (waiting) response.write(' ')
+    await waiting
+    response.end(answering)
   })
 })
 const listening = new Promise<number>((resolve) =>
@@ -106,6 +123,156 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.equal(open(report.summary, 'parent-1'), 'done it')
   assert.throws(() => open(post.text, 'other'), 'it opens only where it is stored')
   assert.deepEqual(read, { channelId: 'channel-1' })
+})
+
+test('a chat read by an encrypted turn’s agent answers with that chat’s posts opened', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const post = (text: string, recordId: string) =>
+    `sealed-for:${recordId}:${sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)}`
+  const asked = post('say "hi" <now>\n', 'channel-1')
+  const elsewhere = post('another chat', 'channel-2')
+  const bare = elsewhere.slice('sealed-for:channel-2:'.length)
+  // The backend's `toolResult`: the page as JSON text, and as the object.
+  const answer = (...texts: string[]) => {
+    const page = { messages: texts.map((text) => ({ text })) }
+    const content = [{ type: 'text', text: JSON.stringify(page, null, 2) }]
+
+    return { content, structuredContent: page }
+  }
+  const read = async (name: string, args: object, ...texts: string[]) => {
+    answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result: answer(...texts) })
+    const [, body] = await call(endpoint, name, args).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result
+  }
+  const posts = [asked, `<channel-message>\n${asked}`, elsewhere, bare]
+
+  assert.deepEqual(
+    await read('channel_read', { channelId: 'channel-1' }, ...posts),
+    answer('say "hi" &lt;now>\n', '<channel-message>\nsay "hi" &lt;now>\n', elsewhere, bare),
+  )
+  for (const name of ['slack_read', 'read_conversation', 'channel_post'])
+    assert.deepEqual(await read(name, { channelId: 'channel-1' }, ...posts), answer(...posts), name)
+  assert.deepEqual(await read('channel_read', {}, ...posts), answer(...posts))
+})
+
+test('a name an agent gives leaves sealed, and names reach it in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+
+  reached.length = 0
+  for (const name of ['update_self', 'create_bot', 'channel_create'])
+    await call(endpoint, name, { name: ' Olive ', avatar: '07-ada' })
+  for (const { body } of reached) {
+    const { name, avatar } = body.params.arguments
+
+    assert.match(name, /^sealed-for:name:/, body.params.name)
+    assert.equal(open(name.slice('sealed-for:name:'.length), 'name'), 'Olive')
+    assert.equal(avatar, '07-ada')
+  }
+  reached.length = 0
+  // The backend refuses a blank name itself, and a call may give none.
+  for (const args of [{ name: ' ' }, { instructions: 'Be brief.' }])
+    await call(endpoint, 'update_self', args)
+  assert.deepEqual(
+    reached.map(({ body }) => body.params.arguments),
+    [{ name: ' ' }, { instructions: 'Be brief.' }],
+  )
+  const [status, refusal] = await call(endpoint, 'channel_create', { name: 7 })
+
+  assert.equal(status, 200)
+  assert.match(refusal, /could not be sealed here/)
+
+  const page = (title: string, text: string) => ({ title, messages: [{ text }] })
+  const answer = (value: object) => ({
+    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    structuredContent: value,
+  })
+  const post = `sealed-for:chat-9:${sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId: 'chat-9', field: 'text' }, 'hi')}`
+
+  answering = JSON.stringify({
+    id: 7,
+    result: answer(page(sealName(KEY, 1, TEAM, 'The "blue" team'), post)),
+  })
+  const [, body] = await call(endpoint, 'list_recent_conversations', {}).finally(() => {
+    answering = '{"result":"done"}'
+  })
+
+  assert.deepEqual(JSON.parse(body).result, answer(page('The "blue" team', post)))
+})
+
+test('what the desktop app answered a waiting call with reaches its agent in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const output = { ok: true, info: { id: 'pf-1', podName: 'api "blue"', localPort: 8080 } }
+  // The app sends its result back in the call's part, and the backend answers the call with it.
+  const answered = async (conversationId: string) => {
+    const parts = [{ type: 'tool', toolName: 'port_forward_start', output }]
+    const [message] = await sealMessages(TEAM, conversationId, [{ role: 'assistant', parts }])
+    const page = { tool: 'port_forward_start', output: (message as any).parts[0].output }
+    const content = [{ type: 'text', text: JSON.stringify(page, null, 2) }]
+
+    return { content, structuredContent: page }
+  }
+  const read = async (name: string, result: object) => {
+    answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result })
+    const [, body] = await call(endpoint, name, {}).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result
+  }
+  const ours = await answered('task-1')
+
+  assert.doesNotMatch(JSON.stringify(ours), /pf-1|blue/)
+  for (const name of ['port_forward_start', 'port_forward_stop', 'port_forward_list']) {
+    const { content, structuredContent } = await read(name, ours)
+
+    assert.deepEqual(structuredContent, { tool: 'port_forward_start', output }, name)
+    assert.deepEqual(JSON.parse(content[0].text), structuredContent, name)
+  }
+  assert.deepEqual(await read('slack_read', ours), ours, 'another tool’s answer stays as it is')
+  assert.doesNotMatch(
+    JSON.stringify(await read('port_forward_list', await answered('task-2'))),
+    /pf-1|blue/,
+    'another conversation’s does not open',
+  )
+})
+
+test('a call that waits for the desktop app is kept alive', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  let answer = () => {}
+
+  waiting = new Promise((resolve) => {
+    answer = resolve
+  })
+  const params = { name: 'port_forward_start', arguments: {} }
+  const reply = fetch(meta!['dev.openab/mcpServers'][1].url, {
+    method: 'POST',
+    body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params }),
+  })
+  const late = new Promise((resolve) => setTimeout(resolve, 1000, 'nothing yet'))
+  const first = await Promise.race([reply.then(({ status }) => status), late])
+
+  answer()
+  waiting = undefined
+  assert.equal(first, 200)
+  assert.deepEqual(await (await reply).json(), { result: 'done' })
+})
+
+test('a chat page that cannot be read is an error, not an empty success', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+
+  answering = '{"result": sealed-for:channel-1:'
+  const [status] = await call(meta!['dev.openab/mcpServers'][1].url, 'channel_read', {
+    channelId: 'channel-1',
+  })
+
+  answering = '{"result":"done"}'
+  assert.equal(status, 502)
 })
 
 test('a plaintext team’s tools stay direct', async () => {

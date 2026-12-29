@@ -6,6 +6,14 @@ export {
 } from './db/admin'
 export { getAdminConversationWithMessages, getAdminFeedback } from './db/admin-feedback'
 export {
+  forgetDeletedPins,
+  MAX_PINNED_BOARDS,
+  pinnedBoards,
+  setBotPinnedBoard,
+  teamBot,
+} from './db/bot-pinned-boards'
+export type { PinnedBoard } from './db/bot-pinned-boards'
+export {
   buildModelFallbackMark,
   getConversation,
   getConversationBySessionId,
@@ -79,6 +87,7 @@ export {
 export {
   getConversationTranscriptForAgent,
   hasUserMessageSince,
+  hasBeenAnswered,
   liveTurnTranscriptLine,
 } from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'
@@ -112,5 +121,6 @@ export type {
   ConversationsSort,
 } from './db/conversations-list'
 export { setConversationCredentialFields } from './db/credential-fields'
+export { botWithSkillsFor } from './db/bot-skills-owner'
 export { credentialHeirs, credentialSource, credentialSourceOf } from './db/credential-source'
 export type { CredentialSource } from './db/credential-source'

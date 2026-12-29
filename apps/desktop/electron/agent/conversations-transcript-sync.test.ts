@@ -68,7 +68,7 @@ test('import sends workspace and permissionMode only on the first chunk', async 
   assert.equal(calls[1]?.body.baseIndex, 1)
 })
 
-test('an encrypted team uploads a fork or a sync only as ciphertext, without a title', async () => {
+test('an encrypted team uploads a fork or a sync only as ciphertext, its title too', async () => {
   const messages = [
     { id: 'm1', role: 'user' as const, parts: [{ type: 'text', text: 'Project secret' }] },
   ]
@@ -81,7 +81,7 @@ test('an encrypted team uploads a fork or a sync only as ciphertext, without a t
   for (const { body } of calls) {
     const [sent] = body.messages as typeof messages
 
-    assert.equal(body.title, '')
+    assert.match(String(body.title), /^sealed-for:name:e2e1\./u)
     assert.ok(isEnvelope(sent!.parts[0]!.text))
     assert.doesNotMatch(JSON.stringify(body), /Project/u)
   }

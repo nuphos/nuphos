@@ -635,7 +635,7 @@ async function steered(act: () => unknown) {
     async (conversation, { text }) => {
       steers.push({ sessionId: conversation.sessionId, text })
 
-      return text
+      return { text }
     },
   )
 
@@ -666,6 +666,24 @@ test('a turn that cannot take a membership notice is not logged as an error', as
     expect(logged).toHaveBeenCalledTimes(1)
   } finally {
     steer.mockRestore()
+    logged.mockRestore()
+  }
+})
+
+test('a Bot with no runtime session yet is not logged as an error', async () => {
+  // Its turn is running, but has not attached a runtime to the conversation.
+  await seed('alice-public', { userId: 'alice' })
+  const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+
+  try {
+    await steerMembershipNotice(
+      'alice-public',
+      'team',
+      { sessionId: CHANNEL, external: undefined },
+      true,
+    )
+    expect(logged).not.toHaveBeenCalled()
+  } finally {
     logged.mockRestore()
   }
 })
@@ -787,6 +805,20 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
     'agent-a',
   ])
+})
+
+test('channel_invite refuses a Slack or Telegram chat', async () => {
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL_SLACK,
+      people: ['bob'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect(
+    (await agentConversations().findOne({ sessionId: CHANNEL_SLACK }))?.participantIds,
+  ).toBeUndefined()
 })
 
 test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {

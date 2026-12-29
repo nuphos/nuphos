@@ -52,7 +52,7 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google 
     - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
     - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
 
-    如果你自行架設 Nuphos，請把 `https://api.nuphos.ai` 換成你後端的公開網址（`NUPHOS_PUBLIC_BACKEND_URL`）。
+    如果你自行架設 Nuphos，請使用**設定 → 一般 → Google OAuth 用戶端**中由 `NUPHOS_PUBLIC_BACKEND_URL` 派生的 **Authorized redirect URIs**（如果 `NUPHOS_PUBLIC_BACKEND_URL` 未設定或不是 HTTPS 網址，清單將為空）。
   </Step>
   <Step title="儲存到 Nuphos">
     複製 **Client ID** 與 **Client secret**。在 Nuphos 中開啟**設定 → 一般 → Google OAuth 用戶端**，貼上這兩個值，然後按一下**儲存**。只有管理員可以變更這項設定。

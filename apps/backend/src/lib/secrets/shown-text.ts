@@ -1,5 +1,5 @@
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
 
 import { redactTokenShapes } from './scan'
 
@@ -11,6 +11,7 @@ import type { InputRequest } from '@/lib/agent/db/pending-decision'
  */
 export const shownText = (text: string) => redactTokenShapes(redactSignedTokens(text))
 
+/** `map` applied to every string in a JSON value, property names included. */
 export async function mapStrings(
   value: unknown,
   map: (text: string) => Promise<string>,
@@ -19,7 +20,7 @@ export async function mapStrings(
   if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
   if (value && typeof value === 'object') {
     const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
+      await map(key),
       await mapStrings(item, map),
     ])
 
@@ -35,7 +36,7 @@ export const shownJson = async (json: string) =>
 
 /** `shownText` for a title, which an encrypted team sends as ciphertext to keep as it is. */
 export const shownTitle = async (title: string) =>
-  isEnvelope(title) ? title : await shownText(title)
+  isSealedTitle(title) ? title : await shownText(title)
 
 type QuestionWords = Partial<
   Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>

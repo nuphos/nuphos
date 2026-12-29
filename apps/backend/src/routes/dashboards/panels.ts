@@ -32,6 +32,9 @@ import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentRef } from '@/lib/agents/identity'
 import type { NuphosDashboard, DashboardPanel, DashboardPanelScriptVersion } from '@/models'
 
+/** How often a save is applied again when other saves of the panel come first. */
+const MAX_SAVE_TRIES = 3
+
 const panelKindSchema = z.enum(['chart', 'scalar', 'table'])
 
 const createPanelSchema = z.object({
@@ -149,55 +152,65 @@ export function registerDashboardPanelRoutes(router: DashboardsRouter, area: Das
   })
 
   router.handle(`teams.${area}.panels.put`, zv('json', updatePanelSchema), async (c) => {
-    const { teamId, dashboard, panel } = await loadPanel(
-      c.get('teamId'),
-      c.req.param('dashboardId'),
-      c.req.param('panelId'),
-      viewerOf(c),
-      'edit',
-    )
     const input = c.req.valid('json')
-
-    if (input.code !== undefined) await assertNoEmbeddedKey(input.code)
-    const now = new Date()
-    const set: Partial<DashboardPanel> = { updatedAt: now }
-    const unset: Record<string, ''> = {}
-
-    if (input.title !== undefined) set.title = input.title
-    if (input.kind !== undefined) set.kind = input.kind
-    if (input.staticParams === null) unset.staticParams = ''
-    else if (input.staticParams !== undefined) set.staticParams = input.staticParams
-    const credentialAccess =
-      input.credentialAccess === null
-        ? await panelCredentialAccess(c, teamId, undefined)
-        : await panelCredentialAccess(c, teamId, input.credentialAccess, panel.credentialAccess)
-
-    if (credentialAccess) set.credentialAccess = credentialAccess
-    else if (input.credentialAccess === null) unset.credentialAccess = ''
-
-    // Editing code appends a new version; old snapshots keep their version.
-    if (input.code !== undefined) {
-      const bumped = appendScriptVersion(
-        panel.versions,
-        panel.scriptVersion,
-        input.code,
-        c.get('userId'),
-        now,
+    const save = async () => {
+      const { teamId, dashboard, panel } = await loadPanel(
+        c.get('teamId'),
+        c.req.param('dashboardId'),
+        c.req.param('panelId'),
+        viewerOf(c),
+        'edit',
       )
 
-      if (bumped) {
-        set.scriptVersion = bumped.scriptVersion
-        set.versions = bumped.versions
+      if (input.code !== undefined) await assertNoEmbeddedKey(input.code)
+      // Later than the save it builds on, also within the same millisecond.
+      const now = new Date(Math.max(Date.now(), panel.updatedAt.getTime() + 1))
+      const set: Partial<DashboardPanel> = { updatedAt: now }
+      const unset: Record<string, ''> = {}
+
+      if (input.title !== undefined) set.title = input.title
+      if (input.kind !== undefined) set.kind = input.kind
+      if (input.staticParams === null) unset.staticParams = ''
+      else if (input.staticParams !== undefined) set.staticParams = input.staticParams
+      const credentialAccess =
+        input.credentialAccess === null
+          ? await panelCredentialAccess(c, teamId, undefined)
+          : await panelCredentialAccess(c, teamId, input.credentialAccess, panel.credentialAccess)
+
+      if (credentialAccess) set.credentialAccess = credentialAccess
+      else if (input.credentialAccess === null) unset.credentialAccess = ''
+
+      // Editing code appends a new version; old snapshots keep their version.
+      if (input.code !== undefined) {
+        const bumped = appendScriptVersion(
+          panel.versions,
+          panel.scriptVersion,
+          input.code,
+          c.get('userId'),
+          now,
+        )
+
+        if (bumped) {
+          set.scriptVersion = bumped.scriptVersion
+          set.versions = bumped.versions
+        }
       }
+
+      // Update the panel only as it was read, so a concurrent save is not undone.
+      const updated = await dashboardPanels().findOneAndUpdate(
+        { _id: panel._id, teamId, updatedAt: panel.updatedAt },
+        Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set },
+        { returnDocument: 'after' },
+      )
+
+      return updated && { teamId, dashboard, updated }
     }
+    let saved = await save()
 
-    const updated = await dashboardPanels().findOneAndUpdate(
-      { _id: panel._id, teamId },
-      Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set },
-      { returnDocument: 'after' },
-    )
-
-    if (!updated) throw new AppError(404, 'panel_not_found', 'Panel not found')
+    // Another save came first: apply this one to the panel as it is now.
+    for (let tries = 1; !saved && tries < MAX_SAVE_TRIES; tries++) saved = await save()
+    if (!saved) throw new AppError(409, 'panel_conflict', 'The panel kept changing. Save again.')
+    const { teamId, dashboard, updated } = saved
     const scheduled = await setDashboardCadence(dashboard, input.cadence)
     const [snapshots, successfulSnapshots] = await Promise.all([
       resolvePanelSnapshots(teamId, dashboard, [updated]),

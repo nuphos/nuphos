@@ -13,7 +13,7 @@ import type { CliTokenKind } from '@/lib/identity/cli-tokens'
  */
 const SESSION_ONLY: [RegExp, RegExp][] = [
   [/^POST$/, /^\/auth\/cli-tokens\/?$/],
-  [/./, /^\/auth\/sessions(\/|$)/],
+  [/./, /^\/auth\/(sessions|mcp-connections)(\/|$)/],
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
@@ -22,7 +22,7 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
 /**
  * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
  * the user's account, their tokens, their computers, the team's agents (including runtime
- * terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
+ * sign-in, terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
  * what the user owns or link a chat account to them. Other teams are refused by
  * `token-team-scope`, not here.
  */
@@ -35,20 +35,29 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
   [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(runtime-terminal|runtime-desktop|browser-tabs)(\/|$)/],
+  // Which provider account or endpoint a runtime is signed in to, pending codes included.
+  [/./, /^\/teams\/[^/]+\/agent-runtimes\/[^/]+\/login(\/|$)/],
   // The team key and encryption: reading them stays open.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(vault|encryption)(\/|$)/],
   [/./, /^\/invitations(\/|$)/],
   [/./, /^\/personal-credentials(\/|$)/],
   [/^POST$/, /^\/teams\/?$/],
   [/^POST$/, /^\/teams\/discoverable\//],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+(\/avatar)?\/?$/],
+  [
+    /^(PUT|PATCH|DELETE)$/,
+    /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,
+  ],
+  // Agents reach memory through save_memory and memory_get, which a team can switch off.
+  [/./, /^\/agent\/memories(\/|$)/],
+  // Turning Instructions off is a person's choice, not an agent's.
+  [/^PUT$/, /^\/teams\/[^/]+\/instructions\/scopes(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
-  // runtime's files, login and sign-in requests. A new write route is denied
+  // runtime's files and sign-in requests. A new write route is denied
   // until it is listed in the exception.
   [
     /^(POST|PUT|PATCH|DELETE)$/,
-    /^\/teams\/[^/]+\/(runtime-fallbacks|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
+    /^\/teams\/[^/]+\/(runtime-fallbacks|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|sign-in-requests)(\/|$)))(\/|$)/,
   ],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
@@ -99,6 +108,10 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // conversation still manages its team's Slack channels through its own scoped routes.
   [/^(PUT|DELETE)$/, /^(\/teams\/[^/]+)?\/slack\/mappings(\/[^/]+\/[^/]+)?\/?$/],
   [/^(PUT|DELETE)$/, /^\/lark\/mappings(\/[^/]+)?\/?$/],
+  // So is connecting the team's Lark app, or removing its Slack, Lark or Discord app, which
+  // drops every channel connected through it, and turning a Discord channel on or off.
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/(slack|lark|discord)-installations\/?$/],
+  [/^(PUT|DELETE)$/, /^\/teams\/[^/]+\/discord-installations\/channels\/[^/]+\/?$/],
   // A member's WhatsApp agent answers only that member, so connecting or removing it is theirs.
   [/^(PUT|DELETE)$/, /^\/whatsapp\/?$/],
 ]

@@ -244,6 +244,42 @@ nuphos vault rm NAME                   # delete an item
   vault of another person who added the computer. A computer running Desktop has no device
   credential, so run `nuphos vault enroll` there instead.
 
+## Team key
+
+End-to-end encryption for a team uses one more key, the team key. Desktop
+manages it under **Settings → Encryption**. Setting it up does not turn
+end-to-end encryption on, and your personal vault items stay yours alone.
+
+Each device in your vault can hold a copy of the team key, encrypted for that
+device's own key. Nuphos stores only those encrypted copies.
+
+- **Create the key.** A team administrator selects **Create team key** on a
+  computer already in their vault. That computer is the first to hold it.
+- **Request access.** Each member selects **Request access** for each of their
+  vault devices, including the remote computers in their vault.
+- **Approve a request.** An administrator whose computer holds the key compares
+  the fingerprint on both screens, then approves. The device can then read all
+  end-to-end encrypted content in the team, including older content.
+- **Remove a device.** Its owner or an administrator can remove it. Then select
+  **Rotate key**, which makes a new version for the devices that remain. A
+  removed device can still read what it already received.
+
+### Recovery code
+
+An administrator creates the recovery code on a computer that holds the key. It
+has 32 characters and is shown once. Copy it or save it as a file, then type two
+of its groups back: until then it does not count as a backup.
+
+If no device that holds the key is left, an administrator requests access on a
+new computer and selects **Use recovery code…**. Creating a new code stops the
+old one from working.
+
+<Warning>
+Anyone with the recovery code can read the team's encrypted content. If every
+device that holds the team key and the recovery code are lost, nobody can
+recover the key, including Nuphos.
+</Warning>
+
 ## Limits
 
 - An item name is 1 to 128 characters: letters, digits, `.`, `_` or `-`,
@@ -253,9 +289,9 @@ nuphos vault rm NAME                   # delete an item
 - The vault is personal and is not automatically shared with your team.
   Sharing an item with a computer also makes it readable by people who can
   use that computer's account.
-- There is no recovery. Nuphos never holds a key that can decrypt your items,
-  so an item cannot be read if you lose every device it is shared with, even
-  if other devices are still enrolled.
+- Vault items have no recovery. Nuphos never holds a key that can decrypt your
+  items, so an item cannot be read if you lose every device it is shared with,
+  even if other devices are still enrolled.
 - Nuphos refuses to delete a computer from Nuphos while it is the only device
   an item is shared with. Share the item with another device or delete it
   first. Deleting a team still deletes its computers.

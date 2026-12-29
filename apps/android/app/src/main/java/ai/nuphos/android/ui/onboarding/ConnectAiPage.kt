@@ -74,14 +74,12 @@ internal object OnboardingAi {
      * Hidden from the list until their sign-in works from a phone. Their renderers, strings and tests stay;
      * removing a provider from this set is all it takes to list it again.
      */
-    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot")
+    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "minimax", "copilot", "omp")
 
     val providers = NewRuntime.providers - "opencode" - hiddenOnMobile
 
     /** What a ChatGPT workspace admin needs to be told, and the page a user turns the switch on. */
     const val CHATGPT_SETTINGS_URL = "https://chatgpt.com/#settings/Security"
-    const val CHATGPT_URL = "https://chatgpt.com"
-    const val CLAUDE_URL = "https://claude.ai"
 
     /**
      * A runtime of a listed provider already signed in on the Box. OpenCode is not listed: the free one
@@ -109,6 +107,7 @@ internal object OnboardingAi {
         "cursor" -> R.string.onboarding_ai_plan_cursor
         "codebuddy" -> R.string.onboarding_ai_plan_codebuddy
         "copilot" -> R.string.onboarding_ai_plan_copilot
+        "omp" -> R.string.onboarding_ai_plan_omp
         else -> R.string.onboarding_ai_plan_minimax
     }
 }
@@ -185,10 +184,7 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
                     current != null && stage == AiStage.List -> Connected(current,
                         onContinue = { onConnected(current) },
                         onAnother = { already = null })
-                    stage == AiStage.NoSubscription -> NoSubscription(
-                        onChatGpt = { uri.openUri(OnboardingAi.CHATGPT_URL) },
-                        onClaude = { uri.openUri(OnboardingAi.CLAUDE_URL) },
-                        onBack = { stage = AiStage.List })
+                    stage == AiStage.NoSubscription -> NoSubscription(onBack = { stage = AiStage.List })
                     stage == AiStage.ChatGptGuide -> ChatGptGuide(
                         onOpen = { uri.openUri(OnboardingAi.CHATGPT_SETTINGS_URL) },
                         onCopyNote = {
@@ -306,18 +302,12 @@ private fun Connected(runtime: AgentRuntime, onContinue: () -> Unit, onAnother: 
     }
 }
 
+/** Information only, with no link to a provider: Google Play's Payments policy. */
 @Composable
-private fun NoSubscription(onChatGpt: () -> Unit, onClaude: () -> Unit, onBack: () -> Unit) {
+private fun NoSubscription(onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.testTag("onboarding.ai.nosub")) {
         TourHeader(stringResource(R.string.onboarding_ai_nosub_title), stringResource(R.string.onboarding_ai_nosub_detail))
         Spacer(Modifier.size(4.dp))
-        OutlinedButton(onClick = onChatGpt, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            RuntimeMark("codex", 22.dp); Spacer(Modifier.size(10.dp)); Text(stringResource(R.string.onboarding_ai_nosub_chatgpt))
-        }
-        OutlinedButton(onClick = onClaude, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            RuntimeMark("claude-code", 22.dp); Spacer(Modifier.size(10.dp)); Text(stringResource(R.string.onboarding_ai_nosub_claude))
-        }
-        Text(stringResource(R.string.onboarding_ai_nosub_other), color = TourColors.muted, fontSize = 14.sp, lineHeight = 20.sp)
         PrimaryButton(stringResource(R.string.onboarding_ai_nosub_back), onBack, Modifier.testTag("onboarding.ai.nosub.back"))
     }
 }

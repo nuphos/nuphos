@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +97,7 @@ internal object Grouped {
  * A group chat's Members (#5313), as iOS's ChannelMembersSheet: its Bots, each with whether it can reply now (#3308),
  * its people, adding either, and leaving, in grouped cards under a centred title and Done. A swipe on a row removes
  * it, as iOS's swipe action; one of your own Bots opens its details through [onOpenBot] once this has closed.
- * [yourBots] are the viewer's Bots that could join it.
+ * [yourBots] are the viewer's Bots that could join it; teammates' public ones come from [members].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +113,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
     var pending by remember { mutableStateOf<String?>(null) }
     val swipes = remember { ConversationRowInteractions() }
     LaunchedEffect(members) { members.load() }
+    LaunchedEffect(members) { members.loadTeammateBots() }
     LaunchedEffect(members.left) { if (members.left) onLeft() }
     // Each failure once, with Retry; the retry outlives the snackbar it came from.
     members.failure?.let { failure ->
@@ -133,6 +136,8 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
         action()
         if (members.failure == null && members.sharing.needsComputer == null) page = MembersPage.Members
     }
+    val joined = agents.map { it.sessionId }.toSet()
+    val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 640.dp)) {
@@ -146,7 +151,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         SearchField(search) { search = it }
                     }
                 }
-                LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet"),
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("members-sheet"),
                     contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     when (page) {
                         MembersPage.Members -> membersPage(members, agents, viewerId, canSend, pending, swipes,
@@ -155,19 +160,25 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                             onRemoveBot = { agent -> run(agent.sessionId) { members.removeBot(agent.sessionId) } },
                             onRemovePerson = { person -> run(person.id) { members.removePerson(person) } },
                             onLeave = { leaving = true })
-                        MembersPage.AddBot -> item(key = "your-bots") {
-                            val joinable = yourBots.filter { bot -> agents.none { it.sessionId == bot.sessionId } }
-                            Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
-                                card = joinable.isNotEmpty()) {
-                                joinable.forEachIndexed { i, bot ->
-                                    if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
-                                    val add = stringResource(R.string.chats_members_add, bot.displayTitle)
-                                    Line(Modifier.testTag("add-bot-row"), enabled = pending == null && !members.busy,
-                                        onClick = { add(bot.sessionId) { members.addBot(bot.sessionId) } }) {
-                                        AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                        Name(bot.displayTitle)
-                                        bot.presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
-                                        if (pending == bot.sessionId) Spinner() else AddMark(add)
+                        MembersPage.AddBot -> {
+                            val joinable = yourBots.filter { it.sessionId !in joined }
+                            val enabled = pending == null && !members.busy
+                            fun addBot(id: String) = add(id) { members.addBot(id) }
+                            if (joinable.isNotEmpty() || teammateBots.isEmpty()) item(key = "your-bots") {
+                                Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
+                                    card = joinable.isNotEmpty()) {
+                                    joinable.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, bot.agentRuntime, bot.displayTitle, bot.presence, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
+                                    }
+                                }
+                            }
+                            // Each says whose it is, so the card needs no header; the note above is about your own.
+                            if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                                Group(null, top = if (joinable.isEmpty()) Grouped.firstGap else Grouped.sectionGap) {
+                                    teammateBots.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, null, bot.name, null, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
                                     }
                                 }
                             }
@@ -177,6 +188,8 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         }
                     }
                 }
+                // One tap adds a Bot here, so the note is up before the tap.
+                BotOwnerNote(page == MembersPage.AddBot && teammateBots.isNotEmpty())
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
@@ -252,6 +265,18 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
             ActionLine(R.drawable.members_log_out, stringResource(R.string.chats_members_leave), "members-leave", IosColor.attention,
                 enabled = members.sharing.access != null && pending == null && !members.busy, onClick = onLeave)
         }
+    }
+}
+
+/** A Bot that could join, with why it cannot reply now when it can't. */
+@Composable
+private fun AddBotLine(id: String, runtime: String?, name: String, presence: BotPresence?, enabled: Boolean, adding: Boolean, onAdd: () -> Unit) {
+    val add = stringResource(R.string.chats_members_add, name)
+    Line(Modifier.testTag("add-bot-row"), enabled = enabled, onClick = onAdd) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Name(name)
+        presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
+        if (adding) Spinner() else AddMark(add)
     }
 }
 
@@ -369,6 +394,18 @@ internal fun Group(header: String?, footer: String? = null, card: Boolean = true
         }
     }
 }
+
+/**
+ * Under a list of Bots while a teammate's is picked or offered: its owner reads the chat without being a member (#8208).
+ * TalkBack announces text put into a live region it already knew, and Compose leaves a node with no height out of its
+ * tree, so the empty region stays, 1dp high.
+ */
+@Composable
+internal fun BotOwnerNote(shown: Boolean) =
+    Text(if (shown) stringResource(R.string.chats_bot_owner_note) else "",
+        Modifier.testTag("bot-owner-note").semantics { liveRegion = LiveRegionMode.Polite }.fillMaxWidth()
+            .then(if (shown) Modifier.padding(horizontal = Grouped.margin + Grouped.inset, vertical = 8.dp) else Modifier.height(1.dp)),
+        style = IosText.footnote, color = LocalMuted.current)
 
 /** A row of a card: [gap] between its leading face and the rest, the trailing detail at the end. */
 @Composable

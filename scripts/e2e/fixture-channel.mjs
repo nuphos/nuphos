@@ -36,7 +36,7 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
       await call(sessionId, 'channel_read', read)
   }
   // E2E_SLOW keeps this turn busy, so the posts that follow wait for one notice.
-  if (text.includes('E2E_SLOW')) await new Promise((resolve) => setTimeout(resolve, 5_000))
+  if (text.includes('E2E_SLOW')) await new Promise((resolve) => setTimeout(resolve, 12_000))
   for (let tries = 0; tries < 5 && more(last); tries++) {
     const message = await call(sessionId, 'channel_read', { label: 'Read on', channelId })
 

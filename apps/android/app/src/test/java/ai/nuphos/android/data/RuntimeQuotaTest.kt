@@ -26,8 +26,16 @@ class RuntimeQuotaTest {
     private fun exhausted(used: Double) = RuntimeQuota.Window(label = "5-hour", usedPercent = used).isExhausted
 
     @Test fun usedUpOnlyAtHundredLikeDesktop() {
-        assertFalse("99.5% used still has a little left", exhausted(99.5))
+        assertFalse("95% used is red, not spent", exhausted(95.0))
+        assertFalse("99.9% used still has a little left", exhausted(99.9))
         assertTrue("100% used is the limit", exhausted(100.0))
+    }
+
+    @Test fun warnsFromEightyAndDangerFromNinetyFive() {
+        assertEquals(
+            listOf(UsageLevel.Ok, UsageLevel.Warning, UsageLevel.Warning, UsageLevel.Danger, UsageLevel.Danger, UsageLevel.Danger),
+            listOf(79.9, 80.0, 94.9, 95.0, 99.9, 100.0).map(UsageLevel::of),
+        )
     }
 
     private fun window(label: String, used: Double) = buildJsonObject { put("label", label); put("usedPercent", used) }
@@ -44,6 +52,30 @@ class RuntimeQuotaTest {
 
     @Test fun aWindowPastHundredDoesNotHideTheOthers() {
         assertEquals(listOf("Weekly", "5-hour"), decode(window("Weekly", 120.0), window("5-hour", 30.0))?.windows?.map { it.label })
+    }
+
+    private fun family(provider: String, vararg windows: RuntimeQuota.Window) =
+        RuntimeQuota("rt", true, windows = windows.toList(), provider = provider).tightestFamily
+
+    /** #8195: the names are the backend's own, read out of its window labels as Desktop does. */
+    @Test fun antigravityNamesTheFamilyOfItsTightestWindow() {
+        assertEquals("Claude & GPT", family("antigravity", RuntimeQuota.Window("Gemini · 5-hour", 4.0), RuntimeQuota.Window("Claude & GPT · Weekly", 100.0)))
+        assertEquals("Gemini", family("antigravity", RuntimeQuota.Window("Gemini · 5-hour", 38.0), RuntimeQuota.Window("Claude & GPT · Weekly", 12.0)))
+        assertEquals("Gemini Argon", family("antigravity", RuntimeQuota.Window("Gemini Argon · Weekly", 50.0)))
+        assertNull("no family in the label", family("antigravity", RuntimeQuota.Window("Weekly", 50.0)))
+        assertNull(family("antigravity"))
+    }
+
+    @Test fun noOtherRuntimeNamesAFamily() {
+        assertNull(family("claude-code", RuntimeQuota.Window("Weekly · Opus", 60.0)))
+        assertNull(family("opencode", RuntimeQuota.Window("Free credit", 60.0)))
+        assertNull("an older backend names no provider", RuntimeQuota("rt", true, windows = listOf(RuntimeQuota.Window("Gemini · Weekly", 60.0))).tightestFamily)
+    }
+
+    @Test fun theProviderIsReadFromTheAnswer() {
+        val quota = JsonObject(mapOf("runtimeId" to JsonPrimitive("rt"), "provider" to JsonPrimitive("antigravity"), "available" to JsonPrimitive(true),
+            "windows" to JsonArray(listOf(window("Claude & GPT · 5-hour", 100.0)))))
+        assertEquals("Claude & GPT", decodeRuntimeQuotas(JsonObject(mapOf("quotas" to JsonArray(listOf(quota)))))["rt"]?.tightestFamily)
     }
 
     @Test fun negativeOrNonFiniteUsageIsDropped() {

@@ -79,12 +79,19 @@ Authorization: Bearer <your Nuphos token>
 
 ## 你的 AI 工具能做什么
 
+你通过登录授权的应用会以你的身份运行。它能代你回答问题、批准操作，也能启动执行前无需询问的任务。
+
+- 它启动的新任务默认为[完全访问](/zh-Hans/security/auto-mode)（除非另行指定），运行命令前不会询问。在你的 Bot 下启动的任务，则沿用该 Bot 的权限模式。
+- 它能回答任务提出的问题，包括破坏性或高风险更改的[审批](/zh-Hans/use/approvals)。
+
+改用 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)连接的客户端不会代你回答问题或审批操作。
+
 你的 AI 工具通过 Nuphos 所做的一切，都是以你的身份进行：
 
 - 它只看得到你所属的团队，以及你能打开的任务。
 - 它只会使用你获准使用的[连接器](/zh-Hans/connectors/overview)，无法访问任何你在应用中访问不到的内容。
 - 新任务可以使用你所有的连接器，但[Resend](/zh-Hans/connectors/resend) 除外；它会发送邮件，在你启用之前都是关闭的。
-- 破坏性或高风险的云端更改仍会等待你的[审批](/zh-Hans/use/approvals)，而且任务的[权限模式](/zh-Hans/security/auto-mode)会应用到每个命令，与在应用中相同。
+- 使用 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)启动的新任务，一开始也不会启用你的电脑和自定义 MCP 服务器。任务需要时，请在任务中启用。
 
 属于 Bot 的令牌则会改以该 Bot 的身份运行，而且只限于该 Bot 所在的团队。
 
@@ -96,7 +103,7 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的团队与它们的 `team_id`。请先调用这个工具。 |
 | `nuphos_list_runtimes` | 列出你在某个团队中可以用来启动任务的[运行环境](/zh-Hans/runtimes/overview)，以及每个运行环境目前是否可用。 |
-| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
+| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。Bot 的代理令牌只能回答偏好类问题。 |
 | `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。`from_index` 会返回部分历史记录。 |
 | `nuphos_events` | 以流式返回目前运行中的回合：在某个 `cursor` 之后的文字、推理与工具调用。 |
 | `nuphos_files` | 列出任务发布的文件，例如截图、录屏与日志，并附上短期有效的下载链接。 |
@@ -146,15 +153,21 @@ Authorization: Bearer <your Nuphos token>
 
     选择 **浏览器登录** 后会显示这个 **重定向 URL** 和复制按钮，任何成员也都能从连接器的详细信息中复制它。有些服务器只接受列表中的重定向 URL 登录；如果你的服务器如此，请将它添加到允许列表。
 
-    有些服务商只接受自己批准过的登录客户端。这时登录会报告服务器未将 Nuphos
+    有些服务商只接受自己批准过的登录客户端。如果服务器支持 Client ID Metadata Document，Nuphos 会自动用它表明身份（自行部署时，该服务器必须能访问后端的公开 HTTPS 地址）；否则登录会报告服务器未将 Nuphos
     注册为登录客户端：请让服务器管理员允许上述 **重定向 URL**、改用服务商提供的 Client ID，或使用 **静态请求头** 搭配 API token。
   </Step>
   <Step title="保存">
-    点击 **保存**。
+    点击 **保存**。选择 **浏览器登录** 时，同一个对话框随后会提供 **登录**，让你立即确认服务器可以使用；
+    点击 **稍后** 可跳过。如果登录被拒绝，对话框会尽可能说明原因。如果问题出在 Client ID、密钥或权限范围，或服务器不提供浏览器登录，点击
+    **编辑服务器** 可回到刚保存的服务器表单；其他情况可以点击 **重试**。
+
+
+    选择 **静态请求头** 时，对话框随后会从 Nuphos 检查连接。此时服务器已保存，你可以直接关闭，不必等待。
+    检查通过时对话框会自动关闭；失败时会说明原因，你可以点击 **编辑服务器** 或 **保持原样**。
   </Step>
 </Steps>
 
-当你看到 **已保存 MCP server** 时，就表示成功了。已保存的请求头值与 Client secret 会保持隐藏；编辑 server 时留白即可保留原值。切换既有 server 的 **验证方式** 时，切换至 **浏览器登录** 会移除已保存的请求头，切换至 **静态请求头** 会移除所有成员的登录状态。
+当你看到 **已保存 MCP server**，或浏览器登录的 **登录 \<server\>** 步骤时，就表示成功了。更改浏览器登录 server 的 URL 或 Client ID 会让所有成员退出该 server 的登录，保存前对话框会发出警告。已保存的请求头值与 Client secret 会保持隐藏；编辑 server 时留白即可保留原值。切换既有 server 的 **验证方式** 时，切换至 **浏览器登录** 会移除已保存的请求头，切换至 **静态请求头** 会移除所有成员的登录状态。
 
 自定义 MCP server 支持远程 Streamable HTTP，并提供 **静态请求头** 与 **浏览器登录** 两种验证方式（不支持 stdio）：
 

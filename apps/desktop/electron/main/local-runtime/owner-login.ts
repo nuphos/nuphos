@@ -11,13 +11,6 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-import {
-  DSH_PROFILE_PATCH,
-  dshLoginMethod,
-  dshProfileMethod,
-  setDefaultProvider,
-} from '../../../../runtime/image/dsh-auth.mjs'
-
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -33,6 +26,16 @@ export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
   'cursor',
   'codebuddy',
   'minimax',
+]
+
+/**
+ * The agents that can run on the sign-in the computer's own CLI has: those linked here, and the two
+ * whose homes link theirs on their own. Any other may say it is signed in without one, as OpenCode does.
+ */
+export const OWN_SIGN_IN_PROVIDERS: readonly LocalAgentProvider[] = [
+  'claude-code',
+  'codex',
+  ...OWNER_LOGIN_PROVIDERS,
 ]
 
 /** The login files an agent's CLI writes: its LOGIN_FILE, and MiniMax's token file beside its state. */
@@ -51,7 +54,7 @@ export function ownerLoginFiles(provider: LocalAgentProvider): string[] {
  * this home (or is the terminal's own write through the link) and never overwrites theirs.
  * A link whose file is gone is dropped. A login file already here is never replaced, and a home
  * signed out from Nuphos stays unlinked. Where Windows allows no file link, the agent runs
- * signed out. DSH's profile then takes the route of the linked login.
+ * signed out.
  */
 export function linkOwnerLogin(
   provider: LocalAgentProvider,
@@ -79,32 +82,6 @@ export function linkOwnerLogin(
     } catch {
       // The agent still runs, signed out or with its own login.
     }
-  }
-  if (provider === 'dsh') routeOwnerDsh(home)
-}
-
-/**
- * DSH takes its route from the `acp` profile, never from the login, and starts on the DeepSeek
- * API-key route: a linked OpenCode Go or account login would fail every prompt. Points the
- * profile at the linked login's route as a sign-in from Nuphos does. A home's own login keeps
- * its profile, and so does a profile Nuphos did not write.
- */
-function routeOwnerDsh(home: string): void {
-  try {
-    const dshHome = path.join(home, '.dsh')
-    const login = path.join(dshHome, '.credentials.yaml')
-
-    if (!lstatSync(login, { throwIfNoEntry: false })?.isSymbolicLink()) return
-    const method = dshLoginMethod(readFileSync(login, 'utf8'))
-    const profile = path.join(dshHome, DSH_PROFILE_PATCH)
-    const patch = statSync(profile, { throwIfNoEntry: false })
-      ? readFileSync(profile, 'utf8')
-      : undefined
-    const current = dshProfileMethod(patch)
-
-    if (method && current && method !== current) setDefaultProvider(dshHome, method)
-  } catch {
-    // The agent still runs, on the route it had.
   }
 }
 

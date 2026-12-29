@@ -104,10 +104,16 @@ const compactionUpdate = (sessionUpdate, fields) =>
   [`sessionUpdate: "${sessionUpdate}"`, 'toolCallId: compactionStep', 'kind: "other"', ...fields]
     .concat('_meta: { contextCompaction: true },')
     .join(',\n                                            ')
+// Claude Code first tries to summarize only the older messages. With too few to
+// split it reports "too_few_groups" at once, having done nothing, and carries on
+// or starts a full compaction. Wait briefly for that report and show no step.
+const skipEmptyCompaction = `pendingNext ??= session.query.next().then((result) => ({ kind: "message", result }));
+                                    const reported = await Promise.race([pendingNext, new Promise((resolve) => setTimeout(resolve, 500))]);
+                                    if (reported?.result.value?.compact_error === "too_few_groups") break;`
 const compactionBanners = [
   [
     '                                if (message.status === "compacting") {\n                                    compactionInProgress = true;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            sessionUpdate: "agent_message_chunk",\n                                            content: { type: "text", text: "Compacting..." },',
-    `                                if (message.status === "compacting" && !compactionInProgress) {\n                                    compactionInProgress = \`compaction-\${message.uuid}\`;\n                                    const compactionStep = compactionInProgress;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            ${compactionUpdate('tool_call', ['title: "Context compacting"', 'status: "in_progress"'])}`,
+    `                                if (message.status === "compacting" && !compactionInProgress) {\n                                    ${skipEmptyCompaction}\n                                    compactionInProgress = \`compaction-\${message.uuid}\`;\n                                    const compactionStep = compactionInProgress;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            ${compactionUpdate('tool_call', ['title: "Context compacting"', 'status: "in_progress"'])}`,
   ],
   [
     '                                    compactionInProgress = false;\n                                    await sendUpdate({\n                                        sessionId: message.session_id,\n                                        update: {\n                                            sessionUpdate: "agent_message_chunk",\n                                            content: { type: "text", text: "\\n\\nCompacting completed." },',
@@ -122,6 +128,14 @@ for (const [banner, step] of compactionBanners) {
   if (patched.split(banner).length !== 2) throw new Error('Expected one Claude compaction banner.')
   patched = patched.replace(banner, step)
 }
+// The forced cancel can fire while the loop is handling a message, such as during
+// the wait above. An abort that already happened never reaches a new listener.
+const abortWait = 'const raced = await Promise.race([nextMessage, abortRace]);'
+if (patched.split(abortWait).length !== 2) throw new Error('Expected one Claude abort wait.')
+patched = patched.replace(
+  abortWait,
+  'const raced = cancelController.signal.aborted ? "abort" : await Promise.race([nextMessage, abortRace]);',
+)
 // `result.modelUsage` is a running total that Claude Code restores from the
 // transcript when it resumes a session, but the adapter starts every session
 // with an empty reading, so the first turn after a resume was charged the whole

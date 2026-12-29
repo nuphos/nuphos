@@ -1,14 +1,14 @@
 {
   "name": "k8s-gui",
   "private": true,
-  "version": "0.181.4",
+  "version": "0.185.0",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
     "build": "tsc -b --noEmit && vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --experimental-test-module-mocks --test \"electron/**/*.test.ts\" \"src/**/*.test.ts\" \"local-runtime/*.test.mjs\"",
+    "test": "node --experimental-strip-types --experimental-test-module-mocks --import ../../scripts/test-tmpdir.mjs --test \"electron/**/*.test.ts\" \"src/**/*.test.ts\" \"local-runtime/*.test.mjs\"",
     "electron:build": "vite build && electron-builder",
     "electron:start": "electron .",
     "release": "vite build && electron-builder --publish always",

@@ -14,7 +14,7 @@ test('Claude new/load/resume isolate SDK and settings env while retaining runtim
   )
   const instrumented = new URL(`./nuphos-home-smoke-${process.pid}.js`, target)
   const source = readFileSync(target, 'utf8')
-  const anchor = '        const q = query({'
+  const anchor = 'q = query({ prompt: input,'
   assert.equal(source.split(anchor).length, 2)
   writeFileSync(
     instrumented,

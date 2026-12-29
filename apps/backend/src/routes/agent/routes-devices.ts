@@ -7,12 +7,7 @@ import {
   decodeAuditCursor,
   listDeviceExecAudit,
 } from '@/lib/agent/devices/audit'
-import {
-  deviceAccessDeps,
-  deviceOwner,
-  requireDeviceAccess,
-  revokeBoxStreams,
-} from '@/lib/agent/devices/box-access'
+import { deviceAccessDeps, deviceOwner, requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { deleteBox } from '@/lib/agent/devices/box-delete'
 import {
   boxBackendUrl,
@@ -35,6 +30,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { forgetDeviceShares } from '@/lib/agent/devices/local-share-revoke'
 import { isDevicePresent } from '@/lib/agent/devices/presence'
+import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
 import {
   deleteAgentDevice,
   getAgentDevice,
@@ -47,6 +43,7 @@ import { boxDesktops, ownComputer } from '@/lib/claude-code-preview/session-desk
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { agent } from './router'
 import { createDeviceAgentRoutes } from './routes-device-agents'
@@ -92,7 +89,7 @@ export type AgentDeviceRouteDependencies = {
   access: DeviceAccessDeps
   setTeamUse: typeof setTeamUse
   teamMembers: (teamId: string) => Promise<{ id: string; role: string }[]>
-  revokeStreams: (devices: AgentDevice[], actorIds: string[]) => Promise<void>
+  revokeStreams: (devices: AgentDevice[], actorIds: string[], teamId?: string) => Promise<void>
   readMetrics: typeof readBoxMetrics
   upsertAgentDevice: (userId: string, device: AgentDeviceRegistration) => Promise<void>
   getAgentDevice: (userId: string, deviceId: string) => Promise<AgentDevice | null>
@@ -120,7 +117,7 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
   access: deviceAccessDeps,
   setTeamUse,
   teamMembers: (teamId) => getTeamMembers(teamId),
-  revokeStreams: revokeBoxStreams,
+  revokeStreams: revokeComputerUse,
   readMetrics: (userId, deviceId, demand) => readBoxMetrics(userId, deviceId, demand),
   upsertAgentDevice,
   getAgentDevice,
@@ -157,14 +154,14 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
 }
 
 export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = defaultDependencies) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
-  routes.route('/', createAgentDeviceBoxRoutes(deps))
-  routes.route('/', createDeviceAgentRoutes())
-  routes.route('/', createDeviceSignInRoutes(deps))
+  routes.include(createAgentDeviceBoxRoutes(deps))
+  routes.include(createDeviceAgentRoutes())
+  routes.include(createDeviceSignInRoutes(deps))
 
   // A computer registers itself; a Box's row is written only by the Box routes.
-  routes.put('/devices', zv('json', deviceRegistrationSchema), async (c) => {
+  routes.handle('agent.devices.put', zv('json', deviceRegistrationSchema), async (c) => {
     const registration = c.req.valid('json')
 
     if ((await deps.getAgentDevice(c.get('userId'), registration.deviceId))?.box)
@@ -176,11 +173,12 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
 
   // One-time token for `nuphos agent --join`: the machine that uses it becomes
   // this user's device, as if they had signed in there.
-  routes.post('/devices/join-tokens', zv('json', joinTokenSchema), async (c) => {
+  routes.handle('agent.devices.joinTokens.create', zv('json', joinTokenSchema), async (c) => {
     const { label, expiresInSec } = c.req.valid('json')
     const { token, expiresAt } = await deps.issueJoinToken(c.get('userId'), {
       ...(label ? { label } : {}),
       expiresInSec,
+      signedInAt: c.get('signedInAt'),
     })
 
     // Where the joining machine dials: this deployment's public URL.
@@ -191,8 +189,8 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
   })
 
   // Revokes the credential a join token gave this device and drops its tunnel.
-  routes.delete(
-    '/devices/:deviceId/credential',
+  routes.handle(
+    'agent.devices.credential.delete',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
     async (c) => {
       const { deviceId } = c.req.valid('param')
@@ -212,8 +210,8 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
     },
   )
 
-  routes.get(
-    '/devices/:deviceId/audit',
+  routes.handle(
+    'agent.devices.audit.list',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
     zv('query', auditQuerySchema),
     async (c) => {
@@ -271,7 +269,7 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
     },
   )
 
-  return routes
+  return routes.mount()
 }
 
 agent.route('/', createAgentDeviceRoutes())

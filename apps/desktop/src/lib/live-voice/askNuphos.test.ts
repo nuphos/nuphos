@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 
+import {
+  formatAgentHttpError,
+  formatAgentLocalError,
+  formatAgentSseError,
+} from '../../../electron/agent/stream-errors.ts'
+
 import { SPOKEN_CHARS, createAskNuphos, spoken } from './askNuphos.ts'
 
 import type { AgentInputRequest } from '../../api/agent-types.ts'
@@ -178,6 +184,97 @@ test('a turn that stops, fails or never starts answers with an error', async () 
   failing.bridge.ask([ASK])
   await settle()
   assert.deepEqual(failing.responses[0]?.response, { error: 'Runtime is offline' })
+})
+
+// What an error says, and what the voice model is told of it. All values are invented.
+const TOLD = [
+  [
+    'cannot read /Users/jane.doe/plan.txt for jane.doe@example.com, token=made-up-value',
+    'cannot read [redacted_path] for [redacted_email], token=[redacted]',
+  ],
+  ['The cluster did not answer in 30 seconds', 'The cluster did not answer in 30 seconds'],
+]
+/** The whole response the call hands to the voice model. */
+const failed = (id: string, error: string): FunctionResponse => ({
+  id,
+  name: 'ask_nuphos',
+  response: { error },
+  scheduling: 'WHEN_IDLE',
+})
+
+test('a failed turn tells the reason without the path, email or key in it', async () => {
+  for (const [raw, told] of TOLD) {
+    const { agent, responses, bridge } = setup()
+
+    bridge.ask([ASK, { ...ASK, id: 'f2' }])
+    agent.push({ type: 'error', error: raw })
+    agent.sse({ type: 'error', errorText: raw }, 's2')
+    agent.push({ type: 'end' }, 's2')
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told), failed('f2', told)])
+  }
+})
+
+test('a turn that never starts tells the reason without the path, email or key in it', async () => {
+  for (const [raw, told] of TOLD) {
+    const { agent, responses, bridge } = setup()
+
+    agent.startError = new Error(raw, { cause: new Error(raw) })
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told)])
+  }
+})
+
+test('a turn that never starts for no given reason says only that it failed', async () => {
+  const context = { phase: 'request', streamId: 's1', sessionId: 'conv-1' }
+
+  for (const raw of ['', formatAgentLocalError('', context)]) {
+    const { agent, responses, bridge } = setup()
+
+    agent.startError = new Error(raw)
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [failed('f1', 'The request failed.')])
+  }
+})
+
+test('a failed turn tells the reason without the diagnostics after it', async () => {
+  const context = { phase: 'sse_error_frame', streamId: 's1', sessionId: 'conv-1' }
+  const details = { attempt: 'made-up-detail' }
+  const reason = 'The model is overloaded.\nTry again in a minute.'
+  const cases = [
+    [
+      formatAgentSseError(
+        { errorText: reason, requestId: 'req-1', upstreamStatus: 529, details },
+        context,
+      ),
+      `Agent stream failed.\n${reason}`,
+    ],
+    [
+      formatAgentSseError({ errorText: reason, upstreamStatus: 529 }, context),
+      `Agent stream failed.\n${reason}`,
+    ],
+    [
+      formatAgentHttpError(
+        { status: 503, statusText: '', message: reason, requestId: 'req-1', details },
+        context,
+      ),
+      `Agent chat request failed (HTTP 503).\n${reason}`,
+    ],
+    [formatAgentLocalError('Runtime is offline', context), 'Runtime is offline'],
+    [formatAgentLocalError('', context), 'The request failed.'],
+    ['The flag context=staging is unknown', 'The flag context=staging is unknown'],
+  ]
+
+  for (const [raw, told] of cases) {
+    const { agent, responses, bridge } = setup()
+
+    bridge.ask([ASK])
+    agent.push({ type: 'error', error: raw })
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told)])
+  }
 })
 
 test('a busy conversation queues the request and says so', async () => {

@@ -11,6 +11,7 @@ import './agent/routes-conversation-title'
 import './agent/routes-message-reactions'
 import './agent/routes-conversation-move'
 import './agent/routes-conversations-avatar'
+import './agent/routes-conversations-pinned-boards'
 import './agent/routes-bots-make'
 import './agent/routes-bot-faces'
 import './agent/routes-bot-guest-chats'
@@ -34,11 +35,11 @@ import { createDeviceAccessAuditRoutes } from './agent/routes-devices-access-aud
 import { createDeviceShareRoutes } from './agent/routes-devices-share'
 import { sessionConfigRoutes } from './agent/routes-session-config'
 
-agent.route('/', conversationParticipantsRoutes)
-agent.route('/', sessionConfigRoutes)
+agent.route('/', conversationParticipantsRoutes.mount())
+agent.route('/', sessionConfigRoutes.mount())
 agent.route('/', createDeviceShareRoutes())
 agent.route('/', createDeviceAccessAuditRoutes())
-agent.route('/', channelRoutes)
+agent.route('/', channelRoutes.mount())
 
 export { chatSurfaceMessage } from './agent/chat-surface'
 export { launchQueuedChatTurn } from './agent/session-queue-turn'

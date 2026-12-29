@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { t } from '../../../i18n'
 import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from '../../../views/settings/runtimePresentation'
 
-import { creditLeftPercent, creditUsedUp, formatCredit } from './creditNotice'
+import { creditLeftPercent, creditTone, formatCredit } from './creditNotice'
 
 import type { FreeCredit } from './creditNotice'
 
@@ -13,7 +13,7 @@ import type { FreeCredit } from './creditNotice'
  */
 export function CreditMeter({ credit }: { credit: FreeCredit }) {
   const left = creditLeftPercent(credit)
-  const tone = creditUsedUp(credit) ? 'exhausted' : 'warning'
+  const tone = creditTone(credit)
   const amount = t('{amount} left', { amount: formatCredit(credit.remainingUsd) })
 
   return (

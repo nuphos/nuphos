@@ -134,6 +134,21 @@ test('a window with 20% or less left turns orange and a used-up one red', async 
   }
 })
 
+test('a nearly used-up window is red but keeps its figure and shows no reset in the chip', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageBar, { quota: quota(96), chip: true }),
+  )
+
+  try {
+    const cell = [...container.querySelectorAll('span')].find((span) => span.textContent === '4%')
+
+    assert.match(cell?.className ?? '', /\btext-error\b/u)
+    assert.doesNotMatch(container.textContent ?? '', /2h 1m/u)
+  } finally {
+    await unmount()
+  }
+})
+
 test('a runtime with no 5-hour or weekly window shows its one window under its own name', async () => {
   const { container, unmount } = await render(
     createElement(RuntimeUsageRows, { quota: windows(['period', 'Monthly', 45]) }),

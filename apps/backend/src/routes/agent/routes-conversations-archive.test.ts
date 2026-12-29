@@ -44,6 +44,7 @@ useArchiveCleanup({
   },
 })
 useAgentDb({
+  getConversationBySessionId: async () => null,
   getReadableConversation: async (sessionId, _user, team) =>
     team === teamId
       ? { sessionId, userId: owner, teamId, participantIds, ...(kind ? { kind } : {}) }

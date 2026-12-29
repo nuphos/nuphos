@@ -22,22 +22,29 @@ const CLOSED_BY_DEFAULT = new Set(['30-christmas-napoleon'])
 /** Adds the built-in faces that are not stored yet; faces an admin changed are left alone. */
 export async function seedBotFaces(): Promise<void> {
   const dir = new URL('./bot-faces/', import.meta.url)
+  const files = (await readdir(dir)).filter((file) => file.endsWith('.svg'))
 
-  for (const file of await readdir(dir)) {
-    if (!file.endsWith('.svg')) continue
-    const name = file.slice(0, -4)
+  await botFaces().bulkWrite(
+    await Promise.all(
+      files.map(async (file) => {
+        const name = file.slice(0, -4)
 
-    await botFaces().updateOne(
-      { _id: name },
-      {
-        $setOnInsert: {
-          svg: await readFile(new URL(file, dir), 'utf8'),
-          defaultAvailableToAllTeams: !CLOSED_BY_DEFAULT.has(name),
-        },
-      },
-      { upsert: true },
-    )
-  }
+        return {
+          updateOne: {
+            filter: { _id: name },
+            update: {
+              $setOnInsert: {
+                svg: await readFile(new URL(file, dir), 'utf8'),
+                defaultAvailableToAllTeams: !CLOSED_BY_DEFAULT.has(name),
+              },
+            },
+            upsert: true,
+          },
+        }
+      }),
+    ),
+    { ordered: false },
+  )
 }
 
 /** The names of the faces this team can see and pick, in catalog order. */
@@ -109,3 +116,9 @@ export async function setTeamFaces(teamId: string, names: string[]): Promise<boo
 
   return result.matchedCount > 0
 }
+
+export const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
+export const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
+  error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
+  available_faces: await pickableFaces(teamId),
+})

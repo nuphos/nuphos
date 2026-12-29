@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { outOfUsageUntilReset, refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
+import { cutUnsealed, sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
@@ -18,7 +19,13 @@ import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import { keepUndelivered, LOST_TURN, runtimeRestarted, requeuedAfter } from './undelivered-send'
+import {
+  keepUndelivered,
+  keptForArchived,
+  LOST_TURN,
+  runtimeRestarted,
+  requeuedAfter,
+} from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -103,7 +110,7 @@ export async function runTurn(
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
     taken = pending
-    if (pending.length === 0) return
+    if (pending.length === 0 || (await keptForArchived(data, pending))) return
     // A teammate's answer runs as that teammate, never together with anyone else's messages.
     const { answerer, pending: mine } = await teammateTurn(data, target, pending)
 
@@ -169,11 +176,13 @@ export async function runTurn(
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
-        const requeued = first && { ...first, offlineSince }
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
         taken = []
-        await requeueTurnQueue(data.userId, data.targetSessionId, rest, requeued, usage)
+        await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
+          usage,
+          offlineSince,
+        })
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
           for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
@@ -255,14 +264,14 @@ export async function reportUndelivered(
     try {
       const sender = await getConversationBySessionId(senderId)
 
-      // The same owner and team the delivery was authorized for; an archived one is restored.
+      // The same owner and team the delivery was authorized for. An archived one is restored, unless a person archived it.
       if (
         sender?.userId !== data.userId ||
         !sender.teamId ||
         (data.teamId && sender.teamId !== data.teamId)
       )
         continue
-      const excerpt = message.renderedText.slice(0, 200)
+      const excerpt = sealedFor(data.targetSessionId, cutUnsealed(message.renderedText, 200))
       const notice = `Your message to thread ${data.targetSessionId} ${reason} It began: "${excerpt}". Check that thread before resending anything, since work may be partly done. If its agent is unavailable, move it to a running agent (update_task runtimeId) first.`
       // Not awaited: this turn still holds its own target, and the sender may be busy.
       const { run } = await startConversationTurn(

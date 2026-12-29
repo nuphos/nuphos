@@ -19,8 +19,10 @@ import {
   ATTR_USER_AGENT_ORIGINAL,
 } from '@opentelemetry/semantic-conventions'
 
+import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer, cleanAttrs } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
+import { tracePath, traceQuery } from '@/otel/url'
 
 import type { MiddlewareHandler } from 'hono'
 
@@ -48,34 +50,6 @@ function safeUrl(raw: string): URL | null {
   }
 }
 
-// Query params that carry credentials (e.g. the webhook receiver accepts
-// ?secret= for senders that can't set custom headers, OAuth-style callers use
-// access_token / client_secret, signed URLs carry signature). Redact their
-// VALUES before the query string lands in a span attribute — traces are far
-// more durable and widely readable than the request itself. Substring match on
-// the param NAME, biased toward over-redaction: hiding a benign value from a
-// trace costs nothing, leaking a credential is unrecoverable.
-const SENSITIVE_QUERY_PARAM_PATTERN = /secret|token|key|passw|pwd|credential|signature|auth/i
-
-function redactedQuery(url: URL | null): string | undefined {
-  if (!url?.search) return undefined
-  const params = new URLSearchParams(url.search)
-  let redacted = false
-
-  // Snapshot the key list before mutating: the loop writes back into the same
-  // URLSearchParams, and a live iterator over a collection being edited is not
-  // a contract worth leaning on in a leak-prevention path.
-  // eslint-disable-next-line unicorn/no-useless-spread -- the spread is the snapshot, not decoration
-  for (const name of [...params.keys()]) {
-    if (SENSITIVE_QUERY_PARAM_PATTERN.test(name)) {
-      params.set(name, '***')
-      redacted = true
-    }
-  }
-
-  return redacted ? params.toString() : url.search.slice(1)
-}
-
 // Tracing + metrics middleware. Mount it *after* trimTrailingSlash + requestId
 // but *before* logger / cors so the span covers the whole request lifecycle.
 export const otelHono = (): MiddlewareHandler => {
@@ -95,15 +69,16 @@ export const otelHono = (): MiddlewareHandler => {
     // We don't know the route pattern until Hono has matched — start with the
     // raw path and rename later. This is the recommended pattern for low-
     // cardinality `http.route` attributes.
-    const initialName = `${method} ${url?.pathname ?? c.req.path}`
+    const path = url ? tracePath(url) : c.req.path
+    const initialName = `${method} ${path}`
     const span = tracer.startSpan(
       initialName,
       {
         kind: SpanKind.SERVER,
         attributes: cleanAttrs({
           [ATTR_HTTP_REQUEST_METHOD]: method,
-          [ATTR_URL_PATH]: url?.pathname ?? c.req.path,
-          [ATTR_URL_QUERY]: redactedQuery(url),
+          [ATTR_URL_PATH]: path,
+          [ATTR_URL_QUERY]: url ? traceQuery(url) : undefined,
           [ATTR_URL_SCHEME]: url?.protocol?.replace(':', '') ?? undefined,
           [ATTR_USER_AGENT_ORIGINAL]: userAgent,
           [ATTR_NETWORK_PROTOCOL_VERSION]: '1.1',
@@ -139,11 +114,10 @@ export const otelHono = (): MiddlewareHandler => {
         // when an upstream middleware bubbles. We tag the span and rethrow so
         // errorHandler still serializes the response.
         caughtError = true
-        span.recordException(err as Error)
-        span.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: err instanceof Error ? err.message : String(err),
-        })
+        const safe = errorForOtel(err)
+
+        span.recordException(safe)
+        span.setStatus({ code: SpanStatusCode.ERROR, message: safe.message })
         throw err
       } finally {
         const durationMs = performance.now() - start

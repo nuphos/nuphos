@@ -67,4 +67,26 @@ describe('desktopCallbackPage', () => {
 
     expect(JSON.parse(lit.replaceAll('\\u003c', '<'))).toBe(link)
   })
+
+  test('a link carrying an error says sign-in did not finish, and why', () => {
+    const html = desktopCallbackPage('nuphos://personal-credential?error=invalid_client')
+
+    expect(html).toContain('Sign-in didn&rsquo;t finish')
+    expect(html).toContain('The provider refused the Client ID or secret.')
+    expect(html).not.toContain('Returning to Nuphos')
+  })
+
+  test('only a spec-shaped error code is repeated on the page', () => {
+    const page = (error: string) =>
+      desktopCallbackPage(
+        `nuphos://personal-credential?${new URLSearchParams({ error }).toString()}`,
+      )
+    const note = (html: string) => /<p class="sub">(.*?)<\/p>/s.exec(html)?.[1]
+
+    expect(note(page('temporarily_unavailable'))).toStartWith(
+      'The error was temporarily_unavailable. ',
+    )
+    expect(note(page('<img src=x onerror=alert(1)>'))).toStartWith('Return to Nuphos')
+    expect(note(page('constructor'))).toStartWith('The error was constructor. ')
+  })
 })

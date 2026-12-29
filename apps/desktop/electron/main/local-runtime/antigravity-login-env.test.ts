@@ -36,7 +36,8 @@ test('the Antigravity sign-in and the host check look for the token in the same 
 
   t.after(() => {
     process.chdir(cwd)
-    rmSync(directory, { recursive: true, force: true })
+    // Windows can refuse to delete agy.exe for a moment after it exits.
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   const dump = path.join(directory, 'seen.jsonl')
   const executable = fakeAgy(directory, dump)

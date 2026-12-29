@@ -120,6 +120,38 @@ test("a computer's sealed chunks are stored whole, and a key dressed as one is n
   expect(stored).not.toContain(key)
 })
 
+test('a secret known only by its field name is redacted in a stored tool input', async () => {
+  const secret = 'MadeUpValue0123456789abcdefghijklmnopqrs'
+  const token = 'AnotherMadeUpValue0123456789abcdefghijkl'
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [
+            { type: 'tool-exec', toolCallId: 't1', input: { SecretAccessKey: secret } },
+            {
+              type: 'dynamic-tool',
+              toolCallId: 't2',
+              input: { Credentials: [{ SessionToken: token }] },
+            },
+          ],
+        },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).not.toContain(secret)
+  expect(stored).not.toContain(token)
+})
+
 test('a long conversation syncs in linear time', async () => {
   // Counts reads of the stored runtime parts instead of timing the sync: the
   // same sync took anywhere from 0.4s to 1.6s on CI runners.
@@ -157,4 +189,52 @@ test('a long conversation syncs in linear time', async () => {
   // Rebuilding the tool-result map per message read every stored part again for each message.
   expect(reads1000).toBeGreaterThan(0)
   expect(await readsToSync(2000)).toBe(reads1000)
+})
+
+test('the text a message carries about itself is masked as it is stored', async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const metadata = {
+    version: 1,
+    source: 'nuphos',
+    sentAt: '2026-01-01T00:00:00.000Z',
+    sender: { type: 'user', id: 'u1', displayName: `Sender ${key}` },
+    replyTo: { authorName: 'Someone', text: `quoted ${key}` },
+  }
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ok' }], metadata }],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+
+  expect(writes[0]!.updateOne.update.$set).toMatchObject({
+    metadata: {
+      sender: { id: 'u1', displayName: 'Sender [REDACTED:github-token]' },
+      replyTo: { text: 'quoted [REDACTED:github-token]' },
+    },
+  })
+})
+
+test('a key shape is redacted when only a property name carries it', async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        { id: 'm1', role: 'assistant', parts: [{ type: 'tool-x', input: { [key]: 'ok' } }] },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).not.toContain(key)
+  expect(stored).toContain('[REDACTED:github-token]')
 })

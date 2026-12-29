@@ -1,6 +1,7 @@
 // What the controller reports about its agents: to the backend over the tunnel, and to the app.
 import { LOCAL_AGENT_PROVIDERS, probeFailure } from './agent-cli.ts'
 import { userDir } from './controller-types.ts'
+import { OWN_SIGN_IN_PROVIDERS } from './owner-login.ts'
 import { connectionOf } from './tunnel-streams.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -65,12 +66,19 @@ export function agentStatesOf(
     const error = context.superseded
       ? 'Another Nuphos app on this computer took over the local runtime.'
       : agent.error
+    const adopted = context.listed(provider)
+    const adoptable =
+      !adopted &&
+      OWN_SIGN_IN_PROVIDERS.includes(provider) &&
+      agent.cli?.installed === true &&
+      agent.cli.loggedIn === true
 
     return [
       provider,
       {
         available: context.available(provider),
-        adopted: context.listed(provider),
+        adopted,
+        ...(adoptable ? { adoptable } : {}),
         online: context.online && agent.runtime !== null,
         ...(error ? { error } : {}),
         cli: agent.cli,

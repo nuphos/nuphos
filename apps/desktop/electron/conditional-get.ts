@@ -1,5 +1,8 @@
 // GET bodies the backend tagged with an ETag, so a poll that finds nothing new
-// costs a 304 instead of the whole list. Node's fetch has no HTTP cache.
+// costs a 304 instead of the whole list. Node's fetch has no HTTP cache. A body is stored as it
+// came: an end-to-end encrypted team's titles and names are opened each time it is read.
+
+import { holdsName } from './vault/envelope.ts'
 
 import type { SignedIn } from './account-request.ts'
 
@@ -7,6 +10,23 @@ type Stored = { readonly etag: string; readonly text: string }
 
 /** One GET in flight: where its body is stored, and the body it revalidates. */
 export type ConditionalGet = { readonly key: string; readonly stored?: Stored }
+
+// Set by vault/conversation.ts, whose own requests are read here, so it cannot be imported.
+let openNames: (<T>(teamId: string, value: T) => Promise<T>) | undefined
+
+export const openNamesWith = (open: typeof openNames) => {
+  openNames = open
+}
+
+const TEAM = /(?:^\/teams\/|[?&]teamId=)([^/?&]+)/
+
+/** A body parsed, with its titles and names opened when `route` says whose team they are. */
+async function parsed<T>(text: string, route: string): Promise<T> {
+  const value = JSON.parse(text) as T
+  const team = holdsName(text) ? TEAM.exec(route)?.[1] : undefined
+
+  return team && openNames ? openNames(decodeURIComponent(team), value) : value
+}
 
 const NO_STORE = /(?:^|,)\s*no-store\s*(?:,|$)/i
 const MAX_CHARS = 8_000_000
@@ -63,7 +83,8 @@ export function beginGet(
 export function notModified(
   get: ConditionalGet | undefined,
   res: Response,
-): { value: unknown } | null {
+  route: string,
+): { value: Promise<unknown> } | null {
   if (res.status !== 304 || !get?.stored) return null
   const etag = res.headers.get('etag')
 
@@ -73,15 +94,20 @@ export function notModified(
     return null
   }
 
-  return { value: JSON.parse(get.stored.text) }
+  return { value: parsed(get.stored.text, route) }
 }
 
 /** Parses a 2xx body; a GET's is stored when it carries an ETag and allows storing. */
-export async function readJson<T>(get: ConditionalGet | undefined, res: Response): Promise<T> {
-  if (!get) return (await res.json()) as T
+export async function readJson<T>(
+  get: ConditionalGet | undefined,
+  res: Response,
+  route: string,
+): Promise<T> {
   const text = await res.text()
+
+  if (!get) return parsed(text, route)
   const etag = res.headers.get('etag')
-  const value = JSON.parse(text) as T
+  const value = await parsed<T>(text, route)
 
   const storable = !NO_STORE.test(res.headers.get('cache-control') ?? '')
 

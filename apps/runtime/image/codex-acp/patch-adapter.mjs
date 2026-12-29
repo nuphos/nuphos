@@ -158,13 +158,15 @@ export function patchAdapter(source, helper, runtime) {
   // App Server warns in chat once per process when a batch of its own
   // diagnostic logs fails to reach SQLite. The turn is unaffected and the advice
   // (/feedback, codex doctor) does not apply in Nuphos, so keep it out of chat.
+  // It also warns when its WebSocket fails and it carries on over HTTPS. As
+  // message text that line reads as the reply of a turn that says nothing else.
   const warning = '  createWarningEvent(event) {\n'
   if (withDeath.split(warning).length !== 2)
     throw new Error('Expected one Codex warning event handler')
   const quiet = withDeath.replace(
     warning,
     warning +
-      '    if (event.message.startsWith("Codex couldn\'t save diagnostic logs")) return null;\n',
+      "    if (/^(Codex couldn't save diagnostic logs|Falling back from WebSockets )/.test(event.message)) return null;\n",
   )
   // Windows stderr is in the system code page; see stderr-tail.mjs.
   const stderrTail =
@@ -208,8 +210,16 @@ export function patchAdapter(source, helper, runtime) {
       '  activeImageGenerationItems = ',
       '  openWebSearches = /* @__PURE__ */ new Set();\n  activeImageGenerationItems = ',
     )
+  // See nuphosRefuseConfiguredServers.
+  const servers = '    if (mcpServers.length === 0) {\n      return configWithWorkspaceRoots;\n'
+  if (searching.split(servers).length !== 2)
+    throw new Error('Expected one Codex session MCP server list')
+  const reserved = searching.replace(
+    servers,
+    '    await nuphosRefuseConfiguredServers(this.codexClient, projectPath);\n' + servers,
+  )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(searching)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(reserved)))
   const stderrTailModule = readFileSync(
     new URL('./stderr-tail.mjs', import.meta.url),
     'utf8',

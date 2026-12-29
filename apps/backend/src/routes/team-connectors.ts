@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 
 import { visibleBindings } from '@/lib/byos/access'
 import { syncZeaburProviderBindings } from '@/lib/byos/account'
+import { zeaburProvidersFor } from '@/lib/byos/zeabur-provider-view'
 import { connectorSharing } from '@/lib/byos/connector-sharing'
 import { getDiscordConnection } from '@/lib/discord/connection'
 import { getLarkBindingForTeam, publicLarkInstallationView } from '@/lib/lark/installations'
@@ -50,7 +51,6 @@ import { uptimeKumaInstancesView } from '@/routes/uptime-kuma-instances'
 import { publicView as vantaIntegrationView } from '@/routes/vanta-integrations'
 import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
 import { volcengineAccountsView } from '@/routes/volcengine-accounts'
-import { publicView as zeaburProviderView } from '@/routes/zeabur-providers'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -226,7 +226,7 @@ router.handle('teams.connectors.list', async (c) => {
       visibleBindings(doc?.tailscaleClients, userId),
       tailscaleClientView,
     ),
-    zeabur: zeaburBindings.flatMap(zeaburProviderView),
+    zeabur: zeaburProvidersFor(zeaburBindings, userId),
     github: connectorViews(
       'github',
       visibleBindings(doc?.githubInstallations, userId),

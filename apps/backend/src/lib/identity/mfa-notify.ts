@@ -12,6 +12,8 @@ export const NOT_YOU = {
   off: `${SIGN_OUT} Then turn two-factor authentication on again, and ${SECURE}.`,
   // Everything is signed out already.
   reset: `Not you? Sign in, turn two-factor authentication on again, and ${SECURE}. Then tell support.`,
+  // Turning it off also removes every passkey.
+  passkey: `${SIGN_OUT} Then turn two-factor authentication off and on again, which removes every passkey and replaces your recovery codes, and ${SECURE}.`,
   recoveryCode: `${SIGN_OUT} Then choose New recovery codes under Two-factor authentication, and ${SECURE}.`,
 }
 

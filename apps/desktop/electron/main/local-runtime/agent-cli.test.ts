@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { parseOmpModels } from './agent-cli-omp.ts'
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
 import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
@@ -564,4 +565,74 @@ test('a .cmd in a directory with spaces still answers its probe', async (t) => {
   writeFileSync(cli, script, { mode: 0o700 })
 
   assert.match(await run(cli, ['--version'], process.env), /^2\.1\.0$/mu)
+})
+
+test(
+  'an Oh My Pi CLI too old for the settings Nuphos passes asks for an update instead of starting',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-omp-version-'))
+    const file = path.join(dir, 'omp')
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const probe = (version: string) => {
+      writeFileSync(
+        file,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo omp/${version}; else echo '{"models":[]}'; fi\n`,
+        { mode: 0o700 },
+      )
+
+      return probeAgentCli('omp', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
+    }
+
+    assert.deepEqual(await probe('17.4.2'), {
+      installed: false,
+      version: '17.4.2',
+      error:
+        'Oh My Pi 17.4.2 is too old to run here. Update Oh My Pi to 18.0.0 or newer, then try again.',
+    })
+    assert.equal((await probe('18.0.0')).installed, true)
+    assert.equal((await probe('19.8.15')).installed, true)
+  },
+)
+
+test(
+  'Oh My Pi is signed in when its own agent directory lists a model, whatever Pi points at',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-omp-probe-'))
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const node = `'${process.execPath.replaceAll("'", "'\\''")}'`
+    const home = path.join(dir, 'omp-home')
+    const own = JSON.stringify(path.join(home, '.omp', 'agent'))
+    const source = `#!/bin/sh
+exec ${node} - "$@" <<'NUPHOS_TEST_JS'
+const args = process.argv.slice(2).join(' ');
+if (args === '--version') console.log('omp/19.8.11');
+else if (args === 'models --json')
+  console.log(JSON.stringify({ models: process.env.PI_CODING_AGENT_DIR === ${own} ? [{ provider: 'deepseek', id: 'deepseek-chat' }] : [] }));
+else process.exit(2);
+NUPHOS_TEST_JS
+`
+
+    writeFileSync(path.join(dir, 'omp'), source, { mode: 0o700 })
+    const status = await probeAgentCli(
+      'omp',
+      { PATH: dir, HOME: dir, PI_CODING_AGENT_DIR: path.join(dir, '.pi', 'agent') },
+      home,
+    )
+
+    assert.equal(status.installed && status.loggedIn, true)
+    assert.equal(status.version, '19.8.11')
+  },
+)
+
+test('an Oh My Pi that lists no model is signed out, and output it cannot read is unknown', () => {
+  assert.deepEqual(parseOmpModels('{"models":[]}\n'), { loggedIn: false })
+  assert.deepEqual(
+    parseOmpModels('warning: something\n{"models":[{"provider":"anthropic","id":"x"}]}'),
+    { loggedIn: true },
+  )
+  assert.deepEqual(parseOmpModels('error: database is locked'), { loggedIn: null })
 })

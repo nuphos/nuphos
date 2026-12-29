@@ -118,6 +118,7 @@ export type ZeaburIdentityBinding = {
 
 export type ZeaburProviderBinding = {
   id: ObjectId
+  access?: BindingAccess
   encryptedToken: {
     v: 1
     alg: 'A256GCM'
@@ -134,8 +135,7 @@ export type ZeaburProviderBinding = {
 export type VantaIntegrationBinding = {
   id: ObjectId
   label: string
-  /** Display name of the Vanta organization, discovered on bind when the
-   *  account-info endpoint is reachable; null otherwise. */
+  /** Vanta organization name, discovered on bind when account-info answers. */
   orgDisplayName: string | null
   /**
    * How this binding authenticates against Vanta: the team pasted a "Manage
