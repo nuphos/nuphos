@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import ai.nuphos.android.model.CredentialDraft
 import ai.nuphos.android.vault.TeamKeys
 
@@ -564,12 +565,14 @@ class AgentStore(
                 chats.flatMap { it.await() } to botPage.await()
             }
             if (!current()) return
+            val kept = keptChats(team, rows)
+            if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
             if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
-            channels = holdBehind(team, rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
+            channels = holdBehind(team, kept, rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
                 .distinctBy { it.sessionId }.map(::withLocalRead)).sortedByDescending { it.lastActiveAt }
             BotFaces.learn(channels)
             channelsLoaded = true
@@ -595,10 +598,11 @@ class AgentStore(
     /**
      * A chat the device keeps, which is behind the messages its new row previews, is read first, and the
      * list shows the row as before until that read ends: tapped at once, the chat has what its preview
-     * shows (#8665, as iOS). One read at a time per chat; a read that fails or takes [PREVIEW_HOLD_MS]
-     * holds nothing back.
+     * shows (#8665, as iOS). A row is compared with what the device holds, not with the last list, so a
+     * read that failed or never ran is made by the next list read. One read at a time per chat; a read
+     * that fails or takes [PREVIEW_HOLD_MS] holds nothing back.
      */
-    private fun holdBehind(team: Team, rows: List<AgentConversation>): List<AgentConversation> {
+    private fun holdBehind(team: Team, kept: LaunchChats.Login?, rows: List<AgentConversation>): List<AgentConversation> {
         val shown = channels.associateBy { it.sessionId }
         heldRows.clear()
         return rows.map { row ->
@@ -606,12 +610,13 @@ class AgentStore(
             val before = shown[id]
             val running = catchUps[id]
             val open = channelSessions[team.id to id]
+            val holds = if (open != null) open.messageCount else kept?.messageCount(id)
             // On screen it reads itself, and a row without a count says nothing of what it previews.
             if (open?.onScreen == true || running?.overdue == true ||
-                row.messageCount == 0 || open?.messageCount == row.messageCount) return@map row
+                row.messageCount == 0 || holds == row.messageCount) return@map row
             val chat = open?.takeIf { it.messageCount != null }
                 ?: running?.chat
-                ?: if (open == null && before != null && before.messageCount != row.messageCount) keptChat(team, row) else null
+                ?: if (open == null && kept != null && holds != null) keptChat(team, row, kept) else null
             if (chat == null) return@map row
             heldRows[id] = row
             if (running == null) catchUp(row, chat)
@@ -619,13 +624,21 @@ class AgentStore(
         }
     }
 
-    /** A chat only the device's cache keeps, to read ahead of opening it; null when it keeps none. */
-    private fun keptChat(team: Team, row: AgentConversation): ChannelSession? {
-        // Catching up writes the kept copy, and a team whose chats are not kept, as an encrypted one's, has none to write.
-        if (!launchChats.keeps(token, team.id)) return null
-        val kept = launchChats.Login(token, team.id).takeIf { it.has(row.sessionId) } ?: return null
-        return ChannelSession(team.id, row.sessionId, row.displayTitle, ChannelSession.Api(token, team.id, row.sessionId), kept, openKept = false)
+    /**
+     * The team's chats in the device's cache, null when it keeps none: catching up writes the kept copy, and
+     * a team whose chats are not kept, as an encrypted one's, has none to write. The copies not counted yet
+     * are decoded here, off the main thread.
+     */
+    private suspend fun keptChats(team: Team, rows: List<AgentConversation>): LaunchChats.Login? {
+        val closed = rows.map { it.sessionId }.filter { (team.id to it) !in channelSessions }
+        return withContext(Dispatchers.IO) {
+            if (launchChats.keeps(token, team.id)) launchChats.Login(token, team.id).also { closed.forEach { id -> it.messageCount(id) } } else null
+        }
     }
+
+    /** A chat only the device's cache keeps, to read ahead of opening it. */
+    private fun keptChat(team: Team, row: AgentConversation, kept: LaunchChats.Login) =
+        ChannelSession(team.id, row.sessionId, row.displayTitle, ChannelSession.Api(token, team.id, row.sessionId), kept, openKept = false)
 
     private fun catchUp(row: AgentConversation, chat: ChannelSession) {
         val id = row.sessionId

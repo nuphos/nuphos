@@ -44,6 +44,24 @@ class LaunchChatsTest {
         assertNull(chats.agents("token-b", "chat-1"))
     }
 
+    /** The chat list asks at every read of it, so a file is decoded once until it is written again. */
+    @Test fun countsTheMessagesOfAKeptChatOnce() {
+        fun counted(messages: Int) = detail("m-1").copy(messageCount = messages)
+        assertNull(chats.messageCount("token-a", "ses_1"))
+        chats.keep("token-a", "team", "ses_1", counted(4))
+        assertEquals(4, chats.messageCount("token-a", "ses_1"))
+
+        val file = folder.root.walk().single { it.name.endsWith("ses_1.json") }
+        val written = file.lastModified()
+        file.writeText("x".repeat(file.length().toInt())); file.setLastModified(written)
+        assertEquals("the file was decoded again", 4, chats.messageCount("token-a", "ses_1"))
+
+        chats.keep("token-a", "team", "ses_1", counted(15))
+        assertEquals(15, chats.messageCount("token-a", "ses_1"))
+        chats.forget("token-a")
+        assertNull(chats.messageCount("token-a", "ses_1"))
+    }
+
     /** A Bot that was working when the chat was kept is not working because the app opened again. */
     @Test fun aKeptChatForgetsWhetherItsAgentsWereWorking() {
         val serializer = ListSerializer(ChannelAgent.serializer())

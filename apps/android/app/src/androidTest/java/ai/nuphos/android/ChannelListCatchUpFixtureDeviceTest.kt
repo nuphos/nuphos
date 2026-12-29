@@ -42,6 +42,7 @@ class ChannelListCatchUpFixtureDeviceTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val token = "synthetic-list-catch-up"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Fixture A")
+    private val other = Team("bbbbbbbbbbbbbbbbbbbbbbbb", "Fixture B")
 
     /** A chat on the server; its newest message is "<id> post <posts>", sent at 09:<minute>. */
     private class Chat(@Volatile var posts: Int, @Volatile var minute: Int) {
@@ -109,7 +110,7 @@ class ChannelListCatchUpFixtureDeviceTest {
             savedAccess = access().value
             AiAccess.activate(token); AiAccess.grant(token)
             store = AgentStore(token, context)
-            store.acceptMemberships(listOf(team), team.id)
+            store.acceptMemberships(listOf(team, other), team.id)
         }
     }
 
@@ -154,6 +155,8 @@ class ChannelListCatchUpFixtureDeviceTest {
         main { scope.launch { store.channelSession(id)!!.refresh(force = true); done.countDown() } }
         assertTrue("$id was not read", done.await(10, TimeUnit.SECONDS))
     }
+    /** The copy on the device, looked at without opening the chat: a chat opened in this launch is read as such. */
+    private fun kept(id: String) = chats.detail(token, id)?.messageCount
     private fun chat(id: String, posts: Int, minute: Int) = Chat(posts, minute).also { server[id] = it }
     private fun Chat.receives(at: Int) { posts++; minute = at }
     /** The rule: the moment the list previews a post, the chat opened then has it. */
@@ -193,6 +196,37 @@ class ChannelListCatchUpFixtureDeviceTest {
         a.fails = false; a.receives(at = 11)
         list()
         showsTogether("chat-a", "chat-a post 3")
+    }
+
+    /** The chat is only on the device then, and the row is already shown, so the next list has to read it. */
+    @Test fun aKeptChatWhoseReadFailedIsReadByTheNextList() {
+        val a = chat("chat-a", 1, 1)
+        chats.keep(token, team.id, "chat-a", Http.json.decodeFromString(AgentConversationDetail.serializer(), detail("chat-a", 1)))
+        list()
+        a.fails = true; a.receives(at = 10)
+        list()
+        until("the preview after a failed read") { preview("chat-a") == "chat-a post 2" }
+        assertEquals("The failed read changed the kept copy", 1, kept("chat-a"))
+        a.fails = false
+        list()
+        until("the read after the failed one") { kept("chat-a") == 2 }
+        assertEquals("chat-a post 2", main { newest("chat-a") })
+    }
+
+    /** Switching drops the opened chats and the list, so only the kept copy says the chat is behind. */
+    @Test fun aChatThatChangedWhileInAnotherWorkspaceIsReadOnTheWayBack() {
+        val a = chat("chat-a", 1, 1)
+        list(); visit("chat-a")
+        main { store.select(other) }
+        list()
+        a.receives(at = 10)
+        main { store.select(team) }
+        list()
+        assertEquals("chat-a post 2", main { preview("chat-a") })
+        until("the read after switching back") { kept("chat-a") == 2 }
+        assertEquals("chat-a post 2", main { newest("chat-a") })
+        repeat(3) { list() }
+        assertEquals("One for the visit, one for the change", 2, a.reads.get())
     }
 
     /** The first read never ends here, and the list goes on without it, also for what comes next. */
