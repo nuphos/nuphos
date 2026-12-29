@@ -374,11 +374,13 @@ final class InboxUITests: XCTestCase {
         own["inputRequests"] = [ask(deploy), ask(plan)]
         try openBotChat(listing: [own])
         XCTAssertEqual(app.buttons.matching(identifier: "Other…").count, 1, "Other… on the plan, or missing")
+        let composerMics = mics.count
         shot("7-bot-chat")
 
         app.buttons["Other…"].firstMatch.tap()
         XCTAssertTrue(app.textFields["Your answer"].waitForExistence(timeout: 5),
                       "Other… does not ask for the answer in the card")
+        XCTAssertEqual(mics.count, composerMics, "The card has a microphone beside the composer's")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Replying to")).firstMatch.exists,
                        "The chat's composer quotes the question")
         shot("8-bot-chat-other-typed")
@@ -506,6 +508,7 @@ final class InboxUITests: XCTestCase {
         let masked = field.waitForExistence(timeout: 10)
         shot("18-inbox-secret")
         XCTAssertTrue(masked, "No masked input for the secret in the Inbox")
+        XCTAssertEqual(mics.count, 0, "A secret has a microphone")
         XCTAssertFalse(app.staticTexts["Answer it in Release ops."].exists, "The secret is still sent to the task to be answered")
 
         field.tap()
@@ -932,6 +935,338 @@ final class InboxUITests: XCTestCase {
         let body = try answerBody(session: "agent-ops", request: "q-two")
         let answers = try XCTUnwrap(body["questions"] as? [[String: Any]])
         XCTAssertEqual(answers.map { $0["text"] as? String }, ["ap-south", "Next Monday"])
+    }
+
+    // MARK: - Voice input
+
+    private var words: XCUIElement { app.textFields["Your answer"].firstMatch }
+    private var mics: XCUIElementQuery { app.buttons.matching(identifier: "Voice input") }
+    private var finish: XCUIElement { app.buttons["Finish voice input"] }
+    private var sendTake: XCUIElement { app.buttons["Send voice input"] }
+
+    /// How the backend answers the check before recording, and then the recording.
+    private func voice(access: [String: Any] = ["status": 204], says reply: [String: Any]) {
+        let route = "/teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions"
+        responses["GET \(route)/access"] = access
+        responses["POST \(route)"] = reply
+    }
+
+    private func said(_ text: String, after delay: Int = 0) -> [String: Any] {
+        ["status": 200, "delayMs": delay, "body": ["text": text, "language": "english"]]
+    }
+
+    /// The Inbox with `rows`, on a question, its microphone prompt answered with the first of `prompt`.
+    private func openForVoice(_ rows: [[String: Any]], _ question: String, prompt: [String] = ["Allow"], extra: [String] = [],
+                              env: [String: String] = [:]) throws {
+        try listQuestions(rows)
+        answerMicrophonePrompt(of: XCUIApplication(), with: prompt)
+        app = launch(page: "inbox", extra: extra, env: env)
+        XCTAssertTrue(listed(question).waitForExistence(timeout: 15), "The Inbox did not load")
+        openQuestion(question)
+    }
+
+    private func expectWords(_ text: String, in field: XCUIElement? = nil, _ message: String) {
+        let holds = expectation(for: NSPredicate(format: "exists == true AND value == %@", text), evaluatedWith: field ?? words)
+        XCTAssertEqual(XCTWaiter.wait(for: [holds], timeout: 10), .completed, message)
+    }
+
+    private func answersSent() -> Int {
+        ((try? String(contentsOf: sent, encoding: .utf8)) ?? "").replacingOccurrences(of: "\\/", with: "/")
+            .components(separatedBy: "/answer\"").count - 1
+    }
+
+    /// Both take a full tap, and the keyboard covers neither.
+    private func expectReachable(_ elements: [XCUIElement]) {
+        let keyboard = app.keyboards.firstMatch
+        for element in elements {
+            XCTAssertTrue(element.isHittable, "\(element.label) cannot be tapped")
+            XCTAssertGreaterThanOrEqual(min(element.frame.width, element.frame.height), 43.5, "\(element.label) is too small to tap")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(element.frame), "\(element.label) is off the screen")
+            if keyboard.exists { XCTAssertLessThanOrEqual(element.frame.maxY, keyboard.frame.minY, "\(element.label) is under the keyboard") }
+        }
+    }
+
+    /// #8633: "Other…" has the composer's microphone. What was said joins what was typed, to be
+    /// edited; ■ never sends it.
+    func testDictatesAnAnswerWithOther() throws {
+        voice(says: said("the freeze ends"))
+        try openForVoice([deploy, staging], "Roll out 1.4 to production?")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Wait until")
+        let mic = mics.firstMatch, send = app.buttons["Send answer"].firstMatch
+        XCTAssertTrue(mic.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        expectReachable([mic, send])
+        shot("voice-1-idle")
+
+        startRecording(app, mic: mic, stop: finish)
+        expectReachable([app.buttons["Cancel voice input"], finish, sendTake])
+        shot("voice-2-recording")
+        finish.tap()
+
+        expectWords("Wait until the freeze ends", "What was said did not join what was typed")
+        shot("voice-3-transcribed")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(answersSent(), 0, "The transcription was sent by itself")
+
+        words.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        words.typeText(" today")
+        expectWords("Wait until the freeze ends today", "The transcription cannot be edited")
+        send.tap()
+        XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Wait until the freeze ends today")
+    }
+
+    /// ↑ sends what was typed and said as soon as it is transcribed, as in the composer.
+    func testSendsADictatedAnswer() throws {
+        voice(says: said("the freeze ends"))
+        try openForVoice([deploy, staging], "Roll out 1.4 to production?")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Wait until")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        XCTAssertEqual(answersSent(), 0, "The take was sent while it was recorded")
+        sendTake.tap()
+        XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Wait until the freeze ends")
+        XCTAssertEqual(answersSent(), 1, "The answer was sent more than once")
+    }
+
+    /// ↑ sends only words that arrive: a failed, silent or cancelled take leaves the question open and
+    /// what was typed in its box.
+    func testArrowSendsNothingWithoutATranscription() throws {
+        voice(says: ["status": 503, "body": ["error": ["code": "transcription_failed", "message": "The recording couldn't be transcribed."]]])
+        try openForVoice([deploy], "Roll out 1.4 to production?")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        words.typeText("Wait")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        sendTake.tap()
+        let alert = app.alerts["Voice input failed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "A failed take says nothing")
+        alert.buttons["OK"].tap()
+        expectWords("Wait", "A failed take changed what was typed")
+        XCTAssertEqual(answersSent(), 0, "A failed take was sent")
+
+        voice(says: said(""))
+        try listQuestions([deploy])
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        sendTake.tap()
+        XCTAssertTrue(sendTake.waitForNonExistence(timeout: 10), "A silent take does not end")
+        Thread.sleep(forTimeInterval: 2)
+        expectWords("Wait", "A silent take changed what was typed")
+        XCTAssertEqual(answersSent(), 0, "A silent take was sent")
+
+        voice(says: said("for QA", after: 3000))
+        try listQuestions([deploy])
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        sendTake.tap()
+        app.buttons["Cancel voice input"].tap()
+        Thread.sleep(forTimeInterval: 4)
+        expectWords("Wait", "A take cancelled after ↑ changed what was typed")
+        XCTAssertEqual(answersSent(), 0, "A take cancelled after ↑ was sent")
+
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        sendTake.tap()
+        XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Wait for QA")
+        XCTAssertEqual(answersSent(), 1, "The answer was sent more than once")
+    }
+
+    /// The largest text leaves the microphone and Send beside the words, above the keyboard.
+    func testDictationFitsTheLargestText() throws {
+        voice(says: said("the freeze ends"))
+        try openForVoice([deploy], "Roll out 1.4 to production?",
+                         extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Wait")
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        expectReachable([mics.firstMatch, app.buttons["Send answer"].firstMatch])
+        shot("voice-large-1-idle")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        expectReachable([app.buttons["Cancel voice input"], finish, sendTake])
+        shot("voice-large-2-recording")
+    }
+
+    /// Only the answer in words is dictated: a dismissal's reason, and words about a credential, are typed.
+    func testOnlyOtherIsDictatedInTheInbox() throws {
+        let key = InboxUITests.row("agent-staging", "Check the staging cluster", [
+            "id": "q-key", "category": "credential", "question": "Which key should the deploy use?",
+            "options": ["The current one", "A new one"], "askedAt": "2026-11-03T09:20:00Z", "status": "open"])
+        try openForVoice([deploy, key], "Which key should the deploy use?")
+        XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 10))
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        XCTAssertEqual(mics.count, 0, "Words about a credential have a microphone")
+
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Dismiss"].waitForExistence(timeout: 10))
+        app.buttons["Dismiss"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["Reason (optional)"].waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
+        XCTAssertEqual(mics.count, 0, "A dismissal's reason has a microphone")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        XCTAssertEqual(mics.count, 1, "Other… has no microphone of its own")
+    }
+
+    /// Without a subscription the microphone opens the plans before it records, as in a chat.
+    func testDictationWithoutASubscriptionOpensThePlans() throws {
+        voice(access: ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]],
+              says: said("never recorded"))
+        try openForVoice([deploy], "Roll out 1.4 to production?", env: ["NUPHOS_PREVIEW_STORE": "{}"])
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        words.typeText("Wait")
+        mics.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["paywall-title"].waitForExistence(timeout: 10), "The microphone did not open the plans")
+        XCTAssertFalse(finish.exists, "Voice input started recording")
+        shot("voice-paywall")
+        app.buttons["paywall-close"].tap()
+        expectWords("Wait", "The plans lost what was typed")
+    }
+
+    /// A take that fails says so and keeps the words; the next one, and ✕, work as in a chat.
+    func testAFailedDictationKeepsTheWords() throws {
+        voice(says: ["status": 503, "body": ["error": ["code": "transcription_failed", "message": "The recording couldn't be transcribed."]]])
+        try openForVoice([deploy], "Roll out 1.4 to production?")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        words.typeText("Wait")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        finish.tap()
+        let alert = app.alerts["Voice input failed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "A failed take says nothing")
+        alert.buttons["OK"].tap()
+        expectWords("Wait", "A failed take lost what was typed")
+
+        voice(says: said("for QA"))
+        try listQuestions([deploy])
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        app.buttons["Cancel voice input"].tap()
+        expectWords("Wait", "A cancelled take changed what was typed")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        finish.tap()
+        expectWords("Wait for QA", "The microphone does not work again after a failed take")
+        XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
+    }
+
+    /// Without microphone access the app says where to allow it, as in a chat.
+    func testDictationWithoutMicrophoneAccessSaysSo() throws {
+        voice(says: said("never recorded"))
+        try openForVoice([deploy], "Roll out 1.4 to production?", prompt: ["Don’t Allow", "Don't Allow"])
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        mics.firstMatch.tap()
+        let alert = app.alerts["Voice input failed"]
+        // Touching the app lets the monitor answer the prompt.
+        for _ in 0..<5 where !alert.waitForExistence(timeout: 3) { app.swipeUp() }
+        XCTAssertTrue(alert.staticTexts["Allow microphone access for Nuphos in Settings to use voice input."].exists, "The alert does not say why")
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "The text box is gone")
+    }
+
+    /// A form's questions each dictate their own words, one at a time; closing a take's box ends it.
+    func testDictatesIntoTheQuestionItWasStartedIn() throws {
+        voice(says: said("next Monday", after: 1500))
+        let rollout = InboxUITests.row(
+            "agent-ops", "Release ops",
+            ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
+             "questions": [
+                ["question": "Which region goes first?", "options": ["us-east", "eu-west"]],
+                ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
+             ],
+             "askedAt": "2026-11-03T09:40:00Z", "status": "open"])
+        try openForVoice([rollout], "How should the rollout go?")
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Other"))
+        XCTAssertTrue(other.firstMatch.waitForExistence(timeout: 10))
+        other.element(boundBy: 0).tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("ap-south")
+        other.element(boundBy: 1).tap()
+        let fields = app.textFields.matching(identifier: "Your answer")
+        XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
+        XCTAssertEqual(mics.count, 2, "Each box has its own microphone")
+
+        startRecording(app, mic: mics.element(boundBy: 1), stop: finish)
+        XCTAssertEqual(mics.count, 1, "The box being dictated still shows its microphone")
+        XCTAssertFalse(mics.firstMatch.isEnabled, "Two boxes can record at once")
+        shot("voice-form-recording")
+        finish.tap()
+        expectWords("next Monday", in: fields.element(boundBy: 1), "What was said is not in the box it was started in")
+        XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south", "What was said went to another question")
+        shot("voice-form-transcribed")
+
+        // Picking an option closes the first box while its words are on the way.
+        startRecording(app, mic: mics.element(boundBy: 0), stop: finish)
+        finish.tap()
+        app.buttons["eu-west"].firstMatch.tap()
+        XCTAssertTrue(finish.waitForNonExistence(timeout: 5), "The take goes on without its box")
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertEqual(words.value as? String, "next Monday", "What was said went to another question")
+        XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
+
+        app.buttons["question.send"].tap()
+        let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
+        XCTAssertEqual(answers.first?["choices"] as? [String], ["eu-west"])
+        XCTAssertEqual(answers.last?["text"] as? String, "next Monday")
+    }
+
+    /// In a form ↑ sends once no question is left, as Return does; until then its words only join the box.
+    func testArrowSendsAFormOnlyWhenNoQuestionIsLeft() throws {
+        voice(says: said("ap-south"))
+        let rollout = InboxUITests.row(
+            "agent-ops", "Release ops",
+            ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
+             "questions": [
+                ["question": "Which region goes first?", "options": ["us-east", "eu-west"]],
+                ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
+             ],
+             "askedAt": "2026-11-03T09:40:00Z", "status": "open"])
+        try openForVoice([rollout], "How should the rollout go?")
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Other"))
+        XCTAssertTrue(other.firstMatch.waitForExistence(timeout: 10))
+        other.element(boundBy: 0).tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        sendTake.tap()
+        expectWords("ap-south", "↑ did not put what was said in its box")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(answersSent(), 0, "↑ sent a form with a question left")
+
+        voice(says: said("next Monday"))
+        try listQuestions([rollout])
+        other.element(boundBy: 1).tap()
+        XCTAssertTrue(mics.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… has no microphone")
+        startRecording(app, mic: mics.element(boundBy: 1), stop: finish)
+        sendTake.tap()
+        let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
+        XCTAssertEqual(answers.map { $0["text"] as? String }, ["ap-south", "next Monday"])
+        XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
+    }
+
+    /// Words still on the way when another question opens reach neither question.
+    func testLeavingAQuestionEndsItsDictation() throws {
+        voice(says: said("for the wrong question", after: 3000))
+        try openForVoice([deploy, staging], "Roll out 1.4 to production?")
+        app.buttons["Other…"].firstMatch.tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        finish.tap()
+        openQuestion("Which node pool should the staging cluster use?")
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "No text box without options")
+        words.tap()
+        words.typeText("spot")
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertEqual(words.value as? String, "spot", "What was said went to another question")
+        XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
+
+        // Left while it records: the microphone is free for a take of its own afterwards.
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 5))
+        XCTAssertFalse(finish.exists, "The take followed to another question")
+        app.buttons["Other…"].firstMatch.tap()
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        app.buttons["Cancel voice input"].tap()
+        XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "Cancel did not end voice input")
     }
 
     /// Its row in the list; wide, it may already be open beside it.
