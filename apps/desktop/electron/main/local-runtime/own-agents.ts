@@ -209,28 +209,39 @@ export class OwnAgents {
     writeOwnAgents(userDir(this.deps.dataDir(), userId), this.listed, this.removed)
   }
 
+  /** Runs `work` with the agent stopped, then reads the computer's own CLI again, so the app can
+   *  offer its sign-in. After a failure this also starts the agent again, and the failure of `work`
+   *  is the one reported. */
+  private async stoppedThenRefresh<T>(provider: LocalAgentProvider, work: () => Promise<T>) {
+    const refresh = () => this.host.refresh(false, [provider])
+    const result = await this.host.whileStopped(provider, work).catch(async (error: unknown) => {
+      await refresh().catch(() => null)
+      throw error
+    })
+
+    await refresh()
+
+    return result
+  }
+
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
   private async remove(provider: LocalAgentProvider, userId: string) {
     const dir = userDir(this.deps.dataDir(), userId)
     const env = await this.deps.userEnv()
 
-    await this.host
-      .whileStopped(provider, async () => {
-        // First, and it can fail: then the agent is still listed with all its files.
-        await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
-        this.listed.delete(provider)
-        this.removed.add(provider)
-        this.save(userId)
-        // Async: a home can hold many files, and a sync delete would stall the tunnel.
-        await rm(path.join(dir, agentHomeName(provider)), { recursive: true, force: true })
-        await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
-        if (provider === 'claude-code') writeVaultRef(dir, null)
-        if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
-        deleteOwnerLogin(this.deps, provider, env)
-      })
-      // Read the computer's own CLI again, so the app can offer its sign-in; after a failure,
-      // this also starts the agent again.
-      .finally(() => this.host.refresh(false, [provider]))
+    await this.stoppedThenRefresh(provider, async () => {
+      // First, and it can fail: then the agent is still listed with all its files.
+      await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
+      this.listed.delete(provider)
+      this.removed.add(provider)
+      this.save(userId)
+      // Async: a home can hold many files, and a sync delete would stall the tunnel.
+      await rm(path.join(dir, agentHomeName(provider)), { recursive: true, force: true })
+      await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
+      if (provider === 'claude-code') writeVaultRef(dir, null)
+      if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
+      deleteOwnerLogin(this.deps, provider, env)
+    })
   }
 
   /** Signs the agent out but keeps it: its settings, sessions and workspace stay. */
@@ -239,16 +250,14 @@ export class OwnAgents {
     const home =
       prepareHomeFor(this.deps, provider, userId, env) ??
       userDir(this.deps.dataDir(), userId, agentHomeName(provider))
-    const left = await this.host
-      .whileStopped(provider, async () => {
-        // First, and it can fail: then nothing is signed out.
-        await deleteOwnKeychainEntry(provider, home)
-        deleteAgentCredentials(provider, home)
-        deleteOwnerLogin(this.deps, provider, env)
+    const left = await this.stoppedThenRefresh(provider, async () => {
+      // First, and it can fail: then nothing is signed out.
+      await deleteOwnKeychainEntry(provider, home)
+      deleteAgentCredentials(provider, home)
+      deleteOwnerLogin(this.deps, provider, env)
 
-        return credentialsLeft(provider, home, this.deps)
-      })
-      .finally(() => this.host.refresh(false, [provider]))
+      return credentialsLeft(provider, home, this.deps)
+    })
 
     if (left) throw left
   }

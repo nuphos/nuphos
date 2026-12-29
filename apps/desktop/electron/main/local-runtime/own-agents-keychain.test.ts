@@ -43,6 +43,7 @@ function setup(t: TestContext) {
   const dir = path.join(root, 'users', 'alice')
   const home = path.join(dir, 'claude-home')
   let refreshes = 0
+  let refreshError: Error | undefined
   const agents = new OwnAgents(
     {
       dataDir: () => root,
@@ -54,7 +55,7 @@ function setup(t: TestContext) {
       refresh: () => {
         refreshes += 1
 
-        return Promise.resolve()
+        return refreshError ? Promise.reject(refreshError) : Promise.resolve()
       },
       whileStopped: async <T>(_provider: unknown, work: () => Promise<T> | T) => work(),
       state: () => ({ agents: {} }),
@@ -67,6 +68,9 @@ function setup(t: TestContext) {
     home,
     own: claudeKeychainService({ CLAUDE_CONFIG_DIR: home }),
     refreshes: () => refreshes,
+    failRefresh: () => {
+      refreshError = new Error('refresh failed')
+    },
   }
 }
 
@@ -94,5 +98,17 @@ test('a failed Keychain delete changes nothing and starts the agent again', asyn
     assert.ok(existsSync(login), method)
     assert.deepEqual(readOwnAgents(dir), { agents: ['claude-code'], removed: [] }, method)
     assert.equal(refreshes(), index + 1, method)
+  }
+})
+
+test('a refresh that fails too does not replace the Keychain error', async (t) => {
+  const { agents, failRefresh } = setup(t)
+
+  failRefresh()
+  for (const method of ['reset', 'remove'] as const) {
+    exitCode = 1
+    await assert.rejects(agents.request(method, 'claude-code', 'alice'), /Keychain/u, method)
+    exitCode = 44
+    await assert.rejects(agents.request(method, 'claude-code', 'alice'), /refresh failed/u, method)
   }
 })
