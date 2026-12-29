@@ -74,6 +74,7 @@ async function apply(id: string) {
     save: claimed.save,
     bot: async (source, item) => {
       item.deliveredFiles = source.files.map((file) => file.path)
+      item.deliveredCount = source.files.length
       if (item.key === 'writer' && broken) throw new Error('offline')
       made.push(`${item.sessionId}: ${source.instructions}`)
 
@@ -162,6 +163,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot import cleanup on MongoDB', 
 
     expect(again.id).toBe(first.id)
     expect(again.manifest).toEqual(first.manifest)
+    expect(again.items[1]?.deliveredCount).toBe(1)
     await apply(first.id)
 
     // The failed Bot, whole, under the id it had; the applied Bot and chat stay as they are.
