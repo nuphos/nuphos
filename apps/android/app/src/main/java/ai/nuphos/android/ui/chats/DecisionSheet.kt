@@ -108,7 +108,7 @@ internal fun DecisionPage(
     val review = step == items.size
     val index = step.coerceAtMost(items.lastIndex)
     // The Inbox has no composer. Never dictate a credential or a dismissal reason.
-    val voice = if (inInbox && req.category != "credential") remember(q.id, step) { VoiceTurn() } else null
+    val voice = if (inInbox && req.category != "credential") remember(q.id, items, step) { VoiceTurn() } else null
     DisposableEffect(voice) { onDispose { voice?.cancel() } }
     val item = items[index]
     val entry = entries[index]
@@ -153,7 +153,7 @@ internal fun DecisionPage(
         Column(Modifier.fillMaxWidth().imePadding().testTag("decision-sheet")) {
             NuphosSheetHeader(title, onClose = onClose, closeContentDescription = stringResource(R.string.decision_close), actions = {
                 Box {
-                    NuphosIconButton(onClick = { voice?.cancel(); menu = true }, contentDescription = stringResource(R.string.decision_more)) {
+                    NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.decision_more)) {
                         Icon(Icons.Default.MoreHoriz, null, tint = it)
                     }
                     NuphosMenu(menu, { menu = false }) {
@@ -164,6 +164,7 @@ internal fun DecisionPage(
                         }
                         if (onDismiss != null) NuphosMenuItem(stringResource(R.string.chats_question_dismiss), {
                             menu = false
+                            voice?.cancel()
                             if (askReason) dismiss = true else onDismiss(null)
                         })
                     }

@@ -378,6 +378,30 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertMicrophones(1)
     }
 
+    @Test fun correctingAnOpenQuestionStopsItsRecording() {
+        val original = InputRequest("q-time", "preference", "When should we ship?")
+        val corrected = original.copy(question = "Who will handle the release?")
+        val request = androidx.compose.runtime.mutableStateOf(original)
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun pending() = listOf(AgentConversation("bot-release", title = "Release Lead",
+                isOwner = true, inputRequests = listOf(request.value)))
+            override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) { sent += requestId to answer.toString() }
+        })
+        screen {
+            LaunchedEffect(request.value) { inbox.refresh() }
+            InboxPage(inbox, rememberNavController(), allowed = { true })
+        }
+        compose.waitUntil(5_000) { shown(original.question) }
+        open(original)
+        record()
+        compose.runOnIdle { request.value = corrected }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("decision-title") and hasText(corrected.question)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("composer-voice-bar").assertDoesNotExist()
+        assertFalse("Still recording the old question", takes.single().recording)
+        answer().assertTextContains("")
+        assertTrue(sent.isEmpty())
+    }
+
     @Test fun leavingTheQuestionStopsRecording() {
         inbox(rollout, region)
         openOther(rollout)
