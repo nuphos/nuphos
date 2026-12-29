@@ -91,17 +91,23 @@ export async function runtimeRestarted(data: {
   if (back === 'gave up') return true
   // False means superseded or shutting down; only a session back on the air says anything.
   if (!back) return false
-  const { state, lastOutcome } = await session.client.getSessionExecutionState(
-    session.openabSessionId,
-  )
+  const { state, phase, providerState, lastOutcome } =
+    await session.client.getSessionExecutionState(session.openabSessionId)
 
   logEvent('info', 'agent.chat.lost_turn_checked', {
     session_id: data.targetSessionId,
     state,
+    phase,
     outcome: Boolean(lastOutcome),
   })
 
-  return (state === 'idle' || state === 'dormant' || state === 'interrupted') && !lastOutcome
+  // A restore brings the agent back without running its turn, yet counts as activity.
+  const restoring = phase === 'configuring' && providerState !== 'active'
+
+  return (
+    (restoring || state === 'idle' || state === 'dormant' || state === 'interrupted') &&
+    !lastOutcome
+  )
 }
 
 /** A person's turn in the app that its runtime's restart cut off: the conversation says so. */
