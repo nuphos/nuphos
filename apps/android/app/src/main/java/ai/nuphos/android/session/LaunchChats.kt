@@ -49,11 +49,13 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
     }
 
     /** Messages on their way to the server queue: the [texts] in order, the first sent as [id] while [after] was the last message in the chat from a person. */
-    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: String?)
+    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: String?, val teamId: String)
 
     /** Unlike a read, this is the only copy: neither the system nor a later chat clears it. */
-    fun waiting(token: String, sessionId: String): Waiting? = runCatching {
-        Http.json.decodeFromString(Waiting.serializer(), file(token, sessionId, waitingDir).readText()).takeIf { it.texts.isNotEmpty() }
+    fun waiting(token: String, sessionId: String): Waiting? = waitingIn(file(token, sessionId, waitingDir))
+
+    private fun waitingIn(file: File): Waiting? = runCatching {
+        Http.json.decodeFromString(Waiting.serializer(), file.readText()).takeIf { it.texts.isNotEmpty() }
     }.getOrNull()
 
     fun keepWaiting(token: String, sessionId: String, waiting: Waiting?) {
@@ -65,24 +67,25 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
 
     /** Every chat this login kept. */
     fun forget(token: String) = synchronized(LOCK) {
-        for (folder in listOf(dir, waitingDir)) delete(token, folder)
+        for (folder in listOf(dir, waitingDir)) files(token, folder).forEach { it.delete() }
     }
 
-    private fun delete(token: String, folder: File) {
+    private fun files(token: String, folder: File): List<File> {
         val prefix = prefix(token)
-        folder.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        return folder.listFiles()?.filter { it.name.startsWith(prefix) }.orEmpty()
     }
 
     /**
      * Chats are kept for these teams from now on. When one kept until now is not among them, this login's
-     * chats are forgotten and read again: a file does not name its team. Whether they were forgotten.
+     * chats are forgotten and read again: a kept read does not name its team. Whether they were forgotten.
+     * A waiting message is the only copy and names its team, so it goes only when that team is not among them.
      */
     fun settle(token: String, teams: Set<String>): Boolean = synchronized(LOCK) {
         val before = settled(token)
         if (before == teams) return false
         val gone = before == null || !teams.containsAll(before)
-        // Only the reads: a waiting message is the only copy.
-        if (gone) forget(token)
+        if (gone) files(token, dir).forEach { it.delete() }
+        files(token, waitingDir).filter { it.name.endsWith(SUFFIX) && waitingIn(it)?.teamId !in teams }.forEach { it.delete() }
         runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
         return gone
     }

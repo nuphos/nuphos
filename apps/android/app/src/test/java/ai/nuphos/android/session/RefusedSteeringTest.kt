@@ -7,6 +7,7 @@ import ai.nuphos.android.data.SseEvent
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
+import ai.nuphos.android.vault.TeamKeys
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -349,6 +350,19 @@ class RefusedSteeringTest {
         assertEquals("the text is kept", listOf("Also this"), again.queued)
         assertTrue(again.canTakeQueued(0))
         again.disposeForConsent()
+    }
+
+    @Test fun anEncryptedTeamsMessageIsNotWrittenToTheDevice() = runTest {
+        val chat = busyChat(Server(UNAVAILABLE, dropped))
+        assertTrue(chat.send("Also this")); settle()
+        assertNotNull(device.waiting("fixture-steer", "chat"))
+        TeamKeys.markEncrypted("team")
+        try {
+            assertTrue(chat.send("And that")); settle()
+            assertEquals(listOf("Also this", "And that"), chat.queued)
+            assertNull(device.waiting("fixture-steer", "chat"))
+            chat.disposeForConsent()
+        } finally { TeamKeys.identityReset() }
     }
 
     @Test fun signingOutForgetsTheMessage() = runTest {
