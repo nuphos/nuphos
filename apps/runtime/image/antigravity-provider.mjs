@@ -65,7 +65,6 @@ export function refuseSchedule(home) {
   }
   try {
     const hooks = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
-    if (JSON.stringify(hooks['nuphos-schedule']) === JSON.stringify(hook)) return
     writePrivate(
       join(dirname(file), answer),
       `${JSON.stringify({
@@ -74,6 +73,7 @@ export function refuseSchedule(home) {
           'Nuphos ends a turn that waits silently. To continue later, create a Nuphos Trigger or to-do, then end this turn.',
       })}\n`,
     )
+    if (JSON.stringify(hooks['nuphos-schedule']) === JSON.stringify(hook)) return
     writePrivate(file, `${JSON.stringify({ ...hooks, 'nuphos-schedule': hook }, null, 2)}\n`)
   } catch {
     // A file that is not plain JSON is not ours to rewrite; the agent still runs.

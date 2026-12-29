@@ -988,6 +988,11 @@ test('antigravity refuses only its schedule tool, and keeps other hooks', async 
     const answer = JSON.parse(stdout)
     assert.equal(answer.decision, 'deny')
     assert.match(answer.reason, /Nuphos Trigger/)
+
+    // With the hook already in place, a start still restores its answer.
+    fs.rmSync(join(config, 'nuphos-schedule.json'))
+    await call('session/new', session('Be Nuphos.'))
+    assert.ok(fs.existsSync(join(config, 'nuphos-schedule.json')))
   })
 })
 
