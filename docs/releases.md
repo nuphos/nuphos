@@ -98,12 +98,13 @@ managed independently.
 uploads it to TestFlight, and adds it to the **External Beta** group, which
 submits it for Beta App Review. The build number is the run's UTC minute
 (`YYYYMMDDHHMM`), so it keeps increasing past builds uploaded before this
-workflow existed. A build that is still processing after 30 minutes is left for
-a maintainer to attach by hand.
+workflow existed. If the build is not processed after 30 minutes, the run fails
+and prints Apple's state for the upload. Once the build is processed, run the
+workflow again with `build` set to its number.
 
 To see where the newest builds stand, run `ios-testflight-status.yml` from
 `main`. It is read-only and lists each build's processing and Beta App Review
-state in the run summary.
+state in the run summary, and the newest uploads with the errors Apple gave.
 
 Once the build is processed, the workflow also submits the version for App
 Store review, released automatically after approval, and publishes an
