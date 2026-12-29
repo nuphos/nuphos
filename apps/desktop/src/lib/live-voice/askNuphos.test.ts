@@ -226,6 +226,19 @@ test('a turn that never starts tells the reason without the path, email or key i
   }
 })
 
+test('a turn that never starts for no given reason says only that it failed', async () => {
+  const context = { phase: 'request', streamId: 's1', sessionId: 'conv-1' }
+
+  for (const raw of ['', formatAgentLocalError('', context)]) {
+    const { agent, responses, bridge } = setup()
+
+    agent.startError = new Error(raw)
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [failed('f1', 'The request failed.')])
+  }
+})
+
 test('a failed turn tells the reason without the diagnostics after it', async () => {
   const context = { phase: 'sse_error_frame', streamId: 's1', sessionId: 'conv-1' }
   const details = { attempt: 'made-up-detail' }

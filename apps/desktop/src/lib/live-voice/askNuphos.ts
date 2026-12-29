@@ -1,3 +1,4 @@
+import { ipcErrorMessage } from '../../api/errors.ts'
 import { isDecisionToolName } from '../inputRequestRefresh.ts'
 import { redactedException } from '../secretRedaction.ts'
 
@@ -54,15 +55,17 @@ export function spoken(markdown: string, limit = SPOKEN_CHARS): string {
 }
 
 /** Where the diagnostics start that `formatAgentSseError` and its siblings put after the reason. */
-const DIAGNOSTICS = /\n(?:requestId|upstreamStatus|context)=/
+const DIAGNOSTICS = /(?:^|\n)(?:requestId|upstreamStatus|context)=/
 
 /**
  * Why a request failed, as the voice model gets it. The model runs at Google and may
- * say it aloud, so it gets the reason only, redacted as an error report is. The
- * diagnostics after the reason stay in the chat.
+ * say it aloud, so it gets the reason only, redacted as an error report is.
  */
 export function failure(error: unknown): { error: string } {
-  return { error: redactedException(error).message.split(DIAGNOSTICS)[0] || 'The request failed.' }
+  // Unwrapped before redacting: a failed IPC call carries the backend's error as JSON.
+  const reason = error instanceof Error ? ipcErrorMessage(error, '') : error
+
+  return { error: redactedException(reason).message.split(DIAGNOSTICS)[0] || 'The request failed.' }
 }
 
 /**
