@@ -2,6 +2,8 @@ import { createContext } from 'react'
 
 import { agentTier } from '../../../lib/agentName.ts'
 
+import { placeTimelineEvents } from './timelineEvents.ts'
+
 import type { Tab } from './model.ts'
 import type { CliLoginProvider } from '../../../api/device-types.ts'
 import type { ThisComputer } from '../../../lib/agentName.ts'
@@ -59,4 +61,18 @@ export function latestFailure(tab: Pick<Tab, 'messages'> | null | undefined) {
   return reply?.role === 'assistant'
     ? reply.parts.findLast((part) => part.type === 'turn-interrupted')
     : undefined
+}
+
+/**
+ * Why the latest reply failed, while it is still about the Task's runtime. A Task that moved
+ * afterwards (fallback or by hand) keeps the line until its next reply, but what the cause
+ * offers to repair would be the new runtime, which did not fail.
+ */
+export function failureCause(tab: Pick<Tab, 'messages' | 'timelineEvents'> | null | undefined) {
+  const failure = latestFailure(tab)
+
+  if (!tab || !failure) return undefined
+  const { trailing } = placeTimelineEvents(tab.messages, tab.timelineEvents)
+
+  return trailing.some((event) => event.kind === 'runtime_moved') ? undefined : failure.cause
 }
