@@ -1,7 +1,7 @@
 import { Monitor } from 'lucide-react'
 
 import { t } from '../../i18n'
-import { listedAgents } from '../../lib/agentName'
+import { awayWord, listedAgents } from '../../lib/agentName'
 import { agentDisplayName } from '../../views/settings/agentPresentation'
 import { pausedBoxLabel } from '../agent/panel/runtimeControlSignOut'
 import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
@@ -42,7 +42,7 @@ export function useBotRuntimeCard(teamId: string, targetId?: string) {
   const status = paused
     ? { label: t('Paused'), tone: 'warning' as const }
     : local?.online === false
-      ? { label: t('Offline'), tone: 'warning' as const }
+      ? { label: awayWord(local), tone: 'warning' as const }
       : { label: t('Ready'), tone: 'running' as const }
 
   const name = local

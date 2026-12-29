@@ -30,7 +30,11 @@ struct TableCellStyle {
         let range = NSRange(location: 0, length: attributedText.length)
 
         if isHeader, let headerFont = theme.table.headerFont {
+            let slantedRanges = attributedText.slantedRanges
             attributedText.addAttribute(.font, value: headerFont, range: range)
+            // The header font replaced the resolved fallback fonts too.
+            slantedRanges.forEach { attributedText.fixAttributes(in: $0) }
+            attributedText.slantFonts(in: slantedRanges)
             if let color = theme.table.headerTextColor {
                 attributedText.addAttribute(.foregroundColor, value: color, range: range)
             }
@@ -69,11 +73,13 @@ struct TableCellStyle {
         guard font != theme.fonts.body else { return theme.fonts.bold }
         #if canImport(UIKit)
             let traits = font.fontDescriptor.symbolicTraits.union(.traitBold)
-            return font.fontDescriptor.withSymbolicTraits(traits)
+            let bold = font.fontDescriptor.withSymbolicTraits(traits)
                 .map { UIFont(descriptor: $0, size: 0) } ?? font
         #elseif canImport(AppKit)
-            return font.bold
+            let bold = font.bold
         #endif
+        // The bold trait drops the lean of a font without an italic face.
+        return font.isSlanted ? bold.slanted : bold
     }
 
     /// Digits of one width, so numbers line up down a column.

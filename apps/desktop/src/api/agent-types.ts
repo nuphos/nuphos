@@ -43,6 +43,7 @@ export type BotPresence =
         | 'runtime_deleted'
         | 'runtime_disabled'
         | 'computer_offline'
+        | 'agent_unavailable'
         | 'sign_in_required'
         | 'usage_limit'
       resetsAt?: string

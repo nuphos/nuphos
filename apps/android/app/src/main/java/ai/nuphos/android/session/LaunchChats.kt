@@ -5,6 +5,7 @@ import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.vault.TeamKeys
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
@@ -15,7 +16,7 @@ import java.io.File
  * Files sit in the app's cache directory, which is never backed up and which the system may clear.
  * A file is named by a token fingerprint, never the token, so another account never opens on it.
  */
-class LaunchChats(private val dir: File) {
+class LaunchChats(private val dir: File, private val waitingDir: File = File(dir, WAITING)) {
     fun detail(token: String, sessionId: String): AgentConversationDetail? =
         read(token, sessionId)?.let { runCatching { Http.json.decodeFromString(AgentConversationDetail.serializer(), it) }.getOrNull() }
 
@@ -47,21 +48,44 @@ class LaunchChats(private val dir: File) {
         fun keep(channelId: String, agents: List<ChannelAgent>) = this@LaunchChats.keep(token, teamId, channelId, agents)
     }
 
+    /** Messages on their way to the server queue: the [texts] in order, the first sent as [id] while [after] was the last message in the chat from a person. */
+    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: String?, val teamId: String)
+
+    /** Unlike a read, this is the only copy: neither the system nor a later chat clears it. */
+    fun waiting(token: String, sessionId: String): Waiting? = waitingIn(file(token, sessionId, waitingDir))
+
+    private fun waitingIn(file: File): Waiting? = runCatching {
+        Http.json.decodeFromString(Waiting.serializer(), file.readText()).takeIf { it.texts.isNotEmpty() }
+    }.getOrNull()
+
+    fun keepWaiting(token: String, sessionId: String, waiting: Waiting?) {
+        runCatching {
+            val target = file(token, sessionId, waitingDir)
+            if (waiting == null) target.delete() else put(target, Http.json.encodeToString(Waiting.serializer(), waiting))
+        }
+    }
+
     /** Every chat this login kept. */
     fun forget(token: String) = synchronized(LOCK) {
+        for (folder in listOf(dir, waitingDir)) files(token, folder).forEach { it.delete() }
+    }
+
+    private fun files(token: String, folder: File): List<File> {
         val prefix = prefix(token)
-        dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() } ?: Unit
+        return folder.listFiles()?.filter { it.name.startsWith(prefix) }.orEmpty()
     }
 
     /**
      * Chats are kept for these teams from now on. When one kept until now is not among them, this login's
-     * chats are forgotten and read again: a file does not name its team. Whether they were forgotten.
+     * chats are forgotten and read again: a kept read does not name its team. Whether they were forgotten.
+     * A waiting message is the only copy and names its team, so it goes only when that team is not among them.
      */
     fun settle(token: String, teams: Set<String>): Boolean = synchronized(LOCK) {
         val before = settled(token)
         if (before == teams) return false
         val gone = before == null || !teams.containsAll(before)
-        if (gone) forget(token)
+        if (gone) files(token, dir).forEach { it.delete() }
+        files(token, waitingDir).filter { it.name.endsWith(SUFFIX) && waitingIn(it)?.teamId !in teams }.forEach { it.delete() }
         runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
         return gone
     }
@@ -72,13 +96,7 @@ class LaunchChats(private val dir: File) {
 
     fun write(token: String, name: String, value: String) {
         runCatching {
-            dir.mkdirs()
-            val target = file(token, name)
-            // Whole or not at all: a read never finds half a file.
-            val partial = File.createTempFile(target.name, ".partial", dir)
-            partial.writeText(value)
-            if (!partial.renameTo(target)) { partial.delete(); return }
-            target.setLastModified(System.currentTimeMillis())
+            if (!put(file(token, name), value)) return
             // Only the chats opened last keep their read, whichever login opened them.
             dir.listFiles { file -> file.name.endsWith(SUFFIX) }?.sortedByDescending { it.lastModified() }
                 ?.drop(CHAT_LIMIT)?.forEach { it.delete() }
@@ -87,12 +105,23 @@ class LaunchChats(private val dir: File) {
 
     private fun teamsFile(token: String) = File(dir, prefix(token) + "teams")
 
-    private fun file(token: String, name: String) = File(dir, prefix(token) + name.replace(UNSAFE, "_") + SUFFIX)
+    /** Whole or not at all: a read never finds half a file. */
+    private fun put(target: File, value: String): Boolean {
+        val folder = target.parentFile!!.also { it.mkdirs() }
+        val partial = File.createTempFile(target.name, ".partial", folder)
+        partial.writeText(value)
+        if (!partial.renameTo(target)) { partial.delete(); return false }
+        target.setLastModified(System.currentTimeMillis())
+        return true
+    }
+
+    private fun file(token: String, name: String, folder: File = dir) = File(folder, prefix(token) + name.replace(UNSAFE, "_") + SUFFIX)
 
     companion object {
         /** As on iOS: the 40 chats opened last. */
         const val CHAT_LIMIT = 40
         const val DIRECTORY = "launch-chats"
+        private const val WAITING = "waiting-messages"
         /** Held to write or forget chats: each store has its own [LaunchChats] on the same folder. */
         private val LOCK = Any()
         private const val SUFFIX = ".json"
@@ -103,6 +132,6 @@ class LaunchChats(private val dir: File) {
         private fun agentsName(channelId: String) = "$channelId.agents"
 
         fun directory(context: Context) = File(context.cacheDir, DIRECTORY)
-        fun cache(context: Context) = LaunchChats(directory(context))
+        fun cache(context: Context) = LaunchChats(directory(context), File(context.noBackupFilesDir, WAITING))
     }
 }

@@ -128,6 +128,7 @@ struct AnsweredLine: View {
         theme.colors.body = UIColor(Theme.body)
         theme.fonts.body = Theme.Text.uiFont(.subheadline)
         theme.fonts.bold = Theme.Text.uiFont(.subheadline, weight: .semibold)
+        theme.fonts.italic = Theme.Text.italicUIFont(.subheadline)
         return theme
     }
 

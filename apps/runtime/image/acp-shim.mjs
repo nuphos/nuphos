@@ -14,7 +14,7 @@
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -205,8 +205,8 @@ export const PROVIDERS = {
     // The hidden skills and the MCP servers' rules are read when OpenCode starts: another list
     // needs another process, and so does another directory, whose config the rules follow.
     boundTo: (session, mcpServers, cwd) =>
-      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, mcpServers.length && cwd]),
-    // The servers' rules are written after the person's, so those are read first.
+      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, cwd]),
+    // The rules that ask are written after the person's, so those are read first.
     prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
       const theirs = await readConfig(
         env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
@@ -429,15 +429,19 @@ export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers
 /** Links `path` in the conversation's home to the same path in the runtime's home. */
 function shareFromRuntimeHome(path, sessionHome, runtimeHome) {
   const link = join(sessionHome, path)
-  mkdirSync(join(runtimeHome, path), { recursive: true, mode: 0o700 })
+  const target = join(runtimeHome, path)
+  mkdirSync(target, { recursive: true, mode: 0o700 })
   mkdirSync(dirname(link), { recursive: true, mode: 0o700 })
+  const existing = lstatSync(link, { throwIfNoEntry: false })
+  if (existing && !existing.isSymbolicLink()) return // The conversation's own directory.
   try {
-    lstatSync(link)
-    return
-  } catch {}
+    if (realpathSync(link) === realpathSync(target)) return
+  } catch {} // Not linked yet, or the runtime it led to was removed.
   try {
+    // The conversation last ran on another runtime of this agent, with its own login.
+    if (existing) unlinkSync(link)
     // A junction on Windows, where a symlink needs Developer Mode or an administrator.
-    symlinkSync(join(runtimeHome, path), link, 'junction')
+    symlinkSync(target, link, 'junction')
   } catch (error) {
     // Unshared, the agent starts without the runtime's login there; the turn still runs.
     process.stderr.write(
@@ -1382,7 +1386,7 @@ export function runShim({
       ? (message.params?.mcpServers ?? []).map((server) => server.name).sort()
       : []
     const env =
-      context?.env || spawnEnv || servers.length
+      context?.env || spawnEnv || spec.prepare
         ? agentEnv(provider, context, runtimeEnv, servers)
         : undefined
     const cwd = message.params?.cwd
@@ -1393,7 +1397,7 @@ export function runShim({
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
       boundHome = bound
-      const ready = servers.length
+      const ready = spec.prepare
         ? await spec.prepare(env, {
             runtimeEnv,
             session: context?.env,

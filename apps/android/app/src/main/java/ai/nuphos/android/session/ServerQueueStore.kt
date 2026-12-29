@@ -52,6 +52,9 @@ internal class ServerQueueStore(
         finally { if (revision == epoch) reading = false }
     }
 
+    /** Whether the message [id] waits on the server now; throws when that cannot be read. */
+    suspend fun holds(id: String): Boolean = read().messages.any { it.id == id }
+
     suspend fun take(id: String, restore: ((AgentChatApi.QueueRecall) -> Boolean)? = null) {
         if (!current() || !writable() || busy.isNotEmpty() || items.none { it.id == id } || (restore != null && recoveredText != null)) return
         val epoch = ++revision

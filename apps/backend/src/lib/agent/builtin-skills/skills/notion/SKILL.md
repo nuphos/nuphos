@@ -85,7 +85,7 @@ Do not only relay the 404. Ask the user to share the page with
 they answer:
 
 1. Find the integration's name in Notion: `notion GET /users/me` → `.name`.
-2. Call `request_user_decision` with category `approval`, options
+2. Call `request_user_decision` with category `preference`, options
    `["Shared, retry", "Skip this page"]`, and
    - `question`: `Share "<page title or URL>" with <integration name> in Notion?`
    - `body`: the page link, and the steps: open the page in Notion, then

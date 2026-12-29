@@ -98,7 +98,7 @@ Nuphos 是否會沿用你終端機中的 `agy` 登入，取決於執行環境與
 
 完整的 Antigravity 設定說明——包含最低版本 `1.5.26+`、路徑尋找（**尋找…**）、**在終端機中登入**、Gemini Enterprise、**Gemini API 金鑰**、**Google Cloud**、手機登入與 Docker 指令——請見專屬的 [Antigravity 執行環境指南](/zh-Hant/runtimes/antigravity)。
 
-## 「The Nuphos tools could not start」
+## The Nuphos tools could not start
 
 開始對話前，執行環境會先確認能連到 Nuphos 並列出它的工具。
 連不到時，對話不會開始，並顯示 **The Nuphos tools could not start** 與原因。
@@ -125,6 +125,8 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
     ```
 
     然後結束並重新開啟 Nuphos App。
+
+    在 Windows 上，App 不會讀取 shell 的啟動檔，而是從 App 啟動時的環境讀取這些變數，所以請改設成 Windows 的使用者環境變數。接著在通知區域的 Nuphos 圖示上按右鍵，選擇**結束 Nuphos**，再重新開啟 App。只關閉視窗不會結束 App。
   </Accordion>
   <Accordion title="在你自己的伺服器上">
     在伺服器的 shell 裡設定，再執行一次 `nuphos agent`：
