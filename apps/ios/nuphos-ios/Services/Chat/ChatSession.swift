@@ -92,7 +92,7 @@ final class ChatSession {
     private(set) var pendingModelSettings: [String: String] = [:] {
         didSet {
             guard pendingModelSettings != oldValue, let data = try? JSONEncoder().encode(pendingModelSettings) else { return }
-            LaunchCache.storeChat(data, as: "\(sessionId).model", token: token)
+            LaunchCache.storePick(data, for: sessionId, token: token)
         }
     }
     private var sessionConfigRequest = UUID()
