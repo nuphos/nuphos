@@ -21,49 +21,47 @@ afterEach(() => {
   process.off('unhandledRejection', record)
 })
 
-test('a check that never answers is no invitation', async () => {
-  const answers: (Invited | undefined)[] = []
-  const stop = recheckInvitation(
-    () => new Promise(() => {}),
-    5,
-    (now) => answers.push(now),
-  )
+/** The first `count` answers, however late a loaded machine delivers them. */
+function firstAnswers(
+  count: number,
+  invitedNow: () => Promise<Invited | undefined>,
+  { wait, apply }: { wait?: number; apply?: () => void } = {},
+) {
+  return new Promise<(Invited | undefined)[]>((resolve) => {
+    const answers: (Invited | undefined)[] = []
+    const stop = recheckInvitation(
+      invitedNow,
+      5,
+      (now) => {
+        answers.push(now)
+        if (answers.length === count) {
+          stop()
+          resolve(answers)
+        }
+        apply?.()
+      },
+      wait,
+    )
+  })
+}
 
-  await settle()
-  stop()
-  expect(answers.length).toBeGreaterThan(0)
-  expect(answers.every((now) => now === undefined)).toBe(true)
+test('a check that never answers is no invitation', async () => {
+  expect(await firstAnswers(1, () => new Promise(() => {}))).toEqual([undefined])
 })
 
 test('an apply that throws leaves no unhandled rejection, and the checks go on', async () => {
-  let applied = 0
-  const stop = recheckInvitation(
-    async () => 'view',
-    5,
-    () => {
-      applied++
+  await firstAnswers(2, async () => 'view', {
+    apply: () => {
       throw new Error('the socket is already closed')
     },
-  )
+  })
 
   await settle()
-  stop()
-  expect(applied).toBeGreaterThan(1)
   expect(rejections).toEqual([])
 })
 
 test('a check slower than the interval but within the wait still answers', async () => {
-  const answers: (Invited | undefined)[] = []
-  const stop = recheckInvitation(
-    () => new Promise((resolve) => setTimeout(() => resolve('view'), 15)),
-    5,
-    (now) => answers.push(now),
-    100,
-  )
+  const slow = () => new Promise<Invited>((resolve) => setTimeout(() => resolve('view'), 15))
 
-  await settle()
-  await settle()
-  stop()
-  expect(answers.length).toBeGreaterThan(0)
-  expect(answers.every((now) => now === 'view')).toBe(true)
+  expect(await firstAnswers(1, slow, { wait: 1_000 })).toEqual(['view'])
 })
