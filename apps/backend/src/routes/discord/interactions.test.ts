@@ -145,6 +145,33 @@ describe('Discord approvals', () => {
 })
 
 describe('Discord thread mode commands', () => {
+  test("a member's auto reply says the owner's Full Access still applies", async () => {
+    const reply = async (ownerBypass: boolean, byOwner: boolean) => {
+      const dependencies = {
+        discordAgentThreads: () => ({
+          findOne: async () => ({ teamId: 'team', sessionId: 'session', agentUserId: 'owner' }),
+        }),
+        discordInstallations: () => ({ findOne: async () => ({}) }),
+        discordChannelMappings: () => ({ findOne: async () => ({}) }),
+        discordUserMappings: () => ({ findOne: async () => ({ nuphosUserId: 'actor' }) }),
+        getTeamMembership: async () => ({ role: 'MEMBER' }),
+        setFullAccess: async () => byOwner,
+        getSessionBypass: async (_sessionId: string, userId: string) =>
+          userId === 'owner' && ownerBypass,
+      } as unknown as DiscordModeDependencies
+
+      return handleDiscordModeCommand(
+        { ...interaction, data: { name: 'nuphos', options: [{ type: 1, name: 'auto' }] } },
+        dependencies,
+      )
+    }
+
+    expect(await reply(true, false)).toBe(
+      "This conversation's owner has Full Access on, so your turns here still use Full Access.",
+    )
+    expect(await reply(false, false)).toBe('Your turns in this thread now use Auto Mode.')
+  })
+
   test('a linked ordinary member can change only their own mode', async () => {
     const changes: unknown[] = []
     const dependencies = {
@@ -164,6 +191,7 @@ describe('Discord thread mode commands', () => {
       setFullAccess: async (conversation: unknown, person: PersonActor, enabled: boolean) => {
         changes.push([conversation, PersonActor.read(person), enabled])
       },
+      getSessionBypass: async () => false,
     } as unknown as DiscordModeDependencies
 
     for (const command of ['full-access', 'auto']) {
