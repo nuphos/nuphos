@@ -198,7 +198,7 @@ Bot 不会因为闲置而被归档，除非从来没有人给它发过消息。
 
 ### 电脑磁盘快满时
 
-在 Linux 和 macOS 电脑上（包括你自行架设的电脑），当磁盘使用量超过 80%，runtime 会释放空间。如果任务文件夹有 6 小时没有任何进程使用、也没有任何变更，它会移除可以重新下载或构建的内容：lockfile 旁的 `node_modules`、`Cargo.toml` 旁的 Cargo `target`，以及 npm、Bun、Cargo、Yarn、Electron、Puppeteer 和 Node.js 的下载缓存。含有 git checkout 或 git 跟踪文件的目录会保留，其他文件和登录信息也一样。
+在 Linux 和 macOS 电脑上（包括你自行架设的电脑），当磁盘使用量超过 80%，runtime 会释放空间。如果任务文件夹有 6 小时没有任何进程使用、也没有任何变更，它会移除可以重新下载或构建的内容：lockfile 旁的 `node_modules`、`Cargo.toml` 旁的 Cargo `target`，以及 npm、Bun、Cargo、Yarn、Electron、Puppeteer 和 Node.js 的下载缓存。全局安装的工具和隐藏文件夹里的其他内容会保留（上述缓存除外）。含有 git checkout 或 git 跟踪文件的目录会保留，其他文件和登录信息也一样。
 
 你在被移除目录里手动做的修改会丢失。要继续工作，请让 agent 重新安装或构建，过程中需要能连接到软件包 registry。你为任务选择的文件夹不受影响。
 

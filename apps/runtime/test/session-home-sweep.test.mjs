@@ -238,7 +238,7 @@ test('a full disk trims only what can be rebuilt from an idle home', async (t) =
   for (const path of REBUILDABLE) assert.equal(existsSync(join(idle, path)), false, path)
   for (const path of KEPT) assert.equal(existsSync(join(idle, path)), true, path)
   assert.deepEqual(
-    readdirSync(host.root).filter((name) => name.includes('.reclaim-')),
+    readdirSync(host.root).filter((name) => name.includes('.trim-')),
     [],
   )
   // Trimming is not use: the week still runs from the last real change.
@@ -287,8 +287,18 @@ test('a full disk keeps Python environments, installed tools and checkouts', asy
     'tagged-repo/source.py',
     'crate/target/clone/.git/HEAD',
     'crate/target/clone/uncommitted.rs',
+    '.bun/install/global/node_modules/cowsay/cli.js',
+    '.config/yarn/global/node_modules/cowsay/cli.js',
   ]
-  const idle = home(host, 'environments', 'crate/Cargo.toml', 'tagged-repo/.git/HEAD', ...kept)
+  const manifests = ['.bun/install/global/bun.lock', '.config/yarn/global/yarn.lock']
+  const idle = home(
+    host,
+    'environments',
+    'crate/Cargo.toml',
+    'tagged-repo/.git/HEAD',
+    ...manifests,
+    ...kept,
+  )
   for (const dir of ['proj/.venv', '.local/share/uv/tools', 'tagged-repo', 'crate/target'])
     put(join(idle, dir, 'CACHEDIR.TAG'), CACHEDIR_TAG)
   age(idle, 1)
