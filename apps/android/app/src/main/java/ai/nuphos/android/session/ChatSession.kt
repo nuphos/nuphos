@@ -214,6 +214,10 @@ class ChatSession(
         private set
     var runtimeObservation by mutableStateOf<RuntimeObservation?>(null)
         private set
+    internal var liveToolOutput by mutableStateOf(LiveToolOutput())
+        private set
+    /** The run [liveToolOutput] was last read from. */
+    private var liveOutputStreamId: String? = null
     var cancelRequested by mutableStateOf(false)
         private set
     private var observationClock by mutableStateOf(RuntimeObservation.now())
@@ -887,6 +891,7 @@ class ChatSession(
             return
         }
         stoppedByUser = true
+        liveToolOutput = LiveToolOutput()
         streamJob?.cancel()
         streamJob = null
         val i = messages.indexOfLast { it.role == ChatMessage.Role.Assistant }
@@ -1109,6 +1114,7 @@ class ChatSession(
         val next = RuntimeObservation(snapshot, observedAt)
         if (runtimeObservation?.accepts(next) != false) {
             runtimeObservation = next
+            liveToolOutput = liveToolOutput.prune(snapshot)
             val now = RuntimeObservation.now()
             if (next.allows("reply", now)) {
                 val waitKey = runtimeWaitKey(next)
@@ -1406,6 +1412,9 @@ class ChatSession(
             forceFresh = false
             val window = transcriptWindow(full = sendFullTranscript, rebase = rebaseTo)
             val firstPost = resumeFrom == 0 && !accepted
+            // Reading a run again from its start repeats what its commands printed.
+            if (resumeFrom == 0 && liveOutputStreamId == options.streamId) liveToolOutput = LiveToolOutput()
+            liveOutputStreamId = options.streamId
             val body = AgentChatApi.ChatRequest(
                 id = sessionId,
                 teamId = teamId,
@@ -1615,6 +1624,12 @@ class ChatSession(
                 frame["snapshot"]?.let { receiveRuntime(it, RuntimeObservation.frameObservedAt(RuntimeObservation.now(), System.currentTimeMillis().toDouble(), frame["emittedAt"]?.numberValue)) }
                 return idx to red
             }
+            "tool-output-delta" -> {
+                liveToolOutput = liveToolOutput.receive(frame)
+                return idx to red
+            }
+            "tool-output-available", "tool-output-error" ->
+                frame["toolCallId"]?.stringValue?.let { liveToolOutput = liveToolOutput.finish(it) }
             "atlas-transcript-snapshot" -> {
                 val snapshot = decodeMessages(frame["messages"])
                 adoptMessages(snapshot, 0)
