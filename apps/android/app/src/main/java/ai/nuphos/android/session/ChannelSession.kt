@@ -31,7 +31,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.channels.Channel
 import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
-import ai.nuphos.android.vault.TeamKeys
 
 /**
  * A chat: people and agents talking. It runs no agent of its own; each agent
@@ -564,8 +563,7 @@ class ChannelSession(
 
     /** What a full read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
-        // Opened words stay in memory.
-        val cache = kept?.takeUnless { TeamKeys.encrypts(teamId) } ?: return
+        val cache = kept ?: return
         runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 cache.keep(channelId, detail)
