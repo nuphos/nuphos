@@ -133,6 +133,12 @@ export function errorForOtel(error: unknown): Error {
 
   err.name = withoutPersonal(redactSecretsSync(safe.name ?? 'Error'))
   if (safe.stack) err.stack = withoutPersonal(redactSecretsSync(safe.stack))
+  // The SDK takes an exception's type from its code, such as ECONNREFUSED.
+  const code = (error as { code?: unknown } | null | undefined)?.code
+
+  if (typeof code === 'string' || typeof code === 'number') {
+    Object.assign(err, { code: withoutPersonal(redactSecretsSync(String(code))) })
+  }
 
   return err
 }
