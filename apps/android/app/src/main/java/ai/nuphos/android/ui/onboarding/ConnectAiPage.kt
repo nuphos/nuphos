@@ -312,7 +312,7 @@ private fun NoSubscription(onFree: () -> Unit, onBack: () -> Unit) {
         TourHeader(stringResource(R.string.onboarding_ai_nosub_title), stringResource(R.string.onboarding_ai_nosub_detail))
         Spacer(Modifier.size(4.dp))
         PrimaryButton(stringResource(R.string.onboarding_ai_nosub_free), onFree, Modifier.testTag("onboarding.ai.nosub.free"))
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().testTag("onboarding.ai.nosub.back")) {
+        NuphosTextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().testTag("onboarding.ai.nosub.back")) {
             Text(stringResource(R.string.onboarding_ai_nosub_back), color = TourColors.muted)
         }
     }
