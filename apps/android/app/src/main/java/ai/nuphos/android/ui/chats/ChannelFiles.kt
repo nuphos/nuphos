@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.luminance
@@ -278,7 +280,7 @@ internal fun ChannelFiles(
         if (!loading && loaded.values.all { it.isEmpty() } && missing.isNotEmpty())
             groups.flatMap { it.names }.forEach { Chip(it, busy = false, enabled = false) {} }
         if (failed) Text(stringResource(R.string.chats_file_save_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        if (!loading && missing.isNotEmpty()) TextButton(enabled = idle, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.chats_retry_attachments)) }
+        if (!loading && missing.isNotEmpty()) NuphosTextButton(enabled = idle, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.chats_retry_attachments)) }
     }
     if (pager >= 0 && files.media.isNotEmpty()) {
         val media = files.media.map { it.key }
@@ -330,7 +332,7 @@ private fun Tile(file: PostFile, loader: MessageImageLoader, frames: MessageImag
         val load by imageLoad(if (file.file.isImage) file.key else file.key + FRAME, 256, if (file.file.isImage) loader else frames)
         Referenced(refs, ref, load, onOpen)
         (load as? ImageLoad.Ready)?.let { Image(it.bitmap, null, Modifier.fillMaxSize().testTag(if (file.file.isVideo) "video-frame" else "image-thumb"), contentScale = ContentScale.Crop) }
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (busy) NuphosSpinner(Modifier.size(20.dp))
         else if (file.file.isVideo) Box(Modifier.size(28.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
         }
@@ -359,7 +361,7 @@ private fun Chip(name: String, busy: Boolean, enabled: Boolean, onClick: () -> U
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .clickable(enabled = enabled, onClickLabel = stringResource(R.string.chats_file_save, name), onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        if (busy) NuphosSpinner(Modifier.size(16.dp))
         else Icon(Icons.Outlined.InsertDriveFile, null, Modifier.size(18.dp))
         Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
     }
