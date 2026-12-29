@@ -94,7 +94,7 @@ export async function startMode(
 
 /**
  * The switch, set by a person and saved as theirs. The owner's covers every turn of the
- * conversation and anyone else's only their own (see `turnFullAccess`), so the two are
+ * conversation; see `turnFullAccess` for when anyone else's covers their own, so the two are
  * passed apart and never swapped. Returns whether it was the owner's.
  */
 export async function setFullAccess(
@@ -155,8 +155,8 @@ export async function getSessionBypass(conversationId: string, userId: string): 
 }
 
 /**
- * Whether a turn runs in Full Access: the owner's switch, whoever sends it, or one the
- * sender turned on themselves. A default row has no `via`, so it counts for the owner only.
+ * Whether a turn runs in Full Access: the owner's switch, whoever sends it, or the one its
+ * sender turned on with Discord's `/nuphos full-access` (`via: 'chat'`).
  */
 export async function turnFullAccess(
   conversationId: string,
@@ -167,7 +167,7 @@ export async function turnFullAccess(
     {
       conversationId: await modeSource(conversationId),
       bypass: true,
-      $or: [{ userId: ownerUserId }, { userId: senderUserId, via: { $exists: true } }],
+      $or: [{ userId: ownerUserId }, { userId: senderUserId, via: 'chat' }],
     },
     { projection: { _id: 1 } },
   )

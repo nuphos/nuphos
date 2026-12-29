@@ -77,6 +77,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Full Access of a turn in a share
     expect(await asks(thread, member)).toBe(true)
   })
 
+  test('a member’s switch set somewhere else than Discord changes nothing', async () => {
+    const thread = id()
+
+    await startMode(thread, owner, 'ask')
+    await setFullAccess(
+      { sessionId: thread, ownerUserId: owner },
+      requirePerson(mintPrincipal('session', member)),
+      true,
+    )
+
+    expect(await asks(thread, member)).toBe(true)
+  })
+
   test('the owner’s Full Access covers every sender, whatever they chose', async () => {
     const thread = id()
 
