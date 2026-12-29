@@ -1,0 +1,104 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+/// Where a device stands with a team's key, and that an approval gives every version to the compared key only.
+/// The backend is a stand-in; the device's key is handed in, so no Keychain is needed.
+enum TeamKeyStoreTests {
+    private static let team = "team-key-store"
+
+    private final class Backend: URLProtocol, @unchecked Sendable {
+        nonisolated(unsafe) static var status: [String: Any] = [:]
+        nonisolated(unsafe) static var devices: [[String: Any]] = []
+        nonisolated(unsafe) static var approved: (path: String, body: Data)?
+
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.path.contains("/teams/team-key-store/") == true
+                || request.value(forHTTPHeaderField: "Authorization") == "Bearer team-key-store"
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url else { return }
+            var reply: [String: Any] = [:]
+            if url.path.hasSuffix("/vault/team-key") { reply = Self.status }
+            if url.path.hasSuffix("/vault/devices") { reply = ["devices": Self.devices] }
+            if url.path.hasSuffix("/approve"), let stream = request.httpBodyStream {
+                stream.open()
+                var body = Data()
+                var buffer = [UInt8](repeating: 0, count: 4096)
+                while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { body.append(buffer, count: count) }
+                Self.approved = (url.path, body)
+            }
+            let known = !url.path.hasSuffix("/members")
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(
+                url: url, statusCode: known ? 200 : 404, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]
+            )!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: (try? JSONSerialization.data(withJSONObject: reply)) ?? Data())
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    private static func recipient(_ id: String, _ key: Curve25519.KeyAgreement.PrivateKey, _ state: String) -> [String: Any] {
+        ["id": "r-\(id)", "userId": "u", "deviceId": id, "name": id, "state": state,
+         "publicKey": key.publicKey.rawRepresentation.base64EncodedString()]
+    }
+
+    @MainActor @Test static func run() async throws {
+        URLProtocol.registerClass(Backend.self)
+        defer { URLProtocol.unregisterClass(Backend.self) }
+        let phone = Curve25519.KeyAgreement.PrivateKey()
+        let laptop = Curve25519.KeyAgreement.PrivateKey()
+        let keys = [1: Data(repeating: 1, count: 32), 2: Data(repeating: 2, count: 32)]
+        let meta = VaultDeviceKey.Meta(deviceId: "phone", publicKey: phone.publicKey.rawRepresentation)
+        let store = TeamKeyStore(token: team, teamId: team, userId: "u", loadMeta: { _ in meta })
+
+        func versions(_ held: [Int]) throws -> [[String: Any]] {
+            try [1, 2].map { version in
+                let wrapped = try TeamKey.wrap(keys[version]!, teamId: team, version: version, to: phone.publicKey.rawRepresentation)
+                return ["version": version, "wraps": held.contains(version) ? [["recipientId": "r-phone", "wrapped": wrapped]] : []]
+            }
+        }
+        func access(_ recipients: [[String: Any]], _ versions: [[String: Any]], vault: String = "enrolled") async -> TeamKeyStore.Access {
+            Backend.devices = [["id": "phone", "name": "phone", "publicKey": meta.publicKey.base64EncodedString(), "state": vault]]
+            Backend.status = ["recipients": recipients, "versions": versions]
+            await store.load()
+            #expect(store.loadError == nil)
+            return store.access
+        }
+
+        #expect(await access([], []) == .noTeamKey)
+        #expect(await access([], try versions([]), vault: "pending") == .needsVault)
+        #expect(await access([], try versions([])) == .canRequest)
+        #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
+        #expect(store.requests.isEmpty)
+        // Whatever key the list has for this device, it shows the fingerprint of the one it holds.
+        #expect(await access([recipient("phone", laptop, "pending")], try versions([])) == .waiting)
+        #expect(store.fingerprint(of: try #require(store.mine)) == VaultFormat.fingerprint(phone.publicKey.rawRepresentation))
+        #expect(await access([recipient("phone", phone, "approved")], try versions([1])) == .incomplete)
+        let asked = [recipient("phone", phone, "approved"), recipient("laptop", laptop, "pending"), recipient("recovery", laptop, "approved")]
+        #expect(await access(asked, try versions([1, 2])) == .holds)
+        #expect(store.holders.map(\.deviceId) == ["phone"])
+
+        let compared = try #require(store.requests.first)
+        #expect(compared.fingerprint == VaultFormat.fingerprint(laptop.publicKey.rawRepresentation))
+        try await store.approve(compared) { _ in phone }
+        struct Sent: Decodable { struct Wrap: Decodable { let version: Int; let wrapped: String }; let wraps: [Wrap] }
+        let sent = try #require(Backend.approved)
+        #expect(sent.path.hasSuffix("/recipients/r-laptop/approve"))
+        let opened = try JSONDecoder().decode(Sent.self, from: sent.body).wraps.map {
+            ($0.version, try TeamKey.unwrap($0.wrapped, teamId: team, version: $0.version, with: laptop))
+        }
+        #expect(Dictionary(uniqueKeysWithValues: opened) == keys)
+
+        // A key swapped in after the person compared, and a request that is no longer waiting, get nothing.
+        for swapped in [recipient("laptop", Curve25519.KeyAgreement.PrivateKey(), "pending"), recipient("laptop", laptop, "approved")] {
+            Backend.approved = nil
+            Backend.status = ["recipients": [asked[0], swapped], "versions": try versions([1, 2])]
+            await #expect(throws: VaultStore.Failure.self) { try await store.approve(compared) { _ in phone } }
+            #expect(Backend.approved == nil)
+        }
+        print("Team key store passed")
+    }
+}

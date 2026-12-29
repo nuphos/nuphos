@@ -176,6 +176,8 @@ struct QuestionOptions<Trailing: View>: View {
     let onSubmit: (DecisionAnswer) -> Void
     /// Off where the caller pins the footer apart, as the iPhone Inbox does.
     var footer = true
+    /// "Other…" may be dictated, as the Inbox, which has no composer, lets it be.
+    var voice: AnswerVoice? = nil
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
@@ -216,7 +218,8 @@ struct QuestionOptions<Trailing: View>: View {
             if form.other[index] {
                 // Focused only when "Other…" opened it; a question with nothing to pick shows it from the
                 // start, unfocused. A form's words have no send of their own: Return sends a complete card.
-                OtherField(words: $form.words[index], focus: !options.isEmpty, arrow: form.instant) {
+                OtherField(words: $form.words[index], focus: !options.isEmpty, arrow: form.instant,
+                           voice: voice?.at(index)) {
                     if form.left == 0 { onSubmit(form.answer) }
                 }
                 .padding(.top, 10)
@@ -292,12 +295,14 @@ private struct OtherField: View {
     @Binding var words: String
     let focus: Bool
     let arrow: Bool
+    let voice: AnswerVoice?
     let send: () -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
-        AnswerField(words: $words, focused: $focused, arrow: arrow, send: send)
-            .onAppear { if focus { focused = true } }
+        AnswerField(words: $words, focused: $focused, arrow: arrow, voice: voice, send: send)
+            // Drawn again mid-take, as when the window's width changes, the keyboard stays down.
+            .onAppear { if focus, voice?.dictation == nil { focused = true } }
     }
 }
 

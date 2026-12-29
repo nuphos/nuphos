@@ -115,6 +115,7 @@ The Nuphos tools use the same settings as the rest of the runtime:
 
     - Your system settings use a SOCKS proxy, which isn't supported here.
     - The Nuphos tools need a different proxy. Any proxy set in your shell is used instead of the one in your system settings.
+    - The agent itself needs a proxy to reach its model provider. The system proxy is used only for the Nuphos tools.
 
     The app reads these variables from your terminal's shell. Add the ones you need to your shell's startup file, such as `~/.zshrc`:
 

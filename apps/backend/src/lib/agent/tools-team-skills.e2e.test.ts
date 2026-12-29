@@ -3,8 +3,9 @@ import { mkdtempSync, promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
+import * as skillsS3 from '@/lib/agent/skill-store/skills-s3'
 import { PreconditionFailedError } from '@/lib/agent/skill-store/write-condition'
 import { byCodeUnit } from '@/lib/agent/sort-order'
 import { AppError } from '@/lib/errors'
@@ -125,16 +126,17 @@ useIdentity({
   },
 })
 
-// Match the relative specifiers used by the production modules. Bun 1.3.14
-// keeps module mocks in the process-wide cache and does not consistently
-// coalesce a tsconfig alias with a relative import during a full-suite run.
-await mock.module('./skill-store/skills-s3', () => ({
-  SkillsS3Client: {
-    fromConfig: () => fakeS3Client,
-  },
-  getSkillsStore: () => fakeS3Client,
-  isSkillsS3Configured: () => true,
-}))
+// Spies, not the module registry: they are restored when this file ends.
+const s3Spies = [
+  spyOn(skillsS3, 'getSkillsStore').mockReturnValue(
+    fakeS3Client as unknown as skillsS3.SkillsS3Client,
+  ),
+  spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
+]
+
+afterAll(() => {
+  for (const spy of s3Spies) spy.mockRestore()
+})
 
 useSkillStoreMetadata({
   listSkillRecords: async () => [],

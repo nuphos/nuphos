@@ -102,6 +102,16 @@ class NewGroupChatTest {
         assertEquals(Triple("", listOf("u1"), listOf("bot-a", "bot-m")), fake.made.single())
     }
 
+    @Test fun onlyATeammatesBotAmongThePicksBringsItsOwner() = runBlocking {
+        val state = NewGroupChat(Fake(members, directory = directory), "me", bots)
+        state.toggle("bot-m"); assertFalse("Unknown until the directory loads", state.teammateBotPicked)
+        state.toggle("bot-m"); state.load()
+        listOf("bot-a", "u2").forEach(state::toggle)
+        assertFalse("Your own Bot and a person", state.teammateBotPicked)
+        state.toggle("bot-m"); assertTrue(state.teammateBotPicked)
+        state.toggle("bot-m"); assertFalse(state.teammateBotPicked)
+    }
+
     @Test fun anUnknownViewerIsOfferedNoTeammatesBots() = runBlocking {
         val state = NewGroupChat(Fake(members, directory = directory), null, bots).apply { load() }
         assertEquals(0, state.teammateBots("").size)

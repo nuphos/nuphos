@@ -1,6 +1,8 @@
 // What an answer to a question card leaves in the channel it was asked in.
 import { randomUUID } from 'node:crypto'
 
+import { sealedFor } from '@/lib/identity/encryption'
+
 import {
   agentConversations,
   appendConversationMessages,
@@ -92,7 +94,7 @@ export function answered(request: InputRequest, answer: DecisionAnswer) {
 /**
  * The answer in the channel the question was asked in: the person's reply to
  * each question, as their own post. Written here, not posted, so it wakes no
- * one: the agent that asked already has it.
+ * one: the agent that asked already has it. Sealed words stay sealed for the asker.
  */
 export async function recordInChannel(
   asker: AgentConversation,
@@ -118,7 +120,7 @@ export async function recordInChannel(
     messages: answered(request, answer).map((entry) => ({
       id: randomUUID(),
       role: 'user',
-      parts: [{ type: 'text', text: entry.said }],
+      parts: [{ type: 'text', text: sealedFor(asker.sessionId, entry.said) }],
       metadata: {
         version: 1,
         sender,

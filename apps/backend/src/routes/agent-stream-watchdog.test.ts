@@ -95,6 +95,9 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
 
   const chunkAfter = (ms: number) => () =>
     new Promise<string>((resolve) => setTimeout(() => resolve('chunk'), ms))
+  // For a chunk the window must beat: started a microtask later, so its timer is
+  // armed after the watchdog's and a stalled runner cannot make it come first.
+  const lateChunkAfter = (ms: number) => () => Promise.resolve().then(chunkAfter(ms))
   const neverResolves = () => new Promise<string>(() => {})
   const timeoutError = (info: { phase: string; windowMs: number }) =>
     new Error(`silence-timeout phase=${info.phase} window=${String(info.windowMs)}`)
@@ -107,7 +110,7 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
     // Summarized display goes quiet while raw thinking burns off-wire; the
     // next burst WOULD arrive, but the watchdog kills the read first — this
     // is the prod abort (no_frame_ms pinned at exactly the 10s window).
-    await expect(watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
+    await expect(watchdog.read(lateChunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
       'silence-timeout phase=reasoning window=50',
     )
   })
@@ -125,7 +128,7 @@ describe('SseStallWatchdog timing (5ms = 1s of prod)', () => {
 
     watchdog.observePayload({ type: 'reasoning-delta', delta: 'summary burst' })
     watchdog.observePayload({ type: 'text-delta', delta: 'answer' })
-    await expect(watchdog.read(chunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
+    await expect(watchdog.read(lateChunkAfter(THINKING_GAP_MS), timeoutError)).rejects.toThrow(
       'silence-timeout phase=generating window=50',
     )
   })

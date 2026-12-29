@@ -76,7 +76,7 @@ function app(
   server.onError((error, c) =>
     c.json({ error: error.message }, 'status' in error ? (error.status as 400) : 500),
   )
-  server.route('/', createDeviceAgentRoutes(deps))
+  server.route('/', createDeviceAgentRoutes(deps).mount())
 
   return {
     log,

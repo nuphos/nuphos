@@ -2,7 +2,6 @@ import { errorTelemetryProperties } from '@/lib/observability'
 import { getRedis, withRedis } from '@/lib/redis'
 
 import {
-  ADOPTING_KEY_SUFFIX,
   frameType,
   OWNER_TTL_SEC,
   parseEntries,
@@ -13,7 +12,7 @@ import {
   STREAM_DONE_NEEDLE,
   TAIL_BLOCK_MS,
 } from './shared'
-import { isQueuedStream } from './queued-orphan'
+import { isAdopting, isQueuedStream } from './queued-orphan'
 import { runStoreErrorFrame, traceRunStoreError, traceRunStoreEvent } from './trace'
 
 import type { ParsedEntry } from './shared'
@@ -50,7 +49,6 @@ export type StreamResumeContext = {
 // and waiting cannot bring it back (#3713).
 export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise<void> {
   const { key, oKey, startIndex, startedAt, trace, state, emit, close } = ctx
-  const aKey = `${key}${ADOPTING_KEY_SUFFIX}`
   const attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
   let entries: ParsedEntry[] = []
   let owner: string | null = null
@@ -58,7 +56,7 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
 
   while (!state.closed) {
     const probe = await withRedis(async (c) =>
-      Promise.all([c.exists(key), c.get(oKey), c.xrange(key, '-', '+'), c.exists(aKey)]),
+      Promise.all([c.exists(key), c.get(oKey), c.xrange(key, '-', '+'), isAdopting(c, key, trace)]),
     )
 
     if (probe) {
@@ -93,7 +91,7 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
         redis_owner_key: oKey,
         resume_from: startIndex,
         owner_present: Boolean(owner),
-        adopting: Boolean(adopting),
+        adopting,
         orphan_probes: orphanProbes,
         attach_wait_ms: Date.now() - startedAt,
         attach_grace_ms: RESUME_ATTACH_GRACE_MS,
