@@ -69,6 +69,15 @@ describe('outOfUsageUntilReset', () => {
     ).toBe(false)
   })
 
+  test('an Anthropic API spend limit is the agent out of usage', () => {
+    for (const scope of ['', 'workspace ']) {
+      const notice = `API Error: 400 You have reached your specified ${scope}API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.`
+
+      expect(turnFailureCause(wrapped(notice))).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(wrapped(notice))).toBe(notice)
+    }
+  })
+
   test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {
     const error = new OpenAbRpcError(
       `**Internal Error** (code: -32603)\nInternal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit · resets Nov 25, 3am (UTC)\n> {"errorKind":"invalid_request"}`,

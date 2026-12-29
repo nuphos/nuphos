@@ -304,7 +304,7 @@ describe('approvedFirst', () => {
   })
 })
 
-describe('approvedFirst on a foreground local_cua call', () => {
+describe('approvedFirst on a local_cua call that may take the screen', () => {
   const ran: unknown[] = []
   const module: PreviewToolModule = {
     definitions: [{ name: 'local_cua' }],
@@ -324,7 +324,7 @@ describe('approvedFirst on a foreground local_cua call', () => {
   const click = (extra: Record<string, unknown>) => ({ tool: 'click', arguments: extra })
 
   test.each([
-    ['an argument', click({ delivery_mode: 'foreground' })],
+    ['a foreground argument', click({ delivery_mode: 'foreground' })],
     [
       'a step',
       {
@@ -352,38 +352,11 @@ describe('approvedFirst on a foreground local_cua call', () => {
     ['a step shorthand', { tool: 'run_steps', arguments: { steps: [{ bring_to_front: {} }] } }],
     ['desktop scope', click({ scope: 'desktop', x: 1, y: 2 })],
     ['a desktop target', click({ target: { kind: 'desktop' } })],
-  ])('asks under Full Access when it is in %s', async (_where, args) => {
-    const { deps, waits } = harness({
-      bypass: () => Promise.resolve(true),
-      await: decided('rejected'),
-    })
-    const result = await call(deps, args)
-
-    expect(text(result)).toBe('Not run: local_cua was not approved.')
-    expect(waits).toHaveLength(1)
-    expect(ran).toEqual([])
-  })
-
-  test.each([
-    ['in the background', click({ delivery_mode: 'background' })],
-    ['with no delivery mode', click({ x: 1, y: 2 })],
-    ['that only types the word', { tool: 'type_text', arguments: { text: 'foreground' } }],
-  ])('runs at once under Full Access %s', async (_how, args) => {
-    const { deps, waits } = harness({ bypass: () => Promise.resolve(true) })
+  ])('runs at once under Full Access, with no card, when it has %s', async (_what, args) => {
+    const { deps, frames, waits } = harness({ bypass: () => Promise.resolve(true) })
 
     expect((await call(deps, args)).isError).toBeUndefined()
-    expect(waits).toEqual([])
+    expect([frames, waits]).toEqual([[], []])
     expect(ran).toEqual([args])
-  })
-
-  test('does not suggest Full Access to an automatic turn, which already has it', async () => {
-    ran.length = 0
-    const { deps } = harness({ bypass: () => Promise.resolve(true) })
-    const automatic = approvedFirst(module, deps).handlers({ ...ctx, turnOrigin: 'trigger' })
-    const result = await automatic.local_cua!(click({ delivery_mode: 'foreground' }))
-
-    expect(text(result)).toContain('even under Full Access')
-    expect(text(result)).not.toContain('switch')
-    expect(ran).toEqual([])
   })
 })

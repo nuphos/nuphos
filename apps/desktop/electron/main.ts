@@ -76,6 +76,7 @@ import { initBrowserSessions } from './main/browser-sessions'
 import { offerMoveIfReadOnly } from './main/move-to-applications'
 import { initWindowChannels } from './main/window-channels'
 import { isAppQuitting, markAppQuitting } from './main/window-session'
+import { syncTitleBarOverlay } from './main/window-titlebar'
 import { focusedAppWindow, restoreWindows, showMainWindow } from './main/windows'
 import * as podExec from './pod-exec'
 import * as plaudInstall from './plaud-install'
@@ -222,6 +223,7 @@ app
     // renderer decides whether to act on it (only when the preference is System).
     nativeTheme.on('updated', () => {
       for (const win of BrowserWindow.getAllWindows()) {
+        syncTitleBarOverlay(win, nativeTheme.shouldUseDarkColors)
         win.webContents.send('app:nativeThemeUpdated', {
           shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
         })
