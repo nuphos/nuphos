@@ -21,6 +21,3 @@ Always on:
 - Bullets: radius 2.5 (3); depth 2 and deeper draw a ring, not a filled square.
 - Inline code corner radius 6 (5).
 - The quote bar is drawn behind the text.
-- Emphasis is italic, not underlined, in headings and table headers too. Text in
-  a font without an italic face, such as Chinese, Japanese and Korean, is slanted.
-  Inline code keeps its face. `colors.emphasis`, the old underline colour, is unused.
