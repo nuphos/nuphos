@@ -1,6 +1,7 @@
 import { spawn as nuphosSpawn } from 'node:child_process'
 import { createHash as nuphosHomeHash } from 'node:crypto'
 import {
+  existsSync as nuphosExists,
   mkdirSync as nuphosMkdir,
   readFileSync as nuphosReadFile,
   lstatSync as nuphosLstat,
@@ -42,7 +43,10 @@ export function nuphosSessionHomeEnv(sessionEnv = {}, runtimeEnv = process.env) 
     nuphosMkdir(dir, { recursive: true, mode: 0o700 })
     if (!nuphosLstat(dir).isDirectory()) throw new Error('Session home must be a directory')
   }
-  nuphosKeepSessionHome(root, home)
+  // Agents behind the ACP shim kept their session homes under the provider's home
+  // before #7337. Nothing opens those again, so the sweep takes them too.
+  const agentHome = runtimeEnv.NUPHOS_AGENT_HOME
+  nuphosKeepSessionHome(root, home, agentHome && nuphosJoin(agentHome, '.nuphos', 'session-homes'))
   // macOS finds the login Keychain through HOME, so without this a session has
   // none and every Keychain user (Chrome, for one) raises "Keychain Not Found".
   // OS credential stores stay shared. Link the account's own Keychains, which is
@@ -200,7 +204,7 @@ function nuphosTouchHome(home) {
 }
 
 // The lease: while this process lives, the homes it handed out stay fresh.
-function nuphosKeepSessionHome(root, home) {
+function nuphosKeepSessionHome(root, home, legacy) {
   nuphosTouchHome(home)
   nuphosLiveHomes.add(home)
   nuphosHomeHeartbeat ??= setInterval(
@@ -212,7 +216,10 @@ function nuphosKeepSessionHome(root, home) {
   nuphosSweepCheckedAt = Date.now()
   // Without /proc, ps or lsof nothing can tell a home is in use, so Windows keeps them.
   if (process.platform !== 'linux' && process.platform !== 'darwin') return
-  const stamp = nuphosJoin(root, '.sweep')
+  // A legacy root carries its own hourly stamp, so adapters without one cannot
+  // keep putting it off.
+  const roots = legacy && legacy !== root && nuphosExists(legacy) ? [legacy, root] : [root]
+  const stamp = nuphosJoin(roots[0], '.sweep')
   try {
     if (Date.now() - nuphosLstat(stamp).mtimeMs < NUPHOS_SWEEP_EVERY_MS) return
   } catch {
@@ -225,7 +232,8 @@ function nuphosKeepSessionHome(root, home) {
   }
   // Its own process at the lowest CPU and IO priority, so a shared machine does
   // not slow down. Only PATH (and Electron's run-as-Node switch) is passed on.
-  const node = [process.execPath, '-e', `(${nuphosSweepSessionHomes})(process.argv[1])`, root]
+  const sweep = `process.argv.slice(1).reduce((done, root) => done.then(() => (${nuphosSweepSessionHomes})(root)), Promise.resolve())`
+  const node = [process.execPath, '-e', sweep, ...roots]
   const env = { PATH: process.env.PATH ?? '/usr/bin:/bin' }
   if (process.env.ELECTRON_RUN_AS_NODE) env.ELECTRON_RUN_AS_NODE = process.env.ELECTRON_RUN_AS_NODE
   const start = (argv, fallback) => {

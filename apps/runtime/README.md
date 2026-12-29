@@ -388,6 +388,8 @@ unless a process still runs with that HOME. A turn after unarchiving starts like
 a new conversation. Re-run credential setup inside the conversation after upgrading.
 The agent provider's own login remains runtime-owned so this does not require a
 new Claude/Codex login. Desktop bundles use the same adapter behavior.
+Agents behind the ACP shim once kept these homes under `NUPHOS_AGENT_HOME`; the
+week-idle sweep covers that old directory too, when such an agent opens a session.
 
 This prevents accidental configuration collisions, not access by another process
 running as the same OS user. Shared workspaces, installed tools, provider settings
