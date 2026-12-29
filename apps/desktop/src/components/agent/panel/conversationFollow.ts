@@ -40,8 +40,14 @@ export function followNewContent({
   return following || nearBottom ? 'follow' : 'stay'
 }
 
+/** What the unseen count reads of a message: a Task's or a chat's. */
+export type CountedMessage = Pick<Message, 'id' | 'turnOrigin'> & { parts: readonly unknown[] }
+
 /** Shown messages after the last one the reader saw at the bottom. */
-export function unseenMessageCount(messages: Message[], readThroughId: string | null): number {
+export function unseenMessageCount(
+  messages: readonly CountedMessage[],
+  readThroughId: string | null,
+): number {
   if (!readThroughId) return 0
   const at = messages.findIndex((m) => m.id === readThroughId)
 

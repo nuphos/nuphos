@@ -33,7 +33,7 @@ async function chat(during: (scroller: HTMLElement, render: () => Promise<void>)
   const Chat = ({ n }: { n: number }) => {
     const ref = useRef<HTMLDivElement>(null)
 
-    useStickToBottom(ref, null)
+    useStickToBottom(ref, null, [])
 
     return createElement('div', { ref }, createElement('div', null, String(n)))
   }
