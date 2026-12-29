@@ -67,6 +67,8 @@ private let teamA = #"{"id":"team-a","name":"Team A"}"#
 private let teamB = #"{"id":"team-b","name":"Team B"}"#
 private let teamAChanged = #"{"id":"team-a","name":"Team A","encryption":{"state":"enabling"}}"#
 private let keptChat = Data(#"{"messages":[]}"#.utf8)
+private let attachment = TransferFiles.defaultRoot.appending(path: "file-1/report.pdf")
+private func hasAttachment() -> Bool { FileManager.default.fileExists(atPath: attachment.path) }
 
 /// A fresh account key per store, so no launch cache or remembered team picks for it:
 /// the store opens on the first team listed, team A, and polls it.
@@ -77,6 +79,8 @@ private func makeStore() async -> AgentStore {
     await store.loadTeams()
     check(store.selectedTeam?.id == "team-a", "The store did not open on team A")
     LaunchCache.storeChat(keptChat, as: "chat-1", team: "team-a", token: store.token)
+    try? FileManager.default.createDirectory(at: attachment.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? keptChat.write(to: attachment)
     store.startPolling()
     return store
 }
@@ -104,6 +108,7 @@ enum RemovedTeamTests {
             let after = Backend.snapshot()
             check(after.teamAReads == left.teamAReads, "The store kept reading the removed team (\(after.teamAReads - left.teamAReads) more reads)")
             check(!LaunchCache.hasChat("chat-1", token: store.token), "The kept chats stayed after a team left the list")
+            check(!hasAttachment(), "A downloaded attachment stayed after a team left the list")
             check(after.teamReads == start.teamReads + 1, "The teams were read \(after.teamReads - start.teamReads) times, not once")
         }
 
@@ -116,6 +121,7 @@ enum RemovedTeamTests {
             check(Backend.snapshot().teamReads == start.teamReads + 1,
                   "A refusal from a listed team read the teams \(Backend.snapshot().teamReads - start.teamReads) times in 8 s")
             check(LaunchCache.hasChat("chat-1", token: store.token), "The kept chats went while every team was still listed")
+            check(hasAttachment(), "A downloaded attachment went while every team was still listed")
 
             Backend.set(teams: [teamAChanged, teamB], refused: false)
             await store.loadTeams()

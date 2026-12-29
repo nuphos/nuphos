@@ -83,7 +83,7 @@ export const decisionTitleScenarios: Scenario[] = [
       const ask = (question: string, marker: string) => {
         const args = {
           label: 'Ask',
-          category: 'approval',
+          category: 'preference',
           question,
           body: 'Idle since the migration.',
           options: ['Delete', 'Keep'],
@@ -134,7 +134,13 @@ export const decisionTitleScenarios: Scenario[] = [
     run: async (page) => {
       await newTask(page)
       for (const [index, [question, body]] of BODIES.entries()) {
-        const args = { label: 'Ask', category: 'approval', question, body, options: ['Yes', 'No'] }
+        const args = {
+          label: 'Ask',
+          category: 'preference',
+          question,
+          body,
+          options: ['Yes', 'No'],
+        }
 
         await send(
           page,
@@ -173,7 +179,7 @@ export const decisionTitleScenarios: Scenario[] = [
       const question = 'Retire the staging bucket while I look at the Inbox?'
       const args = {
         label: 'Ask',
-        category: 'approval',
+        category: 'preference',
         question,
         body: BODIES[0][1],
         options: ['Yes', 'No'],

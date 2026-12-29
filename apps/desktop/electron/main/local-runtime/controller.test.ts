@@ -426,6 +426,36 @@ test('when openab dies the agent drops out and comes back', async (t) => {
   assert.deepEqual(events, [started('claude-code')])
 })
 
+test('why an agent is absent is reported, and cleared once it starts', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let fail = true
+  const { controller, connect, status } = harness(
+    { codex: { installed: false } },
+    true,
+    {},
+    undefined,
+    {
+      createProcess: () => ({
+        start: () =>
+          fail
+            ? Promise.reject(new Error('spawn failed'))
+            : Promise.resolve({ port: 1, authKey: 'k', controlKey: 'c' }),
+        stop: () => Promise.resolve(),
+        onExit: () => () => {},
+      }),
+    },
+  )
+
+  await controller.setUser('alice')
+  connect(true)
+  assert.match(status()?.agentErrors?.['claude-code'] ?? '', /failed to start/u)
+
+  fail = false
+  t.mock.timers.tick(1_000)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(status()?.agentErrors?.['claude-code'], undefined)
+})
+
 test('waking the computer redials immediately', async () => {
   const { controller, events } = harness()
 

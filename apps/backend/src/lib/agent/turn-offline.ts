@@ -1,6 +1,9 @@
 import { config } from '@/config'
+import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
+import { AppError } from '@/lib/errors'
 
+import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-messages'
 
 // A computer's tunnel redials for about 20s after it drops, so a turn that finds it
@@ -13,6 +16,22 @@ export const withinOfflineGrace = (message: PendingUserMessage) =>
 
 export const reconnecting = (error: unknown, message: PendingUserMessage) =>
   agentHostAway(error) && withinOfflineGrace(message)
+
+/** The computer is connected and does not report the agent; the error's message says why. */
+export const isAgentUnreported = (error: unknown) =>
+  error instanceof AppError && (error.details as { cause?: unknown })?.cause === 'agent_unreported'
+
+/** The refusal for a computer that is connected without this agent; undefined otherwise. */
+export async function absentAgentError(target: AgentConversation): Promise<AppError | undefined> {
+  if (!target.teamId) return undefined
+  try {
+    await resolveConversationChatRuntime(target.teamId, target, { purpose: 'control' })
+  } catch (error) {
+    if (error instanceof AppError && isAgentUnreported(error)) return error
+  }
+
+  return undefined
+}
 
 /** A thread whose runner started may have acted. One the host never took did not. */
 export const undeliveredLead = (source: string, started: boolean, error: unknown) =>

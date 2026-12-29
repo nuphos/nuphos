@@ -35,7 +35,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: () => Promise.reject(new Error('unused')),
+        turnFullAccess: () => Promise.reject(new Error('unused')),
         registerWait: () => Promise.reject(new Error('unused')),
         awaitDecision: () => Promise.reject(new Error('unused')),
       },
@@ -60,7 +60,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
         awaitDecision: async () => {
           awaited = true
@@ -96,7 +96,7 @@ describe('OpenAB permission bridge', () => {
           handleTool: (update) => tools.push(update),
         },
         {
-          getSessionBypass: async () => false,
+          turnFullAccess: async () => false,
           registerWait: async (args) => ({ ...args, waitId: 'wait-1', createdAt: 1 }),
           hasPendingMessages: async () => queued,
           supersedePermissions: async () => 1,
@@ -137,7 +137,7 @@ describe('OpenAB permission bridge', () => {
           handleTool: (update) => tools.push(update),
         },
         {
-          getSessionBypass: async () => bypass,
+          turnFullAccess: async () => bypass,
           registerWait: async (args) => ({ ...args, waitId: 'wait-1', createdAt: 1 }),
           awaitDecision: async () => ({ timedOut: true as const, reason: 'cancelled' as const }),
           hasPendingMessages: async () => false,
@@ -164,7 +164,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: (update) => tools.push(update),
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => {
           waits.push(args)
 
@@ -253,7 +253,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: async () => true,
+        turnFullAccess: async () => true,
         registerWait: async () => {
           registered = true
           throw new Error('must not register')
@@ -327,7 +327,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: async () => true,
+        turnFullAccess: async () => true,
         registerWait: async () => {
           throw new Error('must not register')
         },
@@ -358,7 +358,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
         awaitDecision: async () => ({
           timedOut: false as const,
@@ -378,8 +378,8 @@ describe('OpenAB permission bridge', () => {
       emit: () => undefined,
       handleTool: () => undefined,
     }
-    const deps: Pick<BridgeDeps, 'getSessionBypass' | 'registerWait'> = {
-      getSessionBypass: async () => false,
+    const deps: Pick<BridgeDeps, 'turnFullAccess' | 'registerWait'> = {
+      turnFullAccess: async () => false,
       registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
     }
     const unknown = await handleOpenAbPermissionRequest(base, {
@@ -423,7 +423,7 @@ describe('OpenAB permission bridge', () => {
           },
         },
         {
-          getSessionBypass: async () => false,
+          turnFullAccess: async () => false,
           registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
           awaitDecision: async () => resolved,
         },
@@ -460,7 +460,7 @@ describe('OpenAB permission bridge', () => {
         onDecision: (decision) => order.push(`adopt:${String(decision.streamId)}`),
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
         awaitDecision: async () => ({
           timedOut: false as const,
@@ -485,7 +485,7 @@ describe('OpenAB permission bridge', () => {
         signal: stop.signal,
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => ({ ...args, waitId: 'permission-wait-1', createdAt: 1 }),
         awaitDecision: async () => {
           stop.abort()
@@ -517,8 +517,8 @@ test.each([true, false])(
         handleTool: () => undefined,
       },
       {
-        getSessionBypass: async (sessionId, userId) => {
-          expect([sessionId, userId]).toEqual(['shared', 'owner'])
+        turnFullAccess: async (sessionId, ownerUserId, senderUserId) => {
+          expect([sessionId, ownerUserId, senderUserId]).toEqual(['shared', 'owner', 'teammate'])
 
           return fullAccess
         },
@@ -549,7 +549,7 @@ test.each([true, false])(
 
 describe('OpenAB permission bridge in an automatic turn nobody is watching', () => {
   const neverAsked: BridgeDeps = {
-    getSessionBypass: async () => false,
+    turnFullAccess: async () => false,
     registerWait: () => Promise.reject(new Error('an automatic turn asks nobody')),
     awaitDecision: () => Promise.reject(new Error('an automatic turn waits for nobody')),
     inOwnerBotChat: async () => false,
@@ -732,7 +732,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         run: { deadlineAt: 1, trace: { route: 'agent.thread' } },
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (wait) => {
           waits.push(wait.ref)
 
@@ -761,7 +761,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         run: { deadlineAt: 1, trace: { route: 'agent.thread' } },
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (wait) => ({ ...wait, waitId: 'wait-1', createdAt: 1 }),
         awaitDecision: async () => ({ timedOut: true as const, reason: 'timeout' }),
       },
@@ -788,7 +788,7 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
           run: { deadlineAt: 1, channelIds: ['chat-1'], trace: { route: 'agent.resource' } },
         },
         {
-          getSessionBypass: async () => false,
+          turnFullAccess: async () => false,
           registerWait: async (wait) => ({ ...wait, waitId: 'wait-1', createdAt: 1 }),
           awaitDecision: async () => ({
             timedOut: false as const,
@@ -865,7 +865,7 @@ describe('host tools Nuphos asks about itself', () => {
         handleTool: (update) => tools.push(update),
       },
       {
-        getSessionBypass: async () => false,
+        turnFullAccess: async () => false,
         registerWait: async (args) => {
           waited = true
 

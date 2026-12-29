@@ -2,9 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { useComposerOverlay } from '../agent/panel/composerOverlay'
 import { AUTO_SCROLL_BOTTOM_THRESHOLD } from '../agent/panel/model'
+import { useJumpToLatest } from '../agent/panel/useJumpToLatest'
 
 import { stillStuck } from './followBottom'
 
+import type { CountedMessage } from '../agent/panel/conversationFollow'
 import type { RefObject } from 'react'
 
 /**
@@ -12,7 +14,8 @@ import type { RefObject } from 'react'
  * the typing bubble, an image or code block that lays out later, a taller
  * composer), as long as the reader is at or near the bottom, with the same
  * threshold a conversation uses. Only the reader scrolling up lets go
- * (stillStuck). Returns a jump back.
+ * (stillStuck). Returns a jump back, and the jump-to-latest button's props while
+ * the view does not follow.
  *
  * Its end keeps room for the bars floating above `composer` (a status banner,
  * the reply bar), so the newest post stays whole above them.
@@ -24,10 +27,12 @@ import type { RefObject } from 'react'
 export function useStickToBottom(
   ref: RefObject<HTMLDivElement | null>,
   composer: HTMLElement | null,
+  messages: readonly CountedMessage[],
 ) {
   const stuck = useRef(true)
   const lastTop = useRef(0)
   const room = useComposerOverlay(composer)
+  const { show, setShow, unseen } = useJumpToLatest(messages, messages.at(-1)?.id)
 
   // The scroller's box shrinks by it, so a reader at the bottom stays there.
   useLayoutEffect(() => {
@@ -39,7 +44,9 @@ export function useStickToBottom(
   useLayoutEffect(() => {
     const scroller = ref.current
 
-    if (scroller) follow(scroller, stuck, lastTop)
+    if (!scroller) return
+    follow(scroller, stuck, lastTop)
+    setShow(!stuck.current)
   })
 
   useEffect(() => {
@@ -48,8 +55,14 @@ export function useStickToBottom(
 
     if (!scroller || !content) return
     lastTop.current = scroller.scrollTop
-    const onScroll = () => settle(scroller, stuck, lastTop)
-    const sizes = new ResizeObserver(() => follow(scroller, stuck, lastTop))
+    const onScroll = () => {
+      settle(scroller, stuck, lastTop)
+      setShow(!stuck.current)
+    }
+    const sizes = new ResizeObserver(() => {
+      follow(scroller, stuck, lastTop)
+      setShow(!stuck.current)
+    })
 
     scroller.style.overflowAnchor = stuck.current ? 'none' : ''
     scroller.addEventListener('scroll', onScroll, { passive: true })
@@ -60,16 +73,22 @@ export function useStickToBottom(
       scroller.removeEventListener('scroll', onScroll)
       sizes.disconnect()
     }
-  }, [ref])
+  }, [ref, setShow])
 
-  return useCallback(() => {
+  const stickToBottom = useCallback(() => {
     const scroller = ref.current
 
     stuck.current = true
+    setShow(false)
     if (!scroller) return
     scroller.style.overflowAnchor = 'none'
     scroller.scrollTop = scroller.scrollHeight
-  }, [ref])
+  }, [ref, setShow])
+
+  return {
+    stickToBottom,
+    jump: show ? { unseen, onClick: stickToBottom, overlayHeight: room } : null,
+  }
 }
 
 /**

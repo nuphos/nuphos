@@ -1,7 +1,8 @@
 import { signedIn, stillCurrent } from '../account-request.ts'
 import { backendFailure, tagRequest } from '../fetch-error.ts'
 
-import { appendQuery, call, fetchWithRetry } from './client'
+import { appendQuery, call, fetchWithRetry } from './client.ts'
+import { buildAtlasError } from './error.ts'
 
 export type Cluster = {
   provider: 'aws' | 'gcp'
@@ -105,15 +106,21 @@ export async function fetchKubeconfig(route: string): Promise<KubeconfigResponse
   }
   if (!res.ok) {
     let message = `HTTP ${String(res.status)}`
+    let code: string | undefined
+    let details: unknown
 
     try {
-      const j = (await res.json()) as { error?: { message?: string } }
+      const j = (await res.json()) as {
+        error?: { message?: string; code?: string; details?: unknown }
+      }
 
       if (j.error?.message) message = j.error.message
+      code = j.error?.code
+      details = j.error?.details
     } catch {
       // ignore
     }
-    throw new Error(message)
+    throw buildAtlasError(message, code, details)
   }
 
   const kubeconfig = await res.text()

@@ -8,13 +8,17 @@ import { queryKeys } from '../../lib/query/keys'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
 import type { SessionInputRequest } from '../agent/summary/sessionInputRequests'
+import type { ReactElement } from 'react'
 
 type PanelProps = {
   onSelectRequest?: (request: SessionInputRequest) => void
+  lead?: ReactElement<{ children: ReactElement[] }>
+  afterRequests?: ReactElement
   teammates?: unknown
 }
 
 let panel: PanelProps | undefined
+let listed: { sessionId: string }[] = []
 
 mock.module('../agent/summary/ChatSummaryPanel', () => ({
   ChatSummaryPanel: (props: PanelProps) => {
@@ -27,7 +31,7 @@ mock.module('../agent/summary/useSessionInputRequests', () => ({
   useSessionInputRequests: () => ({ requests: [], loaded: true, failed: false }),
 }))
 mock.module('../sidebar/agentSessions', () => ({
-  useAgentSessions: () => ({ data: [] }),
+  useAgentSessions: () => ({ data: listed }),
   setChatInstructions: async () => {},
 }))
 mock.module('../agent/panel/sessionBypass', () => ({ useBypassControl: () => {} }))
@@ -124,4 +128,14 @@ test("Teammates' chats stays out for a non-owner and for no chats", () => {
   assert.ok(!panel?.teammates)
   renderPanel({ chats: [] })
   assert.ok(!panel?.teammates)
+})
+
+// A group chat switches Bots in one panel; what was typed for one must not reach the next.
+test("each Bot's settings are keyed by the Bot", () => {
+  listed = [{ sessionId: 'bot-1' }]
+  renderPanel()
+  listed = []
+
+  assert.equal(panel?.lead?.props.children[0]?.key, 'bot-1')
+  assert.equal(panel?.afterRequests?.key, 'bot-1')
 })

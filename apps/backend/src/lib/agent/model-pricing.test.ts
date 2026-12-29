@@ -90,6 +90,9 @@ describe('providerCostUsd', () => {
     ['claude-fable-5-2', 8, 40, 0.2, 10],
     ['claude-fable-5-1', 10, 50, 0.25, 12.5],
     ['claude-fable-5', 10, 50, 1, 12.5],
+    ['claude-mythos-5-2', 8, 40, 0.2, 10],
+    ['claude-mythos-5-1', 10, 50, 0.25, 12.5],
+    ['claude-mythos-5', 10, 50, 1, 12.5],
     ['claude-opus-5-6', 4, 20, 0.2, 5],
     ['claude-opus-5-5', 4, 20, 0.2, 5],
     ['claude-opus-5', 5, 25, 0.5, 6.25],
@@ -111,6 +114,26 @@ describe('providerCostUsd', () => {
 
       expect({ modelId, rates }).toEqual({ modelId, rates: [input, output, read, write] })
     }
+  })
+
+  test.each([
+    ['openrouter/anthropic/claude-opus-5.6', 'claude-opus-5-6'],
+    ['openrouter/anthropic/claude-opus-4.5', 'claude-opus-4-5'],
+    ['anthropic/claude-sonnet-5.5', 'claude-sonnet-5-5'],
+    ['anthropic/claude-fable-5.2', 'claude-fable-5-2'],
+    ['claude-mythos-5.1', 'claude-mythos-5-1'],
+    ['claude-haiku-4.5', 'claude-haiku-4-5'],
+  ])('%s is priced like %s', (dotted, dashed) => {
+    const usage = {
+      inputTokens: 4_000_000,
+      cachedInputTokens: 1_000_000,
+      cacheWriteTokens: 1_000_000,
+      outputTokens: 1_000_000,
+    }
+    const expected = providerCostUsd({ modelId: dashed, ...usage })
+
+    expect(expected).toBeDefined()
+    expect(providerCostUsd({ modelId: dotted, ...usage })).toBe(expected)
   })
 
   test('unknown model returns undefined, not 0', () => {

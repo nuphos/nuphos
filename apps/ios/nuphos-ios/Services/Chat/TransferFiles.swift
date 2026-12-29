@@ -52,12 +52,14 @@ enum TransferFiles {
 
     private static func download(_ file: TransferDownloadGroup.File, from remote: URL, root: URL, session: URLSession) async throws -> URL {
         let local = path(file, root)
+        // Before the download: one still under way when `clear` drops this folder has nowhere to land.
+        try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
         let (temp, response) = try await session.download(from: remote)
+        defer { try? FileManager.default.removeItem(at: temp) }
         // Only a preview fixture's file link answers without an HTTP status.
         guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? remote.isFileURL else {
             throw URLError(.badServerResponse)
         }
-        try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: local)
         try FileManager.default.moveItem(at: temp, to: local)
         return local

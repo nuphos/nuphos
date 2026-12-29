@@ -51,6 +51,8 @@ type Props = {
   requestsFailed: boolean
   /** Drawn first, above everything the chat did: a Bot chat's card of the Bot. With it, no Changes. */
   lead?: ReactNode
+  /** Drawn after "Needs your input", still above the task actions. A Bot's instructions live here. */
+  afterRequests?: ReactNode
   /** Drawn after the Task actions: what the Bot may use. */
   access?: ReactNode
   /** A Bot's teammates' chats, below the sub-tasks. */
@@ -120,6 +122,7 @@ function SummaryBody({
   requestsLoaded,
   requestsFailed,
   lead,
+  afterRequests,
   access,
   teammates,
   label,
@@ -187,6 +190,7 @@ function SummaryBody({
             failed={requestsFailed}
             onSelect={select}
           />
+          {afterRequests}
           {conversation && <ChatSummaryTaskActions conversation={conversation} teamId={teamId} />}
           {!loaded && <Skeleton />}
           <SummaryLayout
@@ -199,7 +203,7 @@ function SummaryBody({
                 title: t('Background tasks'),
                 content: <BackgroundTasksSection shells={background} />,
               },
-              // A Bot's instructions and Triggers are edited in Edit Bot, by its owner only.
+              // A Bot's instructions and Triggers sit in its settings, edited by its owner only.
               !lead && {
                 id: 'triggers',
                 title: t('Triggers'),
