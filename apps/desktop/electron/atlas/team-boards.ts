@@ -65,6 +65,27 @@ export async function teamBoardItemDelete(
   await call('DELETE', item(teamId, boardId, itemId), { version }, { retry: false })
 }
 
+/** The board's runner scripts and whether each is running; the app has no use for their code. */
+export async function teamBoardRunners(teamId: string, boardId: string) {
+  const data = await call<{ runners: { id: string; running: boolean }[] }>(
+    'GET',
+    `${board(teamId, boardId)}/runners`,
+  )
+
+  return data.runners.map(({ id, running }) => ({ id, running }))
+}
+
+/** Starts one run. Its result lands in the runner's item; one already in flight is a 409. */
+export async function teamBoardRunnerRun(
+  teamId: string,
+  boardId: string,
+  runnerId: string,
+): Promise<void> {
+  const path = `${board(teamId, boardId)}/runners/${requirePathId(runnerId, 'runnerId')}/run`
+
+  await call('POST', path, undefined, { retry: false })
+}
+
 const folders = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}/board-folders`
 const folder = (teamId: string, folderId: string) =>
   `${folders(teamId)}/${requirePathId(folderId, 'folderId')}`

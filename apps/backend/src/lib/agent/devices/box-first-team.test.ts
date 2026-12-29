@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
+import { AppError } from '@/lib/errors'
 import { useObservability } from '@/lib/test/doubles/observability'
 import { useRedis } from '@/lib/test/doubles/redis'
 
@@ -10,10 +11,12 @@ import type { ReissueDeps } from './box-first-team'
 import type { NuphosTeam } from '@/lib/identity'
 
 const events: string[] = []
+const levels: string[] = []
 
 useObservability({
-  logEvent: (_level, event) => {
+  logEvent: (level, event) => {
     events.push(event)
+    levels.push(level)
   },
 })
 
@@ -56,6 +59,7 @@ function deps(over: Partial<ReissueDeps> = {}) {
 
 beforeEach(() => {
   events.length = 0
+  levels.length = 0
   claimed.clear()
   config.box.instabox = { apiKey: 'ibk_test' }
   config.box.defaultVcpuLimit = 2
@@ -121,5 +125,15 @@ describe('free Box reissue', () => {
     await reissueFreeBox(USER, [team('t1', USER)], d)
     expect(started).toEqual([])
     expect(events).toEqual(['agent.box.free_reissue_failed'])
+    expect(levels).toEqual(['error'])
+  })
+
+  test('a plan that refuses the start is logged as info, not as an error', async () => {
+    const refusal = new AppError(402, 'box_vcpu_limit', 'hours used')
+    const { deps: d } = deps({ create: () => Promise.reject(refusal) })
+
+    await reissueFreeBox(USER, [team('t1', USER)], d)
+    expect(events).toEqual(['agent.box.free_reissue_failed'])
+    expect(levels).toEqual(['info'])
   })
 })

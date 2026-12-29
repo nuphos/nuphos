@@ -77,6 +77,12 @@ describe('a Bot that cannot reply is offline, with why', () => {
     })
   })
 
+  test('its computer is connected but the agent is not there', () => {
+    const instance = computer({ online: false, probeError: 'The agent stopped.' })
+
+    expect(presence({ instance })).toEqual({ state: 'offline', reason: 'agent_unavailable' })
+  })
+
   test('its agent needs a new sign-in', () => {
     expect(presence({ instance: computer({ signedIn: false }) })).toEqual({
       state: 'offline',

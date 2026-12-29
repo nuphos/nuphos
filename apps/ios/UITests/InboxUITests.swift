@@ -1279,6 +1279,117 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
 
+    /// A multi-select's Send waits for the take: what was typed is not sent without what is being said.
+    func testAMultiSelectWaitsForItsDictation() throws {
+        voice(says: said("the freeze ends", after: 6000))
+        try openForVoice([InboxUITests.row(
+            "agent-rollout", "Rollout plan",
+            ["id": "q-today", "category": "preference", "question": "Which regions ship today?",
+             "options": ["us-east", "eu-west", "ap-south"], "multiSelect": true,
+             "askedAt": "2026-11-03T09:41:00Z", "status": "open"])], "Which regions ship today?")
+        try expectSendWaitsForTheTake("multi-select")
+        let body = try answerBody(session: "agent-rollout", request: "q-today")
+        XCTAssertEqual(body["text"] as? String, "Wait until the freeze ends")
+    }
+
+    /// Several questions' Send waits for the take too, once every question is answered.
+    func testSeveralQuestionsWaitForTheirDictation() throws {
+        voice(says: said("the freeze ends", after: 6000))
+        try openForVoice([InboxUITests.row(
+            "agent-ops", "Release ops",
+            ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
+             "questions": [
+                ["question": "Which region goes first?", "options": ["us-east", "eu-west"]],
+                ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
+             ],
+             "askedAt": "2026-11-03T09:40:00Z", "status": "open"])], "How should the rollout go?")
+        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10), "No options")
+        app.buttons["Today"].firstMatch.tap()
+        try expectSendWaitsForTheTake("several")
+        let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
+        XCTAssertEqual(answers.first?["text"] as? String, "Wait until the freeze ends")
+        XCTAssertEqual(answers.last?["choices"] as? [String], ["Today"])
+    }
+
+    /// Return in another question's box waits for the take as Send does, then sends as before.
+    func testReturnInAnotherQuestionWaitsForTheDictation() throws {
+        voice(says: said("the freeze ends", after: 8000))
+        try openForVoice([InboxUITests.row(
+            "agent-ops", "Release ops",
+            ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
+             "questions": [
+                ["question": "Which region goes first?", "options": ["us-east", "eu-west"]],
+                ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
+             ],
+             "askedAt": "2026-11-03T09:40:00Z", "status": "open"])], "How should the rollout go?")
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Other"))
+        XCTAssertTrue(other.firstMatch.waitForExistence(timeout: 10))
+        other.element(boundBy: 0).tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Wait until")
+        other.element(boundBy: 1).tap()
+        let fields = app.textFields.matching(identifier: "Your answer")
+        XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
+        fields.element(boundBy: 1).tap()
+        fields.element(boundBy: 1).typeText("Next Monday")
+
+        startRecording(app, mic: mics.element(boundBy: 0), stop: finish)
+        // The take's bar covers the first box, so the second is the only one there.
+        expectWords("Next Monday", "The second question's box is not the one in reach")
+        words.tap()
+        words.typeText("\n")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(answersSent(), 0, "Return left out what was being said")
+        finish.tap()
+        words.tap()
+        words.typeText("\n")
+        XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Return was pressed")
+        expectWords("Wait until the freeze ends", in: fields.element(boundBy: 0), "What was said did not join what was typed")
+        XCTAssertEqual(answersSent(), 0, "Return left out what was being transcribed")
+
+        fields.element(boundBy: 1).tap()
+        fields.element(boundBy: 1).typeText("\n")
+        let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
+        XCTAssertEqual(answers.map { $0["text"] as? String }, ["Wait until the freeze ends", "Next Monday"])
+        XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
+    }
+
+    /// On an open form: types under the first "Other…", records, and taps the footer's Send while it
+    /// records and while it is transcribed. Then the take is cancelled, and the next one sent.
+    private func expectSendWaitsForTheTake(_ name: String) throws {
+        let send = app.buttons["question.send"]
+        let other = app.buttons["Other…"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "No Other…")
+        other.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        words.typeText("Wait until")
+        XCTAssertTrue(send.isEnabled && send.label == "Send", "The form is not ready to send")
+
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        shot("voice-\(name)-send-waits")
+        // By its place, as a finger taps it, whether or not it is enabled.
+        let place = send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        place.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(answersSent(), 0, "Send left out what was being said")
+        XCTAssertFalse(send.isEnabled, "Send can be tapped while a take is recorded")
+        XCTAssertTrue(app.buttons["Snooze"].isEnabled && app.buttons["Dismiss"].isEnabled, "Snooze or Dismiss waits for the take")
+        app.buttons["Cancel voice input"].tap()
+        expectWords("Wait until", "A cancelled take changed what was typed")
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Send stays off after a cancelled take")
+
+        startRecording(app, mic: mics.firstMatch, stop: finish)
+        finish.tap()
+        place.tap()
+        XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Send was tapped")
+        XCTAssertFalse(send.isEnabled, "Send can be tapped while a take is transcribed")
+        expectWords("Wait until the freeze ends", "What was said did not join what was typed")
+        XCTAssertEqual(answersSent(), 0, "Send left out what was being transcribed")
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Send stays off after the take")
+        shot("voice-\(name)-send-ready")
+        send.tap()
+    }
+
     /// Words still on the way when another question opens reach neither question.
     func testLeavingAQuestionEndsItsDictation() throws {
         voice(says: said("for the wrong question", after: 3000))

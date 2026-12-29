@@ -171,9 +171,7 @@ sealed class ChatRow {
                         }
                         val display = TransferUpload.display(message.parts)
                         val text = display.text
-                        val pictures = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
-                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }
-                        }
+                        val pictures = display.inlineImages(message.parts)
                         val images = pictures.map { it.url }
                         val answered = if (sender?.id == AnsweredQuestion.SENDER && sender.isEvent) AnsweredQuestion.all(message, text, messages) else null
                         if (answered != null) {

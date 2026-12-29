@@ -73,7 +73,7 @@ async function askedKey(run: Parameters<typeof postedKeys>[0], asker: string, ch
   const { teamId, api, forSession } = run
   const ask = {
     label: 'Ask',
-    category: 'approval',
+    category: 'preference',
     question: `Rotate ${KEY} now?`,
     body: `Found ${KEY} in the log.`,
     options: [`Rotate ${KEY}`, 'Keep it'],

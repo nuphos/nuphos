@@ -101,6 +101,17 @@ export function reportedLocalAgent(
     : status?.agents[ref.provider]
 }
 
+/** Why a connected computer does not report this agent. */
+function absentReason(
+  status: LocalRuntimeStatus | undefined,
+  ref: Pick<LocalAgentRef, 'provider' | 'instanceId'>,
+): string {
+  return (
+    (ref.instanceId ? undefined : status?.agentErrors?.[ref.provider]) ??
+    'The agent is not running there.'
+  )
+}
+
 /**
  * The agents this person may place a conversation on, in a team they belong to:
  * their own computers, the team's computers Nuphos made, and teammates' computers shared with them.
@@ -173,6 +184,10 @@ export async function listOwnLocalRuntimes(
               online: reported !== undefined,
               ...localAgentSignIn(device, agent, reported ? reported.cli.loggedIn : agent.signedIn),
               ...(reported?.cli.probeError ? { probeError: reported.cli.probeError } : {}),
+              // Offline with a reason: the computer is connected, the agent is not on it.
+              ...(presence?.status && !reported
+                ? { probeError: absentReason(presence.status, agent) }
+                : {}),
               ...(reported?.accountKey ? { accountKey: reported.accountKey } : {}),
               ...(reported?.usage !== undefined
                 ? {
@@ -239,7 +254,9 @@ export async function resolveLocalRuntimeEndpoint(
     throw new AppError(
       409,
       'runtime_offline',
-      'The computer running this agent is offline. Open Nuphos on it with the local agent turned on.',
+      presence
+        ? `${label} is not available, though its computer is connected. ${absentReason(presence.status, ref)}`
+        : 'The computer running this agent is offline. Open Nuphos on it with the local agent turned on.',
       // The placement just authorized: a send to an offline computer queues for it (queueForOfflineComputer).
       { runtimeId, deviceId: ref.deviceId, runtimeLabel: label, cause: offlineCause },
     )

@@ -363,7 +363,8 @@ sealed class ChatPart {
     }
 
     data class Data(val name: String, val id: String? = null, val data: JsonValue) : ChatPart()
-    data class File(val mediaType: String, val filename: String? = null, val url: String) : ChatPart()
+    /** [stored] is the saved `image` part this came from: a transcript write must send it back unchanged. */
+    data class File(val mediaType: String, val filename: String? = null, val url: String, val stored: JsonValue? = null) : ChatPart()
     data class SourceUrl(val sourceId: String, val url: String, val title: String? = null) : ChatPart()
     data object StepStart : ChatPart()
     data class Other(val value: JsonValue) : ChatPart()
@@ -383,7 +384,7 @@ sealed class ChatPart {
                 providerMetadata?.let { put("providerMetadata", it) }
             })
             StepStart -> JsonValue.obj("type" to JsonValue.Str("step-start"))
-            is File -> JsonValue.Obj(buildMap {
+            is File -> stored ?: JsonValue.Obj(buildMap {
                 put("type", JsonValue.Str("file"))
                 put("mediaType", JsonValue.Str(mediaType))
                 put("url", JsonValue.Str(url))
@@ -447,10 +448,12 @@ sealed class ChatPart {
                     providerMetadata = json["providerMetadata"],
                 )
                 "step-start" -> StepStart
-                "file" -> File(
+                // The backend and Desktop save an attached photo as `image` with a `fileName`.
+                "file", "image" -> File(
                     mediaType = json["mediaType"]?.stringValue.orEmpty(),
-                    filename = json["filename"]?.stringValue,
+                    filename = json["filename"]?.stringValue ?: json["fileName"]?.stringValue,
                     url = json["url"]?.stringValue.orEmpty(),
+                    stored = json.takeIf { type == "image" },
                 )
                 "source-url" -> SourceUrl(
                     sourceId = json["sourceId"]?.stringValue.orEmpty(),

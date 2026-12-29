@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test'
+import { Hono } from 'hono'
 
 import { UptimeKumaApiError } from '@/lib/byos/uptime-kuma'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
@@ -241,4 +242,25 @@ describe('an agent out of usage', () => {
       error.mockRestore()
     }
   })
+})
+
+test('logError records the path of its request context by the same rule', async () => {
+  const error = spyOn(console, 'error').mockImplementation(() => null)
+  const app = new Hono()
+
+  app.delete('/push/devices/:token', (c) => {
+    logError('test.failed', new Error('boom'), { context: c })
+
+    return c.text('ok')
+  })
+
+  try {
+    await app.request('/push/devices/fakeValue0123456789', { method: 'DELETE' })
+
+    expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toMatchObject({
+      path: '/push/devices/***',
+    })
+  } finally {
+    error.mockRestore()
+  }
 })
