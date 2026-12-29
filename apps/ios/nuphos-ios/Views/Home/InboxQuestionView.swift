@@ -13,6 +13,8 @@ struct InboxQuestionView: View {
     let question: BotQuestion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
+    /// "Dismiss" was tapped: the reason box and its Dismiss show.
+    @State private var dismissing = false
     @State private var reason = ""
     @State private var form: QuestionForm
     @FocusState private var focused: Bool
@@ -96,14 +98,14 @@ struct InboxQuestionView: View {
             if !wide, question.choices != nil {
                 VStack(alignment: .leading, spacing: 0) {
                     if instant { answers } else { QuestionFooter(form: form, onSubmit: answer) { setAside } }
-                    if form.asksReason, !instant { reasonField.padding(.top, 10) }
+                    if dismissing, !instant { reasonField.padding(.top, 10) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .background(Theme.canvas)
             }
         }
-        .animation(.snappy, value: form.asksReason)
+        .animation(.snappy, value: dismissing)
         .voiceInputFailures(voice, teamId: inbox.teamId)
         // The take's box closed, as another option was picked: its words have nowhere to go.
         .onChange(of: form.other) { _, other in if !other[voice.field] { voice.cancel() } }
@@ -146,7 +148,7 @@ struct InboxQuestionView: View {
         if question.choices != nil {
             QuestionOptions(form: $form, typed: question.typed, onSubmit: answer, footer: wide,
                             voice: dictates) { setAside }
-            if form.asksReason, wide || instant { reasonField.padding(.top, 10) }
+            if dismissing, wide || instant { reasonField.padding(.top, 10) }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let part = question.secretPart {
@@ -158,7 +160,7 @@ struct InboxQuestionView: View {
                     QuestionDesktopSignIn()
                 }
                 FlowLayout(spacing: 8) { setAside }.padding(.top, 12)
-                if form.asksReason { reasonField.padding(.top, 10) }
+                if dismissing { reasonField.padding(.top, 10) }
             }
         }
     }
@@ -184,9 +186,9 @@ struct InboxQuestionView: View {
                 QuestionPillLabel(title: String(localized: "Snooze"))
             }
             .buttonStyle(.plain)
-            QuestionPill(title: String(localized: "Dismiss"), on: form.asksReason) {
-                form.toggleReason()
-                focused = form.asksReason
+            QuestionPill(title: String(localized: "Dismiss"), on: dismissing) {
+                dismissing.toggle()
+                focused = dismissing
             }
         }
     }
