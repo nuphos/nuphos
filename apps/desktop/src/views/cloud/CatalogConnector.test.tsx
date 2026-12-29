@@ -33,20 +33,20 @@ const { summarizeConnection } = await import('./connection-summary')
 
 const item = { key: 'sentry', name: 'Sentry', description: 'Errors' } as unknown as CatalogItem
 
-// The subtitle names who shares the connection, so the dot is all that tells these two apart.
+// A tooltip needs a pointer, so the row itself has to say the reason too.
 test('a connector that shows who shares it still says why it needs attention', async () => {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
-  const row = async (connectedSummary: ConnectedSummary) => {
+  const row = async (connectedSummary: ConnectedSummary, sharingSummary?: string) => {
     await act(() =>
       root.render(
         createElement(CatalogConnector, {
           item,
           installed: [],
           connectedSummary,
-          sharingSummary: 'Shared by Ada',
+          sharingSummary,
           onAdd: () => undefined,
           onOpen: () => undefined,
         }),
@@ -56,20 +56,21 @@ test('a connector that shows who shares it still says why it needs attention', a
     return {
       tooltip: container.querySelector('i')?.textContent,
       button: container.querySelector('button')?.getAttribute('aria-label'),
+      says: container.querySelector('.sr-only + *')?.textContent,
       dot: /bg-[a-z-]+/.exec(container.querySelector('i + span')?.className ?? '')?.[0],
     }
   }
 
   try {
     assert.deepEqual(
-      await row({
-        text: 'acme · Reconnect required',
-        attention: true,
-        reason: 'Reconnect required',
-      }),
+      await row(
+        { text: 'acme · Reconnect required', attention: true, reason: 'Reconnect required' },
+        'Shared by Ada',
+      ),
       {
         tooltip: 'Reconnect required',
         button: 'Open Sentry, Reconnect required',
+        says: 'Reconnect required · Shared by Ada',
         dot: 'bg-status-attention',
       },
     )
@@ -83,12 +84,24 @@ test('a connector that shows who shares it still says why it needs attention', a
       {
         tooltip: 'Monthly limit reached',
         button: 'Open Sentry, Monthly limit reached',
+        says: 'Monthly limit reached · Resets Jan 1',
         dot: 'bg-status-danger',
       },
     )
-    assert.deepEqual(await row({ text: 'acme', attention: false }), {
+    const several = await row({
+      text: '2 of 3 connections need attention',
+      attention: true,
+      reason: 'Reconnect required · API key rejected',
+    })
+
+    assert.equal(
+      several.says,
+      'Reconnect required · API key rejected · 2 of 3 connections need attention',
+    )
+    assert.deepEqual(await row({ text: 'acme', attention: false }, 'Shared by Ada'), {
       tooltip: 'Connected',
       button: 'Open Sentry',
+      says: 'Shared by Ada',
       dot: 'bg-success',
     })
   } finally {
