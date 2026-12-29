@@ -391,8 +391,8 @@ new Claude/Codex login. Desktop bundles use the same adapter behavior.
 
 A runtime also removes a home nobody has used for a week. While its disk is more than
 80% full, a home with no process and no change for 6 hours loses only what can be
-rebuilt: `node_modules` beside a lockfile, directories tagged with `CACHEDIR.TAG`
-(Cargo's `target`) and a few download caches. Nothing a checkout tracks is removed.
+rebuilt: `node_modules` beside a lockfile, `target` beside a `Cargo.toml` and a few
+download caches. A directory holding a checkout or a file git tracks stays.
 
 This prevents accidental configuration collisions, not access by another process
 running as the same OS user. Shared workspaces, installed tools, provider settings

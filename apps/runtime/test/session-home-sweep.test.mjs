@@ -209,6 +209,7 @@ function project(host, id) {
     'repo/package-lock.json',
     'repo/node_modules/dep/index.js',
     'repo/src/unsaved.js',
+    'repo/Cargo.toml',
     'repo/target/debug/app',
     'repo/vendored/package.json',
     'repo/vendored/node_modules/patched.js',
@@ -273,4 +274,36 @@ test('a full disk keeps directories a checkout tracks', async (t) => {
   age(idle, 1)
   await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
   assert.equal(existsSync(join(idle, 'repo/node_modules/committed.js')), true)
+})
+
+// Both carry the CACHEDIR.TAG that cargo's `target` does.
+test('a full disk keeps Python environments, installed tools and checkouts', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const kept = [
+    'proj/.venv/lib/site-packages/six.py',
+    'proj/.venv/src/mylib/edit.py',
+    '.local/share/uv/tools/pycowsay/bin/pycowsay',
+    'tagged-repo/source.py',
+    'crate/target/clone/.git/HEAD',
+    'crate/target/clone/uncommitted.rs',
+  ]
+  const idle = home(host, 'environments', 'crate/Cargo.toml', 'tagged-repo/.git/HEAD', ...kept)
+  for (const dir of ['proj/.venv', '.local/share/uv/tools', 'tagged-repo', 'crate/target'])
+    put(join(idle, dir, 'CACHEDIR.TAG'), CACHEDIR_TAG)
+  age(idle, 1)
+  await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
+  for (const path of kept) assert.equal(existsSync(join(idle, path)), true, path)
+})
+
+test('the next sweep finishes a trim that was cut short', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const busy = home(host, 'interrupted')
+  const leftover = `${busy}.trim-1700000000000-${sha('x').slice(0, 8)}`
+  put(join(leftover, 'dep', 'index.js'))
+  await live(t, { env: { PATH: host.PATH, HOME: busy } })
+  await nuphosSweepSessionHomes(host.root, { diskFull: false, pauseMs: 0 })
+  assert.equal(existsSync(leftover), false)
+  assert.equal(existsSync(busy), true)
 })
