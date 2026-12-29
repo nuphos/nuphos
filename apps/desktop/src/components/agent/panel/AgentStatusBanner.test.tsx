@@ -5,6 +5,7 @@ import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
 import type { RuntimeControl } from './RuntimeSelector'
+import type { ComputerNotice } from './useComputerNotice'
 import type { RuntimeInstance } from '../../../types/runtime'
 
 // Only the hooks that reach the API are stood in for; the banner's own words are real.
@@ -13,8 +14,11 @@ const noop = () => null
 mock.module('./usePickerFixes', () => ({
   usePickerFixes: () => ({ fixes: { run: noop }, dialogs: null }),
 }))
+// What the computer has to say is the test's own.
+let notice: ComputerNotice | null = null
+
 mock.module('./useComputerNotice', () => ({
-  useComputerNotice: () => ({ notice: null, device: undefined, reload: noop }),
+  useComputerNotice: () => ({ notice, device: undefined, reload: noop }),
 }))
 // What the team says about a deleted free Box is read by this hook; here it is the test's own.
 let boxDeleted = false
@@ -111,4 +115,49 @@ test('a gone runtime on a deleted free Box says the computer was deleted', async
   assert.equal(container.querySelector('[role=status] .text-error'), null)
 
   await act(() => root.unmount())
+})
+
+// The banner and the bar inside it turn from amber to red together, at 95%.
+test('the free credit banner has the color of its bar', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const at = async (kind: 'creditLow' | 'creditOut', usedPercent: number) => {
+    notice = {
+      kind,
+      label: 'New Mac',
+      deviceId: 'local_new',
+      usedPercent,
+      remainingUsd: 1 - usedPercent / 100,
+    }
+    await act(() =>
+      root.render(
+        createElement(AgentStatusBanner, { control: on('local_new'), onSwitchAgent: noop }),
+      ),
+    )
+    const icon = container.querySelector('[role=status] svg') as Element
+    const fill = container.querySelector('[role=progressbar] > span') as Element
+
+    return {
+      icon: /text-(warning|error)/.exec(icon.getAttribute('class') ?? '')?.[1],
+      border: /border-(warning|error)/.exec(
+        icon.parentElement?.parentElement?.className ?? '',
+      )?.[1],
+      bar: /bg-(warning|error)/.exec(fill.className)?.[1],
+      canPutAway: container.querySelector('[data-testid=creditLow-notice-dismiss]') !== null,
+    }
+  }
+  const amber = { icon: 'warning', border: 'warning', bar: 'warning' }
+  const red = { icon: 'error', border: 'error', bar: 'error' }
+
+  try {
+    assert.deepEqual(await at('creditLow', 80), { ...amber, canPutAway: true })
+    assert.deepEqual(await at('creditLow', 94), { ...amber, canPutAway: true })
+    assert.deepEqual(await at('creditLow', 95), { ...red, canPutAway: true })
+    assert.deepEqual(await at('creditOut', 100), { ...red, canPutAway: false })
+  } finally {
+    notice = null
+    await act(() => root.unmount())
+  }
 })

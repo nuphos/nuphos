@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { before, beforeEach, mock, test } from 'node:test'
+
+import { openField } from '../vault/envelope.ts'
+
+import { mockTeamKeys } from './team-keys.test-helper.ts'
+
+import type { DecisionAnswer } from './decisions.ts'
+
+const bodies: unknown[] = []
+let decisions: typeof import('./decisions.ts')
+
+before(async () => {
+  mockTeamKeys()
+  mock.module('./http.ts', {
+    namedExports: {
+      callJson: async (_method: string, _path: string, body: unknown) => {
+        bodies.push(body)
+      },
+      teamQuery: (teamId: string) => `?teamId=${teamId}`,
+    },
+  })
+  decisions = await import('./decisions.ts')
+})
+
+beforeEach(() => {
+  bodies.length = 0
+})
+
+const open = (sessionId: string, value?: string) => {
+  assert.match(String(value), /^e2e1\./)
+
+  return openField(
+    () => Buffer.alloc(32, 0x11),
+    { teamId: 'sealed-team', kind: 'message', recordId: sessionId, field: 'text' },
+    String(value),
+  )
+}
+
+test('typed words leave an encrypted team’s device sealed for the asker; picked options stay', async () => {
+  await decisions.answerDecision('asker', 'q1', 'sealed-team', {
+    text: 'neither, wait',
+    answeredIn: 'inbox',
+  })
+  await decisions.answerDecision('asker', 'q2', 'sealed-team', {
+    questions: [{ choices: ['us-east'] }, { choices: ['blue'], text: 'but darker' }],
+  })
+  await decisions.resolveDecision('asker', 'q3', 'sealed-team', 'dismissed', 'not this sprint')
+  const [typed, several, dismissed] = bodies as [
+    DecisionAnswer,
+    DecisionAnswer,
+    { resolution: string; reason: string },
+  ]
+
+  assert.equal(open('asker', typed.text), 'neither, wait')
+  assert.throws(() => open('elsewhere', typed.text))
+  assert.equal(typed.answeredIn, 'inbox')
+  assert.deepEqual(several.questions?.[0], { choices: ['us-east'] })
+  assert.deepEqual(several.questions?.[1]?.choices, ['blue'])
+  assert.equal(open('asker', several.questions?.[1]?.text), 'but darker')
+  assert.equal(open('asker', dismissed.reason), 'not this sprint')
+})
+
+test('a plaintext team’s answer, a picked option and a bare dismissal go as they are', async () => {
+  await decisions.answerDecision('asker', 'q1', 'team', { text: 'hello' })
+  await decisions.answerDecision('asker', 'q2', 'sealed-team', { choices: ['us-east'] })
+  await decisions.resolveDecision('asker', 'q3', 'sealed-team', 'dismissed')
+
+  assert.deepEqual(bodies, [
+    { text: 'hello' },
+    { choices: ['us-east'] },
+    { resolution: 'dismissed' },
+  ])
+})

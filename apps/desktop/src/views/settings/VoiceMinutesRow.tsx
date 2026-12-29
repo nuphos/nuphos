@@ -86,7 +86,12 @@ export function VoiceMinutes({
 
   const window = voiceWindow(usage, usage.limitSeconds)
   const tone = quotaWindowTone(window)
-  const action = { ok: null, warning: t('Manage plan'), exhausted: t('Change plan') }[tone]
+  const action = {
+    ok: null,
+    warning: t('Manage plan'),
+    danger: t('Manage plan'),
+    exhausted: t('Change plan'),
+  }[tone]
   const value = t('{used} / {limit} min', {
     used: Math.floor(usage.usedSeconds / 60),
     limit: Math.floor(usage.limitSeconds / 60),

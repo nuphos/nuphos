@@ -25,7 +25,7 @@ list.
 | **Your own server** | Yes, if the server stays on | Any member | 24/7 work on hardware or a cloud account you already have |
 
 All three appear together in **Settings → Computers**. Open it with
-**Computers & runtimes** in the team menu, or press **⌘⇧E** (**Ctrl+Shift+E**
+**Computers & runtimes** in the avatar menu, or press **⌘⇧E** (**Ctrl+Shift+E**
 on Windows and Linux). Each computer has a card that lists its runtimes and
 their status.
 
@@ -57,6 +57,7 @@ replace that account.
 | [**CodeBuddy**](/runtimes/codebuddy) *(Preview)* | CodeBuddy account | Yes | macOS and Linux only |
 | [**MiniMax Code**](/runtimes/minimax) *(Preview)* | MiniMax account (global) | Yes | macOS and Linux only (Node.js 22.19–22.x or 24–26) |
 | [**GitHub Copilot**](/runtimes/copilot) *(Preview)* | GitHub account with a Copilot plan | Yes | macOS and Linux only |
+| [**Oh My Pi**](/runtimes/omp) *(Preview)* | A model provider (API key, or Claude, ChatGPT or GitHub Copilot account) | Yes | Yes |
 
 Nuphos installs any built-in runtime automatically when it is missing. To run
 another agent program on your computer (macOS and Linux, preview), see
@@ -114,6 +115,9 @@ If it shows **Sign in required**, open the runtime's **⋯** menu and choose
 **Sign in**. If the whole computer is offline, check that it is turned on
 and that Nuphos is running there.
 
+If it shows **Unavailable**, the computer is connected but the agent is not
+running there. The runtime's details and missed Trigger notices say why.
+
 ## Share your computer with teammates
 
 A computer starts private to the person who added it. You can let teammates run
@@ -148,13 +152,16 @@ they start a Task.
   computer reach. Share only with people you trust.
 </Warning>
 
-In **Settings → Computers**, you see only the computers you own or that are
-shared with you. **Remove computer** (for a personal laptop or server) and
-**Delete** (confirming **Delete computer**, for a computer from Nuphos) appear
-only for the computer's owner. An Admin cannot run work on a teammate's computer
-unless it is shared with them (the backend API allows an Admin to delete a
-computer the team rents from Nuphos, while laptops and servers can only be
-removed by their owner).
+In **Settings → Computers**, you see the computers you own or that are shared
+with you. **Remove computer** (for a personal laptop or server) appears only for
+the computer's owner, and **Delete** (confirming **Delete computer**, for a
+computer from Nuphos) for its owner and for Admins.
+
+Admins also see **Team computers** there: every computer the team rents from
+Nuphos, and every laptop or server shared with the team, including those of
+people who left. An Admin can delete a computer from Nuphos, or remove a laptop
+or server from the team; a removed one stays with its owner. An Admin cannot run
+work on a teammate's computer unless it is shared with them.
 
 ## When a runtime runs out
 

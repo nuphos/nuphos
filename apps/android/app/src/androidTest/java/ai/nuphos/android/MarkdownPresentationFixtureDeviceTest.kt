@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +45,9 @@ class MarkdownPresentationFixtureDeviceTest {
         assertFalse("The last line must not be ellipsized", layouts.single().isLineEllipsized(layouts.single().lineCount - 1))
     }
 
-    @Test fun wideTableShowsHintWrapsCompleteCellsAndScrollsToLastColumn() {
+    @Test fun wideTableWrapsCompleteCellsAndScrollsToLastColumn() {
         compose.setContent { NuphosTheme { Box(Modifier.width(300.dp).testTag("table-viewport")) { MarkdownText(table) } } }
         awaitText(completeValue)
-        compose.onNodeWithText(hint).assertIsDisplayed()
         assertFullValue(completeValue)
         repeat(2) { compose.onNode(hasScrollAction()).performTouchInput { swipeLeft() } }
         val lastCell = compose.onNodeWithText("Final column value", substring = true).assertIsDisplayed()
@@ -67,7 +67,6 @@ class MarkdownPresentationFixtureDeviceTest {
         awaitText(replacement)
         assertFullValue(replacement)
         compose.onNodeWithText(completeValue, substring = true).assertDoesNotExist()
-        compose.onNodeWithText(hint).assertIsDisplayed()
     }
 
     @Test fun tableLinkStillDispatchesThroughCallerHandler() {
@@ -83,6 +82,21 @@ class MarkdownPresentationFixtureDeviceTest {
         compose.runOnIdle { assertEquals(listOf("https://example.com/docs"), opened) }
     }
 
+    @Test fun tableCellTextCanBeSelectedAndCopied() {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val clipboard = instrumentation.targetContext.getSystemService(ClipboardManager::class.java)
+        compose.setContent { NuphosTheme { Box(Modifier.width(300.dp)) { MarkdownText("| Plan | Owner |\n| --- | --- |\n| Middleout | Richard |", selectable = true) } } }
+        awaitText("Middleout")
+        compose.onNodeWithText("Middleout", substring = true, useUnmergedTree = true).performTouchInput { longClick() }
+        compose.waitForIdle()
+        val meta = android.view.KeyEvent.META_CTRL_ON or android.view.KeyEvent.META_CTRL_LEFT_ON
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            instrumentation.sendKeySync(android.view.KeyEvent(0, 0, action, android.view.KeyEvent.KEYCODE_C, 0, meta))
+        }
+        compose.waitForIdle()
+        assertEquals("Middleout", clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim())
+    }
+
     @Test fun tableThatFitsHasNoSwipeHint() {
         compose.setContent { NuphosTheme { Box(Modifier.width(300.dp)) { MarkdownText("| Name |\n| --- |\n| Fixture |") } } }
         awaitText("Fixture")
@@ -92,7 +106,7 @@ class MarkdownPresentationFixtureDeviceTest {
     @Test fun codeHeaderCopiesCompleteLongMultilineContent() {
         val code = "printf '%s' 'a synthetic command long enough to require horizontal scrolling in this narrow viewport'\nprintf done"
         compose.setContent { NuphosTheme { Box(Modifier.width(280.dp)) { MarkdownText("```sh\n$code\n```") } } }
-        awaitText("SH")
+        awaitText("sh")
         compose.onNodeWithContentDescription("Copy code").assertIsDisplayed().performClick()
         compose.runOnIdle {
             val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
@@ -109,26 +123,24 @@ class MarkdownPresentationFixtureDeviceTest {
         compose.onNodeWithText(hint).assertDoesNotExist()
     }
 
-    @Test fun orderedListDrawsNumbersInCirclesUpToFiftyAsIos() {
-        compose.setContent { NuphosTheme { MarkdownText("1. First\n2. Second\n\nThen\n\n51. Late", compact = true) } }
+    @Test fun orderedListWritesItsNumbersAndKeepsLongOnesClearOfTheText() {
+        compose.setContent { NuphosTheme { MarkdownText("1. First\n2. Second\n\nThen\n\n100. Late", compact = true) } }
         awaitText("Second")
-        compose.onNodeWithContentDescription("1.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("2.").assertIsDisplayed()
-        compose.onNodeWithText("1.").assertDoesNotExist()
-        // Past 50 the number is written and hangs from the column's trailing edge, as on iOS.
-        compose.onNodeWithText("51.").assertIsDisplayed()
+        compose.onNodeWithText("1.", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("2.", useUnmergedTree = true).assertIsDisplayed()
+        val number = compose.onNodeWithText("100.", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithText("Late", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("A long number must not reach the text", number.right <= text.left)
     }
 
     @Test fun listMarkerSitsBesideItsTextOneIndentIn() {
         compose.setContent { NuphosTheme { Box(Modifier.width(300.dp)) { MarkdownText("1. First item", compact = true) } } }
         awaitText("First item")
-        val marker = compose.onNodeWithContentDescription("1.").fetchSemanticsNode().boundsInRoot
+        val marker = compose.onNodeWithText("1.", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val text = compose.onNodeWithText("First item", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val density = compose.density.density
-        // iOS: a 16 pt marker column, then 8 pt before the text, 24 pt in all.
-        assertEquals(16f, marker.width / density, 0.5f)
-        assertEquals(24f, (text.left - marker.left) / density, 0.5f)
-        assertTrue("The marker must sit within the first line", marker.top >= text.top && marker.bottom <= text.top + 26 * density * compose.density.fontScale + 1)
+        assertEquals(20f, (text.left - marker.left) / density, 0.5f)
+        assertTrue("The marker must sit beside the first line", marker.top < text.bottom && marker.bottom > text.top)
     }
 
     @Test fun aCompactLinkWithoutAMarkKeepsTheRegularWeight() {

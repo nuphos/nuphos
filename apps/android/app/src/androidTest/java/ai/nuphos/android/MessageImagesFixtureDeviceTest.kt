@@ -28,6 +28,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import ai.nuphos.android.ui.chat.MessageImages
+import ai.nuphos.android.ui.chat.UserMessageBubble
+import ai.nuphos.android.ui.components.rememberAttachmentRefs
 import ai.nuphos.android.ui.chat.MessageImageDecoder
 import ai.nuphos.android.ui.chat.MessageImagePager
 import ai.nuphos.android.ui.chat.ImageExports
@@ -168,6 +170,17 @@ class MessageImagesFixtureDeviceTest {
         for (step in 1..12) send(android.view.MotionEvent.ACTION_MOVE, 40f + step * 15f, 2)
         send(android.view.MotionEvent.ACTION_POINTER_UP or second, 220f, 2)
         send(android.view.MotionEvent.ACTION_UP, 220f, 1)
+    }
+
+    @Test fun aChipOpensAnImageBehindTheFourthThumbnail() {
+        val images = (1..5).map { image(it.toString()) }
+        compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) { Column {
+            val refs = rememberAttachmentRefs((1..5).map { "$it.png" }, "See [Image #5]")
+            UserMessageBubble("See [Image #5]", selectable = false, refs = refs)
+            MessageImages(images, "synthetic-chip", refs = refs)
+        } } } }
+        compose.onNodeWithTag("attachment-chip", useUnmergedTree = true).performClick()
+        ready(index = 5)
     }
 
     @Test fun pinchZoomAndSystemBack() {

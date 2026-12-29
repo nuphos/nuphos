@@ -31,14 +31,36 @@ enum NubieOnboardingImportTests {
         check(!instructions.contains("Nubie the First"), "The bundled template's instructions name its Bot \"Nubie the First\"")
     }
 
+    /// The first Bot runs on the runtime the person just signed in (same id, provider and computer), not
+    /// the Box's OpenCode or another signed-in runtime on the list.
+    @Test static func firstBotUsesTheRuntimeJustSignedIn() {
+        func runtime(_ provider: RuntimeInstance.Provider) -> RuntimeInstance {
+            RuntimeInstance(
+                id: "local_u_box_\(provider.rawValue)", provider: provider, label: provider.rawValue, status: .active,
+                kind: "local", local: .init(ownerUserId: "u", deviceId: "box", deviceLabel: "Box", signedIn: true))
+        }
+        let signedIn = runtime(.codex)
+        let other = runtime(.claudeCode)
+        // A reload that lists another runtime first still resolves to the one that signed in.
+        let continued = OnboardingAI.connectedAfterDone(signedIn, reloaded: [other, signedIn])
+        let query = NubieOnboardingImport.query(teamId: "t1", runtime: continued)
+        let values = Dictionary(uniqueKeysWithValues: query.map { ($0.name, $0.value ?? "") })
+        check(continued.id == signedIn.id, "Continue keeps the runtime that signed in, got \(continued.id)")
+        check(continued.local?.deviceId == "box", "It stays on the same computer")
+        check(values["runtimeId"] == signedIn.id, "The Bot is created on the signed-in runtime id, got \(values["runtimeId"] ?? "nil")")
+        check(values["agentRuntime"] == "codex", "The Bot's agent is the signed-in provider, got \(values["agentRuntime"] ?? "nil")")
+        check(values["teamId"] == "t1", "The team is kept")
+    }
+
     /// The backend for an import whose Bot is made. The team in the request decides how it answers the face.
     private final class Backend: URLProtocol, @unchecked Sendable {
         nonisolated(unsafe) static var faces: [String: String] = [:]
         static let lock = NSLock()
 
+        /// The team in the query, or the one whose encryption is read before the Bot's title is sent.
         private static func team(_ request: URLRequest) -> String? {
             request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
-                .queryItems?.first { $0.name == "teamId" }?.value
+                .queryItems?.first { $0.name == "teamId" }?.value ?? request.url?.lastPathComponent
         }
         override class func canInit(with request: URLRequest) -> Bool { team(request)?.hasPrefix("import-") == true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

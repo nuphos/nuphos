@@ -9,8 +9,8 @@ import kotlinx.coroutines.*
 import java.util.UUID
 
 object NewRuntime {
-    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot")
-    val previews = setOf("dsh", "pi", "cursor", "codebuddy", "minimax", "copilot")
+    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp")
+    val previews = setOf("dsh", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp")
     sealed interface Action {
         data object Create : Action
         data class SignIn(val runtime: AgentRuntime) : Action

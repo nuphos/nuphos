@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { redactSecrets, redactSecretsSync, redactTokenShapes, redactTokenShapesSync } from './scan'
 import { redactTokenShapesIn } from './scan-value'
+import { codesIn, withoutCodes } from './terminal-codes'
 import { body, CODES, KEYS } from './terminal-codes.fixture'
 
 const RESET = '\u001b[0m'
@@ -61,6 +62,16 @@ test.each([CODES.color, CODES['color and erase, as grep prints it'], CODES.reset
     const key = `ghp_${body(36)}`
 
     expect(await redacted(`token${code}${key} now`)).toBe(`token${code}[REDACTED:github-token] now`)
+  },
+)
+
+test.each(['eNd of it', 'eXample', 'echo', 'eDited'])(
+  'a word after a link’s closing mark with a doubled backslash stays whole (%s)',
+  (word) => {
+    const link = String.raw`\\u001b]8;;https://example.com/a\\u001b\\\\`
+    const text = `${link}${word}`
+
+    expect(withoutCodes(text, codesIn(text))).toBe(word)
   },
 )
 

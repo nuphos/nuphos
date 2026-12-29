@@ -1,0 +1,4 @@
+# Settings Nuphos applies to Oh My Pi in every conversation.
+task:
+  # No subagents, from the task tool or from code, until Oh My Pi can ask the conversation for them.
+  maxRecursionDepth: 0

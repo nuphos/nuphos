@@ -10,13 +10,13 @@ import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
 
 import { CatalogConnector } from './CatalogConnector'
+import { summarizeConnection } from './connection-summary'
 import { ConnectorGroups } from './connector-groups'
 import { ConnectorHeaderContext } from './connector-header'
 import { connectionOwnership } from './connector-ownership'
 import { ConnectorSearch } from './connector-search'
 import { searchTerms } from './connector-suggestions'
 import { ConnectorServiceDetail } from './ConnectorServiceDetail'
-import { githubConnectedSummary, visibleGithubInstallations } from './github-installation-display'
 import { PersonalConnectors } from './personal-connectors'
 import { InstalledList } from './team-home-installed'
 
@@ -26,44 +26,7 @@ import type {
   ManagedConnectorView,
   PersonalCredentialProvider,
 } from '../../types'
-import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
-
-function summarizeConnection(
-  item: CatalogItem,
-  installed: IntegrationPlatformRow[],
-  githubInstallations: GithubInstallation[],
-): { text: string; attention: boolean } | null {
-  if (installed.length === 0) return null
-  const needing = installed.filter((row) => row.attention)
-
-  if (needing.length > 0) {
-    const text =
-      installed.length === 1
-        ? `${installed[0].account} · ${String(needing[0].attention)}`
-        : t('{n} of {total} connections need attention', {
-            n: needing.length,
-            total: installed.length,
-          })
-
-    return { text, attention: true }
-  }
-  if (item.key === 'github') {
-    const github = visibleGithubInstallations(
-      githubInstallations,
-      installed.map((row) => row.key),
-    )
-
-    if (github.length > 0) return { text: githubConnectedSummary(github), attention: false }
-  }
-  if (item.key === 'mcp' && installed.length === 1)
-    return { text: `${installed[0].account} · ${installed[0].status}`, attention: false }
-
-  return {
-    text:
-      installed.length === 1 ? installed[0].account : t('{n} connections', { n: installed.length }),
-    attention: false,
-  }
-}
+import type { AddIntegrationKey } from '../addIntegrationCatalog'
 
 export function IntegrationCatalog({
   teamId,
@@ -264,6 +227,7 @@ export function IntegrationCatalog({
                                   ? t('{n} connections', { n: installed.length + 1 })
                                   : `${t('Only me')} · ${own.login}`,
                                 attention: summary?.attention ?? false,
+                                reason: summary?.reason,
                               }
                             : summary
                         }

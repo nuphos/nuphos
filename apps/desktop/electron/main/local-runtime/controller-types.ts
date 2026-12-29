@@ -19,6 +19,8 @@ export type LocalAgentState = {
   available: boolean
   /** This computer lists it; one that is not is only read, for its own sign-in. */
   adopted: boolean
+  /** Not listed, and the computer's own CLI has a sign-in it can be listed with. */
+  adoptable?: true
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */
@@ -131,6 +133,8 @@ export type LocalRuntimeControllerDeps = {
   log?: (message: string, data?: Record<string, unknown>) => void
   /** The vendor's installer an added agent missing its CLI runs once; `installAgentCli` unless replaced. */
   installCli?: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => Promise<void>
+  /** Whether `nuphos agent` gets this agent's model provider from its environment. */
+  hasHostProvider?: (provider: LocalAgentProvider) => boolean
   /** A Box: Nuphos owns the whole computer, so its default agents' logins are Nuphos's
    *  to delete. A person's computer never removes them; their CLIs keep their logins. */
   ownsMachine?: boolean

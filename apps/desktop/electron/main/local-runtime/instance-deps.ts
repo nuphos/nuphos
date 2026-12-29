@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { homeOf } from './agent-cli-apps.ts'
@@ -104,17 +105,26 @@ export function instanceControllerDeps(
   }
 }
 
-/** Deletes what an added agent keeps outside its directory: Claude's Keychain entry, its provider's key. */
-export async function deleteInstanceSecrets(
+/**
+ * Deletes what an added agent stored: first what it keeps outside its directory (Claude's Keychain
+ * entry, its provider's key), then the directory, which goes even if the first part fails.
+ */
+export async function deleteInstance(
   deps: LocalRuntimeControllerDeps,
   dir: string,
   userId: string,
   provider: LocalAgentProvider,
   removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>,
 ): Promise<void> {
-  if (provider === 'claude-code') await removeCredential(secureStorageEnv(dir, userId))
-  if (isAgent(provider))
-    await deps.providerKeys?.delete(providerAccount(userDir(dir, userId), provider))
+  try {
+    if (provider === 'claude-code') await removeCredential(secureStorageEnv(dir, userId))
+    if (isAgent(provider))
+      await deps.providerKeys?.delete(providerAccount(userDir(dir, userId), provider))
+  } finally {
+    // Async: an agent's directory can hold hundreds of thousands of files, and a sync delete
+    // would stop this host from answering its tunnel until the backend drops it.
+    await rm(dir, { recursive: true, force: true })
+  }
 }
 
 /**

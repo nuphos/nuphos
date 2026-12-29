@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
+import './short-sweeps.ts'
+
 const modulePath = resolve(
   import.meta.dirname,
   '../../apps/backend/src/lib/claude-code-preview/runtime-release.ts',

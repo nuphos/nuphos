@@ -159,6 +159,7 @@ export function withHostProvider(
 
   return {
     ...deps,
+    hasHostProvider: (provider) => hostProviderName(provider, env) !== undefined,
     probeCli: async (provider, runtimeEnv, agentHome) => {
       const cli = await deps.probeCli(provider, runtimeEnv, agentHome)
       const name = own(provider, runtimeEnv)

@@ -188,6 +188,9 @@ class NewRuntimeFixtureDeviceTest {
         shot("new-runtime-providers.png")
         compose.onNodeWithTag("new-runtime-provider-pi").performScrollTo().assertIsDisplayed()
         shot("new-runtime-providers-more.png")
+        // Oh My Pi is the last provider, below the fold.
+        compose.onNodeWithTag("new-runtime-provider-omp").performScrollTo().assertIsDisplayed()
+        shot("new-runtime-providers-omp.png")
         compose.onNodeWithTag("new-runtime-provider-codex").performScrollTo().performClick()
         compose.onNodeWithTag("new-runtime-name").assertTextContains("Codex")
         shot("new-runtime-name.png")

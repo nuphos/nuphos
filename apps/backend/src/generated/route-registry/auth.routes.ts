@@ -22,6 +22,8 @@ export const authRoutes = {
   'auth.email.requestCode.create': { method: 'post', path: "/auth/email/request-code" },
   'auth.email.verifyCode.create': { method: 'post', path: "/auth/email/verify-code" },
   'auth.google.signIn.create': { method: 'post', path: "/auth/google/sign-in" },
+  'auth.mcpConnections.list': { method: 'get', path: "/auth/mcp-connections" },
+  'auth.mcpConnections.delete': { method: 'delete', path: "/auth/mcp-connections/:id" },
   'auth.me.list': { method: 'get', path: "/auth/me" },
   'auth.me.update': { method: 'patch', path: "/auth/me" },
   'auth.me.avatar.delete': { method: 'delete', path: "/auth/me/avatar" },

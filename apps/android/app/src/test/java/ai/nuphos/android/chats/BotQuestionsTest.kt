@@ -164,7 +164,7 @@ class BotQuestionsTest {
         override suspend fun upload(attachments: List<ComposerAttachment>) = "group"
         val posted = mutableListOf<Pair<String, String?>>()
         var failPost = false
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             posted += text to replyTo
             if (failPost) throw NuphosApi.Failure.Http(500, "Synthetic post failure")
         }

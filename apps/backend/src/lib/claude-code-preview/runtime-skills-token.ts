@@ -33,15 +33,24 @@ function signature(encodedSubject: string, expiresAt: string): string {
     .digest('base64url')
 }
 
-export type RuntimeSkillsClaims = { teamId: string; userId?: string }
+export type RuntimeSkillsClaims = { teamId: string; userId?: string; conversationId?: string }
 
 /**
  * Narrow, expiring credential for a runtime's skill sync. It always names the
  * team; naming the turn's actor as well lets it fetch that member's personal
- * skills, and nobody else's.
+ * skills, and nobody else's. The conversation it is minted for comes along, so the
+ * route can look up whether a Bot's own skills belong there.
  */
-export function mintRuntimeSkillsToken(teamId: string, userId?: string, now = Date.now()): string {
-  const subject = userId ? `${teamId}:${userId}` : teamId
+export function mintRuntimeSkillsToken(
+  teamId: string,
+  userId?: string,
+  now = Date.now(),
+  conversationId?: string,
+): string {
+  const subject = [
+    teamId,
+    ...(userId ? [userId, ...(conversationId ? [conversationId] : [])] : []),
+  ].join(':')
   const encodedSubject = Buffer.from(subject, 'utf8').toString('base64url')
   const expiresAt = String(now + LIFETIME_MS)
 
@@ -60,11 +69,15 @@ export function verifyRuntimeSkillsToken(
 
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null
   if (!/^\d+$/u.test(expiresAt) || Number(expiresAt) <= now) return null
-  const [teamId, userId] = Buffer.from(encodedSubject, 'base64url').toString('utf8').split(':')
+  const [teamId, userId, conversationId] = Buffer.from(encodedSubject, 'base64url')
+    .toString('utf8')
+    .split(':')
 
   if (!teamId) return null
 
-  return userId ? { teamId, userId } : { teamId }
+  if (!userId) return { teamId }
+
+  return conversationId ? { teamId, userId, conversationId } : { teamId, userId }
 }
 
 // The skill bundle's address and credential ride the session; the runtime runs
@@ -73,10 +86,16 @@ export function skillSyncEnv(
   teamId: string,
   skillsOwnerId: string | undefined,
   base: string,
+  conversationId?: string,
 ): Record<string, string> {
   return {
     NUPHOS_RUNTIME_SKILLS_URL: runtimeSkillsUrl(teamId, undefined, base),
     // Naming a member lets the same sync fetch their personal skills as well.
-    NUPHOS_RUNTIME_SKILLS_TOKEN: mintRuntimeSkillsToken(teamId, skillsOwnerId),
+    NUPHOS_RUNTIME_SKILLS_TOKEN: mintRuntimeSkillsToken(
+      teamId,
+      skillsOwnerId,
+      undefined,
+      conversationId,
+    ),
   }
 }

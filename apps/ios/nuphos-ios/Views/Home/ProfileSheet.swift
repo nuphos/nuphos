@@ -49,6 +49,8 @@ struct ProfileSheet: View {
                 }
                 .listRowBackground(Theme.surface)
 
+                if WhatsNew.isOffered(token: session.token) { whatsNewSection }
+
                 if let store { teamSection(store) }
 
                 Section("Preferences") {
@@ -159,6 +161,23 @@ struct ProfileSheet: View {
         }
         .imageScale(.small)
         .tint(Theme.heading)
+    }
+
+    private var whatsNewSection: some View {
+        Section {
+            NavigationLink { WhatsNewView() } label: {
+                HStack {
+                    Label { Text("What's New") } icon: { LucideIcon("sparkles") }
+                    Spacer(minLength: 0)
+                    if WhatsNew.shared.unread { ListRowMetrics.dot() }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(WhatsNew.shared.unread ? "What's New, new posts" : "What's New")
+            }
+            .accessibilityIdentifier("account.whats-new")
+        }
+        .listRowBackground(Theme.surface)
+        .task { await WhatsNew.shared.refresh() }
     }
 
     /// The team the Home screen shows, as one row that opens its detail page, and beneath it either
@@ -502,6 +521,7 @@ private struct TeamSwitchSheet: View {
 private struct TeamDetailView: View {
     let store: AgentStore
     let team: Team
+    @Environment(AuthSession.self) private var session
     @State private var showMembers = false
 
     var body: some View {
@@ -519,6 +539,12 @@ private struct TeamDetailView: View {
                         .frame(minHeight: 36)
                 }
                 .accessibilityIdentifier("team-members")
+                if let token = session.token, let user = session.user {
+                    NavigationLink { TeamKeyView(team: team, token: token, userId: user.id) } label: {
+                        Label("Team key", systemImage: "key").frame(minHeight: 36)
+                    }
+                    .accessibilityIdentifier("team-key-link")
+                }
             }
             .listRowBackground(Theme.surface)
         }

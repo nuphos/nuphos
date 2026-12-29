@@ -2,6 +2,7 @@ import { Ellipsis } from 'lucide-react'
 
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
+import { awayWord } from '../../lib/agentName'
 
 import type { RuntimeInstance } from '../../types/runtime'
 
@@ -59,7 +60,7 @@ export function RuntimeActionsMenu({
         {/* An offline computer deletes its agent when it is back. */}
         <MenuItem
           destructive
-          hint={instance.local?.online === false ? t('Offline') : undefined}
+          hint={instance.local?.online === false ? awayWord(instance.local) : undefined}
           onClick={onRemove}
         >
           {t('Remove runtime')}
