@@ -224,8 +224,10 @@ internal fun DecisionPage(
                                     }
                                 }
                                 if (entry.other && q.typed) {
+                                    val aboveKeyboard = rememberAboveKeyboard()
                                     AnswerField(entry.words, { entries[index] = entries[index].copy(words = it) },
-                                        stringResource(R.string.chats_question_your_answer), onKey = ::forward, voice = voice)
+                                        stringResource(R.string.chats_question_your_answer),
+                                        aboveKeyboard.field.then(aboveKeyboard.buttons), onKey = ::forward, voice = voice)
                                 }
                             }
                         }
