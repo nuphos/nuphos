@@ -5,6 +5,37 @@ import { artifacts } from './processes.ts'
 import { startMemberComputer } from './second-computer.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Page } from 'playwright-core'
+
+const COMPUTER = 'Quarterly release build computer of the Acme team'
+
+async function setTheme(page: Page, theme: string) {
+  await page.evaluate((next) => {
+    document.documentElement.classList.remove('dark', 'light')
+    document.documentElement.classList.add(next)
+  }, theme)
+  await page.waitForTimeout(300)
+}
+
+/** The read-only Runtime row of a teammate's Bot: the whole label, and the value inside the row. */
+async function runtimeRowFits(page: Page) {
+  const row = details(page).locator(`div[title="Runtime"]`, { hasText: COMPUTER })
+
+  await row.waitFor({ timeout: 10_000 })
+  const size = await row.evaluate((element) => {
+    const label = element.querySelector('span.truncate')!
+
+    return {
+      width: label.clientWidth,
+      full: label.scrollWidth,
+      past: element.lastElementChild!.getBoundingClientRect().right,
+      edge: element.getBoundingClientRect().right,
+    }
+  })
+
+  if (size.width === 0 || size.full > size.width || size.past > size.edge + 1)
+    throw new Error(`The Runtime row is squeezed: ${JSON.stringify(size)}`)
+}
 
 export const teammateBotScenarios: Scenario[] = [
   {
@@ -14,7 +45,8 @@ export const teammateBotScenarios: Scenario[] = [
       const teammate = await joinTeam(stack, 'teammate')
       const third = await joinTeam(stack, 'third')
 
-      await startMemberComputer(stack, teammate)
+      // #8965: a long name, which must not squeeze the label of the Bot's Runtime row.
+      await startMemberComputer(stack, teammate, COMPUTER)
       const call = async <T>(token: string, path: string, body: unknown): Promise<T> => {
         const response = await fetch(`${stack.apiUrl}${path}`, {
           method: 'POST',
@@ -134,7 +166,13 @@ export const teammateBotScenarios: Scenario[] = [
           .first()
           .waitFor({ timeout: 10_000 })
         await page.waitForTimeout(600)
-        await page.screenshot({ path: `${artifacts}/group-chat-bot-details-${shot}.png` })
+        for (const theme of ['light', 'dark']) {
+          await setTheme(page, theme)
+          await page.screenshot({
+            path: `${artifacts}/group-chat-bot-details-${shot}-${theme}.png`,
+          })
+        }
+        await runtimeRowFits(page)
         // Esc closes from inside the panel, where the keyboard focus has to be.
         await details(page).evaluate((panel) => {
           panel.tabIndex = -1
