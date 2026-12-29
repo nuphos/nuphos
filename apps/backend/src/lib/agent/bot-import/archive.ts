@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto'
 import { setImmediate } from 'node:timers/promises'
 import { crc32, inflateRawSync } from 'node:zlib'
 
+import { AppError } from '@/lib/errors'
 import { findSecrets } from '@/lib/secrets/scan'
 
 import { checkFileReferences } from './files'
-import { BUNDLE_LIMITS, botBundleSchema, bundlePath } from './manifest'
+import { BUNDLE_LIMITS, BUNDLE_VERSION, botBundleSchema, bundlePath } from './manifest'
 
 import type { BotBundle } from './manifest'
 
@@ -150,6 +151,21 @@ function decodeEntry(bytes: Buffer, entry: Entry, payloads: [number, number][]):
   return output
 }
 
+/** A bundle of another version is named as such, not as a broken one. */
+function checkVersion(parsed: unknown) {
+  if (!parsed || typeof parsed !== 'object') return
+  const { format, version } = parsed as { format?: unknown; version?: unknown }
+
+  if (format !== 'nuphos-bot-bundle' || typeof version !== 'number' || version === BUNDLE_VERSION)
+    return
+  throw new AppError(
+    400,
+    'unsupported_bundle_version',
+    `This file uses format version ${String(version)}, and this Nuphos server reads version ${String(BUNDLE_VERSION)}. Update the server, then import the file again.`,
+    { version, supported: BUNDLE_VERSION },
+  )
+}
+
 function manifestReferences(manifest: BotBundle, files: Map<string, Uint8Array>) {
   const declared = new Set(['manifest.json'])
 
@@ -215,6 +231,8 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   checkSecret(text)
   const parsed: unknown = JSON.parse(text)
+
+  checkVersion(parsed)
   const result = botBundleSchema.safeParse(parsed)
 
   if (!result.success) invalid('manifest does not match nuphos-bot-bundle version 1')

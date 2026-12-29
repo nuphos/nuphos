@@ -36,8 +36,17 @@ A Bot exported by its owner uses the same `format` and `version` with this sourc
 {"application":"nuphos-bot","exportedAt":"2026-12-27T00:00:00Z"}
 ```
 
-It accepts exactly one Bot and no chats, memories, working files, greeting or `requirements`. Skills do not need a package version. A Trigger that cannot be exported as a schedule is listed in `manualTasks` with its name and reason, and an empty `prompt`.
+It accepts exactly one Bot and no chats, memories, working files, greeting or `requirements`. Skills do not need a package version. A Trigger that cannot be exported as a schedule is listed in `manualTasks` with its name and reason, and an empty `prompt`. A manual task may also carry a stable `code` and up to 10 `values` for a client that words the reason itself; `reason` is always a sentence that can be shown as it is, and is what a client shows for a code it does not know.
 
 Imported schedules are always created disabled, whatever the bundle or the apply selection asks for. This is the default for every source: only a `grok-bot` bundle can start its schedules, and only when the importer also confirms it. The source label is not verified, so a client must not treat it as proof of origin.
 
 Servers without this profile refuse the bundle with `400 invalid_bot_bundle` and create nothing. Update the destination server before importing.
+
+## Changing the format
+
+Every object in the manifest is strict: a server refuses a field it does not know.
+
+- A new field is optional, and the writer leaves it out when it is empty. A bundle that does not use it still imports on every server that reads the same version.
+- Any other change raises `version`: a required field, a new meaning, or a field an older server must not miss.
+
+A server refuses a version it does not read with `400 unsupported_bundle_version`, which is separate from `invalid_bot_bundle`.
