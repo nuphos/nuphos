@@ -55,6 +55,21 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
 
+## Skills from an imported Bot
+
+Skills that come with **Import from Grok Bot…** belong to the Bot you imported.
+Nuphos adds them only when you, its owner, have a turn:
+
+- in that Bot’s conversation
+- in a Task the Bot opened itself
+
+It doesn’t add them to Tasks opened by those Tasks, to other conversations, or
+to other people’s turns. This works only when the runtime is Claude Code. On
+other runtimes, such as Codex, these skills aren’t available.
+
+**Settings** → **Skills** doesn’t list them, and you can’t view, edit or remove
+them there after the import.
+
 ## Start from a template
 
 A template is a ready-made Bot for a common job, with its instructions already
@@ -246,6 +261,8 @@ A Bot can wear a photo instead of a face and a background.
 </Steps>
 
 The photo takes effect right away, without **Save**.
+
+On iPhone and Android, you can also upload a photo from the Nuphos mobile app. Open the Bot, select **Edit Bot**, then next to **Photo** select **Choose photo** (or **Change photo** if the Bot already wears one) and pick an image from your photo library. The app uses the center square of the image, so there is no crop step, and it can't take a new picture with the camera. As on desktop, the photo takes effect right away, without **Save**. Picking a face afterward replaces the photo.
 
 ## Control which faces a team can pick
 

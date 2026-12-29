@@ -7,7 +7,7 @@ import WebKit
 /// A link tapped on a reply's `nuphos-visualize` page goes where the reply's text links go. Each case hosts
 /// the reply, clicks the link on the running page and records who was handed it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(5)))
 enum VisualizeLinkTests {
     private static let conversation = "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/launch-review"
     private static let plan = "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/plans/launch-plan"
@@ -57,9 +57,11 @@ enum VisualizeLinkTests {
         host.view.layoutIfNeeded()
 
         let page = try #require(find(WKWebView.self, in: host.view), "The page is not in the reply")
-        try #require(await poll(for: .seconds(60)) {
-            try await page.evaluateJavaScript("document.readyState === 'complete' && !!document.getElementById('link')") as? Bool == true
-        }, "The page never loaded")
+        // WebKit can take over a minute to start a page's process on a CI simulator, so loading has no
+        // deadline of its own: the suite's time limit ends a page that never loads.
+        while (try? await page.evaluateJavaScript("document.readyState === 'complete' && !!document.getElementById('link')")) as? Bool != true {
+            try await Task.sleep(for: .milliseconds(100))
+        }
         // What the page's own tap recognizer calls: without it the gate drops the link.
         if tapped { _ = (page.navigationDelegate as? NSObject)?.perform(Selector(("tapped"))) }
         _ = try await page.evaluateJavaScript("document.getElementById('link').click(); true")

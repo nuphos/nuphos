@@ -76,6 +76,8 @@ description: "把你維運的伺服器新增為全天候在線的電腦，可透
 
 你不需要自己撰寫服務檔。如果你已經寫了一個，請移除它，以免兩個同時執行。
 
+服務會保留你上次執行 `nuphos agent` 時 shell 裡的 proxy 與憑證變數，例如 `HTTPS_PROXY` 與 `NODE_EXTRA_CA_CERTS`。要更改或移除，請再執行一次。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+
 在 Linux 上，使用者服務只有在該帳號啟用 lingering 時才會在開機時啟動。當伺服器允許不輸入密碼就能開啟時，Nuphos 會自行開啟。否則它會印出提醒，這時請執行：
 
 ```bash
@@ -105,7 +107,7 @@ Nuphos 更新自己。
 
 ## 在 Docker 中執行
 
-`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.124-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
+`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.125-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
 
 <Steps>
   <Step title="儲存權杖">
@@ -121,7 +123,7 @@ Nuphos 更新自己。
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.124-claude-code
+      ghcr.io/nuphos/runtime:0.1.125-claude-code
     ```
 
     容器會把自己的登入狀態儲存在 `nuphos-runtime-home` 磁碟區中，所以重新啟動後會自動重新連線。請把權杖留在 `nuphos.env` 中：它只會使用一次，但沒有它而啟動的容器會忘記自己的登入狀態。

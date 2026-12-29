@@ -220,6 +220,7 @@ struct TableLayoutMetrics: Equatable {
                 made.lineRenderer = InlineCodeLineRenderer()
                 #if canImport(UIKit)
                     made.backgroundColor = .clear
+                    made.isAccessibilityElement = true
                 #elseif canImport(AppKit)
                     made.wantsLayer = true
                     made.layer?.backgroundColor = NSColor.clear.cgColor
@@ -268,6 +269,12 @@ struct TableLayoutMetrics: Equatable {
             if !cell.attributedText.isEqual(to: styledText) {
                 cell.attributedText = styledText
             }
+            #if canImport(UIKit)
+                // The label draws its own text, so UIKit has none to read out.
+                // A kept cell can move into or out of the header row.
+                cell.accessibilityLabel = TableExport.plainText(styledText)
+                cell.accessibilityTraits = isHeader ? [.staticText, .header] : .staticText
+            #endif
             let size = calculateCellSize(for: cell, accessoryWidth: accessoryWidth, metrics: metrics)
             records[index] = CellRecord(
                 source: attributedText.copy() as? NSAttributedString ?? attributedText,

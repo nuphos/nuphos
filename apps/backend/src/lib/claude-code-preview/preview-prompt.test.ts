@@ -86,6 +86,9 @@ describe('buildPreviewSystemPrompt', () => {
     expect(prompt).toContain(
       'Never `git clone` or `git worktree add` into `/tmp` or any other path outside `~`, into the working directory, or next to a repository in it (`../<name>`)',
     )
+    expect(prompt).toContain(
+      'Never run either through `local_exec` on the computer this conversation runs on',
+    )
     expect(prompt).toContain('## Memory scope')
     expect(prompt).toContain('always pass `scope` explicitly')
     expect(prompt).not.toContain('## Workspace')

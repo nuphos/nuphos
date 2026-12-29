@@ -45,4 +45,6 @@
     <string name="article_error_title">このページを読み込めませんでした</string>
     <string name="article_open_browser">ブラウザで開く</string>
     <string name="home_toolbar_account_new">新しい記事があります</string>
+    <string name="attachment_ref_image">画像 %1$d</string>
+    <string name="attachment_ref_video">動画 %1$d</string>
 </resources>

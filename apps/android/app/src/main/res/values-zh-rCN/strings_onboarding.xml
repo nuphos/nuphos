@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">比平常久一些</string>
     <string name="onboarding_claim_ready">就绪</string>
     <string name="onboarding_claim_instabox_body">InstaBox 负责运行这些电脑。你的 Nuphos 电脑就是其中一台，所以 Bot 把文件和工具放在同一个地方，手机锁屏后也会继续工作。</string>
-    <string name="onboarding_claim_instabox_visit">访问 instabox.sh</string>
     <string name="onboarding_claim_failed">你的免费电脑没有启动。你可以改用自己的电脑。</string>
     <string name="onboarding_claim_nubie_failed">无法设置 Nubie，请重试。</string>
     <string name="onboarding_connector_connect">连接 %1$s</string>
@@ -137,11 +136,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">正在准备你的电脑…</string>
     <string name="onboarding_ai_retry">重试</string>
-    <string name="onboarding_ai_nosub_title">需要一个 AI 订阅</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量，Bot 会使用你自己的方案。请先到提供商网站订阅，再回到这里，进度会保留。</string>
-    <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
-    <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
-    <string name="onboarding_ai_nosub_other">其他提供商，例如 Grok 和 CodeBuddy，需使用各自的账号。</string>
+    <string name="onboarding_ai_nosub_title">AI 订阅</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。有了订阅后，回到这里连接。</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性设置，约 1 分钟。</string>

@@ -8,20 +8,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -211,6 +212,18 @@ class CloudOnboardingTourDeviceTest {
                 ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
         }
         return compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - ime
+    }
+
+    @Test fun theInstaBoxPanelLinksToNoWebsite() {
+        showTour(startPage = 4)
+        waitForButton(app.getString(R.string.onboarding_claim_claim), timeout = 10_000)
+        compose.onNodeWithText("Powered by InstaBox").performFirstLinkClick()
+        waitForTag("onboarding.claim.instabox")
+        compose.onAllNodesWithText("instabox.sh", substring = true).assertCountEquals(0)
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("screencap -p /sdcard/Download/instabox-panel.png")
+            .let { fd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() } }
     }
 
     @Test fun theClaimOffersAFreeComputerOrYourOwn() {

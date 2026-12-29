@@ -1,3 +1,5 @@
+import { cutTitle } from '@/lib/identity/encryption'
+
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 
 // A settings line as one plain English sentence, which the phone apps show as it is.
@@ -31,7 +33,7 @@ export const label = (setting: Setting, choice?: Choice) =>
 
 const LABEL = { model: 'the model', effort: 'effort', fast: 'fast mode' }
 const and = (parts: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(parts)
-const short = (title: string) => (title.length > 40 ? `${title.slice(0, 39).trimEnd()}…` : title)
+const short = (title: string) => cutTitle(title, 40, (long) => `${long.slice(0, 39).trimEnd()}…`)
 
 function actorName(actor: LineActor) {
   if (actor.type === 'person') return actor.name

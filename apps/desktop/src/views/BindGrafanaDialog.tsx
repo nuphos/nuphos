@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError, withRefusedFields } from '../api'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/ui/button'
 import { t } from '../i18n'
@@ -37,7 +37,7 @@ export function BindGrafanaDialog({ teamId, onClose, onBound }: Props) {
       await api.atlasBindGrafanaInstance(teamId, n, u.replace(/\/$/, ''), token)
       onBound()
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
+      setError(withRefusedFields(parseAtlasError(e)))
       setSubmitting(false)
     }
   }
