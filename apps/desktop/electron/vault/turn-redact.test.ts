@@ -9,6 +9,7 @@ const jwt = (header: object) =>
 const TOKENS = [
   jwt({ alg: 'HS256', typ: 'JWT' }),
   jwt({ alg: 'ES256', typ: 'JWT', kid: 'k'.repeat(16) }),
+  jwt({ alg: 'HS256', typ: 'JWT', kid: 'k'.repeat(300) }),
   `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`,
 ]
 
@@ -18,10 +19,17 @@ test('each kind of token is replaced and the text around it is kept', () => {
       assert.equal(redactTokens(`${before}${token} done`), `${before}[redacted] done`)
 })
 
-test('a long run of token beginnings is read quickly and kept', () => {
-  const text = 'eyJhbGciOiJIUzI1Ni'.repeat(20_000)
-  const started = performance.now()
+test('a token that follows a beginning cut short is replaced with it', () => {
+  assert.equal(redactTokens(`eyJhbGciOiJIUzI1Ni${TOKENS[0]} done`), '[redacted] done')
+})
 
-  assert.equal(redactTokens(text), text)
-  assert.ok(performance.now() - started < 1000)
+test('a long run of token beginnings is read quickly and kept', () => {
+  const run = 'eyJhbGciOiJIUzI1Ni'.repeat(20_000)
+
+  for (const text of [run, `${run}.${run}`]) {
+    const started = performance.now()
+
+    assert.equal(redactTokens(text), text)
+    assert.ok(performance.now() - started < 1000)
+  }
 })

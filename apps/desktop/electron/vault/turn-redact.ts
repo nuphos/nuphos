@@ -7,15 +7,16 @@ const STARTS = [
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.', // base64url of the fixed HS256 JWT header
   'nuphos-runtime-skills-v1.',
 ]
-// The bound on the rest of a JWT header, far above what the backend signs, keeps a long reply quick.
-const TOKENS = [
-  /eyJhbGciOiJ[IF]UzI1Ni[\w-]{0,200}\.[\w-]+\.[\w-]+/g,
-  /nuphos-runtime-skills-v1\.[^\s"'\\]+/g,
-]
+// The last two parts of a JWT are optional to its pattern, so that a beginning without them is read
+// once and not again from every beginning inside it.
+const JWT = /eyJhbGciOiJ[IF]UzI1Ni[\w-]*(\.[\w-]+\.[\w-]+)?/g
+const SKILLS = /nuphos-runtime-skills-v1\.[^\s"'\\]+/g
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
 
 export const redactTokens = (text: string) =>
-  TOKENS.reduce((out, token) => out.replace(token, '[redacted]'), text)
+  text
+    .replace(JWT, (found, rest?: string) => (rest ? '[redacted]' : found))
+    .replace(SKILLS, '[redacted]')
 
 /** Where a token may still be arriving at the end of `text`; text.length when none can. */
 export function unfinishedToken(text: string): number {
