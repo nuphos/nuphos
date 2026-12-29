@@ -1296,8 +1296,7 @@ class ChatSession(
 
     /** The app may be closed before the server answers: what waits here is on this device until the server has it. */
     private fun keepWaiting() {
-        // An encrypted team's text is not written to the device, as with its kept chats.
-        kept?.keepWaiting(token, sessionId, behindTurn?.takeUnless { ai.nuphos.android.vault.TeamKeys.encrypts(teamId) }?.let { LaunchChats.Waiting(it.id, queued, behindTurnAfter, teamId) })
+        kept?.keepWaiting(token, sessionId, behindTurn?.let { LaunchChats.Waiting(it.id, queued, behindTurnAfter, teamId) })
     }
 
     /** A message an earlier launch was sending: whether it arrived is not known here. */

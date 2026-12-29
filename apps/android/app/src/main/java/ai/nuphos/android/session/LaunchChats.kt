@@ -58,11 +58,18 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         Http.json.decodeFromString(Waiting.serializer(), file.readText()).takeIf { it.texts.isNotEmpty() }
     }.getOrNull()
 
-    fun keepWaiting(token: String, sessionId: String, waiting: Waiting?) {
+    /** An encrypted team's text is not written to the device, nor is that of a team [settle] was last given without. */
+    fun keepWaiting(token: String, sessionId: String, waiting: Waiting?): Unit = synchronized(LOCK) {
         runCatching {
             val target = file(token, sessionId, waitingDir)
-            if (waiting == null) target.delete() else put(target, Http.json.encodeToString(Waiting.serializer(), waiting))
+            if (waiting == null || TeamKeys.encrypts(waiting.teamId) || settled(token)?.contains(waiting.teamId) == false) target.delete()
+            else put(target, Http.json.encodeToString(Waiting.serializer(), waiting))
         }
+    }
+
+    /** A write the app did not live to finish leaves its text behind. For a launch only, before anything writes. */
+    fun dropPartialWaiting() {
+        waitingDir.listFiles { file -> file.name.endsWith(PARTIAL) }?.forEach { it.delete() }
     }
 
     /** Every chat this login kept. */
@@ -108,7 +115,7 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
     /** Whole or not at all: a read never finds half a file. */
     private fun put(target: File, value: String): Boolean {
         val folder = target.parentFile!!.also { it.mkdirs() }
-        val partial = File.createTempFile(target.name, ".partial", folder)
+        val partial = File.createTempFile(target.name, PARTIAL, folder)
         partial.writeText(value)
         if (!partial.renameTo(target)) { partial.delete(); return false }
         target.setLastModified(System.currentTimeMillis())
@@ -125,6 +132,7 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         /** Held to write or forget chats: each store has its own [LaunchChats] on the same folder. */
         private val LOCK = Any()
         private const val SUFFIX = ".json"
+        private const val PARTIAL = ".partial"
         private val UNSAFE = Regex("[^A-Za-z0-9._-]")
         private val AGENTS = ListSerializer(ChannelAgent.serializer())
 

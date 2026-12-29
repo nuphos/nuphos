@@ -129,6 +129,31 @@ class LaunchChatsTest {
         assertNull("the removed team's message goes", chats.waiting("token-a", "ses_2"))
     }
 
+    /** A chat still open after the team was left edits its waiting messages. */
+    @Test fun aLeftTeamsWaitingMessageIsNotWrittenAgain() {
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first", "second"), "m-0", "team")
+        chats.keepWaiting("token-a", "ses_1", waiting)
+        chats.settle("token-a", emptySet())
+
+        chats.keepWaiting("token-a", "ses_1", waiting.copy(texts = listOf("first")))
+
+        assertNull(chats.waiting("token-a", "ses_1"))
+    }
+
+    @Test fun aLaunchDeletesUnfinishedWritesOfWaitingMessages() {
+        val dir = folder.newFolder("chats")
+        val waitingDir = folder.newFolder("waiting")
+        val store = LaunchChats(dir, waitingDir)
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first"), "m-0", "team")
+        store.keepWaiting("token-a", "ses_1", waiting)
+        val partial = waitingDir.resolve("0123-ses_2.json456.partial").apply { writeText("unfinished") }
+
+        store.dropPartialWaiting()
+
+        assertFalse(partial.exists())
+        assertEquals("a whole message stays", waiting, store.waiting("token-a", "ses_1"))
+    }
+
     @Test fun anUnreadableFileIsANormalOpen() {
         chats.write("token-a", "ses_1", "{not json")
         assertNull(chats.detail("token-a", "ses_1"))
