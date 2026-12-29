@@ -12,7 +12,7 @@
 // - The team's skills, the runtime defaults and the MCP credential bridge, exactly as
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
@@ -140,6 +140,23 @@ function ompChannelCall(message) {
   return message
 }
 
+// Cursor refuses a folder it was not told to trust, and ACP has no way to ask. --trust also loads
+// that folder's hooks and MCP servers; its .cursor/cli.json permissions stay off. Releases before
+// 2026.05.16 have no --disable-project-configs, and no trust check either: they get neither.
+function cursorTrustFlags(env) {
+  const launch = cmdShell(env.NUPHOS_AGENT_EXECUTABLE || 'cursor-agent', ['--version'])
+  const { stdout } = spawnSync(launch.file, launch.args, {
+    env,
+    shell: launch.shell,
+    encoding: 'utf8',
+    timeout: 10_000,
+    windowsHide: true,
+  })
+  const version = /^\d{4}\.\d\d\.\d\d/.exec(stdout ?? '')?.[0]
+
+  return version && version < '2026.05.16' ? [] : ['--trust', '--disable-project-configs']
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -259,9 +276,7 @@ export const PROVIDERS = {
   cursor: {
     name: 'Cursor',
     // `cursor-agent`, not its shorter name `agent`, which other CLIs also install.
-    // Cursor refuses a folder it was not told to trust, and ACP has no way to ask. --trust also
-    // loads that folder's hooks and MCP servers; its .cursor/cli.json permissions stay off.
-    command: ['cursor-agent', '--trust', '--disable-project-configs', 'acp'],
+    command: (env) => ['cursor-agent', ...cursorTrustFlags(env), 'acp'],
     // Its login as a file (cursor-login.mjs), not in a keychain every home shares.
     home: () => ({ AGENT_CLI_CREDENTIAL_STORE: 'file' }),
     // The login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
@@ -676,10 +691,11 @@ export function runShim({
   input = process.stdin,
   output = process.stdout,
   runtimeEnv = process.env,
-  spawnAgent = (command, env, handoff) => {
+  spawnAgent = (command, env, handoff, cwd) => {
     const launch = cmdShell(command[0], command.slice(1))
 
     return spawn(launch.file, launch.args, {
+      cwd,
       env,
       stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
       shell: launch.shell,
@@ -896,6 +912,8 @@ export function runShim({
   let nextId = 0
   // A warm agent's channel for the session's env (agent-adopt.mjs), until a session takes it.
   let handoff
+  // Where the agent starts, when that is not the folder this process started in.
+  let folder
   // The throwaway session that warms it: true until the agent names it. Its updates are dropped.
   let warmSession
   let warming
@@ -938,6 +956,7 @@ export function runShim({
           }
         : env,
       warm,
+      folder,
     )
     handoff = warm ? child.stdio[3] : undefined
     agent = child
@@ -1356,8 +1375,8 @@ export function runShim({
     if (initializeIt && initialize) await request('initialize', initialize.params)
   }
 
-  // Gives the warm agent the session's env and cwd; false when it cannot take them.
-  const adopt = async (env, cwd) => {
+  // Gives the warm agent the session's env; false when it cannot take it.
+  const adopt = async (env) => {
     const channel = handoff
     handoff = undefined
     if (!channel) return false
@@ -1371,7 +1390,7 @@ export function runShim({
       })
       channel.on('error', () => {})
       channel.once('close', () => resolve(false))
-      channel.write(`${JSON.stringify({ env, cwd })}\n`)
+      channel.write(`${JSON.stringify(env)}\n`)
     })
   }
 
@@ -1404,7 +1423,9 @@ export function runShim({
             readConfig: readOpenCodeConfig,
           })
         : env
-      if (!(await adopt(ready, cwd))) {
+      // Cursor trusts only the folder it started in: a warm agent cannot serve another one.
+      if (handoff && cwd && cwd !== process.cwd()) folder = cwd
+      if (folder || !(await adopt(ready))) {
         await start(ready)
         if (restarting) await restarting
         if (initialize) await request('initialize', initialize.params)
