@@ -62,7 +62,7 @@ class LaunchChats(private val dir: File) {
         if (before == teams) return false
         val gone = before == null || !teams.containsAll(before)
         if (gone) forget(token)
-        runCatching { replace(teamsFile(token), teams.joinToString("\n")) }
+        runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
         return gone
     }
 
@@ -72,21 +72,17 @@ class LaunchChats(private val dir: File) {
 
     fun write(token: String, name: String, value: String) {
         runCatching {
+            dir.mkdirs()
             val target = file(token, name)
-            if (!replace(target, value)) return
+            // Whole or not at all: a read never finds half a file.
+            val partial = File.createTempFile(target.name, ".partial", dir)
+            partial.writeText(value)
+            if (!partial.renameTo(target)) { partial.delete(); return }
             target.setLastModified(System.currentTimeMillis())
             // Only the chats opened last keep their read, whichever login opened them.
             dir.listFiles { file -> file.name.endsWith(SUFFIX) }?.sortedByDescending { it.lastModified() }
                 ?.drop(CHAT_LIMIT)?.forEach { it.delete() }
         }
-    }
-
-    /** Whole or not at all: a read never finds half a file. */
-    private fun replace(target: File, value: String): Boolean {
-        dir.mkdirs()
-        val partial = File.createTempFile(target.name, ".partial", dir)
-        partial.writeText(value)
-        return partial.renameTo(target).also { if (!it) partial.delete() }
     }
 
     private fun teamsFile(token: String) = File(dir, prefix(token) + "teams")
