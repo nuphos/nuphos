@@ -128,7 +128,7 @@ export function FaceCarousel({
         type="button"
         aria-label={t('Previous: {name}', { name: previousName })}
         onClick={() => go(-1)}
-        className="flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus"
       >
         <ChevronLeft className="size-4" />
       </button>
@@ -167,7 +167,7 @@ export function FaceCarousel({
                       if (distance === 0) onPick(avatar)
                       else if (distance === 1) go(place > 0 ? 1 : -1)
                     }}
-                    className="block size-full overflow-hidden p-0 outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+                    className="block size-full overflow-hidden p-0 outline-none focus-visible:ring-1 focus-visible:ring-line-focus"
                     style={{
                       borderRadius: '50%',
                       background: botAvatarBackgroundColor(background),
@@ -185,7 +185,7 @@ export function FaceCarousel({
         type="button"
         aria-label={t('Next: {name}', { name: nextName })}
         onClick={() => go(1)}
-        className="flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus"
       >
         <ChevronRight className="size-4" />
       </button>

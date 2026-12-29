@@ -185,7 +185,7 @@ export function BotSettingsFields({
                   setName(title)
                   setEditingName(true)
                 }}
-                className="block rounded p-0.5 text-tertiary opacity-0 outline-none group-hover/name:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-line-focus"
+                className="block rounded p-0.5 text-tertiary opacity-0 outline-none group-hover/name:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-line-focus"
               >
                 <Pencil className="size-3" />
               </button>

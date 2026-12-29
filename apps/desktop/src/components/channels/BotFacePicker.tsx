@@ -118,7 +118,7 @@ export function BotFacePicker({
       <Popover.Root open={open} onOpenChange={onOpenChange}>
         <Popover.Trigger
           aria-label={t('Change avatar')}
-          className="group/face relative size-14 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+          className="group/face relative size-14 shrink-0 rounded-full outline-none focus-visible:ring-1 focus-visible:ring-line-focus"
         >
           {children}
           <span className="pointer-events-none absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-main text-secondary opacity-0 shadow-sm ring-1 ring-line-control transition-opacity group-hover/face:opacity-100 group-focus-visible/face:opacity-100 group-data-[popup-open]/face:opacity-100">
