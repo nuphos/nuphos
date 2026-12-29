@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { config } from '@/config'
 import * as db from '@/lib/agent/db'
 import * as inject from '@/lib/agent/skill-store/inject'
 import * as skillsS3 from '@/lib/agent/skill-store/skills-s3'
@@ -134,6 +135,57 @@ describe('Claude runtime skills route', () => {
       }
     } finally {
       for (const spy of spies) spy.mockRestore()
+    }
+  })
+
+  test('confirming a held bundle asks about both scopes at once, on connections it keeps', async () => {
+    // One entry per request the store received: the client port it came from.
+    const ports: (number | undefined)[] = []
+    let open = 0
+    let mostOpen = 0
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request, self) {
+        ports.push(self.requestIP(request)?.port)
+        mostOpen = Math.max(mostOpen, ++open)
+        await Bun.sleep(20)
+        open--
+
+        return new Response(
+          '<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+        )
+      },
+    })
+    const saved = { ...config.skillsStore.s3 }
+
+    Object.assign(config.skillsStore.s3, {
+      bucket: 'skills-bucket',
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(server.port ?? 0)}`,
+    })
+    const teamId = `team-conn-${String(Date.now())}`
+    const headers = { Authorization: `Bearer ${mintRuntimeSkillsToken(teamId)}` }
+
+    try {
+      const first = await app.request(`/skills/${teamId}`, { headers })
+      const etag = first.headers.get('ETag') ?? ''
+      const before = ports.length
+
+      for (let prompt = 0; prompt < 3; prompt++) {
+        const held = await app.request(`/skills/${teamId}`, {
+          headers: { ...headers, 'If-None-Match': etag },
+        })
+
+        expect(held.status).toBe(304)
+      }
+      // Every answer still asks the store about both scopes, so a removed skill is seen at once.
+      expect(ports.length - before).toBe(6)
+      expect(mostOpen).toBe(2)
+      expect(new Set(ports).size).toBe(2)
+    } finally {
+      Object.assign(config.skillsStore.s3, saved)
+      await server.stop(true)
     }
   })
 

@@ -66,6 +66,9 @@ export class SkillsS3Client {
       secretAccessKey,
       endpoint,
       requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+      // One client serves every request, so the SDK's limit of 50 sockets would let
+      // requests stuck on the store keep all the others waiting for one.
+      maxSockets: Infinity,
     }
 
     // Turns wait on reads, so a server that stops answering has to fail them. Writes
@@ -216,6 +219,8 @@ export class SkillsS3Client {
   }
 }
 
+let store: SkillsS3Client | undefined
+
 /**
  * Skills store backend resolution (hosted Mode 1 default).
  *
@@ -227,7 +232,11 @@ export class SkillsS3Client {
  * Callers should prefer this over `SkillsS3Client.fromConfig()` so the seam stays single.
  */
 export function getSkillsStore(_opts?: { teamId?: string | null; scope?: string }): SkillsS3Client {
-  return SkillsS3Client.fromConfig()
+  // Kept for the process: a new client opens a new connection to the store, and
+  // every sync asks it, several times a second.
+  store ??= SkillsS3Client.fromConfig()
+
+  return store
 }
 
 function isNotFound(err: unknown): boolean {

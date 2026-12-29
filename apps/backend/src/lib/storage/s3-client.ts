@@ -28,6 +28,8 @@ export type S3StoreClientOptions = {
   // How long a connection may take to open, or stay silent, before the attempt
   // fails. Unset ⇒ the SDK default, which sets no limit.
   idleTimeoutMs?: number
+  // Connections the client may hold at once. Unset ⇒ the SDK default of 50.
+  maxSockets?: number
 }
 
 export function makeS3Client(opts: S3StoreClientOptions): S3Client {
@@ -38,6 +40,7 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     endpoint,
     requestChecksumCalculation,
     idleTimeoutMs,
+    maxSockets,
   } = opts
 
   return new S3Client({
@@ -53,8 +56,9 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
     // Not `requestTimeout`: it stops counting at the response headers, so a body
     // that stalls would still hang. These two also leave a slow transfer alone.
-    ...(idleTimeoutMs
-      ? { requestHandler: { connectionTimeout: idleTimeoutMs, socketTimeout: idleTimeoutMs } }
-      : {}),
+    requestHandler: {
+      ...(idleTimeoutMs ? { connectionTimeout: idleTimeoutMs, socketTimeout: idleTimeoutMs } : {}),
+      ...(maxSockets ? { httpAgent: { maxSockets }, httpsAgent: { maxSockets } } : {}),
+    },
   })
 }

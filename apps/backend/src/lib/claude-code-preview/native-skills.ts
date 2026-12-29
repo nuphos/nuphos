@@ -123,10 +123,10 @@ export async function personalSkillBundle(
   userId: string,
   botSessionId?: string,
 ): Promise<SkillBundle> {
-  const personal = await scopeBundle(personalSkillsScope(teamId, userId))
-
-  if (!botSessionId) return personal
-  const own = await botSkillBundle(teamId, userId, botSessionId)
+  const [personal, own] = await Promise.all([
+    scopeBundle(personalSkillsScope(teamId, userId)),
+    botSessionId ? botSkillBundle(teamId, userId, botSessionId) : null,
+  ])
 
   // Most Bots have no skills of their own, and then hold the personal bundle as it is.
   if (!own) return personal
