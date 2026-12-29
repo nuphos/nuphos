@@ -134,7 +134,13 @@ export const decisionTitleScenarios: Scenario[] = [
     run: async (page) => {
       await newTask(page)
       for (const [index, [question, body]] of BODIES.entries()) {
-        const args = { label: 'Ask', category: 'preference', question, body, options: ['Yes', 'No'] }
+        const args = {
+          label: 'Ask',
+          category: 'preference',
+          question,
+          body,
+          options: ['Yes', 'No'],
+        }
 
         await send(
           page,
