@@ -182,7 +182,7 @@ describe('Claude runtime skills route', () => {
       // Every answer still asks the store about both scopes, so a removed skill is seen at once.
       expect(ports.length - before).toBe(6)
       expect(mostOpen).toBe(2)
-      expect(new Set(ports).size).toBe(2)
+      expect(new Set(ports.slice(before)).size).toBe(2)
     } finally {
       Object.assign(config.skillsStore.s3, saved)
       await server.stop(true)
