@@ -29,18 +29,24 @@ export function tracePath(url: URL): string {
   return redactPath(url.pathname, url.hostname)
 }
 
-const HTTP_URL = /^https?:\/\//i
+// `name=`, `"name":` and `\"name\":`, read from the start of the name so a long word costs once.
+const NAMED_VALUE = /(?<![\w-])([\w-]+)[\\"']*\s*[=:]/g
 
-// A URL handed on inside a parameter (a redirect, a callback) keeps to the same rule, one level
-// deep. One that carries a URL of its own is hidden whole: anyone can send a long chain of them.
+// A parameter can carry a URL or JSON of its own (a redirect, a callback), written in many ways.
+// When anything in it would be hidden, the whole value is.
 function nestedValue(value: string): string {
-  if (!HTTP_URL.test(value) || !URL.canParse(value)) return value
-  const inner = new URL(value)
+  const text = value
+    .replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .trim()
+  const url = URL.parse(text, 'http://relative.invalid')
+  const hides =
+    [...text.matchAll(NAMED_VALUE)].some(([, name]) => SECRET_PARAM.test(name ?? '')) ||
+    (url !== null &&
+      (url.username !== '' ||
+        url.password !== '' ||
+        redactPath(url.pathname, url.hostname) !== url.pathname))
 
-  if ([...inner.searchParams.values()].some((nested) => HTTP_URL.test(nested))) return '***'
-  const safe = traceUrl(inner)
-
-  return safe === inner.toString() ? value : safe
+  return hides ? '***' : value
 }
 
 export function traceQuery(url: URL): string | undefined {

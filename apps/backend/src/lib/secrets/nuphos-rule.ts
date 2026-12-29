@@ -181,7 +181,7 @@ const CONTEXTUAL: Shape[] = [
     kind: 'secret-assignment',
     pattern:
       // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}(?:\\{0,64}["'])?\s*[=:]\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])((?<=\\")[^"]{5,}[^"\\](?=\\*(?:"|$))|"[^"]{6,}"|'[^']{6,}'|(?<!\\")[^\s"']{6,}(?<!\\))/dgi,
+      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}(?:\\{0,64}["'])?\s*[=:]\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])((?<=\\")[^"]{5,}[^"\\](?=\\*(?:"|$))|"(?:[^"\\]|\\.){6,}"|"[^"]{6,}"|'(?:[^'\\]|\\.){6,}'|'[^']{6,}'|(?<!\\")[^\s"']{6,}(?<!\\))/dgi,
     group: 1,
   },
   {

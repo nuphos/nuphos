@@ -5,6 +5,7 @@ import { config } from '@/config'
 import * as api from '@/otel/api'
 import { otelHono } from '@/otel/hono'
 import { instrumentGlobalFetch } from '@/otel/instrumentation/fetch'
+import { traceQuery } from '@/otel/url'
 
 // Fictional values.
 const VALUE = 'fakeValue0123456789'
@@ -147,4 +148,35 @@ describe('URL rule for traces', () => {
 
     expect(recorded).toContain('"url.full":"https://api.example.test/a?a=***"')
   })
+})
+
+describe('a value carried by a parameter', () => {
+  const recorded = (next: string) =>
+    decodeURIComponent(
+      traceQuery(new URL(`https://api.example.test/a?next=${encodeURIComponent(next)}`)) ?? '',
+    )
+
+  test.each([
+    '/cb?token=VALUE',
+    '//evil.example.test/cb?token=VALUE',
+    'nuphos://cb?code=VALUE',
+    'wss://h.example.test/s?token=VALUE',
+    'https%3A%2F%2Fh.example.test%2F%3Ftoken%3DVALUE',
+    ' https://h.example.test/?token=VALUE',
+    'https://h.example.test/cb#access_token=VALUE',
+    '{"u":"x","client_secret":"VALUE"}',
+    '/push/devices/VALUE',
+    '//hooks.slack.com/services/T000/B000/VALUE',
+  ])('is hidden whole when it holds a secret: %s', (next) => {
+    expect(recorded(next)).toBe('next=***')
+  })
+
+  test.each(['/docs/a?page=2', 'nuphos://open?tab=chat', '{"page":2}', '12:30', '100%'])(
+    'stays as written otherwise: %s',
+    (next) => {
+      expect(traceQuery(new URL(`https://a.example.test/?next=${encodeURIComponent(next)}`))).toBe(
+        `next=${encodeURIComponent(next)}`,
+      )
+    },
+  )
 })
