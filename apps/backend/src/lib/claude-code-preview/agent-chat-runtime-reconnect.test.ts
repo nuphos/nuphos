@@ -28,6 +28,7 @@ let loaded = false
 let prompted: string | undefined
 let promptError: Error | undefined
 let probeError: Error | undefined
+let loadError: Error | undefined
 const noop = () => {}
 const replacement = {
   getSessionExecutionState: () => {
@@ -35,6 +36,7 @@ const replacement = {
   },
   loadSession: async () => {
     calls.push('load')
+    if (loadError) throw loadError
     loaded = true
 
     return { alive }
@@ -104,6 +106,7 @@ beforeEach(() => {
   prompted = undefined
   promptError = undefined
   probeError = undefined
+  loadError = undefined
   sendAllowed = true
   phase = undefined
   phaseAfterLoad = undefined
@@ -362,6 +365,35 @@ for (const [name, error] of [
     expect(calls).toEqual(['observe-control'])
   })
 }
+
+// A computer that redials its tunnel closes every connection through the old one (#8866).
+const redialed = () => new OpenAbConnectionLostError('The computer running this agent disconnected')
+
+for (const [step, lose] of [
+  ['connecting', () => acquire.mockRejectedValueOnce(redialed())],
+  [
+    'resuming the session',
+    () => {
+      loadError = redialed()
+    },
+  ],
+] as const) {
+  test(`a connection lost while ${step} fails as an agent host away, and the resend runs`, async () => {
+    lose()
+    const failure = await run().catch((cause: unknown) => cause)
+
+    expect(agentHostAway(failure)).toBe(true)
+    expect(calls).not.toContain('prompt')
+    loadError = undefined
+    expect(await run()).toEqual({ stopReason: 'end_turn' })
+    expect(calls.filter((call) => call === 'prompt')).toHaveLength(1)
+  })
+}
+
+test('a connection lost after the prompt is sent is not treated as unsent', async () => {
+  promptError = redialed()
+  await expect(run()).rejects.toBe(promptError)
+})
 
 for (const [name, error, diagnostics] of [
   ['invalid snapshot', new Error('Invalid runtime execution snapshot'), { source: 'unknown' }],

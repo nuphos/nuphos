@@ -34,12 +34,10 @@ import {
   RUNTIME_CWD,
 } from './team-openab-runtime'
 import { renewTurnCredentials } from './turn-credential-renewal'
-import { probeFailure } from './turn-diagnostics'
+import { lostBeforePrompt, probeFailure } from './turn-diagnostics'
 
-import type { AcpHttpMcpServer } from './openab-acp-client'
-import type { OpenAbPermissionHandler, OpenAbSessionRuntime } from './openab-acp-session'
-import type { RuntimeAttachment } from './runtime-attachments'
-import type { TeamRuntimeEndpoint, TeamSession } from './team-openab-runtime'
+import type { PromptTurnArgs } from './prompt-turn-args'
+import type { TeamSession } from './team-openab-runtime'
 
 export {
   previewRuntimeObservability,
@@ -71,39 +69,20 @@ export {
  * keeps one active turn per conversation. `unsent`: stopped before the agent received the prompt.
  * How it ends also notes whether the agent's provider refused its sign-in (runtime-auth-refusal).
  */
-export const runClaudeCodePreviewPrompt = (args: Parameters<typeof promptTurn>[0]) =>
-  noteTurnSignIn(args.teamId, args.endpoint.runtimeId, promptTurn(args))
+export const runClaudeCodePreviewPrompt = (args: Omit<PromptTurnArgs, 'onPromptSend'>) => {
+  let promptSent = false
+  const onPromptSend = () => {
+    promptSent = true
+  }
+  const turn = promptTurn({ ...args, onPromptSend }).catch((error: unknown) => {
+    // Once sent, the runtime may be running it: sending it again could run it twice.
+    throw promptSent || cancels(args.signal) ? error : lostBeforePrompt(error)
+  })
 
-async function promptTurn(args: {
-  teamId: string
-  conversationId: string
-  userId: string
-  /** Durable conversation owner, when it differs from the turn's actor. */
-  conversationOwnerUserId?: string
-  locale: string
-  /** What Nuphos adds to the turn, sent in the blocks before the user's own text. */
-  message: string
-  /** The user's own words, sent last so a leading slash command reaches the agent. */
-  text: string
-  attachments?: RuntimeAttachment[]
-  endpoint: TeamRuntimeEndpoint
-  mcpServers?: AcpHttpMcpServer[]
-  /** Nuphos context appended to Claude Code's system prompt (session-scoped). */
-  systemPrompt?: string
-  /** Session-scoped environment and native skills materialized before discovery. */
-  runtime?: OpenAbSessionRuntime
-  /** History preamble, resolved lazily when creating a fresh inner session. */
-  freshSessionMessage?: (uncertain?: boolean) => string
-  signal: AbortSignal
-  onTextDelta: (
-    text: string,
-    metadata?: import('./preview-agent-update').PreviewTextMetadata,
-  ) => void
-  onAgentUpdate?: (update: import('./preview-agent-update').ShownAgentUpdate) => void
-  onPermissionRequest?: OpenAbPermissionHandler
-  /** Mints this turn's runtime env again; the running session gets it every 10 minutes. */
-  renewRuntimeEnv?: Parameters<typeof renewTurnCredentials>[0]['mint']
-}): Promise<{ stopReason: string; unsent?: true }> {
+  return noteTurnSignIn(args.teamId, args.endpoint.runtimeId, turn)
+}
+
+async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; unsent?: true }> {
   if (args.conversationId.length > MAX_PREVIEW_CONVERSATION_ID_LENGTH) {
     throw new Error('Conversation id is invalid.')
   }
@@ -266,6 +245,7 @@ async function promptTurn(args: {
       })
     // A refusal or transport failure does not grant authority to cancel or
     // replace the runtime session. Its snapshot remains the lifecycle source.
+    args.onPromptSend()
     const result = await client
       .prompt(
         session.openabSessionId,
