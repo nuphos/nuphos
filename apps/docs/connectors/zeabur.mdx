@@ -46,7 +46,9 @@ same SSH access to investigate. Ask it things like:
 Team Administrators connect this binding. A new connection is a personal connector: only the member who connected it
 can use it, switch it to a shared connector or remove it. A shared connector
 can be used by every team member except Viewers, and any Administrator can
-remove it. See [Access control](/security/access-control). Select the connection for the
+remove it. Removing a connection removes every user and team its token reaches.
+Connections added before Zeabur had this choice stay shared; to make one personal,
+an Administrator removes it and you connect it again. See [Access control](/security/access-control). Select the connection for the
 conversation before asking the agent to use it. Provider permissions remain the
 outer limit, regardless of the prompt or permission mode.
 

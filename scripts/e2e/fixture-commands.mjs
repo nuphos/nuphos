@@ -19,11 +19,11 @@ export function scriptedUpdates({ send, sessionId, text }) {
 }
 
 const describedSteps = (text) => [...text.matchAll(/E2E_(LAZY_)?STEP:([^|]+)\|/g)]
-// A chat reads its Bot's state every AGENT_SESSIONS_POLL_MS (4 s), so a step shorter
+// A chat reads its Bot's state every AGENT_SESSIONS_POLL_MS (10 s), so a step shorter
 // than that may pass between two readings and never reach the bubble. Every step here,
 // and the quiet after it, outlasts that reading.
-const STEP_RUNS = 6_000
-const stepStarts = (index) => 4_000 + index * 12_000
+const STEP_RUNS = 12_000
+const stepStarts = (index) => 4_000 + index * 24_000
 
 // `E2E_PLAIN_STEP` (#5087): a call the runtime does not describe, started after the
 // described ones have finished, so the chat's line is seen keeping the sentence the

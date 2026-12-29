@@ -21,7 +21,7 @@ import type { OpenLink } from '../panel/LocalUrlChip'
 import type { ToolPart } from '../panel/parts'
 
 const CARD =
-  'group/artifact relative w-full max-w-[520px] overflow-hidden rounded-xl border border-line-control bg-main text-main transition-colors duration-150 hover:border-line-control has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-line-focus has-[button:disabled]:hover:border-line-control motion-reduce:transition-none'
+  'group/artifact relative w-full max-w-[520px] overflow-hidden rounded-xl border border-line-control bg-main text-main transition-colors duration-150 hover:border-line-control has-[button:focus-visible]:ring-1 has-[button:focus-visible]:ring-line-focus has-[button:disabled]:hover:border-line-control motion-reduce:transition-none'
 
 /** Fades a clipped excerpt out at the bottom edge of the preview. */
 const FADE = '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]'

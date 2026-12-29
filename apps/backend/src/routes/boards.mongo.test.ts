@@ -5,8 +5,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { agentConversations } from '@/lib/agent/db/shared'
+import { artifactBoardId, updateArtifactBoard } from '@/lib/agent/board-artifact-source'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
-import { closeDb, connectDb } from '@/lib/db'
+import { closeDb, connectDb, db } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
 import { requireTeamMember } from '@/middleware/auth'
@@ -68,6 +69,27 @@ async function create(actor = EDITOR) {
   expect(response.status).toBe(201)
 
   return (await response.json()) as { id: string }
+}
+
+/** Board documents MongoDB examined for the operations `run` sends. */
+async function boardsExamined(run: () => Promise<unknown>) {
+  await db().command({ profile: 0 })
+  await db().collection('system.profile').drop()
+  await db().command({ profile: 2 })
+  try {
+    await run()
+  } finally {
+    await db().command({ profile: 0 })
+  }
+  // A findOneAndUpdate is recorded with op `command`, a find with op `query`.
+  const ops = await db()
+    .collection('system.profile')
+    .find({ ns: `${db().databaseName}.boards`, docsExamined: { $exists: true } })
+    .toArray()
+
+  expect(ops).toHaveLength(1)
+
+  return Number(ops[0]?.docsExamined)
 }
 
 const boardEvent = (id: string) =>
@@ -198,6 +220,78 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
     })
     expect((await request('DELETE', item, { version: 2 })).status).toBe(204)
     expect((await request('PATCH', item, { version: 2, data: {} })).status).toBe(409)
+  })
+
+  test('saving the same artifact again updates its Board instead of adding a copy', async () => {
+    const source = { sessionId: BOT, artifactId: 'tracker' }
+    const save = (html: string, actor = EDITOR) =>
+      request('POST', path, { title: 'Tracker', html, source }, actor)
+    const first = await save('<p>v1</p>')
+    const board = (await first.json()) as { id: string; source: unknown }
+
+    expect(first.status).toBe(201)
+    expect(board.source).toEqual(source)
+    await request('PATCH', `${path}/${board.id}`, { title: 'Renamed' })
+    await request('POST', `${path}/${board.id}/items`, { data: { done: true } })
+
+    const second = await save('<p>v2</p>')
+
+    expect(second.status).toBe(200)
+    expect(await second.json()).toMatchObject({
+      id: board.id,
+      title: 'Renamed',
+      html: '<p>v2</p>',
+      updated: true,
+    })
+    const items = (await (await request('GET', `${path}/${board.id}/items`)).json()) as {
+      items: unknown[]
+    }
+
+    expect(items.items).toHaveLength(1)
+    // Only someone who can read the chat may name it as a source.
+    expect((await save('<p>x</p>', ADMIN)).status).toBe(404)
+    expect((await request('DELETE', `${path}/${board.id}`)).status).toBe(204)
+    const third = await save('<p>v3</p>')
+
+    expect(third.status).toBe(201)
+    expect(((await third.json()) as { id: string }).id).not.toBe(board.id)
+  })
+
+  test('finding the Board of an artifact reads none of the team’s other Boards', async () => {
+    const teamId = TEAM.toHexString()
+    const now = new Date()
+    const board = (source?: { sessionId: string; artifactId: string }) => ({
+      _id: new ObjectId(),
+      teamId,
+      title: 'Acme',
+      html: '',
+      botId: null,
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+      ...(source ? { source } : {}),
+    })
+    const source = { sessionId: BOT, artifactId: 'indexed' }
+    const missing = { sessionId: BOT, artifactId: 'never-saved' }
+    // Older than the others, so a scan from the newest Board reads them all first.
+    const saved = { ...board(source), updatedAt: new Date(0) }
+
+    await boards().insertMany([
+      saved,
+      ...Array.from({ length: 50 }, () => board()),
+      ...Array.from({ length: 50 }, (_, i) =>
+        board({ sessionId: BOT, artifactId: `other-${String(i)}` }),
+      ),
+    ])
+    const examined = {
+      findMissing: await boardsExamined(() => artifactBoardId(teamId, missing)),
+      findSaved: await boardsExamined(() => artifactBoardId(teamId, source)),
+      updateMissing: await boardsExamined(() => updateArtifactBoard(teamId, missing, 'v2')),
+      updateSaved: await boardsExamined(() => updateArtifactBoard(teamId, source, 'v2')),
+    }
+
+    expect(examined).toEqual({ findMissing: 0, findSaved: 1, updateMissing: 0, updateSaved: 1 })
+    expect((await boards().findOne({ _id: saved._id }))?.html).toBe('v2')
   })
 
   test('a conversation bearer can create and read Boards in its own team', async () => {

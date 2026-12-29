@@ -292,7 +292,7 @@ test('selected and neutral chips share dimensions across a two-digit count', asy
     assert.match(chip.className, /h-7/)
     assert.ok(chip.classList.contains('px-2.5'))
     assert.ok(chip.classList.contains('bg-data-1/10'))
-    assert.match(chip.className, /focus-visible:ring-2/)
+    assert.match(chip.className, /focus-visible:ring-1/)
     assert.equal(chip.getAttribute('aria-pressed'), 'true')
   } finally {
     await view.unmount()

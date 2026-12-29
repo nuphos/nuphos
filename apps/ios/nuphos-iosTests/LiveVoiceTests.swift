@@ -131,7 +131,7 @@ struct LiveVoiceTests {
 
     // MARK: - Channel ask_nuphos bridge
 
-    @Test func bridgePostsWaitsForTurnEndAndSpeaksLastReply() async {
+    @Test func bridgePostsWaitsForTurnEndAndSpeaksLastReply() async throws {
         let link = MockChannelLink(botId: "bot-1")
         link.working = true
         var responses: [LiveVoiceFunctionResponse] = []
@@ -145,7 +145,7 @@ struct LiveVoiceTests {
         )
 
         bridge.ask([LiveVoiceFunctionCall(id: "c1", name: "ask_nuphos", args: ["request": .string("Check status")])])
-        try? await Task.sleep(for: .milliseconds(30))
+        await link.waitForFirstCheck()
 
         #expect(link.posted.count == 1 && link.posted[0].0 == "msg-1" && link.posted[0].1 == "Check status")
         // Interim post while Bot is still working must not settle the call early.
@@ -164,7 +164,7 @@ struct LiveVoiceTests {
         link.working = false
         await bridge.check()
 
-        #expect(responses.count == 1)
+        try #require(responses.count == 1)
         #expect(responses[0].id == "c1")
         #expect(responses[0].scheduling == "WHEN_IDLE")
         #expect(responses[0].willContinue == nil)
@@ -174,7 +174,7 @@ struct LiveVoiceTests {
         bridge.close()
     }
 
-    @Test func bridgeReportsNewOpenQuestionsWithoutSettling() async {
+    @Test func bridgeReportsNewOpenQuestionsWithoutSettling() async throws {
         let link = MockChannelLink(botId: "bot-1")
         link.openQuestions = [LiveVoiceOpenQuestion(id: "old-q", question: "Old question")]
         var responses: [LiveVoiceFunctionResponse] = []
@@ -186,20 +186,20 @@ struct LiveVoiceTests {
         )
 
         bridge.ask([LiveVoiceFunctionCall(id: "c1", name: "ask_nuphos", args: ["request": .string("Deploy staging")])])
-        try? await Task.sleep(for: .milliseconds(30))
+        await link.waitForFirstCheck()
         #expect(responses.isEmpty)
 
         link.openQuestions.append(LiveVoiceOpenQuestion(id: "new-q", question: "Deploy now?", options: ["Yes", "No"]))
         await bridge.check()
 
-        #expect(responses.count == 1)
+        try #require(responses.count == 1)
         #expect(responses[0].willContinue == true)
         #expect(responses[0].response["needs_input"]?.stringValue == "Deploy now?")
         #expect(responses[0].response["options"]?.arrayValue?.compactMap(\.stringValue) == ["Yes", "No"])
         bridge.close()
     }
 
-    @Test func bridgeFailsCleanlyWhenBotGoesOfflineAndRejectsUnknownCalls() async {
+    @Test func bridgeFailsCleanlyWhenBotGoesOfflineAndRejectsUnknownCalls() async throws {
         let link = MockChannelLink(botId: "bot-1")
         var responses: [LiveVoiceFunctionResponse] = []
         let bridge = ChannelAskNuphosBridge(
@@ -214,11 +214,11 @@ struct LiveVoiceTests {
         #expect(responses[0].response["error"]?.stringValue == "Unknown request.")
 
         bridge.ask([LiveVoiceFunctionCall(id: "c2", name: "ask_nuphos", args: ["request": .string("Ping")])])
-        try? await Task.sleep(for: .milliseconds(30))
+        await link.waitForFirstCheck()
         link.offline = true
         await bridge.check()
 
-        #expect(responses.count == 2)
+        try #require(responses.count == 2)
         #expect(responses[1].id == "c2")
         #expect(responses[1].response["error"]?.stringValue?.contains("offline") == true)
         bridge.close()
@@ -530,6 +530,7 @@ private final class MockChannelLink: LiveVoiceChannelLink {
     var openQuestions: [LiveVoiceOpenQuestion] = []
     var working = false
     var offline = false
+    var checks = 0
 
     init(botId: String) { self.botId = botId }
 
@@ -541,7 +542,16 @@ private final class MockChannelLink: LiveVoiceChannelLink {
     func readPosts() async throws -> [ChannelPost] { posts }
     func readOpenQuestions() async throws -> [LiveVoiceOpenQuestion] { openQuestions }
     func isBotWorking() async -> Bool { working }
-    func isBotOffline() async -> Bool { offline }
+    func isBotOffline() async -> Bool {
+        checks += 1
+        return offline
+    }
+
+    /// Returns once the bridge's own check after posting is over, as this is the last thing it asks.
+    /// A check asked for during that one is only queued, so its result would not be there yet.
+    func waitForFirstCheck() async {
+        for _ in 0..<1000 where checks == 0 { try? await Task.sleep(for: .milliseconds(10)) }
+    }
 }
 
 private final class MockVoiceAPI: LiveVoiceAPIClient {

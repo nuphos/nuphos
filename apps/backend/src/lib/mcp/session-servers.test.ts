@@ -772,7 +772,11 @@ describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
       servers: [oauthServer],
       proxy: { baseUrl: 'https://backend.test/mcp-servers', authorization: 'Bearer conv-tok' },
       checkEgress: async () => undefined,
-      resolveOAuthToken: async () => ({ status: 'connected', token: 'user-personal-oauth-secret' }),
+      resolveOAuthToken: async () => ({
+        status: 'connected',
+        token: 'user-personal-oauth-secret',
+        account: 'acct',
+      }),
       log: (fields) => logged.push(fields),
     })
 

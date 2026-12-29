@@ -3,7 +3,7 @@ title: Robinhood Trading MCP
 description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本人互動回合執行，連接你自己的 Robinhood Trading MCP 帳戶。
 ---
 
-在 **Connectors → Personal → Robinhood** 連接你個人的 **Robinhood Trading MCP** 帳戶（`https://agent.robinhood.com/mcp/trading`）。
+在 **連接器 → 個人 → Robinhood** 連接你個人的 **Robinhood Trading MCP** 帳戶（`https://agent.robinhood.com/mcp/trading`）。
 
 ## 可用性與總開關
 
@@ -15,7 +15,7 @@ description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本
 ## 隔離與權限邊界
 
 - **僅限個人使用：** 授權憑證按使用者獨立儲存，絕不與團隊成員或團隊共用。
-- **必須明確勾選：** Robinhood 預設不勾選，也不會被對話憑證選擇器中的 **All** 自動納入，需在要使用的對話中手動啟用。
+- **必須明確勾選：** Robinhood 預設不勾選，也不會被對話憑證選擇器中的 **全部憑證** 自動納入，需在要使用的對話中手動啟用。
 - **僅限擁有者本人互動回合：** 共享對話中的其他成員以及所有非人工／自動回合（Trigger、Webhook、郵件／行事曆事件、Bot 自動執行與子代理 Task）絕不會掛載 `robinhood` MCP 伺服器，代理層亦會在後端直接拒絕（`403`）。
 - **後端代理注入權杖：** OAuth 2.1 存取與重新整理權杖加密儲存於 Nuphos 後端，由個人 MCP 代理於後端注入，原始權杖絕不進入執行環境或沙箱。
 

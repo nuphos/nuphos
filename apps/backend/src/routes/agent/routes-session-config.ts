@@ -5,6 +5,7 @@ import { conversationSettingsHistoryResponseSchema } from '@/lib/api/conversatio
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
 import { AppError } from '@/lib/errors'
 import { requestClient } from '@/lib/request-origin'
+import { createRouter } from '@/routes/registry/router'
 
 import { buildConversationOwnerMap } from './conversation-view'
 import { serializeSettingsHistory, settingsAgents, settingsUserIds } from './settings-history-view'
@@ -16,9 +17,9 @@ import {
 
 import type { AuthVariables } from '@/middleware/auth'
 
-export const sessionConfigRoutes = new Hono<{ Variables: AuthVariables }>()
+export const sessionConfigRoutes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
-sessionConfigRoutes.get('/conversations/:sessionId/model-config', async (c) => {
+sessionConfigRoutes.handle('agent.conversations.modelConfig.list', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
@@ -33,7 +34,7 @@ sessionConfigRoutes.get('/conversations/:sessionId/model-config', async (c) => {
   return c.json(await conversationSessionConfig(conversation, undefined, c.get('userId')))
 })
 
-sessionConfigRoutes.patch('/conversations/:sessionId/model-config', async (c) => {
+sessionConfigRoutes.handle('agent.conversations.modelConfig.update', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
@@ -77,7 +78,7 @@ sessionConfigRoutes.patch('/conversations/:sessionId/model-config', async (c) =>
   )
 })
 
-sessionConfigRoutes.get('/conversations/:sessionId/settings-history', async (c) => {
+sessionConfigRoutes.handle('agent.conversationSettingsHistory.list', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')

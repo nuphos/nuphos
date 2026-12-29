@@ -1,32 +1,49 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it. A messaging call it cannot seal is
-// answered here and never sent, so its text does not leave unsealed whatever the backend checks.
+// tool carries is sealed for the conversation that stores it, and a name a tool gives as names are.
+// The posts of a chat the agent reads, what the desktop app answered a call with, and names are
+// opened. A call it cannot seal is answered here and never sent, so its text does not leave
+// unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
-import { sealField } from './envelope.ts'
+import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
 import { parse, record } from './turn-frames.ts'
 
 import type { Fields } from './turn-frames.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-/** A turn's place and key, with the conversation above it when the session is a Task's. */
-export type Sealing = { teamId: string; version: number; key: Buffer; parentId?: unknown }
+/** A turn's place and keys, with the conversation above it when the session is a Task's. */
+export type Sealing = {
+  teamId: string
+  conversationId: string
+  version: number
+  key: Buffer
+  keys: Map<number, Buffer>
+  parentId?: unknown
+}
+/** What a call's answer opens: the posts that name `chatId`, or the envelopes that name no place. */
+type Opens = { recordId: string; chatId?: string }
 type Tool = { field: string; at: (args: Fields, turn: Sealing) => unknown; unsealed?: string }
 
-/** Each messaging tool's text, the conversation it is stored in, and what it cannot carry. */
+const NAMING: Tool = { field: 'name', at: () => NAME }
+/** Each tool's text or name, the conversation it is stored in, and what it cannot carry. */
 const TEXT = new Map<string, Tool>([
   ['send_message_to_thread', { field: 'prompt', at: (args) => args.threadId }],
   // Nothing seals `decision`, the card a post carries.
   ['channel_post', { field: 'text', at: (args) => args.channelId, unsealed: 'decision' }],
   // Nothing seals `data`, which is stored and sent to webhooks.
   ['report_task', { field: 'summary', at: (_, turn) => turn.parentId, unsealed: 'data' }],
+  ['update_self', NAMING],
+  ['create_bot', NAMING],
+  ['channel_create', NAMING],
 ])
+/** The tools the desktop app runs. It hands their answers back sealed for the turn's conversation. */
+const APP_RUN = new Set(['port_forward_start', 'port_forward_stop', 'port_forward_list'])
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
@@ -35,8 +52,14 @@ const refused = (id: unknown, message: string) => ({
   refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
 })
 
-/** A tool call's body with its messaging text sealed, anything else as it came, or a refusal. */
-function sealed(body: string, turn: Sealing): { body: string } | { refusal: string } {
+/**
+ * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
+ * `opens` is what its answer holds sealed for the agent to read.
+ */
+function sealed(
+  body: string,
+  turn: Sealing,
+): { body: string; opens?: Opens } | { refusal: string } {
   const call = parse(body)
 
   // The backend reads some bodies JSON.parse does not, such as one with a byte order mark.
@@ -46,6 +69,9 @@ function sealed(body: string, turn: Sealing): { body: string } | { refusal: stri
   const args = record(params?.arguments)
   const tool = TEXT.get(String(params?.name))
 
+  if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
+    return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
+  if (APP_RUN.has(String(params?.name))) return { body, opens: { recordId: turn.conversationId } }
   if (call.method !== 'tools/call' || !tool || !args) return { body }
   const { field, at, unsealed } = tool
   const text = args[field]
@@ -53,15 +79,68 @@ function sealed(body: string, turn: Sealing): { body: string } | { refusal: stri
 
   if (unsealed && args[unsealed] !== undefined)
     return refused(call.id, `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.`)
-  if (text === undefined) return { body }
+  // The backend refuses a blank one, which it could not tell once sealed.
+  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body }
   if (typeof text !== 'string' || typeof recordId !== 'string')
     return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
-  const place = { teamId: turn.teamId, kind: 'message' as const, recordId, field: 'text' }
-  const value = sealField(turn.key, turn.version, place, text)
-
+  const { teamId, version, key } = turn
+  const value =
+    recordId === NAME
+      ? sealName(key, version, teamId, text.trim())
+      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, text)
   const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
   return { body: JSON.stringify(sent) }
+}
+
+/**
+ * A tool's answer with its names and what it `opens` opened; an envelope for any other place stays
+ * as it is. The answer carries its page twice, as JSON text and as the object itself.
+ */
+function openedAnswer(answer: string, opens: Opens | undefined, { keys, teamId }: Sealing) {
+  if (!opens && !holdsName(answer)) return answer
+  const message = JSON.parse(answer) as Fields
+  const result = record(message.result)
+
+  if (!result) return answer
+  const open = (json: string) =>
+    openRuns(json, (run, named) => {
+      if (named === NAME) return openPost(keys, teamId, NAME, run)
+      if (!opens || named !== opens.chatId) return named ? `sealed-for:${named}:${run}` : run
+      const text = openPost(keys, teamId, opens.recordId, run)
+
+      // openRuns escapes only a post that names its chat.
+      return named ? text : JSON.stringify(text).slice(1, -1)
+    })
+  const block = (value: unknown) => {
+    const { text } = record(value) ?? {}
+
+    return typeof text === 'string' ? { ...record(value), text: open(text) } : value
+  }
+
+  return JSON.stringify({
+    ...message,
+    result: {
+      ...result,
+      ...(Array.isArray(result.content) && { content: result.content.map(block) }),
+      ...(result.structuredContent !== undefined && {
+        structuredContent: JSON.parse(open(JSON.stringify(result.structuredContent))) as unknown,
+      }),
+    },
+  })
+}
+
+/** An answer's text. The spaces that keep a waiting call alive are passed on as they come. */
+async function textOf(answer: Response, alive: () => void) {
+  const decoder = new TextDecoder()
+  let text = ''
+
+  for await (const chunk of answer.body ?? []) {
+    text += decoder.decode(chunk, { stream: true })
+    if (!text.trim()) alive()
+  }
+
+  return text + decoder.decode()
 }
 
 async function read(request: IncomingMessage) {
@@ -105,8 +184,19 @@ export function toolsEndpoint() {
         ([name]) => !HOP.has(name) && name !== 'content-encoding',
       )
 
-      response.writeHead(answer.status, Object.fromEntries(kept))
-      if (!answer.body) return response.end()
+      const out = () =>
+        response.headersSent
+          ? response
+          : response.writeHead(answer.status, Object.fromEntries(kept))
+
+      if (call && answer.headers.get('content-type')?.startsWith('application/json')) {
+        const text = await textOf(answer, () => out().write(' '))
+        const page = openedAnswer(text, call.opens, route.turn)
+
+        return out().end(page)
+      }
+      if (!answer.body) return out().end()
+      out()
       Readable.fromWeb(answer.body as never)
         .on('error', () => response.destroy())
         .pipe(response)

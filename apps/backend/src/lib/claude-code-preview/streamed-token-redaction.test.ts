@@ -326,6 +326,30 @@ test.each([4, 20])(
   },
 )
 
+test.each<[string, OpenAbSessionUpdate]>([
+  ['state', { kind: 'agent', update: { kind: 'runtime-state', snapshot: { state: 'active' } } }],
+  ['status', { kind: 'status', status: 'active' }],
+  ['usage', { kind: 'agent', update: { kind: 'turn-usage', usage: {} } }],
+  ['settings', { kind: 'session-config', options: [] }],
+  ['suggestion', { kind: 'prompt-suggestion', suggestion: 'go on' }],
+  ['background work', { kind: 'async-task', asyncTaskId: 'task-1', phase: 'spawned' }],
+])('the %s of a running turn between two pieces of text does not split a key', (_, quiet) => {
+  const pieces = `said ghp_${'e2eFakeSaid0'.repeat(3)}, end`.match(/.{1,5}/gu) ?? []
+
+  for (const kind of ['text', 'thought'] as const)
+    for (let at = 1; at < pieces.length; at++) {
+      const { live, emitted } = collect()
+
+      for (const piece of pieces.slice(0, at)) live.deliver(say[kind](piece))
+      live.deliver(quiet)
+      for (const piece of pieces.slice(at)) live.deliver(say[kind](piece))
+      live.flush()
+      expect(emitted().replaceAll(/[<>]|\|[\w-]+\|/gu, '')).toBe(
+        'said [REDACTED:github-token], end',
+      )
+    }
+})
+
 test('a token that goes on in another message gets its marker there too', () => {
   const { live, emitted } = collect()
 
@@ -814,6 +838,38 @@ test('the first word after a token that the end of a turn cut off stays', () => 
       live.flush()
       expect(emitted()).toBe('see [redacted]|status|Next turn')
     }
+})
+
+test('a token that other updates cut again and again is not shown piece by piece', () => {
+  for (const next of [token, skills])
+    for (const size of [1, 2, 3]) {
+      const { live, emitted } = collect()
+
+      for (let at = 0; at < next.length; at += size) {
+        live.deliver(say.text(next.slice(at, at + size)))
+        live.deliver(between['a tool call']!)
+      }
+      live.flush()
+      const shown = emitted().replaceAll(/\[redacted\]|\|agent\|/gu, '')
+
+      // No more than the header every token has, and the two characters that may be a word.
+      expect(shown.length).toBeLessThanOrEqual(next.split('.')[0]!.length + 3)
+    }
+})
+
+test('a short reply stays after interruptions and the end of a turn cut a token off', () => {
+  for (const reply of ['OK', 'No']) {
+    const { live, emitted } = collect()
+
+    for (const piece of [`see ${skills.slice(0, 25)}`, ...Array.from(skills.slice(25, 29))]) {
+      live.deliver(say.text(piece))
+      live.deliver(between['a tool call']!)
+    }
+    live.deliver({ kind: 'status', status: 'idle' })
+    live.deliver(say.text(reply))
+    live.flush()
+    expect(emitted().endsWith(`|status|${reply}`)).toBe(true)
+  }
 })
 
 test('the first word after a tool call stays when the text before it names the token format', () => {

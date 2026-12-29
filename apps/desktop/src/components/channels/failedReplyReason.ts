@@ -35,12 +35,12 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
   [
     'provider_unreachable',
-    /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u,
+    /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u,
   ],
   [
     'usage_limit',
     new RegExp(
-      String.raw`\(status 402 Payment Required\)|\bsubscription:free-usage-exhausted\b|${LEAD}(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|Your workspace is out of credits\b|(?:turn failed: )?Insufficient Balance\b|(?:The model provider refused the request: )?(?:Free usage (?:limit reached|exceeded)|Key limit exceeded|This request requires more credits|Prompt tokens limit exceeded)\b)`,
+      String.raw`\(status 402 Payment Required\)|\bsubscription:free-usage-exhausted\b|${LEAD}(?:You['’]ve hit your|You['’]ve reached your|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|Your workspace is out of credits\b|(?:turn failed: )?Insufficient Balance\b|(?:The model provider refused the request: )?(?:Free usage (?:limit reached|exceeded)|Key limit exceeded|This request requires more credits|Prompt tokens limit exceeded)\b)`,
       'u',
     ),
   ],

@@ -5,7 +5,6 @@ import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-reg
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { runtimeGone } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
-import * as observability from '@/lib/observability'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -258,10 +257,37 @@ afterEach(async () => {
 
 const signedOut = () =>
   new AppError(409, 'runtime_login_required', 'Sign in to DeepSeek Harness first.')
-// What only the runtime's owner can fix.
-const OWNERS_TO_FIX = [
+const expiredSignIn = () =>
+  new OpenAbRpcError('Internal Error', -32603, {
+    code: -32603,
+    message: 'Internal error: Failed to authenticate. API Error: 401',
+  })
+
+// The level each failed turn was logged at.
+function turnFailures() {
+  const spies = (['warn', 'error'] as const).map(
+    (level) => [level, spyOn(console, level).mockImplementation(() => {})] as const,
+  )
+
+  return {
+    levels: () =>
+      spies.flatMap(([level, spy]) =>
+        spy.mock.calls.flatMap(([line]) => {
+          const event = /"event":"([^"]*turn_failed)"/u.exec(String(line))?.[1]
+
+          return event ? [[event, level]] : []
+        }),
+      ),
+    restore: () => {
+      for (const [, spy] of spies) spy.mockRestore()
+    },
+  }
+}
+// What only a person can fix, by signing in or restoring the runtime.
+const PERSONS_TO_FIX = [
   ['gone', runtimeGone],
   ['signed out', signedOut],
+  ['refused its sign-in by the provider', expiredSignIn],
 ] as const
 
 describe('waking a channel’s agents', () => {
@@ -499,6 +525,18 @@ describe('waking a channel’s agents', () => {
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
     ).toHaveLength(3)
     await wakeAfterTurn('agent-a')
+    expect(wokenSessions()).toEqual(['agent-b'])
+  })
+
+  test('a Task’s post in its Bot’s name wakes the others when the Task’s turn ends (#7440)', async () => {
+    await agentConversations().updateOne({ sessionId: 'agent-a' }, { $set: { avatar: '07-ada' } })
+    await seed('task', { userId: 'agent-a-owner', parentSessionId: 'agent-a' })
+    const bot = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+    await postAsAgent('channel', bot, 'Please review.', [], undefined, undefined, 'task')
+    expect(wokenSessions()).toEqual([])
+    await wakeAfterTurn('task')
+
     expect(wokenSessions()).toEqual(['agent-b'])
   })
 
@@ -1047,7 +1085,7 @@ describe('a person posting while an agent’s turn runs', () => {
     }
   })
 
-  test.each(OWNERS_TO_FIX)(
+  test.each(PERSONS_TO_FIX)(
     'a queued wake whose runtime is %s by then only warns',
     async (_, refusal) => {
       await agentConversations().updateOne(
@@ -1064,16 +1102,14 @@ describe('a person posting while an agent’s turn runs', () => {
           throw refusal()
         },
       })
-      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+      const logged = turnFailures()
 
       try {
         sessionReleased('agent-a-owner', 'agent-a')
         await new Promise((resolve) => setTimeout(resolve, 20))
-        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-          ['agent.pending_messages.queued_turn_failed', 'warn'],
-        ])
+        expect(logged.levels()).toEqual([['agent.pending_messages.queued_turn_failed', 'warn']])
       } finally {
-        logged.mockRestore()
+        logged.restore()
       }
     },
   )
@@ -1128,6 +1164,33 @@ describe('reading a channel', () => {
 
     expect(message!.renderedText).toContain(sealed)
     expect(message!.metadata.channelPost).toBeUndefined()
+  })
+
+  test('a sealed post, and a quote of one, name the chat that opens them for an agent', async () => {
+    const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+    await say(sealed)
+    await say('plain words')
+    await say(`mine ${sealed}`, { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+    const named = `sealed-for:${(await channel()).sessionId}:${sealed}`
+
+    expect(messages.map(({ text }) => text.split('\n')[1])).toEqual([
+      named,
+      'plain words',
+      `mine ${named}`,
+    ])
+    expect(messages[2]!.replyTo).toContain(`Owner: ${named}`)
+  })
+
+  test('a quote of a typed answer keeps the name of the conversation it is sealed for', async () => {
+    const answer = `sealed-for:7b1c9a52-3d4e-4f60-8a71-92b3c4d5e6f7:e2e1.1.${'A'.repeat(300)}`
+
+    await say(answer, cardAnswer)
+    await say('why this one?', { ...person, replyTo: await replyQuote(await channel(), 'm1') })
+    const { messages } = await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')
+
+    expect(messages.at(-1)!.replyTo).toContain(`: ${answer}\n`)
   })
 
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
@@ -1307,8 +1370,8 @@ describe('reading a channel', () => {
     )
   })
 
-  test.each(OWNERS_TO_FIX)(
-    'a wake for a %s runtime only warns, and is retried later',
+  test.each(PERSONS_TO_FIX)(
+    'a wake for a runtime that is %s only warns, and is retried later',
     async (_, refusal) => {
       await agentConversations().updateOne(
         { sessionId: 'channel' },
@@ -1326,15 +1389,13 @@ describe('reading a channel', () => {
           return { status: 'completed' }
         },
       })
-      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+      const logged = turnFailures()
       const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
 
       try {
         await say('are you there?')
         await settled()
-        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-          ['agent.channel.turn_failed', 'warn'],
-        ])
+        expect(logged.levels()).toEqual([['agent.channel.turn_failed', 'warn']])
         // The post stays unread, so a later wake has it once the runtime is back.
         shared = true
         await wakeMissedPosts({ sessionId: 'agent-a' })
@@ -1342,7 +1403,7 @@ describe('reading a channel', () => {
         expect(runs).toBe(2)
         expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
       } finally {
-        logged.mockRestore()
+        logged.restore()
       }
     },
   )
@@ -2021,38 +2082,40 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   // What the agent's turn records after the message: a reply, or only its own text.
   let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
   let finishReason = 'stop'
+  let runAgent: TurnRunner['runAgentForTrigger']
 
   beforeEach(async () => {
     await seed('lead')
     turns = []
     reply = [{ type: 'text', text: 'Rejected.' }]
     finishReason = 'stop'
+    runAgent = async ({ sessionId, messages }) => {
+      const last = messages.at(-1)!
+      const part = last.parts[0]
+      const agent = (await agentConversations().findOne({ sessionId }))!
+      const stored = await agentMessages().countDocuments({ sessionId })
+
+      turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+      for (const [offset, message] of [
+        { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
+        { id: `${last.id}-reply`, role: 'assistant', parts: reply },
+      ].entries())
+        await agentMessages().insertOne({
+          sessionId,
+          userId: agent.userId,
+          index: stored + offset,
+          messageId: message.id,
+          role: message.role,
+          parts: message.parts,
+          metadata: message.metadata,
+          createdAt: new Date(),
+        } as never)
+
+      return { status: 'completed', finishReason }
+    }
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId, messages }) => {
-        const last = messages.at(-1)!
-        const part = last.parts[0]
-        const agent = (await agentConversations().findOne({ sessionId }))!
-        const stored = await agentMessages().countDocuments({ sessionId })
-
-        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
-        for (const [offset, message] of [
-          { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
-          { id: `${last.id}-reply`, role: 'assistant', parts: reply },
-        ].entries())
-          await agentMessages().insertOne({
-            sessionId,
-            userId: agent.userId,
-            index: stored + offset,
-            messageId: message.id,
-            role: message.role,
-            parts: message.parts,
-            metadata: message.metadata,
-            createdAt: new Date(),
-          } as never)
-
-        return { status: 'completed', finishReason }
-      },
+      runAgentForTrigger: runAgent,
     })
   })
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
@@ -2345,5 +2408,58 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   test('a Task’s report to its parent needs no answer', async () => {
     await delegate('task-report-1')
     expect(turns).toHaveLength(1)
+  })
+
+  /** The runner refuses the turn Nuphos starts in `target` `times` times, as when the queue cannot be reached. */
+  async function refuseNotice(target: string, times: number, queuedAnyway = false) {
+    const offers: string[] = []
+    const sleep = spyOn(Bun, 'sleep').mockResolvedValue(undefined)
+
+    installTurnRunner({
+      runAgentForTrigger: runAgent,
+      claimAgentRunOrEnqueue: async ({ userId, sessionId, message }) => {
+        const refusable = sessionId === target && message.source === 'agent.resource'
+
+        if (refusable) offers.push(message.id)
+        if (!refusable || offers.length > times)
+          return { mode: 'run', release: () => {}, carried: [] }
+        if (queuedAnyway) await enqueuePendingUserMessage(userId, sessionId, message)
+
+        return { mode: 'dropped' }
+      },
+    })
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    await delegate()
+    sleep.mockRestore()
+
+    return offers
+  }
+  const woken = () => turns.map((turn) => turn.sessionId)
+
+  for (const [name, target] of [
+    ['reminder', 'agent-a'],
+    ['parent notice', 'lead'],
+  ] as const) {
+    test(`a ${name} the queue refused once is sent again`, async () => {
+      const offers = await refuseNotice(target, 1)
+
+      expect(offers).toHaveLength(2)
+      expect(new Set(offers).size).toBe(1)
+      expect(woken()).toEqual(['agent-a', 'agent-a', 'lead'])
+    })
+
+    test(`a ${name} that was queued despite the refusal is not offered twice`, async () => {
+      expect(await refuseNotice(target, 1, true)).toHaveLength(1)
+      expect(await listPendingUserMessages('lead-owner', target)).toHaveLength(1)
+      await clearPendingUserMessages('lead-owner', target)
+    })
+  }
+
+  test('a parent notice refused twice is not retried again', async () => {
+    expect(await refuseNotice('lead', 2)).toHaveLength(2)
+    expect(woken()).toEqual(['agent-a', 'agent-a'])
   })
 })

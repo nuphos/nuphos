@@ -175,6 +175,17 @@ test('a failure that passes with time never pauses the Trigger', async () => {
   expect(alerts).toEqual([])
 })
 
+test.each([
+  'Internal error: workspace routing discovery timed out',
+  'Internal error: API Error: Unable to connect to API (ETIMEDOUT)',
+])('a provider the computer could not reach never pauses the Trigger: %s', async (message) => {
+  for (let run = 0; run < PAUSE_AFTER_FAILED_RUNS * 2; run++)
+    await recordFailedFires(new OpenAbRpcError(message, -32603), fire, deps)
+  expect(row.enabled).toBe(true)
+  expect(row.failedRunCount).toBeUndefined()
+  expect(alerts).toEqual([])
+})
+
 test('a run that succeeds resets the count', async () => {
   for (let run = 1; run < PAUSE_AFTER_FAILED_RUNS; run++)
     await recordFailedFires(tooLong, fire, deps)

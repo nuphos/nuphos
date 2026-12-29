@@ -17,6 +17,7 @@ import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { readTeamIdCandidate } from './team-scope'
 
@@ -81,7 +82,7 @@ function managersOf(device: AgentDevice, teamId: string) {
 }
 
 export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = defaultDependencies) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   /** The caller's own computer, for the trust routes. */
   const ownComputer = async (userId: string, teamId: string | undefined, deviceId: string) => {
@@ -110,7 +111,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
   }
 
   // Whoever uses the computer sees who else does.
-  routes.get('/devices/:deviceId/share', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.share.list', zv('param', deviceParam), async (c) => {
     const { device, teamId } = await reached(
       c.get('userId'),
       readTeamIdCandidate(c),
@@ -122,8 +123,8 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
   })
 
   // Whoever loses access has their open streams on it closed and their answers forgotten.
-  routes.put(
-    '/devices/:deviceId/share',
+  routes.handle(
+    'agent.devices.share.put',
     zv('param', deviceParam),
     zv('json', shareSchema),
     async (c) => {
@@ -166,11 +167,11 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
 
   // Compatibility for Desktop < 0.166.0, which still polls these retired approval routes (ref #4664).
   // They always answer empty. Remove them once those desktops are gone.
-  routes.get('/devices/share-approvals', (c) => c.json({ approvals: [] }))
-  routes.get('/devices/share-approvals/mine', (c) => c.json({ status: null }))
+  routes.handle('agent.devices.shareApprovals.list', (c) => c.json({ approvals: [] }))
+  routes.handle('agent.devices.shareApprovals.mine.list', (c) => c.json({ status: null }))
 
   // Teammates the owner trusts on their computer, and taking that back.
-  routes.get('/devices/:deviceId/share-trusts', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.shareTrusts.list', zv('param', deviceParam), async (c) => {
     const userId = c.get('userId')
     const { device, teamId } = await ownComputer(
       userId,
@@ -187,7 +188,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
     })
   })
 
-  routes.delete('/devices/:deviceId/share-trusts/:actorId', zv('param', trustParam), async (c) => {
+  routes.handle('agent.devices.shareTrusts.delete', zv('param', trustParam), async (c) => {
     const userId = c.get('userId')
     const { deviceId, actorId } = c.req.valid('param')
     const { device, teamId } = await ownComputer(userId, readTeamIdCandidate(c), deviceId)
@@ -197,5 +198,5 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
     return c.json({ ok: true })
   })
 
-  return routes
+  return routes.mount()
 }
