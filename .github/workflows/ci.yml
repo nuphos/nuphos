@@ -1534,16 +1534,16 @@ jobs:
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
   android-device:
-    name: Android (device tests on an emulator, shard ${{ matrix.shard }}, ${{ matrix.cores }} cores)
+    name: Android (device tests on an emulator, shard ${{ matrix.shard }})
     needs: changes
     if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # The suite is split over two emulators so that each job stays well inside the timeout.
     strategy:
       fail-fast: false
       matrix:
         shard: [0, 1]
-        cores: [2, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1583,7 +1583,6 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          cores: ${{ matrix.cores }}
           disable-animations: true
           working-directory: apps/android
           script: >-
@@ -1608,7 +1607,7 @@ jobs:
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
         with:
-          name: android-device-tests-${{ matrix.shard }}-${{ matrix.cores }}
+          name: android-device-tests-${{ matrix.shard }}
           # The report, and the screenshots tests write to the build's additional test output.
           path: |
             apps/android/app/build/reports/androidTests
