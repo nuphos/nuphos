@@ -1,6 +1,7 @@
 // A person's send that will not run is never just gone: it stays in its
 // conversation, followed by why, for everyone who reads it.
 import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { logError, logEvent } from '@/lib/observability'
@@ -49,6 +50,9 @@ export async function keepUndeliveredSend(
   })
 }
 
+const RESTORE_POLL_MS = 500
+const RESTORE_POLLS = 120
+
 const EARLIER_ANSWER = /^> Your earlier answer .*\n\n/
 
 /**
@@ -91,8 +95,15 @@ export async function runtimeRestarted(data: {
   if (back === 'gave up') return true
   // False means superseded or shutting down; only a session back on the air says anything.
   if (!back) return false
-  const { state, phase, providerState, lastOutcome } =
-    await session.client.getSessionExecutionState(session.openabSessionId)
+  const read = () => session.client.getSessionExecutionState(session.openabSessionId)
+  let snapshot = await read()
+
+  // A restore reports `active` with or without a turn under it, so only what follows it tells.
+  for (let polls = 0; polls < RESTORE_POLLS && snapshot.phase === 'configuring'; polls++) {
+    await sleep(RESTORE_POLL_MS)
+    snapshot = await read()
+  }
+  const { state, phase, lastOutcome } = snapshot
 
   logEvent('info', 'agent.chat.lost_turn_checked', {
     session_id: data.targetSessionId,
@@ -101,13 +112,7 @@ export async function runtimeRestarted(data: {
     outcome: Boolean(lastOutcome),
   })
 
-  // A restore brings the agent back without running its turn, yet counts as activity.
-  const restoring = phase === 'configuring' && providerState !== 'active'
-
-  return (
-    (restoring || state === 'idle' || state === 'dormant' || state === 'interrupted') &&
-    !lastOutcome
-  )
+  return (state === 'idle' || state === 'dormant' || state === 'interrupted') && !lastOutcome
 }
 
 /** A person's turn in the app that its runtime's restart cut off: the conversation says so. */
