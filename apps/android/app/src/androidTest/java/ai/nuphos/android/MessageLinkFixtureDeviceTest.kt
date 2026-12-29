@@ -119,13 +119,13 @@ class MessageLinkFixtureDeviceTest {
         snapshot("code-unchanged")
     }
 
-    /** #7586: an @mention of a Bot or Task reads in the link colour, as on iOS (#7492); other links keep theirs. */
-    @Test fun aMentionReadsInTheLinkColourAndOtherLinksDoNot() {
+    /** #7586, #8634: links and @mentions read in the link colour; in your own bubble links take the words' colour, as on iOS. */
+    @Test fun linksReadInTheLinkColourExceptInYourOwnBubble() {
         val bot = ConversationLink("507f1f77bcf86cd799439011", "synthetic-release-bot").url
         val notes = ConversationLink("507f1f77bcf86cd799439011", "synthetic-notes").url
         var dark by mutableStateOf(false)
         var link = Color.Unspecified
-        var primary = Color.Unspecified
+        var words = Color.Unspecified
         // The channel message's conversation mark reads the store, as in the other fixtures; no credentials.
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
         assertNull("Fixture must not have credentials", app.tokenStore.read())
@@ -133,13 +133,15 @@ class MessageLinkFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 link = NuphosTheme.colors.textLink
-                primary = MaterialTheme.colorScheme.primary
+                words = MaterialTheme.colorScheme.onSurface
                 CompositionLocalProvider(LocalAgentStore provides store) { Column(Modifier.testTag("links").width(360.dp).background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     MarkdownText("Ask [@Release Bot]($bot) to cut it.", onLink = { opened += it })
                     MarkdownText("Then [@Release Bot]($bot) posts it.", compact = true, onLink = { opened += it })
                     // A channel message, as ChannelScreen shows one: a mark before each conversation link.
                     MarkdownText("Ping [@Release Bot]($bot), see [the notes]($notes) and [guide](https://example.com/docs/guide) or $url today.",
                         compact = true, onLink = { opened += it }, linkLead = ConversationLinkLead)
+                    MarkdownText("Mine asks [@Release Bot]($bot) to read [the guide](https://example.com/docs/guide) soon.",
+                        compact = true, onLink = { opened += it }, ownBubble = true)
                 } }
             }
         }
@@ -150,9 +152,11 @@ class MessageLinkFixtureDeviceTest {
             assertEquals("Mention in a reply, $theme", link, linkColor("to cut it.", "@Release Bot"))
             assertEquals("Mention in a bubble, $theme", link, linkColor("posts it.", "@Release Bot"))
             assertEquals("Mention in a channel, $theme", link, linkColor("today.", "@Release Bot"))
-            assertEquals("Plain link, $theme", primary, linkColor("today.", "guide"))
-            assertEquals("Bare address, $theme", primary, linkColor("today.", url))
-            assertNotEquals("Conversation link, $theme", link, linkColor("today.", "the notes"))
+            assertEquals("Plain link, $theme", link, linkColor("today.", "guide"))
+            assertEquals("Bare address, $theme", link, linkColor("today.", url))
+            assertEquals("Conversation link, $theme", link, linkColor("today.", "the notes"))
+            assertEquals("Link in your own bubble, $theme", words, linkColor("soon.", "the guide"))
+            assertEquals("Mention in your own bubble, $theme", link, linkColor("soon.", "@Release Bot"))
             snapshot("mention-link-$theme")
             opened.clear()
             tap("posts it.", "@Release Bot")

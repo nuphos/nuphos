@@ -2,10 +2,12 @@
 // decision: the body IS the decision (the desktop stamps approval/tool output
 // onto the tool part, or the user simply answered), so resolve the wait and
 // hand the new streamId to the run's replica instead of starting a turn.
+import { markAgentRunAdopting } from '@/lib/agent/run-store'
 import {
   listPendingPreviewWaits,
   resolvePreviewDecision,
 } from '@/lib/claude-code-preview/decision-waiter'
+import { redisEnabled } from '@/lib/redis'
 
 import type { AgentChatBody, AgentRun } from './types'
 import type { PreviewWait } from '@/lib/claude-code-preview/decision-waiter'
@@ -111,6 +113,8 @@ export async function resolvePreviewWaitFromChat(args: {
   return resolved ? wait : null
 }
 
+const LOCAL_ADOPT_WAIT_REDIS_MS = 1_000
+
 /** The continuation run, once the turn's replica has adopted the streamId. */
 export async function awaitAdoptedPreviewRun(
   userId: string,
@@ -120,13 +124,23 @@ export async function awaitAdoptedPreviewRun(
   // Lazy: the run registry sits in the routes/agent import cycle, which only
   // resolves when entered from the route module.
   const { agentRunKey, agentRuns } = await import('./run-registry')
-  const deadline = Date.now() + timeoutMs
+  const key = agentRunKey(userId, streamId)
+  // With Redis enabled, cap the local wait well below the client's 5s
+  // first-byte timeout: an owning replica (500ms poll) still serves its stream
+  // locally without Redis frame truncation, while non-owner replicas or slow
+  // tunnels hand off to resumeFromRedisOrThrow before headers stall.
+  const waitMs = redisEnabled() ? Math.min(timeoutMs, LOCAL_ADOPT_WAIT_REDIS_MS) : timeoutMs
+  const deadline = Date.now() + waitMs
 
   for (;;) {
-    const run = agentRuns.get(agentRunKey(userId, streamId))
+    const run = agentRuns.get(key)
 
     if (run) return run
-    if (Date.now() >= deadline) return null
+    if (Date.now() >= deadline) {
+      if (redisEnabled()) await markAgentRunAdopting(userId, streamId)
+
+      return null
+    }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }

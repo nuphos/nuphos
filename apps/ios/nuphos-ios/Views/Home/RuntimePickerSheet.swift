@@ -249,7 +249,7 @@ struct SelectorBoxHeader: View {
 struct SelectorMetricsLine: View {
     let metrics: AgentDevice.Metrics
     private func part(_ title: String, _ value: Double) -> Text {
-        let tint: Color = value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.muted
+        let tint: Color = Theme.usageTint(value) ?? Theme.muted
         return Text(verbatim: "\(title) \(Int(value.rounded()))%").foregroundStyle(tint)
     }
     var body: some View {
@@ -282,17 +282,17 @@ struct SelectorMeters: View {
 private struct SelectorMeter: View {
     let title: String
     let value: Double
-    private var tint: Color { value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.link }
+    private var tint: Color? { Theme.usageTint(value) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.muted)
                 Spacer(minLength: 1)
                 Text("\(Int(value.rounded()))%").font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(value >= 80 ? tint : Theme.body)
+                    .foregroundStyle(tint ?? Theme.body)
             }
             Capsule().fill(Theme.hairline).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { proxy in Capsule().fill(tint).frame(width: proxy.size.width * value / 100) }
+                GeometryReader { proxy in Capsule().fill(tint ?? Theme.link).frame(width: proxy.size.width * value / 100) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -409,7 +409,7 @@ struct ModelSettingsSheet: View {
                             Text(hint).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowBackground(Color.clear)
                         }
                         if let error {
-                            Text(error).font(.system(size: 13)).foregroundStyle(.red).listRowBackground(Color.clear)
+                            Text(error).font(.system(size: 13)).foregroundStyle(Theme.danger).listRowBackground(Color.clear)
                             Button("Try again") { Task { await refresh() } }.disabled(saving)
                         }
                         ForEach(config.options) { option in
@@ -485,7 +485,7 @@ struct QuotaLine: View {
         } else if quota.needsSignIn {
             Text("\(Image("lucide-circle-alert")) Sign in required")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(Theme.attention)
         }
     }
 }
@@ -524,12 +524,17 @@ struct QuotaGauge: View {
     }
 }
 
-extension RuntimeQuota.Window {
-    /// Amber from 80% used and red once spent, as on Desktop. The label
-    /// carries it too, since an empty bar has no fill left to colour.
-    var labelTint: Color? {
-        usedPercent >= 100 ? .red : usedPercent >= 80 ? Theme.warning : nil
+extension Theme {
+    /// Amber from 80% used and red from 95%, as on Desktop and Android, for quotas and a
+    /// computer's meters alike; nil below that.
+    static func usageTint(_ usedPercent: Double) -> Color? {
+        usedPercent >= 95 ? danger : usedPercent >= 80 ? warning : nil
     }
+}
+
+extension RuntimeQuota.Window {
+    /// The label carries it too, since an empty bar has no fill left to colour.
+    var labelTint: Color? { Theme.usageTint(usedPercent) }
 }
 
 extension View {

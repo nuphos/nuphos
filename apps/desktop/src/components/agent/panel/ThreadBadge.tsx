@@ -22,7 +22,7 @@ import type { LucideIcon } from 'lucide-react'
 const STATUS: Record<ThreadStatus, { label: string; icon?: LucideIcon; tone: string }> = {
   loading: { label: '', tone: 'text-tertiary' },
   running: { label: t('Running'), icon: Loader2, tone: 'text-secondary' },
-  waiting: { label: t('Needs input'), icon: CircleAlert, tone: 'text-warning' },
+  waiting: { label: t('Needs input'), icon: CircleAlert, tone: 'text-status-attention' },
   done: { label: t('Done'), icon: Check, tone: 'text-success' },
   stopped: { label: t('Stopped'), icon: Square, tone: 'text-tertiary' },
   unavailable: { label: t('Unavailable'), tone: 'text-tertiary' },

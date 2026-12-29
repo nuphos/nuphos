@@ -119,7 +119,7 @@ export function ModelEffortPanel({
         {effort && (
           <>
             <span className="text-xs text-tertiary">{t('Effort')}</span>
-            <span className="text-sm font-medium text-status-attention">
+            <span className="text-sm font-medium text-status-warning">
               {current && effortLabel(current)}
             </span>
           </>
@@ -137,7 +137,7 @@ export function ModelEffortPanel({
               disabled={blocked || saving}
               inert={Boolean(fastReason)}
               onClick={() => fast && onSelect(fast.id, fastOn ? 'off' : 'on')}
-              className={fastOn ? 'text-status-attention' : 'text-tertiary'}
+              className={fastOn ? 'text-status-warning' : 'text-tertiary'}
             >
               <Zap size={16} strokeWidth={1.6} fill={fastOn ? 'currentColor' : 'none'} />
             </IconButton>
@@ -150,7 +150,7 @@ export function ModelEffortPanel({
               pressed={ultrafastOn}
               disabled={blocked || saving}
               onClick={() => fast && onSelect(fast.id, ultrafastOn ? 'off' : 'ultrafast')}
-              className={ultrafastOn ? 'text-status-attention' : 'text-tertiary'}
+              className={ultrafastOn ? 'text-status-warning' : 'text-tertiary'}
             >
               <Rocket size={16} strokeWidth={1.6} fill={ultrafastOn ? 'currentColor' : 'none'} />
             </IconButton>
@@ -183,7 +183,7 @@ export function ModelEffortPanel({
             <Slider.Track className="relative h-full w-full rounded-full bg-surface-sunken">
               {index >= 0 && (
                 <span
-                  className="absolute inset-y-0 left-0 rounded-l-full bg-status-attention"
+                  className="absolute inset-y-0 left-0 rounded-l-full bg-status-warning"
                   style={{ width: along(fraction) }}
                 />
               )}
@@ -202,7 +202,7 @@ export function ModelEffortPanel({
                 inputRef={sliderRef}
                 getAriaValueText={() => (current ? effortLabel(current) : '')}
                 className={clsx(
-                  'h-7 w-7 rounded-full border border-black/10 bg-white shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-status-attention/60',
+                  'h-7 w-7 rounded-full border border-black/70 bg-white shadow-sm [html.light_&]:border-black/10 outline-none focus-visible:ring-1 focus-visible:ring-status-warning/60',
                   index < 0 && 'opacity-0',
                 )}
               />

@@ -56,7 +56,7 @@ function buildThemeData(): monaco.editor.IStandaloneThemeData {
       { token: 'type', foreground: tok('rgb(var(--color-text-primary))') },
       { token: 'string', foreground: tok('rgb(var(--color-success))') },
       { token: 'number', foreground: tok('rgb(var(--color-warning))') },
-      { token: 'keyword', foreground: tok('rgb(var(--color-status-attention))') },
+      { token: 'keyword', foreground: tok('rgb(var(--color-data-1))') },
       { token: 'comment', foreground: tok('rgb(var(--color-text-tertiary))'), fontStyle: 'italic' },
       { token: 'tag', foreground: tok('rgb(var(--color-warning))') },
       { token: 'operators', foreground: tok('rgb(var(--color-text-tertiary))') },

@@ -3,6 +3,7 @@ import { replyQuote } from '@/lib/agent/channel-reply'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { isChannel } from '@/lib/agent/db/channels'
 import { logEvent } from '@/lib/observability'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import { telegramPostId } from './external-chat-post'
 import { telegramChats } from './store'
@@ -79,7 +80,7 @@ async function discoverChat(bot: TelegramBot, chat: TgChat, threadId: number): P
   await telegramChats().updateOne(
     { botId: bot.botId, chatId: String(chat.id), threadId },
     {
-      $set: { title: chat.title ?? String(chat.id), chatType: chat.type },
+      $set: { title: await shownText(chat.title ?? String(chat.id)), chatType: chat.type },
       $setOnInsert: { teamId: bot.teamId, createdAt: new Date() },
     },
     { upsert: true },

@@ -60,20 +60,26 @@ agent.get('/conversations/:sessionId/queue', async (c) => {
 
 const TAKEABLE = new Set(['app', 'mcp'])
 
-/** A message sent through the app or an MCP client is its sender's to take back or move. */
-const sentBy = (message: PendingUserMessage, owner: string, userId: string) =>
-  TAKEABLE.has(message.source) && (message.actorUserId ?? owner) === userId
+/**
+ * A message sent through the app or an MCP client is its sender's to take back or move.
+ * A Bot token signs in as its person, so with `botTokenId` only what that token sent.
+ */
+const sentBy = (message: PendingUserMessage, owner: string, userId: string, botTokenId?: string) =>
+  TAKEABLE.has(message.source) &&
+  (message.actorUserId ?? owner) === userId &&
+  (!botTokenId || message.metadata?.cliTokenId === botTokenId)
 
 /** The sender's own waiting message, still queued. */
 export async function ownQueued(
   conversation: { userId: string; sessionId: string },
   userId: string,
   messageId: string,
+  botTokenId?: string,
 ) {
   const message = (await queued(conversation)).find((entry) => entry.id === messageId)
 
   if (!message) throw new AppError(404, 'not_found', 'This message is no longer waiting')
-  if (!sentBy(message, conversation.userId, userId))
+  if (!sentBy(message, conversation.userId, userId, botTokenId))
     throw new AppError(403, 'not_sender', 'Only the person who sent a message can take it back')
 
   return message
@@ -84,8 +90,9 @@ export async function takeOwnQueued(
   conversation: { userId: string; sessionId: string },
   userId: string,
   messageId: string,
+  botTokenId?: string,
 ) {
-  const message = await ownQueued(conversation, userId, messageId)
+  const message = await ownQueued(conversation, userId, messageId, botTokenId)
   const removed = await removePendingUserMessage(
     conversation.userId,
     conversation.sessionId,

@@ -118,7 +118,7 @@ internal fun EditProfileForm(user: NuphosUser, busy: Boolean, error: String?,
 }
 
 /** The centered square of a picked image, at most 1024px, as JPEG. The backend re-encodes it to a 256px WebP. */
-private fun avatarJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
+internal fun avatarJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
     val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
         val scale = minOf(1.0, 1024.0 / minOf(info.size.width, info.size.height))
         decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))

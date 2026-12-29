@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { sealedSpans } from './scan-merge'
 import { redactTokenShapesIn } from './scan-value'
 import { body } from './terminal-codes.fixture'
 
@@ -45,4 +46,12 @@ test('a team without encryption has the same strings redacted', () => {
   const { sealed } = redactTokenShapesIn({ sealed: SEALED }, false)
 
   expect(sealed).not.toContain(KEY)
+})
+
+test('sealed text is found whatever its length', () => {
+  const long = `e2e1.1.${'A'.repeat(11_000_000)}`
+
+  expect(sealedSpans(`see ${long} end`)).toEqual([[4, 4 + long.length]])
+  // Too short to be an envelope: the next header does not count towards its length.
+  expect(sealedSpans(`e2e1.1.${'A'.repeat(57)}e2e1.`)).toEqual([])
 })

@@ -7,7 +7,9 @@ import {
   formatManagedUsd,
   managedUsageBreakdown,
 } from '../../lib/managedConnectorFormat'
+import { usageTone } from '../../lib/runtimeQuota'
 import { CATALOG } from '../addIntegrationCatalog'
+import { QUOTA_FILL_CLASS } from '../settings/runtimePresentation'
 
 import { ConnectorInfoHeader } from './ConnectorInfoPage'
 import { GoogleMeetInfoView } from './GoogleMeetDetail'
@@ -150,6 +152,7 @@ function ManagedConnectorDetail({ connector }: { connector: MonidManagedConnecto
     const budgetText = formatManagedUsd(usage.includedUsd)
     const resetDate = formatManagedResetDate(usage.resetsAt)
     const exhausted = status === 'exhausted'
+    const tone = exhausted ? 'exhausted' : usageTone(spentPct)
 
     return (
       <section className="mt-8 space-y-4">
@@ -175,7 +178,7 @@ function ManagedConnectorDetail({ connector }: { connector: MonidManagedConnecto
                 style={{ width: `${String(spentPct)}%` }}
                 className={clsx(
                   'h-full transition-all',
-                  exhausted ? 'bg-warning' : 'bg-[rgb(var(--color-text-primary))]',
+                  tone === 'ok' ? 'bg-[rgb(var(--color-text-primary))]' : QUOTA_FILL_CLASS[tone],
                 )}
               />
             )}
@@ -194,7 +197,7 @@ function ManagedConnectorDetail({ connector }: { connector: MonidManagedConnecto
                 <span
                   className={clsx(
                     'h-1.5 w-1.5 flex-none rounded-full',
-                    exhausted ? 'bg-warning' : 'bg-success',
+                    exhausted ? QUOTA_FILL_CLASS.exhausted : 'bg-success',
                   )}
                 />
                 {exhausted ? t('Monthly limit reached') : t('Included')}

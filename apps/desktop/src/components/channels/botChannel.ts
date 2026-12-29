@@ -122,7 +122,7 @@ export function openBotChannel(teamId: string, botId: string, open: (key: string
         read()
       }
     },
-    (error: unknown) => toast.apiError(t('Failed to open task'), error),
+    (error: unknown) => toast.apiError(t('Failed to open chat'), error),
   )
 }
 

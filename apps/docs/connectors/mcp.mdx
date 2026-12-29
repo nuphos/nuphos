@@ -193,7 +193,10 @@ call its tools.
     accept sign-in from listed redirect URLs. If yours does, add it to the
     server's allowed list.
 
-    Some providers only accept sign-in clients they have approved. Sign-in then
+    Some providers only accept sign-in clients they have approved. If such a
+    server reads Client ID Metadata Documents, Nuphos identifies itself with one
+    automatically; if you self-host, that server must be able to reach your
+    backend's public HTTPS address. Otherwise sign-in
     reports that the server did not register Nuphos: ask its admin to allow the
     **Redirect URL**, use a Client ID from the provider, or use **Static
     headers** with an API token.

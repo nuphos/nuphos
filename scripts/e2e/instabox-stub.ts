@@ -40,6 +40,9 @@ export const instaboxExec: { onRun?: (cmd: string, envs: Record<string, string>)
 /** Whether instabox refuses every kill, as with an expired team key (#3733); else it kills. */
 export const instaboxKill = { refuse: true }
 
+/** Whether instabox answers a machine update, as its idle pause; else nothing ever answers. */
+export const instaboxUpdate = { answer: false }
+
 /** Starts it on a free port; the backend's environment to reach it. */
 export async function startInstaboxStub(): Promise<Record<string, string>> {
   const server = createServer((request, response) => {
@@ -103,8 +106,11 @@ export async function startInstaboxStub(): Promise<Record<string, string>> {
 
       return send(202, { id: `op_kill_${machine.id}`, state: 'succeeded', machineId: machine.id })
     }
-    // The machine's own work (its idle pause, its install) never finishes.
-    if (request.method !== 'GET') return
+    if (request.method === 'PATCH' && machine && instaboxUpdate.answer)
+      return send(200, machineView(machine))
+    // The machine's own work (its idle pause, its install) never finishes. A DELETE of a machine
+    // already gone is answered 404 below, as instabox does.
+    if (request.method !== 'GET' && request.method !== 'DELETE') return
     if (path === '/v1/templates') return send(200, { templates: [{ id: 'agent-browser' }] })
     if (path === '/v1/me')
       return send(200, { allowedSpecs: [{ vcpus: 2, memMiB: 4096, persistentDiskGiB: 20 }] })

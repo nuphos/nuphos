@@ -10,6 +10,7 @@ import {
   quotaWindowTone,
 } from '../../lib/runtimeQuota'
 import { agentName, agentRunsOn } from '../settings/agentPresentation'
+import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from '../settings/runtimePresentation'
 import { ResetsIn } from '../settings/RuntimeUsageBar'
 
 export function StatsSubscriptions({ teamId }: { teamId: string }) {
@@ -44,13 +45,14 @@ export function StatsSubscriptions({ teamId }: { teamId: string }) {
             <div className="space-y-4">
               {windows.map((window) => {
                 const left = Math.max(0, Math.min(100, 100 - window.usedPercent))
+                const tone = quotaWindowTone(window)
 
                 return (
                   <div key={window.id} title={quotaWindowLine(window, new Date())}>
                     <div className="mb-2 flex items-center justify-between gap-4 text-xs text-secondary">
                       <span>{window.label}</span>
-                      <span>
-                        {quotaWindowTone(window) === 'exhausted'
+                      <span className={QUOTA_LABEL_CLASS[tone]}>
+                        {tone === 'exhausted'
                           ? t('Limit')
                           : t('{percent}% left', { percent: quotaLeftPercent(window) })}
                       </span>
@@ -65,7 +67,7 @@ export function StatsSubscriptions({ teamId }: { teamId: string }) {
                         className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-sunken"
                       >
                         <div
-                          className="h-full rounded-full bg-action-primary"
+                          className={`h-full rounded-full ${tone === 'ok' ? 'bg-action-primary' : QUOTA_FILL_CLASS[tone]}`}
                           style={{ width: `${String(left)}%` }}
                         />
                       </div>
