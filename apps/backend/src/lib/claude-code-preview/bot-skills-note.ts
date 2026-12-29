@@ -11,6 +11,11 @@ const DIRECTORY = '$HOME/personal-skills/.claude/skills'
 const MAX_NAME = 80
 const MAX_DESCRIPTION = 240
 const MAX_LIST = 6_000
+/**
+ * How long a turn waits for skill storage. Usually that is one list request. A cold cache also
+ * fetches the files, 16 at a time: at 100 ms a request, 3 seconds is enough for over 400.
+ */
+const MAX_WAIT_MS = 3_000
 
 /** Text from an imported file as part of one line, so it cannot start a line of its own. */
 function oneLine(text: string, max: number): string {
@@ -68,7 +73,7 @@ export async function withBotSkillsNote(
   if ((turn.endpoint.provider ?? 'claude-code') !== 'claude-code') return turnContext
   try {
     const bot = await botWithSkillsFor(sessionId, actorUserId, teamId)
-    const own = bot && (await botSkillBundle(teamId, actorUserId, bot))
+    const own = bot && (await botSkillBundle(teamId, actorUserId, bot, MAX_WAIT_MS))
     const note = own ? botSkillsNote((await own.read()).files) : undefined
 
     return note ? [note, turnContext].filter(Boolean).join('\n\n') : turnContext
