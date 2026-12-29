@@ -25,7 +25,7 @@ const SCOPE_CSS =
 
 /** What authorizing lets the app do. */
 function scopeNotice(scope: string): string {
-  return `<div class="scope">Scope: <b>${escapeHtml(scope)}</b> — talk to the Nuphos Agent on your behalf. This app can answer questions and approve actions for you, and can start Tasks that don't ask before acting.</div>`
+  return `<div class="scope">Scope: <b>${escapeHtml(scope)}</b> — talk to the Nuphos Agent on your behalf. This app can answer questions and approve actions for you, start Tasks that don't ask before acting, and turn on Full Access for existing Tasks.</div>`
 }
 
 const NOTICE_CSS =

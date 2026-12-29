@@ -42,7 +42,7 @@ describe('consent pages', () => {
     ],
   ])('says what the %s page authorizes', (_name, html) => {
     expect(html).toContain(
-      "This app can answer questions and approve actions for you, and can start Tasks that don't ask before acting.",
+      "This app can answer questions and approve actions for you, start Tasks that don't ask before acting, and turn on Full Access for existing Tasks.",
     )
   })
 })
