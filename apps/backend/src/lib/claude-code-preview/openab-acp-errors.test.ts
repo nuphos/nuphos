@@ -70,11 +70,12 @@ describe('outOfUsageUntilReset', () => {
   })
 
   test('an Anthropic API spend limit is the agent out of usage', () => {
-    const notice =
-      'API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'
+    for (const scope of ['', 'workspace ']) {
+      const notice = `API Error: 400 You have reached your specified ${scope}API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.`
 
-    expect(turnFailureCause(wrapped(notice))).toBe('usage_limit')
-    expect(runtimeUsageExhaustedMessage(wrapped(notice))).toBe(notice)
+      expect(turnFailureCause(wrapped(notice))).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(wrapped(notice))).toBe(notice)
+    }
   })
 
   test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {

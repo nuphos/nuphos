@@ -93,7 +93,7 @@ const CLAUDE_AUTH_FAILED =
  * (`turn failed: Insufficient Balance`).
  */
 const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified API usage limits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
+  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
 /**
  * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past
  * due), kept apart like CREDITS_EXHAUSTED. Adapters that send it also add `errorKind` on a `> `
