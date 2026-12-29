@@ -19,8 +19,9 @@ export type { ObservabilityProperties } from '@/lib/observability-sanitize'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-export function errorTelemetryProperties(error: unknown): Record<string, Primitive> {
-  return normalizeError(error)
+/** Masked and cut here: some callers send these straight to a client. */
+export function errorTelemetryProperties(error: unknown): Record<string, Primitive | Primitive[]> {
+  return sanitizeProperties(normalizeError(error))
 }
 
 function contextValue(context: Context | undefined, key: string): string | undefined {

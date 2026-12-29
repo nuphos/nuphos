@@ -29,24 +29,42 @@ export function tracePath(url: URL): string {
   return redactPath(url.pathname, url.hostname)
 }
 
-// `name=`, `"name":` and `\"name\":`, read from the start of the name so a long word costs once.
-const NAMED_VALUE = /(?<![\w-])([\w-]+)[\\"']*\s*[=:]/g
+// `name=` and `"name":`, read from the start of the name so a long word costs once. A bare `:`
+// is left alone: `state:open` is a search, not a setting.
+const NAMED_VALUE = /(?<![\w-])([\w-]+)(?:[\\"']*\s*=|\\*["'][\\"']*\s*:)/g
+const HTTP_URL = /^https?:\/\//i
+const NO_HOST = 'relative.invalid'
+
+function carriesSecret(text: string): boolean {
+  const named = [...text.matchAll(NAMED_VALUE)]
+
+  if (named.some(([, name]) => SECRET_PARAM.test(name ?? ''))) return true
+  const url = URL.parse(text, `http://${NO_HOST}`)
+
+  if (!url) return false
+  const params = [...url.searchParams]
+
+  if (url.username || url.password || redactPath(url.pathname, url.hostname) !== url.pathname) {
+    return true
+  }
+  if (params.some(([name]) => SECRET_PARAM.test(name))) return true
+
+  // On a host of its own a fragment can be a token, and anyone can send a long chain of URLs.
+  return (
+    !['', NO_HOST].includes(url.hostname) &&
+    (url.hash !== '' || params.some(([, value]) => HTTP_URL.test(value)))
+  )
+}
 
 // A parameter can carry a URL or JSON of its own (a redirect, a callback), written in many ways.
-// When anything in it would be hidden, the whole value is.
+// When anything in it would be hidden, the whole value is. It is read as written and decoded once
+// more: decoding finds an encoded name, but can also turn an encoded `/` into the end of a host.
 function nestedValue(value: string): string {
-  const text = value
-    .replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
-    .trim()
-  const url = URL.parse(text, 'http://relative.invalid')
-  const hides =
-    [...text.matchAll(NAMED_VALUE)].some(([, name]) => SECRET_PARAM.test(name ?? '')) ||
-    (url !== null &&
-      (url.username !== '' ||
-        url.password !== '' ||
-        redactPath(url.pathname, url.hostname) !== url.pathname))
+  const decoded = value.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  )
 
-  return hides ? '***' : value
+  return carriesSecret(value) || carriesSecret(decoded) ? '***' : value
 }
 
 export function traceQuery(url: URL): string | undefined {

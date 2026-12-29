@@ -171,12 +171,29 @@ describe('a value carried by a parameter', () => {
     expect(recorded(next)).toBe('next=***')
   })
 
-  test.each(['/docs/a?page=2', 'nuphos://open?tab=chat', '{"page":2}', '12:30', '100%'])(
-    'stays as written otherwise: %s',
-    (next) => {
-      expect(traceQuery(new URL(`https://a.example.test/?next=${encodeURIComponent(next)}`))).toBe(
-        `next=${encodeURIComponent(next)}`,
-      )
-    },
-  )
+  test.each([
+    'https://h.example.test/cb#VALUE',
+    'https://h.example.test/?user[password]=VALUE',
+    'https://h.example.test/?token.0=VALUE',
+    'https://h.example.test/?u=https://i.example.test/VALUE',
+    'https://user:VALUE%2Fx@h.example.test/',
+    'https://h.example.test/a%23/bot123:VALUE',
+  ])('keeps none of: %s', (next) => {
+    expect(recorded(next.replace('VALUE', VALUE))).not.toContain(VALUE)
+  })
+
+  test.each([
+    '/docs/a?page=2',
+    'nuphos://open?tab=chat',
+    '{"page":2}',
+    '12:30',
+    '100%',
+    'is:issue state:open',
+    'is:pr #123',
+    'key:asc',
+  ])('stays as written otherwise: %s', (next) => {
+    expect(traceQuery(new URL(`https://a.example.test/?next=${encodeURIComponent(next)}`))).toBe(
+      `next=${encodeURIComponent(next)}`,
+    )
+  })
 })

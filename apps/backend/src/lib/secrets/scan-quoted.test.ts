@@ -14,3 +14,12 @@ describe('a quoted password holding an escaped quote', () => {
     expect(redactSecretsSync(text)).not.toContain(VALUE)
   })
 })
+
+describe('a quoted value that ends in a backslash', () => {
+  test.each([
+    String.raw`password='abc123def\' api_key='${VALUE}'`,
+    String.raw`password="abc123def\" api_key="${VALUE}"`,
+  ])('leaves the next assignment masked: %s', (text) => {
+    expect(redactSecretsSync(text)).not.toContain(VALUE)
+  })
+})

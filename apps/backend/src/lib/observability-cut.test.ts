@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { errorTelemetryProperties } from './observability'
 import { normalizeError, sanitizeProperties } from './observability-sanitize'
 
 // Fictional key, placed across the point where a long message is cut.
@@ -11,5 +12,14 @@ describe('a long error message', () => {
     const written = JSON.stringify(sanitizeProperties(normalizeError(long)))
 
     expect(written).not.toContain('ghp_Zq')
+  })
+})
+
+describe('error properties sent to a client', () => {
+  test('are cut', () => {
+    const props = errorTelemetryProperties(new Error('x '.repeat(500_000)))
+
+    expect(String(props.error_message).length).toBeLessThan(1_100)
+    expect(String(props.error_stack).length).toBeLessThan(4_100)
   })
 })
