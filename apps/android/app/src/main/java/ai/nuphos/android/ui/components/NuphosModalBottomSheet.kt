@@ -117,6 +117,6 @@ fun NuphosModalBottomSheet(
         contentWindowInsets = contentWindowInsets,
         properties = properties,
     ) {
-        CompositionLocalProvider(LocalSheetHide provides hide) { content() }
+        CompositionLocalProvider(LocalSheetHide provides hide, LocalNuphosSheetContainer provides containerColor) { content() }
     }
 }

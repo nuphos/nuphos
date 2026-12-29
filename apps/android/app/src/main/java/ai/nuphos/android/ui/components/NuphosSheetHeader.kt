@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -213,7 +214,8 @@ private const val SheetEndSlot = "end"
 fun NuphosSheetTopBar(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    canvas: Color = MaterialTheme.colorScheme.background,
+    // The sheet's own colour, so the bar is no band over a sheet that is not on the background colour.
+    canvas: Color = LocalNuphosSheetContainer.current.takeOrElse { MaterialTheme.colorScheme.background },
     content: @Composable () -> Unit,
 ) {
     SubcomposeLayout(modifier) { constraints ->
@@ -244,6 +246,9 @@ fun Modifier.nuphosSheetTopInset(): Modifier = padding(top = LocalNuphosSheetTop
 @Composable
 fun nuphosSheetContentPadding(horizontal: Dp = 0.dp, vertical: Dp = 0.dp): androidx.compose.foundation.layout.PaddingValues =
     androidx.compose.foundation.layout.PaddingValues(start = horizontal, end = horizontal, top = vertical + LocalNuphosSheetTopInset.current, bottom = vertical)
+
+/** The container colour of the [NuphosModalBottomSheet] around this content; unspecified outside one. */
+val LocalNuphosSheetContainer = androidx.compose.runtime.compositionLocalOf { Color.Unspecified }
 
 /** The height of the [NuphosSheetTopBar] over this content; zero where the content has no bar floating over it. */
 val LocalNuphosSheetTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp }

@@ -116,6 +116,8 @@ internal fun PushedPage(
     Surface(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }, color = MaterialTheme.colorScheme.background) {
         ai.nuphos.android.ui.components.NuphosSheetTopBar(
           modifier = Modifier.fillMaxSize(),
+          // This page paints its own surface, whatever sheet it is pushed in.
+          canvas = MaterialTheme.colorScheme.background,
           header = {
             // The root shows no title, as the iOS Account root (`.navigationTitle("")`); its name stays as
             // its accessibility heading. A pushed page shows its name, as the iOS navigation bar does.
