@@ -46,9 +46,22 @@ enum TransferFiles {
     private(set) static var clears = 0
 
     /// Drops every copy, so files do not outlive the account that could read them.
-    static func clear(_ folders: [URL] = [defaultRoot, localFolder]) {
+    static func clear(_ copies: [URL] = [defaultRoot, localFolder] + looseCopies()) {
         clears += 1
-        for folder in folders { try? FileManager.default.removeItem(at: folder) }
+        for copy in copies { try? FileManager.default.removeItem(at: copy) }
+    }
+
+    /// Copies kept directly in the temporary folder. Not on a Mac, where other apps share that folder.
+    private static func looseCopies() -> [URL] {
+        #if targetEnvironment(macCatalyst)
+        return []
+        #else
+        let found = try? FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)
+        return (found ?? []).filter {
+            let name = $0.deletingPathExtension().lastPathComponent
+            return ["sent-photos", "MarkdownViewExport"].contains(name) || UUID(uuidString: name) != nil
+        }
+        #endif
     }
 
     /// Where to write a file that `clear` drops with the rest.

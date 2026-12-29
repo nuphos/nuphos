@@ -13,6 +13,7 @@ enum TransferFilesTests {
         await clearingDropsADownloadUnderWay()
         keepsTheCopiesBounded()
         await clearsAnExportedFile()
+        clearsTheTemporaryFolder()
         print("Transfer file cache passed")
     }
 
@@ -152,6 +153,24 @@ enum TransferFilesTests {
         #expect(inTemporaryFolder(name), "an export writes a file for the picker")
         TransferFiles.clear()
         #expect(!inTemporaryFolder(name), "an exported file is cleared with the other copies")
+    }
+
+    /// Copies kept directly in the temporary folder go too; any other file there stays.
+    private static func clearsTheTemporaryFolder() {
+        let id = UUID().uuidString
+        let dropped = ["\(id).pdf", id, "sent-photos/\(id).jpg", "MarkdownViewExport/\(id).csv"]
+        let kept = "other-\(id).txt"
+        for path in dropped + [kept] {
+            let url = FileManager.default.temporaryDirectory.appending(path: path)
+            try! FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! Data("a".utf8).write(to: url)
+        }
+        defer { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: kept)) }
+        TransferFiles.clear()
+        let left = (dropped + [kept]).filter {
+            FileManager.default.fileExists(atPath: FileManager.default.temporaryDirectory.appending(path: $0).path)
+        }
+        #expect(left == [kept], "left in the temporary folder: \(left)")
     }
 
     private static func inTemporaryFolder(_ name: String) -> Bool {
