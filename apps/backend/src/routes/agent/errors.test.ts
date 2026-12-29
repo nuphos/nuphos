@@ -361,3 +361,15 @@ test('the stored copy of the agent’s own reason is masked too', () => {
   expect(part.message).toContain('proxy refused')
   expect(part.message).not.toContain(VALUE)
 })
+
+test.each([
+  'unexpected status 401 Unauthorized: Incorrect API key provided.',
+  'max_tokens: 200000 > 64000, which is the maximum allowed number of output tokens',
+  'invalid token: expired, sign in again',
+  'refresh token: expired',
+])('a word or a number after a secret-sounding name stays readable: %s', (sentence) => {
+  const { errorText } = agentStreamErrorFrame(new Error(sentence), undefined)
+
+  expect(errorText).toContain(sentence)
+  expect(failureLine(new Error(sentence))).toContain(sentence)
+})
