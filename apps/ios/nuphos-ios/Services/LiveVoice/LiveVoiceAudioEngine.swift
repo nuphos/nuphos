@@ -110,13 +110,6 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         #endif
 
         try? engine.inputNode.setVoiceProcessingEnabled(true)
-        do {
-            try startEngine(onAudio: onAudio)
-        } catch {
-            stop()
-            throw error
-        }
-        started = true
 
         // The engine stops itself and posts this when the hardware format changes: voice
         // processing taking effect, or a headset switching to its call mode. Set it up again.
@@ -129,6 +122,14 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
                 self?.restartAfterConfigurationChange(onAudio: onAudio)
             }
         })
+
+        do {
+            try startEngine(onAudio: onAudio)
+        } catch {
+            stop()
+            throw error
+        }
+        started = true
     }
 
     /// Connects playback and the microphone in the current hardware format, then starts the engine.
@@ -223,9 +224,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         playbackGeneration &+= 1
         let wasPlaying = pendingPlaybackBuffers > 0
         pendingPlaybackBuffers = 0
-        if playerNode.isPlaying {
-            playerNode.stop()
-        }
+        playerNode.stop()
         if started, engine.isRunning {
             playerNode.play()
         }
