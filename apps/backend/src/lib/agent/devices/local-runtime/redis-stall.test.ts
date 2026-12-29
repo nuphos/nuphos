@@ -232,16 +232,18 @@ describe('local runtime tunnel during a Redis stall', () => {
         },
         presence: createRedisPresenceStore(),
         isMember: async () => true,
+        // No short idle timeout: a stalled runner would end the tunnel for silence instead.
         heartbeatMs: 10,
-        idleTimeoutMs: 40,
-        channelTimeoutMs: 80,
+        channelTimeoutMs: 500,
       },
     )
 
     try {
       await tick(40)
       expect(closed).toBeUndefined()
-      await tick(120)
+      const ended = () => closed !== undefined
+
+      while (!ended()) await tick(10)
       expect(closed).toEqual({ code: 4001, reason: 'Device channel unavailable' })
       // The next tunnel must not subscribe on the same dead connection.
       expect(reconnects).toBe(1)
