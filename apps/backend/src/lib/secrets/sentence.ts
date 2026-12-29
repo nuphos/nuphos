@@ -1,13 +1,16 @@
 // Masking for a sentence a person reads, such as why their turn failed.
 import { findWithoutCodesSync, replaceFindings } from './scan'
 
-// "Unauthorized: Incorrect" and "max_tokens: 200000" name no secret.
+// "Unauthorized: Incorrect" and "max_tokens: 200000" name no secret. Only this written form.
 const WORD_OR_NUMBER = /^(?:[A-Za-z]+|\d+)[).,;:!?]*$/
 
-/** `redactSecretsSync`, except that a plain word or number after a secret-sounding name stays. */
+/** `redactSecretsSync`, except that a plain word or number after `name: ` stays. */
 export function redactSentenceSync(text: string): string {
   const findings = findWithoutCodesSync(text, 'everything').filter(
-    ({ kind, range }) => kind !== 'secret-assignment' || !WORD_OR_NUMBER.test(text.slice(...range)),
+    ({ kind, range: [start, end] }) =>
+      kind !== 'secret-assignment' ||
+      text.slice(start - 2, start) !== ': ' ||
+      !WORD_OR_NUMBER.test(text.slice(start, end)),
   )
 
   return replaceFindings(text, findings)

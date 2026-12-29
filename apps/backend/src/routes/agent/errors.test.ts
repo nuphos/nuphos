@@ -373,3 +373,12 @@ test.each([
   expect(errorText).toContain(sentence)
   expect(failureLine(new Error(sentence))).toContain(sentence)
 })
+
+test.each(['password=letmein', 'client_secret=482913'])(
+  'a word or a number assigned with "=" is masked: %s',
+  (assignment) => {
+    const value = assignment.slice(assignment.indexOf('=') + 1)
+
+    expect(failureLine(new Error(`request failed: ${assignment}`))).not.toContain(value)
+  },
+)
