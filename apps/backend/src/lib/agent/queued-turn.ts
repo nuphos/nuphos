@@ -1,7 +1,6 @@
 // Starts a session's next turn from its queue, in arrival order.
 
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
-import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
@@ -20,7 +19,7 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import { openSignInRequest, releaseWhenAskLapses } from './sign-in-request'
-import { isAgentUnreported, withinOfflineGrace } from './turn-offline'
+import { absentAgentError, withinOfflineGrace } from './turn-offline'
 import { turnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -85,18 +84,6 @@ async function holdForReattach(
     absent ??
       new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
   )
-}
-
-/** The refusal for a computer that is connected without this agent; undefined otherwise. */
-async function absentAgentError(target: AgentConversation): Promise<AppError | undefined> {
-  if (!target.teamId) return undefined
-  try {
-    await resolveConversationChatRuntime(target.teamId, target, { purpose: 'control' })
-  } catch (error) {
-    if (error instanceof AppError && isAgentUnreported(error)) return error
-  }
-
-  return undefined
 }
 
 /**

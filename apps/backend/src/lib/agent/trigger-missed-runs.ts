@@ -184,10 +184,8 @@ export async function recordTriggerRan(triggerId: string, deps = runDeps()): Pro
 }
 
 /**
- * A fire reached the worker and was dropped because its computer stayed
- * offline: a missed run like one that never fired. Only the first of an outage
- * finds no earlier `missedRunAt` and alerts; the run that ends it clears it.
- * `cause` picks what the owner is told, and `reason` adds why.
+ * A fire dropped because its computer stayed offline is a missed run. Only the first of an outage
+ * alerts, and the run that ends it clears `missedRunAt`. `cause` and `reason` pick what is told.
  */
 export async function recordDroppedFire(
   triggerId: string,

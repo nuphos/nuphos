@@ -106,6 +106,7 @@ export async function recordFailedFires(
 
   if (!offline && !reason) return
   const absent = isAgentUnreported(error) ? (error as AppError).message : undefined
+
   for (const message of messages) {
     const triggerId = triggerIdOf(message)
 

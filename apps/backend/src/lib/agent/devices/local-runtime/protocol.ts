@@ -183,7 +183,14 @@ export const localRuntimeStatusSchema = z.object({
   ),
   backendUrl: z.string().url().max(500).optional(),
   /** Why one of the computer's own agents is missing from `agents`. Never fatal. */
-  agentErrors: z.record(z.string(), z.string().max(500)).optional().catch(undefined),
+  agentErrors: z
+    .object(
+      Object.fromEntries(
+        LOCAL_AGENT_PROVIDERS.map((provider) => [provider, z.string().max(500).optional()]),
+      ) as Record<LocalAgentProvider, z.ZodOptional<z.ZodString>>,
+    )
+    .optional()
+    .catch(undefined),
 })
 
 export type LocalRuntimeStatus = z.infer<typeof localRuntimeStatusSchema>
