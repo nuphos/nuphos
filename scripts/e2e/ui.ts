@@ -60,18 +60,20 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
     .and(page.locator('[aria-haspopup="menu"]'))
     .first()
 
-  const runtime = page
-    .locator('[role="menu"][data-nested][data-open]')
-    .getByRole('menuitem', { name: item })
-    .last()
-    .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
+  // Only this row's submenu: a row that slid under the pointer opens its own on hover.
+  const runtime = async () =>
+    page
+      .locator(`[role="menu"][data-open][aria-labelledby="${await trigger.getAttribute('id')}"]`)
+      .getByRole('menuitem', { name: item })
+      .last()
+      .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
 
   // Keys only: the menu opens upward, so a computer that joins while it is open slides another
   // row under the pointer (#5902), and hovering a row the pointer already rests on does not
   // open its submenu again.
   await until(`${row}'s runtime to take the key`, async () => {
     await trigger.press('ArrowRight', { timeout: 2_000 })
-    await runtime.press('Enter', { timeout: 2_000 })
+    await (await runtime()).press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
 
     return true
