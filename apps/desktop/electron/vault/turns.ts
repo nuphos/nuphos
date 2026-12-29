@@ -9,8 +9,9 @@
 
 import { SEALED, envelopes, openField, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
-import { chunkShape, parse, retitled, stateRetitled } from './turn-frames.ts'
-import { redactTokens, unfinishedToken } from './turn-redact.ts'
+import { heldChunks } from './turn-chunks.ts'
+import { chunkShape, parse, record, retitled, stateRetitled } from './turn-frames.ts'
+import { redactTokens } from './turn-redact.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 import type { Place } from './envelope.ts'
@@ -26,7 +27,6 @@ type Bound = {
   keys: Map<number, Buffer>
   parentId?: unknown
 }
-type Held = { message: Rpc; text: string; shape: string; bound: Bound }
 /**
  * Agent sessions bound to their conversation, and each steer's text blocks as they came, by
  * steer id, so the runtime's echo of a steer goes back sealed with the names it was sent with.
@@ -38,7 +38,6 @@ type Turns = {
   tools: ReturnType<typeof toolsEndpoint>
 }
 
-const COALESCE_MS = 100
 /** Requests whose answer is a runtime state, which names the session's tools. */
 const STATE = new Set(['_openab/session/state', '_openab/session/requests'])
 
@@ -218,28 +217,14 @@ function sealedSocket(
       })
   }
 
-  // Reply chunks of one shape are held for COALESCE_MS and sealed as one envelope; anything
-  // else (a tool call, an approval, the turn's end) first sends what is held.
-  let held: Held | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const seal = (one: Held, text: string) => {
-    const { key, version } = one.bound
-    const update = one.message.params?.update
-    const content = { ...update?.content, text: sealField(key, version, at(one.bound), text) }
+  // Reply chunks are held and sealed together (turn-chunks.ts); any other frame goes after them.
+  const reply = heldChunks<{ message: Rpc; turn: Bound }>(({ message, turn }, text) => {
+    const { update } = message.params ?? {}
+    const sealed = sealField(turn.key, turn.version, at(turn), text)
+    const content = { ...update?.content, text: sealed }
 
-    deliver({ ...one.message, params: { ...one.message.params, update: { ...update, content } } })
-  }
-  const flush = (whole: boolean) => {
-    clearTimeout(timer)
-    timer = undefined
-    const one = held
-
-    if (!one) return
-    const cut = whole ? one.text.length : unfinishedToken(one.text)
-
-    held = cut < one.text.length ? { ...one, text: one.text.slice(cut) } : undefined
-    if (cut > 0) seal(one, redactTokens(one.text.slice(0, cut)))
-  }
+    deliver({ ...message, params: { ...message.params, update: { ...update, content } } })
+  })
 
   /** The runtime's echo of a steer, sealed as the steer came, or whole when it reads otherwise. */
   function steering(message: Rpc, turn: Bound): Rpc {
@@ -257,10 +242,13 @@ function sealedSocket(
 
   /** Any frame but a reply chunk, after what is held; a sealed turn's goes by its tools' kinds. */
   function passed(event: SocketEvent, found?: { message: Rpc; turn: Bound }) {
-    flush(true)
+    const answer = !found && bound.size ? parse(String(event.data)) : undefined
+
+    // A prompt's answer, or an error: no more of the reply follows.
+    if (answer?.error || record(answer?.result)?.stopReason) reply.end()
+    else reply.interrupt()
     if (found)
       return deliver(retitled(steering(found.message, found.turn), found.turn, at(found.turn)))
-    const answer = asked.size ? parse(String(event.data)) : undefined
 
     if (answer && asked.delete(answer.id))
       return deliver({ ...answer, result: stateRetitled(answer.result) })
@@ -272,16 +260,14 @@ function sealedSocket(
     const shape = found && chunkShape(found.message)
 
     if (!found || !shape) return passed(event, found)
-    const text = String(found.message.params?.update?.content?.text)
+    const { sessionId, update } = found.message.params ?? {}
+    const stream = `${String(sessionId)} ${String(update?.sessionUpdate)}`
 
-    if (held && held.shape !== shape) flush(true)
-    if (held) held.text += text
-    else held = { message: found.message, text, shape, bound: found.turn }
-    timer ??= setTimeout(() => flush(false), COALESCE_MS)
+    reply.add(stream, shape, found, String(update?.content?.text))
   }
   runtime.addEventListener('message', received)
   // Registered before the tunnel's own close listener, so what is held still goes out.
-  runtime.addEventListener('close', () => flush(true))
+  runtime.addEventListener('close', () => reply.end())
 
   return {
     get readyState() {

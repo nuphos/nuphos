@@ -16,6 +16,11 @@ const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
 export const redactTokens = (text: string) =>
   TOKENS.reduce((out, token) => out.replace(token, '[redacted]'), text)
 
+/** A token that was cut short, as the end of a reply or of its connection can leave one. */
+const CUT_SHORT = /(?:eyJhbGciOiJ[IF]UzI1Ni|nuphos-runtime-skills-v1\.)[^\s"'\\]*$/
+
+export const redactCutShort = (text: string) => redactTokens(text).replace(CUT_SHORT, '[redacted]')
+
 /** Where a token may still be arriving at the end of `text`; text.length when none can. */
 export function unfinishedToken(text: string): number {
   let run = text.length

@@ -284,6 +284,64 @@ test('a runtime skills token that arrives in two parts is replaced whole', async
   assert.equal(out.map((_, at) => opened(out, at)).join(''), 'token [redacted] done')
 })
 
+/** The opened text of every message chunk in `out`, in order. */
+const said = (out: unknown[]) =>
+  out
+    .map((frame) => (frame as { params?: { update?: Record<string, any> } }).params?.update)
+    .filter((one) => one?.sessionUpdate === 'agent_message_chunk')
+    .map((one) => open(one!.content.text))
+    .join('')
+const toolCall = {
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: 't' } },
+}
+const ending = { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } }
+
+test('tokens are redacted with other frames between their chunks', async () => {
+  const between = [toolCall, chunk('hm', 'agent_thought_chunk'), { jsonrpc: '2.0', method: 'x/y' }]
+
+  for (const frame of between)
+    for (const at of [1, 3, 30, JWT.length - 5]) {
+      const { out, reply, ask } = setup()
+
+      await ask(prompt(seal('go')))
+      reply(chunk(`token ${JWT.slice(0, at)}`))
+      reply(frame)
+      reply(chunk(`${JWT.slice(at)} done`))
+      reply(ending)
+      assert.equal(said(out), 'token [redacted] done')
+    }
+})
+
+test('tokens are redacted where a connection or a reply ends', async () => {
+  for (const last of ['close', 'answer']) {
+    const { out, reply, ask, socket } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token ${JWT.slice(0, -5)}`))
+    reply(toolCall)
+    if (last === 'close') socket.close()
+    else reply(ending)
+    assert.equal(said(out), 'token [redacted]')
+  }
+})
+
+test('a word at the end of a chunk stays before the frame that follows it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const pieces of [['Let me run'], ['Let me see'], ['Let me s', 'ee']]) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    for (const piece of pieces) {
+      reply(chunk(piece))
+      t.mock.timers.tick(100)
+    }
+    reply(toolCall)
+    assert.equal(said(out), pieces.join(''))
+  }
+})
+
 test('chunks of another shape or session are not merged', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const { out, reply, ask } = setup()
