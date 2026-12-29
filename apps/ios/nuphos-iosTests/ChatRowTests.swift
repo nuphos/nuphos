@@ -6,6 +6,9 @@ enum ChatRowTests {
     @MainActor @Test static func run() {
         rendersUploadedFilesWithoutTransportInstructions()
         preservesHistoricalImages()
+        showsAPhotoSentBothWaysOnce()
+        keepsPhotosTheUploadsDoNotHold()
+        hidesOnePhotoPerUpload()
         readsSentAndPersistedTransferUploads()
         preservesVerifiedSender()
         foldsDeliveredMessagesIntoEventLines()
@@ -73,6 +76,61 @@ enum ChatRowTests {
                 #expect(part["type"] as? String == "file" && part["filename"] as? String == "photo.jpg")
             }
         }
+    }
+
+    /// The photos and uploaded files the user's bubble draws for a message with these stored parts.
+    private static func shownAttachments(_ parts: [[String: Any]]) -> (photos: [String], uploads: [[String]]) {
+        let raw: [String: Any] = ["id": "m", "role": "user", "parts": parts]
+        let message = try! JSONDecoder().decode(ChatMessage.self, from: JSONSerialization.data(withJSONObject: raw))
+        guard case .user(_, _, _, let images, _, let transfers)? = ChatRow.userRow(message, id: "m", messageId: "m") else { return ([], []) }
+        return (images, transfers.map { $0.files.map(\.fileName) })
+    }
+
+    private static func photo(_ name: String?, _ url: String = "data:image/jpeg;base64,eA==", type: String = "image") -> [String: Any] {
+        var part = ["type": type, "mediaType": "image/jpeg", "url": url]
+        part[type == "file" ? "filename" : "fileName"] = name
+        return part
+    }
+
+    private static func uploaded(_ names: String...) -> [String: Any] {
+        ["type": "transfer-upload", "groupId": "g1", "status": "ready", "files": names.map { ["fileName": $0] }]
+    }
+
+    private static func legacyUpload(_ names: String) -> [String: Any] {
+        ["type": "text", "text": "[The user uploaded 1 file(s) to the Nuphos file-transfer store (transfer group g1): \(names). To work with them, load the file-transfer skill and pull them into the sandbox: bash skills/file-transfer/scripts/transfer-pull.sh \"$TEAM\" g1 ./uploads]"]
+    }
+
+    /// Android sends a photo inside the message and as an upload (#8846).
+    private static func showsAPhotoSentBothWaysOnce() {
+        for type in ["file", "image"] {
+            for upload in [uploaded("garden.jpg"), legacyUpload("garden.jpg")] {
+                let shown = shownAttachments([photo("garden.jpg", type: type), upload])
+                #expect(shown.photos.isEmpty, "The uploaded file already shows the photo")
+                #expect(shown.uploads == [["garden.jpg"]])
+                // The bubble numbers what it draws: one photo is Image #1 only.
+                let refs = AttachmentRefs(inlineImages: shown.photos.count, groups: shown.uploads)
+                #expect(refs.uploads.map(\.ref) == [.init(.image, 1)], "One photo takes one number")
+            }
+        }
+        #expect(shownAttachments([photo("garden.jpg"), uploaded("garden.jpg", "notes.txt")]).photos.isEmpty)
+        #expect(shownAttachments([photo("garden, north.jpg"), legacyUpload("garden, north.jpg")]).photos.isEmpty,
+                "A legacy name with a comma is read as two files")
+    }
+
+    private static func keepsPhotosTheUploadsDoNotHold() {
+        let url = "data:image/jpeg;base64,eA=="
+        #expect(shownAttachments([photo("garden.jpg")]).photos == [url])
+        #expect(shownAttachments([photo("garden.jpg"), uploaded("notes.txt")]).photos == [url])
+        #expect(shownAttachments([photo("garden.jpg"), uploaded("roof.jpg")]).photos == [url])
+        for name in [nil, "Image"] {
+            #expect(shownAttachments([photo(name), uploaded("garden.jpg")]).photos == [url], "Nothing says the upload is this photo")
+        }
+    }
+
+    private static func hidesOnePhotoPerUpload() {
+        let first = "data:image/jpeg;base64,eA==", second = "data:image/jpeg;base64,eQ=="
+        #expect(shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg")]).photos == [second])
+        #expect(shownAttachments([photo(nil, first), photo("roof.jpg", second), uploaded("roof.jpg", "garden.jpg")]).photos == [first])
     }
 
     private static func readsSentAndPersistedTransferUploads() {
