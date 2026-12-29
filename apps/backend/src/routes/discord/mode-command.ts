@@ -1,4 +1,4 @@
-import { getSessionBypass, setFullAccess } from '@/lib/agent/auto-mode/store'
+import { setFullAccess } from '@/lib/agent/auto-mode/store'
 import {
   discordAgentThreads,
   discordChannelMappings,
@@ -14,7 +14,6 @@ import type { DiscordCommandInteraction } from './channel-command'
 
 const defaultDependencies = {
   setFullAccess,
-  getSessionBypass,
   discordAgentThreads,
   discordChannelMappings,
   discordInstallations,
@@ -30,7 +29,6 @@ export async function handleDiscordModeCommand(
 ): Promise<string | null> {
   const {
     setFullAccess,
-    getSessionBypass,
     discordAgentThreads,
     discordChannelMappings,
     discordInstallations,
@@ -97,8 +95,9 @@ export async function handleDiscordModeCommand(
 
   if (command === 'full-access') return 'Your turns in this thread now use Full Access.'
 
-  // The owner's switch covers every sender, so a member's `auto` cannot lift it.
-  return !owners && (await getSessionBypass(thread.sessionId, thread.agentUserId))
-    ? "This conversation's owner has Full Access on, so your turns here still use Full Access."
-    : 'Your turns in this thread now use Auto Mode.'
+  // The owner's switch covers every sender, so a member's `auto` only takes back their own.
+  // Said without reading it: a member need not learn what the owner chose.
+  return owners
+    ? 'Your turns in this thread now use Auto Mode.'
+    : 'Your own Full Access is off in this thread. If the conversation owner has Full Access on, your turns still use it.'
 }
