@@ -9,4 +9,5 @@ export const personalCredentialsPolicies = {
   'personalCredentials.callback.list': { access: 'public', scope: 'none' },
   'personalCredentials.complete.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'personalCredentials.start.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
+  'personalCredentials.customMcp.clientMetadataJson.list': { access: 'public', scope: 'none' },
 } as const satisfies PolicyFor<typeof personalCredentialsRoutes>

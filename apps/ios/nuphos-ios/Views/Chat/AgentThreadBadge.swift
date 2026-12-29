@@ -72,7 +72,7 @@ struct AgentThreadBadge: View {
                 if let status {
                     if status == .running { ProgressView().controlSize(.mini) }
                     Text(status.label)
-                        .foregroundStyle(status == .needsInput ? Theme.warning : Theme.muted)
+                        .foregroundStyle(status == .needsInput ? Theme.attention : Theme.muted)
                         .fixedSize()
                 }
                 LucideIcon("chevron-right")

@@ -26,11 +26,15 @@ const ID_KEY = /(?:^|[_-])id$|[a-z]Id$|^path$/
 // the margin lets a token that crosses the cut be seen whole.
 const SCAN_MARGIN = 1_024
 
+/** A caller's own masking. It runs before the cut, like the secret scan. */
+type Clean = (text: string) => string
+const asIs: Clean = (text) => text
+
 /** Every string in a log line passes here: masked, unless it is an id, then truncated. */
-function sanitizeString(value: string, field: string | undefined): string {
+function sanitizeString(value: string, field: string | undefined, clean: Clean): string {
   if (field !== undefined && ID_KEY.test(field)) return truncate(value)
 
-  return truncate(redactSecretsSync(value.slice(0, MAX_STRING_LENGTH + SCAN_MARGIN)))
+  return truncate(clean(redactSecretsSync(value.slice(0, MAX_STRING_LENGTH + SCAN_MARGIN))))
 }
 
 export function truncate(value: string, max = MAX_STRING_LENGTH): string {
@@ -96,16 +100,19 @@ function sanitizeValue(
   value: unknown,
   depth = 0,
   field?: string,
+  clean = asIs,
 ): Primitive | Primitive[] | Record<string, unknown> {
   if (value == null) return null
-  if (typeof value === 'string') return sanitizeString(value, field)
+  if (typeof value === 'string') return sanitizeString(value, field, clean)
   if (typeof value === 'number' || typeof value === 'boolean') return value
   if (typeof value === 'bigint') return value.toString()
-  if (value instanceof Error) return sanitizeValue(normalizeError(value), depth)
+  if (value instanceof Error) return sanitizeValue(normalizeError(value), depth, undefined, clean)
   if (depth >= 3) return '[Object]'
   if (Array.isArray(value))
-    return value.slice(0, 20).map((item) => sanitizeValue(item, depth + 1, field) as Primitive)
-  if (!isRecord(value)) return sanitizeString(describeUnknown(value), field)
+    return value
+      .slice(0, 20)
+      .map((item) => sanitizeValue(item, depth + 1, field, clean) as Primitive)
+  if (!isRecord(value)) return sanitizeString(describeUnknown(value), field, clean)
 
   const sanitized: Record<string, unknown> = {}
 
@@ -114,7 +121,7 @@ function sanitizeValue(
       sanitized[key] = REDACTED
       continue
     }
-    sanitized[key] = sanitizeValue(child, depth + 1, key)
+    sanitized[key] = sanitizeValue(child, depth + 1, key, clean)
   }
 
   return sanitized
@@ -122,6 +129,7 @@ function sanitizeValue(
 
 export function sanitizeProperties(
   properties: ObservabilityProperties | undefined,
+  clean = asIs,
 ): Record<string, Primitive | Primitive[]> {
   const sanitized: Record<string, Primitive | Primitive[]> = {}
 
@@ -131,7 +139,7 @@ export function sanitizeProperties(
       sanitized[key] = REDACTED
       continue
     }
-    const safe = sanitizeValue(value, 0, key)
+    const safe = sanitizeValue(value, 0, key, clean)
 
     if (
       typeof safe === 'string' ||

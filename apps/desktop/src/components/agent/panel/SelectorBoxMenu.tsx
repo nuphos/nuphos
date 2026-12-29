@@ -2,9 +2,10 @@ import clsx from 'clsx'
 import { Box, Check, ChevronRight, Laptop, LogIn } from 'lucide-react'
 
 import { t } from '../../../i18n'
-import { quotaRows } from '../../../lib/runtimeQuota'
+import { quotaRows, usageTone } from '../../../lib/runtimeQuota'
 import { SHARED_COMPUTER_PRIVACY } from '../../../lib/sharedComputerDisclosure'
 import { agentProvider } from '../../../types/runtime'
+import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from '../../../views/settings/runtimePresentation'
 import { RuntimeUsageRows } from '../../../views/settings/RuntimeUsageBar'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../../ui/menu'
@@ -30,10 +31,9 @@ import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 
 /** Data fill, as the agents' usage meters, turning warning from 80% and error from 95%. */
 function meterTone(value: number) {
-  if (value >= 95) return { bar: 'bg-error', text: 'text-error' }
-  if (value >= 80) return { bar: 'bg-warning', text: 'text-warning' }
+  const tone = usageTone(value)
 
-  return { bar: 'bg-data-1', text: 'text-secondary' }
+  return { bar: QUOTA_FILL_CLASS[tone], text: QUOTA_LABEL_CLASS[tone] || 'text-secondary' }
 }
 
 function percent(value: number) {

@@ -167,7 +167,7 @@ class NuphosThemeTest {
     @Test
     fun statusTokensMatchDesignTokens() {
         assertEquals(Color(0xFF2B7346), NuphosLightColors.success)
-        assertEquals(Color(0xFFA04606), NuphosLightColors.warning)
+        assertEquals(Color(0xFF7A5A00), NuphosLightColors.warning)
         assertEquals(Color(0xFFB83A0A), NuphosLightColors.attention)
         assertEquals(Color(0xFF2F4F7F), NuphosLightColors.textLink)
         assertEquals(Color(0xFF5FB57E), NuphosDarkColors.success)

@@ -1,5 +1,6 @@
 // OpenCode can retry a free-tier refusal inside an open prompt without another ACP update.
 // Its loopback status endpoint gives the session-specific retry reason without parsing logs.
+import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
   accessSync,
@@ -11,14 +12,21 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { promisify } from 'node:util'
+
+import { cmdShell } from './cmd-shell.mjs'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
 // (`bash` in OpenCode 1.x, `shell` in 2.x), file edits, web fetches and the `nuphos-tools` and
 // `nuphos-credentials` calls always ask; a path outside the working directory already does.
-// OpenCode names an MCP tool `<server>_<tool>`. The `nuphos-tools` ones the Claude Code session
+// OpenCode names an MCP tool `<server>_<tool>`, with any other character in the server's name
+// replaced by `_`, so every server the session opens with asks too,
+// once the person's config is read (below). The `nuphos-tools` ones the Claude Code session
 // runs without asking (its settings.json allowlist) run here too, and so do the computer and
 // Vault tools, which the backend asks about itself for a runtime like this one, so that each
 // call gets one card. The provider skills the backend names as unselected for this
@@ -30,6 +38,12 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 // decides them, and so does an agent's own `permission`. Each skill name is an OpenCode
 // pattern, and a numeric one sorts before the other skill rules; provider skill names are
 // plain words.
+//
+// A rule read last would also turn the person's `deny` for one of a server's tools into a
+// question. So before it starts, OpenCode is asked for its merged config (`openCodeConfig`), and
+// the rules that can still decide a server's tool are written again after the server's `ask`,
+// each as `<key> *`: the same pattern under a key no config of theirs uses. Where the config
+// cannot be read, no rules are added for the servers, so the person's own rules decide.
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -49,7 +63,11 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
-export function openCodePermissions(env, hiddenSkills = '') {
+/**
+ * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
+ * `openCodeConfig`, when the session has MCP servers. Without it their tools get no rule.
+ */
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -59,7 +77,11 @@ export function openCodePermissions(env, hiddenSkills = '') {
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  for (const [key, action] of Object.entries(RULES)) {
+  const prefixes = (theirs ? mcpServers : [])
+    .map((name) => `${name.replace(/[^\w-]/g, '_')}_`)
+    .filter((prefix) => !(`${prefix}*` in RULES))
+  const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
+  for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = action
   }
@@ -72,7 +94,149 @@ export function openCodePermissions(env, hiddenSkills = '') {
     }
     permission.skill = skill
   }
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission }) }
+  const content =
+    theirs && prefixes.length ? afterServerAsks(config, permission, prefixes, theirs) : undefined
+  return { OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, permission }) }
+}
+
+// A rule with every `allow` turned into `ask`. A `deny` stays.
+const asking = (rule) => {
+  if (rule === 'deny') return rule
+  if (typeof rule === 'string') return 'ask'
+  return Object.fromEntries(Object.entries(rule).map(([key, action]) => [key, asking(action)]))
+}
+
+// `*`, or a run of them: every tool.
+const EVERYTHING = /^\*+$/
+
+// A rule for every tool that lets it run or ask.
+const opensEverything = ([key, rule]) =>
+  EVERYTHING.test(key) && rule !== 'deny' && rule?.['*'] !== 'deny'
+
+// Whether a key can name a tool of the server, by its start or by a wildcard that fits it.
+const reaches = (key, prefix) =>
+  !EVERYTHING.test(key) &&
+  (key.startsWith(prefix) || (/[*?]/.test(key) && prefix.startsWith(key.split(/[*?]/)[0])))
+
+// The same pattern to OpenCode, as a key of its own, so it is read where this layer puts it.
+const again = ([key, rule]) => [`${key} *`, rule]
+
+/**
+ * The content that asks before the servers' tools without loosening what the person already
+ * denies. OpenCode applies the last rule that matches, in the order each key first appears, so
+ * after each server's `ask` come again the rules that follow their last `*` that does not deny.
+ * Their `allow`s for a server's tools become `ask`. The built-in `explore` agent denies `*` in a
+ * rule read before the person's, so it is told again to deny the servers' tools.
+ */
+function afterServerAsks(config, permission, prefixes, theirs) {
+  const serves = (key) => prefixes.some((prefix) => reaches(key, prefix))
+  const named = ([key, rule]) => [key, serves(key) ? asking(rule) : rule]
+  // What OpenCode merges from their config and `permission`: a key keeps its first place.
+  const merged = { ...theirs.permission }
+  for (const [key, rule] of Object.entries(permission))
+    merged[key] =
+      typeof rule === 'object' && typeof merged[key] === 'object'
+        ? { ...merged[key], ...rule }
+        : rule
+  const entries = Object.entries(merged).filter(([key]) => !key.endsWith('_**'))
+  const rest = entries.slice(entries.findLastIndex(opensEverything) + 1).map(named)
+  const content = {
+    ...config,
+    permission: { ...permission, ...Object.fromEntries(rest.map(again)) },
+  }
+  const own = Object.entries(theirs.agent?.explore?.permission ?? {}).map(named)
+  // A `*` of theirs already decides for `explore`, as it does without any server.
+  const denied = '*' in merged ? [] : prefixes.map((prefix) => [`${prefix}*`, 'deny'])
+  const global = rest.filter(([key]) => serves(key))
+  // Theirs for `explore` come last: a later rule of the same pattern takes its place.
+  const told = {}
+  for (const [key, rule] of [...denied, ...global, ...own]) {
+    delete told[key]
+    told[key] = rule
+  }
+  const explore = config.agent?.explore
+  content.agent = {
+    ...config.agent,
+    explore: {
+      ...explore,
+      permission: {
+        ...explore?.permission,
+        ...Object.fromEntries(Object.entries(told).map(again)),
+      },
+    },
+  }
+  return content
+}
+
+// The keys `opencode debug config` hides the values of, and its mark for a hidden one.
+const HIDDEN_VALUE = '***'
+
+// As OpenCode writes a path pattern in its flat list of rules.
+const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () => home)
+
+/**
+ * OpenCode's merged config for `cwd`, without the content Nuphos adds; undefined if it cannot
+ * be read. It can hold secrets, so neither it nor the command's errors are logged. `--pure`
+ * loads no plugin: a project's plugin does not run for this, and can leave the command hanging.
+ */
+export async function openCodeConfig(executable, env, cwd) {
+  // The command can exit while OpenCode is still installing plugin packages and leave the locks
+  // in its state folder, which the session would then wait for. Each read gets its own folder.
+  const read = async (...args) => {
+    const state = await mkdtemp(join(tmpdir(), 'nuphos-opencode-state-'))
+    try {
+      const launch = cmdShell(executable, ['debug', ...args, '--pure'])
+      const { stdout } = await promisify(execFile)(launch.file, launch.args, {
+        cwd,
+        env: { ...env, XDG_STATE_HOME: state },
+        shell: launch.shell,
+        timeout: 20_000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 16 * 1024 * 1024,
+        windowsHide: true,
+      })
+      return JSON.parse(stdout)
+    } finally {
+      await rm(state, { recursive: true, force: true }).catch(() => {})
+    }
+  }
+  try {
+    const config = await read('config')
+    let rules
+    // It hides a value whose key looks like a secret's name, a rule's action among them; the
+    // agent's flat list of rules has those.
+    const action = async (key, pattern, value) => {
+      if (value !== HIDDEN_VALUE) return value
+      rules ??= await read('agent', 'general').then(
+        (agent) => agent.permission,
+        () => [],
+      )
+      const home = env.USERPROFILE ?? env.HOME ?? homedir()
+      const written = expanded(pattern, home)
+      const rule = rules.findLast((found) => found.permission === key && found.pattern === written)
+      return rule?.action ?? 'deny'
+    }
+    const actions = async (permission) => {
+      const shown = {}
+      for (const [key, rule] of Object.entries(permission ?? {})) {
+        if (typeof rule !== 'object') {
+          shown[key] = await action(key, '*', rule)
+          continue
+        }
+        shown[key] = {}
+        for (const [pattern, value] of Object.entries(rule))
+          shown[key][pattern] = await action(key, pattern, value)
+      }
+      return shown
+    }
+    const explore = config.agent?.explore
+    return {
+      permission: await actions(config.permission),
+      agent: { explore: { permission: await actions(explore?.permission) } },
+    }
+  } catch {
+    return undefined
+  }
 }
 
 export function openCodeStatusRefusal(status, sessionId) {
@@ -101,14 +265,68 @@ export async function openCodeEndpoint() {
   return { port, password: randomBytes(24).toString('hex') }
 }
 
+const openCodeUrl = (endpoint, path, directory) =>
+  `http://127.0.0.1:${endpoint.port}${path}${directory ? `?directory=${encodeURIComponent(directory)}` : ''}`
+const openCodeAuthorization = (endpoint) =>
+  `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`
+
+/** The session a subagent's session was started from; undefined for any other, or if unread. */
+export async function openCodeParent(endpoint, sessionId, directory) {
+  try {
+    const response = await fetch(
+      openCodeUrl(endpoint, `/session/${encodeURIComponent(sessionId)}`, directory),
+      {
+        headers: { Authorization: openCodeAuthorization(endpoint) },
+        signal: AbortSignal.timeout(5000),
+      },
+    )
+    return response.ok ? (await response.json()).parentID : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The arguments of a tool call in one of the session's latest messages; undefined if unread. */
+export async function openCodeToolInput(endpoint, sessionId, callId, directory) {
+  try {
+    const url = new URL(
+      openCodeUrl(endpoint, `/session/${encodeURIComponent(sessionId)}/message`, directory),
+    )
+    url.searchParams.set('limit', '10')
+    const response = await fetch(url, {
+      headers: { Authorization: openCodeAuthorization(endpoint) },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return undefined
+    const parts = (await response.json()).flatMap((message) => message.parts)
+    return parts.findLast((part) => part.callID === callId)?.state.input
+  } catch {
+    return undefined
+  }
+}
+
+/** Answers a permission request OpenCode is waiting on: `once`, `always` or `reject`. */
+export async function openCodePermissionReply(endpoint, permissionId, reply, directory) {
+  const response = await fetch(
+    openCodeUrl(endpoint, `/permission/${encodeURIComponent(permissionId)}/reply`, directory),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: openCodeAuthorization(endpoint),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reply }),
+      signal: AbortSignal.timeout(5000),
+    },
+  )
+  if (!response.ok) throw new Error(`OpenCode answered ${response.status}`)
+}
+
 /** An unavailable or malformed endpoint is not a reason to end a turn. */
 export async function openCodeRefusal(endpoint, sessionId, directory) {
   try {
-    const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
-    const response = await fetch(`http://127.0.0.1:${endpoint.port}/session/status${query}`, {
-      headers: {
-        Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
-      },
+    const response = await fetch(openCodeUrl(endpoint, '/session/status', directory), {
+      headers: { Authorization: openCodeAuthorization(endpoint) },
       signal: AbortSignal.timeout(1500),
     })
     if (!response.ok) return undefined
@@ -196,12 +414,8 @@ export function openCodeTurnEvent(event, sessionId) {
 export function openCodeEvents(endpoint, directory, onEvent, onEnd = () => {}) {
   const controller = new AbortController()
   void (async () => {
-    const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
-    const response = await fetch(`http://127.0.0.1:${endpoint.port}/event${query}`, {
-      headers: {
-        Accept: 'text/event-stream',
-        Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
-      },
+    const response = await fetch(openCodeUrl(endpoint, '/event', directory), {
+      headers: { Accept: 'text/event-stream', Authorization: openCodeAuthorization(endpoint) },
       signal: controller.signal,
     })
     if (!response.ok || !response.body) return

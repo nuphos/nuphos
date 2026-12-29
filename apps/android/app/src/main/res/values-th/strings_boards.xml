@@ -10,4 +10,5 @@
     <string name="boards_board_failed">ไม่สามารถโหลดบอร์ดนี้ได้</string>
     <string name="boards_deleted">บอร์ดนี้ถูกลบแล้ว</string>
     <string name="boards_reload">โหลดใหม่</string>
+    <string name="boards_scroll_to_top">กลับไปด้านบนสุด</string>
 </resources>

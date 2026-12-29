@@ -25,14 +25,18 @@ import type * as identityActual from '@/lib/identity'
 process.env.LINODE_BYOK_ENCRYPTION_KEY = 'a'.repeat(64)
 
 let issued = 0
+// Runs while a new passkey is being verified, between the account read and the write.
+let meanwhile: () => unknown = () => {}
 
 useWebAuthn({
   generateRegistrationOptions: async () => ({ challenge: 'registration' }),
   verifyRegistrationResponse: async (o: {
     response: { id: string; signed: string }
     expectedChallenge: string
-  }) =>
-    o.response.signed === o.expectedChallenge
+  }) => {
+    await meanwhile()
+
+    return o.response.signed === o.expectedChallenge
       ? {
           verified: true,
           registrationInfo: {
@@ -44,7 +48,8 @@ useWebAuthn({
             },
           },
         }
-      : { verified: false },
+      : { verified: false }
+  },
   generateAuthenticationOptions: async () => {
     issued += 1
 
@@ -143,6 +148,7 @@ async function addPasskey(id = 'key-1') {
 
 beforeEach(() => {
   collections.clear()
+  meanwhile = () => {}
   sessionsStarted.length = 0
   sent.length = 0
   collection('users').docs.push({ _id: new ObjectId(USER_ID), email: USER.email })
@@ -171,6 +177,49 @@ describe('adding a passkey', () => {
     expect(account().mfa.passkeys[0]).toMatchObject({ id: 'key-1', publicKey: 'AQID', counter: 0 })
     expect(account().passkeyChallenge).toBeUndefined()
     expect((await mfa.mfaStatus(USER_ID)).passkeys).toHaveLength(1)
+  })
+
+  test('writes nothing once two-factor authentication has been turned off', async () => {
+    await enroll()
+    meanwhile = () => {
+      delete account().mfa
+    }
+    const res = await addPasskey()
+
+    expect(res.status).toBe(400)
+    expect((await json(res)).error.code).toBe('mfa_not_enabled')
+    expect(account().mfa).toBeUndefined()
+    expect(sent.map((email) => email.subject)).not.toContain('Passkey added')
+  })
+
+  test.each([
+    ['its owner', (secret: string) => mfa.disableMfa(USER_ID, code(secret, 1))],
+    ['support', () => mfa.resetMfaForSupport(USER_ID)],
+  ])('writes nothing once %s turned two-factor off and it was set up again', async (_, off) => {
+    const secret = await enroll()
+
+    meanwhile = async () => {
+      await off(secret)
+      await enroll()
+    }
+    const res = await addPasskey()
+
+    expect(res.status).toBe(400)
+    expect((await json(res)).error.code).toBe('passkey_challenge_expired')
+    expect(account().mfa.passkeys).toBeUndefined()
+    expect(sent.map((email) => email.subject)).not.toContain('Passkey added')
+  })
+
+  test('writes nothing once the account has been deleted', async () => {
+    await enroll()
+    meanwhile = () => {
+      account().deletedAt = new Date()
+    }
+    const res = await addPasskey()
+
+    expect(res.status).toBe(401)
+    expect(account().mfa.passkeys).toBeUndefined()
+    expect(sent.map((email) => email.subject)).not.toContain('Passkey added')
   })
 
   test('an answer to another challenge adds nothing', async () => {

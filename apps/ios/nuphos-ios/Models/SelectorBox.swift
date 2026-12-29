@@ -20,6 +20,8 @@ struct AgentDevice: Decodable, Sendable {
     let deviceId: String
     let label: String
     let access: String?
+    /// Whether the viewer may delete it; missing from older backends.
+    var canDelete: Bool?
     let box: Box?
     let metricsStatus: String?
     let metrics: Metrics?

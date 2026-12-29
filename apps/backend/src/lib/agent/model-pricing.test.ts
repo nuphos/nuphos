@@ -51,6 +51,21 @@ describe('providerCostUsd', () => {
     expect(cost).toBeCloseTo((10_000 * 1 + 2_000 * 5) / 1e6, 10)
   })
 
+  test('Gemini 4 models are priced at Google’s published Standard rates', () => {
+    // 1M uncached input + 1M cached input + 1M output, per model.
+    const cost = (modelId: string) =>
+      providerCostUsd({
+        modelId,
+        inputTokens: 2_000_000,
+        cachedInputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+      })
+
+    expect(cost('gemini-4-carbon')).toBeCloseTo(4 + 0.2 + 20, 10)
+    expect(cost('gemini-4-neon')).toBeCloseTo(3 + 0.15 + 15, 10)
+    expect(cost('gemini-4-hydrogen')).toBeCloseTo(1.5 + 0.075 + 7.5, 10)
+  })
+
   test('Codex models are priced at OpenAI’s published Standard rates', () => {
     // 1M uncached input + 1M cached input + 1M output, per model.
     const cost = (modelId: string) =>

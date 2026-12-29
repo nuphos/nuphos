@@ -13,6 +13,7 @@ export type FcmRequest = {
   title: string
   subtitle?: string // Android shows one title line: it follows the title.
   body: string
+  collapseId?: string // Which posted alert it replaces, when not the conversation's own.
   agentIdentity?: ReturnType<typeof notificationIdentity>
 }
 export type FcmResponse = { status: number; deadToken: boolean }
@@ -52,9 +53,14 @@ export function fcmMessage(request: FcmRequest) {
         title: request.subtitle ? `${request.title} · ${request.subtitle}` : request.title,
         body: request.body,
         ...(request.badge !== undefined ? { badge: String(request.badge) } : {}),
+        ...(request.collapseId ? { collapseId: request.collapseId } : {}),
         ...agentIdentityData(request.agentIdentity),
       },
-      android: { priority: 'HIGH', ttl: '3600s', collapse_key: request.sessionId },
+      android: {
+        priority: 'HIGH',
+        ttl: '3600s',
+        collapse_key: request.collapseId ?? request.sessionId,
+      },
     },
   }
 }

@@ -22,7 +22,14 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync 
 import { connect } from 'node:net'
 import path from 'node:path'
 
-import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
+import {
+  listening,
+  onPath,
+  sessionFile,
+  settled,
+  watchDesktops,
+  withDesktopRequests,
+} from './desktop-pool.ts'
 import { RtcHost } from './rtc-host.ts'
 import { VncStream } from './vnc-stream.ts'
 import { WindowsScreen } from './windows-screen.ts'
@@ -38,9 +45,8 @@ const IDLE_MS = 3 * 60_000
 export const screenSocket = (pool: string) => path.join(pool, `${String(SCREEN)}.sock`)
 
 /**
- * The Linux host: TigerVNC's x0vncserver on this X11 session's display. Debian and Ubuntu
- * name the server X0tigervnc and put a perl wrapper that forks it into the background
- * at x0vncserver, so the server itself is run where it exists.
+ * The Linux host: TigerVNC's x0vncserver on this X11 session's display. Debian and Ubuntu name it
+ * X0tigervnc and make x0vncserver a perl wrapper that forks it, so it is run directly where it exists.
  */
 const X11_HOSTS = ['X0tigervnc', 'x0vncserver']
 const x11Host = (PATH?: string) => X11_HOSTS.find((command) => onPath(command, PATH))
@@ -62,8 +68,8 @@ const ownScreen = (platform: string, env: NodeJS.ProcessEnv, versions: NodeJS.Pr
   (platform === 'win32' && Boolean(versions.electron))
 
 /**
- * The pool directory for this computer's own screen, or null where there is none
- * to hand over. `changed` runs when the screen changes hands or goes idle.
+ * The pool directory for this computer's own screen, or null where there is none to hand over.
+ * `changed` runs when the screen changes hands or goes idle.
  */
 export function enableMacScreen(
   dataDir: string,
@@ -109,21 +115,9 @@ export function macScreenStatus(pool: string, now = Date.now()) {
   }
 }
 
-function listening(socket: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const probe = connect(socket)
-    const done = (on: boolean) => {
-      probe.destroy()
-      resolve(on)
-    }
-
-    probe.once('connect', () => done(true))
-    probe.once('error', () => done(false))
-  })
-}
-
 let host: ChildProcess | undefined
 let starting: Promise<void> | undefined
+let stoppedUntil = 0
 
 /**
  * Starts the bundle's host for this screen unless one already listens; rejects with its reason.
@@ -136,11 +130,13 @@ export async function startHost(
 ): Promise<void> {
   const socket = screenSocket(pool)
 
-  if (await listening(socket)) return
+  if (await settled(socket, host)) return
+  // A viewer that only reconnects must not undo Stop Sharing.
+  if (Date.now() < stoppedUntil)
+    throw new Error('Screen sharing was stopped on this Mac. Open it again in two minutes.')
   host?.kill()
-  // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with
-  // the Mac's host, only this process connects (0600), and it exits a minute
-  // after its last viewer leaves.
+  // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with the Mac's host,
+  // only this process connects (0600), and it exits a minute after its last viewer leaves.
   const args = X11_HOSTS.includes(path.basename(binary))
     ? [
         '-rfbunixpath',
@@ -161,6 +157,10 @@ export async function startHost(
   let output = ''
 
   host = child
+  child.once('exit', (code) => {
+    // 3 is Stop Sharing. A viewer's own waits add up to 45 seconds, so it gives up before this ends.
+    if (code === 3) stoppedUntil = Date.now() + 2 * 60_000
+  })
   const collect = (chunk: Buffer) => {
     output += chunk.toString()
   }
