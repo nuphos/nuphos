@@ -6,11 +6,13 @@ import ai.nuphos.android.data.ChangelogFeed
 import ai.nuphos.android.session.WhatsNew
 import ai.nuphos.android.ui.components.ArticleRow
 import ai.nuphos.android.ui.components.GroupedNote
+import ai.nuphos.android.ui.components.LocalNuphosSheetTopInset
 import ai.nuphos.android.ui.components.NuphosButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosLinkButton
 import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.PageEmptyState
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
 import ai.nuphos.android.ui.profile.PushedPage
 import ai.nuphos.android.ui.theme.LocalDarkTheme
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -93,7 +95,7 @@ private fun ArticleList(entries: List<ChangelogEntry>, newCount: Int, stale: Boo
     val newLabel = stringResource(R.string.whats_new_item_new)
     LazyColumn(
         Modifier.fillMaxSize().testTag("whats-new-list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = LocalNuphosSheetTopInset.current, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         itemsIndexed(entries) { index, entry ->
@@ -150,7 +152,8 @@ internal fun ChangelogArticlePage(address: String, onBack: () -> Unit) {
             Image(painterResource(R.drawable.whats_new_lucide_external_link), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
         }
     }) {
-        Box(Modifier.fillMaxSize()) {
+        // The web view does not read the header's inset, so its container starts below the header.
+        Box(Modifier.fillMaxSize().nuphosSheetTopInset()) {
             if (state == PageState.Failed) LoadError(stringResource(R.string.article_error_title), "article-error",
                 onRetry = { attempt++ }, onOpenInBrowser = openInBrowser)
             else {
