@@ -36,6 +36,7 @@ import { teammateBotScenarios } from '../teammate-bot-scenarios.ts'
 import { triggerHistoryScenarios } from '../trigger-history-scenarios.ts'
 import { triggerScenarios } from '../trigger-scenarios.ts'
 import { turnScenarios } from '../turn-scenarios.ts'
+import { unstoredChatScenarios } from '../unstored-chat-scenarios.ts'
 import { newTask, send } from '../ui.ts'
 import { usageScenarios } from '../usage-scenarios.ts'
 import { voiceScenarios } from '../voice-scenarios.ts'
@@ -82,6 +83,8 @@ chain('1', [
       await page.getByText('ACK E2E_DELIVERY:first').waitFor()
     },
   },
+  // A second app of its own, behind a proxy that holds its send, which it quits again.
+  ...unstoredChatScenarios,
   ...linkChipScenarios,
   ...voiceScenarios,
   ...personalCredentialScenarios,

@@ -264,21 +264,28 @@ final class VoiceInputUITests: XCTestCase {
         if let store {
             app.launchEnvironment["NUPHOS_PREVIEW_STORE"] = String(decoding: try JSONSerialization.data(withJSONObject: store), as: UTF8.self)
         }
-        app.resetAuthorizationStatus(for: .microphone)
-        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            let allow = alert.buttons["Allow"].firstMatch
-            guard allow.exists else { return false }
-            allow.tap()
-            return true
-        }
+        answerMicrophonePrompt(of: app, with: ["Allow"])
         app.launch()
         return app
+    }
+}
+
+/// Shared with the Inbox's voice input.
+extension XCTestCase {
+    /// Asks for the microphone afresh, and answers the prompt with the first of `labels` it has.
+    func answerMicrophonePrompt(of app: XCUIApplication, with labels: [String]) {
+        app.resetAuthorizationStatus(for: .microphone)
+        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
+            guard let answer = labels.map({ alert.buttons[$0].firstMatch }).first(where: \.exists) else { return false }
+            answer.tap()
+            return true
+        }
     }
 
     /// Taps the microphone and waits until `ready` takes taps; the first
     /// time, the microphone prompt comes up, and touching the app answers it.
-    private func startRecording(_ app: XCUIApplication, mic: XCUIElement, stop ready: XCUIElement) {
-        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone in the chat composer")
+    func startRecording(_ app: XCUIApplication, mic: XCUIElement, stop ready: XCUIElement) {
+        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone")
         mic.tap()
         let enabled = NSPredicate(format: "exists == true AND isEnabled == true")
         for _ in 0..<5 where XCTWaiter.wait(for: [expectation(for: enabled, evaluatedWith: ready)], timeout: 3) != .completed {

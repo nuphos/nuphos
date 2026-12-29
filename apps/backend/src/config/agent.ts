@@ -17,11 +17,6 @@ export function agentConfig() {
     // turn). External-residency ids are rejected as the global default (A1:
     // override-only, consent-gated).
     memoryProvider: optional('MEMORY_PROVIDER') ?? 'native',
-    // 0 preserves all history. Positive values expire both headers and chunks.
-    mongoTraceRetentionDays: boundedInt('AGENT_MONGO_TRACE_RETENTION_DAYS', 0, {
-      min: 0,
-      max: 36500,
-    }),
     maxOutputTokens: boundedInt('ATLAS_AGENT_MAX_OUTPUT_TOKENS', 32_000, {
       min: 1,
       max: AGENT_OUTPUT_TOKEN_CONFIG_MAX,

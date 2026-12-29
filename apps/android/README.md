@@ -217,8 +217,9 @@ a personal phone for these tests.
 
 JVM tests use synthetic inputs and intercepted HTTP responses. They do not need
 an account or a live server. CI runs Python runner tests and JVM tests, checks
-Android lint, and builds both APKs. CI does not execute device instrumentation
-or live-account acceptance tests.
+Android lint, and builds both APKs. On pull requests that change Android, and in
+the nightly run, CI also runs the device fixture tests on a disposable emulator;
+the merge queue does not. CI does not run live-account acceptance tests.
 
 Device fixture tests use synthetic data and request interceptors. Run them on a
 clean emulator or a dedicated test device; instrumentation can replace app

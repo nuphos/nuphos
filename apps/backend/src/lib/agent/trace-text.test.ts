@@ -22,9 +22,8 @@ function traced(write: (span: AgentTraceSpan) => void): string {
     addEvent: (name: string, attrs: unknown) => written.push(name, attrs),
     setAttributes: (attrs: unknown) => written.push(attrs),
   }
-  const mongo = { record: () => 0 }
 
-  write(new AgentTraceSpan(mongo as never, otel as never, undefined))
+  write(new AgentTraceSpan(otel as never, undefined))
 
   return JSON.stringify(written)
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
+import ai.nuphos.android.vault.TeamKeys
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
@@ -23,24 +24,46 @@ class LaunchChats(private val dir: File) {
         read(token, agentsName(channelId))?.let { runCatching { Http.json.decodeFromString(AGENTS, it) }.getOrNull() }
             ?.map { it.copy(runtimeState = null) }
 
-    fun keep(token: String, sessionId: String, detail: AgentConversationDetail) =
-        write(token, sessionId, Http.json.encodeToString(AgentConversationDetail.serializer(), detail))
+    fun keep(token: String, teamId: String, sessionId: String, detail: AgentConversationDetail) =
+        keep(token, teamId, sessionId, Http.json.encodeToString(AgentConversationDetail.serializer(), detail))
 
-    fun keep(token: String, channelId: String, agents: List<ChannelAgent>) =
-        write(token, agentsName(channelId), Http.json.encodeToString(AGENTS, agents))
+    fun keep(token: String, teamId: String, channelId: String, agents: List<ChannelAgent>) =
+        keep(token, teamId, agentsName(channelId), Http.json.encodeToString(AGENTS, agents))
 
-    /** One login's chats, for a session that holds no token of its own. */
-    inner class Login(private val token: String) {
+    private fun keep(token: String, teamId: String, name: String, value: String) = synchronized(LOCK) {
+        if (keeps(token, teamId)) write(token, name, value)
+    }
+
+    /** Whether this team is one [settle] was last given. */
+    fun keeps(token: String, teamId: String) = !TeamKeys.encrypts(teamId) && settled(token)?.contains(teamId) == true
+
+    private fun settled(token: String) = runCatching { teamsFile(token).readLines().toSet() }.getOrNull()
+
+    /** One login's chats of one team, for a session that holds no token of its own. */
+    inner class Login(private val token: String, private val teamId: String) {
         fun detail(sessionId: String) = this@LaunchChats.detail(token, sessionId)
         fun agents(channelId: String) = this@LaunchChats.agents(token, channelId)
-        fun keep(sessionId: String, detail: AgentConversationDetail) = this@LaunchChats.keep(token, sessionId, detail)
-        fun keep(channelId: String, agents: List<ChannelAgent>) = this@LaunchChats.keep(token, channelId, agents)
+        fun keep(sessionId: String, detail: AgentConversationDetail) = this@LaunchChats.keep(token, teamId, sessionId, detail)
+        fun keep(channelId: String, agents: List<ChannelAgent>) = this@LaunchChats.keep(token, teamId, channelId, agents)
     }
 
     /** Every chat this login kept. */
-    fun forget(token: String) {
+    fun forget(token: String) = synchronized(LOCK) {
         val prefix = prefix(token)
-        dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() } ?: Unit
+    }
+
+    /**
+     * Chats are kept for these teams from now on. When one kept until now is not among them, this login's
+     * chats are forgotten and read again: a file does not name its team. Whether they were forgotten.
+     */
+    fun settle(token: String, teams: Set<String>): Boolean = synchronized(LOCK) {
+        val before = settled(token)
+        if (before == teams) return false
+        val gone = before == null || !teams.containsAll(before)
+        if (gone) forget(token)
+        runCatching { dir.mkdirs(); teamsFile(token).writeText(teams.joinToString("\n")) }
+        return gone
     }
 
     fun read(token: String, name: String): String? = runCatching { file(token, name).takeIf { it.isFile }?.readText() }.getOrNull()
@@ -62,12 +85,16 @@ class LaunchChats(private val dir: File) {
         }
     }
 
+    private fun teamsFile(token: String) = File(dir, prefix(token) + "teams")
+
     private fun file(token: String, name: String) = File(dir, prefix(token) + name.replace(UNSAFE, "_") + SUFFIX)
 
     companion object {
         /** As on iOS: the 40 chats opened last. */
         const val CHAT_LIMIT = 40
         const val DIRECTORY = "launch-chats"
+        /** Held to write or forget chats: each store has its own [LaunchChats] on the same folder. */
+        private val LOCK = Any()
         private const val SUFFIX = ".json"
         private val UNSAFE = Regex("[^A-Za-z0-9._-]")
         private val AGENTS = ListSerializer(ChannelAgent.serializer())
