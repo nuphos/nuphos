@@ -40,6 +40,7 @@ function onMac(t: TestContext): void {
 
 test('the probe reads the Keychain entry this Claude Code version reads', async (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-claude-probe-'))
+
   onMac(t)
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(path.join(dir, 'claude'), '', { mode: 0o700 })
@@ -79,7 +80,11 @@ test('the usage meter reads the same entry as the probe', async (t) => {
       {
         userEnv: async () => ({}),
         agentHome: () => home,
-        readUsage: async (_provider, env) => void (read = claudeKeychainService(env)),
+        readUsage: (_provider, env) => {
+          read = claudeKeychainService(env)
+
+          return Promise.resolve(undefined)
+        },
       },
       () => {},
     )
