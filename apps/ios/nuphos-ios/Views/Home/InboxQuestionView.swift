@@ -303,7 +303,7 @@ struct AnswerField: View {
                 .allowsHitTesting(dictation == nil)
                 .accessibilityHidden(dictation != nil)
             if let voice, let dictation {
-                DictationBar(dictation: dictation, tapSize: 44, onCancel: voice.input.cancel,
+                DictationBar(dictation: dictation, tapSize: 46, onCancel: voice.input.cancel,
                              onFinish: { voice.finish { words = VoiceInput.append($0, to: words) } },
                              onSend: { voice.finish { words = VoiceInput.append($0, to: words); send() } })
                 .frame(minHeight: 44)
