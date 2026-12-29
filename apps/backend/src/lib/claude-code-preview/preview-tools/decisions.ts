@@ -154,7 +154,7 @@ function requestHandler(
       ctx.localTools === true ? args : ctx.secretCard === true ? phone : withoutSecretCard(phone)
     const target = cardProblem(args)
 
-    if (target) return toolError(target) // Below: Full Access has no approval button.
+    if (target) return toolError(target)
     if (args.category === 'approval' && (await getSessionBypass(ctx.sessionId, requestOwner(ctx))))
       return toolResult({
         status: 'approval_not_needed',
