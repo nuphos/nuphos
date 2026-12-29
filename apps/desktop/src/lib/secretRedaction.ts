@@ -6,7 +6,8 @@
 // Under-redacting is a privacy bug, so the patterns are exercised directly in
 // reportRedaction.test.ts and through both capture paths in the analytics tests.
 
-import { withoutTerminalCodes } from './withoutTerminalCodes.ts'
+import { scanQuoted, unquotedEnd } from './secretValueEnd.ts'
+import { redactPastCodes } from './withoutTerminalCodes.ts'
 
 // `sonarjs/super-linear-regex` wants every quantifier bounded, so the email
 // pattern spells out the protocol maxima rather than convenience numbers — a
@@ -17,13 +18,14 @@ import { withoutTerminalCodes } from './withoutTerminalCodes.ts'
 //   - label count: a 253-octet name built from 1-octet labels holds at most
 //     127 of them, so 1 leading label + up to 127 more covers every legal name.
 const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){1,127}/gi
-// In stack frames `name@1.2.3` is a package path (pnpm keeps a version in every path), so
-// there an address must end in an alphabetic top-level domain, as every real one does.
+// In stack frames `name@1.2.3` is a package path (pnpm keeps a version in every
+// path), so there an address must end in an alphabetic top-level domain, as
+// every real one does.
 const EMAIL_IN_FRAME =
   /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,126}\.[A-Z]{2,63}\b/gi
 
-// Encoded `\n`, `\r` and `\t` end in a letter that hides where a word starts.
-const AFTER_ESCAPE = String.raw`(?<=\\[nrt])`
+// Encoded `\n`, `\r`, `\t` and color codes end in a letter that hides where a word starts.
+const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
 const atStart = (rule: RegExp) =>
   new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
 
@@ -52,46 +54,10 @@ const SECRET_FIELDS = new Set([
   'token',
 ])
 
-// Where the value that `opening` starts at `start` ends: after its closing quote,
-// or else at the end of the line.
-function scanQuoted(value: string, start: number, opening: string) {
-  const quote = opening.at(-1)
-  const depth = opening.length - 1
-  let backslashes = 0
-  let end = start + opening.length
-
-  while (end < value.length && value[end] !== '\n' && value[end] !== '\r') {
-    const character = value[end]
-
-    end += 1
-    // The closing quote has as many backslashes as the opening one, after
-    // any literal backslashes that end the value.
-    if (character === quote && backslashes % (2 * (depth + 1)) === depth) {
-      return { end, closed: true }
-    }
-    // With fewer backslashes than the opening one, the quote ends the string
-    // around the value, so the value was cut off before it.
-    if (character === quote && backslashes < depth) {
-      return { end: end - 1 - backslashes, closed: false }
-    }
-    backslashes = character === '\\' ? backslashes + 1 : 0
-  }
-
-  return { end, closed: false }
-}
-
-function unquotedEnd(value: string, start: number) {
-  let end = start
-
-  while (end < value.length && !/[\s"',;&}\]]/.test(value[end])) end += 1
-
-  return end
-}
-
-// In `\ntoken=` the `n` reads as part of the field's name.
+// In `\ntoken=` the `n`, or in `[mtoken=` the `m`, reads as part of the field's name.
 function isSecretField(field: string, before: string | undefined) {
   const name = field.toLowerCase().replaceAll('-', '_')
-  const escaped = /^\\[nrt]/.test(`${before}${name}`)
+  const escaped = /^(\\[nrt]|[[;]m)/.test(`${before}${name}`)
 
   return SECRET_FIELDS.has(name) || (escaped && SECRET_FIELDS.has(name.slice(1)))
 }
@@ -139,7 +105,7 @@ export type RedactSecretsOptions = {
 
 /** Text with likely secrets replaced by placeholders. Never truncates. */
 export function redactSecrets(value: string, options: RedactSecretsOptions = {}): string {
-  const specificallyRedacted = withoutTerminalCodes(value)
+  const specificallyRedacted = value
     .replace(PRIVATE_KEY, '[redacted_private_key]')
     .replace(CONNECTION_CREDENTIALS, '$1[redacted_credentials]@')
     .replace(atStart(/Authorization\s*[:=]\s*[^\r\n,;]{1,4096}/gi), 'Authorization: [redacted]')
@@ -188,7 +154,8 @@ const HOME_PATH = new RegExp(
   String.raw`(?:(?<![\p{L}\p{N}_.:/-])|${AFTER_ESCAPE})(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})${USER_NAME}[/\\][^\s"']{0,512}`,
   'giu',
 )
-const UNIX_PATH = /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
+const UNIX_PATH =
+  /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]|\[[\d;]{0,16}m))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
 const FILE_URL = new RegExp(
   String.raw`(?:\b|${AFTER_ESCAPE})file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/${USER_NAME}(?=\/))?[^\s"'<>]{0,1024}`,
   'giu',
@@ -211,7 +178,8 @@ export function redactIdentifiers(value: string): string {
 
 // A message is free text that can name the user's resources. Stack frames are
 // not treated this way: their paths are what locates the failure in the code.
-const redactMessage = (value: string) => redactIdentifiers(redactSecrets(value))
+export const redactMessage = (value: string) =>
+  redactPastCodes(value, (text) => redactIdentifiers(redactSecrets(text)))
 
 const MAX_CAUSE_DEPTH = 5
 const STACK_FRAME = /^\s+at /
