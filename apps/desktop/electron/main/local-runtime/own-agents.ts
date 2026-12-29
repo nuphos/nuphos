@@ -7,6 +7,7 @@ import path from 'node:path'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
+import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
@@ -67,6 +68,13 @@ export function writeOwnAgents(
   writeFileSync(`${file}.tmp`, JSON.stringify(inventory), { mode: 0o600 })
   renameSync(`${file}.tmp`, file)
 }
+
+/** The entry named after Nuphos's own home, where Claude Code before 2.1.144 signs in. Never the
+ *  computer's default one. */
+const deleteOwnKeychainEntry = (provider: LocalAgentProvider, home: string) =>
+  provider === 'claude-code'
+    ? deleteClaudeKeychainEntry({ CLAUDE_SECURESTORAGE_CONFIG_DIR: home })
+    : undefined
 
 /** openab keeps a session map from an agent's first session on: the agent was used. */
 export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
@@ -216,6 +224,7 @@ export class OwnAgents {
       if (provider === 'claude-code') writeVaultRef(dir, null)
       if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
       deleteOwnerLogin(this.deps, provider, env)
+      await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
     })
     // Read the computer's own CLI again, so the app can offer its sign-in.
     await this.host.refresh(false, [provider])
@@ -227,9 +236,10 @@ export class OwnAgents {
     const home =
       prepareHomeFor(this.deps, provider, userId, env) ??
       userDir(this.deps.dataDir(), userId, agentHomeName(provider))
-    const left = await this.host.whileStopped(provider, () => {
+    const left = await this.host.whileStopped(provider, async () => {
       deleteAgentCredentials(provider, home)
       deleteOwnerLogin(this.deps, provider, env)
+      await deleteOwnKeychainEntry(provider, home)
 
       return credentialsLeft(provider, home, this.deps)
     })
