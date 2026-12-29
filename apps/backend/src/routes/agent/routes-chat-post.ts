@@ -24,6 +24,7 @@ import { streamAgentRunResponse } from './run-stream'
 import { admitRuntimeChat } from './runtime-chat-admission'
 import { queueForOfflineComputer } from './session-queue-offline'
 import { isQueued, queuedReply, queueForSignIn } from './session-queue-sign-in'
+import { isAnsweredResend } from './session-queue-resend'
 import { admitQueueableChat, queuedChatContext, queuedChatReply } from './session-queue-turn'
 import { readTeamIdCandidate, resolveVerifiedTeamId, sanitizeKubeContextHeader } from './team-scope'
 import { getFirstUserMessage } from './transcript'
@@ -174,6 +175,13 @@ agent.post('/chat', async (c) => {
     }
 
     try {
+      // Taken, as the queue takes a stored message: nothing starts again.
+      if (await isAnsweredResend(resumeParams)) {
+        releaseAgentRunClaim?.()
+        counted()
+
+        return queuedChatReply(body, { status: 'queued', streamId })
+      }
       const slackPlan =
         slackThread || conversationForResume
           ? await buildSlackBoundTurnPlan({

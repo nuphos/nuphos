@@ -46,11 +46,7 @@ struct ChatComposerBar<Controls: View>: View {
     /// Counts sends; each one taps the phone once.
     @State private var sends = 0
     @State private var photoItems: [PhotosPickerItem] = []
-    @State private var dictation: VoiceDictation?
-    @State private var transcription: Task<Void, Never>?
-    @State private var dictationError: String?
-    /// The team has no subscription for voice input.
-    @State private var needsSubscription = false
+    @State private var voice = VoiceInput()
     /// The `@Title`s picked into the draft, and the links they are sent as.
     @State private var mentionLinks: [String: URL] = [:]
     /// The field's height, animated toward the hidden text's.
@@ -188,7 +184,7 @@ struct ChatComposerBar<Controls: View>: View {
         .task(id: "\(mentions?.teamId ?? "")|\(focused)") {
             if focused || mentions?.sessions == nil { await mentions?.refresh() }
         }
-        .onDisappear(perform: cancelDictation)
+        .onDisappear(perform: voice.cancel)
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
         .onChange(of: focused) { _, focused in if focused { ownsKeyboard = true } }
         #if canImport(UIKit)
@@ -347,12 +343,7 @@ struct ChatComposerBar<Controls: View>: View {
             editRequest.wrappedValue = nil
             focused = true
         }
-        .alert("Voice input failed", isPresented: Binding(get: { dictationError != nil }, set: { if !$0 { dictationError = nil } })) {
-            Button("OK", role: .cancel) { dictationError = nil }
-        } message: {
-            Text(dictationError ?? "")
-        }
-        .subscriptionPaywall(isPresented: $needsSubscription, teamId: voiceTeamId ?? "")
+        .voiceInputFailures(voice, teamId: voiceTeamId)
     }
 
     // MARK: Mentions
@@ -416,133 +407,31 @@ struct ChatComposerBar<Controls: View>: View {
 
     // MARK: Voice input
 
-    /// iOS only: the macOS build has no microphone entitlement.
+    private var dictation: VoiceDictation? { voice.dictation }
+
     @ViewBuilder private var micButton: some View {
-        #if os(iOS)
         if voiceTeamId != nil {
-            Button(action: startDictation) {
-                LucideIcon("mic")
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.body)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverEffect()
-            .disabled(preparingSubmission)
-            .accessibilityLabel("Voice input")
+            VoiceInputButton(action: startDictation).disabled(preparingSubmission)
         }
-        #endif
     }
 
-    /// ✕ discards the take; ■ transcribes it into the input; ↑ transcribes
-    /// it and sends.
     private func dictationBar(_ dictation: VoiceDictation) -> some View {
-        HStack(spacing: 10) {
-            Button(action: cancelDictation) {
-                LucideIcon("x")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.heading)
-                    .background(Theme.muted.opacity(0.25), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Cancel voice input")
-
-            if dictation.phase == .recording {
-                DictationWaveform(levels: dictation.levels)
-                Text(dictation.startedAt, style: .timer)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize()
-            } else {
-                // Starting (the access check and the microphone prompt) or transcribing.
-                ProgressView().controlSize(.small)
-                if dictation.phase == .transcribing {
-                    Text("Transcribing…")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.muted)
-                }
-                Spacer(minLength: 0)
-            }
-
-            Button { finishDictation(thenSend: false) } label: {
-                LucideIcon("square")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.heading)
-                    .background(Theme.muted.opacity(0.25), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(dictation.phase != .recording)
-            .accessibilityLabel("Finish voice input")
-
-            Button { finishDictation(thenSend: true) } label: {
-                LucideIcon("arrow-up")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.chatCanvas)
-                    .background(Theme.heading, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(dictation.phase != .recording || !canSend)
-            .accessibilityLabel("Send voice input")
-        }
-        .padding(.vertical, expanded ? 0 : 4)
+        DictationBar(dictation: dictation, canSend: canSend, onCancel: voice.cancel,
+                     onFinish: { finishDictation(thenSend: false) }, onSend: { finishDictation(thenSend: true) })
+            .padding(.vertical, expanded ? 0 : 4)
     }
 
     private func startDictation() {
-        guard dictation == nil, let token = auth.token, let teamId = voiceTeamId else { return }
+        guard dictation == nil, auth.token != nil else { return }
         focused = false
-        // The microphone takes the audio session; a reply read aloud stops first.
-        ReadAloud.shared.stop()
-        let take = VoiceDictation()
-        dictation = take
-        Task {
-            do {
-                // Before the microphone: a team that can't send a take never records one.
-                try await Whisper.checkAccess(token: token, teamId: teamId)
-                guard dictation === take else { return }
-                try await take.start()
-                // Cancelled while the permission prompt was up.
-                if dictation !== take { take.cancel() }
-            } catch {
-                take.cancel()
-                if dictation === take { dictation = nil }
-                show(error)
-            }
-        }
-    }
-
-    private func show(_ error: Error) {
-        if (error as? Whisper.Failure)?.needsSubscription == true {
-            needsSubscription = true
-        } else {
-            dictationError = error.localizedDescription
-        }
+        voice.start(token: auth.token, teamId: voiceTeamId)
     }
 
     private func finishDictation(thenSend: Bool) {
-        guard let take = dictation, let token = auth.token, let teamId = voiceTeamId else { return }
-        transcription = Task {
-            do {
-                let words = try await take.finish(token: token, teamId: teamId)
-                if !Task.isCancelled, !words.isEmpty {
-                    text = text.isEmpty || text.last?.isWhitespace == true ? text + words : text + " " + words
-                    if thenSend { send() }
-                }
-            } catch {
-                if !Task.isCancelled { show(error) }
-            }
-            if dictation === take { dictation = nil }
+        voice.finish(token: auth.token, teamId: voiceTeamId) { words in
+            text = VoiceInput.append(words, to: text)
+            if thenSend { send() }
         }
-    }
-
-    private func cancelDictation() {
-        transcription?.cancel()
-        transcription = nil
-        dictation?.cancel()
-        dictation = nil
     }
 
     private var attachmentStrip: some View {
@@ -739,31 +628,6 @@ extension ChatComposerBar where Controls == EmptyView {
     /// A composer with no control row.
     init(text: Binding<String>, isStreaming: Bool = false, canSteer: Bool = false, onSend: @escaping (ComposerSubmission) -> Void, onStop: (() -> Void)? = nil) {
         self.init(text: text, isStreaming: isStreaming, canSteer: canSteer, onSend: onSend, onStop: onStop, controls: { EmptyView() })
-    }
-}
-
-/// The live microphone level, newest at the trailing edge; the part not yet
-/// recorded is a dotted baseline.
-private struct DictationWaveform: View {
-    let levels: [CGFloat]
-
-    var body: some View {
-        Canvas { context, size in
-            let step: CGFloat = 4, bar: CGFloat = 2
-            let count = Int(size.width / step)
-            let recorded = levels.suffix(count)
-            let blank = count - recorded.count
-            for index in 0..<count {
-                let level = index < blank ? 0 : recorded[recorded.startIndex + index - blank]
-                let height = max(bar, level * size.height)
-                let rect = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2, width: bar, height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: bar / 2),
-                             with: .color(index < blank ? Theme.muted.opacity(0.5) : Theme.heading))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 24)
-        .accessibilityHidden(true)
     }
 }
 

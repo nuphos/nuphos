@@ -25,6 +25,7 @@ import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { existingAgent } from './device-agent-host'
 import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
@@ -82,7 +83,7 @@ export function createDeviceAgentRoutes(
     settle: settleIfConnected,
   },
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   const authorized = async (
     c: Context<{ Variables: AuthVariables }>,
@@ -128,7 +129,7 @@ export function createDeviceAgentRoutes(
     }
   }
 
-  routes.post('/devices/:deviceId/agents', zv('json', createSchema), async (c) => {
+  routes.handle('agent.devices.agents.create', zv('json', createSchema), async (c) => {
     const body = c.req.valid('json')
     const host = await hostDevice(c, 'use', body.teamId)
     const { target, device } = host
@@ -176,7 +177,7 @@ export function createDeviceAgentRoutes(
 
   // Names live in the device's agent registry, so this works with the computer offline.
   // `:agent` is an added agent's instance id, or the provider for the computer's own.
-  routes.patch('/devices/:deviceId/agents/:agent', zv('json', renameSchema), async (c) => {
+  routes.handle('agent.devices.agents.update', zv('json', renameSchema), async (c) => {
     const { teamId, label } = c.req.valid('json')
     const { device, deviceId } = await authorized(c, 'use', teamId)
 
@@ -217,7 +218,7 @@ export function createDeviceAgentRoutes(
   }
 
   // `:agent` as for rename.
-  routes.delete('/devices/:deviceId/agents/:agent', async (c) => {
+  routes.handle('agent.devices.agents.delete', async (c) => {
     const id = c.req.param('agent')
     const provider = z.enum(LOCAL_AGENT_PROVIDERS).safeParse(id)
     const agent: RemovableAgent | undefined = z.string().uuid().safeParse(id).success

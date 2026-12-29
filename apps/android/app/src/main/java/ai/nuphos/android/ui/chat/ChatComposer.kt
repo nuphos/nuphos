@@ -126,10 +126,12 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
@@ -145,7 +147,9 @@ import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
+import ai.nuphos.android.model.PersonMention
 import ai.nuphos.android.ui.components.AgentAvatar
+import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.agent.ComposerSettingsChip
@@ -304,6 +308,8 @@ fun ChatComposer(
     var dismissedAt by remember(draft, mentions?.teamId) { mutableIntStateOf(-1) }
     // The `@Title`s picked into the draft, and the links they are sent as.
     val mentionLinks = remember(draft, mentions?.teamId) { mutableStateMapOf<String, String>() }
+    // The people picked into the draft, in the order they were.
+    val pickedPeople = remember(draft, mentions?.teamId) { mutableStateListOf<PersonMention>() }
     val mentionQuery = if (effectiveDraftingEnabled && focused && mentions != null) SessionMention.query(fieldValue) else null
     val activeMention = mentionQuery?.takeUnless { text.lastIndexOf('@') == dismissedAt }
     // What `@` offers is listed whenever the composer is focused, so every
@@ -317,9 +323,26 @@ fun ChatComposer(
             throw e
         } catch (_: Exception) {
             // A failed refresh keeps what was listed.
+            listedSessions = listedSessions ?: emptyList()
         }
     }
-    val mentionRows = if (activeMention == null || mentions == null) emptyList()
+    // On its own: a chat whose people cannot be read still offers its Bots.
+    var listedPeople by remember(mentions) { mutableStateOf<List<ai.nuphos.android.model.TeamMember>?>(null) }
+    LaunchedEffect(mentions, focused) {
+        val source = mentions?.takeIf { focused } ?: return@LaunchedEffect
+        try {
+            listedPeople = source.people()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A failed refresh keeps who was listed.
+            listedPeople = listedPeople ?: emptyList()
+        }
+    }
+    // As on desktop, people and Bots show together once both are read, so no row moves under a finger.
+    val mentionsListed = listedPeople != null && listedSessions != null
+    val mentionPeople = if (activeMention == null || !mentionsListed) emptyList() else SessionMention.people(listedPeople.orEmpty(), activeMention)
+    val mentionRows = if (activeMention == null || mentions == null || !mentionsListed) emptyList()
     else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
     var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
     var devicePickFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
@@ -468,6 +491,7 @@ fun ChatComposer(
         // A draft that could not be saved keeps the message where it is.
         if (fieldState.text.toString() != merged) return@LaunchedEffect
         attachments.addAll(0, rejected.attachments)
+        pickedPeople.addAll(0, rejected.mentions)
         onRejectedRestored()
     }
 
@@ -624,7 +648,8 @@ fun ChatComposer(
                 if (!(if (request == null) latestSendAllowed else latestDraftingEnabled) || latestSendKey != key || incomingShares.state.value != null ||
                     (key != null && (!incomingShares.isBound(key.accountId) || store.selectedTeam?.id != key.teamId)) ||
                     fieldState.text.toString() != submittedText || attachments.map { it.id } != submittedFiles.map { it.id }) return@launch
-                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles)
+                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks, pickedPeople).trim(), submittedFiles,
+                    SessionMention.mentioned(submittedText, pickedPeople, mentionLinks))
                 accepted = request?.send?.invoke(submission) ?: latestOnSend(submission)
                 if (accepted) {
                     if (key != null) incomingShares.sent(key, submittedFiles) else incomingShares.handoff(submittedFiles)
@@ -638,6 +663,7 @@ fun ChatComposer(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
+                    pickedPeople.clear()
                     // The sent message took the `/`, even when the draft sync already emptied the field.
                     slashDismissedAt = -1
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
@@ -869,12 +895,23 @@ fun ChatComposer(
                 }
             }
 
-            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, matching computers then Bots and Tasks.
+            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, a chat's people, matching computers, then Bots and Tasks.
             val showMentions = !taskComposer || !voice.active
             val mentionComputers = if (showMentions && activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
                 DeviceMention.results(deviceRows, activeMention, resolvedSelection).take(3) else emptyList()
-            if (showMentions && activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
+            if (showMentions && activeMention != null && mentions != null && (mentionPeople.isNotEmpty() || mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-mentions")) {
+                    mentionPeople.forEach { person ->
+                        val called = SessionMention.personName(person)
+                        // The email tells two people with one name apart.
+                        MentionRow(called, detail = person.email.takeIf { it != called }, longDetail = true, onClick = {
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                mentionLinks.remove("@$called")
+                                pickedPeople += PersonMention(person.id, called)
+                                updateText(SessionMention.insert(text, "@$called"))
+                            }
+                        }) { Box(Modifier.clearAndSetSemantics {}) { NuphosAvatar(person.asUser(), 20.dp) } }
+                    }
                     mentionComputers.forEach { device ->
                         // Two computers with one name keep the short id that tells them apart; an offline one stays
                         // listed but cannot be picked, as before.
@@ -894,8 +931,9 @@ fun ChatComposer(
                             // Recheck the current draft; never insert a result from a replaced query.
                             if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
                                 val name = "@" + row.displayTitle
-                                val link = SessionMention.pickedLink(mentions, row.sessionId)
-                                if (link == null) mentionLinks.remove(name) else mentionLinks[name] = link
+                                // A chat's own agent is sent as its name, kept here so `@Ann Lee` is not read as a person called Ann.
+                                mentionLinks[name] = SessionMention.pickedLink(mentions, row.sessionId) ?: name
+                                pickedPeople.removeAll { "@" + it.name == name }
                                 updateText(SessionMention.insert(text, name))
                             }
                         }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }
@@ -1135,9 +1173,10 @@ fun ChatComposer(
 internal fun composerReturnSends(key: Key, shift: Boolean, hardware: Boolean, composing: Boolean): Boolean =
     (key == Key.Enter || key == Key.NumPadEnter) && hardware && !shift && !composing
 
-/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in. */
+/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in.
+ *  A [longDetail], such as an email, takes all the width the title leaves; the title then stops at half, so both can be read. */
 @Composable
-private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, icon: @Composable () -> Unit) {
+private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, longDetail: Boolean = false, icon: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1145,9 +1184,14 @@ private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = tr
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
-        Text(title, Modifier.weight(1f, fill = false), style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+        val titleWidth = if (longDetail && detail != null) Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth / 2))
+            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+        } else Modifier.weight(1f, fill = false)
+        Text(title, titleWidth, style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        detail?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1) }
+        detail?.let { Text(it, if (longDetail) Modifier.weight(1f, fill = false) else Modifier, style = IosText.footnote,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

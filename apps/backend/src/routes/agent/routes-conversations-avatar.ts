@@ -79,11 +79,11 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
     throw new AppError(400, 'invalid_request', 'Instructions must be at most 8000 characters')
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions } = body.data
+  const saved = await updateBotSelf(sessionId, userId, teamId, { instructions })
 
-  if (!(await updateBotSelf(sessionId, userId, teamId, { instructions })))
-    throw new AppError(404, 'not_found', 'Bot not found')
+  if (!saved) throw new AppError(404, 'not_found', 'Bot not found')
 
-  return c.json({ instructions })
+  return c.json({ instructions: saved.instructions })
 })
 
 const personaBody = z

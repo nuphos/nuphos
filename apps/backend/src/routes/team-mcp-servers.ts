@@ -3,6 +3,8 @@ import { ObjectId } from 'mongodb'
 
 import { urlForReader } from '@/lib/byos/redact-url'
 import { AppError } from '@/lib/errors'
+import { checkMcpServerConnection } from '@/lib/mcp/connection-check'
+import { canUseStaticHeaders } from '@/lib/mcp/server-headers'
 import { mcpServerAuthType, ownMcpServerName, teamMcpServers } from '@/lib/mcp/team-servers'
 import { parseObjectId } from '@/lib/objectid'
 import {
@@ -250,6 +252,19 @@ teamMcpServersRoutes.patch(
     })
   },
 )
+
+// Tries the saved static headers against the server. OAuth servers are checked by signing in.
+teamMcpServersRoutes.post('/:id/test', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  const server = await findServer(c.get('teamId'), c.req.param('id'))
+
+  if (mcpServerAuthType(server) === 'oauth') {
+    throw new AppError(400, 'mcp_server_uses_sign_in', 'Sign in to check this MCP server.')
+  }
+
+  const allowed = await canUseStaticHeaders(c.get('teamId'), [c.get('userId')])
+
+  return c.json(await checkMcpServerConnection(server, allowed))
+})
 
 teamMcpServersRoutes.delete('/:id', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const server = await findServer(c.get('teamId'), c.req.param('id'))

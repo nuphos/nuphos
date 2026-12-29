@@ -30,7 +30,6 @@ import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
 import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
-import { flushTraceWrites, setupTraceIndexes } from '@/lib/agent/trace-store/store'
 import { initTriggerScheduler } from '@/lib/agent/trigger-scheduler'
 import { quiesceAgentWorkers, closeAgentWorkerQueues } from '@/lib/agent/worker-shutdown'
 import { validateAwsOidcConfig } from '@/lib/byos/aws-oidc'
@@ -78,9 +77,6 @@ watchDevLauncher(config.devLauncherPid, () => {
 validateAwsOidcConfig()
 
 await Promise.all([connectDb(), initInternalTokens()])
-await setupTraceIndexes().catch((error: unknown) => {
-  logError('agent.trace.indexes_failed', error)
-})
 logEvent('info', 'backend.mongodb.connected')
 // Memory provider registry boot gate: a malformed provider bundle or a
 // MEMORY_PROVIDER default naming an unregistered/external provider fails the
@@ -269,16 +265,11 @@ async function shutdown(sig: string) {
   )
 
   // 5. Flush busy-guard releases before Redis closes; the owner-lease sweep covers later ones.
-  await Promise.allSettled([
-    flushGuardWrites(shutdownBudget.guardFlushMs).catch((err: unknown) => {
-      logError('backend.shutdown.guard_flush_failed', err, {
-        flush_deadline_ms: shutdownBudget.guardFlushMs,
-      })
-    }),
-    flushTraceWrites(shutdownBudget.guardFlushMs).catch((error: unknown) => {
-      logError('backend.shutdown.trace_flush_failed', error)
-    }),
-  ])
+  await flushGuardWrites(shutdownBudget.guardFlushMs).catch((err: unknown) => {
+    logError('backend.shutdown.guard_flush_failed', err, {
+      flush_deadline_ms: shutdownBudget.guardFlushMs,
+    })
+  })
   await closeAgentWorkerQueues()
 
   // 6. Flush exporters while storage is open, so work detached by server.stop(true) still succeeds.
