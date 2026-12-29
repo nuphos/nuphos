@@ -1,11 +1,7 @@
 import { SEALED_TEXT } from '@/lib/identity/encryption'
 
 import { redactTokenShapesSync } from './scan'
-
-// An AWS secret has no shape of its own, so its field is read together with its name.
-const AWS_SECRET_FIELD =
-  /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
-const nameBefore = (field = '') => (AWS_SECRET_FIELD.test(field) ? `${field}=` : '')
+import { nameBefore, redactFieldSync } from './scan-sync'
 
 /**
  * `value` with every string in it, property names included, replaced by `change` of it and of the
@@ -49,8 +45,7 @@ export function redactTokenShapesIn<T extends object>(value: T, sealed = false):
 
   return mapStrings(value, (inner, field) => {
     if (sealed && SEALED_TEXT.test(inner)) return inner
-    const name = nameBefore(field)
 
-    return redactTokenShapesSync(name + inner).slice(name.length)
+    return redactFieldSync(inner, field)
   }) as T
 }

@@ -103,18 +103,30 @@ function only(value: unknown, ...names: string[]): Fields {
   return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
 }
 
+const NAMES = new Set(['title', 'name', 'toolName'])
+
+/** `fields` with any key in what names the tool redacted. */
+const namesClean = (fields: Fields): Fields =>
+  Object.fromEntries(
+    Object.entries(fields).map(([key, one]) => [
+      key,
+      NAMES.has(key) && typeof one === 'string' ? redacted(one) : one,
+    ]),
+  )
+
 /** A tool call, or an approval's: its texts sealed, titled as above, what no reader needs left out. */
 function call(value: unknown, seal: Seal): Fields {
   const { content, rawInput, rawOutput, _meta } = record(value) ?? {}
   const claudeCode = record(_meta)?.claudeCode
+  const ran = namesClean(only(claudeCode, 'toolName', 'parentToolUseId', 'subagent'))
   const named = {
-    ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
+    ...namesClean(only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status')),
     ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }),
   }
 
   return {
     // The title is read against the sealed input, so it only keeps a name that stays there too.
-    ...titled(named, record(claudeCode)?.toolName),
+    ...titled(named, ran.toolName),
     ...(Array.isArray(content) && {
       // A terminal block only names its terminal.
       content: content.map((block: unknown) =>
@@ -122,9 +134,7 @@ function call(value: unknown, seal: Seal): Fields {
       ),
     }),
     ...(rawOutput !== undefined && { rawOutput: answered(rawOutput, seal) }),
-    ...(claudeCode !== undefined && {
-      _meta: { claudeCode: only(claudeCode, 'toolName', 'parentToolUseId', 'subagent') },
-    }),
+    ...(claudeCode !== undefined && { _meta: { claudeCode: ran } }),
   }
 }
 
@@ -140,9 +150,10 @@ function endOf(output: string, terminals: number) {
 }
 
 function tool(value: unknown, seal: Seal, terminals: number) {
-  const fields = record(titled(value))
+  const known = record(value)
 
-  if (!fields) return value
+  if (!known) return value
+  const fields = titled(namesClean(known))
   const { description: _description, terminal, ...rest } = fields
   const { command: _command, output, ...shell } = record(terminal) ?? {}
   const end = typeof output === 'string' && output !== '' ? endOf(redacted(output), terminals) : ''

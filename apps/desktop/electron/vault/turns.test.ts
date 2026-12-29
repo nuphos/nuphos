@@ -398,6 +398,38 @@ test('a title that only names the tool stays, and any other goes by its kind or 
   )
 })
 
+test('provider keys are redacted from the names of a tool itself', async () => {
+  const { out, reply, ask } = setup()
+  const [name, shown] = [`mcp__a__${GITHUB}`, 'mcp__a__[REDACTED:github-token]']
+  const calls = [
+    { title: name, name, kind: 'other' },
+    { title: name, _meta: { claudeCode: { toolName: name } } },
+    // This title goes by the name.
+    { title: 'Tail the launch plan', name, kind: 'other' },
+  ]
+  const tools = [{ id: 't', title: name, name, kind: 'other' }]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply(session({ sessionUpdate: 'tool_call', ...toolCall }))
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  reply(session({ sessionUpdate: 'runtime_state', snapshot: { tools } }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(GITHUB))
+  const state = (out.pop() as any).params.update.snapshot
+  const sent = (out as any[]).map(({ params }) => params.update ?? params.toolCall)
+
+  assert.deepEqual(
+    sent.map(({ title }) => title),
+    Array(6).fill(shown),
+  )
+  assert.equal(sent[0].name, shown)
+  assert.equal(sent[2]._meta.claudeCode.toolName, shown)
+  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
+})
+
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
   const { out, reply, ask, socket } = setup()
   const state = {
@@ -733,6 +765,26 @@ test('provider keys are redacted from the names of a tool’s fields too', async
   assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
   assert.equal(open(answer.rawOutput[shown]), 'on')
   assert.equal(open(answer.content[0].content[shown]), 'on')
+})
+
+test('an AWS secret is redacted by the name of the field that holds it, or its list', async () => {
+  const { out, reply, ask } = setup()
+  const held = (secret: string, id: string) => ({
+    SecretAccessKey: secret,
+    aws_session_token: [secret, [secret]],
+    title: [id],
+    id,
+  })
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+  const shown = held('[REDACTED:aws-secret]', AWS_SECRET)
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: held(AWS_SECRET, AWS_SECRET) }))
+  reply(session({ ...call, rawOutput: { Credentials: held(AWS_SECRET, AWS_SECRET) } }))
+  const [asked, answer] = out.map((frame) => update(frame) as any)
+
+  assert.deepEqual(reopen(asked.rawInput), shown)
+  assert.deepEqual(reopen(answer.rawOutput), { Credentials: shown })
 })
 
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {

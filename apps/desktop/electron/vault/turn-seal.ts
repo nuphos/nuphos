@@ -2,15 +2,21 @@
 // it answered keep their shape, so the server and the apps find their way in them, and every
 // text in them leaves as an envelope.
 
-import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
+import {
+  redactFieldSync,
+  redactTokenShapesSync as redacted,
+} from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { openField, sealField } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
 export type Fields = Record<string, unknown>
-/** Seals one text of a tool's answer; `key` is the field that holds it. */
-export type Seal = (text: string, key: string) => string
+/**
+ * Seals one text of a tool's answer; `key` is the field that holds it, and `name` the one it is
+ * redacted as: for an item of a list, the field that holds the list.
+ */
+export type Seal = (text: string, key: string, name?: string) => string
 type Turn = { teamId: string; conversationId: string; key: Buffer; version: number }
 
 /**
@@ -29,8 +35,8 @@ export const at = (
 /** What a turn's tool texts are sealed with, any key in them redacted first. */
 export const sealer =
   (turn: Turn): Seal =>
-  (text, field) =>
-    sealField(turn.key, turn.version, at(turn, field), redacted(text))
+  (text, field, name = field) =>
+    sealField(turn.key, turn.version, at(turn, field), redactFieldSync(text, name))
 
 /** Opened as what `sealer` seals for `bound`'s conversation: its text, or a field named `title`. */
 export function openOne(
@@ -68,15 +74,14 @@ const NAME = /^(ai\.nuphos\/)?[\w$-]{1,64}$/
  * What a tool answered with every text in it sealed; its shape, numbers and flags stay, and so
  * do its fields' names, any key in them redacted.
  */
-export function answered(value: unknown, seal: Seal, key = ''): unknown {
+export function answered(value: unknown, seal: Seal, key = '', name = key): unknown {
   if (typeof value === 'string')
-    return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
-  if (Array.isArray(value)) return value.map((item) => answered(item, seal))
+    return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key, name)
+  if (Array.isArray(value)) return value.map((item) => answered(item, seal, '', name))
   const fields = record(value)
 
   if (!fields) return value
-  if (!Object.keys(fields).every((name) => NAME.test(name)))
-    return seal(JSON.stringify(fields), key)
+  if (!Object.keys(fields).every((one) => NAME.test(one))) return seal(JSON.stringify(fields), key)
 
   return Object.fromEntries(
     Object.entries(fields).map(([k, one]) => [redacted(k), answered(one, seal, k)]),
