@@ -7,8 +7,9 @@ const STARTS = [
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.', // base64url of the fixed HS256 JWT header
   'nuphos-runtime-skills-v1.',
 ]
+// The bound on the rest of a JWT header, far above what the backend signs, keeps a long reply quick.
 const TOKENS = [
-  /eyJhbGciOiJ[IF]UzI1Ni[\w-]*\.[\w-]+\.[\w-]+/g,
+  /eyJhbGciOiJ[IF]UzI1Ni[\w-]{0,200}\.[\w-]+\.[\w-]+/g,
   /nuphos-runtime-skills-v1\.[^\s"'\\]+/g,
 ]
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
