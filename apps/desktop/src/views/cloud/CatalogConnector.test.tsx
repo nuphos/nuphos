@@ -4,8 +4,13 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
+import * as i18n from '../../i18n'
+import { englishText, fillText } from '../../i18n/languages'
+
 import type { ConnectedSummary } from './CatalogConnector'
 import type { IntegrationPlatformRow } from './team-home-bind'
+import type { Messages } from '../../i18n'
+import type { ManagedConnectorView } from '../../types'
 import type { CatalogItem } from '../addIntegrationCatalog'
 import type { ReactNode } from 'react'
 
@@ -13,6 +18,15 @@ import type { ReactNode } from 'react'
 mock.module('../../components/ui/tooltip', () => ({
   Tooltip: ({ content, children }: { content: ReactNode; children: ReactNode }) =>
     createElement('span', null, createElement('i', null, content), children),
+}))
+
+// The app reads its language once at startup; here a test can change it.
+let messages: Messages = {}
+
+mock.module('../../i18n', () => ({
+  ...i18n,
+  t: (text: string, vars?: Record<string, string | number>) =>
+    fillText(messages[text] ?? englishText(text), vars),
 }))
 
 const dom = new Window()
@@ -30,6 +44,7 @@ for (const [key, value] of Object.entries(browser))
 const { createRoot } = await import('react-dom/client')
 const { CatalogConnector } = await import('./CatalogConnector')
 const { summarizeConnection } = await import('./connection-summary')
+const { managedCatalogProps } = await import('../../lib/managedConnectorFormat')
 
 const item = { key: 'sentry', name: 'Sentry', description: 'Errors' } as unknown as CatalogItem
 
@@ -118,4 +133,57 @@ test('several connections name each reason once', () => {
   assert.equal(summary?.text, '3 of 4 connections need attention')
   assert.equal(summary?.reason, 'Reconnect required · API key rejected')
   assert.equal(summarizeConnection(item, rows.slice(1, 2), [])?.reason, undefined)
+})
+
+// The reason and the longer text are separate translations, so only their wording keeps them together.
+test('an included connector at its monthly limit says so once in every language', async () => {
+  const resetsAt = '2027-01-01T00:00:00.000Z'
+  const connectors: ManagedConnectorView[] = [
+    {
+      id: 'monid',
+      name: 'Monid',
+      status: 'exhausted',
+      usage: { period: '2026-12', includedUsd: 5, spentUsd: 5, heldUsd: 0, resetsAt },
+    },
+    {
+      id: 'google-meet',
+      name: 'Google Meet',
+      status: 'exhausted',
+      meetingUsage: { period: '2026-12', usedMinutes: 300, includedMinutes: 300, resetsAt },
+    },
+  ]
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const shown: Record<string, string | undefined> = {}
+  const expected: Record<string, string | undefined> = {}
+
+  try {
+    for (const [code, translated] of Object.entries({ en: {}, ...i18n.MESSAGES }))
+      for (const { id } of connectors) {
+        messages = translated
+        const props = managedCatalogProps(connectors, id, () => undefined)
+
+        assert.ok(props?.connectedSummary?.reason)
+        await act(() =>
+          root.render(
+            createElement(CatalogConnector, {
+              item: { ...item, key: id } as CatalogItem,
+              installed: [],
+              ...props,
+              onAdd: () => undefined,
+              onOpen: () => undefined,
+            }),
+          ),
+        )
+        shown[`${code} ${id}`] = container.querySelector('.sr-only + *')?.textContent
+        expected[`${code} ${id}`] = props.connectedSummary.text
+      }
+    assert.equal(Object.keys(shown).length, 2 * i18n.LOCALES.length)
+    assert.deepEqual(shown, expected)
+  } finally {
+    messages = {}
+    await act(() => root.unmount())
+  }
 })

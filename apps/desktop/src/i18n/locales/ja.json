@@ -2921,7 +2921,7 @@
   "Monitors": "モニター",
   "Month": "月",
   "Monthly": "月額",
-  "Monthly limit reached": "月間上限に到達",
+  "Monthly limit reached": "月間上限に達しました",
   "Monthly limit reached · Resets {date}": "月間上限に達しました · {date} にリセット",
   "Monthly on the 1st at 00:00 UTC (the 1st at {time} your time)": "毎月 1 日 00:00 UTC（現地時間では 1 日 {time}）",
   "Monthly on the 1st at 00:00 UTC (the day before at {time} your time)": "毎月 1 日 00:00 UTC（現地時間では前日 {time}）",
