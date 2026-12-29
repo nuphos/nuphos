@@ -734,6 +734,15 @@ transfer. If the session workspace is the entire home directory, all supported
 images beneath that directory are eligible: use a dedicated workspace for a narrow
 read boundary.
 
+### CodeBuddy sign-in
+
+`codebuddy-login.mjs` first asks which kind of CodeBuddy account to use: WeChat
+(`copilot.tencent.com`) or Google / GitHub (`codebuddy.ai`). These are the `internal` and
+`external` sign-ins of CodeBuddy Code's ACP server; its iOA and enterprise domain sign-ins are not
+offered. When the CLI gives no sign-in page within 60 seconds, or refuses before it has one,
+the sign-in fails with the reason `codebuddy_no_page_internal` or `codebuddy_no_page_external`,
+and the app says to check that the computer can reach that site.
+
 ### Terminal sign-in on a person's computer
 
 On a person's computer, the computer's own Grok Build, DeepSeek Harness, Hermes Agent,
