@@ -612,6 +612,43 @@ test('a link the OS refuses never fails the turn, and Windows gets a junction', 
   }
 })
 
+test("a conversation moved to another runtime gets that runtime's shared directories", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const shared = join('.local', 'share', 'opencode')
+  const prepare = (runtime) => {
+    const env = { HOME: home, NUPHOS_AGENT_HOME: join(home, runtime) }
+    const { XDG_DATA_HOME } = agentEnv(
+      'opencode',
+      { env: { NUPHOS_SESSION_ID: 'conversation' } },
+      env,
+    )
+    return join(XDG_DATA_HOME, 'opencode')
+  }
+  try {
+    const link = prepare('a')
+    fs.writeFileSync(join(home, 'a', shared, 'auth.json'), 'a')
+
+    // While the first runtime is still there, its login must not follow the conversation.
+    assert.equal(prepare('b'), link)
+    assert.equal(await realpath(link), await realpath(join(home, 'b', shared)))
+    assert.equal(fs.readFileSync(join(home, 'a', shared, 'auth.json'), 'utf8'), 'a')
+
+    // Once it is removed, the link leads nowhere and the agent cannot start (EEXIST).
+    await rm(join(home, 'b'), { recursive: true })
+    prepare('c')
+    assert.equal(await realpath(link), await realpath(join(home, 'c', shared)))
+
+    // A directory the conversation made itself is kept.
+    fs.unlinkSync(link)
+    fs.mkdirSync(link)
+    fs.writeFileSync(join(link, 'own'), '')
+    prepare('a')
+    assert.ok(fs.existsSync(join(link, 'own')))
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 // Like DeepSeek Harness: resumes sessions, but has no session/load.
 const RESUMING_AGENT = `
 const rl = require('node:readline').createInterface({ input: process.stdin })
