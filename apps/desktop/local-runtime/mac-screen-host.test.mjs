@@ -427,6 +427,7 @@ test(
         'import AppKit',
         'import CoreMedia',
         'import ScreenCaptureKit',
+        'func leave(_ code: Int32) -> Never { exit(code) }',
         'let parent: pid_t = 1',
         ...source
           .split('\n')
@@ -545,5 +546,96 @@ test(
       '400x300',
       '900x700',
     ])
+  },
+)
+
+/** ScreenCaptureKit's stream, in place of the system's: it captures nothing, and says it failed when told to or stopped. */
+const FAKE_STREAM = `
+struct SCDisplay { let displayID = CGMainDisplayID(), width = 320, height = 200 }
+struct SCContentFilter {
+    init(display: SCDisplay, excludingWindows: [SCWindow]) {}
+    init(desktopIndependentWindow: SCWindow) {}
+}
+protocol SCStreamDelegate: AnyObject { func stream(_ stream: SCStream, didStopWithError error: any Error) }
+nonisolated(unsafe) var streams: [SCStream] = []
+nonisolated(unsafe) var startError: (any Error)?
+nonisolated final class SCStream: @unchecked Sendable {
+    weak var delegate: SCStreamDelegate?
+    init(filter: SCContentFilter, configuration: SCStreamConfiguration, delegate: SCStreamDelegate?) {
+        self.delegate = delegate
+        streams.append(self)
+    }
+    func addStreamOutput(_ output: any SCStreamOutput, type: SCStreamOutputType, sampleHandlerQueue: DispatchQueue?) throws {}
+    func startCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(startError) }
+    func stopCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { fail(); completionHandler(nil) }
+    func updateConfiguration(_ config: SCStreamConfiguration, completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(nil) }
+    func fail(_ code: SCStreamError.Code = .systemStoppedStream) { delegate?.stream(self, didStopWithError: error(code)) }
+}
+func error(_ code: SCStreamError.Code) -> any Error { NSError(domain: SCStreamErrorDomain, code: code.rawValue) }
+`
+
+test(
+  'the screen host closes a connection whose capture failed or was stopped, so its viewer reconnects (#7873)',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+    const program = path.join(dir, 'main.swift')
+
+    writeFileSync(
+      program,
+      [
+        'import AppKit',
+        'import CoreMedia',
+        'import ScreenCaptureKit',
+        'import VideoToolbox',
+        'func fail(_ message: String) -> Never { fatalError(message) }',
+        'func leave(_ code: Int32 = 0) -> Never { print("host exits \\(code)"); exit(0) }',
+        'let parent: pid_t = 1',
+        ...source
+          .split('\n')
+          .filter((line) =>
+            /^(let fittedLock|nonisolated\(unsafe\) var fittedWindows)/u.test(line),
+          ),
+        FAKE_STREAM,
+        source.slice(source.indexOf('// MARK: - Socket'), source.indexOf('// MARK: - Display')),
+        // A viewer past its handshake: what it sends, then whether the host lets go of it within 2 s.
+        'func watch(_ name: String, sending bytes: [UInt8] = [], then act: () -> Void = {}) {',
+        '    var ends: [Int32] = [0, 0]',
+        '    socketpair(AF_UNIX, SOCK_STREAM, 0, &ends)',
+        '    streams = []',
+        '    let host = Viewer(connection: Connection(fd: ends[0]), display: SCDisplay())',
+        '    let finished = DispatchSemaphore(value: 0)',
+        '    Thread.detachNewThread { host.run(); finished.signal() }',
+        '    let hello = Array("RFB 003.008\\n".utf8) + [1, 1] + bytes',
+        '    write(ends[1], hello, hello.count)',
+        '    usleep(500_000)',
+        '    act()',
+        '    print("\\(name): \\(finished.wait(timeout: .now() + 2) == .success ? "closed" : "open") after \\(streams.count)")',
+        '    close(ends[1])',
+        '}',
+        'watch("running")',
+        'watch("stopped") { streams[0].fail() }',
+        // SetDesktopSize for the whole display starts a second stream: what the first one says no longer matters.
+        'watch("replaced", sending: [251, 0, 0, 0, 0, 0, 0, 0]) { streams[0].fail() }',
+        'startError = error(.failedToStart)',
+        'watch("refused")',
+        // Stop Sharing ends the host itself, with the code mac-screen.ts knows it by.
+        'startError = nil',
+        'watch("stopped by the user") { streams[0].fail(.userStopped) }',
+      ].join('\n'),
+    )
+    execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'capture'), program], {
+      stdio: 'inherit',
+    })
+    assert.deepEqual(
+      execFileSync(path.join(dir, 'capture'), { encoding: 'utf8' }).trim().split('\n'),
+      [
+        'running: open after 1',
+        'stopped: closed after 1',
+        'replaced: open after 2',
+        'refused: closed after 1',
+        'host exits 3',
+      ],
+    )
   },
 )

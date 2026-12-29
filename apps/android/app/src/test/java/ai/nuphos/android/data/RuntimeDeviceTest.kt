@@ -18,6 +18,14 @@ class RuntimeDeviceTest {
         assertEquals(RuntimeDevice.Box(null), device("""{"deviceId":"box","online":false,"box":{}}""").box)
         assertNull(device("""{"deviceId":"mac","online":false}""").box)
     }
+    @Test fun deletionFollowsTheBackendAndFallsBackToTheOwner() {
+        fun canDelete(fields: String) = decodeRuntimeDevices(Http.json.parseToJsonElement("""{"devices":[{"deviceId":"box","online":false,"box":{},$fields}]}""").jsonObject).single().canDelete
+        assertTrue(canDelete(""""access":"use","canDelete":true"""))
+        assertFalse(canDelete(""""access":"manage","canDelete":false"""))
+        // A backend from before canDelete lets its owner.
+        assertTrue(canDelete(""""access":"owner""""))
+        assertFalse(canDelete(""""access":"use""""))
+    }
     @Test fun duplicateDeviceIdentityIsRejected() {
         val item = """{"deviceId":"same","online":false}"""
         assertThrows(Exception::class.java) { decodeRuntimeDevices(Http.json.parseToJsonElement("""{"devices":[$item,$item]}""").jsonObject) }

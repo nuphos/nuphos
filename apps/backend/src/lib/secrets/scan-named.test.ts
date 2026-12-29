@@ -65,3 +65,13 @@ test('in an encrypted team, ciphertext under a secret field is left as it is', (
     SecretAccessKey: '[REDACTED:aws-secret]',
   })
 })
+
+test('each value in a list under a secret field is replaced', () => {
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const value = { SecretAccessKey: [NAMED, [NAMED], sealed], Regions: ['us-east-1'] }
+
+  expect(redactTokenShapesIn(value, true)).toEqual({
+    SecretAccessKey: ['[REDACTED:aws-secret]', ['[REDACTED:aws-secret]'], sealed],
+    Regions: ['us-east-1'],
+  })
+})

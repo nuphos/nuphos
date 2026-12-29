@@ -12,7 +12,7 @@ import {
   STREAM_DONE_NEEDLE,
   TAIL_BLOCK_MS,
 } from './shared'
-import { isQueuedStream } from './queued-orphan'
+import { isAdopting, isQueuedStream } from './queued-orphan'
 import { runStoreErrorFrame, traceRunStoreError, traceRunStoreEvent } from './trace'
 
 import type { ParsedEntry } from './shared'
@@ -56,11 +56,11 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
 
   while (!state.closed) {
     const probe = await withRedis(async (c) =>
-      Promise.all([c.exists(key), c.get(oKey), c.xrange(key, '-', '+')]),
+      Promise.all([c.exists(key), c.get(oKey), c.xrange(key, '-', '+'), isAdopting(c, key, trace)]),
     )
 
     if (probe) {
-      const [exists, currentOwner, initial] = probe
+      const [exists, currentOwner, initial, adopting] = probe
 
       owner = currentOwner
       if (owner) state.ownerSeenAt = Date.now()
@@ -85,12 +85,13 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
 
         return
       }
-      if (startIndex === 0 && state.ownerSeenAt === 0) orphanProbes += 1
+      if (startIndex === 0 && state.ownerSeenAt === 0 && !adopting) orphanProbes += 1
       traceRunStoreEvent('warn', 'agent.run.redis_resume.stream_missing_waiting', trace, {
         redis_stream_key: key,
         redis_owner_key: oKey,
         resume_from: startIndex,
         owner_present: Boolean(owner),
+        adopting,
         orphan_probes: orphanProbes,
         attach_wait_ms: Date.now() - startedAt,
         attach_grace_ms: RESUME_ATTACH_GRACE_MS,

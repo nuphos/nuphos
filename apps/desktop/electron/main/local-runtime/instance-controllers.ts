@@ -1,12 +1,12 @@
-import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
 import { answerInTime } from './answer-in-time.ts'
 import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
 import { userDir } from './controller-types.ts'
-import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
+import { deleteInstance, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
 import { instanceStates, instanceStatus, publicMetadata } from './instance-entries.ts'
+import { Removals } from './instance-removals.ts'
 import { isVaultMethod, vaultRequest } from './vault-requests.ts'
 import { movedVaultRef } from './vault-token.ts'
 
@@ -31,9 +31,8 @@ export type InstanceControllersOptions = {
 }
 
 /**
- * UUID owns the lifecycle; a provider only selects its adapter. No additional device tunnel.
- * An added agent exists once it is signed in: until then it is pending, and an abandoned
- * sign-in removes it with everything it stored.
+ * UUID owns the lifecycle; a provider only selects its adapter. No additional device tunnel. An
+ * added agent exists once signed in: until then it is pending, and if abandoned it is removed.
  */
 export class InstanceControllers {
   readonly entries = new Map<string, Entry>()
@@ -47,6 +46,7 @@ export class InstanceControllers {
   private readonly removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>
   readonly own?: OwnAgents
   private userId: string | null = null
+  private readonly removals = new Removals()
   readonly instanceDir = (id: string) => path.join(this.deps.dataDir(), 'instances', id)
   constructor(
     deps: LocalRuntimeControllerDeps,
@@ -69,7 +69,9 @@ export class InstanceControllers {
     if (!userId) return
     const records = readInstances(userDir(this.deps.dataDir(), userId))
 
-    for (const record of records) this.add(movedVaultRef(record, this.instanceDir, userId), userId)
+    for (const record of records)
+      if (!this.removals.has(record.instanceId))
+        this.add(movedVaultRef(record, this.instanceDir, userId), userId)
     if (records.some(({ vault }) => vault)) this.persist(userId)
     await Promise.all(
       [...this.entries.values()].map(({ controller }) => controller.setUser(userId)),
@@ -82,6 +84,7 @@ export class InstanceControllers {
   }
 
   async shutdown(): Promise<unknown> {
+    this.userId = null
     for (const entry of this.entries.values()) clearTimeout(entry.expiry)
 
     return Promise.all([...this.entries.values()].map(({ controller }) => controller.shutdown()))
@@ -137,7 +140,7 @@ export class InstanceControllers {
   persist(userId: string, added: AgentInstanceRecord[] = []): void {
     writeInstances(
       userDir(this.deps.dataDir(), userId),
-      [...this.entries.values()].map((e) => e.metadata).concat(added),
+      [...this.entries.values()].map((e) => e.metadata).concat(this.removals.of(userId), added),
     )
   }
 
@@ -186,7 +189,6 @@ export class InstanceControllers {
     }
     if (final && !(entry.metadata.state === undefined && loggedIn == null))
       await this.remove(entry.metadata.instanceId, userId).catch((error: unknown) => {
-        // The agent is gone either way; only a Keychain entry may be left behind.
         console.warn('[local-runtime] removing an unfinished agent', error)
       })
 
@@ -196,24 +198,23 @@ export class InstanceControllers {
   async remove(instanceId: string, userId: string): Promise<void> {
     const entry = this.entries.get(instanceId)
 
-    if (!entry) return
-    clearTimeout(entry.expiry)
-    this.entries.delete(instanceId)
-    this.persist(userId)
-    this.changed()
+    if (!entry) return this.removals.wait(instanceId)
     const dir = this.instanceDir(instanceId)
 
-    await entry.starting?.catch(() => {})
-    await entry.controller.shutdown()
-    try {
-      const { provider } = entry.metadata
-
-      await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
-    } finally {
-      // Async: an agent's directory can hold hundreds of thousands of files, and a sync delete
-      // would stop this host from answering its tunnel until the backend drops it.
-      await rm(dir, { recursive: true, force: true })
+    clearTimeout(entry.expiry)
+    this.entries.delete(instanceId)
+    const erase = async () => {
+      this.changed()
+      await entry.starting?.catch(() => {})
+      await entry.controller.shutdown()
+      await deleteInstance(this.deps, dir, userId, entry.metadata.provider, this.removeCredential)
     }
+
+    await this.removals.run(this.deps.dataDir(), userId, entry.metadata, erase, () => {
+      if (this.userId !== userId) return
+      this.entries.set(instanceId, entry)
+      this.start(entry, userId)
+    })
   }
 
   /** Signs an added agent out but keeps it: its record, settings, sessions and workspace stay. */
@@ -226,7 +227,6 @@ export class InstanceControllers {
       signOutInstance(this.deps, dir, userId, provider, this.removeCredential),
     )
 
-    // Removed meanwhile: starting it again would bring back an agent no one lists.
     if (this.entries.get(instanceId) !== entry) throw new Error('Runtime instance not found')
     entry.starting = entry.controller.refresh(false).then(this.changed)
     entry.starting.catch(() => {}) // The controller reports its own start failure.
@@ -274,7 +274,7 @@ export class InstanceControllers {
         instances: [...this.entries.values()].map(({ metadata }) => publicMetadata(metadata)),
       }
     if (method !== 'create') throw new Error('Unsupported instance method')
-    const metadata = parseInstance(request)
+    const metadata = this.removals.refusing(parseInstance(request))
     const existing = this.entries.get(metadata.instanceId)
 
     if (existing) {

@@ -31,6 +31,8 @@ const matesPublicBot = `refs-public-bot-${teamId}`
 const matesArchivedBot = `refs-archived-bot-${teamId}`
 const matesPrivateBot = `refs-private-bot-${teamId}`
 const otherTeamsPublicBot = `refs-other-bot-${teamId}`
+const sealedTask = `refs-sealed-${teamId}`
+const SEALED = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
 const open = new ObjectId()
 const done = new ObjectId()
 const matesTodo = new ObjectId()
@@ -108,6 +110,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
         archivedAt: new Date(),
       }),
       conversation(matesPrivateBot, mate, { avatar: 'cat' }),
+      conversation(sealedTask, owner, { title: SEALED }),
       conversation(otherTeamsPublicBot, mate, {
         teamId: otherTeam.toHexString(),
         avatar: 'fox',
@@ -161,6 +164,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
           matesArchivedBot,
           matesPrivateBot,
           otherTeamsPublicBot,
+          sealedTask,
         ],
       },
     })
@@ -229,6 +233,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
     })
     expect(resolved[0]).toHaveProperty('nextRunAt')
     expect(resolved[1]).not.toHaveProperty('nextRunAt')
+  })
+
+  test('a sealed title is kept whole, as part of it opens nowhere', async () => {
+    const [ref] = await resolveEntityRefs([{ kind: 'thread', id: sealedTask }], viewer)
+
+    expect(ref?.title).toBe(SEALED)
   })
 
   test('a Task reads as its conversation does', async () => {

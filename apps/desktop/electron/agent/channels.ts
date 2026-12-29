@@ -1,4 +1,4 @@
-import { openConversation, sealText } from '../vault/conversation.ts'
+import { openConversation, sealText, sealTitle } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -6,6 +6,7 @@ import type { ChannelAgent, ChannelMention } from '../../src/api/agent-types'
 import type {
   BotGuestChat,
   BotGuestMessage,
+  BotPinnedBoard,
   TeamDirectoryMember,
 } from '../../src/api/bot-directory-types'
 import type { EntityRef, ResolvedEntityRef } from '../../src/api/entity-ref-types'
@@ -24,7 +25,7 @@ export async function createChannel(
 ): Promise<{ sessionId: string }> {
   return callJson('POST', `/agent/channels${teamQuery(teamId)}`, {
     ...(group ? { group } : {}),
-    ...(title ? { title } : {}),
+    ...(title ? { title: await sealTitle(teamId, title) } : {}),
   })
 }
 
@@ -50,7 +51,10 @@ export async function createBot(
   teamId: string,
   bot: NewBot = {},
 ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }> {
-  return callJson('POST', `/agent/bots${teamQuery(teamId)}`, bot)
+  return callJson('POST', `/agent/bots${teamQuery(teamId)}`, {
+    ...bot,
+    ...(bot.title ? { title: await sealTitle(teamId, bot.title) } : {}),
+  })
 }
 
 /** "Make this a Bot": the Task gets its face and is asked to name itself. */
@@ -168,6 +172,30 @@ export async function setBotPublic(
   isPublic: boolean,
 ): Promise<{ public: boolean }> {
   return callJson('PATCH', `${at(sessionId)}/visibility`, { public: isPublic, teamId })
+}
+
+/** The Boards pinned to a Bot's details; anyone who can read the Bot sees them. */
+export async function listBotPinnedBoards(
+  botId: string,
+  teamId: string,
+): Promise<{ boards: BotPinnedBoard[] }> {
+  return callJson('GET', `${at(botId)}/pinned-boards${teamQuery(teamId)}`)
+}
+
+/** The Bot's owner pins a Board to it, or unpins it; answers with the new list. */
+export async function setBotPinnedBoard(
+  botId: string,
+  teamId: string,
+  boardId: string,
+  pinned: boolean,
+): Promise<{ boards: BotPinnedBoard[] }> {
+  return callJson(
+    pinned ? 'PUT' : 'DELETE',
+    `${at(botId)}/pinned-boards/${encodeURIComponent(boardId)}`,
+    {
+      teamId,
+    },
+  )
 }
 
 /** The chats teammates brought a Bot into without its owner, for the owner to read (#5683). */

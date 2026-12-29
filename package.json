@@ -37,7 +37,7 @@
     "dev:login": "bun scripts/dev-stack-cli.ts login",
     "dev:join": "bun scripts/dev-stack-cli.ts join",
     "dev:instances": "bun scripts/dev-stack-cli.ts instances",
-    "test": "node --test --experimental-strip-types scripts/*.test.mjs scripts/*.test.ts eslint-rules/*.test.mjs packages/*/src/*.test.mjs",
+    "test": "node --import ./scripts/test-tmpdir.mjs --test --experimental-strip-types scripts/*.test.mjs scripts/*.test.ts eslint-rules/*.test.mjs packages/*/src/*.test.mjs",
     "lint": "eslint scripts eslint-rules",
     "check:cycles": "node scripts/check-import-cycles.mjs",
     "format": "prettier --experimental-cli --write .",

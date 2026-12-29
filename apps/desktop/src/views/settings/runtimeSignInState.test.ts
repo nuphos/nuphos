@@ -27,7 +27,7 @@ const online = {
 test('a self-hosted runtime that says it holds no account asks for sign-in up front', () => {
   assert.deepEqual(runtimeStatusView(external, { ...online, authenticated: false }, false), {
     label: 'Sign in required',
-    tone: 'pending',
+    tone: 'attention',
   })
 })
 

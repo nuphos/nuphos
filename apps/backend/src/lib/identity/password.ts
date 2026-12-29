@@ -11,7 +11,7 @@ import { revokeAllCliTokens } from '@/lib/identity/cli-tokens'
 import { revokeAllUserSessions } from '@/lib/identity/sessions'
 import { mapUser, users } from '@/lib/identity/shared'
 import { sha256Hex } from '@/lib/journal/hashing'
-import { revokeAllMcpOAuthGrants } from '@/lib/oauth/store'
+import { revokeAllMcpOAuthGrants } from '@/lib/oauth/connections'
 import { clientIp } from '@/lib/request-origin'
 
 import type { Context } from 'hono'

@@ -238,26 +238,28 @@ export function BotImportDialog({
             {bots.some((bot) => bot.skills.length > 0 || bot.files.length > 0) && (
               <p className="text-xs text-tertiary">
                 {t(
-                  'Skills go to your personal library and files to a new folder. Nothing is replaced.',
+                  'Skills are added to the imported Bot, and files go to a new folder. Nothing is replaced.',
                 )}
               </p>
             )}
-            {[...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{t('Turn on schedules')}</p>
-                  <p className="text-xs text-secondary">
-                    {t('Active schedules run on their own. Off: all are created disabled.')}
-                  </p>
+            {/* The server starts schedules only from a Grok Bot export. */}
+            {preview.manifest.source.application === 'grok-bot' &&
+              [...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{t('Turn on schedules')}</p>
+                    <p className="text-xs text-secondary">
+                      {t('Active schedules run on their own. Off: all are created disabled.')}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={enableSchedules}
+                    onChange={setEnableSchedules}
+                    disabled={busy}
+                    label={t('Turn on schedules')}
+                  />
                 </div>
-                <Switch
-                  checked={enableSchedules}
-                  onChange={setEnableSchedules}
-                  disabled={busy}
-                  label={t('Turn on schedules')}
-                />
-              </div>
-            )}
+              )}
           </>
         )}
         {preview && result && (

@@ -95,7 +95,7 @@ export function ConnectorInfoView({
   const [manageAccess, setManageAccess] = useState<OnpremCluster | null>(null)
   const [replaceKey, setReplaceKey] = useState<{ id: string; name: string } | null>(null)
   const [mcpEditor, setMcpEditor] = useState<McpServerEditorTarget>(null)
-  // Only administrators can add or remove a team connection.
+  // Only administrators can add or remove a team connection, or change its credential.
   const isAdmin = useTeamRole(teamId) === 'ADMINISTRATOR'
   const mcpServers = useQuery({ ...mcpServersQuery(teamId), enabled: provider === 'mcp' }).data
 
@@ -185,10 +185,10 @@ export function ConnectorInfoView({
             inAppActions: [
               ...withManageAccess(
                 inAppActionsForConnection(connection.id),
-                provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
+                isAdmin && provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
                 setManageAccess,
               ),
-              ...(provider === 'instabox'
+              ...(isAdmin && provider === 'instabox'
                 ? [
                     {
                       label: t('Replace key'),
