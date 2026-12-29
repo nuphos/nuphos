@@ -28,6 +28,7 @@ import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
 import { GroupBotDetails } from './GroupBotDetails'
 import { OnboardingConnectorActions } from './OnboardingConnectorActions'
+import { useCaughtUp } from './postJump'
 import { sendingPost, stillSending } from './sendingPosts'
 import { toolApprovalRows } from './toolApprovalRows'
 import { useBotChatCards } from './useBotChatCards'
@@ -74,9 +75,7 @@ export function ChannelPane({
   /** Opens the settings where the team's computers and their agents are kept. */
   onOpenAgentSettings?: () => void
 }) {
-  const { detail, chat, agents, refresh } = useChannel(teamId, channelId)
-
-  useConversationRead(channelId, visible)
+  const { detail, chat, agents, refresh } = useChannel(teamId, channelId, visible)
   const [restore, setRestore] = useState<AgentPromptSeed | null>(null)
   const unsent = useRef<{ key: string; id: string } | null>(null)
   const [sending, setSending] = useState<AgentPersistedMessage[]>([])
@@ -102,6 +101,7 @@ export function ChannelPane({
   )
   const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned)
 
+  useConversationRead(channelId, visible, useCaughtUp(channelId, scrollRef))
   useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []
   const pending = stillSending(stored, sending)

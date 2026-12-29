@@ -120,16 +120,17 @@ export function ChannelMentions({
   onOpen: (mention: ChannelMention, reply: boolean) => void
 }) {
   if (mentions.length === 0) return null
+  const leaving = t('Leaves the Inbox once you reply, or catch up in a group')
 
   return (
     // However many are shown, the question below keeps room.
     <section className="max-h-[60%] shrink-0 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[640px] px-6 pb-2 pt-6">
+      <div className="mx-auto w-full max-w-[640px] px-6 pb-12 pt-6">
         <div className="flex items-baseline gap-1.5 px-2.5 pb-2 text-[13px]">
           <h2 className="shrink-0 font-medium text-main">{t('Mentioned you')}</h2>
           <span className="text-tertiary tabular-nums">{mentions.length}</span>
-          <span className="ml-auto truncate text-[12px] text-tertiary">
-            {t('Leaves the Inbox once you reply, or catch up in a group')}
+          <span className="ml-auto truncate text-[12px] text-tertiary" title={leaving}>
+            {leaving}
           </span>
         </div>
         <div className="surface-raised flex flex-col rounded-[14px] bg-surface-raised p-1">

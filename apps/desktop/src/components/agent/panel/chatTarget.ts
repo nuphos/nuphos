@@ -39,6 +39,9 @@ function findChatTarget(root: HTMLElement, target: JournalChatTarget): HTMLEleme
     : null
 }
 
+/** Sent to a transcript before a jump up it, so that it stops following its latest message. */
+export const JUMP_UP_EVENT = 'nuphos:jump-up'
+
 /** The nearest ancestor that scrolls the element: the transcript, never the app shell. */
 function scrollerOf(element: HTMLElement, root: HTMLElement): HTMLElement | null {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -60,13 +63,14 @@ function centerInScroller(element: HTMLElement, root: HTMLElement) {
   const scroller = scrollerOf(element, root)
 
   if (!scroller) return
-  glideTo(
-    scroller,
-    () =>
-      element.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top -
-      (scroller.clientHeight - element.offsetHeight) / 2,
-  )
+  const distance = () =>
+    element.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top -
+    (scroller.clientHeight - element.offsetHeight) / 2
+
+  // Not on the way down: a jump to what is at the end leaves the chat following.
+  if (distance() < 0) scroller.dispatchEvent(new Event(JUMP_UP_EVENT))
+  glideTo(scroller, distance)
 }
 
 export function locateChatTarget(

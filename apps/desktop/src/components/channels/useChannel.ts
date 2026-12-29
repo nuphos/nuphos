@@ -35,6 +35,8 @@ const TAIL = 200
 const DEEP_TAIL = 1_000
 /** The channels on screen that a link opened at such a post, until they are left. */
 const deep = new Set<string>()
+/** How many views of each channel are on screen. */
+const views = new Map<string, number>()
 
 type Channel = {
   detail: AgentConversationDetail
@@ -157,7 +159,12 @@ export function presencePollMs(
  * Reads further back for a post a link opens the channel at, where the copy on hand lacks it.
  * One not there either is dropped, and the channel opens at its bottom.
  */
-function useReadBackToPost(teamId: string, channelId: string, data: Channel | undefined) {
+function useReadBackToPost(
+  teamId: string,
+  channelId: string,
+  data: Channel | undefined,
+  onScreen: boolean,
+) {
   const client = useQueryClient()
   const postId = usePostJump(channelId)
 
@@ -175,6 +182,23 @@ function useReadBackToPost(teamId: string, channelId: string, data: Channel | un
     },
     [channelId],
   )
+
+  // Left before the post was reached, by closing the chat or for another page that hides it: the
+  // next plain open is not a link to it. Not when another view of the chat is on screen, such as
+  // the one the link just opened in its place.
+  useEffect(() => {
+    if (!onScreen) return
+    views.set(channelId, (views.get(channelId) ?? 0) + 1)
+
+    return () => {
+      views.set(channelId, (views.get(channelId) ?? 1) - 1)
+      queueMicrotask(() => {
+        if (views.get(channelId)) return
+        views.delete(channelId)
+        dropPostJump(channelId)
+      })
+    }
+  }, [channelId, onScreen])
 }
 
 /**
@@ -182,7 +206,7 @@ function useReadBackToPost(teamId: string, channelId: string, data: Channel | un
  * from a backend that predates that), and polled for its Bots' presence. A failing channel
  * backs off, longer the longer it has failed.
  */
-export function useChannel(teamId: string, channelId: string) {
+export function useChannel(teamId: string, channelId: string, visible = true) {
   const client = useQueryClient()
 
   useAgentChanges(teamId)
@@ -202,7 +226,7 @@ export function useChannel(teamId: string, channelId: string) {
         : channelRetryMs(query.state),
   })
 
-  useReadBackToPost(teamId, channelId, data)
+  useReadBackToPost(teamId, channelId, data, visible && (tab?.isActive ?? true))
 
   const refresh = useCallback(
     () => void refreshChannel(client, teamId, channelId),

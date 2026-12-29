@@ -78,6 +78,7 @@ function transcript(onScroll: (top: number) => void) {
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     removeEventListener: (type: string) => listeners.delete(type),
     scrollTo: ({ top }: { top: number }) => onScroll(top),
+    dispatchEvent: () => true,
   }
 }
 

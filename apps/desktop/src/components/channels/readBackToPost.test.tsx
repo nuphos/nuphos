@@ -16,12 +16,15 @@ for (const [key, value] of Object.entries({
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const tails: number[] = []
+/** Holds the longer read a link to an older post starts, until a test lets it answer. */
+let hold: Promise<void> | undefined
 const stored = Array.from({ length: 1_500 }, (_, i) => ({ id: `m${String(i)}` }))
 
 mock.module('../../api.ts', () => ({
   api: {
     agentGetConversation: async (_id: string, _team: string, opts: { tail: number }) => {
       tails.push(opts.tail)
+      if (opts.tail === 1_000) await hold
 
       return { title: 'c', messageCount: stored.length, messages: stored.slice(-opts.tail) }
     },
@@ -88,4 +91,85 @@ test('a link to an older post reads further back for it, once', async () => {
 test('a post older than any read is given up, so the chat opens at its bottom', async () => {
   openChannelAtPost('gone', 'm1')
   assert.deepEqual(await open('gone'), { loaded: 1_000, jump: undefined, tails: [200, 1_000] })
+})
+
+// #8810 review: the jump outlived the chat, so its next plain open went to the old post and
+// started a reply to it.
+for (const leave of ['closed', 'hidden behind another page'] as const)
+  test(`a chat ${leave} before the older post is read forgets the link`, async () => {
+    const id = `left-${leave}`
+    let answer = () => {}
+    let jump: string | undefined
+
+    hold = new Promise((resolve) => {
+      answer = resolve
+    })
+    function Probe({ visible }: { visible: boolean }) {
+      useChannel('t', id, visible)
+      jump = usePostJump(id)
+
+      return null
+    }
+    const client = createQueryClient()
+    const root = createRoot(document.createElement('div'))
+    const draw = (visible: boolean) =>
+      act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <Probe visible={visible} />
+          </QueryClientProvider>,
+        )
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+    // As the main pane keeps a chat: there already, behind the Inbox the link is opened from.
+    await draw(false)
+    openChannelAtPost(id, 'm700', { reply: true })
+    await draw(true)
+    assert.equal(jump, 'm700', 'still on its way while the longer read is out')
+    if (leave === 'closed') await act(async () => root.unmount())
+    else await draw(false)
+    hold = undefined
+    await act(async () => {
+      answer()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    if (leave !== 'closed') await act(async () => root.unmount())
+    client.clear()
+    tails.splice(0)
+    // Opened again without a link: nothing to go to, so no quoted reply either.
+    assert.equal((await open(id)).jump, undefined)
+  })
+
+test('a chat left for the Inbox and opened there at an older post still goes to it', async () => {
+  let jump: string | undefined
+  let loaded = 0
+
+  function Probe({ visible }: { visible: boolean }) {
+    loaded = useChannel('t', 'back', visible).detail?.messages.length ?? 0
+    jump = usePostJump('back')
+
+    return null
+  }
+  const client = createQueryClient()
+  const root = createRoot(document.createElement('div'))
+  const draw = (visible: boolean) =>
+    act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe visible={visible} />
+        </QueryClientProvider>,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+  await draw(true)
+  await draw(false)
+  openChannelAtPost('back', 'm700')
+  await draw(true)
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  assert.deepEqual({ jump, loaded }, { jump: 'm700', loaded: 1_000 })
+  await act(async () => root.unmount())
+  client.clear()
+  tails.splice(0)
 })

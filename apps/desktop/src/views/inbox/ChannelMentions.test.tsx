@@ -110,6 +110,14 @@ test('a row says who, where and what, with the viewer’s name set apart', () =>
   close()
 })
 
+test('the leaving line, cut off where it is narrow, says it whole on hover', () => {
+  const { host, close } = draw([mention(1)])
+  const rule = 'Leaves the Inbox once you reply, or catch up in a group'
+
+  assert.equal(host.querySelector(`[title="${rule}"]`)?.textContent, rule)
+  close()
+})
+
 test('the row opens the message, and Reply opens it with a reply started', () => {
   const { click, opened, close } = draw([mention(1)])
 
