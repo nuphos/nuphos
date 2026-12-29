@@ -122,6 +122,8 @@ Nuphos 工具使用的设置和运行环境的其他部分相同：
     ```
 
     然后退出并重新打开 Nuphos 应用。
+
+    在 Windows 上，应用不会读取 shell 的启动文件，而是从应用启动时的环境中读取这些变量，所以请改设成 Windows 的用户环境变量。接着在通知区域的 Nuphos 图标上点击右键，选择**退出 Nuphos**，再重新打开应用。只关闭窗口不会退出应用。
   </Accordion>
   <Accordion title="在你自己的服务器上">
     在服务器的 shell 里设置，再运行一次 `nuphos agent`：

@@ -125,6 +125,8 @@ The Nuphos tools use the same settings as the rest of the runtime:
     ```
 
     Then quit and reopen the Nuphos app.
+
+    On Windows, the app doesn't read a shell startup file. It reads these variables from the environment it starts with, so set them as Windows user environment variables instead. Then right-click the Nuphos icon in the notification area, select **Quit Nuphos**, and open the app again. Closing the window doesn't quit the app.
   </Accordion>
   <Accordion title="On your own server">
     Set them in the shell on the server, then run `nuphos agent` again:

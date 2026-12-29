@@ -8,6 +8,10 @@ struct Team: Codable, Identifiable, Equatable, Hashable, Sendable {
     let isOwner: Bool?
     /// The caller's membership role (`ADMINISTRATOR` / `EDITOR` / `VIEWER`).
     let role: String?
+    /// Nil when the team does not encrypt.
+    let encryption: Encryption?
+
+    struct Encryption: Codable, Hashable, Sendable { let state: String }
 
     var isAdministrator: Bool { role == "ADMINISTRATOR" || isOwner == true }
     var canEdit: Bool { role == "ADMINISTRATOR" || role == "EDITOR" || isOwner == true }
@@ -19,6 +23,7 @@ struct Team: Codable, Identifiable, Equatable, Hashable, Sendable {
         avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl)
         isOwner = try c.decodeIfPresent(Bool.self, forKey: .isOwner)
         role = try c.decodeIfPresent(String.self, forKey: .role)
+        encryption = try c.decodeIfPresent(Encryption.self, forKey: .encryption).flatMap { $0.state == "off" ? nil : $0 }
     }
 
     init(id: String, name: String, avatarUrl: String? = nil, isOwner: Bool? = nil, role: String? = nil) {
@@ -27,6 +32,7 @@ struct Team: Codable, Identifiable, Equatable, Hashable, Sendable {
         self.avatarUrl = avatarUrl
         self.isOwner = isOwner
         self.role = role
+        encryption = nil
     }
 
     static let preview = Team(id: "64b5f1c2e4b0a1d2c3e4f5a6", name: "Zeabur", isOwner: true)

@@ -4,7 +4,7 @@ import { Area, AreaChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } fro
 import { api } from '../../api'
 import { t } from '../../i18n'
 
-import { chartTicks, tickLabel } from './billingPresentation'
+import { atVcpuLimit, chartTicks, tickLabel } from './billingPresentation'
 import { ACCENT, CAPACITY, RangeSwitch } from './MetricChart'
 import { QUOTA_HISTORY_RANGES } from './quotaHistoryRows'
 import { PanelHeading } from './RuntimePanel'
@@ -139,7 +139,7 @@ export function BoxUsageChart({
                     const point = payload?.[0]?.payload as Point | undefined
 
                     if (!active || !point) return null
-                    const atLimit = point.limit !== null && point.used >= point.limit
+                    const atLimit = showLimit && atVcpuLimit(point.used, point.limit)
 
                     return (
                       <div className="rounded-md border border-line-control bg-surface-raised px-2 py-1 text-[11px] shadow-lg">

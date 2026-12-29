@@ -23,3 +23,6 @@ Always on:
 - The quote bar is drawn behind the text.
 - Table cells are accessibility elements with their text as the label, read row
   by row, with the first row as headers (UIKit).
+- Emphasis is italic, not underlined, in headings and table headers too. Text in
+  a font without an italic face, such as Chinese, Japanese and Korean, is slanted.
+  Inline code keeps its face. `colors.emphasis`, the old underline colour, is unused.
