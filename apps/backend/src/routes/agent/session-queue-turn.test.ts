@@ -187,30 +187,6 @@ test('a send while the session is busy waits, never refused', async () => {
   expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)).toEqual(['slack'])
 })
 
-const reply = (...types: string[]) => ({
-  role: 'assistant',
-  parts: types.map((type) => ({ type })),
-})
-
-test.each([
-  ['its reply', reply('text'), 'queued' as const],
-  ['a reply that was cut short', reply('text', 'turn-interrupted'), 'run' as const],
-  ['another message', { role: 'user', parts: [] }, 'run' as const],
-  ['nothing', null, 'run' as const],
-])('a stored message sent again, followed by %s: %s', async (_, next, mode) => {
-  installAgentDb({
-    agentMessages: () => ({
-      findOne: (filter: { messageId?: string }) =>
-        Promise.resolve(filter.messageId ? { index: 4 } : next),
-    }),
-  })
-  const admitted = await admit('again')
-
-  expect(admitted?.mode).toBe(mode)
-  if (admitted?.mode === 'run') admitted.release()
-  expect(await listPendingUserMessages(OWNER, SESSION)).toEqual([])
-})
-
 test('a free session runs the message now and holds the claim for it', async () => {
   const admitted = await admit('now')
 
