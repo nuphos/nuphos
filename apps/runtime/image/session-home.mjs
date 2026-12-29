@@ -300,7 +300,7 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   // True when anything in the tree changed after `since`, cannot be read,
   // or is on another filesystem.
   const fresh = async (dir, since = cutoff) => {
-    for (const stack = [dir]; stack.length; ) {
+    for (const stack = [dir]; stack.length;) {
       const at = stack.pop()
       const stat = await fs.lstat(at).catch(() => null)
       if (!stat) continue
@@ -340,7 +340,7 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
     )
   // True when a checkout sits at or below `dir`, or part of it cannot be listed.
   const holdsCheckout = async (dir) => {
-    for (const stack = [dir]; stack.length; ) {
+    for (const stack = [dir]; stack.length;) {
       const at = stack.pop()
       const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => null)
       if (!entries || entries.some((entry) => entry.name === '.git')) return true
@@ -359,7 +359,7 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   }
   const rebuildable = async (home) => {
     const found = []
-    for (const stack = [home]; stack.length; ) {
+    for (const stack = [home]; stack.length;) {
       const at = stack.pop()
       const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => [])
       const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))
