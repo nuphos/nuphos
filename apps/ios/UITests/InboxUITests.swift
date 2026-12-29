@@ -354,6 +354,25 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Other…"].exists, "A plan is answered in words")
     }
 
+    /// "Other…" and Dismiss's reason are one choice: only the last one tapped is open (#8851).
+    func testOtherAndDismissOpenOneFieldAtATime() throws {
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 10), "No Other…")
+        let words = app.textFields["Your answer"].firstMatch
+        let reason = app.textFields["Reason (optional)"].firstMatch
+
+        app.buttons["Other…"].tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's")
+        app.buttons["Other…"].tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open its box again")
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5), "Dismiss's box is still open beside Other…'s")
+    }
+
     /// The keyboard's return key sends an answer in words, as the arrow beside it does.
     func testTheReturnKeySendsAnAnswerInWords() throws {
         app = launch(page: "agent")
