@@ -1,5 +1,6 @@
 import { isEmailConfigured, sendEmail } from '@/lib/email'
 import { logError } from '@/lib/observability'
+import { shownText } from '@/lib/secrets/shown-text'
 import { postSlackMessage } from '@/lib/slack/api'
 import { resolveSlackBotForTeam } from '@/lib/slack/installations'
 import { dashboardPanelAlerts, dashboardPanelSnapshots } from '@/models'
@@ -79,7 +80,8 @@ async function notify(
   value: number,
 ): Promise<boolean> {
   const transition = breached ? 'Panel alert triggered' : 'Panel alert resolved'
-  const line = `${transition}: ${panel.title}\nCurrent value: ${value.toLocaleString()} (${alert.condition.op} ${String(alert.condition.threshold)})`
+  const title = await shownText(panel.title)
+  const line = `${transition}: ${title}\nCurrent value: ${value.toLocaleString()} (${alert.condition.op} ${String(alert.condition.threshold)})`
   let delivered = false
 
   for (const channel of alert.channels) {
@@ -108,7 +110,7 @@ async function notify(
           channel.to.map((to) =>
             sendEmail({
               to,
-              subject: `${transition}: ${panel.title}`,
+              subject: `${transition}: ${title}`,
               text: line,
               html: `<p>${line.replace(/\n/g, '<br>')}</p>`,
             }),

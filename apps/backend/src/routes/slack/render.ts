@@ -1,3 +1,4 @@
+import { shownText } from '@/lib/secrets/shown-text'
 import { fetchSlackUserName } from '@/lib/slack/user-profile'
 
 import type { SlackAgentThread, SlackThreadMessageRecord } from '@/lib/slack/agent-bot'
@@ -108,7 +109,9 @@ export function renderMissedThreadMessages(
 // means the agent has already spoken here. That keeps this a pure function of
 // the row we already loaded — no second query, and nothing for the sibling
 // Slack suites' shared module mocks to disagree about.
-export function renderForkedThreadOrigin(thread: SlackAgentThread): string | undefined {
+export async function renderForkedThreadOrigin(
+  thread: SlackAgentThread,
+): Promise<string | undefined> {
   if (!thread.notificationContext) return undefined
   const hasSpoken = (thread.recentMessages ?? []).some(
     (record) => record.fromBot && record.ts !== thread.slackThreadTs,
@@ -116,11 +119,11 @@ export function renderForkedThreadOrigin(thread: SlackAgentThread): string | und
 
   if (hasSpoken) return undefined
 
-  return `You posted this to the channel, and this thread hangs off it:\n\n${thread.notificationContext}`
+  return `You posted this to the channel, and this thread hangs off it:\n\n${await shownText(thread.notificationContext)}`
 }
 
 export function joinThreadContext(...blocks: (string | undefined)[]): string | undefined {
-  const present = blocks.filter((block): block is string => !!block)
+  const present = blocks.filter((block): block is string => Boolean(block))
 
   return present.length > 0 ? present.join('\n\n') : undefined
 }
