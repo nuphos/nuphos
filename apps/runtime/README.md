@@ -389,6 +389,12 @@ a new conversation. Re-run credential setup inside the conversation after upgrad
 The agent provider's own login remains runtime-owned so this does not require a
 new Claude/Codex login. Desktop bundles use the same adapter behavior.
 
+A runtime also removes a home nobody has used for a week. While its disk is more than
+80% full, a home with no process and no change for 6 hours loses only what can be
+rebuilt: `node_modules` beside a lockfile, `target` beside a `Cargo.toml` (neither
+inside a dot directory, where global installs live) and a few download caches. A
+directory holding a checkout or a file git tracks stays.
+
 This prevents accidental configuration collisions, not access by another process
 running as the same OS user. Shared workspaces, installed tools, provider settings
 and OS credential stores remain shared. Skills should respect the session paths;
