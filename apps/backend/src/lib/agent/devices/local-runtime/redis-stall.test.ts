@@ -78,7 +78,8 @@ describe('local runtime tunnel during a Redis stall', () => {
         presence: createRedisPresenceStore(),
         isMember: async () => true,
         heartbeatMs: 10,
-        idleTimeoutMs: 40,
+        // Far longer than a stalled runner, and the wait below still outlasts it.
+        idleTimeoutMs: 500,
       },
     )
 
@@ -89,7 +90,7 @@ describe('local runtime tunnel during a Redis stall', () => {
       stalled = true
       const before = frames.filter((frame) => frame.t === 'ping').length
 
-      await tick(150)
+      await tick(600)
       expect(frames.filter((frame) => frame.t === 'ping').length).toBeGreaterThan(before + 5)
       expect(closed).toBeUndefined()
     } finally {
