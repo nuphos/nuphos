@@ -298,38 +298,69 @@ const toolCall = {
 }
 const ending = { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } }
 
+const SKILLS = 'nuphos-runtime-skills-v1.abcdefghij'
+const state = (name: string) => ({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: {
+    sessionId: 's1',
+    update: { sessionUpdate: 'runtime_state', snapshot: { state: name } },
+  },
+})
+
 test('tokens are redacted with other frames between their chunks', async () => {
-  const between = [toolCall, chunk('hm', 'agent_thought_chunk'), { jsonrpc: '2.0', method: 'x/y' }]
+  const between = [
+    toolCall,
+    chunk('hm', 'agent_thought_chunk'),
+    state('active'),
+    { jsonrpc: '2.0', id: 9, error: { code: -32000, message: 'refused' } },
+    { jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } },
+  ]
+  const cuts = [
+    ...[3, 14, 30, JWT.length - 5].map((at) => [JWT, at] as const),
+    ...[7, 30].map((at) => [SKILLS, at] as const),
+  ]
 
   for (const frame of between)
-    for (const at of [1, 3, 30, JWT.length - 5]) {
+    for (const [token, at] of cuts) {
       const { out, reply, ask } = setup()
 
       await ask(prompt(seal('go')))
-      reply(chunk(`token ${JWT.slice(0, at)}`))
+      // Another session's turn, which the last frame above ends.
+      await ask(prompt(seal('go'), E2E, 2, 's2'))
+      reply(chunk(`token ${token.slice(0, at)}`))
       reply(frame)
-      reply(chunk(`${JWT.slice(at)} done`))
+      reply(chunk(`${token.slice(at)} done`))
       reply(ending)
       assert.equal(said(out), 'token [redacted] done')
     }
 })
 
 test('tokens are redacted where a connection or a reply ends', async () => {
-  for (const last of ['close', 'answer']) {
+  for (const last of [ending, state('idle'), state('interrupted'), 'close' as const]) {
     const { out, reply, ask, socket } = setup()
 
     await ask(prompt(seal('go')))
     reply(chunk(`token ${JWT.slice(0, -5)}`))
     reply(toolCall)
     if (last === 'close') socket.close()
-    else reply(ending)
+    else reply(last)
     assert.equal(said(out), 'token [redacted]')
   }
 })
 
-test('a word at the end of a chunk stays before the frame that follows it', async (t) => {
+test('words at the end of a chunk stay before the frame that follows them', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  for (const pieces of [['Let me run'], ['Let me see'], ['Let me s', 'ee']]) {
+  const replies = [
+    ['Let me run'],
+    ['Let me s', 'ee'],
+    ['look at nuphos/nuphos'],
+    ['see https://nuphos.ai/teams'],
+    ['open nuphos'],
+    ['option n'],
+  ]
+
+  for (const pieces of replies) {
     const { out, reply, ask } = setup()
 
     await ask(prompt(seal('go')))
@@ -340,6 +371,22 @@ test('a word at the end of a chunk stays before the frame that follows it', asyn
     reply(toolCall)
     assert.equal(said(out), pieces.join(''))
   }
+})
+
+test('a new message does not take the words that ended the one before', async () => {
+  const { out, reply, ask } = setup()
+  const inMessage = (messageId: string, text: string) => {
+    const frame = chunk(text)
+
+    return { ...frame, params: { ...frame.params, update: { ...frame.params.update, messageId } } }
+  }
+
+  await ask(prompt(seal('go')))
+  reply(inMessage('m1', 'ends at nuphos/nuphos'))
+  reply(inMessage('m2', 'Next message'))
+  reply(ending)
+  assert.equal(opened(out, 0), 'ends at nuphos/nuphos')
+  assert.equal(opened(out, 1), 'Next message')
 })
 
 test('chunks of another shape or session are not merged', async () => {

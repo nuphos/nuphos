@@ -10,7 +10,7 @@
 import { SEALED, envelopes, openField, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { heldChunks } from './turn-chunks.ts'
-import { chunkShape, parse, record, retitled, stateRetitled } from './turn-frames.ts'
+import { chunkShape, parse, replyOver, retitled, stateRetitled } from './turn-frames.ts'
 import { redactTokens } from './turn-redact.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -135,6 +135,8 @@ function sealedSocket(
   const listeners: ((event: SocketEvent) => void)[] = []
   // This socket's requests for a bound session's runtime state, by id.
   const asked = new Set<unknown>()
+  // The session of each prompt sent through it, by the request's id.
+  const prompts = new Map<unknown, string>()
   const deliver = (message: object | string) => {
     const data = typeof message === 'string' ? message : JSON.stringify(message)
 
@@ -165,6 +167,7 @@ function sealedSocket(
       const meta = await tools(params._meta, sessionId, turn)
 
       bound.set(sessionId, turn)
+      prompts.set(message.id, sessionId)
 
       return { ...message, params: { ...params, prompt, _meta: meta } }
     }
@@ -235,7 +238,7 @@ function sealedSocket(
     const sent = steers.get(String(update.id))?.get(update.text)
 
     steers.delete(String(update.id))
-    const text = sent ?? sealField(turn.key, turn.version, at(turn), update.text)
+    const text = sent ?? sealField(turn.key, turn.version, at(turn), redactTokens(update.text))
 
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }
@@ -244,9 +247,10 @@ function sealedSocket(
   function passed(event: SocketEvent, found?: { message: Rpc; turn: Bound }) {
     const answer = !found && bound.size ? parse(String(event.data)) : undefined
 
-    // A prompt's answer, or an error: no more of the reply follows.
-    if (answer?.error || record(answer?.result)?.stopReason) reply.end()
-    else reply.interrupt()
+    const over = replyOver(found?.message ?? answer, prompts)
+
+    if (over === undefined) reply.interrupt()
+    else reply.end(over)
     if (found)
       return deliver(retitled(steering(found.message, found.turn), found.turn, at(found.turn)))
 
@@ -261,9 +265,14 @@ function sealedSocket(
 
     if (!found || !shape) return passed(event, found)
     const { sessionId, update } = found.message.params ?? {}
-    const stream = `${String(sessionId)} ${String(update?.sessionUpdate)}`
 
-    reply.add(stream, shape, found, String(update?.content?.text))
+    reply.add({
+      session: String(sessionId),
+      kind: String(update?.sessionUpdate),
+      shape,
+      of: found,
+      text: String(update?.content?.text),
+    })
   }
   runtime.addEventListener('message', received)
   // Registered before the tunnel's own close listener, so what is held still goes out.

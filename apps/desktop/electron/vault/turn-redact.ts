@@ -21,11 +21,43 @@ const CUT_SHORT = /(?:eyJhbGciOiJ[IF]UzI1Ni|nuphos-runtime-skills-v1\.)[^\s"'\\]
 
 export const redactCutShort = (text: string) => redactTokens(text).replace(CUT_SHORT, '[redacted]')
 
+// How each token begins, and how much of that no ordinary word or name is.
+const BEGINNINGS = [
+  ['eyJhbGciOiJIUzI1Ni', 'eyJ'],
+  ['eyJhbGciOiJFUzI1Ni', 'eyJ'],
+  ['nuphos-runtime-skills-v1.', 'nuphos-'],
+] as const
+
+/** Where the last run of `text` without a separator begins. */
+function lastRun(text: string) {
+  let at = text.length
+
+  while (at > 0 && !SEPARATORS.has(text[at - 1] ?? ' ')) at--
+
+  return at
+}
+
+/**
+ * Where a token begins that another frame has cut into; text.length when none has. Narrower than
+ * unfinishedToken, so that words stay where they were said.
+ */
+export function cutToken(text: string): number {
+  for (let at = lastRun(text); at < text.length; at++) {
+    const tail = text.slice(at)
+    const fits = BEGINNINGS.some(
+      ([start, least]) =>
+        tail.startsWith(start) || (tail.startsWith(least) && start.startsWith(tail)),
+    )
+
+    if (fits) return at
+  }
+
+  return text.length
+}
+
 /** Where a token may still be arriving at the end of `text`; text.length when none can. */
 export function unfinishedToken(text: string): number {
-  let run = text.length
-
-  while (run > 0 && !SEPARATORS.has(text[run - 1] ?? ' ')) run--
+  const run = lastRun(text)
   const tail = text.slice(run)
   const starts = STARTS.flatMap((start) => {
     const inside = tail.indexOf(start.slice(0, 3))

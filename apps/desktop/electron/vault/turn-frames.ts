@@ -56,6 +56,28 @@ export function chunkShape(message: Rpc): string | undefined {
 export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
 
+const ENDED = new Set(['idle', 'interrupted'])
+
+/**
+ * The session no more of whose reply follows: by the answer to its prompt, or for a reply no
+ * prompt asked for, by its runtime state.
+ */
+export function replyOver(message: Rpc | undefined, prompts: Map<unknown, string>) {
+  if (!message) return
+  if (!message.method) {
+    const session = prompts.get(message.id)
+
+    prompts.delete(message.id)
+
+    return session
+  }
+  const { sessionId, update } = message.params ?? {}
+
+  if (update?.sessionUpdate !== 'runtime_state') return
+
+  return ENDED.has(String(record(update.snapshot)?.state)) ? String(sessionId) : undefined
+}
+
 /** Whether a title only names the MCP tool its input names, as Codex and Antigravity send it. */
 function namesMcpTool({ title, rawInput }: Fields) {
   const { server, tool, ToolName } = record(rawInput) ?? {}

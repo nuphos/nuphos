@@ -2,12 +2,12 @@
 // COALESCE_MS and go as one text, with any Nuphos token taken out. What may be the start of a
 // token waits for the rest of it, also past other frames, until the reply ends.
 
-import { redactCutShort, redactTokens, unfinishedToken } from './turn-redact.ts'
+import { cutToken, redactCutShort, redactTokens, unfinishedToken } from './turn-redact.ts'
 
 const COALESCE_MS = 100
 
-/** `before` is the last character of the stream that was sent. */
-type Held<T> = { of: T; shape: string; text: string; before: string }
+type Chunk<T> = { session: string; kind: string; shape: string; of: T; text: string }
+type Held<T> = Omit<Chunk<T>, 'kind'>
 
 export function heldChunks<T>(send: (of: T, text: string) => void) {
   // One per session and kind, so a thought does not end a message.
@@ -19,40 +19,42 @@ export function heldChunks<T>(send: (of: T, text: string) => void) {
     clearTimeout(timer)
     timer = undefined
   }
-  /** Sends what is held, but not what may be the start of a token. */
-  const release = (interrupted: boolean) => {
+  /** Sends what is held of the last chunk's stream, up to where `upTo` says a token may begin. */
+  const release = (upTo: (text: string) => number) => {
     stop()
     if (!last) return
-    const { text, before } = last
-    let cut = unfinishedToken(text)
+    const cut = upTo(last.text)
 
-    // One or two letters that end a word are the word's: they do not wait behind another frame.
-    if (interrupted && text.length - cut < 3 && /\w/.test(text[cut - 1] ?? before))
-      cut = text.length
     if (cut === 0) return
-    last.text = text.slice(cut)
-    last.before = text[cut - 1] ?? before
-    send(last.of, redactTokens(text.slice(0, cut)))
+    const text = last.text.slice(0, cut)
+
+    last.text = last.text.slice(cut)
+    send(last.of, redactTokens(text))
   }
 
   return {
-    add(stream: string, shape: string, of: T, text: string) {
-      if (last && last.shape !== shape) release(true)
-      const held = streams.get(stream)
+    add({ session, kind, shape, of, text }: Chunk<T>) {
+      if (last && last.shape !== shape) release(cutToken)
+      const stream = `${session} ${kind}`
 
       // What waited goes with this chunk's frame.
-      last = { of, shape, text: (held?.text ?? '') + text, before: held?.before ?? '' }
+      last = { session, shape, of, text: (streams.get(stream)?.text ?? '') + text }
       streams.set(stream, last)
-      timer ??= setTimeout(() => release(false), COALESCE_MS)
+      timer ??= setTimeout(() => release(unfinishedToken), COALESCE_MS)
     },
     /** Another frame goes by, after what can go. */
-    interrupt: () => release(true),
-    /** No more of the reply follows. */
-    end() {
-      stop()
-      for (const { of, text } of streams.values()) if (text) send(of, redactCutShort(text))
-      streams.clear()
-      last = undefined
+    interrupt: () => release(cutToken),
+    /** No more of the reply follows: that of `session`, or every one. */
+    end(session?: string) {
+      for (const [stream, one] of streams) {
+        if (session !== undefined && one.session !== session) continue
+        if (one === last) {
+          stop()
+          last = undefined
+        }
+        streams.delete(stream)
+        if (one.text) send(one.of, redactCutShort(one.text))
+      }
     },
   }
 }
