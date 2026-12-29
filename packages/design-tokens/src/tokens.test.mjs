@@ -100,6 +100,30 @@ test('status colors read as text on every opaque surface (WCAG AA, 4.5:1)', () =
   }
 })
 
+test('status text stays readable on a 10% tint of its own color', () => {
+  for (const [themeName, theme] of Object.entries(themes)) {
+    for (const status of [
+      'status.success',
+      'status.warning',
+      'status.danger',
+      'status.attention',
+    ]) {
+      for (const surface of ['surface.canvas', 'surface.sheet']) {
+        const tint = over({ color: theme[status], alpha: 0.1 }, theme[surface])
+        const ratio = contrast(theme[status], tint)
+
+        assert.ok(ratio >= 4.5, `${themeName}: ${status} on its tint is ${ratio.toFixed(2)}:1`)
+      }
+    }
+  }
+})
+
+test('"needs you" and "warning" are different colors', () => {
+  for (const theme of Object.values(themes)) {
+    assert.notEqual(theme['status.attention'], theme['status.warning'])
+  }
+})
+
 test('an attention badge keeps its count readable', () => {
   for (const theme of Object.values(themes)) {
     assert.ok(contrast(theme['status.attention'], theme['text.inverse']) >= 4.5)

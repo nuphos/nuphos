@@ -47,4 +47,6 @@
     <string name="article_error_title">Couldn\'t load this page</string>
     <string name="article_open_browser">Open in browser</string>
     <string name="home_toolbar_account_new">New posts</string>
+    <string name="attachment_ref_image">Image %1$d</string>
+    <string name="attachment_ref_video">Video %1$d</string>
 </resources>

@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError, errorHandler } from '@/lib/errors'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useChatConversation } from '@/lib/test/doubles/chat-conversation'
@@ -53,6 +54,7 @@ useClaudeCodePreviewRuntime({
 const installPreviewResume = useChatPreviewResume({
   resolvePreviewWaitFromChat: () => Promise.resolve(null),
 })
+const installRunStore = useAgentRunStore({})
 const installExecutionState = useSessionExecutionState({})
 const installQueueTurn = useSessionQueueTurn({
   admitQueueableChat: () =>
@@ -197,4 +199,104 @@ test('a stale client tail during the Slack lookup is the 409 reply, not an unhan
   }
   expect(unhandled).toEqual([])
   expect(order).toEqual([])
+})
+
+test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun and attaches via Redis', async () => {
+  const adoptedArgs: { userId: string; streamId: string }[] = []
+
+  state.conversation = {
+    sessionId: 'preview-shared',
+    userId: 'owner-other',
+    teamId: 'team-1',
+    claudeCodePreview: {},
+  }
+  installExecutionState({
+    conversationExecutionState: () =>
+      Promise.resolve({
+        state: 'active',
+        schemaVersion: 2,
+        requests: [{ waitId: 'w-1', kind: 'agent-permission', createdAt: 1 }],
+      }),
+  })
+  installPreviewResume({
+    resolvePreviewWaitFromChat: () =>
+      Promise.resolve({
+        waitId: 'w-1',
+        userId: USER,
+        sessionId: 'preview-shared',
+        kind: 'agent-permission',
+        createdAt: 1,
+      }),
+    awaitAdoptedPreviewRun: (userId: string, streamId: string) => {
+      adoptedArgs.push({ userId, streamId })
+
+      return Promise.resolve(null)
+    },
+  })
+  installRunStore({
+    streamAgentRunFromRedis: (userId: string, streamId: string) =>
+      Promise.resolve(
+        new Response(
+          `data: ${JSON.stringify({ type: 'atlas-stream-done', userId, streamId })}\n\n`,
+          {
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        ),
+      ),
+  })
+
+  const response = await post('preview-shared')
+
+  expect(response.status).toBe(200)
+  expect(adoptedArgs).toEqual([{ userId: 'owner-other', streamId: 'stream-preview-shared' }])
+  expect(await response.text()).toContain('owner-other')
+})
+
+test('a fresh POST advertises adopting during preflight, keeps on accept, and clears on error', async () => {
+  const calls: { userId: string; streamId: string; kept: boolean }[] = []
+
+  installRunStore({
+    withAdoptingStream: async <T>(
+      userId: string,
+      streamId: string,
+      fn: (keep: () => void) => Promise<T>,
+    ): Promise<T> => {
+      const entry = { userId, streamId, kept: false }
+
+      calls.push(entry)
+
+      return await fn(() => {
+        entry.kept = true
+      })
+    },
+  })
+
+  const ok = await post('adopting-ok')
+
+  expect(ok.status).toBe(200)
+  void ok.body?.cancel().catch(() => {})
+  await settled(() => order.includes('prompt'))
+
+  state.persistFails = true
+  const failed = await post('adopting-fail')
+
+  expect(failed.status).toBeGreaterThanOrEqual(500)
+
+  const resume = await app.request('/agent/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: 'adopting-resume',
+      streamId: 'stream-adopting-resume',
+      teamId: 'team-1',
+      resume: true,
+      messages: [],
+    }),
+  })
+
+  expect(resume.status).toBe(409)
+  expect(calls).toEqual([
+    { userId: USER, streamId: 'stream-adopting-ok', kept: true },
+    { userId: USER, streamId: 'stream-adopting-fail', kept: false },
+  ])
 })

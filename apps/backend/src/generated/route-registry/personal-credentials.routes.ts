@@ -8,4 +8,5 @@ export const personalCredentialsRoutes = {
   'personalCredentials.callback.list': { method: 'get', path: "/personal-credentials/:provider/callback" },
   'personalCredentials.complete.create': { method: 'post', path: "/personal-credentials/:provider/complete" },
   'personalCredentials.start.create': { method: 'post', path: "/personal-credentials/:provider/start" },
+  'personalCredentials.customMcp.clientMetadataJson.list': { method: 'get', path: "/personal-credentials/custom-mcp/client-metadata.json" },
 } as const satisfies RouteArea

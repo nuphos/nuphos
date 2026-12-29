@@ -7,11 +7,16 @@ import type { AgentConversation } from '../../api'
 const restored: string[] = []
 const opened: string[] = []
 const failures: unknown[] = []
+const failedTitles: string[] = []
 let chats: AgentConversation[] = []
+let listError: Error | null = null
 
 mock.module('../../api', () => ({
   api: {
-    agentListConversations: () => Promise.resolve({ conversations: chats, nextCursor: null }),
+    agentListConversations: () =>
+      listError
+        ? Promise.reject(listError)
+        : Promise.resolve({ conversations: chats, nextCursor: null }),
     agentSetConversationArchived: (sessionId: string, archived: boolean) => {
       if (!archived) restored.push(sessionId)
 
@@ -21,7 +26,12 @@ mock.module('../../api', () => ({
   },
 }))
 mock.module('../ui/toast', () => ({
-  toast: { apiError: (_title: string, error: unknown) => failures.push(error) },
+  toast: {
+    apiError: (title: string, error: unknown) => {
+      failedTitles.push(title)
+      failures.push(error)
+    },
+  },
 }))
 mock.module('../../app/workspace/openInApp', () => ({
   openInApp: (href: string) => opened.push(href),
@@ -49,7 +59,9 @@ beforeEach(() => {
   restored.length = 0
   opened.length = 0
   failures.length = 0
+  failedTitles.length = 0
   chats = [archivedChat]
+  listError = null
 })
 
 test('#4203: opening a Bot whose chats are all archived leaves it archived and drops its row', async () => {
@@ -64,6 +76,18 @@ test('#4203: opening a Bot whose chats are all archived leaves it archived and d
   assert.deepEqual(restored, [])
   assert.deepEqual(keys, [])
   assert.deepEqual(archived, ['bot'])
+})
+
+// #7949: what failed to open from Bots is the Bot's chat, not a task.
+test("a Bot's chat that cannot be opened says the chat failed to open", async () => {
+  const keys: string[] = []
+
+  listError = new Error('offline')
+  openBotChannel('team', 'unreachable-bot', (key) => keys.push(key))
+  await settle()
+
+  assert.deepEqual(keys, [])
+  assert.deepEqual(failedTitles, ['Failed to open chat'])
 })
 
 test('making it a Bot again brings back the chat it had and opens it', async () => {

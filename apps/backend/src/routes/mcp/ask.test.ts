@@ -33,6 +33,8 @@ let stored: AgentConversation | null
 let participant: boolean
 let answered: { requestId: string; answer: unknown; actor: string }[]
 let answeredByAgent: unknown[] = []
+// The kind of sender each answer was given as.
+let answeredAs: (string | undefined)[]
 let refuse: AppError | undefined
 let runs: Record<string, unknown>[]
 let finishRun: () => void
@@ -97,6 +99,7 @@ useDecisionAnswer({
     if (refuse) throw refuse
     answeredByAgent.push(byAgent)
     answered.push({ requestId, answer, actor: actor.id })
+    answeredAs.push(actor.sentBy?.type)
   },
 })
 let running = false
@@ -180,6 +183,7 @@ beforeEach(() => {
   stored = session()
   participant = false
   answered = []
+  answeredAs = []
   refuse = undefined
   runs = []
   events = []
@@ -204,6 +208,13 @@ describe('nuphos_ask request_id', () => {
     expect(answered).toEqual([{ requestId: 'q1', answer: { text: 'eu' }, actor: ME }])
     expect(runs).toEqual([])
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
+  })
+
+  test('records which CLI token answered', async () => {
+    const cliToken = { token: 'x', principal: { id: 'tok-1', kind: 'personal' } }
+
+    await nuphosAsk(answer, { ...ctx, cliToken } as unknown as McpCallContext)
+    expect(events[0]?.data).toEqual({ requestId: 'q1', via: 'mcp', cliTokenId: 'tok-1' })
   })
 
   test('says when an agent token, not the person, answered', async () => {
@@ -610,6 +621,25 @@ describe('nuphos_ask request_id from an agent token', () => {
     expect(result.isError).toBe(true)
     expect(answered).toEqual([])
     expect(runs).toEqual([])
+  })
+
+  test('a Bot token’s answer is given as the Bot, not as its owner', async () => {
+    bots.bot = { sessionId: 'bot', userId: ME, teamId: 't1', avatar: 'x' } as AgentConversation
+    stored = {
+      ...session(),
+      parentSessionId: 'bot',
+      inputRequests: [{ id: 'q1', category: 'preference' }] as never,
+    }
+    await ask(answer, {
+      userId: ME,
+      principal: signIn(ME, { kind: 'agent' }),
+      cliToken: {
+        principal: { id: 'k2', kind: 'agent', name: 'Scribe', botSessionId: 'bot' },
+        token: 'nup_bot',
+      },
+    } as never)
+
+    expect(answeredAs).toEqual(['agent'])
   })
 
   test('it still sends its own prompts', async () => {

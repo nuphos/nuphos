@@ -2,7 +2,7 @@ import { parseMessageMetadata } from '../../components/agent/panel/messageMetada
 import { textOf } from '../../components/channels/channelReply.ts'
 import { isChannelRecord } from '../../components/channels/channelSpeakers.ts'
 
-import { spoken } from './askNuphos.ts'
+import { failure, spoken } from './askNuphos.ts'
 
 import type { AgentInputRequest, AgentPersistedMessage } from '../../api/agent-types.ts'
 import type { AskNuphos } from './askNuphos.ts'
@@ -244,7 +244,7 @@ export function createChannelAskNuphos(
     try {
       await link.post(run.messageId, request)
     } catch (error) {
-      fail(run, error instanceof Error ? error.message : String(error))
+      fail(run, failure(error).error)
 
       return
     }

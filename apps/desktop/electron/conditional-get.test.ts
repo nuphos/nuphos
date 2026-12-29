@@ -13,10 +13,17 @@ mock.module('./client-version.ts', {
   namedExports: { CLIENT_VERSION_HEADER: 'x-test', CLIENT_VERSION_VALUE: 'test' },
 })
 
+const KEY = Buffer.alloc(32, 0x11)
+
+mock.module('./vault/team.ts', { namedExports: { teamKeys: async () => new Map([[1, KEY]]) } })
+
+const { sealName } = await import('./vault/envelope.ts')
 const { authSession } = await import('./auth-session.ts')
 const { call } = await import('./atlas/client.ts')
 const { callJson } = await import('./agent/http.ts')
 const { clearConditionalGets } = await import('./conditional-get.ts')
+
+await import('./vault/conversation.ts')
 
 type Seen = { method: string; ifNoneMatch?: string }
 
@@ -81,6 +88,21 @@ for (const [name, get, post] of [
       server.seen.map((s) => s.ifNoneMatch),
       [undefined, 'W/"v1"'],
     )
+  })
+
+  test(`${name}: an encrypted team's names read opened, from the wire and on a 304`, async () => {
+    const read = name === 'atlas' ? call : callJson
+    const sealed = sealName(KEY, 1, 'team-1', 'Release "notes"')
+
+    server.plans = [sealed, 'a']
+    for (const route of ['/teams/team-1/plans', '/plans?limit=5&teamId=team-1'])
+      for (const _ of [1, 2])
+        assert.deepEqual(await read('GET', route), { plans: ['Release "notes"', 'a'] }, route)
+    assert.deepEqual(
+      server.seen.map((s) => s.ifNoneMatch),
+      [undefined, 'W/"v1"', undefined, 'W/"v1"'],
+    )
+    assert.deepEqual(await read('GET', '/plans'), { plans: [sealed, 'a'] }, 'no team named')
   })
 
   test(`${name}: a changed list comes back in full and replaces the stored tag`, async () => {

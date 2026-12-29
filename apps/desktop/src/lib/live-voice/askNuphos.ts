@@ -1,4 +1,5 @@
 import { isDecisionToolName } from '../inputRequestRefresh.ts'
+import { redactedException } from '../secretRedaction.ts'
 
 import type { AgentInputRequest } from '../../api/agent-types.ts'
 import type { FunctionCall, FunctionResponse } from './protocol.ts'
@@ -53,6 +54,14 @@ export function spoken(markdown: string, limit = SPOKEN_CHARS): string {
 }
 
 /**
+ * Why a request failed, as the voice model gets it. The model runs at Google and may
+ * say it aloud, so the text is redacted as an error report is; the reason stays.
+ */
+export function failure(error: unknown): { error: string } {
+  return { error: redactedException(error).message }
+}
+
+/**
  * Hands each `ask_nuphos` call to the conversation's agent as the caller's message
  * and answers the call when the agent's turn ends, with what it last said. A
  * question the agent opens meanwhile is told at once, and the call stays open for
@@ -99,7 +108,7 @@ export function createAskNuphos(
         result: 'The agent is still busy with earlier work; this request runs after it.',
         details: IN_CHAT,
       })
-    else if (event.type === 'error') finish(streamId, run, { error: String(event.error) })
+    else if (event.type === 'error') finish(streamId, run, failure(event.error))
     else if (event.type === 'aborted')
       finish(streamId, run, { error: 'The request was stopped in the chat.' })
     else if (event.type === 'end')
@@ -138,7 +147,7 @@ export function createAskNuphos(
     } else if (type === 'atlas-turn-paused') {
       run.outcome = { error: `The agent stopped: ${String(data.reason)}.`, details: IN_CHAT }
     } else if (type === 'error') {
-      run.outcome = { error: String(data.errorText) }
+      run.outcome = failure(data.errorText)
     }
   }
 
@@ -173,7 +182,7 @@ export function createAskNuphos(
 
         runs.set(streamId, run)
         link.start(streamId, request).catch((error: unknown) => {
-          finish(streamId, run, { error: error instanceof Error ? error.message : String(error) })
+          finish(streamId, run, failure(error))
         })
       }
     },

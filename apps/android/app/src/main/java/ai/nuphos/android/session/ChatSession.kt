@@ -39,6 +39,7 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 import kotlin.math.pow
+import ai.nuphos.android.vault.TeamKeys
 
 class ChatSession(
     private val token: String,
@@ -241,6 +242,8 @@ class ChatSession(
     private var pendingUserMessage: ChatMessage? = null
     private var retryUserMessage: ChatMessage? = null
     private var retrySubmission: ComposerSubmission? = null
+    /** The run the pending message was sent with: only its own output says the server took the message. */
+    private var submissionStreamId: String? = null
     private var submissionAccepted = false
     var runtimeRecoveryRequired by mutableStateOf(false)
         private set
@@ -470,7 +473,8 @@ class ChatSession(
 
     /** What a read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail) {
-        val cache = kept ?: return
+        // Opened words stay in memory.
+        val cache = kept?.takeUnless { TeamKeys.encrypts(teamId) } ?: return
         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, sessionId, detail) } }
             .exceptionOrNull()?.let { if (it is CancellationException) throw it }
     }
@@ -692,6 +696,15 @@ class ChatSession(
         return true
     }
 
+    /**
+     * The server took the message, so the same words sent again are a new message with a new id.
+     * An unclear failure keeps the id, or the message could be stored twice.
+     */
+    private fun forgetRetry() {
+        retrySubmission = null
+        retryUserMessage = null
+    }
+
     fun clearRejectedSubmission() { rejectedSubmission = null }
 
     /** Retry only dispatches a new turn: while one is live it would queue the text and leave the bubble behind. */
@@ -744,7 +757,9 @@ class ChatSession(
         scrollToLatestRevision += 1
         syncTranscriptNow()
         if (!hasAiAccess) return
-        startTurn(TurnOptions(streamId = newId(), resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
+        val streamId = newId()
+        submissionStreamId = streamId
+        startTurn(TurnOptions(streamId = streamId, resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
     }
 
     /** iOS `ApprovalDecision`: a call is approved once or denied. */
@@ -937,6 +952,7 @@ class ChatSession(
                     TurnResult.Queued -> {
                         queuedSends += 1
                         submissionAccepted = true // HTTP 202 transfers ownership even without an SSE frame.
+                        forgetRetry()
                         pendingUserMessage?.let { pending -> messages = messages.filterNot { it.id == pending.id } }
                         releaseAcceptedAttachmentCopies()
                         pendingSubmission = null
@@ -1242,14 +1258,24 @@ class ChatSession(
         messages = messages.map { m -> byId[m.id]?.takeIf { it != m.reactions }?.let { m.copy(reactions = it) } ?: m }
     }
 
+    private fun hasReply(detail: AgentConversationDetail, userId: String): Boolean {
+        val index = detail.messages.indexOfFirst { it.id == userId && it.role == ChatMessage.Role.User }
+        return index >= 0 && detail.messages.drop(index + 1).takeWhile { it.role != ChatMessage.Role.User }.any { it.role == ChatMessage.Role.Assistant && it.hasRenderableContent }
+    }
+
     private fun reconcileAdmission(detail: AgentConversationDetail) {
+        // A resend whose run ended while the phone was offline ends quietly, with nothing to recover.
+        if (rejectedSubmission == null && retryUserMessage?.let { hasReply(detail, it.id) } == true) {
+            retrySubmission?.attachments?.forEach { it.releaseOwnedCopy() }
+            forgetRetry()
+        }
         if (!runtimeRecoveryRequired) return
         val userId = pendingUserMessage?.id ?: return
-        val index = detail.messages.indexOfFirst { it.id == userId && it.role == ChatMessage.Role.User }
-        val canonicalReply = index >= 0 && detail.messages.drop(index + 1).takeWhile { it.role != ChatMessage.Role.User }.any { it.role == ChatMessage.Role.Assistant && it.hasRenderableContent }
+        val canonicalReply = hasReply(detail, userId)
         val idle = detail.activeRun == null && (!isNative || detail.runtimeState?.get("actions")?.get("send")?.boolValue == true)
         if (canonicalReply && idle) {
             submissionAccepted = true
+            forgetRetry()
             releaseAcceptedAttachmentCopies()
             pendingSubmission = null
             runtimeRecoveryRequired = false
@@ -1446,6 +1472,7 @@ class ChatSession(
                             paused = Paused(frame["reason"]?.stringValue ?: "other", frame["detail"])
                         }
                         autoResumeAttempts = 0
+                        if (pendingSubmission != null && options.streamId == submissionStreamId) forgetRetry()
                         handle(frame, type, assistantIndex, reducer).also {
                             assistantIndex = it.first
                             reducer = it.second
@@ -1718,7 +1745,7 @@ class ChatSession(
         val from = if (full || lastUser <= 0) 0 else lastUser
         // The server keeps its first `baseIndex` messages and replaces the rest with what's sent. Starting
         // after any message this app can't read is what keeps that message there.
-        val start = maxOf(from, messages.indexOfLast { it.isUnreadable } + 1)
+        val start = maxOf(from, messages.indexOfLast { it.isIncomplete } + 1)
         return Window(messages.drop(start), base + start)
     }
 
@@ -1745,7 +1772,7 @@ class ChatSession(
     suspend fun syncTranscriptNow() {
         if (!canManage || isNative || serverOwnedTranscript || messages.isEmpty()) return
         // Writing this list back would replace messages on the server that this app can't read.
-        if (messages.any { it.isUnreadable }) return
+        if (messages.any { it.isIncomplete }) return
         val sig = signature()
         if (sig == lastSyncedSignature) return
         val wire = messages.map { it.forWire }

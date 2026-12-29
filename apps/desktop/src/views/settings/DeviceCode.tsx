@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { Check, Copy, ExternalLink, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -27,15 +28,19 @@ export function DeviceCode({
         {t('Enter this one-time code on the {account} sign-in page.', { account })}
       </p>
       <div className="flex items-center justify-between gap-4">
-        <code className="flex gap-1.5 font-mono text-lg font-semibold text-main" aria-label={code}>
+        <code
+          className="flex min-w-0 flex-1 gap-1.5 font-mono text-lg font-semibold text-main"
+          aria-label={code}
+        >
           {Array.from(code, (char) => char).map((char, index) => (
             <span
               key={index}
               aria-hidden
               className={
                 char === '-'
-                  ? 'flex w-3 items-center justify-center text-tertiary'
-                  : 'flex h-10 w-8 items-center justify-center rounded-md border border-line-control bg-state-selected'
+                  ? 'flex w-3 shrink-0 items-center justify-center text-tertiary'
+                  : // Codes vary in length: the cells narrow so Copy always fits beside them.
+                    'flex h-10 min-w-0 max-w-8 flex-1 items-center justify-center rounded-md border border-line-control bg-state-selected'
               }
             >
               {char === '-' ? '–' : char}
@@ -54,7 +59,15 @@ export function DeviceCode({
           className="flex shrink-0 items-center gap-1.5 text-xs text-secondary hover:text-main"
         >
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? t('Copied') : t('Copy')}
+          {/* Both labels hold the width, so the cells stay put when it changes. */}
+          <span className="grid text-left">
+            <span className={clsx('col-start-1 row-start-1', copied && 'invisible')}>
+              {t('Copy')}
+            </span>
+            <span className={clsx('col-start-1 row-start-1', !copied && 'invisible')}>
+              {t('Copied')}
+            </span>
+          </span>
         </button>
       </div>
       <div className="flex items-center gap-3">

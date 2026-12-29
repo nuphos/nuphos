@@ -27,10 +27,10 @@ export function parseLimit(value: string | undefined): number | undefined {
   return Math.max(1, Math.min(100, Math.floor(parsed)))
 }
 
-export function serializeConversation<T extends { _id?: unknown }>(
+export function serializeConversation<T extends { _id?: unknown; personalHeld?: unknown }>(
   conversation: T,
-): Omit<T, '_id'> {
-  const { _id, ...rest } = conversation
+): Omit<T, '_id' | 'personalHeld'> {
+  const { _id, personalHeld: _personalHeld, ...rest } = conversation
 
-  return rest as Omit<T, '_id'>
+  return rest
 }

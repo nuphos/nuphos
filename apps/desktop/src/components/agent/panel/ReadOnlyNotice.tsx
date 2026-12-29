@@ -11,7 +11,7 @@ import { Button } from '../../ui/button'
 import { toast } from '../../ui/toast'
 
 import { noticeCopy } from './agentBannerCopy'
-import { BANNER, bannerCopy } from './agentBannerVariants'
+import { bannerCopy, bannerLook } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
 import { CreditMeter } from './CreditMeter'
 import { dismissCredit } from './creditSnooze'
@@ -181,7 +181,7 @@ export function AgentStatusBanner({
   if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
   // A Box the cleanup deleted is not a fault, so it is not shown as an error.
-  const variant = shown ? BANNER[deleted ? 'paused' : shown] : null
+  const variant = shown ? bannerLook(deleted ? 'paused' : shown, noticed) : null
   let copy: BannerCopy = { text: '', action: null }
 
   if (shown && isNotice(shown))

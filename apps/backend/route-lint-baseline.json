@@ -195,7 +195,6 @@
     "src/routes/volcengine-accounts-scoped.ts",
     "src/routes/volcengine-accounts.ts",
     "src/routes/webhooks-composio.ts",
-    "src/routes/whatsapp.ts",
-    "src/routes/zeabur-providers.ts"
+    "src/routes/whatsapp.ts"
   ]
 }
