@@ -130,14 +130,15 @@
     <string name="onboarding_ai_plan_pi">모델 제공업체의 API 키 또는 로그인</string>
     <string name="onboarding_ai_plan_cursor">Cursor 계정</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy 계정</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax 글로벌 계정</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax 계정</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot 플랜</string>
     <string name="onboarding_ai_plan_omp">모델 제공업체의 API 키 또는 로그인</string>
     <string name="onboarding_ai_name_codex">ChatGPT(Codex)</string>
     <string name="onboarding_ai_preparing">컴퓨터를 준비하는 중…</string>
     <string name="onboarding_ai_retry">다시 시도</string>
     <string name="onboarding_ai_nosub_title">AI 구독</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 본인의 구독을 사용합니다. 구독이 생기면 여기로 돌아와 연결하세요.</string>
+    <string name="onboarding_ai_nosub_detail">Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 구독이 생기면 여기로 돌아와 연결하세요.</string>
+    <string name="onboarding_ai_nosub_free">무료 OpenCode로 시작</string>
     <string name="onboarding_ai_nosub_back">뒤로</string>
     <string name="onboarding_ai_gpt_title">먼저 기기 코드 로그인을 켜세요</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT에서 한 번만 설정하면 되며 약 1분 걸립니다.</string>

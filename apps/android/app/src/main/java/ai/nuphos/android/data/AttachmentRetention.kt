@@ -54,6 +54,18 @@ class OwnedAttachmentFile private constructor(internal val file: File, val size:
     }
 }
 
+/** The composer's copies of picked files, under `filesDir`. */
+const val PICKED_ATTACHMENTS = "chat-attachments"
+
+/**
+ * Deletes every downloaded and picked attachment copy. Only an open screen knows its copies, so the ones
+ * a killed process left are dropped when the next one starts.
+ */
+fun dropAttachmentCopies(cacheDir: File, filesDir: File) {
+    cacheDir.listFiles { file -> file.name.startsWith("transfer-") }?.forEach { it.deleteRecursively() }
+    File(filesDir, PICKED_ATTACHMENTS).deleteRecursively()
+}
+
 /** Validates selection metadata first, then retains each source with a bounded buffer. */
 class AttachmentRetention(
     private val directory: File,

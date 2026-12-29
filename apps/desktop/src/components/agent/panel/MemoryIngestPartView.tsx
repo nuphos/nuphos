@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useState } from 'react'
 
 import { api } from '../../../api'
+import { parseAtlasError } from '../../../api/errors'
 import { t } from '../../../i18n'
 import { useReportVisibleError } from '../../VisibleErrorReporter'
 
@@ -77,7 +78,7 @@ export function MemoryIngestPartView({
       // older backend does not recognize the persisted chip id.
       if (page.memories.length > 0 || memories === null) setMemories(page.memories)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(parseAtlasError(err).message)
     } finally {
       setLoading(false)
     }

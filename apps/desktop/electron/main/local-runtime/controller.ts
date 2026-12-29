@@ -141,8 +141,7 @@ export class LocalRuntimeController {
     )
     if (userId !== this.userId) return this.state()
     saveCli(this.deps, this.userId, this.agents)
-    this.tunnel?.sendStatus()
-    this.changed()
+    this.reportChange()
     await Promise.all(
       providers.map(async (provider) => {
         if (!this.own.has(provider)) return
@@ -229,6 +228,7 @@ export class LocalRuntimeController {
 
     if (!adapter) {
       agent.error = 'This build of Nuphos does not include this local runtime for this computer.'
+      this.tunnel?.sendStatus()
 
       return
     }
@@ -245,15 +245,11 @@ export class LocalRuntimeController {
     saveCli(this.deps, this.userId, this.agents)
     this.changed()
     if (!this.own.has(provider)) return
-    if (!agent.cli.installed) {
-      agent.error = agent.cli.error ?? INSTALL_HINT[provider]
-      this.tunnel?.sendStatus()
-      this.changed()
+    if (!agent.cli.installed || !agentHome) {
+      const noCli = !agent.cli.installed && (agent.cli.error ?? INSTALL_HINT[provider])
 
-      return
-    }
-    if (!agentHome) {
-      agent.error = AGENT_HOME_UNAVAILABLE[provider]
+      agent.error = noCli || AGENT_HOME_UNAVAILABLE[provider]
+      this.reportChange()
 
       return
     }
@@ -278,21 +274,22 @@ export class LocalRuntimeController {
       return
     }
     if (!agent.runtime) {
+      agent.error = 'The agent failed to start. The log on its computer says why.'
+      this.reportChange()
       scheduleAgentRestart(agent, run, () => this.startProcess(run))
 
       return
     }
     agent.error = undefined
-    this.tunnel?.sendStatus()
-    this.changed()
+    this.reportChange()
     void this.usage.sample(run.provider)
     discoverModels(this.deps, run, agent, workspace, () => this.tunnel?.sendStatus())
     process.onExit((code) => {
       if (!run.current() || agent.process !== process) return
       this.deps.log?.('local agent: openab exited', { provider: run.provider, code })
       agent.runtime = null
-      this.tunnel?.sendStatus()
-      this.changed()
+      agent.error = 'The agent stopped unexpectedly and is being restarted.'
+      this.reportChange()
       if (Date.now() - startedAt > HEALTHY_AFTER_MS) agent.restartAttempt = 0
       scheduleAgentRestart(agent, run, () => this.startProcess(run))
     })

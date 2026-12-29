@@ -111,7 +111,7 @@ const presence = createMemoryPresenceStore()
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
 let bypass = false
 
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(bypass) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(bypass) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =

@@ -46,13 +46,19 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import ai.nuphos.android.ui.components.NuphosMenuDivider
 
-private enum class EntryPhase { Checking, Onboarding, Home }
+private enum class EntryPhase {
+    Checking, Onboarding,
+    /** Back at the free computer, already claimed: the last run stopped before the first Bot. */
+    Resuming,
+    Home,
+}
 
 /**
  * What a signed-in account sees once it has agreed to AI data sharing: Home, or first the cloud tour,
  * for a new Nuphos Cloud account ([MobileOnboardingGate]). As iOS `MobileOnboardingEntry`. AI data
  * sharing is asked before this, by NuphosRoot, so the tour never asks again. An account that already
- * has a workspace, or whose check cannot complete, goes straight Home.
+ * has a workspace, or whose check cannot complete, goes straight Home. One that left after claiming
+ * the computer but before its first Bot returns to the claim.
  *
  * The tour follows the system language: iOS's in-tour language picker is not ported, since Android
  * already lets each app pick its language in system settings.
@@ -96,12 +102,14 @@ internal fun MobileOnboardingEntry(
     ) { shown ->
         when (shown) {
             EntryPhase.Checking -> SplashScreen(Modifier.testTag("onboarding.checking"))
-            EntryPhase.Onboarding -> CloudOnboardingTour(
+            EntryPhase.Onboarding, EntryPhase.Resuming -> CloudOnboardingTour(
                 more = { MoreMenu(onSignOut) },
                 onFinish = { finish(null) },
                 startPage = forcedPage ?: 0,
                 token = token.takeIf { it.isNotEmpty() },
                 onOpenBot = { finish(it) },
+                resuming = shown == EntryPhase.Resuming,
+                onClaim = { if (forcedPage == null) MobileOnboardingGate.Settled.preferences(context).beginClaim(account) },
             )
             EntryPhase.Home -> home(firstBotChat)
         }
@@ -123,6 +131,7 @@ private fun knownPhase(context: Context, account: String, token: String): EntryP
         origin = BackendOrigin.forToken(token),
         anyServer = switch.anyServer,
         settled = settled.contains(account),
+        claiming = settled.isClaiming(account),
         launchCached = switch.enabled && LaunchLists.preferences(context).read(token) != null,
     ) ?: return null
     if (known.settle) settled.settle(account)
@@ -134,11 +143,17 @@ private suspend fun check(context: Context, account: String, token: String, curr
     val decision = coroutineScope {
         val teams = async { orNull { NuphosApi.onboardingTeams(token, timeoutSeconds = 10) } }
         val invitations = async { orNull { NuphosApi.pendingInvitations(token, timeoutSeconds = 10) } }
-        MobileOnboardingGate.decide(teams.await(), invitations.await())
+        val claiming = MobileOnboardingGate.Settled.preferences(context).isClaiming(account)
+        val claimed = if (claiming) teams.await()?.let(MobileOnboardingGate::claimedTeam) else null
+        val hasBot = claimed?.let { team ->
+            orNull { NuphosApi.conversations(token, team.id, limit = 1, bots = true, timeoutSeconds = 10).conversations.isNotEmpty() }
+        }
+        MobileOnboardingGate.decide(teams.await(), invitations.await(), claiming, hasBot)
     }
     if (currentToken() != token) return EntryPhase.Home
     return when (decision) {
         MobileOnboardingGate.Decision.Onboard -> EntryPhase.Onboarding
+        MobileOnboardingGate.Decision.Resume -> EntryPhase.Resuming
         is MobileOnboardingGate.Decision.Home -> {
             if (decision.settle) MobileOnboardingGate.Settled.preferences(context).settle(account)
             EntryPhase.Home

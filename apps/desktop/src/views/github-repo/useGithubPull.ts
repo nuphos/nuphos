@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
+import { parseAtlasError } from '../../api/errors'
 import { useSlowPoll } from '../../hooks/useSlowPoll'
 
 import type { GithubPRDetail, GithubRepository } from '../../types'
@@ -31,7 +32,7 @@ export function useGithubPull(
         })
         .catch((reason: unknown) => {
           if (req !== reqRef.current || background) return
-          setError(String(reason instanceof Error ? reason.message : reason))
+          setError(parseAtlasError(reason).message)
         })
     },
     [teamId, installationId, owner, repoName, pullNumber],

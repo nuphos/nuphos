@@ -359,6 +359,23 @@ class QuestionDesktopFlowDeviceTest {
         assertTrue(first, first.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2&binary=1 "))
     }
 
+    /** #8815: the card itself says why the computer refused, and Try again asks it once more. */
+    @Test fun aComputerCardSaysWhyTheComputerRefused() = withDesktopFixture { relay, auth, store ->
+        relay.refusal = "Screen%20Recording%20isn%E2%80%99t%20allowed%20for%20Nuphos%20yet."
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            Column { QuestionDesktop(teamId="team",sessionId="chat",display=0,device="mac-2",store=store) }
+        } } }
+        val retry = compose.onNodeWithText(compose.activity.getString(R.string.try_again))
+        compose.waitUntil(5000) { runCatching { retry.assertIsDisplayed();true }.getOrDefault(false) }
+        val reason = compose.onNodeWithText("Screen Recording isn’t allowed for Nuphos yet.")
+        reason.assertIsDisplayed()
+        relay.refusal = null
+        retry.performClick()
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
+        reason.assertDoesNotExist()
+    }
+
     @Test fun conversationDesktopMovesBesideChatWithoutReconnecting() = withDesktopFixture { relay, auth, store ->
         val chat = store.session("wide-chat", "Fixture conversation")
         compose.runOnIdle {
@@ -455,6 +472,8 @@ private class QuestionRelay(private val name: String, private val browserFrame: 
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
     val messages = LinkedBlockingQueue<String>()
     val requests = LinkedBlockingQueue<String>()
+    /** Why connections are refused while set, percent-encoded as the backend sends it. */
+    @Volatile var refusal: String? = null
     val url = "http://127.0.0.1:${server.localPort}"
     init { pool.execute { while (!server.isClosed) {
         val socket = try { server.accept() } catch (_: Exception) { break }
@@ -475,6 +494,8 @@ private class QuestionRelay(private val name: String, private val browserFrame: 
                 repeat(headers["content-length"]?.toInt() ?: 0) { input.read() }
                 val body = "{\"display\":1}"
                 output.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray()); output.flush()
+            } else if (refusal != null) {
+                output.write("HTTP/1.1 409 Conflict\r\nX-Nuphos-Refusal: $refusal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush()
             } else {
                 val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((headers.getValue("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
                 output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())

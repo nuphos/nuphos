@@ -30,6 +30,8 @@ struct ChannelView: View {
     @State private var memberBot: String?
     @State private var botSession: ChatSession?
     @State private var draft = ""
+    /// Who else is in the chat, for an `@`; nil until read once.
+    @State private var mentionable: [TeamMember]?
     /// The agents typing: those in a turn, as of the last read of this chat. See `inTurn`.
     @State private var typing: [ChannelAgent] = []
     /// Raises the keyboard when a reply is chosen.
@@ -560,14 +562,20 @@ struct ChannelView: View {
             text: $draft,
             canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
             editRequest: $channel.unsent,
-            // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
+            // `@` offers the chat's other people, then its own agents, both by name, then the viewer's other Bots and tasks, as their links.
             mentions: MentionSource(
                 teamId: channel.teamId,
+                people: mentionable,
                 sessions: SessionMention.offered(channel.agents,
                                                  then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
                                                  excluding: channel.botId),
                 chatAgentIds: Set(channel.agents.map(\.sessionId)),
-                refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
+                refresh: {
+                    async let sessions: Void = store.loadMentionableSessions(teamId: channel.teamId)
+                    // A failed read keeps who was listed, and never holds back the Bots.
+                    mentionable = (try? await listMentionable()) ?? mentionable ?? []
+                    await sessions
+                }
             ),
             voiceTeamId: channel.teamId,
             recipient: channel.title,
@@ -580,6 +588,13 @@ struct ChannelView: View {
             callDisabledReason: liveCallDisabledReason,
             controls: { EmptyView() }
         )
+    }
+
+    /// The chat's other people, for an `@`.
+    private func listMentionable() async throws -> [TeamMember] {
+        async let access = channel.access("GET")
+        async let members = channel.teamMembers()
+        return try await SessionMention.people(members, in: access.participants, excluding: channel.viewerId)
     }
 
     private func reply(to post: ChannelPost) {

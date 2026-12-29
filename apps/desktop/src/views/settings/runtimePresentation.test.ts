@@ -57,3 +57,10 @@ test("removing a person's own agent keeps the computer's CLI sign-in only where 
     'This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.',
   )
 })
+
+test('a connected computer whose agent is absent is not called offline on removal', () => {
+  const absent = added(false)
+
+  absent.local = { ...absent.local!, probeError: 'The agent stopped.' }
+  assert.doesNotMatch(runtimeRemovalDescription(absent), /is offline/)
+})
