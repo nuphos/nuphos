@@ -429,6 +429,7 @@ test(
       const content = JSON.parse(
         openCodePermissions({}, '', ['team.tools'], theirs).OPENCODE_CONFIG_CONTENT,
       )
+      assert.ok(content.plugin, "OpenCode 2.x gets no ask for the session's MCP servers")
       const [[url, options]] = content.plugin
       assert.equal(content.permission['team_tools_**'], undefined)
 
