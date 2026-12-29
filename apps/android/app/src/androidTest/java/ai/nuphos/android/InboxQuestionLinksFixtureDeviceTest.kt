@@ -59,12 +59,21 @@ class InboxQuestionLinksFixtureDeviceTest {
     private val network = object : ExternalResource() {
         override fun before() {
             inst.runOnMainSync { savedAccess = state(AiAccess, "state", false).value; AiAccess.activate(token); app.conversationLinks.clear() }
-            // Only the open questions are read; any other request gets an error rather than reaching a network.
+            // Only the open questions, what a link names and an answer are served; any other request gets an error
+            // rather than reaching a network.
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
                 val asked = request.url.encodedPath.endsWith("/agent/conversations") && request.url.queryParameter("pendingDecision") == "true"
-                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (asked) 200 else 500)
-                    .message("fixture").body((if (asked) pending else "{}").toResponseBody(Http.jsonMedia)).build()
+                val path = request.url.encodedPath
+                if (path.endsWith("/answer")) answered += path
+                val reply = when {
+                    asked -> listing
+                    path.endsWith("/entity-refs/resolve") -> resolved
+                    path.endsWith("/answer") -> "{}"
+                    else -> null
+                }
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (reply != null) 200 else 500)
+                    .message("fixture").body((reply ?: "{}").toResponseBody(Http.jsonMedia)).build()
             }.build()
             for (name in listOf("client", "chatClient")) {
                 val field = Http::class.java.getDeclaredField(name).also { it.isAccessible = true }
@@ -97,6 +106,68 @@ class InboxQuestionLinksFixtureDeviceTest {
         "createdAt":"2026-12-04T08:00:00Z","lastActiveAt":"2026-12-04T09:00:00Z","isOwner":true,"readOnly":false,
         "inputRequests":[{"id":"q-links","category":"preference","question":"Publish the release notes?","options":["Publish","Wait"],
         "askedAt":"2026-12-04T09:00:00Z","body":"$body","status":"open"}]}],"parents":[],"hasMore":false}"""
+    private var listing = pending
+    private var resolved = """{"refs":[]}"""
+    private val answered = CopyOnWriteArrayList<String>()
+
+    @Test fun aDecisionLinkOpensThatCardAndReturnsToTheQuestion() {
+        openLinkedCards(accessible = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-question-title").assertExists()
+        shot("inbox-decision-link-sheet")
+        compose.onNodeWithTag("entity.sheet.done").performClick()
+        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        assertEquals("Nothing is handed to the system", emptyList<String>(), leftTheApp.toList())
+    }
+
+    @Test fun aCardOpenedByALinkSendsItsAnswer() {
+        openLinkedCards(accessible = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Publish").performClick()
+        runCatching { compose.waitUntil(5_000) { answered.isNotEmpty() } }
+        assertEquals(1, answered.size)
+        assertTrue(answered.single(), answered.single().endsWith("/conversations/notes/decisions/q-links/answer"))
+    }
+
+    @Test fun aLinkToAHiddenCardShowsNothingOfIt() {
+        openLinkedCards(accessible = false)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entity.sheet.done").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Publish the release notes?").assertCountEquals(0)
+        compose.onAllNodesWithTag("entity.openTask").assertCountEquals(0)
+        shot("inbox-decision-link-unavailable")
+        compose.onNodeWithTag("entity.sheet.done").performClick()
+        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+    }
+
+    /** Opens a question whose body links to the card q-links, listed only when the viewer may see it, and taps the link. */
+    private fun openLinkedCards(accessible: Boolean) {
+        val second = """{"sessionId":"schedule","teamId":"$team","title":"Release date","messageCount":2,
+            "createdAt":"2026-12-04T08:00:00Z","lastActiveAt":"2026-12-04T09:00:00Z","isOwner":true,"readOnly":false,
+            "inputRequests":[{"id":"q-day","category":"preference","question":"Which day should it go out?","options":["Monday","Friday"],
+            "askedAt":"2026-12-04T09:00:00Z","body":"Decide [the release notes](nuphos://decision/q-links) first.","status":"open"}]}"""
+        val first = if (accessible) pending.substringAfter('[').substringBefore("],\"parents\"") + "," else ""
+        listing = """{"conversations":[$first$second],"parents":[],"hasMore":false}"""
+        resolved = if (!accessible) """{"refs":[{"kind":"decision","id":"q-links","accessible":false}]}"""
+        else """{"refs":[{"kind":"decision","id":"q-links","accessible":true,"title":"Publish the release notes?","status":"pending",
+            "target":{"sessionId":"notes"}}]}"""
+        signIn()
+        val inbox = OpenQuestions(OpenQuestions.Api(token, team))
+        runBlocking { inbox.refresh() }
+        val signedIn = auth!!
+        compose.setContent {
+            NuphosTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides signedIn, LocalUriHandler provides system) {
+                    InboxPage(inbox, rememberNavController(), allowed = { true })
+                }
+            }
+        }
+        compose.onNodeWithText("Which day should it go out?").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("the release notes", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        tap("the release notes")
+    }
+
     /** What the chat's handler and the system's were each given. */
     private val handled = CopyOnWriteArrayList<String>()
     private val leftTheApp = CopyOnWriteArrayList<String>()
@@ -209,12 +280,17 @@ class InboxQuestionLinksFixtureDeviceTest {
         compose.onNodeWithText(request.question).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("the docs chat", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
+        this.shot(shot)
+    }
+
+    /** Uploaded with the device test report, as review evidence. */
+    private fun shot(name: String) {
+        compose.waitForIdle()
         // Idle is not yet drawn: a slow emulator can still show the previous frame.
         Thread.sleep(1_500)
-        // Uploaded with the device test report, as review evidence.
         val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         inst.uiAutomation.takeScreenshot()?.let { bitmap ->
-            File(dir, "$shot.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
         }
     }
