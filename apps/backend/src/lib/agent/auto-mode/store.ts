@@ -93,9 +93,9 @@ export async function startMode(
 }
 
 /**
- * The switch, set by a person. It is saved as theirs and a turn reads the owner's, so
- * only the owner's takes effect: the two are passed apart and never swapped. Returns
- * whether it was the owner's.
+ * The switch, set by a person and saved as theirs. The owner's covers every turn of the
+ * conversation; see `turnFullAccess` for when anyone else's covers their own, so the two are
+ * passed apart and never swapped. Returns whether it was the owner's.
  */
 export async function setFullAccess(
   conversation: { sessionId: string; ownerUserId: string },
@@ -152,6 +152,27 @@ export async function getSessionBypass(conversationId: string, userId: string): 
   )
 
   return doc?.bypass === true
+}
+
+/**
+ * Whether a turn runs in Full Access: the owner's switch, whoever sends it, or the one its
+ * sender turned on with Discord's `/nuphos full-access` (`via: 'chat'`).
+ */
+export async function turnFullAccess(
+  conversationId: string,
+  ownerUserId: string,
+  senderUserId: string,
+): Promise<boolean> {
+  const doc = await authorizations().findOne(
+    {
+      conversationId: await modeSource(conversationId),
+      bypass: true,
+      $or: [{ userId: ownerUserId }, { userId: senderUserId, via: 'chat' }],
+    },
+    { projection: { _id: 1 } },
+  )
+
+  return doc !== null
 }
 
 /** Drops the switch of a conversation that is being removed. */

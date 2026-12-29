@@ -21,7 +21,7 @@ useAgentDb({
     } as AgentConversation),
 })
 useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' } as TeamMembership) })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 type Listener = (event: { data?: unknown }) => void
