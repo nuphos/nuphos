@@ -181,27 +181,38 @@ export async function hasUserMessageSince(sessionId: string, since: Date): Promi
 }
 
 /**
- * Whether the message already ran: the reply right after it was not cut short.
- * Storing it alone does not say so, since its turn may have been refused or failed.
+ * Whether the message already ran: it drew a reply, and nothing before the next
+ * user message was cut short. Storing it alone does not say so, since its turn
+ * may have been refused or failed.
  */
 export async function hasBeenAnswered(
   sessionId: string,
   userId: string,
   messageId: string,
 ): Promise<boolean> {
-  const sent = await agentMessages().findOne(
-    { sessionId, userId, messageId },
-    { projection: { index: 1 } },
-  )
+  const scope = { sessionId, userId }
+  const sent = await agentMessages().findOne({ ...scope, messageId }, { projection: { index: 1 } })
 
   if (!sent) return false
-  const next = await agentMessages().findOne(
-    { sessionId, userId, index: { $gt: sent.index } },
-    { sort: { index: 1 }, projection: { role: 1, parts: 1 } },
+  const nextUser = await agentMessages().findOne(
+    { ...scope, role: 'user', index: { $gt: sent.index } },
+    { sort: { index: 1 }, projection: { index: 1 } },
+  )
+  const replies = await agentMessages()
+    .find(
+      {
+        ...scope,
+        role: 'assistant',
+        index: { $gt: sent.index, ...(nextUser ? { $lt: nextUser.index } : {}) },
+      },
+      { projection: { parts: 1, turnOrigin: 1 } },
+    )
+    .toArray()
+  const cutShort = replies.some((reply) =>
+    reply.parts.some((part) => (part as { type?: unknown } | null)?.type === 'turn-interrupted'),
   )
 
-  return (
-    next?.role === 'assistant' &&
-    !next.parts.some((part) => (part as { type?: unknown } | null)?.type === 'turn-interrupted')
-  )
+  // Background output answers nothing, but a failure it reports still counts:
+  // a replica that adopted the turn saves the rest of it that way.
+  return !cutShort && replies.some((reply) => reply.turnOrigin !== 'autonomous')
 }
