@@ -26,6 +26,7 @@ benchmark = "1.5.0"
 profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
 leakcanary = "2.14"
+posthog = "4.4.0"
 
 [libraries]
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
@@ -69,6 +70,7 @@ markdown-renderer-coil3 = { group = "com.mikepenz", name = "multiplatform-markdo
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+posthog-android = { group = "com.posthog", name = "posthog-android", version.ref = "posthog" }
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 
 [plugins]

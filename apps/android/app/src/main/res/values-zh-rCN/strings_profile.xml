@@ -129,5 +129,5 @@
     <string name="account_danger_zone">危险区域</string>
     <string name="account_delete_account">删除账号</string>
     <string name="profile_usage_data">发送使用数据</string>
-    <string name="profile_usage_data_help">此设置保存在这台设备上。Nuphos Android 版目前不会发送使用数据。</string>
+    <string name="profile_usage_data_help">使用数据让 Nuphos 了解哪些功能被使用，但绝不包含你写的内容。仅在你使用 Nuphos Cloud 时发送。此设置保存在这台设备上。</string>
 </resources>

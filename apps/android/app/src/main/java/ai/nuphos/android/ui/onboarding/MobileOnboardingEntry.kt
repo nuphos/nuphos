@@ -40,6 +40,7 @@ import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.LaunchLists
 import ai.nuphos.android.session.MobileOnboardingGate
 import ai.nuphos.android.session.MobileOnboardingSwitch
+import ai.nuphos.android.session.rememberOnboardingEvents
 import ai.nuphos.android.ui.login.SplashScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -101,6 +102,7 @@ internal fun MobileOnboardingEntry(
                 onFinish = { finish(null) },
                 startPage = forcedPage ?: 0,
                 token = token.takeIf { it.isNotEmpty() },
+                events = rememberOnboardingEvents(account).takeIf { token.isNotEmpty() },
                 onOpenBot = { finish(it) },
             )
             EntryPhase.Home -> home(firstBotChat)

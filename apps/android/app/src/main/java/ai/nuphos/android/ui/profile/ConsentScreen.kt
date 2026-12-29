@@ -10,15 +10,18 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.data.AccountApi
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.session.OnboardingEvents
+import ai.nuphos.android.session.rememberOnboardingEvents
 import ai.nuphos.android.ui.LocalAuthSession
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.R
 
 @Composable
-fun ConsentScreen(user: NuphosUser) {
+fun ConsentScreen(user: NuphosUser, events: OnboardingEvents = rememberOnboardingEvents(user.id)) {
     val auth = LocalAuthSession.current
     val uri = LocalUriHandler.current
     var account by remember(auth.generation) { mutableStateOf(false) }
+    LaunchedEffect(events) { events.viewed(OnboardingEvents.Step.AiConsent) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.profile_consent_title), style = MaterialTheme.typography.headlineMedium)
@@ -30,9 +33,14 @@ fun ConsentScreen(user: NuphosUser) {
         TextButton(onClick = { uri.openUri("https://nuphos.ai/privacy") }) { Text(stringResource(R.string.profile_consent_read_privacy_policy)) }
         auth.consentError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (auth.consentBusy) CircularProgressIndicator()
-        Button(onClick = { auth.setAIConsent(true) }, enabled = !auth.consentBusy && auth.consentVersion == AccountApi.AI_CONSENT_VERSION,
+        Button(onClick = {
+            auth.setAIConsent(true) { error ->
+                if (error == null) events.completed(OnboardingEvents.Step.AiConsent)
+                else events.failed(OnboardingEvents.Step.AiConsent, OnboardingEvents.Reason.of(error))
+            }
+        }, enabled = !auth.consentBusy && auth.consentVersion == AccountApi.AI_CONSENT_VERSION,
             modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_agree)) }
-        TextButton(onClick = { account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_not_now)) }
+        TextButton(onClick = { events.skipped(OnboardingEvents.Step.AiConsent); account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_not_now)) }
         TextButton(onClick = { auth.loadAIConsent() }, enabled = !auth.consentBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_retry)) }
     }
     if (account) ProfileSheet(user) { account = false }

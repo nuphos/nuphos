@@ -77,11 +77,17 @@ private fun readAccess(context: Context, activity: MainActivity?, allowed: (Cont
  * Settings. Later only goes on, so Home shows the system prompt if it was never shown. Coming back
  * from settings shows what changed there.
  *
- * [allowed] reads whether notifications are allowed. Device tests stand in for it: the suite allows
- * them for every test, and taking a permission back ends the test process.
+ * [later] is what Later does, when a caller tells it apart from [next]. [allowed] reads whether
+ * notifications are allowed. Device tests stand in for it: the suite allows them for every test, and
+ * taking a permission back ends the test process.
  */
 @Composable
-internal fun NotificationsPage(animate: Boolean, next: () -> Unit, allowed: (Context) -> Boolean = ::notificationsAllowed) {
+internal fun NotificationsPage(
+    animate: Boolean,
+    next: () -> Unit,
+    later: () -> Unit = next,
+    allowed: (Context) -> Boolean = ::notificationsAllowed,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? MainActivity
     var count by remember { mutableIntStateOf(0) }
@@ -125,7 +131,7 @@ internal fun NotificationsPage(animate: Boolean, next: () -> Unit, allowed: (Con
                     if (off) Text(stringResource(R.string.onboarding_notifications_off), color = TourColors.muted, fontSize = 13.sp,
                         lineHeight = 18.sp, textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        LaterButton(next)
+                        LaterButton(later)
                         if (off) PrimaryButton(stringResource(R.string.onboarding_notifications_open_settings), {
                             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))

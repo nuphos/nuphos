@@ -126,5 +126,5 @@
     <string name="account_danger_zone">Zone de danger</string>
     <string name="account_delete_account">Supprimer le compte</string>
     <string name="profile_usage_data">Envoyer les données d’utilisation</string>
-    <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation.</string>
+    <string name="profile_usage_data_help">Les données d’utilisation indiquent à Nuphos quelles fonctionnalités sont utilisées, jamais ce que vous écrivez. Elles ne sont envoyées que lorsque vous utilisez Nuphos Cloud. Ce paramètre est enregistré sur cet appareil.</string>
 </resources>
