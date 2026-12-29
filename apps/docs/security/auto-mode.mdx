@@ -48,10 +48,12 @@ way to allow an action, it is denied instead.
 - **One conversation at a time.** The switch never carries into another
   conversation, except that the tasks under a Bot follow it: switching a Bot
   switches every task under it at once.
-- **It is kept per person.** It applies only to the turns of the person who has
-  it. In the app, only the conversation's owner can switch it, so a teammate you
-  invite there is still asked. In a Discord thread, any linked team member can
-  switch it for their own turns with `/nuphos full-access` or `/nuphos auto`.
+- **It is kept per person.** A conversation runs in its owner's mode, whoever
+  sends the message. In a Discord thread, any other linked team member can switch
+  on Full Access for their own turns with `/nuphos full-access`, and their turns
+  then run without approval, using the accounts and computers selected for the
+  conversation. `/nuphos auto` takes their own switch back; it does not lower
+  the owner's mode.
 - **It stays on until you turn it off.** It does not expire.
 - **It leaves a trail.** Turning it on or off is recorded on the conversation,
   and every action it allows is marked as allowed because Full Access is on.
@@ -59,7 +61,7 @@ way to allow an action, it is denied instead.
 Full Access is the starting point in places where nobody is watching live to
 approve each step:
 
-- messages sent to the agent from Slack or Discord, for the person who sent them
+- messages sent to the agent from Slack or Discord, for the person who started the conversation
 - conversations started by a trigger or another automation
 
 This is only a starting point for someone who has no setting in that
