@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { config } from '@/config'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { byCodeUnit } from '@/lib/agent/sort-order'
+import { AppError } from '@/lib/errors'
 import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
@@ -144,12 +145,15 @@ useAgentDb({
     >,
   updateBotSelf: async (sessionId, userId, teamId, update) => {
     selfUpdates.push(update)
+    if (update.instructions === 'Too long with the section.')
+      throw new AppError(400, 'invalid_request', '8001 characters, 1 over the 8000 limit')
 
     return (
       (sessionId === 'c' ||
         (instructionsSaved && shells.some((shell) => shell.sessionId === sessionId))) &&
       userId === 'u' &&
-      teamId === 'team'
+      teamId === 'team' &&
+      update
     )
   },
   upsertConversationShell: async (data) => {
@@ -499,6 +503,15 @@ test('create_bot says so when the instructions were not saved', async () => {
   } finally {
     instructionsSaved = true
   }
+})
+
+test('update_self tells the Bot why a rewrite that does not fit was refused (#8484)', async () => {
+  const result = await createSessionTools('u', 'c', 'team').update_self!.execute!(
+    { instructions: 'Too long with the section.', label: 'Rewrite' },
+    { toolCallId: 't', messages: [] },
+  )
+
+  expect(result).toEqual({ error: '8001 characters, 1 over the 8000 limit' })
 })
 
 test('update_self explicitly completes onboarding with confirmed responsibilities', async () => {

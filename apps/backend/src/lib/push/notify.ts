@@ -3,7 +3,8 @@ import { isBot, isUnderBot } from '@/lib/agent/db/read-state'
 import { findProposedPlanNumberForConversation } from '@/lib/agent/plans'
 import { logError } from '@/lib/observability'
 
-import { createPushAdmitter } from './admit'
+import { createAlertAdmitter } from './admit'
+import { mentionCollapseId } from './alert'
 import { apnsCredentials, sendApns } from './apns'
 import { sendAndroidAlert, sendAndroidBadge } from './badge'
 import { pushDeviceStore } from './devices'
@@ -16,10 +17,10 @@ import { HIDDEN_ALERT, hidesPreviews, pushPreviews } from './previews'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
 
+import type { Alert } from './alert'
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest, FcmResponse } from './fcm'
-import type { SessionAps } from './live-activity-quiet'
 import type { NotifiableRun } from './notifiable-run'
 import type { PushConversation } from './notification-identity'
 
@@ -48,16 +49,6 @@ export type TurnNotifierDeps = {
 
 export const BADGE_DEBOUNCE_MS = 5_000
 
-type Alert = {
-  title: string
-  body: string
-  subtitle?: string
-  sessionId?: string
-  teamId?: string
-  aps?: SessionAps
-  speaker?: ReturnType<typeof notificationIdentity> // Not the conversation it opens: a Bot in a channel.
-}
-
 type Content = { text: string; quiet?: boolean } | null // quiet: see splitByCard
 type Delivery = {
   run: NotifiableRun
@@ -65,7 +56,7 @@ type Delivery = {
 }
 
 export function createTurnNotifier(deps: TurnNotifierDeps) {
-  const { admit, trackedKeys } = createPushAdmitter(deps.now)
+  const { admit, admitNudge, trackedKeys } = createAlertAdmitter(deps.now)
   const badgePending = new Set<string>()
 
   const send = (devices: PushDevice[], payload: Record<string, unknown>, collapseId: string) =>
@@ -89,7 +80,8 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     push: Alert,
     conversation?: PushConversation | null,
   ): Promise<void> {
-    const { sessionId, teamId, aps, speaker, ...shown } = push
+    const { sessionId, teamId, aps, speaker, mention: _, ...shown } = push
+    const collapseId = mentionCollapseId(push)
     const alert = (await hidesPreviews(deps, teamId)) ? HIDDEN_ALERT : shown
     const projectId = deps.fcmProject?.()
     const badge = await deps.unreadCount(userId)
@@ -100,7 +92,15 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
       await sendAndroidAlert(
         devices,
         projectId,
-        { userId, teamId, sessionId, ...alert, badge, ...(agentIdentity ? { agentIdentity } : {}) },
+        {
+          userId,
+          teamId,
+          sessionId,
+          ...alert,
+          badge,
+          ...(collapseId ? { collapseId } : {}),
+          ...(agentIdentity ? { agentIdentity } : {}),
+        },
         deps.sendFcm,
         (token) => deps.devices.removeToken(token),
       )
@@ -120,7 +120,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         ...(botId ? { botId } : {}),
         ...(teamId ? { teamId } : {}),
       },
-      sessionId ?? `nudge:${userId}`,
+      collapseId ?? sessionId ?? `nudge:${userId}`,
     )
   }
 
@@ -222,7 +222,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
       const conversation = await deps.conversation(push.sessionId)
 
       if (await isUnderBot(push.sessionId, conversation, deps.conversation)) return
-      if (!admit(userId, `nudge:${push.sessionId}`)) return
+      if (!admitNudge(userId, push)) return
       const readable = conversation !== null && (await deps.canRead(conversation, userId))
 
       await alertUser(

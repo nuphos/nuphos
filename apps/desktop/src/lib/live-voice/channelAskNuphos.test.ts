@@ -302,6 +302,29 @@ test('bounds runs that scroll past the recent tail or time out waiting', async (
   timedOut.bridge.close()
 })
 
+test('a post error tells the reason without the path, email or key in it', async () => {
+  // What the error says, and what the voice model is told of it. All values are invented.
+  const cases = [
+    [
+      'cannot read /Users/jane.doe/plan.txt for jane.doe@example.com, token=made-up-value',
+      'cannot read [redacted_path] for [redacted_email], token=[redacted]',
+    ],
+    ['The channel did not answer in 30 seconds', 'The channel did not answer in 30 seconds'],
+  ]
+
+  for (const [raw, told] of cases) {
+    const { responses, bridge, setPostError } = setup()
+
+    setPostError(new Error(raw, { cause: new Error(raw) }))
+    bridge.ask([ASK])
+    await settle()
+    // The whole response the call hands to the voice model.
+    assert.deepEqual(responses, [
+      { id: 'f1', name: 'ask_nuphos', response: { error: told }, scheduling: 'WHEN_IDLE' },
+    ])
+  }
+})
+
 test('reports post errors, offline Bots, unknown requests, and honours cancel/close', async () => {
   const failing = setup()
 

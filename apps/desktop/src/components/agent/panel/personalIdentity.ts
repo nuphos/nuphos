@@ -18,7 +18,7 @@ export type PersonalIdentityRow = {
 
 export function personalIdentityRow(
   provider: PersonalCredentialProvider,
-  credentials: PersonalCredential[],
+  credentials: Pick<PersonalCredential, 'provider' | 'login'>[],
   value: AgentCredentialSelection,
 ): PersonalIdentityRow | null {
   const credential = credentials.find((c) => c.provider === provider)
@@ -75,7 +75,10 @@ export function keepTeamIdentity(
  * (ticked = the binding acts as the member).
  */
 export function personalRows(options: AgentCredentialOptions, value: AgentCredentialSelection) {
-  return (options.personalCredentials ?? []).flatMap(({ provider }) => {
+  // One row per provider, however many accounts of it the member connected.
+  const providers = [...new Set((options.personalCredentials ?? []).map((c) => c.provider))]
+
+  return providers.flatMap((provider) => {
     const own = {
       provider,
       identity: false,

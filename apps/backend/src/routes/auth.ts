@@ -25,11 +25,11 @@ import { clientIp, signInSource } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
 import * as authMiddleware from '@/middleware/auth' // per request: see auth.late-binding.test.ts
 import { authAIConsent } from '@/routes/auth-ai-consent'
+import { authMcpConnections } from '@/routes/auth-mcp-connections'
 import { authMfa } from '@/routes/auth-mfa'
 import { authSessions } from '@/routes/auth-sessions'
+import { socialAuth } from '@/routes/auth-social'
 import { createRouter } from '@/routes/registry/router'
-
-import { socialAuth } from './auth-social'
 
 import type { NativeDeliveryTarget } from '@/lib/native-auth'
 import type { AuthVariables } from '@/middleware/auth'
@@ -40,6 +40,7 @@ const router = createRouter('/auth', new Hono<{ Variables: AuthVariables }>())
 
 router.include(socialAuth)
 router.include(authSessions)
+router.include(authMcpConnections)
 router.include(authMfa)
 router.include(authAIConsent)
 

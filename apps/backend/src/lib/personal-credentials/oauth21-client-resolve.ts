@@ -38,13 +38,19 @@ function registrationError(
   )
 }
 
-/** Registers Nuphos with a custom MCP server's authorization server, saying why when it cannot. */
+/**
+ * Registers Nuphos with a custom MCP server's authorization server, saying why when it cannot.
+ * A server that will not register us but reads Client ID Metadata Documents gets
+ * `metadataDocumentUrl` as the client ID instead.
+ */
 export async function registerCustomMcpClient(
   registrationEndpoint: string | undefined,
   redirectUri: string,
   fetchFn: OAuth21Fetch,
+  metadataDocumentUrl?: string,
 ): Promise<string> {
   if (!registrationEndpoint) {
+    if (metadataDocumentUrl) return metadataDocumentUrl
     throw new AppError(
       400,
       'oauth_client_id_required',
@@ -56,7 +62,12 @@ export async function registerCustomMcpClient(
     return await registerOAuth21Client(registrationEndpoint, redirectUri, fetchFn)
   } catch (error) {
     if (!(error instanceof OAuth21UpstreamError)) throw error
-    throw registrationError(error, redirectUri)
+    const reason = registrationError(error, redirectUri)
+
+    if (metadataDocumentUrl && reason.code === 'oauth_registration_failed') {
+      return metadataDocumentUrl
+    }
+    throw reason
   }
 }
 

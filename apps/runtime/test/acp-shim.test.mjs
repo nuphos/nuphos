@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { syncBuiltinESMExports } from 'node:module'
 import { createInterface } from 'node:readline'
@@ -13,6 +13,7 @@ import { mock, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  PROVIDERS,
   SESSION_META,
   SPAWN_ENV_META,
   agentEnv,
@@ -41,7 +42,7 @@ rl.on('line', (line) => {
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE,
     COPILOT_HOME: process.env.COPILOT_HOME, COPILOT_ALLOW_ALL: process.env.COPILOT_ALLOW_ALL,
-    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR }, cwd: process.cwd() }
+    GH_TOKEN: process.env.GH_TOKEN, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR, PI_CONFIG_FILES: process.env.PI_CONFIG_FILES }, cwd: process.cwd() }
   const result = m.method === 'session/new' ? { sessionId: 's' + ++sessions, configOptions: [], seen } : { seen }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
 })
@@ -285,6 +286,61 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
       assert.equal(permission['nuphos-tools_memory_get'], 'allow')
     }
   })
+})
+
+test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
+  const reads = []
+  let theirs = { permission: { team_crm_delete: 'deny' } }
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push({ executable, content: env.OPENCODE_CONFIG_CONTENT, cwd })
+    return theirs
+  }
+  const check = async ({ call }) => {
+    const load = (names, cwd = '/work', hidden = '') => {
+      const params = session('Be Nuphos.')
+      const context = params._meta[SESSION_META]
+      const env = { ...context.env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
+        sessionId: 's1',
+        cwd,
+        mcpServers: names.map((name) => ({
+          type: 'http',
+          name,
+          url: 'http://127.0.0.1:1',
+          headers: [],
+        })),
+        _meta: { [SESSION_META]: { ...context, env } },
+      })
+    }
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load(['team crm', 'notes'])).result.seen
+    const reordered = (await load(['notes', 'team crm'])).result.seen
+    const moved = (await load(['notes', 'team crm'], '/other')).result.seen
+    theirs = undefined
+    const unread = (await load(['notes', 'billing'], '/work', 'aws')).result.seen
+    const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
+
+    assert.equal(permission(first)['team_crm_**'], 'ask')
+    assert.equal(permission(first)['notes_**'], 'ask')
+    assert.equal(permission(first)['team_crm_delete *'], 'deny')
+    assert.equal(reordered.pid, first.pid)
+    assert.notEqual(moved.pid, first.pid)
+    // Each read is of the person's config alone, in the session's directory.
+    assert.deepEqual(reads, [
+      { executable: 'opencode', content: '', cwd: '/work' },
+      { executable: 'opencode', content: '', cwd: '/other' },
+      { executable: 'opencode', content: '', cwd: '/work' },
+    ])
+    // Unread, no rules are added for the servers, so the person's own rules decide.
+    assert.equal(permission(unread)['billing_**'], undefined)
+    assert.equal(permission(unread)['notes_**'], undefined)
+    assert.deepEqual(permission(unread).skill, { aws: 'deny' })
+    assert.equal(permission(unread).bash, 'ask')
+    assert.equal(permission(unread)['team_crm_**'], undefined)
+    assert.equal(permission(unread)['team_crm_delete *'], undefined)
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
 })
 
 test('opencode shares only its own data directory with the runtime home', async () => {
@@ -760,7 +816,7 @@ test('dsh keeps the Nuphos MCP servers, and passes on the error when one of them
 
 test('another agent gets no second open when an MCP server fails', async () => {
   await withShim(
-    'opencode',
+    'grok',
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       const reply = await call('session/new', {
@@ -2028,6 +2084,86 @@ test('an opencode turn its provider refuses fails with OpenCode’s own error in
   )
 })
 
+// OpenCode as its history sees it: a prompt is stored before the model is asked, and a refused
+// one stays, with the empty reply the cancel closed, until it is deleted over HTTP.
+const REFUSING_OPENCODE = `
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let history = []
+let open
+let n = 0
+const add = (role, parts) => history.push({ info: { id: 'msg_' + ++n, role, time: { created: Date.now() } }, parts })
+require('node:http').createServer((request, response) => {
+  const id = request.url.split('?')[0].split('/message/')[1]
+  if (request.method === 'DELETE') history = history.filter(({ info }) => info.id !== id)
+  response.end(JSON.stringify(request.method === 'DELETE' ? true : history))
+}).listen(Number(process.env.FAKE_STATUS_PORT), '127.0.0.1')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/cancel') {
+    say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'ses_1', update: { sessionUpdate: 'usage_update', used: 0, size: 1000 } } })
+    return say({ jsonrpc: '2.0', id: open, result: { stopReason: 'cancelled' } })
+  }
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 'ses_1', configOptions: [] } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const text = m.params.prompt.map((part) => part.text).join(' ')
+  add('user', [{ type: 'text', text }])
+  if (text.includes('history')) return say({ jsonrpc: '2.0', id: m.id, result: { history } })
+  const used = text.includes('answer') ? 800 : text.includes('compact') ? 100 : undefined
+  if (used) {
+    add('assistant', [{ type: 'text', text: 'ok' }])
+    say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'ses_1', update: { sessionUpdate: 'usage_update', used, size: 1000 } } })
+    // Not in the millisecond the next prompt is sent in.
+    return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 5)
+  }
+  add('assistant', text.includes('use a tool') ? [{ type: 'tool' }] : [{ type: 'step-start' }])
+  open = m.id
+})
+`
+const refusedThenRead = async (prompts) => {
+  let history
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const say = (text) =>
+        call('session/prompt', { sessionId: 'ses_1', prompt: [{ type: 'text', text }] })
+      for (const text of prompts) {
+        const reply = await say(text)
+        if (/answer|compact/u.test(text)) assert.equal(reply.result.stopReason, 'end_turn')
+        else assert.match(reply.error.message, /refused/u)
+      }
+      history = (await say('history')).result.history
+    },
+    REFUSING_OPENCODE,
+    async () => LIMIT,
+  )
+  return history.filter(({ info }) => info.role === 'user').map(({ parts }) => parts[0].text)
+}
+
+test('a prompt the provider keeps refusing leaves no copies in OpenCode’s history', async () => {
+  const sent = await refusedThenRead(['check', 'check', 'check'])
+
+  assert.equal(sent.length, 1, 'only the prompt that was not refused')
+  assert.match(sent[0], /Be Nuphos\.[\s\S]*history$/u, 'the instructions lead it again')
+})
+
+test('a compaction right after a refused opencode turn still brings the instructions back', async () => {
+  const sent = await refusedThenRead(['answer', 'check', 'compact'])
+
+  assert.equal(sent.length, 3)
+  assert.doesNotMatch(sent[1], /Be Nuphos/u, 'the refused turn itself is no compaction')
+  assert.match(sent[2], /Be Nuphos\.[\s\S]*history$/u)
+})
+
+test('a refused opencode turn that ran a tool keeps its history', async () => {
+  const sent = await refusedThenRead(['use a tool'])
+
+  assert.equal(sent.length, 2)
+  assert.match(sent[0], /use a tool$/u)
+})
+
 test('an opencode turn that answers is left alone', async () => {
   await withShim('opencode', async ({ call, notifications }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -2318,6 +2454,139 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         return () => {}
       },
     },
+  )
+})
+
+test('an OpenCode subagent’s permission request is asked under the session that started it, and answered', async () => {
+  const replies = []
+  const parents = { child: 's1', grandchild: 'child' }
+  let server
+  let watch
+  const listening = new Promise((resolve) => {
+    watch = (endpoint, directory, onEvent) => {
+      server = createServer(async (request, response) => {
+        const { pathname } = new URL(request.url, 'http://opencode')
+        const authorization = `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`
+        if (request.headers.authorization !== authorization) return response.writeHead(401).end()
+        const id = decodeURIComponent(pathname.split('/')[2] ?? '')
+        if (pathname.endsWith('/message')) {
+          const parts = ['one', 'two'].map((n) => ({
+            callID: `call-${n}`,
+            state: { input: { name: `made-up-${n}` } },
+          }))
+          return response.end(JSON.stringify([{ parts }]))
+        }
+        if (pathname.startsWith('/session/'))
+          return response.end(JSON.stringify({ id, parentID: parents[id] }))
+        if (request.method === 'POST' && pathname.startsWith('/permission/')) {
+          let body = ''
+          for await (const chunk of request) body += chunk
+          replies.push({ id, ...JSON.parse(body) })
+          return response.end('true')
+        }
+        response.writeHead(404).end()
+      }).listen(endpoint.port, '127.0.0.1', () => resolve(onEvent))
+      return () => {}
+    }
+  })
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const onEvent = await listening
+      const ask = (id, sessionID) =>
+        onEvent({
+          type: 'permission.asked',
+          properties: {
+            id,
+            sessionID,
+            permission: 'team_delete_thing',
+            metadata: {},
+            tool: { messageID: 'm1', callID: `call-${id}` },
+          },
+        })
+      const asks = () => outputs.filter((m) => m.method === 'session/request_permission')
+      const until = async (done) => {
+        for (let i = 0; i < 200 && !done(); i++)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const answer = (request, outcome) =>
+        input.write(`${JSON.stringify({ jsonrpc: '2.0', id: request.id, result: { outcome } })}\n`)
+
+      // The session's own request and another session's are not the shim's to ask.
+      ask('own', 's1')
+      ask('other', 'unrelated')
+      ask('one', 'child')
+      await until(() => asks().length)
+      ask('two', 'grandchild')
+      await until(() => asks().length > 1)
+
+      assert.deepEqual(
+        asks().map(({ params }) => [params.sessionId, params.toolCall.toolCallId]),
+        [
+          ['s1', 'call-one'],
+          ['s1', 'call-two'],
+        ],
+      )
+      // The person answering sees what the tool would be run with.
+      assert.deepEqual(
+        asks().map(({ params }) => params.toolCall.rawInput),
+        [{ name: 'made-up-one' }, { name: 'made-up-two' }],
+      )
+      answer(asks()[0], { outcome: 'selected', optionId: 'once' })
+      answer(asks()[1], { outcome: 'cancelled' })
+      await until(() => replies.length > 1)
+
+      assert.deepEqual(
+        replies.sort((a, b) => a.id.localeCompare(b.id)),
+        [
+          { id: 'one', reply: 'once' },
+          { id: 'two', reply: 'reject' },
+        ],
+      )
+    },
+    TIMED_AGENT,
+    undefined,
+    { watchOpenCodeEvents: watch },
+  ).finally(() => server?.close())
+})
+
+test('an OpenCode permission request without the call’s arguments is given them', async () => {
+  const agent = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const parts = [{ callID: 'call_1', state: { input: { name: 'made-up' } } }]
+require('node:http')
+  .createServer((request, response) => response.end(JSON.stringify([{ parts }])))
+  .listen(Number(process.env.FAKE_STATUS_PORT), '127.0.0.1')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ jsonrpc: '2.0', id: m.id, result: {} })
+  for (const toolCallId of ['call_1', 'call_unread'])
+    send({ jsonrpc: '2.0', id: toolCallId, method: 'session/request_permission', params: {
+      sessionId: 's1', toolCall: { toolCallId, title: 'team_delete_thing', rawInput: {} }, options: [] } })
+  setTimeout(() => send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 300)
+})
+`
+  await withShim(
+    'opencode',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const asked = outputs.filter((m) => m.method === 'session/request_permission')
+
+      assert.deepEqual(Object.fromEntries(asked.map(({ id, params }) => [id, params.toolCall])), {
+        call_1: { toolCallId: 'call_1', title: 'team_delete_thing', rawInput: { name: 'made-up' } },
+        // `{}` would replace the arguments the call's own update shows.
+        call_unread: { toolCallId: 'call_unread', title: 'team_delete_thing' },
+      })
+    },
+    agent,
+    undefined,
+    { watchOpenCodeEvents: () => () => {} },
   )
 })
 
@@ -2779,18 +3048,25 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   assert.equal(JSON.parse(last).params.update.rawInput.text.length, 512 * 1024)
 })
 
-test('omp runs `omp acp` in its own agent directory, shared from the runtime home', async () => {
+test('omp asks for approvals and runs in its own agent directory, shared from the runtime home', async () => {
   await withShim(
     'omp',
     async ({ call, children, home }) => {
       await call('initialize', { protocolVersion: 1 })
       const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-      assert.deepEqual(children[1].command, ['omp', 'acp'])
+      assert.deepEqual(children[1].command, ['omp', 'acp', '--approval-mode', 'always-ask'])
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
       assert.equal(await realpath(join(seen.env.HOME, '.omp')), await realpath(join(home, '.omp')))
       // Not the directory the computer set for Pi, which Oh My Pi would read too.
       assert.equal(seen.env.PI_CODING_AGENT_DIR, join(home, '.omp', 'agent'))
+      // After the computer's own overlay, so Nuphos's settings are the ones that hold.
+      const overlays = seen.env.PI_CONFIG_FILES.split(delimiter)
+      assert.deepEqual(
+        overlays.map((file) => basename(file)),
+        ['omp.yml', 'omp-config.yml'],
+      )
+      assert.match(await readFile(overlays[1], 'utf8'), /^  maxRecursionDepth: 0$/mu)
       assert.equal(seen.params._meta?.rules, undefined)
       const prompt = (
         await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
@@ -2801,8 +3077,42 @@ test('omp runs `omp acp` in its own agent directory, shared from the runtime hom
     },
     undefined,
     undefined,
-    { runtimeEnv: { PI_CODING_AGENT_DIR: '/somewhere/pi/agent' } },
+    {
+      runtimeEnv: {
+        PI_CODING_AGENT_DIR: '/somewhere/pi/agent',
+        PI_CONFIG_FILES: '/somewhere/omp.yml',
+      },
+    },
   )
+})
+
+test('omp’s channel calls reach the backend under the tool’s name, and no other call does', () => {
+  const { mcpServers, offers } = PROVIDERS.omp
+  const [{ name: own }] = mcpServers({}, [{ name: 'nuphos-tools' }])
+  const prefix = `mcp__${own.replaceAll('-', '_')}_`
+  const announced = (name) =>
+    offers({
+      method: 'session/update',
+      params: { update: { sessionUpdate: 'tool_call', toolCallId: 'a', name, title: name } },
+    })[0].params.update.name
+  const asked = (title, toolCallId = 'omp-side:b') =>
+    offers({
+      method: 'session/request_permission',
+      params: { toolCall: { toolCallId, title } },
+    })[0].params.toolCall.title
+
+  assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
+  for (const tool of ['channel_read', 'channel_post', 'message_react']) {
+    assert.equal(announced(`${prefix}${tool}`), `mcp__nuphos-tools__${tool}`)
+    assert.equal(asked(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
+  }
+  for (const name of [`${prefix}local_exec`, 'mcp__nuphos_tools_channel_post'])
+    assert.equal(announced(name), name)
+  for (const title of [`${own}/local_exec`, 'nuphos-tools/channel_post'])
+    assert.equal(asked(title), title)
+  assert.equal(asked(`${own}/channel_post`, 'call_c'), `${own}/channel_post`)
+  // Asked about by its id alone: the announcement above already named it.
+  assert.equal(asked(undefined), undefined)
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {

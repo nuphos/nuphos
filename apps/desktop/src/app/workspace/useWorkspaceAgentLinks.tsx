@@ -81,7 +81,7 @@ export function useWorkspaceAgentLinks(a: Args) {
             setSidebarMode(teamId, 0)
             open(chatId, teamId)
           },
-          (error: unknown) => toast.apiError(t('Failed to open task'), error),
+          (error: unknown) => toast.apiError(t('Failed to open chat'), error),
         )
 
         return

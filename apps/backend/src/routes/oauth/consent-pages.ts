@@ -20,6 +20,14 @@ export function redirectNotice(redirectUri: string): string {
   return `<p class="dest">Returns to <b>${escapeHtml(host)}</b></p>${warning}`
 }
 
+const SCOPE_CSS =
+  '.scope{background:#0f1115;border:1px solid #2c333f;border-radius:8px;padding:8px 10px;font-size:12px;color:#c9d1d9;margin-top:6px}'
+
+/** What authorizing lets the app do. */
+function scopeNotice(scope: string): string {
+  return `<div class="scope">Scope: <b>${escapeHtml(scope)}</b> — talk to the Nuphos Agent on your behalf. This app can answer questions and approve actions for you, and can start Tasks that don't ask before acting.</div>`
+}
+
 const NOTICE_CSS =
   '.dest{font-size:13px;color:#c9d1d9;margin:0 0 8px}.warn{font-size:12px;color:#f0b429;margin:0 0 12px}'
 
@@ -46,7 +54,7 @@ export function consentPage(
   input[type=email],input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2c333f;background:#0f1115;color:#e6e6e6;font-size:14px}
   button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
   button.secondary{background:#2c333f;margin-top:8px}
-  .scope{background:#0f1115;border:1px solid #2c333f;border-radius:8px;padding:8px 10px;font-size:12px;color:#c9d1d9;margin-top:6px}
+  ${SCOPE_CSS}
   ${NOTICE_CSS}
 </style></head>
 <body><div class="card">
@@ -54,7 +62,7 @@ export function consentPage(
   <p class="sub"><b>${appName}</b> wants to connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
   ${errorHtml}
-  <div class="scope">Scope: <b>${escapeHtml(params.scope)}</b> — talk to the Nuphos Agent on your behalf.</div>
+  ${scopeNotice(params.scope)}
   <form method="post" action="/oauth/authorize">
     ${hidden('response_type', 'code')}
     ${hidden('client_id', params.clientId)}
@@ -116,6 +124,7 @@ export function mfaPage(
   label{display:block;font-size:12px;color:#9aa4b2;margin:14px 0 6px}
   input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2c333f;background:#0f1115;color:#e6e6e6;font-size:14px}
   button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+  ${SCOPE_CSS}
   ${NOTICE_CSS}
   a.switch{display:block;margin-top:12px;font-size:12px;color:#9aa4b2;text-align:center}
 </style></head>
@@ -124,6 +133,7 @@ export function mfaPage(
   <p class="sub">Enter the code from your authenticator app, or a recovery code, to let <b>${appName}</b> connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
   ${errorHtml}
+  ${scopeNotice(params.scope)}
   <form method="post" action="/oauth/authorize">
     ${hidden('response_type', 'code')}
     ${hidden('client_id', params.clientId)}
@@ -177,7 +187,7 @@ export function oneClickConsentPage(
   h1{font-size:18px;margin:0 0 4px}
   p.sub{color:#9aa4b2;font-size:13px;margin:0 0 20px}
   button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-  .scope{background:#0f1115;border:1px solid #2c333f;border-radius:8px;padding:8px 10px;font-size:12px;color:#c9d1d9;margin-top:6px}
+  ${SCOPE_CSS}
   ${NOTICE_CSS}
   .who{font-size:13px;color:#c9d1d9;margin:16px 0 0}
   a.switch{display:block;margin-top:12px;font-size:12px;color:#9aa4b2;text-align:center}
@@ -186,7 +196,7 @@ export function oneClickConsentPage(
   <h1>Authorize access</h1>
   <p class="sub"><b>${appName}</b> wants to connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
-  <div class="scope">Scope: <b>${escapeHtml(params.scope)}</b> — talk to the Nuphos Agent on your behalf.</div>
+  ${scopeNotice(params.scope)}
   <p class="who">Signed in as <b>${escapeHtml(opts.email)}</b></p>
   <form method="post" action="/oauth/authorize">
     ${hidden('response_type', 'code')}

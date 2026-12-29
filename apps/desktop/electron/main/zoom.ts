@@ -1,6 +1,6 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 
-import { TITLEBAR_ROW_H, TITLEBAR_TOP_INSET } from './window-titlebar.ts'
+import { syncTitleBarOverlay, TITLEBAR_ROW_H, TITLEBAR_TOP_INSET } from './window-titlebar.ts'
 
 import type { WebContents } from 'electron'
 
@@ -76,13 +76,18 @@ export function trafficLightPositionFor(factor: number): { x: number; y: number 
   }
 }
 
-// The renderer pings on every page-zoom change (cmd +\/-); move the native
-// traffic lights to track the zoomed titlebar. macOS only.
+// The renderer pings on every page-zoom change (cmd +\/-); the native window
+// buttons track the zoomed titlebar: macOS moves its traffic lights, Windows and
+// Linux resize their caption buttons.
 ipcMain.on('app:zoomChanged', (event) => {
-  if (process.platform !== 'darwin') return
   const win = BrowserWindow.fromWebContents(event.sender)
 
   if (!win || win.isDestroyed()) return
+  if (process.platform !== 'darwin') {
+    syncTitleBarOverlay(win, nativeTheme.shouldUseDarkColors)
+
+    return
+  }
   event.sender.send('app:fullScreenChanged', win.isFullScreen())
   win.setWindowButtonPosition(trafficLightPositionFor(event.sender.getZoomFactor()))
 })

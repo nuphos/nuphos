@@ -115,6 +115,7 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
 
     - 系統設定用的是 SOCKS proxy，這裡不支援。
     - Nuphos 工具要走另一個 proxy。只要 shell 設了 proxy，就會改用 shell 的，不用系統設定的。
+    - Agent 本身要透過 proxy 才能連到模型供應商。系統設定的 proxy 只給 Nuphos 工具使用。
 
     App 會從你終端機的 shell 讀取這些變數。把需要的加進 shell 的啟動檔，例如 `~/.zshrc`：
 
@@ -124,6 +125,17 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
     ```
 
     然後結束並重新開啟 Nuphos App。
+  </Accordion>
+  <Accordion title="在你自己的伺服器上">
+    在伺服器的 shell 裡設定，再執行一次 `nuphos agent`：
+
+    ```bash
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
+    nuphos agent
+    ```
+
+    憑證請用絕對路徑。在使用 systemd 的 Linux 與 macOS 上，背景服務會保留你上次執行 `nuphos agent` 時 shell 裡的值。要更改或移除時，先在 shell 裡改好，再執行一次 `nuphos agent`。
   </Accordion>
   <Accordion title="在 Docker 中執行的執行環境">
     把它們加進啟動容器時用的 `nuphos.env`，並讓容器內讀得到憑證：

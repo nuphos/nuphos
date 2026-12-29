@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Age } from '../components/Age'
 import { ContextMenu } from '../components/ContextMenu'
 import { LeafDetailPanel } from '../components/LeafDetailPanel'
@@ -32,9 +32,11 @@ function applyFilter<T>(items: T[], filter: string, getText: (item: T) => string
 }
 
 function ErrorBlock({ message }: { message: string }) {
-  useReportVisibleError(message, 'hetzner_error_block')
+  const error = parseAtlasError(message)
 
-  return <div className="p-8 text-error text-[13px]">{message}</div>
+  useReportVisibleError(error.message, 'hetzner_error_block')
+
+  return <div className="p-8 text-error text-[13px]">{error.message}</div>
 }
 
 // Hetzner Cloud has no managed Kubernetes offering, so unlike Linode there is

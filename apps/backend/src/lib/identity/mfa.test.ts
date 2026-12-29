@@ -293,15 +293,17 @@ describe('verifySecondFactor', () => {
 })
 
 describe('support reset', () => {
-  test('turns MFA off and signs the account out everywhere, CLI tokens included', async () => {
+  test('turns MFA off and signs the account out everywhere, CLI tokens and AI tools included', async () => {
     await enroll()
     collection('cli_tokens').docs.push({ _id: new ObjectId(), userId: USER_ID })
+    collection('mcp_oauth_connections').docs.push({ _id: 'c', userId: USER_ID, endedAt: null })
     revoked.length = 0
 
     expect(await mfa.resetMfaForSupport(USER_ID)).toBe(true)
     expect(await mfa.isMfaEnabled(USER_ID)).toBe(false)
     expect(revoked).toEqual([USER_ID])
     expect(collection('cli_tokens').docs).toEqual([])
+    expect(collection('mcp_oauth_connections').docs[0]!.endedAt).toBeInstanceOf(Date)
     expect(account().sessionsInvalidBefore).toBeNumber()
   })
 

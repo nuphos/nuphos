@@ -1,4 +1,5 @@
 import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
+import { ARRIVING_TOKENS } from '@/lib/secrets/nuphos-rule'
 import { findTokenShapesSync, replaceFindings } from '@/lib/secrets/scan'
 import { withoutHidden } from '@/lib/secrets/scan-view'
 
@@ -12,6 +13,12 @@ const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
 const FIRST_LETTERS = /^A[KS]?I?A?$/
 const NEW_WORD = /^[A-Z][a-z]+(?:[A-Z][a-z]{2,})*$/
 const NOT_IN_KEY = /[^\w+/=-]/
+const OPENINGS = ARRIVING_TOKENS.flatMap((token) => token.openings ?? [])
+
+/** Whether `word` begins as a key does. `sk-` alone also begins words, such as `sk-learn`. */
+const beginsAsKey = (word: string): boolean =>
+  /^sk-(?:(?:proj|svcacct|admin|ant|or)-|[\w-]*[A-Z])/.test(word) ||
+  OPENINGS.some((opening) => opening !== 'sk-' && word.startsWith(opening))
 const RUN = /^[\w+/=-]*/
 // A key's random part has a digit well before this.
 const UNDECIDED_CHARS = 64
@@ -23,7 +30,9 @@ function readsAsWords(text: string, held: string): boolean {
   const run = withoutHidden(text).split(NOT_IN_KEY).at(-1) ?? ''
   const end = withoutHidden(held)
 
-  return end !== '' && end.length <= run.length && (WORDS.test(run) || FIRST_LETTERS.test(run))
+  if (end === '' || end.length > run.length || beginsAsKey(run)) return false
+
+  return WORDS.test(run) || FIRST_LETTERS.test(run)
 }
 
 export type ReaderState = {

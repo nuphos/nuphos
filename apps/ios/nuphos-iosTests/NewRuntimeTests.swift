@@ -19,7 +19,7 @@ enum NewRuntimeTests {
 
     private static func offersTheSameProvidersInTheSameOrder() {
         #expect(NewRuntime.providers.map(\.rawValue) == [
-            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot",
+            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp",
         ], "The New runtime menu must offer Desktop's LOCAL_AGENT_PROVIDERS in Desktop's order")
         // Every one of them has a name and a mark, so no menu item reads "Unknown runtime".
         for provider in NewRuntime.providers {
@@ -27,7 +27,7 @@ enum NewRuntimeTests {
             #expect(name != "Unknown runtime" && name != "Runtime", "\(provider.rawValue) has no name")
             #expect(RuntimeInstance.Provider.logo(provider.rawValue) != nil, "\(provider.rawValue) has no mark")
         }
-        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax, .copilot])
+        #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax, .copilot, .omp])
     }
 
     private static func anyoneItIsListedForMayAddToARunningComputer() {

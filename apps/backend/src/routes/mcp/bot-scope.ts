@@ -39,6 +39,13 @@ export async function botIsLive(botSessionId: string, userId: string, teamId?: s
 export const inBotScope = (botSessionId: string, session?: { parentSessionId?: string } | null) =>
   !session || session.parentSessionId === botSessionId
 
+/** How an event records an MCP caller: the client, and the CLI token it signed in with. */
+export const mcpEventData = ({ client, cliToken }: McpCallContext) => ({
+  via: 'mcp',
+  ...(client?.name ? { client: client.name } : {}),
+  ...(cliToken ? { cliTokenId: cliToken.principal.id } : {}),
+})
+
 export const FULL_ACCESS_REFUSED = 'Only its person changes Full Access, not a task or agent token.'
 
 /** An agent acting for its person: an agent token not bound to a Bot (see `botTools`). */
@@ -68,12 +75,9 @@ export function agentTools(tools: Record<string, ToolHandler>): Record<string, T
   }
 }
 
-/** Only an answer to a question: a credential ask and a tool approval widen the Bot and stay with a person. */
-const mayAnswer = (session: AgentConversation | null, requestId: string) => {
-  const request = session?.inputRequests?.find((candidate) => candidate.id === requestId)
-
-  return Boolean(request && request.category !== 'credential' && request.category !== 'approval')
-}
+/** Only a preference question: every other card, and a tool approval, stays with a person. */
+const mayAnswer = (session: AgentConversation | null, requestId: string) =>
+  session?.inputRequests?.find((candidate) => candidate.id === requestId)?.category === 'preference'
 
 export function botTools(tools: Record<string, ToolHandler>, botSessionId: string) {
   return Object.fromEntries(
@@ -99,9 +103,7 @@ export function botTools(tools: Record<string, ToolHandler>, botSessionId: strin
               'A Bot token starts Tasks on its Bot’s own agent and mode, with no webhook.',
             )
           if (requestId && !mayAnswer(session, requestId))
-            return toolError(
-              'A Bot token answers questions only, not approvals or credential asks.',
-            )
+            return toolError('A Bot token answers preference questions only.')
 
           return tool(!session ? { ...args, parent_session_id: botSessionId } : args)
         },

@@ -94,7 +94,7 @@ class EntityRefTest {
         override suspend fun agents(): List<ChannelAgent> = emptyList()
         override suspend fun attachment(groupId: String) = TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", emptyList())
         override suspend fun upload(attachments: List<ComposerAttachment>) = "group"
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {}
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {}
         override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
             reads++
             if (fail) error("offline")

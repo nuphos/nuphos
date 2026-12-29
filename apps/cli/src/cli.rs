@@ -12,6 +12,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use crate::api::{Api, StreamEvent};
 use crate::config::{self, Prefs};
+use crate::login_step;
 use crate::render::clean;
 use crate::shared::{self, label, option_of_kind};
 use crate::transcript as tx;
@@ -126,7 +127,8 @@ pub async fn login_runtime(ctx: &Ctx, name: &str) -> Result<()> {
 }
 
 /// The browser shows either a code to paste back here or a device code to
-/// confirm there; the agent keeps the sign-in, Nuphos does not.
+/// confirm there, or the sign-in asks its questions one step at a time; the
+/// agent keeps the sign-in, Nuphos does not.
 async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
     let team = ctx.team_id();
     let id = runtime["id"].as_str().unwrap_or_default();
@@ -149,7 +151,9 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
     }
 
     let mut login = ctx.api.runtime_login(Method::POST, &team, id).await?;
+    let attempt = login["attemptId"].as_str().unwrap_or_default().to_string();
     let mut shown = false;
+    let mut shown_step = Value::Null;
     loop {
         match login["state"].as_str().unwrap_or_default() {
             "connected" => break,
@@ -158,15 +162,33 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
                 label(runtime),
                 clean(login["error"].as_str().unwrap_or("cancelled"))
             ),
-            "awaiting_authorization" if !shown => {
+            // With an answer on its way, the step is still the one it was for.
+            "awaiting_authorization" if login["step"].is_object() && login["codeSubmitted"] != true => {
+                let step = &login["step"];
+                if *step != shown_step {
+                    if let Some(page) = login_step::show(&label(runtime), step) {
+                        open_https(page);
+                    }
+                    shown_step = step.clone();
+                }
+                if login_step::takes_answer(step) {
+                    if let Some(answer) = login_step::answer(step)? {
+                        match ctx.api.submit_runtime_login_code(&team, id, &attempt, &answer).await {
+                            // The next step may ask the same again, such as a key that was refused.
+                            Ok(_) => shown_step = Value::Null,
+                            // Not what this step takes; it still waits.
+                            Err(e) if e.status == 400 => eprintln!("{}", clean(&e.message)),
+                            Err(e) => return Err(e.into()),
+                        }
+                    }
+                }
+            }
+            "awaiting_authorization" if !shown && login["step"].is_null() => {
                 shown = true;
                 if let Some(url) = login["authorizationUrl"].as_str() {
                     eprintln!("Sign {} in at:\n\n  {}\n", label(runtime), clean(url));
                     open_https(url);
-                    eprint!("Paste the code the page shows: ");
-                    let mut code = String::new();
-                    std::io::stdin().read_line(&mut code)?;
-                    let attempt = login["attemptId"].as_str().unwrap_or_default().to_string();
+                    let code = login_step::read_line("Paste the code the page shows: ")?;
                     login = ctx.api.submit_runtime_login_code(&team, id, &attempt, code.trim()).await?;
                     continue;
                 }

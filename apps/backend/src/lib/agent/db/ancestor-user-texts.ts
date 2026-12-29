@@ -32,11 +32,12 @@ export async function ancestorUserTexts(sessionId: string): Promise<string[]> {
     if (!link) break
     const recent = await agentMessages()
       // Agents' and systems' deliveries can outnumber what the owner typed; skip them here.
+      // `$in`, not `$nin`, so the index reads only these in order; null matches no metadata.
       .find({
         sessionId: link.sessionId,
         userId,
         role: 'user',
-        'metadata.sender.type': { $nin: ['agent', 'system'] },
+        'metadata.sender.type': { $in: ['user', null] },
       })
       .sort({ index: -1 })
       .limit(RECENT)

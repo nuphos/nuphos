@@ -144,6 +144,23 @@ desktop stays on the WebSocket stream. Set `NUPHOS_OPENH264=off` in its
 environment to never download or use it. Cisco's licence for the build ships in
 `rtc-host-LICENSES.txt`, next to the `rtc-host` program.
 
+## Agent run metrics
+
+With `OTEL_ENABLED`, the backend emits four `agent.run.*` OpenTelemetry
+instruments for agent runs. No user, team, session or stream ids are attached.
+
+- `agent.run.active`: up-down counter of in-flight runs, with `runtime_owned`.
+- `agent.run.duration`: histogram of seconds from registration to finish, with
+  `runtime_owned`, `wake_source` and `outcome`.
+- `agent.run.phase.duration`: histogram of seconds spent in each phase, with
+  `phase`.
+- `agent.run.outcomes`: counter of terminal and admission outcomes, with
+  `runtime_owned`, `wake_source` and `outcome`.
+
+`wake_source` is `user`, `channel`, `trigger` or `internal`. `outcome` is
+`completed`, `paused`, `aborted`, `failed`, `stalled`, `terminal_synthesized` or
+`rejected_draining`; the last one appears only on `agent.run.outcomes`.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not
@@ -168,6 +185,12 @@ deployment. See the [IAM trust model](/security/iam-trust).
   it set, OpenAI transcribes the recordings with `gpt-transcribe`, and every
   team on your server can use voice input. If you point `OPENAI_BASE_URL` at
   another server, it must accept the `gpt-transcribe` model.
+- Claude Code compacts a long conversation at about 167,000 tokens. To compact
+  less often, set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` on the backend, not on the
+  runtime. It is `200000` by default, and compaction starts about 33,000 tokens
+  below it. A higher value sends more tokens with every request, so each request
+  costs more. A value under `200000`, or one that is not a whole number, is
+  ignored, and one above the model's own context limit has no further effect.
 
 ### Connectors limited to chosen members
 

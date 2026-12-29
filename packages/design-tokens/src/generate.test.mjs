@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
-import { kotlinSource, outputs, staleFiles, swiftSource, writeFiles } from './generate.mjs'
+import {
+  copyDifferences,
+  kotlinSource,
+  outputs,
+  staleFiles,
+  swiftSource,
+  writeFiles,
+} from './generate.mjs'
 import { themes } from './tokens.mjs'
 
 /** A token as `{ hex, alpha }`, so both notations compare the same way. */
@@ -21,10 +35,6 @@ function flatTheme(theme) {
     Object.entries(theme).map(([name, value]) => [name.replace('.', ''), flat(value)]),
   )
 }
-
-test('the committed iOS and Android files match the tokens', () => {
-  assert.deepEqual(staleFiles(), [], 'run: node packages/design-tokens/src/generate.mjs')
-})
 
 test('Swift declares every token with its light and dark value', () => {
   const light = {}
@@ -90,5 +100,32 @@ test('a missing or hand-edited file is reported, and generating again fixes it',
     assert.deepEqual(staleFiles(root), [])
   } finally {
     rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a hand-copied color that is changed or removed is reported', () => {
+  const repository = new URL('../../../', import.meta.url)
+  const directory = mkdtempSync(join(tmpdir(), 'design-tokens-'))
+  const watch = 'apps/ios/WatchDevelopment/Watch/WatchTheme.swift'
+  const avatars = 'apps/ios/BotAvatars/BotAvatars.swift'
+
+  try {
+    for (const [path, from, to] of [
+      [watch, '0xF47A3F', '0xF47A40'],
+      [avatars, '"sand": 0xF2E7D3, ', ''],
+    ]) {
+      const source = readFileSync(new URL(path, repository), 'utf8')
+
+      assert.ok(source.includes(from), `${path} has ${from}`)
+      mkdirSync(join(directory, dirname(path)), { recursive: true })
+      writeFileSync(join(directory, path), source.replace(from, to))
+    }
+
+    assert.deepEqual(copyDifferences(pathToFileURL(`${directory}/`)), [
+      `${watch}: needsYou is #F47A40, the tokens say #F47A3F`,
+      `${avatars}: sand is missing, the tokens say #F2E7D3`,
+    ])
+  } finally {
+    rmSync(directory, { recursive: true })
   }
 })

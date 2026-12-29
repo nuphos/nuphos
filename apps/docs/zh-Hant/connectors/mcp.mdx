@@ -79,13 +79,19 @@ Authorization: Bearer <your Nuphos token>
 
 ## 你的 AI 工具能做什麼
 
+你透過登入授權的應用程式會以你的身分運作。它能代你回答問題、核准動作，也能啟動執行前不需詢問的任務。
+
+- 它啟動的新任務預設為[完整存取](/zh-Hant/security/auto-mode)（除非另外指定），執行指令前不會詢問。在你的 Bot 底下啟動的任務，則沿用該 Bot 的權限模式。
+- 它能回答任務提出的問題，包括破壞性或高風險變更的[核准](/zh-Hant/use/approvals)。
+
+改用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)連線的用戶端不會代你回答問題或核准操作。
+
 你的 AI 工具透過 Nuphos 所做的一切，都是以你的身分進行：
 
 - 它只看得到你所屬的團隊，以及你能開啟的任務。
 - 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
 - 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
 - 使用 [Agent 權杖](/zh-Hant/developers/cli#agent-權杖)啟動的新任務，一開始也不會開啟你的電腦和自訂 MCP 伺服器。任務需要時，請在任務中開啟。
-- 破壞性或高風險的雲端變更仍會等待你的[核准](/zh-Hant/use/approvals)，而且任務的[權限模式](/zh-Hant/security/auto-mode)會套用到每個指令，與在應用程式中相同。
 
 屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。
 
@@ -97,7 +103,7 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的團隊與它們的 `team_id`。請先呼叫這個工具。 |
 | `nuphos_list_runtimes` | 列出你在某個團隊中可以用來啟動任務的[執行環境](/zh-Hant/runtimes/overview)，以及每個執行環境目前是否可用。 |
-| `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫。Bot 的代理程式權杖可以回答問題，但不能回答核准或憑證卡片。 |
+| `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫。Bot 的代理程式權杖只能回答偏好類問題。 |
 | `nuphos_check` | 顯示任務目前的狀態：`running`、`waiting_for_input`、附帶答案的 `completed` 或 `failed`，以及任何等待你處理的問題或核准。`from_index` 會傳回部分歷史紀錄。 |
 | `nuphos_events` | 串流目前執行中的回合：在某個 `cursor` 之後的文字、推理與工具呼叫。 |
 | `nuphos_files` | 列出任務發布的檔案，例如螢幕截圖、錄影與日誌，並附上短期有效的下載連結。 |
@@ -147,15 +153,21 @@ Authorization: Bearer <your Nuphos token>
 
     選擇 **瀏覽器登入** 後會顯示這個 **重新導向 URL** 與複製按鈕，任何成員也都能從連接器的詳細資料複製它。有些伺服器只接受清單中的重新導向 URL 登入；如果你的伺服器如此，請將它加入允許清單。
 
-    有些服務商只接受自己核准過的登入用戶端。這時登入會回報伺服器未將 Nuphos
+    有些服務商只接受自己核准過的登入用戶端。如果伺服器支援 Client ID Metadata Document，Nuphos 會自動以它表明身分（自行架設時，該伺服器必須能連到後端的公開 HTTPS 位址）；否則登入會回報伺服器未將 Nuphos
     註冊為登入用戶端：請伺服器管理員允許上述 **重新導向 URL**、改用服務商提供的 Client ID，或使用 **靜態標頭** 搭配 API token。
   </Step>
   <Step title="儲存">
-    按一下 **儲存**。
+    按一下 **儲存**。選擇 **瀏覽器登入** 時，同一個對話框接著會提供 **登入**，讓你立即確認伺服器可以使用；
+    按一下 **稍後** 可略過。如果登入遭到拒絕，對話框會盡可能說明原因。如果問題出在 Client ID、密鑰或權限範圍，或伺服器不提供瀏覽器登入，按一下
+    **編輯伺服器** 可回到剛儲存的伺服器表單；其他情況可以按一下 **再試一次**。
+
+
+    選擇 **靜態標頭** 時，對話框接著會從 Nuphos 檢查連線。此時伺服器已儲存，你可以直接關閉，不必等待。
+    檢查通過時對話框會自動關閉；失敗時會說明原因，你可以按一下 **編輯伺服器** 或 **維持原樣**。
   </Step>
 </Steps>
 
-當你看到 **已儲存 MCP server** 時，就表示成功了。已儲存的標頭值與 Client secret 會保持隱藏；編輯 server 時留白即可保留原值。切換既有 server 的 **驗證方式** 時，切換至 **瀏覽器登入** 會移除已儲存的標頭，切換至 **靜態標頭** 會移除所有成員的登入狀態。
+當你看到 **已儲存 MCP server**，或瀏覽器登入的 **登入 \<server\>** 步驟時，就表示成功了。變更瀏覽器登入 server 的 URL 或 Client ID 會讓所有成員登出該 server，儲存前對話框會提出警告。已儲存的標頭值與 Client secret 會保持隱藏；編輯 server 時留白即可保留原值。切換既有 server 的 **驗證方式** 時，切換至 **瀏覽器登入** 會移除已儲存的標頭，切換至 **靜態標頭** 會移除所有成員的登入狀態。
 
 自訂 MCP server 支援遠端 Streamable HTTP，並提供 **靜態標頭** 與 **瀏覽器登入** 兩種驗證方式（不支援 stdio）：
 
