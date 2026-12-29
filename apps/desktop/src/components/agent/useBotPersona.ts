@@ -9,7 +9,7 @@ import type { BotPersona, BotPersonaValue } from './BotPersonaField'
 /**
  * Which personality a Bot's instructions carry, read from the backend while `active` (the page
  * that shows it is open), and a way to pick another: that rewrites only the personality section
- * of the instructions held by the dialog, and Save keeps the result.
+ * of the instructions it is given, for the caller to keep.
  */
 export function useBotPersona(
   teamId: string,
