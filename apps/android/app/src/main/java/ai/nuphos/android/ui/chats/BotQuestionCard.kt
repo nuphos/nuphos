@@ -300,8 +300,9 @@ private fun QuestionForm(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, voice: VoiceTurn? = null) {
-    // Send, from a field's return key, once every question is answered.
-    val send = { if (BotQuestion.unanswered(entries) == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
+    // Send, from a field's return key, once every question is answered. It waits for a take to end, whose words are
+    // not in [entries] yet, whichever box it is for.
+    val send = { if (voice?.free != false && BotQuestion.unanswered(entries) == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
     // 24dp between questions, 12 under a question's head, 10 above its words, as iOS (:170-183, :208).
     Column {
@@ -337,9 +338,11 @@ internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: Snapsh
 
 /** A form's footer: Snooze and Dismiss, then "Answer N more" until every question is answered, and Send. */
 @Composable
-internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, asides: @Composable () -> Unit, modifier: Modifier = Modifier) {
+internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, asides: @Composable () -> Unit, modifier: Modifier = Modifier, voice: VoiceTurn? = null) {
     val left = BotQuestion.unanswered(entries)
-    val send = { if (left == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
+    // As the return key, it waits for a take to end.
+    val ready = left == 0 && voice?.free != false
+    val send = { if (ready) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
     Row(modifier.fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,11 +351,11 @@ internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (
         // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
         Button(
             onClick = send,
-            enabled = left == 0,
+            enabled = ready,
             modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
             shape = RoundedCornerShape(9.dp),
             colors = formSendColors(),
-            border = if (left == 0) null else BorderStroke(1.dp, questionHairline()),
+            border = if (ready) null else BorderStroke(1.dp, questionHairline()),
             // iOS QuestionFooter (:226-234): 15 semibold, 18 at the sides once it sends, 16 while it counts.
             contentPadding = PaddingValues(horizontal = if (left == 0) 18.dp else 16.dp),
         ) {

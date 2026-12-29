@@ -413,6 +413,61 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertFalse("private late words" in sent.single().second)
     }
 
+    /** A form's Send waits for the take, while it records and while it is transcribed. */
+    @Test fun aFormsSendWaitsForTheTake() {
+        inbox(plan)
+        open(plan)
+        compose.onNodeWithText("Blog").performScrollTo().performClick()
+        compose.onAllNodesWithTag("bot-question-other")[0].performScrollTo().performClick()
+        answer().performTextInput("Wait")
+        record()
+        fun send() = compose.onNodeWithTag("bot-question-send")
+        send().performClick()
+        compose.waitForIdle()
+        assertTrue("Send left out what was being said: $sent", sent.isEmpty())
+        send().assertIsNotEnabled()
+        capture("form-send-held")
+        compose.onNodeWithContentDescription("Transcribe and edit").performClick()
+        send().performClick()
+        compose.waitForIdle()
+        assertTrue("Send left out what was being transcribed: $sent", sent.isEmpty())
+        send().assertIsNotEnabled()
+        compose.runOnIdle { reply.complete(Transcript("for QA", "english")) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-voice-bar").fetchSemanticsNodes().isEmpty() }
+        send().assertIsEnabled()
+        capture("form-send-ready")
+        send().performClick()
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("q-plan"), sent.map { it.first })
+        assertTrue(sent.single().second, "Wait for QA" in sent.single().second)
+    }
+
+    /** Return in another question's text box waits for the take, as Send does. */
+    @Test fun returnInAnotherQuestionWaitsForTheTake() {
+        inbox(plan)
+        open(plan)
+        repeat(2) { compose.onAllNodesWithTag("bot-question-other")[it].performScrollTo().performClick() }
+        val fields = compose.onAllNodesWithTag("bot-question-answer")
+        fields[0].performTextInput("Wait")
+        fields[1].performTextInput("Blog")
+        microphones()[0].performScrollTo().performClick()
+        compose.waitUntil(5_000) { takes.lastOrNull()?.recording == true }
+        // The take's bar covers the first box, so the second is the only one there.
+        answer().performScrollTo().performImeAction()
+        compose.waitForIdle()
+        assertTrue("Return left out what was being said: $sent", sent.isEmpty())
+        compose.onNodeWithContentDescription("Transcribe and edit").performScrollTo().performClick()
+        answer().performScrollTo().performImeAction()
+        compose.waitForIdle()
+        assertTrue("Return left out what was being transcribed: $sent", sent.isEmpty())
+        compose.runOnIdle { reply.complete(Transcript("for QA", "english")) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-voice-bar").fetchSemanticsNodes().isEmpty() }
+        fields[1].performScrollTo().performImeAction()
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("q-plan"), sent.map { it.first })
+        assertTrue(sent.single().second, "Wait for QA" in sent.single().second)
+    }
+
     @Test fun eachQuestionOfAFormIsDictatedOnItsOwn() {
         inbox(plan)
         open(plan)
