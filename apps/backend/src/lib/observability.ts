@@ -15,14 +15,6 @@ export type { ObservabilityProperties } from '@/lib/observability-sanitize'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-/** An agent out of usage, or a plan refusing to start a computer: the user resolves it, so no page. */
-function levelFor(error: unknown, level: LogLevel): LogLevel {
-  // The refusal itself already logged a warning.
-  if ((error as { code?: unknown } | null | undefined)?.code === 'box_vcpu_limit') return 'info'
-
-  return runtimeUsageExhaustedMessage(error) ? 'warn' : level
-}
-
 export function errorTelemetryProperties(error: unknown): Record<string, Primitive> {
   return normalizeError(error)
 }
@@ -72,7 +64,8 @@ export function logError(
   properties?: ObservabilityProperties & { context?: Context },
   level: 'warn' | 'error' = 'error',
 ): void {
-  logEvent(levelFor(error, level), event, {
+  // An agent out of usage is an expected condition the user resolves, not a failure to page on.
+  logEvent(runtimeUsageExhaustedMessage(error) ? 'warn' : level, event, {
     ...normalizeError(error),
     ...requestContext(properties?.context),
     ...properties,
