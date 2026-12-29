@@ -167,17 +167,18 @@ const CONTEXTUAL: Shape[] = [
     pattern: /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s:@/]+:(?!\[REDACTED:[a-z0-9-]+\]@)([^\s@/]+)@/dgi,
     group: 1,
   },
-  { kind: 'bearer-token', pattern: /\bBearer\s+([A-Za-z0-9._~+/=-]{12,})/dg, group: 1 },
+  { kind: 'bearer-token', pattern: atTokenStart(/Bearer\s+([A-Za-z0-9._~+/=-]{12,})/dg), group: 1 },
   // Basic payloads are often ~20 chars, below the entropy sweep's floor.
-  { kind: 'basic-auth', pattern: /\bBasic\s+([A-Za-z0-9+/=]{8,})/dg, group: 1 },
+  { kind: 'basic-auth', pattern: atTokenStart(/Basic\s+([A-Za-z0-9+/=]{8,})/dg), group: 1 },
   {
-    // KEY=value / key: value / {"key":"value"} whose name smells like a secret.
+    // KEY=value / key: value / {"key":"value"} whose name smells like a secret,
+    // also in JSON encoded again, where backslashes precede the quotes.
     // `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as the WHOLE key
     // (git and gh output is full of them), so "author-key" still matches.
     kind: 'secret-assignment',
     pattern:
       // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}["']?\s*[=:]\s*(?!Bearer\b|Basic\b|\[REDACTED)("[^"]{6,}"|'[^']{6,}'|[^\s"']{6,})/dgi,
+      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}(?:\\{0,64}["'])?\s*[=:]\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])((?<=\\")[^"]{5,}[^"\\](?=\\*(?:"|$))|"[^"]{6,}"|'[^']{6,}'|(?<!\\")[^\s"']{6,}(?<!\\))/dgi,
     group: 1,
   },
   {
@@ -196,8 +197,9 @@ const CONTEXTUAL: Shape[] = [
     // gap stays on one line. A heuristic: values under 16 characters, or cut by
     // a character outside the set (`@`, `:`, `$`), are not caught.
     kind: 'secret-phrase',
-    pattern:
-      /\b(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    pattern: atTokenStart(
+      /(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    ),
     group: 1,
   },
 ]

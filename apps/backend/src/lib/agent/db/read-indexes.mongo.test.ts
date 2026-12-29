@@ -34,8 +34,12 @@ const message = (sessionId: string, index: number, fields: Record<string, unknow
   ...fields,
 })
 
-/** Documents MongoDB examined for the reads `run` sends to `collection`. */
-async function examined(collection: string, run: () => Promise<unknown>) {
+/** Documents (or index keys) MongoDB examined for the reads `run` sends to `collection`. */
+async function examined(
+  collection: string,
+  run: () => Promise<unknown>,
+  what: 'docsExamined' | 'keysExamined' = 'docsExamined',
+) {
   await db().command({ profile: 0 })
   await db().collection('system.profile').drop()
   await db().command({ profile: 2 })
@@ -48,7 +52,7 @@ async function examined(collection: string, run: () => Promise<unknown>) {
 
   expect(reads.length).toBeGreaterThan(0)
 
-  return reads.reduce((sum, read) => sum + Number(read.docsExamined), 0)
+  return reads.reduce((sum, read) => sum + Number(read[what]), 0)
 }
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('conversation read indexes', () => {
@@ -135,5 +139,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('conversation read indexes', () =
 
     expect(await read()).toEqual(['hello'])
     expect(await examined('agent_messages', read)).toBe(1)
+    // Nor their index keys: with many to walk, choosing a plan alone takes seconds.
+    expect(await examined('agent_messages', read, 'keysExamined')).toBeLessThan(5)
   })
 })

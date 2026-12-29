@@ -10,7 +10,7 @@ type AccountFields = Pick<
 >
 
 /** Stored as the login when a provider's profile lookup failed, so they name no account. */
-const PLACEHOLDER_LOGINS = new Set(['Google account', 'Microsoft account'])
+export const PLACEHOLDER_LOGINS = new Set(['Google account', 'Microsoft account'])
 
 /** What the provider calls this account, the same on every sign-in to it; undefined if unknown. */
 function recognisedAccount(row: AccountFields): string | undefined {

@@ -146,7 +146,7 @@ agent.post('/chat', async (c) => {
             })
 
       if (previewWait) {
-        const adopted = await awaitAdoptedPreviewRun(runOwnerUserId, streamId)
+        const adopted = await awaitAdoptedPreviewRun(runOwnerUserId, id, streamId)
         const attached = adopted ? handleExistingRun(adopted, resumeParams) : null
 
         if (!attached) keepAdopting()

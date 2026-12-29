@@ -1,4 +1,4 @@
-import { isEnvelope } from '@/lib/identity/encryption'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 
 import { redactTokenShapesSync } from './scan'
 
@@ -14,7 +14,8 @@ export function mapStrings(
   field?: string,
 ): unknown {
   if (typeof value === 'string') return change(value, field)
-  if (Array.isArray(value)) return value.map((inner) => mapStrings(inner, change))
+  // The items of a list are read with the name of the field that holds it.
+  if (Array.isArray(value)) return value.map((inner) => mapStrings(inner, change, field))
   if (!value || typeof value !== 'object') return value
 
   return Object.fromEntries(
@@ -24,6 +25,7 @@ export function mapStrings(
 
 const stringsIn = (value: unknown, field?: string): string[] => {
   if (typeof value === 'string') return [nameBefore(field) + value]
+  if (Array.isArray(value)) return value.flatMap((item) => stringsIn(item, field))
 
   return value && typeof value === 'object'
     ? Object.entries(value).flatMap(([key, inner]) => stringsIn(inner, key))
@@ -43,7 +45,7 @@ export function redactTokenShapesIn<T extends object>(value: T, sealed = false):
   if (redactTokenShapesSync(text) === text) return value
 
   return mapStrings(value, (inner, field) => {
-    if (sealed && isEnvelope(inner)) return inner
+    if (sealed && SEALED_TEXT.test(inner)) return inner
     const name = nameBefore(field)
 
     return redactTokenShapesSync(name + inner).slice(name.length)

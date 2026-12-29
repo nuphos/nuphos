@@ -286,8 +286,8 @@ export function redactStreamedUpdates(
         const ends = turnEnds(update)
 
         if (ends) flush()
-        // The state of a turn that goes on is not shown between two pieces of its text.
-        if (ends || update.kind !== 'agent' || update.update.kind !== 'runtime-state') {
+        // Of the rest, only a steering message is shown between two pieces of a turn's text.
+        if (ends || (update.kind === 'agent' && update.update.kind === 'steering')) {
           text.boundary()
           thought.boundary()
         }

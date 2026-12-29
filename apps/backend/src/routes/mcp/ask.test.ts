@@ -210,6 +210,13 @@ describe('nuphos_ask request_id', () => {
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
   })
 
+  test('records which CLI token answered', async () => {
+    const cliToken = { token: 'x', principal: { id: 'tok-1', kind: 'personal' } }
+
+    await nuphosAsk(answer, { ...ctx, cliToken } as unknown as McpCallContext)
+    expect(events[0]?.data).toEqual({ requestId: 'q1', via: 'mcp', cliTokenId: 'tok-1' })
+  })
+
   test('says when an agent token, not the person, answered', async () => {
     answeredByAgent = []
     const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }

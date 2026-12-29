@@ -119,6 +119,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     [{ type: 'local-file', path: '/fictional/notes.txt' }],
     [{ type: 'memory-ingest', text: 'fictional note' }],
     [{ type: 'turn-interrupted', reason: 'error', message: 'fictional message' }],
+    [{ type: 'tool-Bash', toolCallId: 'c', state: 'output-available', output: 'fictional words' }],
+    [{ type: 'dynamic-tool', toolCallId: 'c', state: 'output-error', errorText: 'fictional' }],
+    [{ type: 'tool', toolCallId: 'c', output: { exitCode: 0, lines: [SEALED, 'fictional'] } }],
+    [{ type: 'tool', toolCallId: 'c', output: [{ type: 'fictional words', text: SEALED }] }],
+    [{ type: 'tool', toolCallId: 'c', output: { note: 'text' }, errorText: SEALED }],
   ])('refuses plaintext %o and stores nothing', async (part) => {
     expect(await upload(ENCRYPTED, [part])).toMatchObject({
       status: 409,
@@ -142,7 +147,27 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
       { type: 'step-start' },
       { type: 'text', text: SEALED },
       { type: 'tool', toolName: 'Bash', toolCallId: 'b', state: 'output-available', input: {} },
-      { type: 'tool-Bash', toolCallId: 'c', state: 'output-available', input: {}, output: 'x' },
+      { type: 'tool-Bash', toolCallId: 'c', state: 'output-available', input: {}, output: SEALED },
+      {
+        type: 'dynamic-tool',
+        toolCallId: 'd',
+        state: 'output-error',
+        input: {},
+        errorText: SEALED,
+      },
+      {
+        type: 'tool-Read',
+        toolCallId: 'e',
+        state: 'output-available',
+        input: {},
+        output: {
+          content: [{ type: 'text', text: SEALED }],
+          exitCode: 0,
+          ok: true,
+          note: '',
+          at: null,
+        },
+      },
       { type: 'memory-provenance', id: 'p', personalIds: [], teamIds: [] },
     ]
 

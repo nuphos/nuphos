@@ -25,6 +25,26 @@ import type { RuntimeLogin } from './useRuntimeLogin'
 import type { AgentDevice } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
+/** A way to sign in other than the one shown above it. */
+function OtherWay({
+  text,
+  action,
+  onClick,
+}: {
+  text: string
+  action: string
+  onClick: () => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-line-control/60 pt-4">
+      <p className="text-xs leading-relaxed text-tertiary">{text}</p>
+      <Button size="sm" variant="secondary" type="button" className="shrink-0" onClick={onClick}>
+        {action}
+      </Button>
+    </div>
+  )
+}
+
 /** What a team agent's sign-in shows right now; the surrounding dialog or panel owns the actions. */
 export function RuntimeLoginBody({
   teamId,
@@ -245,21 +265,19 @@ export function RuntimeLoginBody({
         {signIn && withMethods()}
       </SetupSteps>
       {error && login && !failed && <p className="text-xs text-error">{error}</p>}
+      {onOwnSignIn && !signsInWithApiKey(instance.provider) && (
+        <OtherWay
+          text={t('Already signed in on this computer')}
+          action={t("Use this computer's sign-in")}
+          onClick={onOwnSignIn}
+        />
+      )}
       {onTerminal && (
-        <div className="flex items-center justify-between gap-3 border-t border-line-control/60 pt-4">
-          <p className="text-xs leading-relaxed text-tertiary">
-            {t('Signing in with a business or Google Cloud account? Use the CLI’s own wizard.')}
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            type="button"
-            className="shrink-0"
-            onClick={onTerminal}
-          >
-            {t('Sign in in a terminal')}
-          </Button>
-        </div>
+        <OtherWay
+          text={t('Signing in with a business or Google Cloud account? Use the CLI’s own wizard.')}
+          action={t('Sign in in a terminal')}
+          onClick={onTerminal}
+        />
       )}
     </>
   )

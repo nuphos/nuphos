@@ -39,7 +39,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -72,7 +71,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -764,11 +762,13 @@ private fun PoweredBy(onInfo: () -> Unit) {
     Text(text, color = TourColors.muted, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
-/** What InstaBox is, when its name is tapped: a short panel, as iOS `InstaBoxInfo`. */
+/**
+ * What InstaBox is, when its name is tapped: a short panel, as iOS `InstaBoxInfo`. It links to no website:
+ * Google Play's Payments policy.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InstaBoxInfo(onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag("onboarding.claim.instabox"),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -779,13 +779,6 @@ private fun InstaBoxInfo(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.onboarding_claim_instabox), color = TourColors.heading, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Text(stringResource(R.string.onboarding_claim_instabox_body), color = TourColors.body, fontSize = 15.sp, lineHeight = 20.sp)
-            Row(
-                Modifier.clickable(role = Role.Button) { onDismiss(); uri.openUri("https://instabox.sh") }.padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.NorthEast, contentDescription = null, tint = TourColors.heading, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.onboarding_claim_instabox_visit), color = TourColors.heading, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
         }
     }
 }

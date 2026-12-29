@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -55,12 +56,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlin.math.abs
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -180,7 +183,7 @@ class HomeChromeParityFixtureDeviceTest {
 
     private var selectedSession by mutableStateOf<String?>(null)
 
-    private fun mount(startOnChats: Boolean = true, user: NuphosUser = NuphosUser.preview, dark: Boolean = this.dark) {
+    private fun mount(startOnChats: Boolean = true, user: NuphosUser = NuphosUser.preview, dark: Boolean = this.dark, density: Float = compose.density.density) {
         compose.runOnIdle {
             val barStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -195,6 +198,7 @@ class HomeChromeParityFixtureDeviceTest {
                     LocalAuthSession provides auth,
                     LocalPlansStore provides plans,
                     LocalConnectorsStore provides connectors,
+                    LocalDensity provides Density(density, LocalDensity.current.fontScale),
                 ) {
                     NuphosTheme(darkTheme = dark) {
                         Box(Modifier.fillMaxSize()) {
@@ -410,14 +414,33 @@ class HomeChromeParityFixtureDeviceTest {
         val saved = field.get(app)
         field.set(app, lazyOf(WhatsNew(preferences, download = { feed })))
         try {
-            mount(user = NuphosUser.preview.copy(avatarURL = "file://$file"), dark = dark)
+            // At 1 pixel per dp the 2dp gap is lost in whole-pixel layout, so a coarser screen draws at 2.
+            val density = maxOf(2f, compose.density.density)
+            fun dp(px: Float) = px / density
+            mount(user = NuphosUser.preview.copy(avatarURL = "file://$file"), dark = dark, density = density)
             compose.waitUntil(8_000) {
                 val pixels = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).captureToImage().toPixelMap()
                 pixels[pixels.width / 2, pixels.height / 2].toArgb() == picture
             }
-            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).captureToImage().toPixelMap()
-            val ring = compose.density.run { 1.dp.roundToPx() }
-            assertTrue("The ring differs from the dot", dot[dot.width / 2, ring] != dot[dot.width / 2, dot.height / 2])
+            val account = compose.onNodeWithTag("home-account").fetchSemanticsNode().boundsInRoot
+            val avatar = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val dot = compose.onNodeWithTag("home-account-unread", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val diagonal = 0.7071f
+            assertEquals("The dot is on the avatar's right edge", dp(avatar.width / 2 * diagonal), dp(dot.center.x - avatar.center.x), 0.75f)
+            assertEquals("The dot is on the avatar's top edge", dp(avatar.width / 2 * diagonal), dp(avatar.center.y - dot.center.y), 0.75f)
+            // From the dot's centre towards the avatar's: ink, then the button through the gap, then the picture.
+            val pixels = compose.onNodeWithTag("home-account").captureToImage().toPixelMap()
+            fun towardsAvatar(distance: Float) = (distance * density * diagonal).let {
+                pixels[(dot.center.x - account.left - it).toInt(), (dot.center.y - account.top + it).toInt()].toArgb()
+            }
+            // Between the 1dp rim and the avatar, whatever its size.
+            val button = pixels[pixels.width / 2, (density * 2.5f).toInt()].toArgb()
+            assertTrue("The dot differs from the button", towardsAvatar(0f) != button)
+            // On a narrow screen the actions beside it shade the dot by a level or two.
+            val shade = listOf(16, 8, 0).maxOf { abs((towardsAvatar(0f) shr it and 0xFF) - (towardsAvatar(-4.5f) shr it and 0xFF)) }
+            assertTrue("The button does not clip the dot: a colour channel differs by $shade", shade <= 4)
+            assertEquals("The button shows through the gap", button, towardsAvatar(6.35f))
+            assertEquals("The picture starts after the gap", picture, towardsAvatar(9f))
             val shot = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
             val name = "whats-new-home-${if (picture == DARK_PICTURE) "dark" else "light"}-picture-in-${if (dark) "dark" else "light"}.png"
             listOfNotNull(app.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))

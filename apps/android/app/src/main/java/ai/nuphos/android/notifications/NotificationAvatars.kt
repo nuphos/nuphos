@@ -42,7 +42,7 @@ internal object NotificationAvatars {
     }
 
     fun bitmap(context: Context, sender: NotificationSender, badge: Boolean = true): Bitmap? = runCatching {
-        // iOS systemBackground and label: the mark follows the theme, Claude keeps its own color.
+        // iOS systemBackground and label: the mark follows the theme, Claude and Oh My Pi keep their own colors.
         val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val plate = if (dark) Color.BLACK else Color.WHITE
         val ink = (if (dark) Color.WHITE else Color.BLACK).takeUnless { RuntimeIdentity.originalColor(sender.provider) }
