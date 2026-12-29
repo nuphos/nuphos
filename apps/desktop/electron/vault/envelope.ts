@@ -66,17 +66,16 @@ export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
  * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
  * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
  * `text` that is one such run, as a title is, is in neither, nor is one that is not `quoted`.
- * `open` also learns whether the run is all of a quoted string, as one in JSON is.
  */
 export const openRuns = (
   text: string,
-  open: (run: string, chatId?: string, inString?: boolean) => string,
+  open: (run: string, chatId?: string) => string,
   quoted = true,
 ) =>
-  text.replace(SEALED, (whole, chatId: string | undefined, run: string, start: number) =>
+  text.replace(SEALED, (whole, chatId: string | undefined, run: string) =>
     chatId && quoted && whole !== text
       ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1)
-      : open(run, chatId, text[start - 1] === '"' && text[start + whole.length] === '"'),
+      : open(run, chatId),
   )
 
 /** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */

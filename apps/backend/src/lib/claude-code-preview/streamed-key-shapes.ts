@@ -1,11 +1,11 @@
-import { redactArrivingShapes, shapeGoesOn, shownContext } from '../secrets/arriving.ts'
-import { findTokenShapesSync, replaceFindings } from '../secrets/scan-sync.ts'
-import { withoutHidden } from '../secrets/scan-view.ts'
+import { redactArrivingShapes, shapeGoesOn, shownContext } from '@/lib/secrets/arriving'
+import { findTokenShapesSync, replaceFindings } from '@/lib/secrets/scan'
+import { withoutHidden } from '@/lib/secrets/scan-view'
 
-import { commonPrefix } from './text-owners.ts'
+import { commonPrefix } from './text-owners'
 
-import type { ShapesInText } from '../secrets/shapes-in-text.ts'
-import type { SecretFinding } from '../secrets/scan-merge.ts'
+import type { ShapesInText } from '@/lib/secrets/shapes-in-text'
+import type { SecretFinding } from '@/lib/secrets/scan-merge'
 
 // Held text that reads as words, or as no more than a key's first letters: `sk-learn`, `phx`.
 const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
