@@ -43,8 +43,7 @@ import { cmdShell } from './cmd-shell.mjs'
 // question. So before it starts, OpenCode is asked for its merged config (`openCodeConfig`), and
 // the rules that can still decide a server's tool are written again after the server's `ask`,
 // each as `<key> *`: the same pattern under a key no config of theirs uses. Where the config
-// cannot be read, as in OpenCode 2.x, which refuses `--pure`, a server's `ask` could undo a `deny`
-// it never saw. So none is added, and the person's own config decides the server's tools.
+// cannot be read, no rules are added for the servers, so the person's own rules decide.
 const RULES = {
   bash: 'ask',
   shell: 'ask',

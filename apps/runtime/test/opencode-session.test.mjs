@@ -391,10 +391,10 @@ test('OpenCode’s config is read with the values it hides, and not at all if it
   }
 })
 
-test('where OpenCode refuses `--pure`, a denied MCP tool and the hidden skills stay denied', async () => {
+test('with the config unread, the person’s own rules decide for MCP tools', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'nuphos-opencode-unread-'))
   try {
-    // OpenCode 2.x prints the command's help and fails.
+    // An OpenCode that does not report its config.
     const executable = join(dir, 'opencode')
     await writeFile(executable, '#!/bin/sh\necho "USAGE"\nexit 1\n')
     await chmod(executable, 0o755)

@@ -332,7 +332,7 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
       { executable: 'opencode', content: '', cwd: '/other' },
       { executable: 'opencode', content: '', cwd: '/work' },
     ])
-    // Unread, no server gets a rule: its `ask` could undo a `deny` of the person's.
+    // Unread, no rules are added for the servers, so the person's own rules decide.
     assert.equal(permission(unread)['billing_**'], undefined)
     assert.equal(permission(unread)['notes_**'], undefined)
     assert.deepEqual(permission(unread).skill, { aws: 'deny' })
