@@ -31,9 +31,9 @@ const ours = new RegExp(
     '(?:\\.g-([1-9][0-9]*))?(?:\\.[0-9a-f]{64})?)(\\.reclaim-([0-9]+)-.*)?$',
 )
 const homes = path.join(os.homedir(), '.nuphos', 'session-homes')
-let unreadable
+let unreadable, blocked
 const done = (result) => {
-  process.stdout.write(JSON.stringify({ result, unreadable }))
+  process.stdout.write(JSON.stringify({ result, unreadable, blocked }))
   process.exit(0)
 }
 // Only Linux (/proc) and macOS (ps, lsof) can tell a home is in use; elsewhere,
@@ -163,12 +163,29 @@ const names = await fs
 const matches = names
   .map((name) => ours.exec(name))
   .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
-// Every removal is tried; a failed one fails the job after the rest are done.
+// Tools such as Go leave directories read-only, which keeps their files from being removed.
+// Only this user's can be changed; links are not followed.
+const makeWritable = async (dir) => {
+  await fs.chmod(dir, 0o700).catch(() => {})
+  for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => []))
+    if (entry.isDirectory()) await makeWritable(path.join(dir, entry.name))
+}
+// Every removal is tried; a failed one fails the job after the rest are done. What still
+// is not permitted needs another user (files left by sudo): it is reported as blocked,
+// and the home is not reclaimed.
 let failure
-const remove = (dir) =>
-  fs.rm(dir, { recursive: true, force: true }).catch((err) => {
-    failure ??= err
-  })
+const remove = async (dir) => {
+  const rm = () => fs.rm(dir, { recursive: true, force: true })
+  await rm()
+    .catch(async () => {
+      await makeWritable(dir)
+      await rm()
+    })
+    .catch((err) => {
+      if (err.code === 'EACCES' || err.code === 'EPERM') blocked ??= err.path
+      else failure ??= err
+    })
+}
 const reclaim = async (home) => {
   if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
@@ -202,4 +219,11 @@ for (const [name, home, , leftover, ms] of matches) {
   results.push(waits ? 'in_use' : 'removed')
 }
 if (failure) throw failure
-done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')
+// `in_use` is what every backend keeps queued, one that predates `blocked` included.
+done(
+  blocked || results.includes('in_use')
+    ? 'in_use'
+    : results.includes('removed')
+      ? 'removed'
+      : 'absent',
+)
