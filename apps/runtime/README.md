@@ -806,7 +806,9 @@ declaration budget with no error. It uses `agy acp --process-per-session`; the w
 flag is required for HTTP MCP servers. The explicit `--gemini-dir` flag keeps
 the runtime-owned CLI directory stable when a conversation changes HOME. The shim keeps Nuphos turns sequential,
 forwards the advertised ACP capabilities, and uses the same load/resume, cancel
-and process-exit handling as the other native ACP providers.
+and process-exit handling as the other native ACP providers. It also keeps a hook in
+`.gemini/config/hooks.json` under the agent's home that refuses the CLI's `schedule` tool: its
+timer holds the turn open in silence until the inactivity limit ends it.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
 authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos
