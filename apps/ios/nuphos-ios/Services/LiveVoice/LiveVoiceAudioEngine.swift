@@ -34,7 +34,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         }
     }
 
-    private let engine = AVAudioEngine()
+    private let engine: AVAudioEngine
     private let playerNode = AVAudioPlayerNode()
     private let playbackFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32,
@@ -54,6 +54,11 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
 
     var isMuted: Bool = false {
         didSet { tapProcessor?.setMuted(isMuted) }
+    }
+
+    /// Tests pass an engine in manual rendering mode, which needs no audio hardware.
+    init(engine: AVAudioEngine = AVAudioEngine()) {
+        self.engine = engine
     }
 
     func start(
