@@ -149,7 +149,8 @@
     <string name="onboarding_ai_preparing">Getting your computer ready…</string>
     <string name="onboarding_ai_retry">Try again</string>
     <string name="onboarding_ai_nosub_title">AI subscriptions</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos doesn’t include AI usage. Your Bots use a subscription of your own. Once you have one, come back here to connect it.</string>
+    <string name="onboarding_ai_nosub_detail">Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. Once you have a subscription, come back here to connect it.</string>
+    <string name="onboarding_ai_nosub_free">Start with free OpenCode</string>
     <string name="onboarding_ai_nosub_back">Back</string>
     <string name="onboarding_ai_gpt_title">Turn on device code sign-in first</string>
     <string name="onboarding_ai_gpt_detail">A one-time setting in ChatGPT. It takes about a minute.</string>
