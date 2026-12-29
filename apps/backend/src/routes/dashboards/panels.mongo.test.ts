@@ -28,14 +28,11 @@ app.use('*', async (c, next) => {
 registerDashboardPanelRoutes(createRouter('/teams/:teamId/dashboards', app), 'dashboards')
 
 const save = (body: object, user = 'ann') =>
-  app.request(
-    `/teams/${TEAM.toHexString()}/dashboards/${DASHBOARD.toHexString()}/panels/${PANEL.toHexString()}`,
-    {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', 'x-user': user },
-      body: JSON.stringify(body),
-    },
-  )
+  app.request(`/${DASHBOARD.toHexString()}/panels/${PANEL.toHexString()}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-user': user },
+    body: JSON.stringify(body),
+  })
 
 async function stored() {
   const panel = await dashboardPanels().findOne(filter)
