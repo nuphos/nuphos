@@ -4,8 +4,7 @@
 // tool carries has its keys redacted and is sealed for the conversation that stores it, and a name
 // a tool gives as names are. The posts of a chat the agent reads, what the desktop app answered a
 // call with, and names are opened. A call it cannot seal is answered here and never sent, so its
-// text does not leave
-// unsealed whatever the backend checks.
+// text does not leave unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
